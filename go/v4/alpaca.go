@@ -645,7 +645,7 @@ func (this *Alpaca) FetchTimeAsync(optionalArgs ...any) <-chan AsyncResult[*int6
 	go this.fetchTimeBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...any) any {
+func (this *Alpaca) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -667,14 +667,13 @@ func (this *Alpaca) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...a
 		panic(ExchangeError(this.Id + " fetchTime() missing timestamp"))
 	}
 	ch <- AsyncResult[*int64]{Value: timestamp}
-	return nil
 }
 
 /**
  * @method
  * @name alpaca#fetchMarkets
  * @description retrieves data on all markets for alpaca
- * @see https://docs.alpaca.markets/reference/get-v2-assets
+ * @see https://docs.alpaca.markets/reference/get-v2-assets-1
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} an array of objects representing market data
  */
@@ -683,7 +682,7 @@ func (this *Alpaca) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncResult[[]
 	go this.fetchMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
+func (this *Alpaca) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -719,7 +718,6 @@ func (this *Alpaca) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 	//     ]
 	//
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ParseMarkets(assets))}
-	return nil
 }
 
 func (this *Alpaca) ParseMarket(asset any) map[string]any {
@@ -829,8 +827,8 @@ func (this *Alpaca) ParseMarket(asset any) map[string]any {
  * @method
  * @name alpaca#fetchTrades
  * @description get the list of most recent trades for a particular symbol
- * @see https://docs.alpaca.markets/reference/cryptotrades
- * @see https://docs.alpaca.markets/reference/cryptolatesttrades
+ * @see https://docs.alpaca.markets/reference/cryptotrades-1
+ * @see https://docs.alpaca.markets/reference/cryptolatesttrades-1
  * @param {string} symbol unified symbol of the market to fetch trades for
  * @param {int} [since] timestamp in ms of the earliest trade to fetch
  * @param {int} [limit] the maximum amount of trades to fetch
@@ -844,7 +842,7 @@ func (this *Alpaca) FetchTradesAsync(symbol string, since *int64, limit *int64, 
 	go this.fetchTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Alpaca) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) any {
+func (this *Alpaca) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -871,7 +869,7 @@ func (this *Alpaca) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string,
 			request["start"] = this.Iso8601(since)
 		}
 		if limit != nil {
-			request["limit"] = limit
+			request["limit"] = *limit
 		}
 		r1 := <-this.MarketPublicGetV1beta3CryptoLocTrades(this.Extend(request, paramsOmitted))
 		if r1.Err != nil {
@@ -939,14 +937,13 @@ func (this *Alpaca) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string,
 		symbolTradesList = symbolTrades
 	}
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(symbolTradesList, market, since, limit))}
-	return nil
 }
 
 /**
  * @method
  * @name alpaca#fetchOrderBook
  * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
- * @see https://docs.alpaca.markets/reference/cryptolatestorderbooks
+ * @see https://docs.alpaca.markets/reference/cryptolatestorderbooks-1
  * @param {string} symbol unified symbol of the market to fetch the order book for
  * @param {int} [limit] the maximum amount of order book entries to return
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -958,7 +955,7 @@ func (this *Alpaca) FetchOrderBookAsync(symbol string, optionalArgs ...any) <-ch
 	go this.fetchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) any {
+func (this *Alpaca) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -1027,15 +1024,14 @@ func (this *Alpaca) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol st
 	}
 	var timestamp *int64 = this.Parse8601(this.SafeString(rawOrderbook, "t"))
 	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(this.ParseOrderBook(rawOrderbook, market["symbol"], timestamp, "b", "a", "p", "s"))}
-	return nil
 }
 
 /**
  * @method
  * @name alpaca#fetchOHLCV
  * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
- * @see https://docs.alpaca.markets/reference/cryptobars
- * @see https://docs.alpaca.markets/reference/cryptolatestbars
+ * @see https://docs.alpaca.markets/reference/cryptobars-1
+ * @see https://docs.alpaca.markets/reference/cryptolatestbars-1
  * @param {string} symbol unified symbol of the market to fetch OHLCV data for
  * @param {string} timeframe the length of time each candle represents
  * @param {int} [since] timestamp in ms of the earliest candle to fetch
@@ -1053,7 +1049,7 @@ func (this *Alpaca) FetchOHLCVAsync(symbol string, timeframe *string, since *int
 	go this.fetchOHLCVBody(ch, symbol, timeframe, since, limit, params)
 	return ch
 }
-func (this *Alpaca) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Alpaca) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if timeframe == nil {
@@ -1083,7 +1079,7 @@ func (this *Alpaca) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 	var ohlcvs []any = nil
 	if method != nil && *method == "marketPublicGetV1beta3CryptoLocBars" {
 		if limit != nil {
-			request["limit"] = limit
+			request["limit"] = *limit
 		}
 		if since != nil {
 			request["start"] = this.Iso8601(since)
@@ -1149,7 +1145,11 @@ func (this *Alpaca) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 				if (pageToken == nil) || ((limit != nil) && (ohlcvsLength >= *limit)) {
 					break
 				}
-				request["page_token"] = pageToken
+				if pageToken != nil {
+					request["page_token"] = *pageToken
+				} else {
+					request["page_token"] = nil
+				}
 				r2 := <-this.MarketPublicGetV1beta3CryptoLocBars(this.Extend(request, query))
 				if r2.Err != nil {
 					panic(r2.Err)
@@ -1214,7 +1214,6 @@ func (this *Alpaca) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 		panic(NotSupported(this.Id + " fetchOHLCV() does not support " + *method + ", marketPublicGetV1beta3CryptoLocBars and marketPublicGetV1beta3CryptoLocLatestBars are supported"))
 	}
 	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(ohlcvs, market, *timeframe, since, limit, false))}
-	return nil
 }
 
 func (this *Alpaca) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
@@ -1250,7 +1249,7 @@ func (this *Alpaca) FetchTickerAsync(symbol string, optionalArgs ...any) <-chan 
 	go this.fetchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) any {
+func (this *Alpaca) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1268,7 +1267,6 @@ func (this *Alpaca) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, 
 	var tickers map[string]Ticker = r1.Value
 	var ticker Ticker = tickers[symbolValue]
 	ch <- AsyncResult[Ticker]{Value: ticker}
-	return nil
 }
 
 /**
@@ -1286,7 +1284,7 @@ func (this *Alpaca) FetchTickersAsync(optionalArgs ...any) <-chan AsyncResult[ma
 	go this.fetchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Alpaca) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -1416,7 +1414,6 @@ func (this *Alpaca) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
 		results = append(results, ticker)
 	}
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.FilterByArrayTickers(results, "symbol", symbolsNormalized))}
-	return nil
 }
 
 func (this *Alpaca) GenerateClientOrderId(params map[string]any) *string {
@@ -1446,7 +1443,7 @@ func (this *Alpaca) CreateMarketOrderWithCostAsync(symbol string, side string, c
 	go this.createMarketOrderWithCostBody(ch, symbol, side, cost, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) createMarketOrderWithCostBody(ch chan AsyncResult[Order], symbol string, side string, cost float64, optionalArgs ...any) any {
+func (this *Alpaca) createMarketOrderWithCostBody(ch chan AsyncResult[Order], symbol string, side string, cost float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1464,7 +1461,6 @@ func (this *Alpaca) createMarketOrderWithCostBody(ch chan AsyncResult[Order], sy
 		panic(r1.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -1482,7 +1478,7 @@ func (this *Alpaca) CreateMarketBuyOrderWithCostAsync(symbol string, cost float6
 	go this.createMarketBuyOrderWithCostBody(ch, symbol, cost, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Order], symbol string, cost float64, optionalArgs ...any) any {
+func (this *Alpaca) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Order], symbol string, cost float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1500,7 +1496,6 @@ func (this *Alpaca) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Order],
 		panic(r1.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -1518,7 +1513,7 @@ func (this *Alpaca) CreateMarketSellOrderWithCostAsync(symbol string, cost float
 	go this.createMarketSellOrderWithCostBody(ch, symbol, cost, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) createMarketSellOrderWithCostBody(ch chan AsyncResult[Order], symbol string, cost float64, optionalArgs ...any) any {
+func (this *Alpaca) createMarketSellOrderWithCostBody(ch chan AsyncResult[Order], symbol string, cost float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1536,7 +1531,6 @@ func (this *Alpaca) createMarketSellOrderWithCostBody(ch chan AsyncResult[Order]
 		panic(r1.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -1560,7 +1554,7 @@ func (this *Alpaca) CreateOrderAsync(symbol string, typeVar string, side string,
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Alpaca) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -1588,7 +1582,11 @@ func (this *Alpaca) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 			panic(NotSupported(this.Id + " createOrder() does not support stop orders for " + typeVar + " orders, only stop_limit orders are supported"))
 		}
 		request["stop_price"] = this.PriceToPrecision(&symbol, triggerPrice)
-		request["type"] = newType
+		if newType != nil {
+			request["type"] = *newType
+		} else {
+			request["type"] = nil
+		}
 	}
 	if int64(strings.Index(typeVar, "limit")) >= 0 {
 		request["limit_price"] = this.PriceToPrecision(&symbol, price)
@@ -1657,14 +1655,13 @@ func (this *Alpaca) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 	//   }
 	//
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(order, market)}
-	return nil
 }
 
 /**
  * @method
  * @name alpaca#cancelOrder
  * @description cancels an open order
- * @see https://docs.alpaca.markets/reference/deleteorderbyorderid
+ * @see https://docs.alpaca.markets/reference/deleteorderbyorderid-1
  * @param {string} id order id
  * @param {string} symbol unified symbol of the market the order was made in
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -1675,7 +1672,7 @@ func (this *Alpaca) CancelOrderAsync(id string, optionalArgs ...any) <-chan Asyn
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Alpaca) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -1694,14 +1691,13 @@ func (this *Alpaca) cancelOrderBody(ch chan AsyncResult[Order], id string, optio
 	//   }
 	//
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(response)}
-	return nil
 }
 
 /**
  * @method
  * @name alpaca#cancelAllOrders
  * @description cancel all open orders in a market
- * @see https://docs.alpaca.markets/reference/deleteallorders
+ * @see https://docs.alpaca.markets/reference/deleteallorders-1
  * @param {string} [symbol] alpaca cancelAllOrders cannot setting symbol, it will cancel all open orders
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
@@ -1711,7 +1707,7 @@ func (this *Alpaca) CancelAllOrdersAsync(optionalArgs ...any) <-chan AsyncResult
 	go this.cancelAllOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Alpaca) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -1727,14 +1723,13 @@ func (this *Alpaca) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalAr
 	}
 	var response []any = r1.Value
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(response))}
-	return nil
 }
 
 /**
  * @method
  * @name alpaca#fetchOrder
  * @description fetches information on an order made by the user
- * @see https://docs.alpaca.markets/reference/getorderbyorderid
+ * @see https://docs.alpaca.markets/reference/getorderbyorderid-1
  * @param {string} id the order id
  * @param {string} symbol unified symbol of the market the order was made in
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -1745,7 +1740,7 @@ func (this *Alpaca) FetchOrderAsync(id string, optionalArgs ...any) <-chan Async
 	go this.fetchOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Alpaca) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -1766,14 +1761,13 @@ func (this *Alpaca) fetchOrderBody(ch chan AsyncResult[Order], id string, option
 	var marketId *string = this.SafeString(order, "symbol")
 	var market map[string]any = this.SafeMarket(marketId)
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(order, market)}
-	return nil
 }
 
 /**
  * @method
  * @name alpaca#fetchOrders
  * @description fetches information on multiple orders made by the user
- * @see https://docs.alpaca.markets/reference/getallorders
+ * @see https://docs.alpaca.markets/reference/getallorders-1
  * @param {string} symbol unified market symbol of the market orders were made in
  * @param {int} [since] the earliest time in ms to fetch orders for
  * @param {int} [limit] the maximum number of order structures to retrieve
@@ -1787,7 +1781,7 @@ func (this *Alpaca) FetchOrdersAsync(symbol *string, since *int64, limit *int64,
 	go this.fetchOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Alpaca) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Alpaca) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1827,7 +1821,7 @@ func (this *Alpaca) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string
 		}
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	r1 := <-this.TraderPrivateGetV2Orders(this.Extend(request, paramsOmitted))
 	if r1.Err != nil {
@@ -1875,14 +1869,13 @@ func (this *Alpaca) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string
 	//     ]
 	//
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(response, market, since, limit))}
-	return nil
 }
 
 /**
  * @method
  * @name alpaca#fetchOpenOrders
  * @description fetch all unfilled currently open orders
- * @see https://docs.alpaca.markets/reference/getallorders
+ * @see https://docs.alpaca.markets/reference/getallorders-1
  * @param {string} symbol unified market symbol of the market orders were made in
  * @param {int} [since] the earliest time in ms to fetch orders for
  * @param {int} [limit] the maximum number of order structures to retrieve
@@ -1896,7 +1889,7 @@ func (this *Alpaca) FetchOpenOrdersAsync(symbol *string, since *int64, limit *in
 	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Alpaca) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Alpaca) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1910,14 +1903,13 @@ func (this *Alpaca) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *st
 		panic(r.Err)
 	}
 	ch <- AsyncResult[[]Order]{Value: r.Value}
-	return nil
 }
 
 /**
  * @method
  * @name alpaca#fetchClosedOrders
  * @description fetches information on multiple closed orders made by the user
- * @see https://docs.alpaca.markets/reference/getallorders
+ * @see https://docs.alpaca.markets/reference/getallorders-1
  * @param {string} symbol unified market symbol of the market orders were made in
  * @param {int} [since] the earliest time in ms to fetch orders for
  * @param {int} [limit] the maximum number of order structures to retrieve
@@ -1931,7 +1923,7 @@ func (this *Alpaca) FetchClosedOrdersAsync(symbol *string, since *int64, limit *
 	go this.fetchClosedOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Alpaca) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Alpaca) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1945,7 +1937,6 @@ func (this *Alpaca) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *
 		panic(r.Err)
 	}
 	ch <- AsyncResult[[]Order]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -1970,7 +1961,7 @@ func (this *Alpaca) EditOrderAsync(id string, symbol string, typeVar string, sid
 	go this.editOrderBody(ch, id, symbol, typeVar, side, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) editOrderBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) any {
+func (this *Alpaca) editOrderBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var amount *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -2018,7 +2009,6 @@ func (this *Alpaca) editOrderBody(ch chan AsyncResult[Order], id string, symbol 
 	}
 	var response map[string]any = r1.Value
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(response, market)}
-	return nil
 }
 
 func (this *Alpaca) ParseOrder(order map[string]any, optionalArgs ...any) Order {
@@ -2161,7 +2151,7 @@ func (this *Alpaca) FetchMyTradesAsync(symbol *string, since *int64, limit *int6
 	go this.fetchMyTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Alpaca) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Alpaca) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -2195,7 +2185,7 @@ func (this *Alpaca) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *stri
 		request["after"] = this.Iso8601(since)
 	}
 	if limit != nil {
-		request["page_size"] = limit
+		request["page_size"] = *limit
 	}
 	requestUntil, paramsUntil := this.HandleUntilOption("until", request, paramsOmitted)
 	r1 := <-this.TraderPrivateGetV2AccountActivitiesActivityType(this.Extend(requestUntil, paramsUntil))
@@ -2223,7 +2213,6 @@ func (this *Alpaca) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *stri
 	//     ]
 	//
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(response, market, since, limit))}
-	return nil
 }
 
 func (this *Alpaca) ParseTrade(trade any, optionalArgs ...any) Trade {
@@ -2304,7 +2293,7 @@ func (this *Alpaca) FetchDepositAddressAsync(code string, optionalArgs ...any) <
 	go this.fetchDepositAddressBody(ch, code, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], code string, optionalArgs ...any) any {
+func (this *Alpaca) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], code string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2331,7 +2320,6 @@ func (this *Alpaca) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress],
 	//     }
 	//
 	ch <- AsyncResult[DepositAddress]{Value: this.ParseDepositAddress(response, currency)}
-	return nil
 }
 
 func (this *Alpaca) ParseDepositAddress(depositAddress map[string]any, optionalArgs ...any) DepositAddress {
@@ -2360,7 +2348,7 @@ func (this *Alpaca) ParseDepositAddress(depositAddress map[string]any, optionalA
  * @method
  * @name alpaca#withdraw
  * @description make a withdrawal
- * @see https://docs.alpaca.markets/reference/createcryptotransferforaccount
+ * @see https://docs.alpaca.markets/reference/createcryptotransferforaccount-1
  * @param {string} code unified currency code
  * @param {float} amount the amount to withdraw
  * @param {string} address the address to withdraw to
@@ -2373,7 +2361,7 @@ func (this *Alpaca) WithdrawAsync(code string, amount float64, address string, o
 	go this.withdrawBody(ch, code, amount, address, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) any {
+func (this *Alpaca) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2423,7 +2411,6 @@ func (this *Alpaca) withdrawBody(ch chan AsyncResult[Transaction], code string, 
 	//     }
 	//
 	ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(response, currency)}
-	return nil
 }
 
 func (this *Alpaca) SetSandboxMode(enable bool) {
@@ -2436,7 +2423,7 @@ func (this *Alpaca) FetchTransactionsHelperAsync(typeVar string, optionalArgs ..
 	go this.fetchTransactionsHelperBody(ch, typeVar, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) fetchTransactionsHelperBody(ch chan AsyncResult[[]Transaction], typeVar string, optionalArgs ...any) any {
+func (this *Alpaca) fetchTransactionsHelperBody(ch chan AsyncResult[[]Transaction], typeVar string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -2479,7 +2466,7 @@ func (this *Alpaca) fetchTransactionsHelperBody(ch chan AsyncResult[[]Transactio
 		//
 		var filtered []any = this.FilterTransferEntries(activities, typeVar, true)
 		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(filtered, currency, since, limit, params))}
-		return nil
+		return
 	}
 	r2 := <-this.TraderPrivateGetV2WalletsTransfers(params)
 	if r2.Err != nil {
@@ -2505,7 +2492,6 @@ func (this *Alpaca) fetchTransactionsHelperBody(ch chan AsyncResult[[]Transactio
 	//
 	var results []any = this.FilterTransferEntries(response, typeVar, false)
 	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(results, currency, since, limit, params))}
-	return nil
 }
 
 func (this *Alpaca) FilterTransferEntries(response any, typeVar string, fromLedger bool) []any {
@@ -2555,7 +2541,7 @@ func (this *Alpaca) FetchDepositsWithdrawalsAsync(optionalArgs ...any) <-chan As
 	go this.fetchDepositsWithdrawalsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *Alpaca) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -2568,7 +2554,6 @@ func (this *Alpaca) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Transacti
 	}
 	var transactions []Transaction = r.Value
 	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ToArray(TransactionsToList(transactions)))}
-	return nil
 }
 
 /**
@@ -2587,7 +2572,7 @@ func (this *Alpaca) FetchDepositsAsync(optionalArgs ...any) <-chan AsyncResult[[
 	go this.fetchDepositsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *Alpaca) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -2600,7 +2585,6 @@ func (this *Alpaca) fetchDepositsBody(ch chan AsyncResult[[]Transaction], option
 	}
 	var transactions []Transaction = r.Value
 	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ToArray(TransactionsToList(transactions)))}
-	return nil
 }
 
 /**
@@ -2619,7 +2603,7 @@ func (this *Alpaca) FetchWithdrawalsAsync(optionalArgs ...any) <-chan AsyncResul
 	go this.fetchWithdrawalsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *Alpaca) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -2632,7 +2616,6 @@ func (this *Alpaca) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], opt
 	}
 	var transactions []Transaction = r.Value
 	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ToArray(TransactionsToList(transactions)))}
-	return nil
 }
 
 func (this *Alpaca) ParseTransaction(transaction map[string]any, optionalArgs ...any) Transaction {
@@ -2795,7 +2778,7 @@ func (this *Alpaca) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncResult[Ba
 	go this.fetchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Alpaca) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) any {
+func (this *Alpaca) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2870,7 +2853,6 @@ func (this *Alpaca) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs
 		"positions": positions,
 	}
 	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalance(response))}
-	return nil
 }
 
 func (this *Alpaca) ParseBalance(response map[string]any) map[string]any {
@@ -3069,7 +3051,7 @@ func (this *Alpaca) FetchTime(params ...any) (int64, error) {
  * @method
  * @name alpaca#fetchMarkets
  * @description retrieves data on all markets for alpaca
- * @see https://docs.alpaca.markets/reference/get-v2-assets
+ * @see https://docs.alpaca.markets/reference/get-v2-assets-1
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} an array of objects representing market data
  */
@@ -3086,8 +3068,8 @@ func (this *Alpaca) FetchMarkets(params ...any) ([]MarketInterface, error) {
  * @method
  * @name alpaca#fetchTrades
  * @description get the list of most recent trades for a particular symbol
- * @see https://docs.alpaca.markets/reference/cryptotrades
- * @see https://docs.alpaca.markets/reference/cryptolatesttrades
+ * @see https://docs.alpaca.markets/reference/cryptotrades-1
+ * @see https://docs.alpaca.markets/reference/cryptolatesttrades-1
  * @param {string} symbol unified symbol of the market to fetch trades for
  * @param {int} [since] timestamp in ms of the earliest trade to fetch
  * @param {int} [limit] the maximum amount of trades to fetch
@@ -3119,7 +3101,7 @@ func (this *Alpaca) FetchTrades(symbol string, options ...FetchTradesOptions) ([
  * @method
  * @name alpaca#fetchOrderBook
  * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
- * @see https://docs.alpaca.markets/reference/cryptolatestorderbooks
+ * @see https://docs.alpaca.markets/reference/cryptolatestorderbooks-1
  * @param {string} symbol unified symbol of the market to fetch the order book for
  * @param {int} [limit] the maximum amount of order book entries to return
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -3145,8 +3127,8 @@ func (this *Alpaca) FetchOrderBook(symbol string, options ...FetchOrderBookOptio
  * @method
  * @name alpaca#fetchOHLCV
  * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
- * @see https://docs.alpaca.markets/reference/cryptobars
- * @see https://docs.alpaca.markets/reference/cryptolatestbars
+ * @see https://docs.alpaca.markets/reference/cryptobars-1
+ * @see https://docs.alpaca.markets/reference/cryptolatestbars-1
  * @param {string} symbol unified symbol of the market to fetch OHLCV data for
  * @param {string} timeframe the length of time each candle represents
  * @param {int} [since] timestamp in ms of the earliest candle to fetch
@@ -3339,7 +3321,7 @@ func (this *Alpaca) CreateOrder(symbol string, typeVar string, side string, amou
  * @method
  * @name alpaca#cancelOrder
  * @description cancels an open order
- * @see https://docs.alpaca.markets/reference/deleteorderbyorderid
+ * @see https://docs.alpaca.markets/reference/deleteorderbyorderid-1
  * @param {string} id order id
  * @param {string} symbol unified symbol of the market the order was made in
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -3364,7 +3346,7 @@ func (this *Alpaca) CancelOrder(id string, options ...CancelOrderOptions) (Order
  * @method
  * @name alpaca#cancelAllOrders
  * @description cancel all open orders in a market
- * @see https://docs.alpaca.markets/reference/deleteallorders
+ * @see https://docs.alpaca.markets/reference/deleteallorders-1
  * @param {string} [symbol] alpaca cancelAllOrders cannot setting symbol, it will cancel all open orders
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
@@ -3388,7 +3370,7 @@ func (this *Alpaca) CancelAllOrders(options ...CancelAllOrdersOptions) ([]Order,
  * @method
  * @name alpaca#fetchOrder
  * @description fetches information on an order made by the user
- * @see https://docs.alpaca.markets/reference/getorderbyorderid
+ * @see https://docs.alpaca.markets/reference/getorderbyorderid-1
  * @param {string} id the order id
  * @param {string} symbol unified symbol of the market the order was made in
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -3413,7 +3395,7 @@ func (this *Alpaca) FetchOrder(id string, options ...FetchOrderOptions) (Order, 
  * @method
  * @name alpaca#fetchOrders
  * @description fetches information on multiple orders made by the user
- * @see https://docs.alpaca.markets/reference/getallorders
+ * @see https://docs.alpaca.markets/reference/getallorders-1
  * @param {string} symbol unified market symbol of the market orders were made in
  * @param {int} [since] the earliest time in ms to fetch orders for
  * @param {int} [limit] the maximum number of order structures to retrieve
@@ -3445,7 +3427,7 @@ func (this *Alpaca) FetchOrders(options ...FetchOrdersOptions) ([]Order, error) 
  * @method
  * @name alpaca#fetchOpenOrders
  * @description fetch all unfilled currently open orders
- * @see https://docs.alpaca.markets/reference/getallorders
+ * @see https://docs.alpaca.markets/reference/getallorders-1
  * @param {string} symbol unified market symbol of the market orders were made in
  * @param {int} [since] the earliest time in ms to fetch orders for
  * @param {int} [limit] the maximum number of order structures to retrieve
@@ -3477,7 +3459,7 @@ func (this *Alpaca) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([]Order,
  * @method
  * @name alpaca#fetchClosedOrders
  * @description fetches information on multiple closed orders made by the user
- * @see https://docs.alpaca.markets/reference/getallorders
+ * @see https://docs.alpaca.markets/reference/getallorders-1
  * @param {string} symbol unified market symbol of the market orders were made in
  * @param {int} [since] the earliest time in ms to fetch orders for
  * @param {int} [limit] the maximum number of order structures to retrieve
@@ -3597,7 +3579,7 @@ func (this *Alpaca) FetchDepositAddress(code string, options ...FetchDepositAddr
  * @method
  * @name alpaca#withdraw
  * @description make a withdrawal
- * @see https://docs.alpaca.markets/reference/createcryptotransferforaccount
+ * @see https://docs.alpaca.markets/reference/createcryptotransferforaccount-1
  * @param {string} code unified currency code
  * @param {float} amount the amount to withdraw
  * @param {string} address the address to withdraw to

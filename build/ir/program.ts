@@ -206,7 +206,7 @@ export function createInMemoryIRProgram(
         moduleResolution: ts.ModuleResolutionKind.Node16,
         noEmit: true,
         skipLibCheck: true,
-        strict: false,
+        strict: true,
     };
     const defaultHost = ts.createCompilerHost(options);
     const virtualPath = path.resolve(fileName);

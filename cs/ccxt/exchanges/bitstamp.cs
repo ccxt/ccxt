@@ -68,7 +68,7 @@ public partial class bitstamp : Exchange
         //         }
         //
         List<MarketInterface> result = new List<MarketInterface>();
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = this.safeDict(response, i);
             string baseId = this.safeString(market, "base_currency");
@@ -200,7 +200,7 @@ public partial class bitstamp : Exchange
         // fetchCurrencies invocations in the multi threaded runtimes
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         IReadOnlyList<object> arr = rawCurrencies;
-        for (int i = 0; i < (arr).Count; i++)
+        for (int i = 0; i < ((arr)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = this.safeDict(arr, i, new Dictionary<string, object>() {});
             string baseId = this.safeString(market, "base_currency");
@@ -514,7 +514,7 @@ public partial class bitstamp : Exchange
         }
         // if the market is still not defined
         // try to deduce it from used keys
-        if ((this.safeString(marketResolved, "id") == null))
+        if ((this.safeString(marketResolved, "symbol") == null))
         {
             marketResolved = this.getMarketFromTrade(((IDictionary<string, object>)trade));
         }
@@ -768,7 +768,7 @@ public partial class bitstamp : Exchange
         IList<object> finalResponse = response;
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", finalResponse }, { "timestamp", null }, { "datetime", null } };
         IList<object> responseEntries = response;
-        for (int i = 0; i < (responseEntries).Count; i++)
+        for (int i = 0; i < ((responseEntries)?.Count ?? 0); i++)
         {
             IDictionary<string, object> currencyBalance = this.safeDict(responseEntries, i);
             string currencyId = this.safeString(currencyBalance, "currency");
@@ -868,7 +868,7 @@ public partial class bitstamp : Exchange
     {
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", fees } };
         IList<object> feesList = fees;
-        for (int i = 0; i < (feesList).Count; i++)
+        for (int i = 0; i < ((feesList)?.Count ?? 0); i++)
         {
             IDictionary<string, object> feeRow = this.safeDict(feesList, i, new Dictionary<string, object>() {});
             Dictionary<string, object> fee = this.parseTradingFee(feeRow);
@@ -1353,9 +1353,7 @@ public partial class bitstamp : Exchange
     public async override Task<List<ccxt.FundingRateHistory>> FetchFundingRateHistory(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (bool?, IDictionary<string, object>) _tuple1 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
-        bool? paginate = _tuple1.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple1.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, "8h", paramsPaginate);
@@ -1375,9 +1373,7 @@ public partial class bitstamp : Exchange
         {
             request["since_timestamp"] = Math.Round((((double)(since ?? 0L)) / 1000.0));
         }
-        IList<object> _tuple2 = this.handleUntilOption("until_timestamp", request, paramsPaginate, 0.001);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple2[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple2[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("until_timestamp", request, paramsPaginate, 0.001);
         if ((limit != null))
         {
             requestUntil["limit"] = limit;
@@ -1783,11 +1779,11 @@ public partial class bitstamp : Exchange
             }
             // if the market is still not defined
             // try to deduce it from used keys
-            if ((this.safeString(market, "id") == null))
+            if ((this.safeString(market, "symbol") == null))
             {
                 market = this.getMarketFromTrade(item);
             }
-            string direction = (((((parsedTrade.side is { Length: > 0 } _text3 ? _text3 : null) == "buy"))) ? "in" : "out");
+            string direction = (((((parsedTrade.side is { Length: > 0 } _text1 ? _text1 : null) == "buy"))) ? "in" : "out");
             return this.safeLedgerEntry(new Dictionary<string, object>() { { "info", item }, { "id", parsedTrade.id }, { "timestamp", parsedTrade.timestamp }, { "datetime", parsedTrade.datetime }, { "direction", direction }, { "account", null }, { "referenceId", parsedTrade.order }, { "referenceAccount", null }, { "type", type }, { "currency", this.safeString(market, "base") }, { "amount", parsedTrade.amount }, { "before", null }, { "after", null }, { "status", "ok" }, { "fee", ccxt.BaseExchange.FromFee(parsedTrade.fee) } }, currency);
         }
         else
@@ -1995,9 +1991,7 @@ public partial class bitstamp : Exchange
         parameters ??= new Dictionary<string, object>();
         // For fiat withdrawals please provide all required additional parameters in the 'params'
         // Check https://www.bitstamp.net/api/ under 'Open bank withdrawal' for list and description.
-        IList<object> _tuple4 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple4[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple4[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         if ((this.markets == null))
         {
             await this.loadMarkets();
@@ -2193,7 +2187,7 @@ public partial class bitstamp : Exchange
             if ((errorDict != null))
             {
                 List<object> messages = this.parseErrorMessages(errorDict, new Dictionary<string, object>() {});
-                for (int i = 0; i < (messages).Count; i++)
+                for (int i = 0; i < ((messages)?.Count ?? 0); i++)
                 {
                     errors.Add(messages[i]);
                 }

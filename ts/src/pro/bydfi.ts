@@ -1017,14 +1017,14 @@ export default class bydfi extends bydfiRest {
             const step = this.safeString (params, 'step');
             if (step !== undefined) {
                 const snapshot: WsOrderBook = await this.subscribeSwapStepDepth (market, limit, params);
-                return this.limitOrderBook (snapshot, limit);
+                return this.limitOrderBook (snapshot, limit, true);
             }
             const channel = 'sub.depth';
             const requestParams: Dict = {
                 'symbol': market['id'],
             };
             const orderbook: WsOrderBook = await this.watchSwapPublic (channel, messageHash, requestParams, params);
-            return this.limitOrderBook (orderbook, limit);
+            return this.limitOrderBook (orderbook, limit, true);
         }
     }
 
@@ -1047,7 +1047,7 @@ export default class bydfi extends bydfiRest {
      * @ignore
      * @description the exchange streams a fixed depth, a requested limit is applied to the returned copy
      */
-    limitOrderBook (orderbook: WsOrderBook, limit: Int = undefined): WsOrderBook {
+    limitOrderBook (orderbook: WsOrderBook, limit: Int = undefined, counted: boolean = false): WsOrderBook {
         if (limit === undefined) {
             return orderbook;
         }
@@ -1066,15 +1066,19 @@ export default class bydfi extends bydfiRest {
                 asks.push (sourceAsks[i]);
             }
         }
-        const limited: WsOrderBook = this.orderBook ({
+        const snapshot: Dict = {
             'bids': bids,
             'asks': asks,
             'symbol': this.safeString (orderbook, 'symbol'),
             'timestamp': this.safeInteger (orderbook, 'timestamp'),
             'datetime': this.safeString (orderbook, 'datetime'),
             'nonce': this.safeInteger (orderbook, 'nonce'),
-        }, limit);
-        return limited;
+        };
+        // Swap levels include the order count in the third column.
+        if (counted) {
+            return this.countedOrderBook (snapshot, limit);
+        }
+        return this.orderBook (snapshot, limit);
     }
 
     handleSpotLimitDepth (client: Client, message: Dict): void {

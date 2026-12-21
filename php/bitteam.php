@@ -503,7 +503,7 @@ class bitteam extends Exchange {
         return $this->parse_markets($markets);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $id = $this->safe_string($market, 'name');
         $numericId = $this->safe_integer($market, 'id');
         $parts = explode('_', ($id));
@@ -2494,7 +2494,7 @@ class bitteam extends Exchange {
             $this->check_required_credentials();
             if ($method === 'POST') {
                 $requestBody = $this->json($request);
-            } elseif (strlen($query) !== 0) {
+            } elseif (mb_strlen($query) !== 0) {
                 $url .= '?' . $query;
             }
             $auth = $this->apiKey . ':' . $this->secret;
@@ -2504,7 +2504,7 @@ class bitteam extends Exchange {
                 'Authorization' => $signature,
                 'Content-Type' => 'application/json',
             );
-        } elseif (strlen($query) !== 0) {
+        } elseif (mb_strlen($query) !== 0) {
             $url .= '?' . $query;
         }
         $bodyResolved = $requestBody;

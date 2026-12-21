@@ -2,33 +2,46 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testBase58ToBinary() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    let mut b58_1 = Value::Str("Cn8eVZg".into());
-    let mut binary1 = Value::from(exchange.base58_to_binary(b58_1.clone(), &[]));
-    assert!((Value::from(exchange.binary_to_base58(binary1.clone(), &[])) == b58_1));
-    let mut b58_2 = Value::Str("StV1DL6CwTryKyV".into());
-    let mut binary2 = Value::from(exchange.base58_to_binary(b58_2.clone(), &[]));
-    assert!((Value::from(exchange.binary_to_base58(binary2.clone(), &[])) == b58_2));
-    let mut b58_3 = Value::Str("3yZe7d".into());
-    let mut binary3 = Value::from(exchange.base58_to_binary(b58_3.clone(), &[]));
-    assert!((Value::from(exchange.binary_to_base58(binary3.clone(), &[])) == b58_3));
-    let mut b58_4 = Value::Str("2g".into());
-    let mut binary4 = Value::from(exchange.base58_to_binary(b58_4.clone(), &[]));
-    assert!((Value::from(exchange.binary_to_base58(binary4.clone(), &[])) == b58_4));
-    let mut b58_5 = Value::Str("8Qq".into());
-    let mut binary5 = Value::from(exchange.base58_to_binary(b58_5.clone(), &[]));
-    assert!((Value::from(exchange.binary_to_base58(binary5.clone(), &[])) == b58_5));
-    let mut b58_6 = Value::Str("ZiCa".into());
-    let mut binary6 = Value::from(exchange.base58_to_binary(b58_6.clone(), &[]));
-    assert!((Value::from(exchange.binary_to_base58(binary6.clone(), &[])) == b58_6));
-    let mut b58_7 = Value::Str("4SoiMiEYtTt5tPdi81Fik".into());
-    let mut binary7 = Value::from(exchange.base58_to_binary(b58_7.clone(), &[]));
-    assert!((Value::from(exchange.binary_to_base58(binary7.clone(), &[])) == b58_7));
-    assert!((exchange.parse_number(Value::Null, &[]) == Value::Null));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let b58_1 = "Cn8eVZg";
+    let binary1 = exchange.base58_to_binary(Value::from(b58_1), &[]);
+    assert!((&Value::from(exchange.binary_to_base58(binary1, &[])) == &Value::from(b58_1)));
+    let b58_2 = "StV1DL6CwTryKyV";
+    let binary2 = exchange.base58_to_binary(Value::from(b58_2), &[]);
+    assert!((&Value::from(exchange.binary_to_base58(binary2, &[])) == &Value::from(b58_2)));
+    let b58_3 = "3yZe7d";
+    let binary3 = exchange.base58_to_binary(Value::from(b58_3), &[]);
+    assert!((&Value::from(exchange.binary_to_base58(binary3, &[])) == &Value::from(b58_3)));
+    let b58_4 = "2g";
+    let binary4 = exchange.base58_to_binary(Value::from(b58_4), &[]);
+    assert!((&Value::from(exchange.binary_to_base58(binary4, &[])) == &Value::from(b58_4)));
+    let b58_5 = "8Qq";
+    let binary5 = exchange.base58_to_binary(Value::from(b58_5), &[]);
+    assert!((&Value::from(exchange.binary_to_base58(binary5, &[])) == &Value::from(b58_5)));
+    let b58_6 = "ZiCa";
+    let binary6 = exchange.base58_to_binary(Value::from(b58_6), &[]);
+    assert!((&Value::from(exchange.binary_to_base58(binary6, &[])) == &Value::from(b58_6)));
+    let b58_7 = "4SoiMiEYtTt5tPdi81Fik";
+    let binary7 = exchange.base58_to_binary(Value::from(b58_7), &[]);
+    assert!((&Value::from(exchange.binary_to_base58(binary7, &[])) == &Value::from(b58_7)));
+    assert!(matches!(&exchange.parse_number(&NULL, &[]), Value::Null));
 }

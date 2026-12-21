@@ -230,7 +230,7 @@ public partial class upbit : Exchange
     public virtual Dictionary<string, object> parseBalanceList(IList<object> response)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response }, { "timestamp", null }, { "datetime", null } };
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> balance = this.safeDict(response, i);
             string currencyId = this.safeString(balance, "currency");
@@ -345,7 +345,7 @@ public partial class upbit : Exchange
         //
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         List<object> orderbooks = response;
-        for (int i = 0; i < (orderbooks).Count; i++)
+        for (int i = 0; i < ((orderbooks)?.Count ?? 0); i++)
         {
             IDictionary<string, object> orderbook = this.safeDict(orderbooks, i, new Dictionary<string, object>() {});
             string marketId = this.safeString(orderbook, "market");
@@ -438,7 +438,7 @@ public partial class upbit : Exchange
             // ticker/all returns every market of the requested quote currencies with a single request
             List<object> quoteIds = new List<object>();
             List<object> marketSymbols = this.symbols;
-            for (int i = 0; i < (marketSymbols).Count; i++)
+            for (int i = 0; i < ((marketSymbols)?.Count ?? 0); i++)
             {
                 Dictionary<string, object> market = this.market(((string)marketSymbols[i]));
                 string quoteId = ((string)(market != null && market.ContainsKey("quoteId") ? market["quoteId"] : null));
@@ -449,7 +449,7 @@ public partial class upbit : Exchange
             }
             List<string> sortedQuoteIds = this.sort(quoteIds);
             string quoteCurrencies = "";
-            for (int i = 0; i < (sortedQuoteIds).Count; i++)
+            for (int i = 0; i < ((sortedQuoteIds)?.Count ?? 0); i++)
             {
                 if ((quoteCurrencies != ""))
                 {
@@ -463,7 +463,7 @@ public partial class upbit : Exchange
         IList<object> ids = this.marketIds(symbolsNormalized);
         List<Task<List<object>>> promises = new List<Task<List<object>>>();
         List<object> queries = this.idsQueryStrings(ids);
-        for (int i = 0; i < (queries).Count; i++)
+        for (int i = 0; i < ((queries)?.Count ?? 0); i++)
         {
             promises.Add(this.publicGetTicker(this.extend(new Dictionary<string, object>() { { "markets", this.safeString(queries, i, "") } }, parameters)));
         }
@@ -504,7 +504,7 @@ public partial class upbit : Exchange
     {
         string idsString = "";
         List<object> queries = new List<object>();
-        for (int i = 0; i < (ids).Count; i++)
+        for (int i = 0; i < ((ids)?.Count ?? 0); i++)
         {
             if ((idsString != ""))
             {
@@ -730,7 +730,7 @@ public partial class upbit : Exchange
         }
         List<MarketInterface> fetchMarketResponse = await this.FetchMarkets(parameters);
         Dictionary<string, object> response = new Dictionary<string, object>() {};
-        for (int i = 0; i < (fetchMarketResponse).Count; i++)
+        for (int i = 0; i < ((fetchMarketResponse)?.Count ?? 0); i++)
         {
             IDictionary<string, object> item = this.safeDict(ccxt.BaseExchange.FromMarketInterfaceList(fetchMarketResponse), i);
             Dictionary<string, object> element = new Dictionary<string, object>() {};
@@ -1595,7 +1595,7 @@ public partial class upbit : Exchange
         string marketId = this.safeString(order, "market");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
         List<ccxt.Trade> trades = this.parseTrades(this.safeList(order, "trades", new List<object>() {}), marketResolved, null, null, new Dictionary<string, object>() { { "order", id }, { "type", type } });
-        Int64 numTrades = (trades).Count;
+        Int64 numTrades = ((trades)?.Count ?? 0);
         if ((numTrades > 0L))
         {
             // the timestamp in fetchOrder trades is missing
@@ -1723,9 +1723,7 @@ public partial class upbit : Exchange
         {
             request["limit"] = limit;
         }
-        IList<object> _tuple6 = this.handleUntilOption("end_time", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple6[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple6[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end_time", request, parameters);
         List<object> response = await this.privateGetOrdersClosed(this.extend(requestUntil, paramsUntil));
         //
         //     [
@@ -1788,9 +1786,7 @@ public partial class upbit : Exchange
         {
             request["limit"] = limit;
         }
-        IList<object> _tuple7 = this.handleUntilOption("end_time", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple7[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple7[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end_time", request, parameters);
         List<object> response = await this.privateGetOrdersClosed(this.extend(requestUntil, paramsUntil));
         //
         //     [
@@ -1962,9 +1958,7 @@ public partial class upbit : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> currency = this.currency(code);
-        (string?, IDictionary<string, object>) _tuple8 = this.handleNetworkCodeAndParams(parameters);
-        string networkCode = _tuple8.Item1;
-        IDictionary<string, object> paramsNetworkCode = _tuple8.Item2;
+        (string networkCode, IDictionary<string, object> paramsNetworkCode) = this.handleNetworkCodeAndParams(parameters);
         if ((networkCode == null))
         {
             throw new ArgumentsRequired((this.id + " fetchDepositAddress requires params[\"network\"]"));
@@ -2041,9 +2035,7 @@ public partial class upbit : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple9 = this.handleParamString(parameters, "tag");
-        string tagResolved = ((string)_tuple9[0]);
-        IDictionary<string, object> paramsTag = ((IDictionary<string, object>)_tuple9[1]);
+        (string tagResolved, IDictionary<string, object> paramsTag) = this.handleParamString(parameters, "tag");
         if ((this.markets == null))
         {
             await this.loadMarkets();

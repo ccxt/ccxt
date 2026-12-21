@@ -333,13 +333,13 @@ class hibachi extends Exchange {
         ));
     }
 
-    public function get_account_id(): float {
+    public function get_account_id(): ?int {
         $this->check_required_credentials();
         $id = $this->parse_to_int($this->accountId);
         return $id;
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $marketId = $this->safe_string($market, 'symbol');
         $numericId = $this->safe_number($market, 'id');
         $marketType = 'swap';
@@ -910,7 +910,7 @@ class hibachi extends Exchange {
         return $result;
     }
 
-    public function order_message(?array $market, float $nonce, float $feeRate, ?string $type, ?string $side, ?float $amount, ?float $price = null): string {
+    public function order_message(?array $market, ?int $nonce, float $feeRate, ?string $type, ?string $side, ?float $amount, ?float $price = null): string {
         $sideInternal = 0;
         if ($side === 'sell') {
             $sideInternal = 0;
@@ -959,7 +959,7 @@ class hibachi extends Exchange {
         return $message;
     }
 
-    public function create_order_request(float $nonce, ?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
+    public function create_order_request(?int $nonce, ?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
         if ($type === null) {
             throw new ArgumentsRequired($this->id . ' requires a type argument');
         }
@@ -1101,7 +1101,7 @@ class hibachi extends Exchange {
         return $ret;
     }
 
-    public function edit_order_request(float $nonce, ?string $id, ?string $symbol, ?string $type, ?string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
+    public function edit_order_request(?int $nonce, ?string $id, ?string $symbol, ?string $type, ?string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
         if ($type === null) {
             throw new ArgumentsRequired($this->id . ' requires a type argument');
         }
@@ -1447,7 +1447,7 @@ class hibachi extends Exchange {
     }
 
     public function sign_message(string $message, string $privateKey): string {
-        if (strlen($privateKey) === 44) {
+        if (mb_strlen($privateKey) === 44) {
             // For Exchange Managed account, the key length is 44 and we use HMAC to sign the message
             return $this->hmac($message, $this->encode($privateKey), 'sha256', 'hex');
         } else {
@@ -1963,7 +1963,7 @@ class hibachi extends Exchange {
         if ($method === 'GET') {
             $request = $this->omit($params, $this->extract_params($path));
             $query = $this->urlencode($request);
-            if (strlen($query) !== 0) {
+            if (mb_strlen($query) !== 0) {
                 $url .= '?' . $query;
             }
         }
@@ -2546,17 +2546,18 @@ class hibachi extends Exchange {
         //     "markPrice": "3514.288858",
         //     "spotPrice": "3514.715000",
         //     "symbol": "ETH/USDT-P",
+        //     "timestampMs": 1712707190000,
         //     "tradePrice": "2372.746570"
         // }
         //
         $funding = $this->safe_dict($response, 'fundingRateEstimation', array());
-        $timestamp = $this->milliseconds();
+        $timestamp = $this->safe_integer($response, 'timestampMs');
         $nextFundingTimestamp = $this->safe_integer_product($funding, 'nextFundingTimestamp', 1000);
         return array(
-            'info' => $funding,
+            'info' => $response,
             'symbol' => $market['symbol'],
-            'markPrice' => null,
-            'indexPrice' => null,
+            'markPrice' => $this->safe_number($response, 'markPrice'),
+            'indexPrice' => $this->safe_number($response, 'spotPrice'),
             'interestRate' => $this->parse_number('0'),
             'estimatedSettlePrice' => null,
             'timestamp' => $timestamp,
@@ -2570,7 +2571,7 @@ class hibachi extends Exchange {
             'previousFundingRate' => null,
             'previousFundingTimestamp' => null,
             'previousFundingDatetime' => null,
-            'interval' => '8h',
+            'interval' => '1h',
         );
     }
 

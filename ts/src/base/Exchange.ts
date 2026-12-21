@@ -3,8 +3,6 @@
 import type { Dispatcher } from 'undici';
 import { secp256k1 } from '@noble/curves/secp256k1.js';
 import { keccak_256 } from '@noble/hashes/sha3.js';
-import { getStarkKey, ethSigToPrivate, sign as starknetCurveSign } from '@scure/starknet';
-import { sha256 } from '@noble/hashes/sha2.js';
 import { sha1 } from '@noble/hashes/legacy.js';
 import * as functions from './functions.js';
 // import {
@@ -51,9 +49,7 @@ import { ArrayCache, ArrayCacheByTimestamp } from './ws/Cache.js';
 import { totp } from './functions/totp.js';
 import { decryptPrivateKey } from './functions/crypto-decrypt.js';
 import { abiEncode, TypedDataEncoder } from './functions/ethabi.js';
-import init, * as zklink from '../static_dependencies/zklink/zklink-sdk-web.js';
-import * as Starknet from './functions/starknet.js';
-import { Long } from '../static_dependencies/dydx-v4-client/helpers.js';
+import { dynamicImport } from './functions/dynamicImport.js';
 
 const {
     isNode,
@@ -167,22 +163,11 @@ const {
 export type { Market, Trade, Fee, Ticker, OHLCV, OHLCVC, Order, OrderBook, Balance, Balances, Dictionary, Transaction, Currency, MinMax, IndexType, NullableIndexType, Int, Bool, OrderType, OrderSide, Position, LedgerEntry, BorrowInterest, OpenInterest, LeverageTier, TransferEntry, CrossBorrowRate, FundingRateHistory, Liquidation, FundingHistory, OrderRequest, MarginMode, Tickers, Greeks, Option, OptionChain, Str, Num, MarketInterface, CurrencyInterface, BalanceAccount, MarginModes, MarketType, Leverage, Leverages, LastPrice, LastPrices, Account, Strings, Conversion, DepositAddress, LongShortRatio, ADL } from './types.js';
 // ----------------------------------------------------------------------------
 //
-const dynamicImport = async (moduleName: string) => await import (/* webpackIgnore: true */ /* @vite-ignore */ moduleName); // both bundler hints needed so optional proxy-agent modules are not statically resolved, see https://github.com/ccxt/ccxt/issues/21555
-//
-// ----------------------------------------------------------------------------
-//
 type ProxyCallback = (url: Str, method: Str, headers: NullableDict, body: unknown) => Str;
 type LegacyAgent = { options?: { rejectUnauthorized?: boolean }, proxy?: string | URL };
 type ProxyAgentConstructor = new (url: string) => LegacyAgent;
-let protobufMexc: NullableDict = undefined;
-const bydfiProtobuf: Dict = {};
-let encodeAsAny: ((message: any) => any) | undefined = undefined;
-let AuthInfo: any = undefined;
-let Tx: any = undefined;
-let TxBody: any = undefined;
-let TxRaw: any = undefined;
-let SignDoc: any = undefined;
-let SignMode: any = undefined;
+type StreamPromises = typeof import ('node:stream/promises');
+let streamPipeline: StreamPromises['pipeline'] | undefined = undefined;
 // onJsonResponse regex, hoisted to module scope (shared safely: String.replace resets
 // lastIndex on the global regex) - profiled neutral vs a function-local literal
 // (<2%, within noise, V8 caches the compiled literal anyway), kept hoisted for tidiness
@@ -241,7 +226,7 @@ export class BaseExchange {
     [key: string]: any;
 
     // this is updated by vss.js when building
-    static ccxtVersion = '4.5.97';
+    static ccxtVersion = '4.5.98';
 
     options: Dict;
 
@@ -685,8 +670,6 @@ export class BaseExchange {
         }
         this.newUpdates = (this.options['newUpdates'] !== undefined) ? this.options['newUpdates'] : true;
         this.afterConstruct (userConfig);
-        // exchange specific libs
-        this.loadExchangeSpecificFiles ();
     }
 
     /**
@@ -697,25 +680,6 @@ export class BaseExchange {
      */
     setValidateServerSsl (validate: boolean): void {
         this.validateServerSsl = validate;
-    }
-
-    async loadExchangeSpecificFiles (): Promise<void> {
-        if (this.id === 'mexc') {
-            try {
-                const compiled = await import ('../protobuf/mexc/compiled.cjs');
-                protobufMexc = compiled.default;
-            } catch (e) {
-                // TODO: handle error
-            }
-        }
-        if (this.id === 'bydfi') {
-            try {
-                bydfiProtobuf['spot'] = await import ('../protobuf/bydfi/compiled.cjs');
-                bydfiProtobuf['contract'] = await import ('../protobuf/bydfi/contract.cjs');
-            } catch (e) {
-                // Report a missing protobufjs dependency only when a binary frame arrives.
-            }
-        }
     }
 
     uuid5 (namespace: string, name: string): string {
@@ -847,7 +811,7 @@ export class BaseExchange {
     async loadHttpProxyAgent (): Promise<import('node:http').Agent> {
         // for `http://` protocol proxy-urls, we need to load `http` module only on first call
         if (this.httpAgent === undefined) {
-            const httpModule = await import (/* webpackIgnore: true */'node:http');
+            const httpModule: typeof import('node:http') = await dynamicImport ('node:http');
             this.httpAgent = new httpModule.Agent ();
         }
         return this.httpAgent;
@@ -892,58 +856,6 @@ export class BaseExchange {
 
     binaryToString (binary: Uint8Array): string {
         return this.decode (binary);
-    }
-
-    decodeBydfiSpot (data: unknown): Dict {
-        const protobuf = bydfiProtobuf['spot'];
-        if (protobuf === undefined) {
-            throw new NotSupported (this.id + ' requires protobuf to decode messages, please install it with `npm install protobufjs`');
-        }
-        const bytes = (data instanceof ArrayBuffer) ? new Uint8Array (data) : data;
-        return protobuf.default.PushDataV3ApiWrapper.decode (bytes).toJSON ();
-    }
-
-    decodeBydfiContract (data: unknown): Dict {
-        const protobuf = bydfiProtobuf['contract'];
-        if (protobuf === undefined) {
-            throw new NotSupported (this.id + ' requires protobuf to decode messages, please install it with `npm install protobufjs`');
-        }
-        const bytes = (data instanceof ArrayBuffer) ? new Uint8Array (data) : data;
-        return protobuf.default.bydfi.contract.ContractWrapper.decode (bytes).toJSON ();
-    }
-
-    decodeProtoMsg (data: any): Dict {
-        if (protobufMexc === undefined) {
-            throw new NotSupported (this.id + ' requires protobuf to decode messages, please install it with `npm install protobufjs`');
-        }
-        // browser case: ArrayBuffer -> Uint8Array
-        let dataBytes = data;
-        if (data instanceof ArrayBuffer) {
-            dataBytes = new Uint8Array (data);
-        }
-        if (dataBytes instanceof Uint8Array) {
-            const decoded = protobufMexc['PushDataV3ApiWrapper'].decode (dataBytes);
-            const dict = decoded.toJSON ();
-            //  {
-            //    "channel":"spot@public.kline.v3.api.pb@BTCUSDT@Min1",
-            //    "symbol":"BTCUSDT",
-            //    "symbolId":"2fb942154ef44a4ab2ef98c8afb6a4a7",
-            //    "createTime":"1754737941062",
-            //    "publicSpotKline":{
-            //       "interval":"Min1",
-            //       "windowStart":"1754737920",
-            //       "openingPrice":"117317.31",
-            //       "closingPrice":"117325.26",
-            //       "highestPrice":"117341",
-            //       "lowestPrice":"117317.3",
-            //       "volume":"3.12599854",
-            //       "amount":"366804.43",
-            //       "windowEnd":"1754737980"
-            //    }
-            // }
-            return dict;
-        }
-        return dataBytes;
     }
 
     /**
@@ -992,7 +904,7 @@ export class BaseExchange {
                     // keep undici >= 7.29.1: 7.28.0-7.29.0 deferred every write on an idle kept-alive socket
                     // behind setTimeout(0) (~1.3ms/request, p50 1.74ms vs 0.43ms), fixed upstream in
                     // https://github.com/nodejs/undici/issues/5493 (PRs 5499 and 5707)
-                    const undiciModule = await import (/* webpackIgnore: true */ 'undici');
+                    const undiciModule = await dynamicImport ('undici');
                     this.undiciModule = undiciModule;
                     this.fetchImplementation = undiciModule.fetch;
                     // redirects are never followed - exchange rest apis do not redirect legitimately,
@@ -1001,8 +913,12 @@ export class BaseExchange {
                     this.fetchDispatcher = new undiciModule.Agent (this.getDispatcherOptions (true));
                     // node:zlib for transparent gzip/br/deflate response decompression (see undiciBody),
                     // node:http for the reason phrases that undici.request responses do not carry
-                    this.zlibModule = await import (/* webpackIgnore: true */ 'node:zlib');
-                    const httpModule = await import (/* webpackIgnore: true */ 'node:http');
+                    this.zlibModule = await dynamicImport ('node:zlib');
+                    if (streamPipeline === undefined) {
+                        const streams: StreamPromises = await dynamicImport ('node:stream/promises');
+                        streamPipeline = streams.pipeline;
+                    }
+                    const httpModule = await dynamicImport ('node:http');
                     this.httpStatusTexts = httpModule.STATUS_CODES;
                     this.fetchIsNative = true;
                     return;
@@ -1236,10 +1152,16 @@ export class BaseExchange {
             return binary ? await res.body.arrayBuffer () : await res.body.text ();
         }
         const chunks: Buffer[] = [];
-        res.body.pipe (decompressor);
-        for await (const chunk of decompressor) {
-            chunks.push (chunk);
+        if (streamPipeline === undefined) {
+            const streams: StreamPromises = await dynamicImport ('node:stream/promises');
+            streamPipeline = streams.pipeline;
         }
+        // A bare pipe leaves the decompressor waiting if the socket fails mid-body.
+        await streamPipeline (res.body, decompressor, async (source: AsyncIterable<Buffer>) => {
+            for await (const chunk of source) {
+                chunks.push (chunk);
+            }
+        });
         const buffer = Buffer.concat (chunks);
         return binary ? buffer : buffer.toString ('utf8');
     }
@@ -1407,9 +1329,11 @@ export class BaseExchange {
         const timeout = setTimeout (() => {
             controller.abort ();
         }, this.timeout);
-        let response: Dict;
+        let response: Dict | undefined;
         try {
             response = (this.fetchIsNative && (this.undiciModule !== undefined)) ? await this.undiciRequest (requestUrl, params) : await fetchImplementation (requestUrl, params);
+            // Keep the abort timer active until the response body has been consumed.
+            return await this.handleRestResponse (response, requestUrl, method, requestHeaders, requestBody);
         } catch (error: any) {
             const e: (Error & { code?: string, cause?: Error }) | undefined = error;
             if ((e instanceof this.AbortError) || ((e !== undefined) && ((e.name === 'AbortError') || (e.name === 'TimeoutError')))) {
@@ -1417,7 +1341,8 @@ export class BaseExchange {
             }
             // undici wraps the underlying transport error into TypeError('fetch failed') with a cause
             const causeMessage = ((e !== undefined) && (e.cause !== undefined) && (e.cause !== null) && (e.cause.message !== undefined)) ? (': ' + e.cause.message) : '';
-            if ((e instanceof this.FetchError) || (e instanceof TypeError)) {
+            // A TypeError in the exchange's response parser is not a transport failure.
+            if ((response === undefined) && ((e instanceof this.FetchError) || (e instanceof TypeError))) {
                 throw new NetworkError (this.id + ' ' + method + ' ' + requestUrl + ' fetch failed' + causeMessage);
             }
             // undici.request and other runtimes signal connection failures with error classes carrying a string code
@@ -1429,7 +1354,6 @@ export class BaseExchange {
         } finally {
             clearTimeout (timeout);
         }
-        return await this.handleRestResponse (response, requestUrl, method, requestHeaders, requestBody);
     }
 
     jsonStringifyWithNull (obj: unknown): string {
@@ -1769,13 +1693,13 @@ export class BaseExchange {
         return new CountedOrderBook (snapshot, depth);
     }
 
-    handleMessage (client: Client, message: Dict) {} // stub to override
+    handleMessage (client: Client, message: Dict): void {} // stub to override
 
-    handleTextMessage (client: Client, message: string) {} // stub to override
+    handleTextMessage (client: Client, message: string): void {} // stub to override
 
-    handleListMessage (client: Client, message: List) {} // stub to override
+    handleListMessage (client: Client, message: List): void {} // stub to override
 
-    handleBinaryMessage (client: Client, message: unknown) {} // stub to override
+    handleBinaryMessage (client: Client, message: unknown): void {} // stub to override
 
     routeMessage (client: Client, message: Dict | List | string | Uint8Array): void {
         // the transport hands over a parsed frame: a json object, a json array, a text frame or raw bytes
@@ -2043,13 +1967,13 @@ export class BaseExchange {
         // console.log ('Connected to', client.url)
     }
 
-    onError (client: Client, error: any) {
+    onError (client: Client, error: unknown): void {
         if ((client.url in this.clients) && (this.clients[client.url].error !== undefined)) {
             delete this.clients[client.url];
         }
     }
 
-    onClose (client: Client, error: any) {
+    onClose (client: Client, error: unknown): void {
         if (client.error !== undefined) {
             // connection closed due to an error, do nothing
         } else {
@@ -2100,7 +2024,11 @@ export class BaseExchange {
         return value !== undefined && value !== null;
     }
 
-    arraySlice (array: List | Uint8Array | string | Dict, first: number, second: Int = undefined): any {
+    /* eslint-disable no-unused-vars */
+    arraySlice<T> (array: T[], first: number, second?: Int): T[];
+    arraySlice (array: List | Uint8Array | string | Dict, first: number, second?: Int): any;
+    /* eslint-enable no-unused-vars */
+    arraySlice (array: List | Uint8Array | string | Dict, first: number, second: Int = undefined): unknown {
         if (second === undefined) {
             return array.slice (first);
         }
@@ -2169,328 +2097,6 @@ export class BaseExchange {
         return addressHex;
     }
 
-    retrieveStarkAccount (signature: string, accountClassHash: Str, accountProxyClassHash: Str): Dict {
-        if ((accountClassHash === undefined) || (accountProxyClassHash === undefined)) {
-            throw new ArgumentsRequired (this.id + ' retrieveStarkAccount() requires the account and proxy class hashes');
-        }
-        const privateKey = ethSigToPrivate (signature);
-        const publicKey = getStarkKey (privateKey);
-        const callData = Starknet.compileCalldata ({
-            'implementation': accountClassHash,
-            'selector': Starknet.getSelectorFromName ('initialize'),
-            'calldata': Starknet.compileCalldata ({
-                'signer': publicKey,
-                'guardian': '0',
-            }),
-        });
-        const address = Starknet.calculateContractAddressFromHash (
-            publicKey,
-            accountProxyClassHash,
-            callData,
-            0
-        );
-        return {
-            privateKey,
-            publicKey,
-            address,
-        };
-    }
-
-    starknetEncodeStructuredData (domain: Dict, messageTypes: Dict, messageData: Dict, address: Str): string {
-        if (address === undefined) {
-            throw new ArgumentsRequired (this.id + ' starknetEncodeStructuredData() requires an address');
-        }
-        const typeDefinitions: Dict = messageTypes;
-        const types = Object.keys (typeDefinitions);
-        const typesLength = types.length;
-        if (typesLength > 1) {
-            throw new NotSupported (this.id + ' starknetEncodeStructuredData only support single type');
-        }
-        const request = {
-            'domain': domain,
-            'primaryType': types[0],
-            'types': this.extend ({
-                'StarkNetDomain': [
-                    { 'name': 'name', 'type': 'felt' },
-                    { 'name': 'chainId', 'type': 'felt' },
-                    { 'name': 'version', 'type': 'felt' },
-                ],
-            }, typeDefinitions),
-            'message': messageData,
-        };
-        const msgHash = Starknet.getMessageHash (request, address);
-        return msgHash;
-    }
-
-    starknetSign (msgHash: string, pri: string): string {
-        // TODO: unify to ecdsa
-        const signature = starknetCurveSign (msgHash.replace ('0x', ''), pri.replace ('0x', ''));
-        return this.json ([ signature.r.toString (), signature.s.toString () ]);
-    }
-
-    extendedStarknetSign (msgHash: string, pri: string): string {
-        const signature = starknetCurveSign (msgHash.replace ('0x', ''), pri.replace ('0x', ''));
-        return this.json ([ signature.r.toString (), signature.s.toString () ]);
-    }
-
-    extendedStarknetGetSelectorFromName (name: string): string {
-        return Starknet.getSelectorFromName (name);
-    }
-
-    extendedStarknetComputePoseidonHashOnElements (data: List): string {
-        return Starknet.computePoseidonHashOnElements (data);
-    }
-
-    async getZKContractSignatureObj (seed: string, params: Dict = {}): Promise<unknown> {
-        const formattedSlotId = BigInt ('0x' + this.remove0xPrefix (this.hash (this.encode (this.safeString (params, 'slotId', '')), sha256, 'hex'))).toString ();
-        const formattedNonce = BigInt ('0x' + this.remove0xPrefix (this.hash (this.encode (this.safeString (params, 'nonce', '')), sha256, 'hex'))).toString ();
-        const formattedUint64 = '18446744073709551615';
-        const formattedUint32 = '4294967295';
-        let accountIdString = Precise.stringMod (this.safeString (params, 'accountId', '0'), formattedUint32);
-        if (accountIdString === undefined) {
-            accountIdString = '0';
-        }
-        let slotIdString = Precise.stringDiv (Precise.stringMod (formattedSlotId, formattedUint64), formattedUint32);
-        if (slotIdString === undefined) {
-            slotIdString = '0';
-        }
-        let nonceString = Precise.stringMod (formattedNonce, formattedUint32);
-        if (nonceString === undefined) {
-            nonceString = '0';
-        }
-        const accountId = parseInt (accountIdString, 10);
-        const slotId = parseInt (slotIdString, 10);
-        const nonce = parseInt (nonceString, 10);
-        await init ();
-        const _signer = zklink.newRpcSignerWithProvider ({});
-        await _signer.initZklinkSigner (seed);
-        const pairId = this.safeInteger (params, 'pairId', 0);
-        let sizeString = Precise.stringMul (this.safeString (params, 'size', '0'), '1e18');
-        if (sizeString === undefined) {
-            sizeString = '0';
-        }
-        let priceString = Precise.stringMul (this.safeString (params, 'price', '0'), '1e18');
-        if (priceString === undefined) {
-            priceString = '0';
-        }
-        let makerFeeRateString = Precise.stringMul (this.safeString (params, 'makerFeeRate', '0'), '10000');
-        if (makerFeeRateString === undefined) {
-            makerFeeRateString = '0';
-        }
-        let takerFeeRateString = Precise.stringMul (this.safeString (params, 'takerFeeRate', '0'), '10000');
-        if (takerFeeRateString === undefined) {
-            takerFeeRateString = '0';
-        }
-        const tx_builder = new zklink.ContractBuilder (
-            accountId,
-            0,
-            slotId,
-            nonce,
-            pairId,
-            sizeString,
-            priceString,
-            this.safeString (params, 'direction') === 'BUY',
-            parseInt (makerFeeRateString),
-            parseInt (takerFeeRateString),
-            false
-        );
-        const contractor = zklink.newContract (tx_builder);
-        // const signer = ZkLinkSigner.ethSig(seed);
-        // const signer = new Signer(seed);
-        contractor?.sign (_signer?.getZkLinkSigner ());
-        const tx = contractor.jsValue ();
-        const zkSign = tx?.signature?.signature;
-        return zkSign;
-    }
-
-    async getZKTransferSignatureObj (seed: string, params: Dict = {}): Promise<unknown> {
-        await init ();
-        const _signer = zklink.newRpcSignerWithProvider ({});
-        await _signer.initZklinkSigner (seed);
-        let nonce: Str = this.safeString (params, 'nonce', '0');
-        if (this.safeBool (params, 'isContract', false)) {
-            const formattedUint32 = '4294967295';
-            const formattedNonce = BigInt ('0x' + this.remove0xPrefix (this.hash (this.encode (nonce), sha256, 'hex'))).toString ();
-            nonce = Precise.stringMod (formattedNonce, formattedUint32);
-        }
-        const zkAccountId = this.safeNumber (params, 'zkAccountId', 0);
-        const subAccountId = this.safeNumber (params, 'subAccountId', 0);
-        const receiverSubAccountId = this.safeNumber (params, 'receiverSubAccountId', 0);
-        const tokenId = this.safeNumber (params, 'tokenId', 0);
-        const timestampSeconds = this.safeNumber (params, 'timestampSeconds', 0);
-        const zkAccountIdArg = (zkAccountId === undefined) ? 0 : zkAccountId;
-        const subAccountIdArg = (subAccountId === undefined) ? 0 : subAccountId;
-        const receiverSubAccountIdArg = (receiverSubAccountId === undefined) ? 0 : receiverSubAccountId;
-        const tokenIdArg = (tokenId === undefined) ? 0 : tokenId;
-        const timestampSecondsArg = (timestampSeconds === undefined) ? 0 : timestampSeconds;
-        const tx_builder = new zklink.TransferBuilder (
-            zkAccountIdArg,
-            this.safeString (params, 'receiverAddress', ''),
-            subAccountIdArg,
-            receiverSubAccountIdArg,
-            tokenIdArg,
-            this.safeString (params, 'fee', '0'),
-            this.safeString (params, 'amount', '0'),
-            this.parseToInt (nonce),
-            timestampSecondsArg
-        );
-        const contractor = zklink.newTransfer (tx_builder);
-        // const signer = ZkLinkSigner.ethSig(seed);
-        // const signer = new Signer(seed);
-        contractor?.sign (_signer?.getZkLinkSigner ());
-        const tx = contractor.jsValue ();
-        const zkSign = tx?.signature?.signature;
-        return zkSign;
-    }
-
-    async loadDydxProtos (): Promise<void> {
-        // load dydx protos
-        const [ registry, transaction, signing ] = await Promise.all ([
-            import ('../static_dependencies/dydx-v4-client/registry.js'),
-            import ('../static_dependencies/dydx-v4-client/cosmos/tx/v1beta1/tx.js'),
-            import ('../static_dependencies/dydx-v4-client/cosmos/tx/signing/v1beta1/signing.js'),
-        ]);
-        encodeAsAny = registry.encodeAsAny;
-        AuthInfo = transaction.AuthInfo;
-        Tx = transaction.Tx;
-        TxBody = transaction.TxBody;
-        TxRaw = transaction.TxRaw;
-        SignDoc = transaction.SignDoc;
-        SignMode = signing.SignMode;
-    }
-
-    toDydxLong (numStr: Str): object {
-        return Long.fromString (numStr);
-    }
-
-    retrieveDydxCredentials (privateKey: Str): object {
-        const privateKeyBytes = this.base16ToBinary (this.remove0xPrefix (privateKey));
-        const publicKeyBytes = secp256k1.getPublicKey (privateKeyBytes, true);
-        return {
-            'privateKey': privateKeyBytes,
-            'publicKey': publicKeyBytes,
-        };
-    }
-
-    encodeDydxTxForSimulation (
-        message: Dict,
-        memo: Str,
-        sequence: Str,
-        publicKey: Dict
-    ): string {
-        const encodeFn = encodeAsAny;
-        if (encodeFn === undefined) {
-            throw new NotSupported (this.id + ' requires protobuf to encode messages, please install it with `npm install protobufjs`');
-        }
-        if ((Tx === undefined) || (TxBody === undefined) || (AuthInfo === undefined) || (SignMode === undefined)) {
-            throw new NotSupported (this.id + ' requires protobuf to encode messages, please install it with `npm install protobufjs`');
-        }
-        if ((publicKey === undefined) || (publicKey === null)) {
-            throw new Error ('Public key cannot be undefined');
-        }
-        const messages = [ message ];
-        const encodedMessages = messages.map ((msg) => encodeFn (msg));
-        const tx = Tx.fromPartial ({
-            'body': TxBody.fromPartial ({
-                'messages': encodedMessages,
-                'memo': memo,
-            }),
-            'authInfo': AuthInfo.fromPartial ({
-                'fee': {},
-                'signerInfos': [
-                    {
-                        'publicKey': encodeFn ({
-                            'typeUrl': '/cosmos.crypto.secp256k1.PubKey',
-                            'value': publicKey,
-                        }),
-                        'sequence': sequence,
-                        'modeInfo': { 'single': { 'mode': SignMode.SIGN_MODE_UNSPECIFIED }},
-                    },
-                ],
-            }),
-            'signatures': [ new Uint8Array () ],
-        });
-        return this.binaryToBase64 (Tx.encode (tx).finish ());
-    }
-
-    encodeDydxTxForSigning (
-        message: Dict,
-        memo: Str,
-        chainId: Str,
-        account: Dict,
-        authenticators: NullableList,
-        fee: NullableDict = undefined
-    ): [ string, Dict ] {
-        const encodeFn = encodeAsAny;
-        if (encodeFn === undefined) {
-            throw new NotSupported (this.id + ' requires protobuf to encode messages, please install it with `npm install protobufjs`');
-        }
-        if ((TxBody === undefined) || (AuthInfo === undefined) || (SignMode === undefined) || (SignDoc === undefined)) {
-            throw new NotSupported (this.id + ' requires protobuf to encode messages, please install it with `npm install protobufjs`');
-        }
-        if ((account['pub_key'] === undefined) || (account['pub_key'] === null)) {
-            throw new Error ('Public key cannot be undefined');
-        }
-        const messages = [ message ];
-        const sequence = this.milliseconds ();
-        const emptyAmount: Dict[] = [];
-        const defaultFee: Dict = {
-            'amount': emptyAmount,
-            'gasLimit': 1000000,
-        };
-        const feeResolved = (fee === undefined) ? defaultFee : fee;
-        const encodedMessages = messages.map ((msg) => encodeFn (msg));
-        const nonCriticalExtensionOptions = [
-            encodeFn ({
-                'typeUrl': '/dydxprotocol.accountplus.TxExtension',
-                'value': {
-                    'selectedAuthenticators': authenticators ?? [],
-                },
-            }),
-        ];
-        const txBodyBytes = TxBody.encode (TxBody.fromPartial ({
-            'messages': encodedMessages,
-            'memo': memo,
-            'extensionOptions': [],
-            'nonCriticalExtensionOptions': nonCriticalExtensionOptions,
-        })).finish ();
-        const authInfoBytes = AuthInfo.encode (AuthInfo.fromPartial ({
-            'fee': feeResolved,
-            'signerInfos': [
-                {
-                    'publicKey': encodeFn ({
-                        'typeUrl': '/cosmos.crypto.secp256k1.PubKey',
-                        'value': account['pub_key'],
-                    }),
-                    'sequence': sequence,
-                    'modeInfo': { 'single': { 'mode': SignMode.SIGN_MODE_DIRECT }},
-                },
-            ],
-        })).finish ();
-        const signDoc = SignDoc.fromPartial ({
-            'accountNumber': account['account_number'],
-            'authInfoBytes': authInfoBytes,
-            'bodyBytes': txBodyBytes,
-            'chainId': chainId,
-        });
-        const signingHash = this.hash (SignDoc.encode (signDoc).finish (), sha256, 'hex');
-        return [ signingHash, signDoc ];
-    }
-
-    encodeDydxTxRaw (signDoc: Dict, signature: string): string {
-        if (encodeAsAny === undefined) {
-            throw new NotSupported (this.id + ' requires protobuf to encode messages, please install it with `npm install protobufjs`');
-        }
-        if (TxRaw === undefined) {
-            throw new NotSupported (this.id + ' requires protobuf to encode messages, please install it with `npm install protobufjs`');
-        }
-        return '0x' + this.binaryToBase16 (TxRaw.encode (TxRaw.fromPartial ({
-            'bodyBytes': signDoc['bodyBytes'],
-            'authInfoBytes': signDoc['authInfoBytes'],
-            'signatures': [ this.base16ToBinary (signature) ],
-        })).finish ());
-    }
-  
     async initFileSystem (): Promise<void> {
         // node:fs / node:path are loaded asynchronously, await them before the first synchronous readFile call
         await functions.initFileSystem ();
@@ -2508,7 +2114,7 @@ export class BaseExchange {
         this.options = this.extend (this.options, newOptions);
     }
 
-    createSafeDictionary (isWs: boolean = false) { // eslint-disable-line no-unused-vars
+    createSafeDictionary (isWs: boolean = false): {} { // eslint-disable-line no-unused-vars
         return {};
     }
 
@@ -2654,7 +2260,7 @@ export class BaseExchange {
         if (wasmExecPath === undefined || wasmExecPath === '') {
             throw new Error ('loadLighterLibrary() requires "wasmExecPath" that should point to `wasm_exec.js`. You can check the location of the file locally if you have GO installed or download it here https://github.com/ccxt/lighter-wasm.\nExample: exchanges.options["wasmExecPath"] = "/opt/homebrew/opt/go/libexec/lib/wasm/wasm_exec.js"');
         }
-        await import (filePathToFileUrlForWindows (wasmExecPath));
+        await dynamicImport (filePathToFileUrlForWindows (wasmExecPath));
         const go = new globalThis.Go ();
         // read wasm from disks
         const bytes = new Uint8Array (readFile (libraryPath, null) as Buffer); // it should point to lighter.wasm
@@ -3002,6 +2608,7 @@ export class BaseExchange {
                 'spot': undefined,
                 'margin': undefined,
                 'swap': undefined,
+                'cfd': undefined,
                 'future': undefined,
                 'option': undefined,
                 'index': undefined,
@@ -3540,23 +3147,23 @@ export class BaseExchange {
         return defaultValue;
     }
 
-    handleDeltas (bookside: any, deltas: any[]) {
+    handleDeltas (bookside: unknown, deltas: List): void {
         for (let i = 0; i < deltas.length; i++) {
             this.handleDelta (bookside, deltas[i]);
         }
     }
 
-    handleDelta (bookside: any, delta: any) {
+    handleDelta (bookside: unknown, delta: unknown): void {
         throw new NotSupported (this.id + ' handleDelta not supported yet');
     }
 
-    handleBookDeltas (orderbook: WsOrderBook, deltas: any[]) {
+    handleBookDeltas (orderbook: WsOrderBook, deltas: List): void {
         for (let i = 0; i < deltas.length; i++) {
             this.handleBookDelta (orderbook, deltas[i]);
         }
     }
 
-    handleBookDelta (orderbook: WsOrderBook, delta: any) {
+    handleBookDelta (orderbook: WsOrderBook, delta: unknown): void {
         throw new NotSupported (this.id + ' handleBookDelta not supported yet');
     }
 
@@ -3850,7 +3457,7 @@ export class BaseExchange {
      * @description set the sandbox mode for the exchange
      * @param {boolean} enabled true to enable sandbox mode, false to disable it
      */
-    setSandboxMode (enabled: boolean) {
+    setSandboxMode (enabled: boolean): void {
         if (enabled) {
             if ('test' in this.urls) {
                 if (typeof this.urls['api'] === 'string') {
@@ -3867,7 +3474,7 @@ export class BaseExchange {
             this.isSandboxModeEnabled = true;
         } else if ('apiBackup' in this.urls) {
             if (typeof this.urls['api'] === 'string') {
-                this.urls['api'] = this.urls['apiBackup'] as any;
+                this.urls['api'] = this.urls['apiBackup'];
             } else {
                 this.urls['api'] = this.clone (this.urls['apiBackup']);
             }
@@ -3884,7 +3491,7 @@ export class BaseExchange {
      * @description enables or disables demo trading mode
      * @param {boolean} [enable] true if demo trading should be enabled, false otherwise
      */
-    enableDemoTrading (enable: boolean) {
+    enableDemoTrading (enable: boolean): void {
         if (this.isSandboxModeEnabled) {
             throw new NotSupported (this.id + ' demo trading does not support in sandbox environment. Please check https://www.binance.com/en/support/faq/detail/9be58f73e5e14338809e3b705b9687dd to see the differences');
         }
@@ -3892,7 +3499,7 @@ export class BaseExchange {
             this.urls['apiBackupDemoTrading'] = this.urls['api'];
             this.urls['api'] = this.urls['demo'];
         } else if ('apiBackupDemoTrading' in this.urls) {
-            this.urls['api'] = this.urls['apiBackupDemoTrading'] as any;
+            this.urls['api'] = this.urls['apiBackupDemoTrading'];
             const newUrls = this.omit (this.urls, 'apiBackupDemoTrading');
             this.urls = newUrls;
         }
@@ -4368,7 +3975,7 @@ export class BaseExchange {
         // reconstruct
         const initialFeatures: Dictionary<NullableDict> = this.features;
         this.features = {};
-        const unifiedMarketTypes = [ 'spot', 'swap', 'future', 'option' ];
+        const unifiedMarketTypes = [ 'spot', 'swap', 'cfd', 'future', 'option' ];
         const subTypes = [ 'linear', 'inverse' ];
         // atm only support basic methods, eg: 'createOrder', 'fetchOrder', 'fetchOrders', 'fetchMyTrades'
         for (let i = 0; i < unifiedMarketTypes.length; i++) {
@@ -4610,10 +4217,11 @@ export class BaseExchange {
 
     safeCurrencyStructure (currency: Dict): CurrencyInterface {
         // derive data from networks: deposit, withdraw, active, fee, limits, precision
-        const networks = this.safeDict (currency, 'networks', {});
-        const keys = Object.keys (networks);
-        const length = keys.length;
-        if (length !== 0) {
+        // Skip dictionary checks and key enumeration when no networks were supplied.
+        if ('networks' in currency) {
+            const networks = this.safeDict (currency, 'networks', {});
+            const keys = Object.keys (networks);
+            const length = keys.length;
             for (let i = 0; i < length; i++) {
                 const key = keys[i];
                 const network = this.safeDict (networks, key, {});
@@ -4680,6 +4288,20 @@ export class BaseExchange {
                 });
             }
         }
+        // Avoid building nested limits when the exchange already supplied them.
+        let defaultLimits: NullableDict = undefined;
+        if (!('limits' in currency)) {
+            defaultLimits = {
+                'deposit': {
+                    'min': undefined,
+                    'max': undefined,
+                },
+                'withdraw': {
+                    'min': undefined,
+                    'max': undefined,
+                },
+            };
+        }
         return this.extend ({
             'info': undefined,
             'id': undefined,
@@ -4694,16 +4316,7 @@ export class BaseExchange {
             'fee': undefined,
             'fees': {},
             'networks': {},
-            'limits': {
-                'deposit': {
-                    'min': undefined,
-                    'max': undefined,
-                },
-                'withdraw': {
-                    'min': undefined,
-                    'max': undefined,
-                },
-            },
+            'limits': defaultLimits,
         }, currency);
     }
 
@@ -5024,21 +4637,17 @@ export class BaseExchange {
         const shouldParseFees = parseFee || parseFees;
         const tradeFeeCopies: List = [];
         let trades: Dict[] = [];
-        const isTriggerOrSLTpOrder = ((this.safeString (orderDict, 'triggerPrice') !== undefined || (this.safeString (orderDict, 'stopLossPrice') !== undefined)) || (this.safeString (orderDict, 'takeProfitPrice') !== undefined));
         if (parseFilled || parseCost || shouldParseFees) {
-            // const oldNumber = this.number;
-            // we parse trades as strings here!
-            // i don't think this is needed anymore
-            // (this as any).number = String;
-            const firstTrade = this.safeDict (this.safeList (orderDict, 'trades'), 0);
-            // parse trades if they haven't already been parsed
-            const tradesAreParsed = ((firstTrade !== undefined) && ('info' in firstTrade) && ('id' in firstTrade));
-            if (!tradesAreParsed) {
-                trades = this.parseTrades (this.safeList (orderDict, 'trades', []), market);
-            } else {
-                trades = this.safeList (orderDict, 'trades', []);
+            trades = this.safeList (orderDict, 'trades', []);
+            // Skip trade parsing for orders with no fills.
+            const rawTradesLength = trades.length;
+            if (rawTradesLength > 0) {
+                const firstTrade = this.safeDict (trades, 0);
+                const tradesAreParsed = ((firstTrade !== undefined) && ('info' in firstTrade) && ('id' in firstTrade));
+                if (!tradesAreParsed) {
+                    trades = this.parseTrades (trades, market);
+                }
             }
-            // this.number = oldNumber; why parse trades as strings if you read the value using `safeString` ?
             const tradesLength = trades.length;
             if (tradesLength > 0) {
                 if (parseFilled) {
@@ -5101,7 +4710,11 @@ export class BaseExchange {
                 }
             }
         }
-        if (shouldParseFees) {
+        // Skip fee aggregation when neither the order nor its trades report fees.
+        const tradeFeeCount = tradeFeeCopies.length;
+        if (parseFee && parseFees && (tradeFeeCount === 0)) {
+            orderDict['fees'] = [];
+        } else if (shouldParseFees) {
             const fees: Dict[] = this.arrayConcat (this.safeList (orderDict, 'fees', []), tradeFeeCopies);
             let reducedFees: Dict[] = fees;
             if (this.reduceFees) {
@@ -5144,50 +4757,24 @@ export class BaseExchange {
                 remaining = '0';
             }
         }
-        // ensure that the average field is calculated correctly
-        const inverse = this.safeBool (market, 'inverse', false);
-        const contractSize = this.numberToString (this.safeValue (market, 'contractSize', 1));
-        // inverse
-        // price = filled * contract size / cost
-        //
-        // linear
-        // price = cost / (filled * contract size)
-        if (average === undefined) {
-            if ((filled !== undefined) && (cost !== undefined) && Precise.stringGt (filled, '0')) {
-                const filledTimesContractSize = Precise.stringMul (filled, contractSize);
-                if (inverse) {
-                    average = Precise.stringDiv (filledTimesContractSize, cost);
-                } else {
-                    average = Precise.stringDiv (cost, filledTimesContractSize);
-                }
-            }
-        }
-        // similarly
-        // inverse
-        // cost = filled * contract size / price
-        //
-        // linear
-        // cost = filled * contract size * price
-        const costPriceExists = (average !== undefined) || (price !== undefined);
-        if (parseCost && (filled !== undefined) && costPriceExists) {
-            let multiplyPrice: Str = undefined;
-            if (average === undefined) {
-                multiplyPrice = price;
-            } else {
-                multiplyPrice = average;
-            }
-            // contract trading
+        // Defer market lookups and decimal math until we need to derive average or cost.
+        const calculateAverage = (average === undefined) && (filled !== undefined) && (cost !== undefined) && Precise.stringGt (filled, '0');
+        const calculateCost = parseCost && (filled !== undefined) && ((average !== undefined) || (price !== undefined) || calculateAverage);
+        if (calculateAverage || calculateCost) {
+            const inverse = this.safeBool (market, 'inverse', false);
+            const contractSize = this.numberToString (this.safeValue (market, 'contractSize', 1));
             const filledTimesContractSize = Precise.stringMul (filled, contractSize);
-            if (inverse) {
-                cost = Precise.stringDiv (filledTimesContractSize, multiplyPrice);
-            } else {
-                cost = Precise.stringMul (filledTimesContractSize, multiplyPrice);
+            if (calculateAverage) {
+                average = (inverse) ? Precise.stringDiv (filledTimesContractSize, cost) : Precise.stringDiv (cost, filledTimesContractSize);
+            }
+            if (parseCost && ((average !== undefined) || (price !== undefined))) {
+                const multiplyPrice = (average === undefined) ? price : average;
+                cost = (inverse) ? Precise.stringDiv (filledTimesContractSize, multiplyPrice) : Precise.stringMul (filledTimesContractSize, multiplyPrice);
             }
         }
         // support for market orders
         const orderType = this.safeString (orderDict, 'type');
-        const emptyPrice = (price === undefined) || Precise.stringEquals (price, '0');
-        if (emptyPrice && (orderType === 'market')) {
+        if ((orderType === 'market') && ((price === undefined) || Precise.stringEquals (price, '0'))) {
             price = average;
         }
         // we have trades with string values at this point so we will mutate them
@@ -5219,9 +4806,9 @@ export class BaseExchange {
         let timeInForce = this.safeString (orderDict, 'timeInForce');
         const requestedPostOnly = this.safeBool (orderDict, 'postOnly');
         let postOnly = requestedPostOnly;
-        // timeInForceHandling
+        // Only look up trigger prices for market orders missing timeInForce.
         if (timeInForce === undefined) {
-            if (!isTriggerOrSLTpOrder && (this.safeString (orderDict, 'type') === 'market')) {
+            if ((orderType === 'market') && (this.safeString (orderDict, 'triggerPrice') === undefined) && (this.safeString (orderDict, 'stopLossPrice') === undefined) && (this.safeString (orderDict, 'takeProfitPrice') === undefined)) {
                 timeInForce = 'IOC';
             }
             // allow postOnly override
@@ -5246,7 +4833,7 @@ export class BaseExchange {
             'timestamp': timestamp,
             'datetime': datetime,
             'symbol': symbol,
-            'type': this.safeString (orderDict, 'type'),
+            'type': orderType,
             'side': side,
             'lastTradeTimestamp': lastTradeTimeTimestamp,
             'lastUpdateTimestamp': lastUpdateTimestamp,
@@ -5310,7 +4897,7 @@ export class BaseExchange {
         return this.filterBySymbolSinceLimit (results, symbol, since, limit) as Order[];
     }
 
-    calculateFeeWithRate (symbol: string, type: string, side: string, amount: number, price: number, takerOrMaker = 'taker', feeRate: Num = undefined, params: Dict = {}) {
+    calculateFeeWithRate (symbol: string, type: string, side: string, amount: number, price: number, takerOrMaker: string = 'taker', feeRate: Num = undefined, params: Dict = {}) {
         if (type === 'market' && takerOrMaker === 'maker') {
             throw new ArgumentsRequired (this.id + ' calculateFee() - you have provided incompatible arguments - "market" type order can not be "maker". Change either the "type" or the "takerOrMaker" argument to calculate the fee.');
         }
@@ -5356,7 +4943,7 @@ export class BaseExchange {
         };
     }
 
-    calculateFee (symbol: string, type: string, side: string, amount: number, price: number, takerOrMaker = 'taker', params: Dict = {}) {
+    calculateFee (symbol: string, type: string, side: string, amount: number, price: number, takerOrMaker: string = 'taker', params: Dict = {}) {
         /**
          * @method
          * @description calculates the presumptive fee that would be charged for an order
@@ -5396,22 +4983,30 @@ export class BaseExchange {
         const amount = this.safeString (trade, 'amount');
         const price = this.safeString (trade, 'price');
         let cost = this.safeString (trade, 'cost');
-        if (cost === undefined) {
-            // contract trading
+        // Avoid contract lookups and decimal math unless we can derive cost.
+        if ((cost === undefined) && (price !== undefined) && (amount !== undefined)) {
             const contractSize = this.safeString (market, 'contractSize');
-            let multiplyPrice = price;
-            if (contractSize !== undefined) {
+            if (contractSize === undefined) {
+                cost = Precise.stringMul (price, amount);
+            } else {
                 const inverse = this.safeBool (market, 'inverse', false);
-                if (inverse) {
-                    multiplyPrice = Precise.stringDiv ('1', price);
-                }
-                multiplyPrice = Precise.stringMul (multiplyPrice, contractSize);
+                const multiplyPrice = (inverse) ? Precise.stringDiv ('1', price) : price;
+                cost = Precise.stringMul (Precise.stringMul (multiplyPrice, contractSize), amount);
             }
-            cost = Precise.stringMul (multiplyPrice, amount);
         }
-        const [ resultFee, resultFees ] = this.parsedFeeAndFees (trade);
-        trade['fee'] = resultFee;
-        trade['fees'] = resultFees;
+        // Bypass fee parsing for public trades without fee data.
+        if ((this.safeDict (trade, 'fee') === undefined) && (this.safeList (trade, 'fees') === undefined)) {
+            const emptyFee: Dict = {
+                'cost': undefined,
+                'currency': undefined,
+            };
+            trade['fee'] = emptyFee;
+            trade['fees'] = [];
+        } else {
+            const [ resultFee, resultFees ] = this.parsedFeeAndFees (trade);
+            trade['fee'] = resultFee;
+            trade['fees'] = resultFees;
+        }
         trade['amount'] = this.parseNumber (amount);
         trade['price'] = this.parseNumber (price);
         trade['cost'] = this.parseNumber (cost);
@@ -5644,7 +5239,8 @@ export class BaseExchange {
         let vwap = this.safeString (ticker, 'vwap');
         const baseVolume = this.safeString (ticker, 'baseVolume');
         const quoteVolume = this.safeString (ticker, 'quoteVolume');
-        if (vwap === undefined) {
+        // Skip decimal division when either volume is missing.
+        if ((vwap === undefined) && (baseVolume !== undefined) && (quoteVolume !== undefined)) {
             vwap = Precise.stringDiv (this.omitZero (quoteVolume), baseVolume);
         }
         // calculate open
@@ -6215,7 +5811,7 @@ export class BaseExchange {
         return this.parseNumber (value, d);
     }
 
-    parseOrderBook (orderbook: object | undefined, symbol: Str, timestamp: Int = undefined, bidsKey = 'bids', asksKey = 'asks', priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2): OrderBook {
+    parseOrderBook (orderbook: object | undefined, symbol: Str, timestamp: Int = undefined, bidsKey: string = 'bids', asksKey: string = 'asks', priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2): OrderBook {
         const bids = this.parseOrderBookBidsAsks (this.safeList (orderbook, bidsKey, []), priceKey, amountKey, countOrIdKey);
         const asks = this.parseOrderBookBidsAsks (this.safeList (orderbook, asksKey, []), priceKey, amountKey, countOrIdKey);
         return {
@@ -6908,7 +6504,12 @@ export class BaseExchange {
         return results;
     }
 
-    filterByArray (objects: Dict | object[] | undefined, key: string, values: any = undefined, indexed: boolean = true): any {
+    /* eslint-disable no-unused-vars */
+    filterByArray<T> (objects: T[] | Dictionary<T>, key: string, values: unknown, indexed: false): T[];
+    filterByArray<T> (objects: T[] | Dictionary<T>, key: string, values?: unknown, indexed?: true): Dictionary<T>;
+    filterByArray (objects: Dict | object[] | undefined, key: string, values?: unknown, indexed?: boolean): any;
+    /* eslint-enable no-unused-vars */
+    filterByArray (objects: Dict | object[] | undefined, key: string, values: any = undefined, indexed: boolean = true): Dict | List {
         const objectsValue: Dict[] = this.toArray (objects);
         // return all of them if no values were passed
         if (this.isEmptyString (values) || ((typeof values === 'boolean') && (values === false))) {
@@ -6919,10 +6520,36 @@ export class BaseExchange {
                 return objectsValue;
             }
         }
+        // Index large string filters once instead of scanning the values for every row.
+        const rowsLength = objectsValue.length;
+        let useLookup = false;
+        const lookup: Dict = {};
+        if ((rowsLength >= 64) && Array.isArray (values)) {
+            const valuesLength = values.length;
+            if (valuesLength >= 16) {
+                useLookup = true;
+                const filters = this.toArray (values);
+                for (let j = 0; j < filters.length; j++) {
+                    const candidate = filters[j];
+                    if (typeof candidate !== 'string') {
+                        useLookup = false;
+                        break;
+                    }
+                    // Prefix keys to avoid special object properties and numeric key coercion.
+                    lookup[':' + candidate] = true;
+                }
+            }
+        }
         const results: Dict[] = [];
         for (let i = 0; i < objectsValue.length; i++) {
             const item: Dict = objectsValue[i];
-            if (this.inArray (item[key], values)) {
+            const fieldValue = item[key];
+            if (useLookup && (typeof fieldValue === 'string')) {
+                const lookupKey = ':' + fieldValue;
+                if (lookupKey in lookup) {
+                    results.push (item);
+                }
+            } else if (this.inArray (fieldValue, values)) {
                 results.push (item);
             }
         }
@@ -6958,7 +6585,7 @@ export class BaseExchange {
         return results;
     }
 
-    async fetch2 (path: string, api: string[] = [ 'public' ], method = 'GET', params: Dict = {}, config: Dict = {}): Promise<any> {
+    async fetch2 (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}, config: Dict = {}): Promise<any> {
         if (this.enableRateLimit) {
             const cost = this.calculateRateLimiterCost (api, method, path, params, config);
             await this.throttle (cost);
@@ -7014,7 +6641,7 @@ export class BaseExchange {
         return undefined; // this line is never reached, but exists for c# value return requirement
     }
 
-    async request (path: string, api: string[] = [ 'public' ], method = 'GET', params: Dict = {}, config: Dict = {}): Promise<any> {
+    async request (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}, config: Dict = {}): Promise<any> {
         return await this.fetch2 (path, api, method, params, config);
     }
 
@@ -7105,7 +6732,7 @@ export class BaseExchange {
                 prevCandle[i_high] = high;
                 prevCandle[i_low] = low;
                 prevCandle[i_close] = price;
-                prevCandle[i_volume] = this.sum (this.safeFloat (prevCandle, i_volume), trade['amount']);
+                prevCandle[i_volume] = this.sum (prevCandle[5], trade['amount']);
                 prevCandle[i_count] = this.sum (this.safeInteger (prevCandle, i_count), 1);
                 ohlcvs[candle] = prevCandle as OHLCVC;
             }
@@ -7156,9 +6783,11 @@ export class BaseExchange {
         if ((currencyId === undefined) && (currency !== undefined)) {
             return currency;
         }
-        if ((currencyId !== undefined) && (this.currencies_by_id !== undefined) && (currencyId in this.currencies_by_id)) {
-            if (this.currencies_by_id[currencyId] !== undefined) {
-                return this.currencies_by_id[currencyId];
+        // Read a cached currency once instead of checking membership and indexing twice.
+        if ((currencyId !== undefined) && (this.currencies_by_id !== undefined)) {
+            const cached = this.safeDict (this.currencies_by_id, currencyId);
+            if (cached !== undefined) {
+                return cached as CurrencyInterface;
             }
         }
         let code = currencyId;
@@ -7386,7 +7015,7 @@ export class BaseExchange {
     handleOptionAndParams <T>(params: object, methodName: string, optionName: string, defaultValue: T): [T, Dict];
     handleOptionAndParams (params: object, methodName: Str, optionName: string, defaultValue?: any): [any, Dict];
     /* eslint-enable no-unused-vars */
-    handleOptionAndParams (params: object, methodName: Str, optionName: string, defaultValue: any = undefined): [any, Dict] {
+    handleOptionAndParams (params: object, methodName: Str, optionName: string, defaultValue: unknown = undefined): [unknown, Dict] {
         // This method can be used to obtain method specific properties, i.e: this.handleOptionAndParams (params, 'fetchPosition', 'marginMode', 'isolated')
         const defaultOptionName = 'default' + this.capitalize (optionName); // we also need to check the 'defaultXyzWhatever'
         // check if params contain the key
@@ -7419,7 +7048,7 @@ export class BaseExchange {
     handleOptionAndParams2 <T>(params: object, methodName1: string, optionName1: string, optionName2: string, defaultValue: T): [T, Dict];
     handleOptionAndParams2 (params: object, methodName1: string, optionName1: string, optionName2: string, defaultValue?: any): [any, Dict];
     /* eslint-enable no-unused-vars */
-    handleOptionAndParams2 (params: object, methodName1: string, optionName1: string, optionName2: string, defaultValue = undefined): [any, Dict] {
+    handleOptionAndParams2 (params: object, methodName1: string, optionName1: string, optionName2: string, defaultValue: unknown = undefined): [unknown, Dict] {
         const [ value, paramsOption1 ] = this.handleOptionAndParams (params, methodName1, optionName1);
         if (value !== undefined) {
             // omit optionName2 too from params
@@ -8169,8 +7798,18 @@ export class BaseExchange {
     }
 
     safeCurrencyCode (currencyId: Str, currency: Currency = undefined): Str {
-        const currencyResolved: Currency = this.safeCurrency (currencyId, currency);
-        return this.safeString (currencyResolved, 'code');
+        // Code-only lookups do not need a full currency structure on a cache miss.
+        if (currencyId === undefined) {
+            return this.safeString (currency, 'code');
+        }
+        if (this.currencies_by_id !== undefined) {
+            const cached = this.safeDict (this.currencies_by_id, currencyId);
+            if (cached !== undefined) {
+                return this.safeString (cached, 'code');
+            }
+        }
+        const code = this.commonCurrencyCode (currencyId.toUpperCase ());
+        return (code === '') ? undefined : code;
     }
 
     filterBySymbolSinceLimit (array: object[] | undefined, symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, tail: boolean = false): List {
@@ -9588,7 +9227,7 @@ export class BaseExchange {
         return reconstructedDate;
     }
 
-    async loadMarketsAndSignIn () {
+    async loadMarketsAndSignIn (): Promise<void> {
         await Promise.all ([ this.loadMarkets (), this.signIn () ]);
     }
 
@@ -9806,8 +9445,8 @@ export class BaseExchange {
                     }
                 }
             } else if (topic === 'bidsasks' && (this.bidsasks !== undefined)) {
-                const bidsasksSnapshot: Dict = this.extend ({}, this.bidsasks);
-                const bidsaskSymbols = Object.keys (bidsasksSnapshot);
+                const bidsasks: Dict = this.bidsasks;
+                const bidsaskSymbols = Object.keys (bidsasks);
                 for (let i = 0; i < bidsaskSymbols.length; i++) {
                     const bidsaskSymbol = bidsaskSymbols[i];
                     if (bidsaskSymbol in this.bidsasks) {

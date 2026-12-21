@@ -19,7 +19,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class P2b extends io.github.ccxt.exchanges.P2b {
     public P2b() {
@@ -35,8 +34,6 @@ public class P2b extends io.github.ccxt.exchanges.P2b {
     }
 
     /**
-     * @ignore
-     * @method
      * @description connects to a websocket channel
      * @param {string} name name of the channel
      * @param {string} messageHash string to look up in handler
@@ -44,40 +41,34 @@ public class P2b extends io.github.ccxt.exchanges.P2b {
      * @param {object} [params] extra parameters specific to the p2b api
      * @returns {object} data from the websocket stream
      */
-    public CompletableFuture<Object> subscribe(String name, String messageHash, List<Object> request, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.subscribeCore(name, messageHash, request, parameters));
+    public CompletableFuture<Object> subscribe(String name, String messageHash, List<Object> request, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.subscribeCore(name, messageHash, request, params));
     }
 
-    private Object subscribeCore(String name, String messageHash, List<Object> request, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object subscribeCore(String name, String messageHash, List<Object> request, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         Map<String, Object> subscribe = new HashMap<String, Object>();
         subscribe.put("method", name);
         subscribe.put("params", request);
         subscribe.put("id", this.milliseconds());
-        Map<String, Object> query = this.extend(subscribe, parameters);
+        Map<String, Object> query = this.extend(subscribe, params);
         return (this.<Object>watch(url, messageHash, query, messageHash, null)).join();
     }
 
     /**
-     * @method
-     * @name p2b#watchOHLCV
      * @description watches historical candlestick data containing the open, high, low, and close price, and the volume of a market. Can only subscribe to one timeframe at a time for each symbol
      * @see https://github.com/P2B-team/P2B-WSS-Public/blob/main/wss_documentation.md#kline-candlestick
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe 15m, 30m, 1h or 1d
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "15m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -89,37 +80,32 @@ public class P2b extends io.github.ccxt.exchanges.P2b {
         Map<String, Object> market = this.market(symbol);
         List<Object> request = new ArrayList<Object>(Arrays.asList(((market) == null ? null : (market).get("id")), channel));
         String messageHash = ("kline::" + ((market) == null ? null : (market).get("symbol")));
-        io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp ohlcv = (io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp) ((this.subscribe("kline.subscribe", messageHash, request, parameters)).join());
+        io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp ohlcv = (io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp) ((this.subscribe("kline.subscribe", messageHash, request, params)).join());
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(ohlcv, symbol, limit);
         }
-        return this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true);
+        return BaseExchange.toArray(this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true), OHLCV.class, OHLCV::new);
     }
 
     /**
-     * @method
-     * @name p2b#watchTicker
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://github.com/P2B-team/P2B-WSS-Public/blob/main/wss_documentation.md#last-price
      * @see https://github.com/P2B-team/P2B-WSS-Public/blob/main/wss_documentation.md#market-status
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {object} [params.method] 'state' (default) or 'price'
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, params));
     }
 
-    private Object watchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker watchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Object watchTickerOptions = ((this.options) == null ? null : (this.options).get("watchTicker"));
         String name = this.safeString(watchTickerOptions, "name", "state");
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "watchTicker", "name", name);
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "watchTicker", "name", name);
         String nameOption = _arr0.first();
         Map<String, Object> paramsName = _arr0.second();
         Map<String, Object> market = this.market(symbol);
@@ -128,36 +114,32 @@ public class P2b extends io.github.ccxt.exchanges.P2b {
         (tickerSubs).put(tickerSubId, true);
         List<String> request = new ArrayList<String>((tickerSubs).keySet());
         (this.options).put("tickerSubs", tickerSubs);
-        return (Map<String, Object>) (Object) ((this.subscribe((nameOption + ".subscribe"), ((nameOption + "::") + ((market) == null ? null : (market).get("symbol"))), (List<Object>) (Object) (request), paramsName)).join());
+        return new Ticker((Map<String, Object>) (Object) ((this.subscribe((nameOption + ".subscribe"), ((nameOption + "::") + ((market) == null ? null : (market).get("symbol"))), (List<Object>) (Object) (request), paramsName)).join()));
     }
 
     /**
-     * @method
-     * @name p2b#watchTickers
      * @see https://github.com/P2B-team/P2B-WSS-Public/blob/main/wss_documentation.md#last-price
      * @see https://github.com/P2B-team/P2B-WSS-Public/blob/main/wss_documentation.md#market-status
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
      * @param {string[]} [symbols] unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {object} [params.method] 'state' (default) or 'price'
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> watchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> watchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickersCore(symbols, params));
     }
 
-    private Object watchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers watchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, false, false);
         Object watchTickerOptions = ((this.options) == null ? null : (this.options).get("watchTicker"));
         String name = this.safeString(watchTickerOptions, "name", "state");
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "watchTickers", "name", name);
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "watchTickers", "name", name);
         String nameOption = _arr0.first();
         Map<String, Object> paramsName = _arr0.second();
-        List<String> messageHashes = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> messageHashes = new ArrayList<String>();
         List<Object> args = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (symbolsNormalized).size()); i++) {
             Map<String, Object> market = this.market(((symbolsNormalized) == null || (i) < 0 || (i) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i)));
@@ -170,51 +152,38 @@ public class P2b extends io.github.ccxt.exchanges.P2b {
         request.put("params", args);
         request.put("id", this.milliseconds());
         (this.<Object>watchMultiple(url, messageHashes, this.extend(request, paramsName), messageHashes, null)).join();
-        return this.filterByArray(this.tickers, "symbol", symbolsNormalized, true);
+        return new Tickers(this.filterByArray(this.tickers, "symbol", symbolsNormalized, true));
     }
 
     /**
-     * @method
-     * @name p2b#watchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://github.com/P2B-team/P2B-WSS-Public/blob/main/wss_documentation.md#deals
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.watchTradesForSymbols(new ArrayList<String>(Arrays.asList(symbol)), since, limit, parameters)).join();
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.watchTradesForSymbols(new ArrayList<String>(Arrays.asList(symbol)), since, limit, params)).join();
     }
 
     /**
-     * @method
-     * @name p2b#watchTradesForSymbols
      * @description get the list of most recent trades for a list of symbols
      * @see https://github.com/P2B-team/P2B-WSS-Public/blob/main/wss_documentation.md#deals
      * @param {string[]} symbols unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> watchTradesForSymbols(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchTradesForSymbols(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, params));
     }
 
-    private Object watchTradesForSymbolsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchTradesForSymbolsCore(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, true, true);
-        List<String> messageHashes = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> messageHashes = new ArrayList<String>();
         if (((symbolsNormalized) != null)) {
             for (int i = 0; i < (int) ((long) (symbolsNormalized).size()); i++) {
                 (messageHashes).add(("deals::" + ((symbolsNormalized) == null || (i) < 0 || (i) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i))));
@@ -226,45 +195,43 @@ public class P2b extends io.github.ccxt.exchanges.P2b {
         subscribe.put("method", "deals.subscribe");
         subscribe.put("params", marketIds);
         subscribe.put("id", this.milliseconds());
-        Map<String, Object> query = this.extend(subscribe, parameters);
+        Map<String, Object> query = this.extend(subscribe, params);
         io.github.ccxt.ws.ArrayCache trades = (this.<io.github.ccxt.ws.ArrayCache>watchMultiple(url, messageHashes, query, messageHashes, null)).join();
-        Map<String, Object> first = this.safeDict(trades, 0L, (Map<String, Object>) null);
+        Map<String, Object> first = this.safeDict(trades, 0L, null);
         String tradeSymbol = this.safeString(first, "symbol");
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, tradeSymbol, limit);
         }
-        return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name p2b#watchOrderBook
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://github.com/P2B-team/P2B-WSS-Public/blob/main/wss_documentation.md#depth-of-market
-     * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] 1-100, default=100
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {float} [params.interval] 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0.001
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
+     * @param {string} [params.interval] 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0
      */
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         String name = "depth.subscribe";
         String messageHash = ("orderbook::" + ((market) == null ? null : (market).get("symbol")));
-        String interval = this.safeString(parameters, "interval", "0.001");
+        List<?> _arr0 = (List<?>) (this.handleOptionAndParams(params, "watchOrderBook", "interval", null));
+        Object intervalOption = (_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0));
+        Map<String, Object> paramsOmitted = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        String interval = (((((intervalOption) == null))) ? ("0") : (this.numberToString(intervalOption)));
         Long limitResolved = (((((limit) == null))) ? (Long.valueOf(100L)) : (limit));
         List<Object> request = new ArrayList<Object>(Arrays.asList(((market) == null ? null : (market).get("id")), limitResolved, interval));
-        Map<String, Object> orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.subscribe(name, messageHash, request, parameters)).join());
-        return ((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit();
+        Map<String, Object> orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.subscribe(name, messageHash, request, paramsOmitted)).join());
+        return new OrderBook(((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit());
     }
 
     public Map<String, Object> handleOHLCV(Client client, Map<String, Object> message) {
@@ -286,8 +253,8 @@ public class P2b extends io.github.ccxt.exchanges.P2b {
         //        "id": null
         //    }
         //
-        List<Object> parameters = (List<Object>) (Object) (this.safeList(message, "params", (List<Object>) null));
-        List<Object> data = (List<Object>) (Object) (this.safeList(parameters, 0L, (List<Object>) null));
+        List<Object> params = this.safeList(message, "params", null);
+        List<Object> data = this.safeList(params, 0L, null);
         String method = this.safeString(message, "method");
         List<String> splitMethod = new ArrayList<String>(Arrays.asList(((method)).split(java.util.regex.Pattern.quote("."), -1)));
         String channel = this.safeString(splitMethod, 0L);
@@ -335,8 +302,8 @@ public class P2b extends io.github.ccxt.exchanges.P2b {
         //        "id": null
         //    }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "params", new ArrayList<Object>()));
-        List<Object> trades = (List<Object>) (Object) (this.safeList(data, 1L, new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, "params", new ArrayList<Object>());
+        List<Object> trades = this.safeList(data, 1L, new ArrayList<Object>());
         String marketId = this.safeString(data, 0L);
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String symbol = this.safeString(market, "symbol", "");
@@ -387,13 +354,13 @@ public class P2b extends io.github.ccxt.exchanges.P2b {
         //        "id": null
         //    }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "params", new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, "params", new ArrayList<Object>());
         String marketId = this.safeString(data, 0L);
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String method = this.safeString(message, "method");
         List<String> splitMethod = new ArrayList<String>(Arrays.asList(((method)).split(java.util.regex.Pattern.quote("."), -1)));
         String messageHashStart = this.safeString(splitMethod, 0L);
-        Map<String, Object> tickerData = this.safeDict(data, 1L, (Map<String, Object>) null);
+        Map<String, Object> tickerData = this.safeDict(data, 1L, null);
         Ticker ticker = null;
         if (java.util.Objects.equals(method, "price.update")) {
             String lastPrice = this.safeString(data, 1L);
@@ -433,12 +400,12 @@ public class P2b extends io.github.ccxt.exchanges.P2b {
         //        "id": null
         //    }
         //
-        List<Object> parameters = (List<Object>) (Object) (this.safeList(message, "params", new ArrayList<Object>()));
-        Boolean isFullUpdate = this.safeBool(parameters, 0L, false);
-        Map<String, Object> data = this.safeDict(parameters, 1L, (Map<String, Object>) null);
-        List<Object> asks = (List<Object>) (Object) (this.safeList(data, "asks", (List<Object>) null));
-        List<Object> bids = (List<Object>) (Object) (this.safeList(data, "bids", (List<Object>) null));
-        String marketId = this.safeString(parameters, 2L);
+        List<Object> params = this.safeList(message, "params", new ArrayList<Object>());
+        Boolean isFullUpdate = this.safeBool(params, 0L, false);
+        Map<String, Object> data = this.safeDict(params, 1L, null);
+        List<Object> asks = this.safeList(data, "asks", null);
+        List<Object> bids = this.safeList(data, "bids", null);
+        String marketId = this.safeString(params, 2L);
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String symbol = this.safeString(market, "symbol", "");
         String messageHash = ("orderbook::" + symbol);
@@ -461,7 +428,7 @@ public class P2b extends io.github.ccxt.exchanges.P2b {
         }
         if (((bids) != null)) {
             for (int i = 0; i < (int) ((long) (bids).size()); i++) {
-                List<Object> bid = (List<Object>) (Object) (this.safeList(bids, i, (List<Object>) null));
+                List<Object> bid = this.safeList(bids, i, null);
                 Double price = this.safeNumber(bid, 0L, null);
                 Double amount = this.safeNumber(bid, 1L, null);
                 io.github.ccxt.ws.OrderBookSide bookSide = (io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("bids")));
@@ -470,7 +437,7 @@ public class P2b extends io.github.ccxt.exchanges.P2b {
         }
         if (((asks) != null)) {
             for (int i2 = 0; i2 < (int) ((long) (asks).size()); i2++) {
-                List<Object> ask = (List<Object>) (Object) (this.safeList(asks, i2, (List<Object>) null));
+                List<Object> ask = this.safeList(asks, i2, null);
                 Double price2 = this.safeNumber(ask, 0L, null);
                 Double amount2 = this.safeNumber(ask, 1L, null);
                 io.github.ccxt.ws.OrderBookSide bookside = (io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("asks")));

@@ -185,6 +185,7 @@ class lighter extends lighter$1["default"] {
                         'orderBookOrders': { 'cost': 1 },
                         'orderBooks': { 'cost': 1 },
                         'recentTrades': { 'cost': 1 },
+                        'trades': { 'cost': 1 },
                         // transaction
                         'blockTxs': { 'cost': 1 },
                         'nextNonce': { 'cost': 1 },
@@ -2989,10 +2990,6 @@ class lighter extends lighter$1["default"] {
             return await this.fetchPaginatedCallCursor('fetchMyTrades', symbol, since, limit, paramsPaginate, 'next_cursor', 'cursor', undefined, 50);
         }
         const [accountIndex, paramsAccountIndex] = await this.handleAccountIndex(paramsPaginate, 'fetchMyTrades', 'accountIndex', 'account_index');
-        const [apiKeyIndex, paramsApiKeyIndex] = this.handleApiKeyIndex(paramsAccountIndex, 'fetchMyTrades', 'apiKeyIndex', 'api_key_index');
-        const strAccountIndex = this.numberToString(accountIndex);
-        const strApiKeyIndex = this.numberToString(apiKeyIndex);
-        await this.loadAccount(this.safeInteger(this.options, 'chainId'), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex);
         const request = {
             'sort_by': 'timestamp',
             'limit': 100,
@@ -3001,7 +2998,8 @@ class lighter extends lighter$1["default"] {
         if (limit !== undefined) {
             request['limit'] = Math.min(limit, 100);
         }
-        const [until, paramsUntil] = this.handleOptionIntegerAndParams2(paramsApiKeyIndex, 'fetchMyTrades', 'until', 'from');
+        const paramsOmitted = this.omit(paramsAccountIndex, ['apiKeyIndex', 'api_key_index']);
+        const [until, paramsUntil] = this.handleOptionIntegerAndParams2(paramsOmitted, 'fetchMyTrades', 'until', 'from');
         if (until !== undefined) {
             request['from'] = until;
         }
@@ -3010,7 +3008,7 @@ class lighter extends lighter$1["default"] {
             market = this.market(symbol);
             request['market_id'] = market['id'];
         }
-        const response = await this.privateGetTrades(this.extend(request, paramsUntil));
+        const response = await this.publicGetTrades(this.extend(request, paramsUntil));
         //
         //     {
         //         "code": 200,

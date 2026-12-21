@@ -36,7 +36,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Woofipro extends WoofiproApi {
     public Woofipro() {
@@ -57,20 +56,16 @@ public class Woofipro extends WoofiproApi {
     }
 
     /**
-     * @method
-     * @name woofipro#fetchStatus
      * @description the latest known information on the availability of the exchange API
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-system-maintenance-status
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
      */
-    public CompletableFuture<Status> fetchStatus(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(parameters)).thenApply(Status::new);
+    public CompletableFuture<Status> fetchStatus(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(params));
     }
 
-    private Object fetchStatusCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.v1PublicGetPublicSystemInfo(parameters)).join();
+    private Status fetchStatusCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.v1PublicGetPublicSystemInfo(params)).join();
         //
         //     {
         //         "success": true,
@@ -96,24 +91,21 @@ public class Woofipro extends WoofiproApi {
         _m0.put("eta", null);
         _m0.put("url", null);
         _m0.put("info", response);
-        return _m0;
+        return new Status(_m0);
     }
 
     /**
-     * @method
-     * @name woofipro#fetchTime
      * @description fetches the current integer timestamp in milliseconds from the exchange server
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-system-maintenance-status
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.longValue() : null);
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(params));
     }
 
-    private Object fetchTimeCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.v1PublicGetPublicSystemInfo(parameters)).join();
+    private Long fetchTimeCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.v1PublicGetPublicSystemInfo(params)).join();
         //
         //     {
         //         "success": true,
@@ -223,20 +215,16 @@ public class Woofipro extends WoofiproApi {
     }
 
     /**
-     * @method
-     * @name woofipro#fetchMarkets
      * @description retrieves data on all markets for woofipro
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-available-symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.v1PublicGetPublicInfo(parameters)).join();
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.v1PublicGetPublicInfo(params)).join();
         //
         //   {
         //     "success": true,
@@ -273,27 +261,24 @@ public class Woofipro extends WoofiproApi {
         //   }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
         return this.parseMarkets(rows);
     }
 
     /**
-     * @method
-     * @name woofipro#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-supported-collateral-info#get-supported-collateral-info
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-supported-chains-per-builder#get-supported-chains-per-builder
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> result = new HashMap<String, Object>();
-        CompletableFuture<?> tokenPromise = (CompletableFuture<?>) (Object) (this.v1PublicGetPublicToken(parameters));
+        CompletableFuture<?> tokenPromise = (CompletableFuture<?>) (Object) (this.v1PublicGetPublicToken(params));
         //
         // {
         //     "success": true,
@@ -316,14 +301,14 @@ public class Woofipro extends WoofiproApi {
         //     }
         // }
         //
-        CompletableFuture<?> chainPromise = (CompletableFuture<?>) (Object) (this.v1PublicGetPublicChainInfo(parameters));
+        CompletableFuture<?> chainPromise = (CompletableFuture<?>) (Object) (this.v1PublicGetPublicChainInfo(params));
         List<Object> _arr0 = (CompletableFuture.allOf(tokenPromise, chainPromise).thenApply(_v1 -> (List<Object>) new ArrayList<Object>(Arrays.asList((tokenPromise).join(), (chainPromise).join())))).join();
         Map<String, Object> tokenResponse = (Map<String, Object>) (Object) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> chainResponse = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Map<String, Object> tokenData = this.safeDict(tokenResponse, "data", new HashMap<String, Object>());
-        List<Object> tokenRows = (List<Object>) (Object) (this.safeList(tokenData, "rows", new ArrayList<Object>()));
+        List<Object> tokenRows = this.safeList(tokenData, "rows", new ArrayList<Object>());
         Map<String, Object> chainData = this.safeDict(chainResponse, "data", new HashMap<String, Object>());
-        List<Object> chainRows = (List<Object>) (Object) (this.safeList(chainData, "rows", new ArrayList<Object>()));
+        List<Object> chainRows = this.safeList(chainData, "rows", new ArrayList<Object>());
         Map<String, Object> indexedChains = this.indexBy(chainRows, "chain_id");
         for (int i = 0; i < (int) ((long) (tokenRows).size()); i++) {
             Object token = ((tokenRows) == null || (i) < 0 || (i) >= (tokenRows).size() ? null : (tokenRows).get(i));
@@ -343,14 +328,14 @@ public class Woofipro extends WoofiproApi {
     public io.github.ccxt.types.CurrencyInterface parseCurrency(Object rawCurrency) {
         Map<String, Object> token = this.safeDict(rawCurrency, "_token", new HashMap<String, Object>());
         String currencyId = this.safeString(token, "token");
-        List<Object> networks = (List<Object>) (Object) (this.safeList(token, "chain_details", new ArrayList<Object>()));
+        List<Object> networks = this.safeList(token, "chain_details", new ArrayList<Object>());
         String code = this.safeCurrencyCode(currencyId, null);
         Map<String, Object> indexedChains = this.safeDict(rawCurrency, "_indexedChains", new HashMap<String, Object>());
         Map<String, Object> resultingNetworks = new HashMap<String, Object>();
         for (int j = 0; j < (int) ((long) (networks).size()); j++) {
             Object networkEntry = ((networks) == null || (j) < 0 || (j) >= (networks).size() ? null : (networks).get(j));
             String networkId = this.safeString(networkEntry, "chain_id");
-            Map<String, Object> networkRow = this.safeDict(indexedChains, networkId, (Map<String, Object>) null);
+            Map<String, Object> networkRow = this.safeDict(indexedChains, networkId, null);
             String networkName = this.safeString(networkRow, "name", networkId);
             String networkCode = this.networkIdToCode(networkName, code);
             if (((networkCode) != null)) {
@@ -405,7 +390,7 @@ public class Woofipro extends WoofiproApi {
 
     public Map<String, Object> parseTokenAndFeeTemp(Map<String, Object> item, String feeTokenKey, String feeAmountKey) {
         String feeCost = this.safeString(item, feeAmountKey);
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((feeCost) != null)) {
             String feeCurrencyId = this.safeString(item, feeTokenKey);
             String feeCurrencyCode = this.safeCurrencyCode(feeCurrencyId, null);
@@ -479,22 +464,15 @@ public class Woofipro extends WoofiproApi {
     }
 
     /**
-     * @method
-     * @name woofipro#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-trades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -504,7 +482,7 @@ public class Woofipro extends WoofiproApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.v1PublicGetPublicMarketTrades(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PublicGetPublicMarketTrades(this.extend(request, params))).join();
         //
         // {
         //     "success": true,
@@ -521,8 +499,8 @@ public class Woofipro extends WoofiproApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
-        return this.parseTrades(rows, market, since, limit, new HashMap<String, Object>());
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(rows, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public Map<String, Object> parseFundingRate(Map<String, Object> fundingRate, Map<String, Object> market) {
@@ -578,45 +556,35 @@ public class Woofipro extends WoofiproApi {
     }
 
     /**
-     * @method
-     * @name woofipro#fetchFundingInterval
      * @description fetch the current funding rate interval
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-predicted-funding-rate-for-one-market
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingInterval(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingIntervalCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingInterval(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingIntervalCore(symbol, params));
     }
 
-    private Object fetchFundingIntervalCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchFundingRate(symbol, parameters)).join();
+    private FundingRate fetchFundingIntervalCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new FundingRate((this.fetchFundingRate(symbol, params)).join());
     }
 
     /**
-     * @method
-     * @name woofipro#fetchFundingRate
      * @description fetch the current funding rate
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-predicted-funding-rate-for-one-market
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, params));
     }
 
-    private Object fetchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.v1PublicGetPublicFundingRateSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PublicGetPublicFundingRateSymbol(this.extend(request, params))).join();
         //
         // {
         //     "success": true,
@@ -633,29 +601,25 @@ public class Woofipro extends WoofiproApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseFundingRate(data, market);
+        return new FundingRate(this.parseFundingRate(data, market));
     }
 
     /**
-     * @method
-     * @name woofipro#fetchFundingRates
      * @description fetch the current funding rate for multiple markets
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-predicted-funding-rates-for-all-markets
      * @param {string[]} symbols unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, parameters)).thenApply(FundingRates::new);
+    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, params));
     }
 
-    private Object fetchFundingRatesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRates fetchFundingRatesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Map<String, Object> response = (this.v1PublicGetPublicFundingRates(parameters)).join();
+        Map<String, Object> response = (this.v1PublicGetPublicFundingRates(params)).join();
         //
         // {
         //     "success": true,
@@ -674,8 +638,8 @@ public class Woofipro extends WoofiproApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
-        return this.parseFundingRates(rows, symbolsNormalized);
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
+        return new FundingRates(this.parseFundingRates(rows, symbolsNormalized));
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -727,27 +691,22 @@ public class Woofipro extends WoofiproApi {
     }
 
     /**
-     * @method
-     * @name woofipro#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-info-for-one-symbol
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.v1PublicGetPublicFuturesSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PublicGetPublicFuturesSymbol(this.extend(request, params))).join();
         //
         // {
         //     "success": true,
@@ -772,29 +731,25 @@ public class Woofipro extends WoofiproApi {
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
         (data).put("timestamp", this.safeInteger(response, "timestamp"));
-        return this.parseTicker(data, market);
+        return new Ticker(this.parseTicker(data, market));
     }
 
     /**
-     * @method
-     * @name woofipro#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-info-for-all-symbols
      * @param {string[]} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Map<String, Object> response = (this.v1PublicGetPublicFutures(parameters)).join();
+        Map<String, Object> response = (this.v1PublicGetPublicFutures(params)).join();
         //
         // {
         //     "success": true,
@@ -820,7 +775,7 @@ public class Woofipro extends WoofiproApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
         Long timestamp = this.safeInteger(response, "timestamp");
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (rows).size()); i++) {
@@ -832,9 +787,9 @@ public class Woofipro extends WoofiproApi {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("timestamp", timestamp);
             Map<String, Object> ticker = this.extend(_m0, row);
-            (result).add(this.parseTicker(ticker, (Map<String, Object>) null));
+            (result).add(this.parseTicker(ticker, null));
         }
-        return this.filterByArrayTickers(result, "symbol", symbolsNormalized);
+        return new Tickers(this.filterByArrayTickers(result, "symbol", symbolsNormalized));
     }
 
     public Map<String, Object> parseOpenInterest(Object interest, Map<String, Object> market) {
@@ -867,27 +822,23 @@ public class Woofipro extends WoofiproApi {
     }
 
     /**
-     * @method
-     * @name woofipro#fetchOpenInterest
      * @description retrieves the open interest of a contract trading pair
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-info-for-one-symbol
      * @param {string} symbol unified CCXT market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [open interest structure]{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, parameters)).thenApply(OpenInterest::new);
+    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, params));
     }
 
-    private Object fetchOpenInterestCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OpenInterest fetchOpenInterestCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.v1PublicGetPublicFuturesSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PublicGetPublicFuturesSymbol(this.extend(request, params))).join();
         //
         // {
         //     "success": true,
@@ -904,29 +855,25 @@ public class Woofipro extends WoofiproApi {
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
         (data).put("timestamp", this.safeInteger(response, "timestamp"));
-        return this.parseOpenInterest(data, market);
+        return new OpenInterest(this.parseOpenInterest(data, market));
     }
 
     /**
-     * @method
-     * @name woofipro#fetchOpenInterests
      * @description retrieves the open interest for a list of contract trading pairs
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-info-for-all-symbols
      * @param {string[]} [symbols] a list of unified CCXT market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [open interest structures]{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    public CompletableFuture<OpenInterests> fetchOpenInterests(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestsCore(symbols, parameters)).thenApply(OpenInterests::new);
+    public CompletableFuture<OpenInterests> fetchOpenInterests(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestsCore(symbols, params));
     }
 
-    private Object fetchOpenInterestsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OpenInterests fetchOpenInterestsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Map<String, Object> response = (this.v1PublicGetPublicFutures(parameters)).join();
+        Map<String, Object> response = (this.v1PublicGetPublicFutures(params)).join();
         //
         // {
         //     "success": true,
@@ -944,7 +891,7 @@ public class Woofipro extends WoofiproApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
         Long timestamp = this.safeInteger(response, "timestamp");
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (rows).size()); i++) {
@@ -956,38 +903,34 @@ public class Woofipro extends WoofiproApi {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("timestamp", timestamp);
             Map<String, Object> interest = this.extend(_m0, row);
-            (result).add(this.parseOpenInterest(interest, (Map<String, Object>) null));
+            (result).add(this.parseOpenInterest(interest, null));
         }
-        return this.indexBy(this.filterByArray(result, "symbol", symbolsNormalized, false), "symbol");
+        return new OpenInterests(this.indexBy(this.filterByArray(result, "symbol", symbolsNormalized, false), "symbol"));
     }
 
     /**
-     * @method
-     * @name woofipro#fetchFundingRateHistory
      * @description fetches historical funding rate prices
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-funding-rate-history-for-one-market
      * @param {string} symbol unified symbol of the market to fetch the funding rate history for
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest funding rate
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
-    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingRateHistory::new).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingRateHistory> fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchFundingRateHistory", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallIncremental("fetchFundingRateHistory", this::fetchFundingRateHistory, symbol, since, limit, paramsPaginate, "page", 25L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallIncremental("fetchFundingRateHistory", this::fetchFundingRateHistory, symbol, since, limit, paramsPaginate, "page", 25L)).join()), FundingRateHistory.class, FundingRateHistory::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         String symbolResolved = null;
@@ -1023,7 +966,7 @@ public class Woofipro extends WoofiproApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> result = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
+        List<Object> result = this.safeList(data, "rows", new ArrayList<Object>());
         List<Object> rates = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (result).size()); i++) {
             Object entry = ((result) == null || (i) < 0 || (i) >= (result).size() ? null : (result).get(i));
@@ -1037,8 +980,8 @@ public class Woofipro extends WoofiproApi {
             _m2.put("datetime", this.iso8601(timestamp));
             (rates).add(_m2);
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(rates, "timestamp"));
-        return this.filterBySymbolSinceLimit(sorted, symbolResolved, since, limit, false);
+        List<Object> sorted = this.sortBy(rates, "timestamp");
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(sorted, symbolResolved, since, limit, false), FundingRateHistory.class, FundingRateHistory::new);
     }
 
     public Map<String, Object> parseIncome(Map<String, Object> income, Map<String, Object> market) {
@@ -1075,34 +1018,29 @@ public class Woofipro extends WoofiproApi {
     }
 
     /**
-     * @method
-     * @name woofipro#fetchFundingHistory
      * @description fetch the history of funding payments paid and received on this account
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-funding-fee-history
-     * @param {string} [symbol] unified market symbol
      * @param {int} [since] the earliest time in ms to fetch funding history for
      * @param {int} [limit] the maximum number of funding history structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
-    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingHistory::new).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingHistory> fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchFundingHistory", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallIncremental("fetchFundingHistory", this::fetchFundingHistory, symbol, since, limit, paramsPaginate, "page", 500L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallIncremental("fetchFundingHistory", this::fetchFundingHistory, symbol, since, limit, paramsPaginate, "page", 500L)).join()), FundingHistory.class, FundingHistory::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
@@ -1143,28 +1081,25 @@ public class Woofipro extends WoofiproApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
-        return this.parseIncomes(rows, market, since, limit);
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseIncomes(rows, market, since, limit), FundingHistory.class, FundingHistory::new);
     }
 
     /**
-     * @method
-     * @name woofipro#fetchTradingFees
      * @description fetch the trading fees for multiple markets
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-account-information
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
-    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(parameters)).thenApply(TradingFees::new);
+    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(params));
     }
 
-    private Object fetchTradingFeesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFees fetchTradingFeesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.v1PrivateGetClientInfo(parameters)).join();
+        Map<String, Object> response = (this.v1PrivateGetClientInfo(params)).join();
         //
         // {
         //     "success": true,
@@ -1208,25 +1143,19 @@ public class Woofipro extends WoofiproApi {
             _m0.put("tierBased", true);
             (result).put(symbol, _m0);
         }
-        return result;
+        return new TradingFees(result);
     }
 
     /**
-     * @method
-     * @name woofipro#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/orderbook-snapshot
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1236,7 +1165,7 @@ public class Woofipro extends WoofiproApi {
         if (((limit) != null)) {
             (request).put("max_level", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 1000L));
         }
-        Map<String, Object> response = (this.v1PrivateGetOrderbookSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PrivateGetOrderbookSymbol(this.extend(request, params))).join();
         //
         // {
         //     "success": true,
@@ -1256,7 +1185,7 @@ public class Woofipro extends WoofiproApi {
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
         Long timestamp = this.safeInteger(data, "timestamp");
-        return this.parseOrderBook(data, symbol, timestamp, "bids", "asks", "price", "quantity", null);
+        return new OrderBook(this.parseOrderBook(data, symbol, timestamp, "bids", "asks", "price", "quantity", null));
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -1264,24 +1193,18 @@ public class Woofipro extends WoofiproApi {
     }
 
     /**
-     * @method
-     * @name woofipro#fetchOHLCV
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-kline
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] max=1000, max=100 when since is defined and is less than (now - (999 * (timeframe in ms)))
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1292,7 +1215,7 @@ public class Woofipro extends WoofiproApi {
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 1000L));
         }
-        Map<String, Object> response = (this.v1PrivateGetKline(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PrivateGetKline(this.extend(request, params))).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
         //
         // {
@@ -1314,8 +1237,8 @@ public class Woofipro extends WoofiproApi {
         //     }
         // }
         //
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
-        return this.parseOHLCVs(rows, market, timeframe, since, limit, false);
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOHLCVs(rows, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
     }
 
     public Order parseOrder(Map<String, Object> order, Map<String, Object> market) {
@@ -1384,18 +1307,18 @@ public class Woofipro extends WoofiproApi {
         String average = this.omitZero(this.safeString2(order, "average_executed_price", "averageExecutedPrice"));
         Double fee = this.safeNumber2(order, "total_fee", "totalFee", null);
         String feeCurrency = this.safeString2(order, "fee_asset", "feeAsset");
-        List<Object> transactions = (List<Object>) (Object) (this.safeList(order, "Transactions", (List<Object>) null));
+        List<Object> transactions = this.safeList(order, "Transactions", null);
         Double triggerPrice = this.safeNumber(order, "triggerPrice", null);
         Double takeProfitPrice = null;
         Double stopLossPrice = null;
-        List<Object> childOrders = (List<Object>) (Object) (this.safeList(order, "childOrders", (List<Object>) null));
+        List<Object> childOrders = this.safeList(order, "childOrders", null);
         if (((childOrders) != null)) {
-            Map<String, Object> first = this.safeDict(childOrders, 0L, (Map<String, Object>) null);
-            List<Object> innerChildOrders = (List<Object>) (Object) (this.safeList(first, "childOrders", new ArrayList<Object>()));
+            Map<String, Object> first = this.safeDict(childOrders, 0L, null);
+            List<Object> innerChildOrders = this.safeList(first, "childOrders", new ArrayList<Object>());
             Long innerChildOrdersLength = Long.valueOf((long) (innerChildOrders).size());
             if (((innerChildOrdersLength) != null && ((innerChildOrdersLength).longValue() > (0L)))) {
-                Map<String, Object> takeProfitOrder = this.safeDict(innerChildOrders, 0L, (Map<String, Object>) null);
-                Map<String, Object> stopLossOrder = this.safeDict(innerChildOrders, 1L, (Map<String, Object>) null);
+                Map<String, Object> takeProfitOrder = this.safeDict(innerChildOrders, 0L, null);
+                Map<String, Object> stopLossOrder = this.safeDict(innerChildOrders, 1L, null);
                 takeProfitPrice = this.safeNumber(takeProfitOrder, "triggerPrice", null);
                 stopLossPrice = this.safeNumber(stopLossOrder, "triggerPrice", null);
             }
@@ -1466,8 +1389,8 @@ public class Woofipro extends WoofiproApi {
         return this.safeStringLower(types, type, type);
     }
 
-    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((type) == null)) {
             throw new ArgumentsRequired((this.id + " requires a type argument"));
         }
@@ -1475,19 +1398,14 @@ public class Woofipro extends WoofiproApi {
             throw new ArgumentsRequired((this.id + " requires a side argument"));
         }
         /**
-         * @method
-         * @ignore
-         * @name woofipro#createOrderRequest
          * @description helper function to build the request
-         * @param {string} symbol unified symbol of the market to create an order in
          * @param {string} type 'market' or 'limit'
          * @param {string} side 'buy' or 'sell'
          * @param {float} amount how much you want to trade in units of the base currency
          * @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {object} request to be sent to the exchange
          */
-        Boolean reduceOnly = this.safeBool2(parameters, "reduceOnly", "reduce_only", null);
+        Boolean reduceOnly = this.safeBool2(params, "reduceOnly", "reduce_only", null);
         String orderType = (type).toUpperCase();
         if (((side) == null)) {
             throw new ArgumentsRequired((this.id + " createOrderRequest() requires a side argument"));
@@ -1497,17 +1415,17 @@ public class Woofipro extends WoofiproApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("side", orderSide);
-        String triggerPrice = this.safeString2(parameters, "triggerPrice", "stopPrice");
-        Map<String, Object> stopLoss = this.safeDict(parameters, "stopLoss", (Map<String, Object>) null);
-        Map<String, Object> takeProfit = this.safeDict(parameters, "takeProfit", (Map<String, Object>) null);
+        String triggerPrice = this.safeString2(params, "triggerPrice", "stopPrice");
+        Map<String, Object> stopLoss = this.safeDict(params, "stopLoss", null);
+        Map<String, Object> takeProfit = this.safeDict(params, "takeProfit", null);
         Boolean hasStopLoss = (((stopLoss) != null));
         Boolean hasTakeProfit = (((takeProfit) != null));
-        String algoType = this.safeString(parameters, "algoType");
-        List<Object> paramsChildOrders = (List<Object>) (Object) (this.safeList(parameters, "childOrders", (List<Object>) null));
+        String algoType = this.safeString(params, "algoType");
+        List<Object> paramsChildOrders = this.safeList(params, "childOrders", null);
         Boolean isConditional = ((((((((triggerPrice) != null)) || (Boolean.TRUE.equals(hasStopLoss)))) || (Boolean.TRUE.equals(hasTakeProfit)))) || ((((paramsChildOrders) != null))));
         Boolean isMarket = java.util.Objects.equals(orderType, "MARKET");
-        String timeInForce = this.safeStringLower(parameters, "timeInForce");
-        Boolean postOnly = this.isPostOnly(isMarket, false, parameters);
+        String timeInForce = this.safeStringLower(params, "timeInForce");
+        Boolean postOnly = this.isPostOnly(isMarket, false, params);
         String orderQtyKey = ((Boolean.TRUE.equals(isConditional)) ? ("quantity") : ("order_quantity"));
         String priceKey = ((Boolean.TRUE.equals(isConditional)) ? ("price") : ("order_price"));
         String typeKey = ((Boolean.TRUE.equals(isConditional)) ? ("type") : ("order_type"));
@@ -1532,7 +1450,7 @@ public class Woofipro extends WoofiproApi {
         } else if (!java.util.Objects.equals(algoType, "POSITIONAL_TP_SL")) {
             (request).put(orderQtyKey, this.amountToPrecision(symbol, amount));
         }
-        String clientOrderId = this.safeStringN(parameters, new ArrayList<String>(Arrays.asList("clOrdID", "clientOrderId", "client_order_id")));
+        String clientOrderId = this.safeStringN(params, new ArrayList<String>(Arrays.asList("clOrdID", "clientOrderId", "client_order_id")));
         if (((clientOrderId) != null)) {
             (request).put("client_order_id", clientOrderId);
         }
@@ -1570,22 +1488,18 @@ public class Woofipro extends WoofiproApi {
             outterOrder.put("child_orders", childOrders);
             (request).put("child_orders", new ArrayList<Object>(Arrays.asList(outterOrder)));
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("reduceOnly", "reduce_only", "clOrdID", "clientOrderId", "client_order_id", "postOnly", "timeInForce", "stopPrice", "triggerPrice", "stopLoss", "takeProfit")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("reduceOnly", "reduce_only", "clOrdID", "clientOrderId", "client_order_id", "postOnly", "timeInForce", "stopPrice", "triggerPrice", "stopLoss", "takeProfit")));
         return this.extend(request, paramsOmitted);
     }
 
     /**
-     * @method
-     * @name woofipro#createOrder
      * @description create a trade order
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/create-order
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/create-algo-order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.triggerPrice] The price a trigger order is triggered at
      * @param {object} [params.takeProfit] *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered (perpetual swap markets only)
      * @param {float} [params.takeProfit.triggerPrice] take profit trigger price
@@ -1594,23 +1508,22 @@ public class Woofipro extends WoofiproApi {
      * @param {float} [params.algoType] 'STOP'or 'TP_SL' or 'POSITIONAL_TP_SL'
      * @param {float} [params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
      * @param {string} [params.clientOrderId] a unique id for the order
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> request = this.createOrderRequest(symbol, type, side, amount, price, parameters);
-        String triggerPrice = this.safeString2(parameters, "triggerPrice", "stopPrice");
-        Map<String, Object> stopLoss = this.safeDict(parameters, "stopLoss", (Map<String, Object>) null);
-        Map<String, Object> takeProfit = this.safeDict(parameters, "takeProfit", (Map<String, Object>) null);
-        List<Object> paramsChildOrders = (List<Object>) (Object) (this.safeList(parameters, "childOrders", (List<Object>) null));
+        Map<String, Object> request = this.createOrderRequest(symbol, type, side, amount, price, params);
+        String triggerPrice = this.safeString2(params, "triggerPrice", "stopPrice");
+        Map<String, Object> stopLoss = this.safeDict(params, "stopLoss", null);
+        Map<String, Object> takeProfit = this.safeDict(params, "takeProfit", null);
+        List<Object> paramsChildOrders = this.safeList(params, "childOrders", null);
         Boolean isConditional = ((((((((triggerPrice) != null)) || (((stopLoss) != null)))) || (((takeProfit) != null)))) || ((((paramsChildOrders) != null))));
         Map<String, Object> response = (((Boolean.TRUE.equals(isConditional))) ? ((this.v1PrivatePostAlgoOrder(request)).join()) : ((this.v1PrivatePostOrder(request)).join()));
         // conditional
@@ -1641,7 +1554,7 @@ public class Woofipro extends WoofiproApi {
         //
         Map<String, Object> order = this.parseOrderResponse(response, market);
         (order).put("type", type);
-        return order;
+        return new Order(order);
     }
 
     public Order parseOrderResponse(Map<String, Object> response, Map<String, Object> market) {
@@ -1651,26 +1564,22 @@ public class Woofipro extends WoofiproApi {
     }
 
     /**
-     * @method
-     * @name woofipro#createOrders
      * @description *contract only* create a list of trade orders
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/batch-create-order
      * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, params));
     }
 
-    private Object createOrdersCore(List<?> orders, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> createOrdersCore(List<?> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<Object> ordersRequests = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (orders).size()); i++) {
-            Map<String, Object> rawOrder = this.safeDict(orders, i, (Map<String, Object>) null);
+            Map<String, Object> rawOrder = this.safeDict(orders, i, null);
             String marketId = this.safeString(rawOrder, "symbol");
             String type = this.safeString(rawOrder, "type");
             String side = this.safeString(rawOrder, "side");
@@ -1678,9 +1587,9 @@ public class Woofipro extends WoofiproApi {
             Double price = this.safeNumber(rawOrder, "price", null);
             Map<String, Object> orderParams = this.safeDict(rawOrder, "params", new HashMap<String, Object>());
             String triggerPrice = this.safeString2(orderParams, "triggerPrice", "stopPrice");
-            Map<String, Object> stopLoss = this.safeDict(orderParams, "stopLoss", (Map<String, Object>) null);
-            Map<String, Object> takeProfit = this.safeDict(orderParams, "takeProfit", (Map<String, Object>) null);
-            List<Object> paramsChildOrders = (List<Object>) (Object) (this.safeList(orderParams, "childOrders", (List<Object>) null));
+            Map<String, Object> stopLoss = this.safeDict(orderParams, "stopLoss", null);
+            Map<String, Object> takeProfit = this.safeDict(orderParams, "takeProfit", null);
+            List<Object> paramsChildOrders = this.safeList(orderParams, "childOrders", null);
             Boolean isConditional = ((((((((triggerPrice) != null)) || (((stopLoss) != null)))) || (((takeProfit) != null)))) || ((((paramsChildOrders) != null))));
             if (Boolean.TRUE.equals(isConditional)) {
                 throw new NotSupported((this.id + " createOrders() only support non-stop order"));
@@ -1690,7 +1599,7 @@ public class Woofipro extends WoofiproApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("orders", ordersRequests);
-        Map<String, Object> response = (this.v1PrivatePostBatchOrder(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PrivatePostBatchOrder(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
@@ -1709,45 +1618,39 @@ public class Woofipro extends WoofiproApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
-        return this.parseOrders(rows, null, null, null, new HashMap<String, Object>());
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(rows, null, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name woofipro#editOrder
      * @description edit a trade order
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/edit-order
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/edit-algo-order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.triggerPrice] The price a trigger order is triggered at
      * @param {float} [params.stopLossPrice] price to trigger stop-loss orders
      * @param {float} [params.takeProfitPrice] price to trigger take-profit orders
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("order_id", id);
-        String triggerPrice = this.safeStringN(parameters, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice", "takeProfitPrice", "stopLossPrice")));
+        String triggerPrice = this.safeStringN(params, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice", "takeProfitPrice", "stopLossPrice")));
         if (((triggerPrice) != null)) {
             (request).put("triggerPrice", this.priceToPrecision(symbol, triggerPrice));
         }
-        List<Object> paramsChildOrders = (List<Object>) (Object) (this.safeList(parameters, "childOrders", (List<Object>) null));
+        List<Object> paramsChildOrders = this.safeList(params, "childOrders", null);
         Boolean isConditional = (((((triggerPrice) != null))) || ((((paramsChildOrders) != null))));
         String orderQtyKey = ((Boolean.TRUE.equals(isConditional)) ? ("quantity") : ("order_quantity"));
         String priceKey = ((Boolean.TRUE.equals(isConditional)) ? ("price") : ("order_price"));
@@ -1757,11 +1660,11 @@ public class Woofipro extends WoofiproApi {
         if (((amount) != null)) {
             (request).put(orderQtyKey, this.amountToPrecision(symbol, amount));
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("stopPrice", "triggerPrice", "takeProfitPrice", "stopLossPrice", "trailingTriggerPrice", "trailingAmount", "trailingPercent")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("stopPrice", "triggerPrice", "takeProfitPrice", "stopLossPrice", "trailingTriggerPrice", "trailingAmount", "trailingPercent")));
         this.checkRequiredArgument("editOrder", side, "side", new ArrayList<Object>());
         if (Boolean.TRUE.equals(isConditional)) {
             Map<String, Object> algoResponse = (this.v1PrivatePutAlgoOrder(this.extend(request, paramsOmitted))).join();
-            return this.parseOrderResponse(algoResponse, market);
+            return new Order(this.parseOrderResponse(algoResponse, market));
         }
         (request).put("symbol", ((market) == null ? null : (market).get("id")));
         (request).put("side", (side).toUpperCase());
@@ -1793,39 +1696,33 @@ public class Woofipro extends WoofiproApi {
         //     }
         // }
         //
-        return this.parseOrderResponse(response, market);
+        return new Order(this.parseOrderResponse(response, market));
     }
 
     /**
-     * @method
-     * @name woofipro#cancelOrder
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-order
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-order-by-client_order_id
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-algo-order
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-algo-order-by-client_order_id
      * @description cancels an open order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] whether the order is a stop/algo order
      * @param {string} [params.clientOrderId] a unique id for the order
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Boolean trigger = this.safeBool2(parameters, "stop", "trigger", false);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("stop", "trigger")));
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Boolean trigger = this.safeBool2(params, "stop", "trigger", false);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("stop", "trigger")));
         if ((((!(Boolean.TRUE.equals(trigger)))) && ((((symbol) == null))))) {
             throw new ArgumentsRequired((this.id + " cancelOrder() requires a symbol argument"));
         }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -1863,36 +1760,31 @@ public class Woofipro extends WoofiproApi {
         if (Boolean.TRUE.equals(trigger)) {
             Map<String, Object> algoResponse = (((Boolean.TRUE.equals(isByClientOrder))) ? ((this.v1PrivateDeleteAlgoClientOrder(query)).join()) : ((this.v1PrivateDeleteAlgoOrder(query)).join()));
             Map<String, Object> parsedResponse = (((((algoResponse) == null))) ? (new HashMap<String, Object>()) : (algoResponse));
-            return this.extend(this.parseOrder(parsedResponse, (Map<String, Object>) null), extendParams);
+            return new Order(this.extend(this.parseOrder(parsedResponse, null), extendParams));
         }
         Map<String, Object> response = (((Boolean.TRUE.equals(isByClientOrder))) ? ((this.v1PrivateDeleteClientOrder(query)).join()) : ((this.v1PrivateDeleteOrder(query)).join()));
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.extend(this.parseOrder(data, (Map<String, Object>) null), extendParams);
+        return new Order(this.extend(this.parseOrder(data, null), extendParams));
     }
 
     /**
-     * @method
-     * @name woofipro#cancelOrders
      * @description cancel multiple orders
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/batch-cancel-orders
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/batch-cancel-orders-by-client_order_id
      * @param {string[]} ids order ids
-     * @param {string} [symbol] unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string[]} [params.client_order_ids] max length 10 e.g. ["my_id_1","my_id_2"], encode the double quotes. No space after comma
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, params));
     }
 
-    private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<String> clientOrderIds = (List<String>) (Object) (this.safeListN(parameters, new ArrayList<String>(Arrays.asList("clOrdIDs", "clientOrderIds", "client_order_ids")), null));
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("clOrdIDs", "clientOrderIds", "client_order_ids")));
+        List<String> clientOrderIds = (List<String>) (Object) (this.safeListN(params, new ArrayList<String>(Arrays.asList("clOrdIDs", "clientOrderIds", "client_order_ids")), null));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("clOrdIDs", "clientOrderIds", "client_order_ids")));
         Map<String, Object> request = new HashMap<String, Object>();
         if (((clientOrderIds) != null)) {
             (request).put("client_order_ids", String.join(",", clientOrderIds));
@@ -1912,31 +1804,26 @@ public class Woofipro extends WoofiproApi {
         //
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
-        return new ArrayList<Object>(Arrays.asList(this.safeOrder(_m0, null)));
+        return new ArrayList<Order>(Arrays.asList(this.safeOrder(_m0, null)));
     }
 
     /**
-     * @method
-     * @name woofipro#cancelAllOrders
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-all-pending-algo-orders
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-all-pending-orders
      * @description cancel all open orders in a market
-     * @param {string} [symbol] unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] whether the order is a stop/algo order
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Boolean trigger = this.safeBool2(parameters, "stop", "trigger", null);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("stop", "trigger")));
+        Boolean trigger = this.safeBool2(params, "stop", "trigger", null);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("stop", "trigger")));
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
             Map<String, Object> market = this.market(symbol);
@@ -1953,7 +1840,7 @@ public class Woofipro extends WoofiproApi {
             //
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("info", algoResponse);
-            return new ArrayList<Object>(Arrays.asList(this.safeOrder(_m0, null)));
+            return new ArrayList<Order>(Arrays.asList(this.safeOrder(_m0, null)));
         }
         Map<String, Object> order = new HashMap<String, Object>();
         order.put("info", (this.v1PrivateDeleteOrders(this.extend(request, paramsOmitted))).join());
@@ -1966,41 +1853,36 @@ public class Woofipro extends WoofiproApi {
         //     }
         // }
         //
-        return new ArrayList<Object>(Arrays.asList(this.safeOrder(order, null)));
+        return new ArrayList<Order>(Arrays.asList(this.safeOrder(order, null)));
     }
 
     /**
-     * @method
-     * @name woofipro#fetchOrder
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-order-by-order_id
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-order-by-client_order_id
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-order-by-order_id
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-order-by-client_order_id
      * @description fetches information on an order made by the user
      * @param {string} id the order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] whether the order is a stop/algo order
      * @param {string} [params.clientOrderId] a unique id for the order
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Boolean trigger = this.safeBool2(parameters, "stop", "trigger", false);
+        Boolean trigger = this.safeBool2(params, "stop", "trigger", false);
         Map<String, Object> request = new HashMap<String, Object>();
-        String clientOrderId = this.safeStringN(parameters, new ArrayList<String>(Arrays.asList("clOrdID", "clientOrderId", "client_order_id")));
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("stop", "trigger", "clOrdID", "clientOrderId", "client_order_id")));
+        String clientOrderId = this.safeStringN(params, new ArrayList<String>(Arrays.asList("clOrdID", "clientOrderId", "client_order_id")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("stop", "trigger", "clOrdID", "clientOrderId", "client_order_id")));
         Boolean isByClientOrder = (((((clientOrderId) != null))) && ((!java.util.Objects.equals(clientOrderId, ""))));
         if (Boolean.TRUE.equals(isByClientOrder)) {
             (request).put("client_order_id", clientOrderId);
@@ -2039,14 +1921,14 @@ public class Woofipro extends WoofiproApi {
         if (((parsedOrders) == null)) {
             parsedOrders = new HashMap<String, Object>();
         }
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), parsedOrders), market);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), parsedOrders), market));
     }
 
     public CompletableFuture<Map<String, Object>> fetchOrderById(Boolean trigger, Boolean isByClientOrder, Map<String, Object> request) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderByIdCore(trigger, isByClientOrder, request)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchOrderByIdCore(trigger, isByClientOrder, request));
     }
 
-    private Object fetchOrderByIdCore(Boolean trigger, Boolean isByClientOrder, Map<String, Object> request) {
+    private Map<String, Object> fetchOrderByIdCore(Boolean trigger, Boolean isByClientOrder, Map<String, Object> request) {
         if (Boolean.TRUE.equals(trigger)) {
             if (Boolean.TRUE.equals(isByClientOrder)) {
                 return (this.v1PrivateGetAlgoClientOrderClientOrderId(request)).join();
@@ -2060,41 +1942,34 @@ public class Woofipro extends WoofiproApi {
     }
 
     /**
-     * @method
-     * @name woofipro#fetchOrders
      * @description fetches information on multiple orders made by the user
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-orders
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-orders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] whether the order is a stop/algo order
      * @param {boolean} [params.is_triggered] whether the order has been triggered (false by default)
      * @param {string} [params.side] 'buy' or 'sell'
      * @param {boolean} [params.paginate] set to true if you want to fetch orders with pagination
      * @param {int} params.until timestamp in ms of the latest order to fetch
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Boolean isTrigger = this.safeBool2(parameters, "stop", "trigger", false);
+        Boolean isTrigger = this.safeBool2(params, "stop", "trigger", false);
         Long maxLimit = Long.valueOf((((Boolean.TRUE.equals(isTrigger))) ? (100L) : (500L)));
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOrders", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallIncremental("fetchOrders", this::fetchOrders, symbol, since, limit, paramsPaginate, "page", maxLimit)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallIncremental("fetchOrders", this::fetchOrders, symbol, since, limit, paramsPaginate, "page", maxLimit)).join()), Order.class, Order::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> paramsOmitted = this.omit(paramsPaginate, new ArrayList<String>(Arrays.asList("stop", "trigger")));
         if (((symbol) != null)) {
             market = this.market(symbol);
@@ -2151,102 +2026,80 @@ public class Woofipro extends WoofiproApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", response);
-        List<Object> orders = (List<Object>) (Object) (this.safeList(data, "rows", (List<Object>) null));
-        return this.parseOrders(orders, market, since, limit, new HashMap<String, Object>());
+        List<Object> orders = this.safeList(data, "rows", null);
+        return BaseExchange.toArray(this.parseOrders(orders, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name woofipro#fetchOpenOrders
      * @description fetches information on multiple orders made by the user
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-orders
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-orders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] whether the order is a stop/algo order
      * @param {boolean} [params.is_triggered] whether the order has been triggered (false by default)
      * @param {string} [params.side] 'buy' or 'sell'
      * @param {int} params.until timestamp in ms of the latest order to fetch
      * @param {boolean} [params.paginate] set to true if you want to fetch orders with pagination
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("status", "INCOMPLETE");
-        Map<String, Object> extendedParams = this.extend(parameters, _m0);
+        Map<String, Object> extendedParams = this.extend(params, _m0);
         return (this.fetchOrders(symbol, since, limit, extendedParams)).join();
     }
 
     /**
-     * @method
-     * @name woofipro#fetchClosedOrders
      * @description fetches information on multiple orders made by the user
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-orders
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-orders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] whether the order is a stop/algo order
      * @param {boolean} [params.is_triggered] whether the order has been triggered (false by default)
      * @param {string} [params.side] 'buy' or 'sell'
      * @param {int} params.until timestamp in ms of the latest order to fetch
      * @param {boolean} [params.paginate] set to true if you want to fetch orders with pagination
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("status", "COMPLETED");
-        Map<String, Object> extendedParams = this.extend(parameters, _m0);
+        Map<String, Object> extendedParams = this.extend(params, _m0);
         return (this.fetchOrders(symbol, since, limit, extendedParams)).join();
     }
 
     /**
-     * @method
-     * @name woofipro#fetchOrderTrades
      * @description fetch all the trades made from a single order
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-all-trades-of-specific-order
-     * @param {string} id order id
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, params));
     }
 
-    private Object fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("oid", id);
-        Map<String, Object> response = (this.v1PrivateGetOrderOidTrades(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PrivateGetOrderOidTrades(this.extend(request, params))).join();
         //
         // {
         //     "success": true,
@@ -2269,40 +2122,33 @@ public class Woofipro extends WoofiproApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> trades = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
-        return this.parseTrades(trades, market, since, limit, parameters);
+        List<Object> trades = this.safeList(data, "rows", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, params), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name woofipro#fetchMyTrades
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-trades
      * @description fetch all trades made by the user
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.paginate] set to true if you want to fetch trades with pagination
      * @param {int} params.until timestamp in ms of the latest trade to fetch
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchMyTrades", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallIncremental("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, "page", 500L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallIncremental("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, "page", 500L)).join()), Trade.class, Trade::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
@@ -2346,16 +2192,16 @@ public class Woofipro extends WoofiproApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> trades = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
-        return this.parseTrades(trades, market, since, limit, paramsUntil);
+        List<Object> trades = this.safeList(data, "rows", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, paramsUntil), Trade.class, Trade::new);
     }
 
     public Balances parseBalance(Map<String, Object> response) {
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
-        List<Object> balances = (List<Object>) (Object) (this.safeList(response, "holding", new ArrayList<Object>()));
+        List<Object> balances = this.safeList(response, "holding", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (balances).size()); i++) {
-            Map<String, Object> balance = this.safeDict(balances, i, (Map<String, Object>) null);
+            Map<String, Object> balance = this.safeDict(balances, i, null);
             String code = this.safeCurrencyCode(this.safeString(balance, "token"), null);
             Map<String, Object> account = this.account();
             (account).put("total", this.safeString(balance, "holding"));
@@ -2368,23 +2214,19 @@ public class Woofipro extends WoofiproApi {
     }
 
     /**
-     * @method
-     * @name woofipro#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-current-holding
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.v1PrivateGetClientHolding(parameters)).join();
+        Map<String, Object> response = (this.v1PrivateGetClientHolding(params)).join();
         //
         // {
         //     "success": true,
@@ -2401,20 +2243,20 @@ public class Woofipro extends WoofiproApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseBalance(data);
+        return new Balances(this.parseBalance(data));
     }
 
-    public CompletableFuture<List<Object>> getAssetHistoryRows(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.getAssetHistoryRowsCore(code, since, limit, parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> getAssetHistoryRows(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.getAssetHistoryRowsCore(code, since, limit, params));
     }
 
-    private Object getAssetHistoryRowsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> getAssetHistoryRowsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("balance_token", this.safeString(currency, "id"));
@@ -2425,8 +2267,8 @@ public class Woofipro extends WoofiproApi {
         if (((limit) != null)) {
             (request).put("pageSize", limit);
         }
-        String transactionType = this.safeString(parameters, "type");
-        Map<String, Object> paramsOmitted = this.omit(parameters, "type");
+        String transactionType = this.safeString(params, "type");
+        Map<String, Object> paramsOmitted = this.omit(params, "type");
         if (((transactionType) != null)) {
             (request).put("type", transactionType);
         }
@@ -2457,7 +2299,7 @@ public class Woofipro extends WoofiproApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
         return rows;
     }
 
@@ -2497,28 +2339,24 @@ public class Woofipro extends WoofiproApi {
     }
 
     /**
-     * @method
-     * @name woofipro#fetchLedger
      * @description fetch the history of changes, actions done by the user or operations that altered the balance of the user
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-asset-history
      * @param {string} [code] unified currency code, default is undefined
      * @param {int} [since] timestamp in ms of the earliest ledger entry, default is undefined
      * @param {int} [limit] max number of ledger entries to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
-    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(LedgerEntry::new).collect(Collectors.toList()));
+    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, params));
     }
 
-    private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> rows = (this.getAssetHistoryRows(code, since, limit, parameters)).join();
-        Map<String, Object> currency = (Map<String, Object>) null;
+    private List<LedgerEntry> fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> rows = (this.getAssetHistoryRows(code, since, limit, params)).join();
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
-        return this.parseLedger(rows, currency, since, limit, parameters);
+        return BaseExchange.toArray(this.parseLedger(rows, currency, since, limit, params), LedgerEntry.class, LedgerEntry::new);
     }
 
     public Map<String, Object> parseTransaction(Map<String, Object> transaction, Map<String, Object> currency) {
@@ -2567,69 +2405,51 @@ public class Woofipro extends WoofiproApi {
     }
 
     /**
-     * @method
-     * @name woofipro#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-asset-history
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("side", "DEPOSIT");
-        return (this.fetchDepositsWithdrawals(code, since, limit, this.extend(request, parameters))).join();
+        return (this.fetchDepositsWithdrawals(code, since, limit, this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name woofipro#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-asset-history
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("side", "WITHDRAW");
-        return (this.fetchDepositsWithdrawals(code, since, limit, this.extend(request, parameters))).join();
+        return (this.fetchDepositsWithdrawals(code, since, limit, this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name woofipro#fetchDepositsWithdrawals
      * @description fetch history of deposits and withdrawals
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-asset-history
      * @param {string} [code] unified currency code for the currency of the deposit/withdrawals, default is undefined
      * @param {int} [since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
      * @param {int} [limit] max number of deposit/withdrawals to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
-        List<Object> rows = (this.getAssetHistoryRows(code, since, limit, this.extend(request, parameters))).join();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        List<Object> rows = (this.getAssetHistoryRows(code, since, limit, this.extend(request, params))).join();
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
@@ -2644,16 +2464,16 @@ public class Woofipro extends WoofiproApi {
         //         "success":true
         //     }
         //
-        return this.parseTransactions(rows, currency, since, limit, parameters);
+        return BaseExchange.toArray(this.parseTransactions(rows, currency, since, limit, params), Transaction.class, Transaction::new);
     }
 
-    public CompletableFuture<Double> getWithdrawNonce(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.getWithdrawNonceCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.doubleValue() : null);
+    public CompletableFuture<Double> getWithdrawNonce(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.getWithdrawNonceCore(params));
     }
 
-    private Object getWithdrawNonceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.v1PrivateGetWithdrawNonce(parameters)).join();
+    private Double getWithdrawNonceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.v1PrivateGetWithdrawNonce(params)).join();
         //
         //     {
         //         "success": true,
@@ -2685,23 +2505,18 @@ public class Woofipro extends WoofiproApi {
     }
 
     /**
-     * @method
-     * @name woofipro#withdraw
      * @description make a withdrawal
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/create-withdraw-request
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2712,14 +2527,14 @@ public class Woofipro extends WoofiproApi {
         }
         Map<String, Object> currency = this.currency(codeUpper);
         String verifyingContractAddress = this.safeString(this.options, "verifyingContractAddress");
-        String chainId = this.safeString(parameters, "chainId");
+        String chainId = this.safeString(params, "chainId");
         Map<String, Object> currencyNetworks = this.safeDict(currency, "networks", new HashMap<String, Object>());
         Map<String, Object> coinNetwork = this.safeDict(currencyNetworks, chainId, new HashMap<String, Object>());
         Double coinNetworkId = this.safeNumber(coinNetwork, "id", null);
         if (((coinNetworkId) == null)) {
             throw new BadRequest((this.id + " withdraw() require chainId parameter"));
         }
-        Double withdrawNonce = (this.getWithdrawNonce(parameters)).join();
+        Double withdrawNonce = (this.getWithdrawNonce(params)).join();
         Long nonce = this.nonce();
         Map<String, Object> domain = new HashMap<String, Object>();
         domain.put("chainId", chainId);
@@ -2764,7 +2579,7 @@ public class Woofipro extends WoofiproApi {
         request.put("userAddress", address);
         request.put("verifyingContract", verifyingContractAddress);
         request.put("message", withdrawRequest);
-        Map<String, Object> paramsOmitted = this.omit(parameters, "chainId");
+        Map<String, Object> paramsOmitted = this.omit(params, "chainId");
         Map<String, Object> response = (this.v1PrivatePostWithdrawRequest(this.extend(request, paramsOmitted))).join();
         //
         //     {
@@ -2776,7 +2591,7 @@ public class Woofipro extends WoofiproApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseTransaction(data, currency);
+        return new Transaction(this.parseTransaction(data, currency));
     }
 
     public Map<String, Object> parseMarginMode(Map<String, Object> marginMode, Map<String, Object> market) {
@@ -2796,25 +2611,20 @@ public class Woofipro extends WoofiproApi {
     }
 
     /**
-     * @method
-     * @name woofipro#fetchMarginModes
      * @description fetches the set margin mode of every contract market
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-margin-modes
-     * @param {string[]} [symbols] a list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [margin mode structures]{@link https://docs.ccxt.com/?id=margin-mode-structure}
      */
-    public CompletableFuture<MarginModes> fetchMarginModes(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarginModesCore(symbols, parameters)).thenApply(MarginModes::new);
+    public CompletableFuture<MarginModes> fetchMarginModes(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarginModesCore(symbols, params));
     }
 
-    private Object fetchMarginModesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginModes fetchMarginModesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Map<String, Object> response = (this.v1PrivateGetClientMarginModes(parameters)).join();
+        Map<String, Object> response = (this.v1PrivateGetClientMarginModes(params)).join();
         //
         // {
         //     "success": true,
@@ -2828,54 +2638,44 @@ public class Woofipro extends WoofiproApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
-        return this.parseMarginModes(rows, symbolsNormalized, "symbol", null);
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
+        return new MarginModes(this.parseMarginModes(rows, symbolsNormalized, "symbol", null));
     }
 
     /**
-     * @method
-     * @name woofipro#fetchMarginMode
      * @description fetches the set margin mode of a contract market
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-margin-modes
-     * @param {string} symbol unified symbol of the market
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin mode structure]{@link https://docs.ccxt.com/?id=margin-mode-structure}
      */
-    public CompletableFuture<MarginMode> fetchMarginMode(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarginModeCore(symbol, parameters)).thenApply(MarginMode::new);
+    public CompletableFuture<MarginMode> fetchMarginMode(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarginModeCore(symbol, params));
     }
 
-    private Object fetchMarginModeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginMode fetchMarginModeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         String marketSymbol = (String) (((market) == null ? null : (market).get("symbol")));
-        Map<String, Object> marginModes = (Map<String, Object>) (Object) ((this.fetchMarginModes(new ArrayList<String>(Arrays.asList(marketSymbol)), parameters)).join());
-        Map<String, Object> marginMode = this.safeDict(marginModes, ((market) == null ? null : (market).get("symbol")), (Map<String, Object>) null);
+        Map<String, Object> marginModes = (this.fetchMarginModes(new ArrayList<String>(Arrays.asList(marketSymbol)), params)).join();
+        Map<String, Object> marginMode = this.safeDict(marginModes, ((market) == null ? null : (market).get("symbol")), null);
         if (((marginMode) == null)) {
             throw new BadSymbol(((this.id + " fetchMarginMode() did not return a margin mode for ") + ((market) == null ? null : (market).get("symbol"))));
         }
-        return marginMode;
+        return new MarginMode(marginMode);
     }
 
     /**
-     * @method
-     * @name woofipro#setMarginMode
      * @description set margin mode to 'cross' or 'isolated' for a market
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/update-margin-mode
      * @param {string} marginMode 'cross' or 'isolated'
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, params));
     }
 
-    private Object setMarginModeCore(String marginMode, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setMarginModeCore(String marginMode, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setMarginMode() requires a symbol argument"));
         }
@@ -2896,7 +2696,7 @@ public class Woofipro extends WoofiproApi {
         //     "timestamp": 1702989203989
         // }
         //
-        return (this.v1PrivatePostClientMarginMode(this.extend(request, parameters))).join();
+        return (this.v1PrivatePostClientMarginMode(this.extend(request, params))).join();
     }
 
     public Map<String, Object> parseMarginModification(Map<String, Object> data, Map<String, Object> market) {
@@ -2924,23 +2724,17 @@ public class Woofipro extends WoofiproApi {
     }
 
     /**
-     * @method
-     * @ignore
-     * @name woofipro#modifyMarginHelper
      * @description add or reduce isolated position margin
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/add-or-reduce-position-margin
-     * @param {string} symbol unified market symbol
      * @param {float} amount amount of margin to add or reduce
      * @param {string} type 'ADD' or 'REDUCE'
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=add-margin-structure}
      */
-    public CompletableFuture<Map<String, Object>> modifyMarginHelper(String symbol, Double amount, String type, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, type, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<MarginModification> modifyMarginHelper(String symbol, Double amount, String type, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, type, params));
     }
 
-    private Object modifyMarginHelperCore(String symbol, Double amount, String type, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginModification modifyMarginHelperCore(String symbol, Double amount, String type, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2949,7 +2743,7 @@ public class Woofipro extends WoofiproApi {
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("amount", this.numberToString(amount));
         request.put("type", type);
-        Map<String, Object> response = (this.v1PrivatePostPositionMargin(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PrivatePostPositionMargin(this.extend(request, params))).join();
         //
         // {
         //     "success": true,
@@ -2959,45 +2753,35 @@ public class Woofipro extends WoofiproApi {
         Map<String, Object> modification = this.parseMarginModification(response, market);
         (modification).put("type", (((java.util.Objects.equals(type, "ADD"))) ? ("add") : ("reduce")));
         (modification).put("amount", this.parseNumber(this.numberToString(amount)));
-        return modification;
+        return new MarginModification(modification);
     }
 
     /**
-     * @method
-     * @name woofipro#addMargin
      * @description add margin to an isolated position
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/add-or-reduce-position-margin
-     * @param {string} symbol unified market symbol
      * @param {float} amount amount of margin to add
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=add-margin-structure}
      */
-    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, params));
     }
 
-    private Object addMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.modifyMarginHelper(symbol, amount, "ADD", parameters)).join();
+    private MarginModification addMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new MarginModification((this.modifyMarginHelper(symbol, amount, "ADD", params)).join());
     }
 
     /**
-     * @method
-     * @name woofipro#reduceMargin
      * @description remove margin from an isolated position
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/add-or-reduce-position-margin
-     * @param {string} symbol unified market symbol
      * @param {float} amount amount of margin to remove
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=reduce-margin-structure}
      */
-    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, params));
     }
 
-    private Object reduceMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.modifyMarginHelper(symbol, amount, "REDUCE", parameters)).join();
+    private MarginModification reduceMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new MarginModification((this.modifyMarginHelper(symbol, amount, "REDUCE", params)).join());
     }
 
     public Map<String, Object> parseLeverage(Map<String, Object> leverage, Map<String, Object> market) {
@@ -3012,25 +2796,20 @@ public class Woofipro extends WoofiproApi {
     }
 
     /**
-     * @method
-     * @name woofipro#fetchLeverage
      * @description fetch the set leverage for a market
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-account-information
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [leverage structure]{@link https://docs.ccxt.com/?id=leverage-structure}
      */
-    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, parameters)).thenApply(Leverage::new);
+    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, params));
     }
 
-    private Object fetchLeverageCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Leverage fetchLeverageCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> response = (this.v1PrivateGetClientInfo(parameters)).join();
+        Map<String, Object> response = (this.v1PrivateGetClientInfo(params)).join();
         //
         // {
         //     "success": true,
@@ -3059,25 +2838,20 @@ public class Woofipro extends WoofiproApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseLeverage(data, market);
+        return new Leverage(this.parseLeverage(data, market));
     }
 
     /**
-     * @method
-     * @name woofipro#setLeverage
      * @description set the level of leverage for a market
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/update-leverage-setting
      * @param {int} [leverage] the rate of leverage
-     * @param {string} [symbol] unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, params));
     }
 
-    private Object setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -3086,7 +2860,7 @@ public class Woofipro extends WoofiproApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("leverage", leverage);
-        return (this.v1PrivatePostClientLeverage(this.extend(request, parameters))).join();
+        return (this.v1PrivatePostClientLeverage(this.extend(request, params))).join();
     }
 
     public Map<String, Object> parsePosition(Map<String, Object> position, Map<String, Object> market) {
@@ -3160,27 +2934,23 @@ public class Woofipro extends WoofiproApi {
     }
 
     /**
-     * @method
-     * @name woofipro#fetchPosition
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-one-position-info
      * @description fetch data on an open position
      * @param {string} symbol unified market symbol of the market the position is held in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, parameters)).thenApply(Position::new);
+    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, params));
     }
 
-    private Object fetchPositionCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Position fetchPositionCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.v1PrivateGetPositionSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PrivateGetPositionSymbol(this.extend(request, params))).join();
         //
         // {
         //     "success": true,
@@ -3208,28 +2978,23 @@ public class Woofipro extends WoofiproApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parsePosition(data, market);
+        return new Position(this.parsePosition(data, market));
     }
 
     /**
-     * @method
-     * @name woofipro#fetchPositions
      * @description fetch all open positions
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-all-positions-info
-     * @param {string[]} [symbols] list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.v1PrivateGetPositions(parameters)).join();
+        Map<String, Object> response = (this.v1PrivateGetPositions(params)).join();
         //
         // {
         //     "success": true,
@@ -3269,29 +3034,29 @@ public class Woofipro extends WoofiproApi {
         // }
         //
         Map<String, Object> result = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> positions = (List<Object>) (Object) (this.safeList(result, "rows", new ArrayList<Object>()));
-        return this.parsePositions(positions, symbols, new HashMap<String, Object>());
+        List<Object> positions = this.safeList(result, "rows", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parsePositions(positions, symbols, new HashMap<String, Object>()), Position.class, Position::new);
     }
 
     public Long nonce() {
         return this.milliseconds();
     }
 
-    public Map<String, Object> sign(String path, List<String> section, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> section, String method, Object params) {
         if (section == null) { section = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String version = ((section) == null || (0) < 0 || (0) >= (section).size() ? null : (section).get(0));
         String access = ((section) == null || (1) < 0 || (1) >= (section).size() ? null : (section).get(1));
-        String pathWithParams = this.implodeParams(path, parameters);
+        String pathWithParams = this.implodeParams(path, params);
         String apiUrl = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), access);
         if (((apiUrl) == null)) {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
         }
         String url = (((apiUrl + "/") + version) + "/");
-        Map<String, Object> requestParams = this.keysort(this.omit(parameters, this.extractParams(path)));
+        Map<String, Object> requestParams = this.keysort(this.omit(params, this.extractParams(path)));
         String requestBody = null;
-        Map<String, Object> requestHeaders = (Map<String, Object>) null;
+        Map<String, Object> requestHeaders = null;
         if (java.util.Objects.equals(access, "public")) {
             url = (url + pathWithParams);
             if ((((long) (new ArrayList<String>((requestParams).keySet())).size()) > (0L))) {
@@ -3304,7 +3069,7 @@ public class Woofipro extends WoofiproApi {
                 if (!(Boolean.TRUE.equals(isSandboxMode))) {
                     String brokerId = this.safeString(this.options, "brokerId", "CCXT");
                     if (java.util.Objects.equals(path, "batch-order")) {
-                        List<Object> ordersList = (List<Object>) (Object) (this.safeList(requestParams, "orders", new ArrayList<Object>()));
+                        List<Object> ordersList = this.safeList(requestParams, "orders", new ArrayList<Object>());
                         List<Object> taggedOrders = new ArrayList<Object>();
                         Boolean hasOrders = false;
                         for (int i = 0; i < (int) ((long) (ordersList).size()); i++) {

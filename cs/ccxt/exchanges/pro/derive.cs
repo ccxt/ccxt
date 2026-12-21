@@ -162,7 +162,7 @@ public partial class derive : ccxt.derive
         IList<object> symbolsResolved = this.marketSymbols(symbols, null, false);
         List<object> topics = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsResolved).Count; i++)
+        for (int i = 0; i < ((symbolsResolved)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbolsResolved[i]));
             string marketId = this.safeString(market, "id", "");
@@ -531,9 +531,7 @@ public partial class derive : ccxt.derive
         {
             await this.loadMarkets();
         }
-        (Int64?, Dictionary<string, object>) _tuple8 = this.handleDeriveSubaccountId("watchOrders", parameters);
-        Int64? subaccountId = _tuple8.Item1;
-        IDictionary<string, object> paramsDeriveSubaccountId = _tuple8.Item2;
+        (Int64? subaccountId, IDictionary<string, object> paramsDeriveSubaccountId) = this.handleDeriveSubaccountId("watchOrders", parameters);
         string subaccountIdString = this.numberToString(subaccountId);
         string topic = (subaccountIdString + ".orders");
         string messageHash = topic;
@@ -661,9 +659,7 @@ public partial class derive : ccxt.derive
         {
             await this.loadMarkets();
         }
-        (Int64?, Dictionary<string, object>) _tuple9 = this.handleDeriveSubaccountId("unWatchOrders", parameters);
-        Int64? subaccountId = _tuple9.Item1;
-        IDictionary<string, object> paramsDeriveSubaccountId = _tuple9.Item2;
+        (Int64? subaccountId, IDictionary<string, object> paramsDeriveSubaccountId) = this.handleDeriveSubaccountId("unWatchOrders", parameters);
         string subaccountIdString = this.numberToString(subaccountId);
         string topic = (subaccountIdString + ".orders");
         string messageHash = ("unwatch" + topic);
@@ -692,9 +688,7 @@ public partial class derive : ccxt.derive
         {
             await this.loadMarkets();
         }
-        (Int64?, Dictionary<string, object>) _tuple10 = this.handleDeriveSubaccountId("watchMyTrades", parameters);
-        Int64? subaccountId = _tuple10.Item1;
-        IDictionary<string, object> paramsDeriveSubaccountId = _tuple10.Item2;
+        (Int64? subaccountId, IDictionary<string, object> paramsDeriveSubaccountId) = this.handleDeriveSubaccountId("watchMyTrades", parameters);
         string subaccountIdString = this.numberToString(subaccountId);
         string topic = (subaccountIdString + ".trades");
         string messageHash = topic;
@@ -737,7 +731,7 @@ public partial class derive : ccxt.derive
             client.resolve(myTrades, topic);
             if ((topic != null))
             {
-                string messageHash = ((topic + ":") + (trade.symbol is { Length: > 0 } _text11 ? _text11 : ""));
+                string messageHash = ((topic + ":") + (trade.symbol is { Length: > 0 } _text8 ? _text8 : ""));
                 client.resolve(myTrades, messageHash);
             }
         }
@@ -760,9 +754,7 @@ public partial class derive : ccxt.derive
         {
             await this.loadMarkets();
         }
-        (Int64?, Dictionary<string, object>) _tuple12 = this.handleDeriveSubaccountId("unWatchMyTrades", parameters);
-        Int64? subaccountId = _tuple12.Item1;
-        IDictionary<string, object> paramsDeriveSubaccountId = _tuple12.Item2;
+        (Int64? subaccountId, IDictionary<string, object> paramsDeriveSubaccountId) = this.handleDeriveSubaccountId("unWatchMyTrades", parameters);
         string subaccountIdString = this.numberToString(subaccountId);
         string topic = (subaccountIdString + ".trades");
         string messageHash = ("unwatch" + topic);
@@ -789,12 +781,8 @@ public partial class derive : ccxt.derive
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple13 = this.handleOptionBoolAndParams(parameters, "watchBalance", "fetchBalanceSnapshot", true);
-        bool? fetchSnapshot = _tuple13.Item1;
-        IDictionary<string, object> paramsSnapshot = _tuple13.Item2;
-        (Int64?, Dictionary<string, object>) _tuple14 = this.handleDeriveSubaccountId("watchBalance", paramsSnapshot);
-        Int64? subaccountId = _tuple14.Item1;
-        IDictionary<string, object> paramsDeriveSubaccountId = _tuple14.Item2;
+        (bool? fetchSnapshot, IDictionary<string, object> paramsSnapshot) = this.handleOptionBoolAndParams(parameters, "watchBalance", "fetchBalanceSnapshot", true);
+        (Int64? subaccountId, IDictionary<string, object> paramsDeriveSubaccountId) = this.handleDeriveSubaccountId("watchBalance", paramsSnapshot);
         if ((this.balance == null))
         {
             Dictionary<string, object> emptyBalances = new Dictionary<string, object>() {};
@@ -844,12 +832,8 @@ public partial class derive : ccxt.derive
             await this.loadMarkets();
         }
         IList<object> symbolsResolved = this.marketSymbols(symbols, null, true);
-        (bool?, IDictionary<string, object>) _tuple15 = this.handleOptionBoolAndParams(parameters, "watchPositions", "fetchPositionsSnapshot", true);
-        bool? fetchSnapshot = _tuple15.Item1;
-        IDictionary<string, object> paramsSnapshot = _tuple15.Item2;
-        (Int64?, Dictionary<string, object>) _tuple16 = this.handleDeriveSubaccountId("watchPositions", paramsSnapshot);
-        Int64? subaccountId = _tuple16.Item1;
-        IDictionary<string, object> paramsDeriveSubaccountId = _tuple16.Item2;
+        (bool? fetchSnapshot, IDictionary<string, object> paramsSnapshot) = this.handleOptionBoolAndParams(parameters, "watchPositions", "fetchPositionsSnapshot", true);
+        (Int64? subaccountId, IDictionary<string, object> paramsDeriveSubaccountId) = this.handleDeriveSubaccountId("watchPositions", paramsSnapshot);
         if (this.isEmpty(this.positionsByType))
         {
             Dictionary<string, object> emptySnapshots = new Dictionary<string, object>() {};
@@ -868,7 +852,7 @@ public partial class derive : ccxt.derive
             Dictionary<string, object> snapshotParams = this.extend(snapshotRequest, paramsDeriveSubaccountId);
             List<object> positionsSnapshot = ccxt.BaseExchange.FromPositionList(await this.FetchPositions(null, snapshotParams));
             ccxt.pro.ArrayCache cache = (this.positionsByType != null && subaccountIdKey != null && this.positionsByType.ContainsKey(subaccountIdKey) ? this.positionsByType[subaccountIdKey] : null);
-            for (int i = 0; i < (positionsSnapshot).Count; i++)
+            for (int i = 0; i < ((positionsSnapshot)?.Count ?? 0); i++)
             {
                 cache.append(positionsSnapshot[i]);
             }

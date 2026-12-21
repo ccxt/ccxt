@@ -916,7 +916,7 @@ class phemex extends Exchange {
         return $this->safe_number($parts, 0);
     }
 
-    public function parse_swap_market(array $market): array {
+    public function parse_swap_market(array $market): ?array {
         //
         //     {
         //         "symbol":"BTCUSD", //
@@ -1067,7 +1067,7 @@ class phemex extends Exchange {
         ));
     }
 
-    public function parse_spot_market(array $market): array {
+    public function parse_spot_market(array $market): ?array {
         //
         //     {
         //         "symbol":"sBTCUSDT",
@@ -2737,7 +2737,7 @@ class phemex extends Exchange {
         //
         $id = $this->safe_string($order, 'orderID');
         $clientOrderId = $this->safe_string($order, 'clOrdID');
-        if (($clientOrderId !== null) && (strlen($clientOrderId) < 1)) {
+        if (($clientOrderId !== null) && (mb_strlen($clientOrderId) < 1)) {
             $clientOrderId = null;
         }
         $marketId = $this->safe_string($order, 'symbol');
@@ -2901,7 +2901,7 @@ class phemex extends Exchange {
         //
         $id = $this->safe_string_2($order, 'orderID', 'orderId');
         $clientOrderId = $this->safe_string_2($order, 'clOrdID', 'clOrdId');
-        if (($clientOrderId !== null) && (strlen($clientOrderId) < 1)) {
+        if (($clientOrderId !== null) && (mb_strlen($clientOrderId) < 1)) {
             $clientOrderId = null;
         }
         $marketId = $this->safe_string($order, 'symbol');

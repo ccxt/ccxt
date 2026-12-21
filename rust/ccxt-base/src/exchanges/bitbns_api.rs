@@ -8,12 +8,13 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::bitbns::Bitbns;
 use crate::exchange::ExchangeRuntime;
 
 impl Bitbns {
     /// Auto-generated wrapper for the `wwwGetOrderFetchMarkets` implicit endpoint.
-    pub async fn www_get_order_fetch_markets(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn www_get_order_fetch_markets(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("www_get_order_fetch_markets", optional_args).await
     }
 
@@ -33,7 +34,7 @@ impl Bitbns {
     }
 
     /// Auto-generated wrapper for the `wwwGetExchangeDataOhlc` implicit endpoint.
-    pub async fn www_get_exchange_data_ohlc(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn www_get_exchange_data_ohlc(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("www_get_exchange_data_ohlc", optional_args).await
     }
 
@@ -43,7 +44,7 @@ impl Bitbns {
     }
 
     /// Auto-generated wrapper for the `wwwGetExchangeDataTradedetails` implicit endpoint.
-    pub async fn www_get_exchange_data_tradedetails(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn www_get_exchange_data_tradedetails(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("www_get_exchange_data_tradedetails", optional_args).await
     }
 

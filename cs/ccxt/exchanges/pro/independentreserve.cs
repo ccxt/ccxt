@@ -204,8 +204,8 @@ public partial class independentreserve : ccxt.independentreserve
         {
             IList<object> storedAsks = ((IList<object>)orderbook["asks"]);
             IList<object> storedBids = ((IList<object>)orderbook["bids"]);
-            Int64 asksLength = (storedAsks).Count;
-            Int64 bidsLength = (storedBids).Count;
+            Int64 asksLength = ((storedAsks)?.Count ?? 0);
+            Int64 bidsLength = ((storedBids)?.Count ?? 0);
             string payload = "";
             for (int i = 0; i < ((int)bidsLength); i++)
             {
@@ -264,7 +264,7 @@ public partial class independentreserve : ccxt.independentreserve
 
     public override void handleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
-        for (int i = 0; i < (deltas).Count; i++)
+        for (int i = 0; i < ((deltas)?.Count ?? 0); i++)
         {
             this.handleDelta(bookside, deltas[i]);
         }

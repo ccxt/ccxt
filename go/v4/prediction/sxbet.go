@@ -261,7 +261,7 @@ func (this *Sxbet) FetchMarketsAsync(optionalArgs ...any) <-chan ccxt.AsyncResul
 	go this.fetchMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Sxbet) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.MarketInterface], optionalArgs ...any) any {
+func (this *Sxbet) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -284,10 +284,9 @@ func (this *Sxbet) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.MarketInterf
 			pos1 = max(0, int64(len(markets))+pos1)
 		}
 		ch <- ccxt.AsyncResult[[]ccxt.MarketInterface]{Value: ccxt.MarketInterfacesFromList(append([]any{}, markets[:min(pos1, int64(len(markets)))]...))}
-		return nil
+		return
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.MarketInterface]{Value: ccxt.MarketInterfacesFromList(markets)}
-	return nil
 }
 
 /**
@@ -304,7 +303,7 @@ func (this *Sxbet) FetchRawMarketsPagedAsync(optionalArgs ...any) <-chan ccxt.As
 	go this.fetchRawMarketsPagedBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Sxbet) fetchRawMarketsPagedBody(ch chan ccxt.AsyncResult[[]map[string]any], optionalArgs ...any) any {
+func (this *Sxbet) fetchRawMarketsPagedBody(ch chan ccxt.AsyncResult[[]map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var extra map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -322,7 +321,11 @@ func (this *Sxbet) fetchRawMarketsPagedBody(ch chan ccxt.AsyncResult[[]map[strin
 			"pageSize": pageSize,
 		}
 		if paginationKey != nil {
-			request["paginationKey"] = paginationKey
+			if paginationKey != nil {
+				request["paginationKey"] = *paginationKey
+			} else {
+				request["paginationKey"] = nil
+			}
 		}
 		r := <-this.SxbetPublicGetMarketsActive(this.Extend(request, extra))
 		if r.Err != nil {
@@ -344,7 +347,6 @@ func (this *Sxbet) fetchRawMarketsPagedBody(ch chan ccxt.AsyncResult[[]map[strin
 		}
 	}
 	ch <- ccxt.AsyncResult[[]map[string]any]{Value: ccxt.MapSliceFromList(rawMarkets)}
-	return nil
 }
 
 /**
@@ -540,7 +542,7 @@ func (this *Sxbet) FetchEventsAsync(optionalArgs ...any) <-chan ccxt.AsyncResult
 	go this.fetchEventsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Sxbet) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEvent], optionalArgs ...any) any {
+func (this *Sxbet) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEvent], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -636,7 +638,6 @@ func (this *Sxbet) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEve
 	this.SetEvents(result)
 	var postParams map[string]any = this.OmitDict(params, []string{"leagueId", "sportId", "query", "queries", "tags"})
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionEvent]{Value: ccxt.PredictionEventsFromList(this.ApplyEventFetchParams(result, postParams, []any{}))}
-	return nil
 }
 
 /**
@@ -653,7 +654,7 @@ func (this *Sxbet) FetchEventAsync(id string, optionalArgs ...any) <-chan ccxt.A
 	go this.fetchEventBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Sxbet) fetchEventBody(ch chan ccxt.AsyncResult[ccxt.PredictionEvent], id string, optionalArgs ...any) any {
+func (this *Sxbet) fetchEventBody(ch chan ccxt.AsyncResult[ccxt.PredictionEvent], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -684,7 +685,6 @@ func (this *Sxbet) fetchEventBody(ch chan ccxt.AsyncResult[ccxt.PredictionEvent]
 	this.IndexEventOutcomes(event)
 	this.SetEvents([]any{event})
 	ch <- ccxt.AsyncResult[ccxt.PredictionEvent]{Value: ccxt.PredictionEventFromMap(event)}
-	return nil
 }
 
 /**
@@ -810,13 +810,13 @@ func (this *Sxbet) LoadSxObv3MetadataAsync() <-chan ccxt.AsyncResult[map[string]
 	go this.loadSxObv3MetadataBody(ch)
 	return ch
 }
-func (this *Sxbet) loadSxObv3MetadataBody(ch chan ccxt.AsyncResult[map[string]any]) any {
+func (this *Sxbet) loadSxObv3MetadataBody(ch chan ccxt.AsyncResult[map[string]any]) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	cached, _ := ccxt.SafeMapGet(this.Options, "sxObv3Metadata").(map[string]any)
 	if cached != nil {
 		ch <- ccxt.AsyncResult[map[string]any]{Value: cached}
-		return nil
+		return
 	}
 	r := <-this.SxbetPublicGetMetadataObv3()
 	if r.Err != nil {
@@ -829,7 +829,6 @@ func (this *Sxbet) loadSxObv3MetadataBody(ch chan ccxt.AsyncResult[map[string]an
 	}
 	this.Options.Store("sxObv3Metadata", data)
 	ch <- ccxt.AsyncResult[map[string]any]{Value: data}
-	return nil
 }
 
 /**
@@ -915,7 +914,7 @@ func (this *Sxbet) FetchErc20NameAsync(rpcUrl *string, tokenAddress string) <-ch
 	go this.fetchErc20NameBody(ch, rpcUrl, tokenAddress)
 	return ch
 }
-func (this *Sxbet) fetchErc20NameBody(ch chan ccxt.AsyncResult[string], rpcUrl *string, tokenAddress string) any {
+func (this *Sxbet) fetchErc20NameBody(ch chan ccxt.AsyncResult[string], rpcUrl *string, tokenAddress string) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var nameCallData string = "0x06fdde03" // name()
@@ -929,7 +928,7 @@ func (this *Sxbet) fetchErc20NameBody(ch chan ccxt.AsyncResult[string], rpcUrl *
 	var result any = r.Value
 	var hex string = this.Remove0xPrefix(result)
 	// dynamic ABI string return: [32-byte offset][32-byte length][utf8 bytes, right-padded]
-	var lengthHex string = hex[64:128]
+	var lengthHex string = hex[min(64, len(hex)):min(128, len(hex))]
 	var length int64 = this.HexToInt(lengthHex)
 	var dataEnd int64 = (128 + length*2)
 	sliceLen2 := int64(len(hex))
@@ -950,7 +949,6 @@ func (this *Sxbet) fetchErc20NameBody(ch chan ccxt.AsyncResult[string], rpcUrl *
 	}
 	var dataHex string = hex[sliceStart1:sliceEnd3]
 	ch <- ccxt.AsyncResult[string]{Value: this.Decode(this.Base16ToBinary(dataHex))}
-	return nil
 }
 
 /**
@@ -1007,7 +1005,7 @@ func (this *Sxbet) FetchSxbetProxyAsync() <-chan ccxt.AsyncResult[map[string]any
 	go this.fetchSxbetProxyBody(ch)
 	return ch
 }
-func (this *Sxbet) fetchSxbetProxyBody(ch chan ccxt.AsyncResult[map[string]any]) any {
+func (this *Sxbet) fetchSxbetProxyBody(ch chan ccxt.AsyncResult[map[string]any]) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	r := <-this.SxbetPrivateGetUserProxy()
@@ -1020,7 +1018,6 @@ func (this *Sxbet) fetchSxbetProxyBody(ch chan ccxt.AsyncResult[map[string]any])
 		data = map[string]any{}
 	}
 	ch <- ccxt.AsyncResult[map[string]any]{Value: data}
-	return nil
 }
 
 /**
@@ -1042,7 +1039,7 @@ func (this *Sxbet) ApproveAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[map
 	go this.approveBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Sxbet) approveBody(ch chan ccxt.AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *Sxbet) approveBody(ch chan ccxt.AsyncResult[map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1191,7 +1188,6 @@ func (this *Sxbet) approveBody(ch chan ccxt.AsyncResult[map[string]any], optiona
 		"info": response,
 		"id":   this.SafeString(data, "sessionId"),
 	}}
-	return nil
 }
 
 /**
@@ -1219,7 +1215,7 @@ func (this *Sxbet) CreateOrderAsync(outcome string, typeVar string, side string,
 	go this.createOrderBody(ch, outcome, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Sxbet) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder], outcome string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Sxbet) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder], outcome string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var price *float64 = ccxt.GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -1364,17 +1360,17 @@ func (this *Sxbet) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder
 	}
 	var clientOrderId *string = this.SafeString(paramsTimeInForce, "clientOrderId")
 	if clientOrderId != nil {
-		orderItem["clientOrderId"] = clientOrderId
+		orderItem["clientOrderId"] = *clientOrderId
 	}
 	// useBetCredits and externalUserId are per-order fields - route them into the order item,
 	// not the top-level body, where the venue would silently ignore them
 	var useBetCredits *bool = this.SafeBool(paramsTimeInForce, "useBetCredits")
 	if useBetCredits != nil {
-		orderItem["useBetCredits"] = useBetCredits
+		orderItem["useBetCredits"] = *useBetCredits
 	}
 	var externalUserId *string = this.SafeString(paramsTimeInForce, "externalUserId")
 	if externalUserId != nil {
-		orderItem["externalUserId"] = externalUserId
+		orderItem["externalUserId"] = *externalUserId
 	}
 	var waitForOutcome *bool = this.SafeBool(paramsTimeInForce, "waitForOutcome", true)
 	var rest map[string]any = this.OmitDict(paramsTimeInForce, []string{"salt", "expiry", "clientOrderId", "waitForOutcome", "useBetCredits", "externalUserId"})
@@ -1465,7 +1461,6 @@ func (this *Sxbet) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder
 		"fee":           nil,
 		"trades":        []any{},
 	}, outcomeObj))}
-	return nil
 }
 
 /**
@@ -1527,7 +1522,7 @@ func (this *Sxbet) CancelOrderAsync(id string, optionalArgs ...any) <-chan ccxt.
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Sxbet) cancelOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder], id string, optionalArgs ...any) any {
+func (this *Sxbet) cancelOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
@@ -1548,7 +1543,6 @@ func (this *Sxbet) cancelOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder
 		first, _ = orders[0].(map[string]any)
 	}
 	ch <- ccxt.AsyncResult[ccxt.PredictionOrder]{Value: ccxt.PredictionOrderFromMap(first)}
-	return nil
 }
 
 /**
@@ -1566,7 +1560,7 @@ func (this *Sxbet) CancelOrdersAsync(ids []string, optionalArgs ...any) <-chan c
 	go this.cancelOrdersBody(ch, ids, optionalArgs...)
 	return ch
 }
-func (this *Sxbet) cancelOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], ids []string, optionalArgs ...any) any {
+func (this *Sxbet) cancelOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], ids []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
@@ -1618,7 +1612,6 @@ func (this *Sxbet) cancelOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOr
 		result = this.ArrayConcat(result, this.ParseSxbetCancelResponse(response))
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(result)}
-	return nil
 }
 
 /**
@@ -1637,7 +1630,7 @@ func (this *Sxbet) CancelAllOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncRe
 	go this.cancelAllOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Sxbet) cancelAllOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], optionalArgs ...any) any {
+func (this *Sxbet) cancelAllOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
@@ -1663,7 +1656,6 @@ func (this *Sxbet) cancelAllOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 		}
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(result)}
-	return nil
 }
 
 func (this *Sxbet) CancelSxbetOrdersPageAsync(eventId *string, rest map[string]any) <-chan ccxt.AsyncResult[map[string]any] {
@@ -1671,7 +1663,7 @@ func (this *Sxbet) CancelSxbetOrdersPageAsync(eventId *string, rest map[string]a
 	go this.cancelSxbetOrdersPageBody(ch, eventId, rest)
 	return ch
 }
-func (this *Sxbet) cancelSxbetOrdersPageBody(ch chan ccxt.AsyncResult[map[string]any], eventId *string, rest map[string]any) any {
+func (this *Sxbet) cancelSxbetOrdersPageBody(ch chan ccxt.AsyncResult[map[string]any], eventId *string, rest map[string]any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	if eventId != nil {
@@ -1686,7 +1678,7 @@ func (this *Sxbet) cancelSxbetOrdersPageBody(ch chan ccxt.AsyncResult[map[string
 		}
 		var scoped map[string]any = r.Value
 		ch <- ccxt.AsyncResult[map[string]any]{Value: scoped}
-		return nil
+		return
 	}
 	r1 := <-this.SxbetPrivateDeleteOrdersV3All(rest)
 	if r1.Err != nil {
@@ -1694,7 +1686,6 @@ func (this *Sxbet) cancelSxbetOrdersPageBody(ch chan ccxt.AsyncResult[map[string
 	}
 	var all map[string]any = r1.Value
 	ch <- ccxt.AsyncResult[map[string]any]{Value: all}
-	return nil
 }
 
 /**
@@ -1830,7 +1821,7 @@ func (this *Sxbet) FetchOpenOrdersAsync(outcome *string, since *int64, limit *in
 	go this.fetchOpenOrdersBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *Sxbet) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], outcome *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Sxbet) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], outcome *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	if params == nil {
@@ -1860,7 +1851,6 @@ func (this *Sxbet) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 		rawOrders = []any{}
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(this.ParsePredictionOrders(rawOrders, outcomeObj, since, limit))}
-	return nil
 }
 
 /**
@@ -1879,7 +1869,7 @@ func (this *Sxbet) FetchOrdersAsync(outcome *string, since *int64, limit *int64,
 	go this.fetchOrdersBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *Sxbet) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], outcome *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Sxbet) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], outcome *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	if params == nil {
@@ -1890,7 +1880,6 @@ func (this *Sxbet) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrd
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -1908,7 +1897,7 @@ func (this *Sxbet) FetchOrderAsync(id string, optionalArgs ...any) <-chan ccxt.A
 	go this.fetchOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Sxbet) fetchOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder], id string, optionalArgs ...any) any {
+func (this *Sxbet) fetchOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var outcome *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -1942,7 +1931,6 @@ func (this *Sxbet) fetchOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder]
 		row = data
 	}
 	ch <- ccxt.AsyncResult[ccxt.PredictionOrder]{Value: ccxt.PredictionOrderFromMap(this.ParsePredictionOrder(row, outcomeObj))}
-	return nil
 }
 
 /**
@@ -1961,7 +1949,7 @@ func (this *Sxbet) FetchTradesAsync(outcome string, since *int64, limit *int64, 
 	go this.fetchTradesBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *Sxbet) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], outcome string, since *int64, limit *int64, params map[string]any) any {
+func (this *Sxbet) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], outcome string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	if params == nil {
@@ -1998,7 +1986,6 @@ func (this *Sxbet) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTra
 	trades = this.SortBy(trades, "timestamp")
 	var sym *string = this.SafeString(outcomeObj, "outcome")
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: ccxt.PredictionTradesFromList(this.FilterByValueSinceLimit(trades, "outcome", sym, since, limit, "timestamp", true))}
-	return nil
 }
 
 /**
@@ -2017,7 +2004,7 @@ func (this *Sxbet) FetchMyTradesAsync(outcome *string, since *int64, limit *int6
 	go this.fetchMyTradesBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *Sxbet) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], outcome *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Sxbet) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], outcome *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	if params == nil {
@@ -2063,7 +2050,6 @@ func (this *Sxbet) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionT
 	}
 	var sym *string = tern2
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: ccxt.PredictionTradesFromList(this.FilterByValueSinceLimit(trades, "outcome", sym, since, limit, "timestamp", true))}
-	return nil
 }
 
 /**
@@ -2159,7 +2145,7 @@ func (this *Sxbet) FetchBalanceAsync(optionalArgs ...any) <-chan ccxt.AsyncResul
 	go this.fetchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Sxbet) fetchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) any {
+func (this *Sxbet) fetchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2211,7 +2197,6 @@ func (this *Sxbet) fetchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], opt
 	}
 	v1, _ := this.SafeBalance(result).(map[string]any)
 	ch <- ccxt.AsyncResult[ccxt.Balances]{Value: ccxt.BalancesFromMap(v1)}
-	return nil
 }
 
 /**
@@ -2228,7 +2213,7 @@ func (this *Sxbet) FetchPositionsAsync(optionalArgs ...any) <-chan ccxt.AsyncRes
 	go this.fetchPositionsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Sxbet) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionPosition], optionalArgs ...any) any {
+func (this *Sxbet) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionPosition], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var outcomes []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -2282,7 +2267,6 @@ func (this *Sxbet) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Prediction
 		result = append(result, this.ParseSxbetV3Position(raw))
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionPosition]{Value: ccxt.PredictionPositionsFromList(result)}
-	return nil
 }
 
 /**
@@ -2379,7 +2363,7 @@ func (this *Sxbet) FetchSettlementsAsync(optionalArgs ...any) <-chan ccxt.AsyncR
 	go this.fetchSettlementsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Sxbet) fetchSettlementsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionSettlement], optionalArgs ...any) any {
+func (this *Sxbet) fetchSettlementsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionSettlement], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var outcome *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -2436,7 +2420,6 @@ func (this *Sxbet) fetchSettlementsBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 		}
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionSettlement]{Value: ccxt.PredictionSettlementsFromList(result)}
-	return nil
 }
 
 /**
@@ -2553,7 +2536,7 @@ func (this *Sxbet) FetchSxbetBookSnapshotAsync(marketHash *string) <-chan ccxt.A
 	go this.fetchSxbetBookSnapshotBody(ch, marketHash)
 	return ch
 }
-func (this *Sxbet) fetchSxbetBookSnapshotBody(ch chan ccxt.AsyncResult[map[string]any], marketHash *string) any {
+func (this *Sxbet) fetchSxbetBookSnapshotBody(ch chan ccxt.AsyncResult[map[string]any], marketHash *string) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var request map[string]any = map[string]any{
@@ -2569,7 +2552,6 @@ func (this *Sxbet) fetchSxbetBookSnapshotBody(ch chan ccxt.AsyncResult[map[strin
 		data = map[string]any{}
 	}
 	ch <- ccxt.AsyncResult[map[string]any]{Value: data}
-	return nil
 }
 
 /**
@@ -2583,10 +2565,10 @@ func (this *Sxbet) fetchSxbetBookSnapshotBody(ch chan ccxt.AsyncResult[map[strin
  */
 func (this *Sxbet) FetchTickerAsync(outcome string, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.PredictionTicker] {
 	ch := make(chan ccxt.AsyncResult[ccxt.PredictionTicker], 1)
-	go this.fetchTickerBody(ch, outcome, optionalArgs...)
+	go this.fetchTickerBody(ch, outcome)
 	return ch
 }
-func (this *Sxbet) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTicker], outcome string, optionalArgs ...any) any {
+func (this *Sxbet) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTicker], outcome string) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	r := <-this.LoadOutcomeAsync(&outcome, false)
@@ -2604,7 +2586,6 @@ func (this *Sxbet) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTicke
 	var snapshot map[string]any = r1.Value
 	var raw map[string]any = this.ParseSxbetSnapshotBestOdds(snapshot)
 	ch <- ccxt.AsyncResult[ccxt.PredictionTicker]{Value: ccxt.PredictionTickerFromMap(this.ParsePredictionTicker(raw, outcomeObj))}
-	return nil
 }
 
 /**
@@ -2622,7 +2603,7 @@ func (this *Sxbet) FetchSxbetBestOddsAsync(marketHashes []string, optionalArgs .
 	go this.fetchSxbetBestOddsBody(ch, marketHashes, optionalArgs...)
 	return ch
 }
-func (this *Sxbet) fetchSxbetBestOddsBody(ch chan ccxt.AsyncResult[[]map[string]any], marketHashes []string, optionalArgs ...any) any {
+func (this *Sxbet) fetchSxbetBestOddsBody(ch chan ccxt.AsyncResult[[]map[string]any], marketHashes []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2640,7 +2621,6 @@ func (this *Sxbet) fetchSxbetBestOddsBody(ch chan ccxt.AsyncResult[[]map[string]
 		rows1 = []any{}
 	}
 	ch <- ccxt.AsyncResult[[]map[string]any]{Value: ccxt.MapSliceFromList(rows1)}
-	return nil
 }
 
 /**
@@ -2688,7 +2668,7 @@ func (this *Sxbet) FetchTickersAsync(optionalArgs ...any) <-chan ccxt.AsyncResul
 	go this.fetchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Sxbet) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.PredictionTicker], optionalArgs ...any) any {
+func (this *Sxbet) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.PredictionTicker], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var outcomes []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -2731,7 +2711,7 @@ func (this *Sxbet) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pre
 			rowsByHash[*marketHash] = this.ParseSxbetSnapshotBestOdds(snapshot)
 		}
 		ch <- ccxt.AsyncResult[map[string]ccxt.PredictionTicker]{Value: ccxt.PredictionTickerMapFromMap(this.ParseSxbetTickersByHash(outcomesList, rowsByHash))}
-		return nil
+		return
 	}
 	var chunkSize int64 = *this.SafeInteger(this.Options, "bestOddsBatchSize", 100)
 	var paddedLength int64 = (hashesLength + chunkSize - 1)
@@ -2770,7 +2750,6 @@ func (this *Sxbet) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pre
 		}
 	}
 	ch <- ccxt.AsyncResult[map[string]ccxt.PredictionTicker]{Value: ccxt.PredictionTickerMapFromMap(this.ParseSxbetTickersByHash(outcomesList, rowsByHash))}
-	return nil
 }
 
 /**
@@ -2916,7 +2895,7 @@ func (this *Sxbet) FetchOrderBookAsync(outcome string, optionalArgs ...any) <-ch
 	go this.fetchOrderBookBody(ch, outcome, optionalArgs...)
 	return ch
 }
-func (this *Sxbet) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrderBook], outcome string, optionalArgs ...any) any {
+func (this *Sxbet) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrderBook], outcome string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -2980,7 +2959,6 @@ func (this *Sxbet) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.PredictionOr
 		"datetime":  this.Iso8601(timestamp),
 		"nonce":     nil,
 	}, outcomeObj))}
-	return nil
 }
 
 /**
@@ -3120,7 +3098,7 @@ func (this *Sxbet) FetchSxbetRealtimeTokenAsync() <-chan ccxt.AsyncResult[*strin
 	go this.fetchSxbetRealtimeTokenBody(ch)
 	return ch
 }
-func (this *Sxbet) fetchSxbetRealtimeTokenBody(ch chan ccxt.AsyncResult[*string]) any {
+func (this *Sxbet) fetchSxbetRealtimeTokenBody(ch chan ccxt.AsyncResult[*string]) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	if this.ApiKey == "" {
@@ -3133,7 +3111,6 @@ func (this *Sxbet) fetchSxbetRealtimeTokenBody(ch chan ccxt.AsyncResult[*string]
 	var response map[string]any = r.Value
 	data, _ := response["data"].(map[string]any)
 	ch <- ccxt.AsyncResult[*string]{Value: this.SafeString2(data, "token", "realtimeToken", this.SafeString(response, "token"))}
-	return nil
 }
 
 func (this *Sxbet) ConnectSxbetCentrifugoAsync(url *string) <-chan ccxt.AsyncResult[bool] {
@@ -3141,14 +3118,14 @@ func (this *Sxbet) ConnectSxbetCentrifugoAsync(url *string) <-chan ccxt.AsyncRes
 	go this.connectSxbetCentrifugoBody(ch, url)
 	return ch
 }
-func (this *Sxbet) connectSxbetCentrifugoBody(ch chan ccxt.AsyncResult[bool], url *string) any {
+func (this *Sxbet) connectSxbetCentrifugoBody(ch chan ccxt.AsyncResult[bool], url *string) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	// Centrifugo requires a token-carrying connect command before any subscribe. This sends it once
 	// per connection and resolves when the connect reply arrives (see handleCentrifugoFrame). The base
 	// clears client.subscriptions on reconnect, so an absent 'connect' marker means a fresh handshake.
 	var client ccxt.ClientInterface = this.Client(url)
-	if this.SafeBool(client.SubscriptionsSnapshot(), "connect") == nil {
+	if ccxt.SubscriptionBool(client, "connect") == nil {
 		this.Options.Store("wsConnected", false)
 		r := <-this.FetchSxbetRealtimeTokenAsync()
 		if r.Err != nil {
@@ -3169,12 +3146,12 @@ func (this *Sxbet) connectSxbetCentrifugoBody(ch chan ccxt.AsyncResult[bool], ur
 			panic(r1.Err)
 		}
 		ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r1.Value)}
-		return nil
+		return
 	}
 	if *this.SafeBool(this.Options, "wsConnected", false) {
 		// the connect reply already arrived on the current connection - safe to subscribe immediately
 		ch <- ccxt.AsyncResult[bool]{Value: false}
-		return nil
+		return
 	}
 	// connect is in flight, sent by a concurrent subscribe - wait on the shared reply future
 	r2 := <-client.Future("centrifugoConnected")
@@ -3182,7 +3159,6 @@ func (this *Sxbet) connectSxbetCentrifugoBody(ch chan ccxt.AsyncResult[bool], ur
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r2.Value)}
-	return nil
 }
 
 func (this *Sxbet) PongAsync(client ccxt.ClientInterface) <-chan ccxt.AsyncResult[bool] {
@@ -3190,7 +3166,7 @@ func (this *Sxbet) PongAsync(client ccxt.ClientInterface) <-chan ccxt.AsyncResul
 	go this.pongBody(ch, client)
 	return ch
 }
-func (this *Sxbet) pongBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface) any {
+func (this *Sxbet) pongBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	// Centrifugo server pings are empty frames; reply with the same empty frame to keep the link alive
@@ -3199,7 +3175,6 @@ func (this *Sxbet) pongBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientIn
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: false}
-	return nil
 }
 
 func (this *Sxbet) SubscribeSxbetChannelAsync(messageHash string, channel string) <-chan ccxt.AsyncResult[ccxt.ArrayCacheInterface] {
@@ -3207,7 +3182,7 @@ func (this *Sxbet) SubscribeSxbetChannelAsync(messageHash string, channel string
 	go this.subscribeSxbetChannelBody(ch, messageHash, channel)
 	return ch
 }
-func (this *Sxbet) subscribeSxbetChannelBody(ch chan ccxt.AsyncResult[ccxt.ArrayCacheInterface], messageHash string, channel string) any {
+func (this *Sxbet) subscribeSxbetChannelBody(ch chan ccxt.AsyncResult[ccxt.ArrayCacheInterface], messageHash string, channel string) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var url *string = this.SafeString(this.UrlsApi, "ws")
@@ -3229,7 +3204,6 @@ func (this *Sxbet) subscribeSxbetChannelBody(ch chan ccxt.AsyncResult[ccxt.Array
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[ccxt.ArrayCacheInterface]{Value: ccxt.AsArrayCache(r1.Value)}
-	return nil
 }
 
 func (this *Sxbet) HandleTextMessage(client ccxt.ClientInterface, message string) {
@@ -3286,7 +3260,7 @@ func (this *Sxbet) HandleCentrifugoFrame(client ccxt.ClientInterface, msg map[st
 			if subscription != nil && *subscription == "connect" {
 				this.Options.Store("wsConnected", false)
 			}
-			if (subscription != nil) && (this.SafeBool(client.SubscriptionsSnapshot(), subscription) != nil) {
+			if (subscription != nil) && (ccxt.SubscriptionBool(client, subscription) != nil) {
 				client.SubscriptionDel(subscription)
 			}
 			client.Reject(errorVar, failedHash)
@@ -3354,10 +3328,10 @@ func (this *Sxbet) HandleCentrifugoFrame(client ccxt.ClientInterface, msg map[st
  */
 func (this *Sxbet) WatchOrderBookAsync(outcome string, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.OrderBookInterface] {
 	ch := make(chan ccxt.AsyncResult[ccxt.OrderBookInterface], 1)
-	go this.watchOrderBookBody(ch, outcome, optionalArgs...)
+	go this.watchOrderBookBody(ch, outcome)
 	return ch
 }
-func (this *Sxbet) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], outcome string, optionalArgs ...any) any {
+func (this *Sxbet) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], outcome string) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	r := <-this.LoadOutcomeAsync(&outcome, false)
@@ -3376,7 +3350,7 @@ func (this *Sxbet) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInt
 		panic(r1.Err)
 	}
 	var client ccxt.ClientInterface = this.Client(url)
-	var isNewSubscription bool = this.SafeBool(client.SubscriptionsSnapshot(), channel) == nil
+	var isNewSubscription bool = ccxt.SubscriptionBool(client, channel) == nil
 	if !(this.Orderbooks.Get(sym) != nil) {
 		// seed from the REST snapshot so the book is served before the first publication
 		this.SetWsOption("wsWatchedBooks", *sym, marketHash)
@@ -3411,7 +3385,6 @@ func (this *Sxbet) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInt
 	v2, _ := r3.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v2
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 /**
@@ -3514,10 +3487,10 @@ func (this *Sxbet) HandleOrderBook(client ccxt.ClientInterface, rows []any) {
  */
 func (this *Sxbet) WatchTickerAsync(outcome string, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.PredictionTicker] {
 	ch := make(chan ccxt.AsyncResult[ccxt.PredictionTicker], 1)
-	go this.watchTickerBody(ch, outcome, optionalArgs...)
+	go this.watchTickerBody(ch, outcome)
 	return ch
 }
-func (this *Sxbet) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTicker], outcome string, optionalArgs ...any) any {
+func (this *Sxbet) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTicker], outcome string) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	r := <-this.LoadOutcomeAsync(&outcome, false)
@@ -3584,7 +3557,6 @@ func (this *Sxbet) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTicke
 	var tickerResult map[string]any
 	tickerResult, _ = r3.Value.(map[string]any)
 	ch <- ccxt.AsyncResult[ccxt.PredictionTicker]{Value: ccxt.PredictionTickerFromMap(tickerResult)}
-	return nil
 }
 
 func (this *Sxbet) HandleTicker(client ccxt.ClientInterface, rows []any) {
@@ -3655,7 +3627,7 @@ func (this *Sxbet) WatchTradesAsync(outcome string, optionalArgs ...any) <-chan 
 	go this.watchTradesBody(ch, outcome, optionalArgs...)
 	return ch
 }
-func (this *Sxbet) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], outcome string, optionalArgs ...any) any {
+func (this *Sxbet) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], outcome string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -3673,7 +3645,6 @@ func (this *Sxbet) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTra
 	}
 	var trades ccxt.ArrayCacheInterface = r1.Value
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: ccxt.PredictionTradesFromList(this.FilterBySinceLimit(trades, since, limit, "timestamp", true))}
-	return nil
 }
 
 /**
@@ -3774,7 +3745,7 @@ func (this *Sxbet) WatchMyTradesAsync(optionalArgs ...any) <-chan ccxt.AsyncResu
 	go this.watchMyTradesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Sxbet) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], optionalArgs ...any) any {
+func (this *Sxbet) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var outcome *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -3800,7 +3771,6 @@ func (this *Sxbet) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionT
 	}
 	var trades ccxt.ArrayCacheInterface = r1.Value
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: ccxt.PredictionTradesFromList(this.FilterBySinceLimit(trades, since, limit, "timestamp", true))}
-	return nil
 }
 
 func (this *Sxbet) HandleMyTrade(client ccxt.ClientInterface, rows []any) {
@@ -3846,7 +3816,7 @@ func (this *Sxbet) WatchOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncResult
 	go this.watchOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Sxbet) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], optionalArgs ...any) any {
+func (this *Sxbet) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var outcome *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -3872,7 +3842,6 @@ func (this *Sxbet) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrd
 	}
 	var orders ccxt.ArrayCacheInterface = r1.Value
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(this.FilterBySinceLimit(orders, since, limit, "timestamp", true))}
-	return nil
 }
 
 func (this *Sxbet) HandleOrder(client ccxt.ClientInterface, rows []any) {

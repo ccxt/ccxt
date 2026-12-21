@@ -2,16 +2,29 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testParseMarkets() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
-    let mut markets = vec![Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("BTC_USD".into())), ("base".to_string(), Value::Str("BTC".into())), ("quote".to_string(), Value::Str("USD".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Null), ("base".to_string(), Value::Str("ETH".into())), ("quote".to_string(), Value::Str("USD".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("ETH_USD".into())), ("base".to_string(), Value::Null), ("quote".to_string(), Value::Str("USD".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("ETH_USD".into())), ("base".to_string(), Value::Str("ETH".into())), ("quote".to_string(), Value::Null)]))];
-    let mut parsedMarkets = Value::Arr(exchange.parse_markets(Value::Array(markets.clone())));
-    assert!((Value::Int((parsedMarkets.len() as i64)) == Value::Int(2i64)));
-    let mut firstMarket = exchange.safe_dict(&parsedMarkets, Value::Int(0i64), &[]);
-    assert!(((firstMarket != Value::Null) && (firstMarket.key_read("base") == Value::Str("BTC".into()))));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
+    let markets = Arc::new(vec![Value::Map(IndexMap::from([("id".to_string(), Value::Str("BTC_USD".into())), ("base".to_string(), Value::Str("BTC".into())), ("quote".to_string(), Value::Str("USD".into()))])), Value::Map(IndexMap::from([("id".to_string(), Value::Null), ("base".to_string(), Value::Str("ETH".into())), ("quote".to_string(), Value::Str("USD".into()))])), Value::Map(IndexMap::from([("id".to_string(), Value::Str("ETH_USD".into())), ("base".to_string(), Value::Null), ("quote".to_string(), Value::Str("USD".into()))])), Value::Map(IndexMap::from([("id".to_string(), Value::Str("ETH_USD".into())), ("base".to_string(), Value::Str("ETH".into())), ("quote".to_string(), Value::Null)]))]);
+    let parsedMarkets = exchange.parse_markets(Value::Arr(markets));
+    assert!(((parsedMarkets.len() as i64) == 2i64));
+    let firstMarket = exchange.safe_dict(&parsedMarkets, 0i64, &[]);
+    assert!((!matches!(&firstMarket, Value::Null) && (firstMarket.key_read("base") == Value::Str("BTC".into()))));
 }

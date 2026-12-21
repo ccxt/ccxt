@@ -7,7 +7,7 @@ import type { OpenInterest, Bool } from './base/types.js';
  */
 export default class hibachi extends Exchange {
     describe(): Dict;
-    getAccountId(): number;
+    getAccountId(): Int;
     parseMarket(market: Dict): Market;
     /**
      * @method
@@ -76,8 +76,8 @@ export default class hibachi extends Exchange {
      * @returns {object} a map of market symbols to [fee structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
     fetchTradingFees(params?: Dict): Promise<TradingFees>;
-    orderMessage(market: Market, nonce: number, feeRate: number, type: Str, side: Str, amount: Num, price?: Num): Uint8Array;
-    createOrderRequest(nonce: number, symbol: Str, type: Str, side: Str, amount: Num, price?: Num, params?: Dict): Dict;
+    orderMessage(market: Market, nonce: Int, feeRate: number, type: Str, side: Str, amount: Num, price?: Num): Uint8Array;
+    createOrderRequest(nonce: Int, symbol: Str, type: Str, side: Str, amount: Num, price?: Num, params?: Dict): Dict;
     /**
      * @method
      * @name hibachi#createOrder
@@ -102,7 +102,7 @@ export default class hibachi extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     createOrders(orders: OrderRequest[], params?: Dict): Promise<Order[]>;
-    editOrderRequest(nonce: number, id: Str, symbol: Str, type: Str, side: Str, amount?: Num, price?: Num, params?: Dict): Dict;
+    editOrderRequest(nonce: Int, id: Str, symbol: Str, type: Str, side: Str, amount?: Num, price?: Num, params?: Dict): Dict;
     /**
      * @method
      * @name hibachi#editOrder

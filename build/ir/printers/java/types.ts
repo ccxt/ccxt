@@ -5,7 +5,6 @@ import { assertNever, unwrapNullable, type IRType } from '../../types.js';
 import type { MethodInfo } from '../../../generateJavaWrappers.js';
 
 export const JAVA_RESERVED_MAP: Record<string, string> = {
-    params: 'parameters',
     abstract: 'abstract_',
     assert: 'assert_',
     boolean: 'boolean_',
@@ -133,6 +132,7 @@ export const BASE_OVERRIDE_SIGS: Record<string, JavaMethodSig> = {
     parseTicker: { params: ['Map<String, Object>', 'Map<String, Object>'], returnType: 'Ticker' },
     parseBalance: { params: ['Map<String, Object>'], returnType: 'Balances' },
     parseOHLCV: { params: ['Object', 'Map<String, Object>'], returnType: 'List<Object>' },
+    parseWsOHLCV: { params: ['Object', 'Map<String, Object>'], returnType: 'List<Object>' },
     parsePosition: { params: ['Map<String, Object>', 'Map<String, Object>'], returnType: 'Map<String, Object>' },
     parseTransaction: { params: ['Map<String, Object>', 'Map<String, Object>'], returnType: 'Map<String, Object>' },
     parseTransfer: { params: ['Map<String, Object>', 'Map<String, Object>'], returnType: 'Map<String, Object>' },
@@ -249,10 +249,10 @@ export const BASE_CALL_PADS: Record<string, BaseCallPadSpec> = {
     safePosition: { arity: 1, defaults: {}, paramTypes: { 0: 'Map<String, Object>' } },
     safeOpenInterest: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 1: 'Map<String, Object>' } },
     safeLedgerEntry: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 1: 'Map<String, Object>' } },
-    safeDict: { arity: 3, defaults: { 2: '(Map<String, Object>) null' } },
-    safeDict2: { arity: 4, defaults: { 3: '(Map<String, Object>) null' } },
-    safeList: { arity: 3, defaults: { 2: '(List<Object>) null' } },
-    safeList2: { arity: 4, defaults: { 3: '(List<Object>) null' } },
+    safeDict: { arity: 3, defaults: { 2: 'null' } },
+    safeDict2: { arity: 4, defaults: { 3: 'null' } },
+    safeList: { arity: 3, defaults: { 2: 'null' } },
+    safeList2: { arity: 4, defaults: { 3: 'null' } },
     safeListN: { arity: 3, defaults: { 2: 'null' } },
     safeBool: { arity: 3, defaults: { 2: 'null' } },
     safeBool2: { arity: 4, defaults: { 3: 'null' } },
@@ -276,6 +276,7 @@ export const BASE_CALL_PADS: Record<string, BaseCallPadSpec> = {
     parseTicker: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 0: 'Map<String, Object>', 1: 'Map<String, Object>' } },
     parseBalance: { arity: 1, defaults: {}, paramTypes: { 0: 'Map<String, Object>' } },
     parseOHLCV: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 1: 'Map<String, Object>' } },
+    parseWsOHLCV: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 1: 'Map<String, Object>' } },
     parsePosition: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 0: 'Map<String, Object>', 1: 'Map<String, Object>' } },
     parseTransaction: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 0: 'Map<String, Object>', 1: 'Map<String, Object>' } },
     parseTransfer: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 0: 'Map<String, Object>', 1: 'Map<String, Object>' } },
@@ -329,7 +330,7 @@ export const BASE_CALL_PADS: Record<string, BaseCallPadSpec> = {
     setMarkets: { arity: 2, defaults: { 1: 'null' } },
     fetchDepositAddress: { arity: 2, defaults: { 1: 'new HashMap<String, Object>()' }, paramTypes: { 0: 'String', 1: 'Map<String, Object>' } },
     loadOutcome: { arity: 2, defaults: { 1: 'false' }, paramTypes: { 0: 'String', 1: 'Boolean' } },
-    loadOutcomes: { arity: 3, defaults: { 0: '(List<String>) null', 1: 'false', 2: 'new HashMap<String, Object>()' }, paramTypes: { 0: 'List<String>', 1: 'Boolean', 2: 'Map<String, Object>' } },
+    loadOutcomes: { arity: 3, defaults: { 0: 'null', 1: 'false', 2: 'new HashMap<String, Object>()' }, paramTypes: { 0: 'List<String>', 1: 'Boolean', 2: 'Map<String, Object>' } },
     loadEvents: { arity: 2, defaults: { 0: 'false', 1: 'new HashMap<String, Object>()' }, paramTypes: { 0: 'Boolean', 1: 'Map<String, Object>' } },
     safeOutcome: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 0: 'String', 1: 'Map<String, Object>' } },
     safeOutcomeSymbol: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 0: 'String' } },
@@ -771,6 +772,7 @@ export const BASE_FIELD_TYPES: Record<string, string> = {
     precisionMode: 'int',
     paddingMode: 'long',
     rateLimit: 'double',
+    rollingWindowSize: 'double',
 };
 
 /** Map an IRType + optional rawTypeName to a Java reference type. */
@@ -840,6 +842,20 @@ export function javaTypeOf(t: IRType, rawTypeName?: string): string {
     }
 }
 
+/** Map an IR method return type to a Java type, emitting Pair<A, B> for 2-element tuples. */
+export function javaReturnTypeOf(t: IRType, rawTypeName?: string): string {
+    if (rawTypeName === 'any' || rawTypeName === 'unknown') return 'Object';
+    const u = unwrapNullable(t);
+    if (u.kind === 'tuple' && u.elems.length === 2) {
+        const a = javaTypeOf(u.elems[0]);
+        const b = javaTypeOf(u.elems[1]);
+        if (a !== 'void' && b !== 'void') {
+            return `Pair<${a}, ${b}>`;
+        }
+    }
+    return javaTypeOf(t, rawTypeName);
+}
+
 /** Unified TypedMap subclasses returned by sync parse* methods. */
 export const UNIFIED_TYPED_MAP_RETURNS: Record<string, string> = {
     Order: 'Order',
@@ -852,6 +868,95 @@ export const UNIFIED_TYPED_MAP_RETURNS: Record<string, string> = {
     CurrencyInterface: 'io.github.ccxt.types.CurrencyInterface',
 };
 
+/** Complete map of all 82 TypedMap subclasses (+ TS aliases) for non-TypedSurface async DTO returns. */
+export const ASYNC_TYPED_MAP_RETURNS: Record<string, string> = {
+    ADL: 'ADL',
+    Account: 'Account',
+    AllGreeks: 'AllGreeks',
+    Balance: 'Balance',
+    BalanceAccount: 'io.github.ccxt.types.BalanceAccount',
+    Balances: 'Balances',
+    BorrowInterest: 'BorrowInterest',
+    CancellationRequest: 'io.github.ccxt.types.CancellationRequest',
+    Conversion: 'Conversion',
+    CrossBorrowRate: 'CrossBorrowRate',
+    CrossBorrowRates: 'CrossBorrowRates',
+    Currencies: 'Currencies',
+    Currency: 'io.github.ccxt.types.CurrencyInterface',
+    CurrencyInterface: 'io.github.ccxt.types.CurrencyInterface',
+    CurrencyLimits: 'io.github.ccxt.types.CurrencyLimits',
+    DepositAddress: 'DepositAddress',
+    DepositAddresses: 'io.github.ccxt.types.DepositAddresses',
+    DepositWithdrawFee: 'DepositWithdrawFee',
+    DepositWithdrawFeeNetwork: 'io.github.ccxt.types.DepositWithdrawFeeNetwork',
+    DepositWithdrawFeeNetworkEntry: 'io.github.ccxt.types.DepositWithdrawFeeNetworkEntry',
+    DepositWithdrawFees: 'DepositWithdrawFees',
+    Fee: 'io.github.ccxt.types.Fee',
+    FundingHistory: 'FundingHistory',
+    FundingRate: 'FundingRate',
+    FundingRateHistory: 'FundingRateHistory',
+    FundingRates: 'FundingRates',
+    Greeks: 'Greeks',
+    IsolatedBorrowRate: 'IsolatedBorrowRate',
+    IsolatedBorrowRates: 'IsolatedBorrowRates',
+    LastPrice: 'io.github.ccxt.types.LastPrice',
+    LastPrices: 'LastPrices',
+    LedgerEntry: 'LedgerEntry',
+    Leverage: 'Leverage',
+    LeverageTier: 'LeverageTier',
+    LeverageTiers: 'LeverageTiers',
+    Leverages: 'Leverages',
+    Limits: 'io.github.ccxt.types.Limits',
+    Liquidation: 'Liquidation',
+    LongShortRatio: 'LongShortRatio',
+    MarginLoan: 'MarginLoan',
+    MarginMode: 'MarginMode',
+    MarginModes: 'MarginModes',
+    MarginModification: 'MarginModification',
+    Market: 'MarketInterface',
+    MarketInterface: 'MarketInterface',
+    MarketMarginModes: 'io.github.ccxt.types.MarketMarginModes',
+    MinMax: 'io.github.ccxt.types.MinMax',
+    Network: 'io.github.ccxt.types.Network',
+    NetworkLimits: 'io.github.ccxt.types.NetworkLimits',
+    OpenInterest: 'OpenInterest',
+    OpenInterests: 'OpenInterests',
+    Option: 'Option',
+    OptionChain: 'OptionChain',
+    Order: 'Order',
+    OrderBook: 'OrderBook',
+    OrderBookL3: 'OrderBookL3',
+    OrderBooks: 'OrderBooks',
+    OrderRequest: 'io.github.ccxt.types.OrderRequest',
+    Position: 'Position',
+    PositionModeInfo: 'PositionModeInfo',
+    Precision: 'io.github.ccxt.types.Precision',
+    PredictionEvent: 'PredictionEvent',
+    PredictionFees: 'io.github.ccxt.types.PredictionFees',
+    PredictionMarket: 'io.github.ccxt.types.PredictionMarket',
+    PredictionOpenInterest: 'PredictionOpenInterest',
+    PredictionOrder: 'PredictionOrder',
+    PredictionOrderBook: 'PredictionOrderBook',
+    PredictionOrderRequest: 'io.github.ccxt.types.PredictionOrderRequest',
+    PredictionOutcome: 'io.github.ccxt.types.PredictionOutcome',
+    PredictionPosition: 'PredictionPosition',
+    PredictionSettlement: 'PredictionSettlement',
+    PredictionTicker: 'PredictionTicker',
+    PredictionTickers: 'PredictionTickers',
+    PredictionTrade: 'PredictionTrade',
+    PredictionTradingFee: 'PredictionTradingFee',
+    Status: 'Status',
+    Ticker: 'Ticker',
+    Tickers: 'Tickers',
+    Trade: 'Trade',
+    TradingFee: 'TradingFeeInterface',
+    TradingFeeInterface: 'TradingFeeInterface',
+    TradingFees: 'TradingFees',
+    Transaction: 'Transaction',
+    TransferEntry: 'TransferEntry',
+    WithdrawalResponse: 'io.github.ccxt.types.WithdrawalResponse',
+};
+
 export const UNIFIED_TYPED_MAP_CLASSES = new Set([
     'Order',
     'Trade',
@@ -861,6 +966,8 @@ export const UNIFIED_TYPED_MAP_CLASSES = new Set([
     'OrderBook',
     'io.github.ccxt.types.CurrencyInterface',
 ]);
+
+export const ALL_TYPED_MAP_CLASSES: ReadonlySet<string> = new Set(Object.values(ASYNC_TYPED_MAP_RETURNS));
 
 /** Parse `Pair<A, B>` into `[A, B]` respecting nested generic brackets. */
 export function parsePairTypeArgs(javaType: string): [string, string] | null {
@@ -886,7 +993,8 @@ export function formatTypedFutureType(info: MethodInfo): string {
 /** Format the `.thenApply(...)` converter for a unified async method, or empty string if none needed. */
 export function formatTypedConverter(info: MethodInfo): string {
     if (info.isArray && info.elementType) {
-        return `.thenApply(res -> ((List<?>) res).stream().map(${info.elementType}::new).collect(Collectors.toList()))`;
+        const et = info.elementType;
+        return `.thenApply(res -> ((List<?>) res).stream().map(_el -> _el instanceof ${et} ? (${et}) _el : new ${et}(_el)).collect(Collectors.toList()))`;
     }
     if (info.javaReturnType === 'Long') return '.thenApply(res -> (res instanceof Number n) ? n.longValue() : null)';
     if (info.javaReturnType === 'Double') return '.thenApply(res -> (res instanceof Number n) ? n.doubleValue() : null)';

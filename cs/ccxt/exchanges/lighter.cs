@@ -7,7 +7,7 @@ public partial class lighter : Exchange
 {
     public override Dictionary<string, object> describe()
     {
-        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "id", "lighter" }, { "name", "Lighter" }, { "countries", new List<object>() {} }, { "version", "v1" }, { "rateLimit", 1000 }, { "certified", false }, { "pro", true }, { "dex", true }, { "quoteJsonNumbers", false }, { "has", new Dictionary<string, object>() { { "CORS", null }, { "spot", true }, { "margin", false }, { "swap", true }, { "future", false }, { "option", false }, { "addMargin", true }, { "borrowCrossMargin", false }, { "borrowIsolatedMargin", false }, { "borrowMargin", false }, { "cancelAllOrders", true }, { "cancelAllOrdersAfter", true }, { "cancelOrder", true }, { "cancelOrders", false }, { "cancelOrdersForSymbols", false }, { "closeAllPositions", false }, { "closePosition", false }, { "createMarketBuyOrderWithCost", false }, { "createMarketOrderWithCost", false }, { "createMarketSellOrderWithCost", false }, { "createOrder", true }, { "createOrders", false }, { "createPostOnlyOrder", false }, { "createReduceOnlyOrder", false }, { "createStopOrder", false }, { "createTriggerOrder", false }, { "editOrder", true }, { "fetchAccounts", true }, { "fetchAllGreeks", false }, { "fetchBalance", true }, { "fetchBorrowInterest", false }, { "fetchBorrowRate", false }, { "fetchBorrowRateHistories", false }, { "fetchBorrowRateHistory", false }, { "fetchBorrowRates", false }, { "fetchBorrowRatesPerSymbol", false }, { "fetchCanceledAndClosedOrders", false }, { "fetchCanceledOrders", false }, { "fetchClosedOrders", true }, { "fetchCrossBorrowRate", false }, { "fetchCrossBorrowRates", false }, { "fetchCurrencies", true }, { "fetchDepositAddress", false }, { "fetchDepositAddresses", false }, { "fetchDeposits", true }, { "fetchDepositWithdrawFee", false }, { "fetchDepositWithdrawFees", false }, { "fetchFundingHistory", false }, { "fetchFundingRate", false }, { "fetchFundingRateHistory", false }, { "fetchFundingRates", true }, { "fetchGreeks", false }, { "fetchIndexOHLCV", false }, { "fetchIsolatedBorrowRate", false }, { "fetchIsolatedBorrowRates", false }, { "fetchLedger", false }, { "fetchLeverage", false }, { "fetchLeverageTiers", false }, { "fetchLiquidations", false }, { "fetchMarginMode", false }, { "fetchMarketLeverageTiers", false }, { "fetchMarkets", true }, { "fetchMarkOHLCV", false }, { "fetchMyLiquidations", false }, { "fetchMyTrades", true }, { "fetchOHLCV", true }, { "fetchOpenInterest", false }, { "fetchOpenInterestHistory", false }, { "fetchOpenInterests", false }, { "fetchOpenOrders", true }, { "fetchOption", false }, { "fetchOptionChain", false }, { "fetchOrder", false }, { "fetchOrderBook", true }, { "fetchOrders", false }, { "fetchOrderTrades", false }, { "fetchPosition", true }, { "fetchPositionMode", false }, { "fetchPositions", true }, { "fetchPositionsRisk", false }, { "fetchPremiumIndexOHLCV", false }, { "fetchStatus", true }, { "fetchTicker", true }, { "fetchTickers", true }, { "fetchTime", true }, { "fetchTrades", true }, { "fetchTradingFee", false }, { "fetchTradingFees", false }, { "fetchTransfer", false }, { "fetchTransfers", true }, { "fetchVolatilityHistory", false }, { "fetchWithdrawal", false }, { "fetchWithdrawals", true }, { "reduceMargin", true }, { "repayCrossMargin", false }, { "repayIsolatedMargin", false }, { "sandbox", true }, { "setLeverage", true }, { "setMargin", true }, { "setMarginMode", true }, { "setPositionMode", false }, { "transfer", true }, { "withdraw", true } } }, { "timeframes", new Dictionary<string, object>() { { "1m", "1m" }, { "5m", "5m" }, { "15m", "15m" }, { "30m", "30m" }, { "1h", "1h" }, { "4h", "4h" }, { "12h", "12h" }, { "1d", "1d" } } }, { "hostname", "zklighter.elliot.ai" }, { "urls", new Dictionary<string, object>() { { "logo", "https://github.com/user-attachments/assets/5aa1158d-0734-49fc-9155-501d94b76a0b" }, { "api", new Dictionary<string, object>() { { "root", "https://mainnet.{hostname}" }, { "public", "https://mainnet.{hostname}" }, { "private", "https://mainnet.{hostname}" } } }, { "test", new Dictionary<string, object>() { { "root", "https://testnet.{hostname}" }, { "public", "https://testnet.{hostname}" }, { "private", "https://testnet.{hostname}" } } }, { "www", "https://lighter.xyz/" }, { "doc", "https://apidocs.lighter.xyz/" }, { "fees", "https://docs.lighter.xyz/perpetual-futures/fees" }, { "referral", new Dictionary<string, object>() { { "url", "https://app.lighter.xyz/?referral=715955W9" }, { "discount", 0.1 } } } } }, { "api", new Dictionary<string, object>() { { "root", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "", new Dictionary<string, object>() { { "cost", 1 } } }, { "info", new Dictionary<string, object>() { { "cost", 1 } } } } } } }, { "public", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "account", new Dictionary<string, object>() { { "cost", 1 } } }, { "accountsByL1Address", new Dictionary<string, object>() { { "cost", 1 } } }, { "apikeys", new Dictionary<string, object>() { { "cost", 1 } } }, { "exchangeStats", new Dictionary<string, object>() { { "cost", 1 } } }, { "assetDetails", new Dictionary<string, object>() { { "cost", 1 } } }, { "orderBookDetails", new Dictionary<string, object>() { { "cost", 1 } } }, { "orderBookOrders", new Dictionary<string, object>() { { "cost", 1 } } }, { "orderBooks", new Dictionary<string, object>() { { "cost", 1 } } }, { "recentTrades", new Dictionary<string, object>() { { "cost", 1 } } }, { "blockTxs", new Dictionary<string, object>() { { "cost", 1 } } }, { "nextNonce", new Dictionary<string, object>() { { "cost", 1 } } }, { "tx", new Dictionary<string, object>() { { "cost", 1 } } }, { "txFromL1TxHash", new Dictionary<string, object>() { { "cost", 1 } } }, { "txs", new Dictionary<string, object>() { { "cost", 1 } } }, { "announcement", new Dictionary<string, object>() { { "cost", 1 } } }, { "block", new Dictionary<string, object>() { { "cost", 1 } } }, { "blocks", new Dictionary<string, object>() { { "cost", 1 } } }, { "currentHeight", new Dictionary<string, object>() { { "cost", 1 } } }, { "candles", new Dictionary<string, object>() { { "cost", 1 } } }, { "markPriceCandles", new Dictionary<string, object>() { { "cost", 1 } } }, { "fundings", new Dictionary<string, object>() { { "cost", 1 } } }, { "fastbridge/info", new Dictionary<string, object>() { { "cost", 1 } } }, { "funding-rates", new Dictionary<string, object>() { { "cost", 1 } } }, { "withdrawalDelay", new Dictionary<string, object>() { { "cost", 1 } } }, { "partnerStats", new Dictionary<string, object>() { { "cost", 1 } } }, { "syntheticSpotInfo", new Dictionary<string, object>() { { "cost", 1 } } }, { "tokenlist", new Dictionary<string, object>() { { "cost", 1 } } } } }, { "post", new Dictionary<string, object>() { { "sendTx", new Dictionary<string, object>() { { "cost", 1 } } }, { "sendTxBatch", new Dictionary<string, object>() { { "cost", 1 } } } } } } }, { "private", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "accountLimits", new Dictionary<string, object>() { { "cost", 1 } } }, { "accountMetadata", new Dictionary<string, object>() { { "cost", 1 } } }, { "pnl", new Dictionary<string, object>() { { "cost", 1 } } }, { "l1Metadata", new Dictionary<string, object>() { { "cost", 1 } } }, { "liquidations", new Dictionary<string, object>() { { "cost", 1 } } }, { "positionFunding", new Dictionary<string, object>() { { "cost", 1 } } }, { "publicPoolsMetadata", new Dictionary<string, object>() { { "cost", 1 } } }, { "getMakerOnlyApiKeys", new Dictionary<string, object>() { { "cost", 1 } } }, { "accountActiveOrders", new Dictionary<string, object>() { { "cost", 1 } } }, { "accountInactiveOrders", new Dictionary<string, object>() { { "cost", 1 } } }, { "accountOrders", new Dictionary<string, object>() { { "cost", 1 } } }, { "export", new Dictionary<string, object>() { { "cost", 1 } } }, { "export/historicalTrades", new Dictionary<string, object>() { { "cost", 1 } } }, { "trades", new Dictionary<string, object>() { { "cost", 1 } } }, { "accountTxs", new Dictionary<string, object>() { { "cost", 1 } } }, { "deposit/history", new Dictionary<string, object>() { { "cost", 1 } } }, { "transfer/history", new Dictionary<string, object>() { { "cost", 1 } } }, { "withdraw/history", new Dictionary<string, object>() { { "cost", 1 } } }, { "referral/points", new Dictionary<string, object>() { { "cost", 1 } } }, { "transferFeeInfo", new Dictionary<string, object>() { { "cost", 1 } } }, { "rfq/get", new Dictionary<string, object>() { { "cost", 1 } } }, { "rfq/list", new Dictionary<string, object>() { { "cost", 1 } } } } }, { "post", new Dictionary<string, object>() { { "changeAccountTier", new Dictionary<string, object>() { { "cost", 1 } } }, { "setMakerOnlyApiKeys", new Dictionary<string, object>() { { "cost", 1 } } }, { "notification/ack", new Dictionary<string, object>() { { "cost", 1 } } }, { "rfq/create", new Dictionary<string, object>() { { "cost", 1 } } }, { "rfq/respond", new Dictionary<string, object>() { { "cost", 1 } } }, { "rfq/update", new Dictionary<string, object>() { { "cost", 1 } } } } } } } } }, { "httpExceptions", new Dictionary<string, object>() {} }, { "exceptions", new Dictionary<string, object>() { { "exact", new Dictionary<string, object>() { { "20001", typeof(BadRequest) }, { "21146", typeof(ExchangeError) }, { "21500", typeof(ExchangeError) }, { "21501", typeof(ExchangeError) }, { "21502", typeof(ExchangeError) }, { "21503", typeof(ExchangeError) }, { "21504", typeof(ExchangeError) }, { "21505", typeof(ExchangeError) }, { "21506", typeof(ExchangeError) }, { "21507", typeof(ExchangeError) }, { "21508", typeof(ExchangeError) }, { "21511", typeof(ExchangeError) }, { "21512", typeof(ExchangeError) }, { "21600", typeof(InvalidOrder) }, { "21601", typeof(InvalidOrder) }, { "21602", typeof(InvalidOrder) }, { "21603", typeof(InvalidOrder) }, { "21604", typeof(InvalidOrder) }, { "21605", typeof(InvalidOrder) }, { "21606", typeof(InvalidOrder) }, { "21607", typeof(InvalidOrder) }, { "21608", typeof(InvalidOrder) }, { "21611", typeof(InvalidOrder) }, { "21612", typeof(InvalidOrder) }, { "21613", typeof(InvalidOrder) }, { "21614", typeof(InvalidOrder) }, { "21700", typeof(InvalidOrder) }, { "21701", typeof(InvalidOrder) }, { "21702", typeof(InvalidOrder) }, { "21703", typeof(InvalidOrder) }, { "21704", typeof(InvalidOrder) }, { "21705", typeof(InvalidOrder) }, { "21706", typeof(InvalidOrder) }, { "21707", typeof(InvalidOrder) }, { "21708", typeof(InvalidOrder) }, { "21709", typeof(InvalidOrder) }, { "21710", typeof(InvalidOrder) }, { "21711", typeof(InvalidOrder) }, { "21712", typeof(InvalidOrder) }, { "21713", typeof(InvalidOrder) }, { "21714", typeof(InvalidOrder) }, { "21715", typeof(InvalidOrder) }, { "21716", typeof(InvalidOrder) }, { "21717", typeof(InvalidOrder) }, { "21718", typeof(InvalidOrder) }, { "21719", typeof(InvalidOrder) }, { "21720", typeof(InvalidOrder) }, { "21721", typeof(InvalidOrder) }, { "21722", typeof(InvalidOrder) }, { "21723", typeof(InvalidOrder) }, { "21724", typeof(InvalidOrder) }, { "21725", typeof(InvalidOrder) }, { "21726", typeof(InvalidOrder) }, { "21727", typeof(InvalidOrder) }, { "21728", typeof(InvalidOrder) }, { "21729", typeof(InvalidOrder) }, { "21730", typeof(InvalidOrder) }, { "21731", typeof(InvalidOrder) }, { "21732", typeof(InvalidOrder) }, { "21733", typeof(InvalidOrder) }, { "21734", typeof(InvalidOrder) }, { "21735", typeof(InvalidOrder) }, { "21736", typeof(InvalidOrder) }, { "21737", typeof(InvalidOrder) }, { "21738", typeof(InvalidOrder) }, { "21739", typeof(InvalidOrder) }, { "21740", typeof(InvalidOrder) }, { "21901", typeof(InvalidOrder) }, { "21902", typeof(InvalidOrder) }, { "21903", typeof(InvalidOrder) }, { "21904", typeof(InvalidOrder) }, { "21905", typeof(InvalidOrder) }, { "21906", typeof(InvalidOrder) }, { "22400", typeof(BadRequest) }, { "23000", typeof(RateLimitExceeded) }, { "23001", typeof(RateLimitExceeded) }, { "23002", typeof(RateLimitExceeded) }, { "23003", typeof(RateLimitExceeded) }, { "29404", typeof(BadRequest) } } }, { "broad", new Dictionary<string, object>() {} } } }, { "fees", new Dictionary<string, object>() { { "taker", 0 }, { "maker", 0 } } }, { "requiredCredentials", new Dictionary<string, object>() { { "apiKey", false }, { "secret", false }, { "walletAddress", false }, { "privateKey", true }, { "password", false } } }, { "precisionMode", TICK_SIZE }, { "commonCurrencies", new Dictionary<string, object>() {} }, { "options", new Dictionary<string, object>() { { "defaultType", "swap" }, { "builderFee", true }, { "chainId", 304 }, { "accountIndex", null }, { "apiKeyIndex", null }, { "lighterPrivateKey", null }, { "wasmExecPath", null }, { "libraryPath", null }, { "integratorAccountIndex", 718718 }, { "integratorMakerFee", 1000 }, { "integratorTakerFee", 1000 }, { "authDeadlineExpiry", 28800 }, { "authDeadlineMinimumRemaining", 60 }, { "tiersForAccountIndexes", new Dictionary<string, object>() {} } } }, { "features", new Dictionary<string, object>() { { "default", new Dictionary<string, object>() { { "sandbox", true }, { "createOrder", new Dictionary<string, object>() { { "timeInForce", new Dictionary<string, object>() { { "IOC", true }, { "FOK", true }, { "PO", true }, { "GTD", false } } }, { "leverage", false }, { "marketBuyRequiresPrice", false }, { "marketBuyByCost", false }, { "selfTradePrevention", false }, { "trailing", false }, { "iceberg", false } } } } } } } });
+        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "id", "lighter" }, { "name", "Lighter" }, { "countries", new List<object>() {} }, { "version", "v1" }, { "rateLimit", 1000 }, { "certified", false }, { "pro", true }, { "dex", true }, { "quoteJsonNumbers", false }, { "has", new Dictionary<string, object>() { { "CORS", null }, { "spot", true }, { "margin", false }, { "swap", true }, { "future", false }, { "option", false }, { "addMargin", true }, { "borrowCrossMargin", false }, { "borrowIsolatedMargin", false }, { "borrowMargin", false }, { "cancelAllOrders", true }, { "cancelAllOrdersAfter", true }, { "cancelOrder", true }, { "cancelOrders", false }, { "cancelOrdersForSymbols", false }, { "closeAllPositions", false }, { "closePosition", false }, { "createMarketBuyOrderWithCost", false }, { "createMarketOrderWithCost", false }, { "createMarketSellOrderWithCost", false }, { "createOrder", true }, { "createOrders", false }, { "createPostOnlyOrder", false }, { "createReduceOnlyOrder", false }, { "createStopOrder", false }, { "createTriggerOrder", false }, { "editOrder", true }, { "fetchAccounts", true }, { "fetchAllGreeks", false }, { "fetchBalance", true }, { "fetchBorrowInterest", false }, { "fetchBorrowRate", false }, { "fetchBorrowRateHistories", false }, { "fetchBorrowRateHistory", false }, { "fetchBorrowRates", false }, { "fetchBorrowRatesPerSymbol", false }, { "fetchCanceledAndClosedOrders", false }, { "fetchCanceledOrders", false }, { "fetchClosedOrders", true }, { "fetchCrossBorrowRate", false }, { "fetchCrossBorrowRates", false }, { "fetchCurrencies", true }, { "fetchDepositAddress", false }, { "fetchDepositAddresses", false }, { "fetchDeposits", true }, { "fetchDepositWithdrawFee", false }, { "fetchDepositWithdrawFees", false }, { "fetchFundingHistory", false }, { "fetchFundingRate", false }, { "fetchFundingRateHistory", false }, { "fetchFundingRates", true }, { "fetchGreeks", false }, { "fetchIndexOHLCV", false }, { "fetchIsolatedBorrowRate", false }, { "fetchIsolatedBorrowRates", false }, { "fetchLedger", false }, { "fetchLeverage", false }, { "fetchLeverageTiers", false }, { "fetchLiquidations", false }, { "fetchMarginMode", false }, { "fetchMarketLeverageTiers", false }, { "fetchMarkets", true }, { "fetchMarkOHLCV", false }, { "fetchMyLiquidations", false }, { "fetchMyTrades", true }, { "fetchOHLCV", true }, { "fetchOpenInterest", false }, { "fetchOpenInterestHistory", false }, { "fetchOpenInterests", false }, { "fetchOpenOrders", true }, { "fetchOption", false }, { "fetchOptionChain", false }, { "fetchOrder", false }, { "fetchOrderBook", true }, { "fetchOrders", false }, { "fetchOrderTrades", false }, { "fetchPosition", true }, { "fetchPositionMode", false }, { "fetchPositions", true }, { "fetchPositionsRisk", false }, { "fetchPremiumIndexOHLCV", false }, { "fetchStatus", true }, { "fetchTicker", true }, { "fetchTickers", true }, { "fetchTime", true }, { "fetchTrades", true }, { "fetchTradingFee", false }, { "fetchTradingFees", false }, { "fetchTransfer", false }, { "fetchTransfers", true }, { "fetchVolatilityHistory", false }, { "fetchWithdrawal", false }, { "fetchWithdrawals", true }, { "reduceMargin", true }, { "repayCrossMargin", false }, { "repayIsolatedMargin", false }, { "sandbox", true }, { "setLeverage", true }, { "setMargin", true }, { "setMarginMode", true }, { "setPositionMode", false }, { "transfer", true }, { "withdraw", true } } }, { "timeframes", new Dictionary<string, object>() { { "1m", "1m" }, { "5m", "5m" }, { "15m", "15m" }, { "30m", "30m" }, { "1h", "1h" }, { "4h", "4h" }, { "12h", "12h" }, { "1d", "1d" } } }, { "hostname", "zklighter.elliot.ai" }, { "urls", new Dictionary<string, object>() { { "logo", "https://github.com/user-attachments/assets/5aa1158d-0734-49fc-9155-501d94b76a0b" }, { "api", new Dictionary<string, object>() { { "root", "https://mainnet.{hostname}" }, { "public", "https://mainnet.{hostname}" }, { "private", "https://mainnet.{hostname}" } } }, { "test", new Dictionary<string, object>() { { "root", "https://testnet.{hostname}" }, { "public", "https://testnet.{hostname}" }, { "private", "https://testnet.{hostname}" } } }, { "www", "https://lighter.xyz/" }, { "doc", "https://apidocs.lighter.xyz/" }, { "fees", "https://docs.lighter.xyz/perpetual-futures/fees" }, { "referral", new Dictionary<string, object>() { { "url", "https://app.lighter.xyz/?referral=715955W9" }, { "discount", 0.1 } } } } }, { "api", new Dictionary<string, object>() { { "root", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "", new Dictionary<string, object>() { { "cost", 1 } } }, { "info", new Dictionary<string, object>() { { "cost", 1 } } } } } } }, { "public", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "account", new Dictionary<string, object>() { { "cost", 1 } } }, { "accountsByL1Address", new Dictionary<string, object>() { { "cost", 1 } } }, { "apikeys", new Dictionary<string, object>() { { "cost", 1 } } }, { "exchangeStats", new Dictionary<string, object>() { { "cost", 1 } } }, { "assetDetails", new Dictionary<string, object>() { { "cost", 1 } } }, { "orderBookDetails", new Dictionary<string, object>() { { "cost", 1 } } }, { "orderBookOrders", new Dictionary<string, object>() { { "cost", 1 } } }, { "orderBooks", new Dictionary<string, object>() { { "cost", 1 } } }, { "recentTrades", new Dictionary<string, object>() { { "cost", 1 } } }, { "trades", new Dictionary<string, object>() { { "cost", 1 } } }, { "blockTxs", new Dictionary<string, object>() { { "cost", 1 } } }, { "nextNonce", new Dictionary<string, object>() { { "cost", 1 } } }, { "tx", new Dictionary<string, object>() { { "cost", 1 } } }, { "txFromL1TxHash", new Dictionary<string, object>() { { "cost", 1 } } }, { "txs", new Dictionary<string, object>() { { "cost", 1 } } }, { "announcement", new Dictionary<string, object>() { { "cost", 1 } } }, { "block", new Dictionary<string, object>() { { "cost", 1 } } }, { "blocks", new Dictionary<string, object>() { { "cost", 1 } } }, { "currentHeight", new Dictionary<string, object>() { { "cost", 1 } } }, { "candles", new Dictionary<string, object>() { { "cost", 1 } } }, { "markPriceCandles", new Dictionary<string, object>() { { "cost", 1 } } }, { "fundings", new Dictionary<string, object>() { { "cost", 1 } } }, { "fastbridge/info", new Dictionary<string, object>() { { "cost", 1 } } }, { "funding-rates", new Dictionary<string, object>() { { "cost", 1 } } }, { "withdrawalDelay", new Dictionary<string, object>() { { "cost", 1 } } }, { "partnerStats", new Dictionary<string, object>() { { "cost", 1 } } }, { "syntheticSpotInfo", new Dictionary<string, object>() { { "cost", 1 } } }, { "tokenlist", new Dictionary<string, object>() { { "cost", 1 } } } } }, { "post", new Dictionary<string, object>() { { "sendTx", new Dictionary<string, object>() { { "cost", 1 } } }, { "sendTxBatch", new Dictionary<string, object>() { { "cost", 1 } } } } } } }, { "private", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "accountLimits", new Dictionary<string, object>() { { "cost", 1 } } }, { "accountMetadata", new Dictionary<string, object>() { { "cost", 1 } } }, { "pnl", new Dictionary<string, object>() { { "cost", 1 } } }, { "l1Metadata", new Dictionary<string, object>() { { "cost", 1 } } }, { "liquidations", new Dictionary<string, object>() { { "cost", 1 } } }, { "positionFunding", new Dictionary<string, object>() { { "cost", 1 } } }, { "publicPoolsMetadata", new Dictionary<string, object>() { { "cost", 1 } } }, { "getMakerOnlyApiKeys", new Dictionary<string, object>() { { "cost", 1 } } }, { "accountActiveOrders", new Dictionary<string, object>() { { "cost", 1 } } }, { "accountInactiveOrders", new Dictionary<string, object>() { { "cost", 1 } } }, { "accountOrders", new Dictionary<string, object>() { { "cost", 1 } } }, { "export", new Dictionary<string, object>() { { "cost", 1 } } }, { "export/historicalTrades", new Dictionary<string, object>() { { "cost", 1 } } }, { "trades", new Dictionary<string, object>() { { "cost", 1 } } }, { "accountTxs", new Dictionary<string, object>() { { "cost", 1 } } }, { "deposit/history", new Dictionary<string, object>() { { "cost", 1 } } }, { "transfer/history", new Dictionary<string, object>() { { "cost", 1 } } }, { "withdraw/history", new Dictionary<string, object>() { { "cost", 1 } } }, { "referral/points", new Dictionary<string, object>() { { "cost", 1 } } }, { "transferFeeInfo", new Dictionary<string, object>() { { "cost", 1 } } }, { "rfq/get", new Dictionary<string, object>() { { "cost", 1 } } }, { "rfq/list", new Dictionary<string, object>() { { "cost", 1 } } } } }, { "post", new Dictionary<string, object>() { { "changeAccountTier", new Dictionary<string, object>() { { "cost", 1 } } }, { "setMakerOnlyApiKeys", new Dictionary<string, object>() { { "cost", 1 } } }, { "notification/ack", new Dictionary<string, object>() { { "cost", 1 } } }, { "rfq/create", new Dictionary<string, object>() { { "cost", 1 } } }, { "rfq/respond", new Dictionary<string, object>() { { "cost", 1 } } }, { "rfq/update", new Dictionary<string, object>() { { "cost", 1 } } } } } } } } }, { "httpExceptions", new Dictionary<string, object>() {} }, { "exceptions", new Dictionary<string, object>() { { "exact", new Dictionary<string, object>() { { "20001", typeof(BadRequest) }, { "21146", typeof(ExchangeError) }, { "21500", typeof(ExchangeError) }, { "21501", typeof(ExchangeError) }, { "21502", typeof(ExchangeError) }, { "21503", typeof(ExchangeError) }, { "21504", typeof(ExchangeError) }, { "21505", typeof(ExchangeError) }, { "21506", typeof(ExchangeError) }, { "21507", typeof(ExchangeError) }, { "21508", typeof(ExchangeError) }, { "21511", typeof(ExchangeError) }, { "21512", typeof(ExchangeError) }, { "21600", typeof(InvalidOrder) }, { "21601", typeof(InvalidOrder) }, { "21602", typeof(InvalidOrder) }, { "21603", typeof(InvalidOrder) }, { "21604", typeof(InvalidOrder) }, { "21605", typeof(InvalidOrder) }, { "21606", typeof(InvalidOrder) }, { "21607", typeof(InvalidOrder) }, { "21608", typeof(InvalidOrder) }, { "21611", typeof(InvalidOrder) }, { "21612", typeof(InvalidOrder) }, { "21613", typeof(InvalidOrder) }, { "21614", typeof(InvalidOrder) }, { "21700", typeof(InvalidOrder) }, { "21701", typeof(InvalidOrder) }, { "21702", typeof(InvalidOrder) }, { "21703", typeof(InvalidOrder) }, { "21704", typeof(InvalidOrder) }, { "21705", typeof(InvalidOrder) }, { "21706", typeof(InvalidOrder) }, { "21707", typeof(InvalidOrder) }, { "21708", typeof(InvalidOrder) }, { "21709", typeof(InvalidOrder) }, { "21710", typeof(InvalidOrder) }, { "21711", typeof(InvalidOrder) }, { "21712", typeof(InvalidOrder) }, { "21713", typeof(InvalidOrder) }, { "21714", typeof(InvalidOrder) }, { "21715", typeof(InvalidOrder) }, { "21716", typeof(InvalidOrder) }, { "21717", typeof(InvalidOrder) }, { "21718", typeof(InvalidOrder) }, { "21719", typeof(InvalidOrder) }, { "21720", typeof(InvalidOrder) }, { "21721", typeof(InvalidOrder) }, { "21722", typeof(InvalidOrder) }, { "21723", typeof(InvalidOrder) }, { "21724", typeof(InvalidOrder) }, { "21725", typeof(InvalidOrder) }, { "21726", typeof(InvalidOrder) }, { "21727", typeof(InvalidOrder) }, { "21728", typeof(InvalidOrder) }, { "21729", typeof(InvalidOrder) }, { "21730", typeof(InvalidOrder) }, { "21731", typeof(InvalidOrder) }, { "21732", typeof(InvalidOrder) }, { "21733", typeof(InvalidOrder) }, { "21734", typeof(InvalidOrder) }, { "21735", typeof(InvalidOrder) }, { "21736", typeof(InvalidOrder) }, { "21737", typeof(InvalidOrder) }, { "21738", typeof(InvalidOrder) }, { "21739", typeof(InvalidOrder) }, { "21740", typeof(InvalidOrder) }, { "21901", typeof(InvalidOrder) }, { "21902", typeof(InvalidOrder) }, { "21903", typeof(InvalidOrder) }, { "21904", typeof(InvalidOrder) }, { "21905", typeof(InvalidOrder) }, { "21906", typeof(InvalidOrder) }, { "22400", typeof(BadRequest) }, { "23000", typeof(RateLimitExceeded) }, { "23001", typeof(RateLimitExceeded) }, { "23002", typeof(RateLimitExceeded) }, { "23003", typeof(RateLimitExceeded) }, { "29404", typeof(BadRequest) } } }, { "broad", new Dictionary<string, object>() {} } } }, { "fees", new Dictionary<string, object>() { { "taker", 0 }, { "maker", 0 } } }, { "requiredCredentials", new Dictionary<string, object>() { { "apiKey", false }, { "secret", false }, { "walletAddress", false }, { "privateKey", true }, { "password", false } } }, { "precisionMode", TICK_SIZE }, { "commonCurrencies", new Dictionary<string, object>() {} }, { "options", new Dictionary<string, object>() { { "defaultType", "swap" }, { "builderFee", true }, { "chainId", 304 }, { "accountIndex", null }, { "apiKeyIndex", null }, { "lighterPrivateKey", null }, { "wasmExecPath", null }, { "libraryPath", null }, { "integratorAccountIndex", 718718 }, { "integratorMakerFee", 1000 }, { "integratorTakerFee", 1000 }, { "authDeadlineExpiry", 28800 }, { "authDeadlineMinimumRemaining", 60 }, { "tiersForAccountIndexes", new Dictionary<string, object>() {} } } }, { "features", new Dictionary<string, object>() { { "default", new Dictionary<string, object>() { { "sandbox", true }, { "createOrder", new Dictionary<string, object>() { { "timeInForce", new Dictionary<string, object>() { { "IOC", true }, { "FOK", true }, { "PO", true }, { "GTD", false } } }, { "leverage", false }, { "marketBuyRequiresPrice", false }, { "marketBuyByCost", false }, { "selfTradePrevention", false }, { "trailing", false }, { "iceberg", false } } } } } } } });
     }
 
     public virtual object getLighterSigner(IDictionary<string, object> auth)
@@ -91,9 +91,7 @@ public partial class lighter : Exchange
     public async virtual Task<bool> preLoadLighterLibrary(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (Int64?, IDictionary<string, object>) _tuple1 = this.handleApiKeyIndex(parameters, "loadAccount", "apiKeyIndex", "api_key_index");
-        Int64? apiKeyIndex = _tuple1.Item1;
-        IDictionary<string, object> paramsApiKeyIndex = _tuple1.Item2;
+        (Int64? apiKeyIndex, IDictionary<string, object> paramsApiKeyIndex) = this.handleApiKeyIndex(parameters, "loadAccount", "apiKeyIndex", "api_key_index");
         (Int64?, IDictionary<string, object>) accountIndexAndParams = await this.handleAccountIndex(paramsApiKeyIndex, "loadAccount", "accountIndex", "account_index");
         Int64? accountIndex = accountIndexAndParams.Item1;
         if ((accountIndex == null))
@@ -116,9 +114,9 @@ public partial class lighter : Exchange
 
     public virtual (Int64?, IDictionary<string, object>) handleApiKeyIndex(IDictionary<string, object> parameters, string methodName1, string optionName1, string optionName2, Int64? defaultValue = null)
     {
-        IList<object> _tuple2 = this.handleOptionAndParams2(parameters, methodName1, optionName1, optionName2, defaultValue);
-        Int64? apiKeyIndexOption = this.parseToInt(_tuple2[0]);
-        IDictionary<string, object> paramsApiKeyIndex = ((IDictionary<string, object>)_tuple2[1]);
+        (object, IDictionary<string, object>) _tuple1 = this.handleOptionAndParams2(parameters, methodName1, optionName1, optionName2, defaultValue);
+        Int64? apiKeyIndexOption = this.parseToInt(_tuple1.Item1);
+        IDictionary<string, object> paramsApiKeyIndex = _tuple1.Item2;
         Int64? apiKeyIndex = this.safeInteger(new List<object>() { apiKeyIndexOption }, 0);
         if (((((apiKeyIndex != null)) && ((apiKeyIndex >= 4L))) && ((apiKeyIndex <= 254L))))
         {
@@ -132,9 +130,9 @@ public partial class lighter : Exchange
 
     public async virtual Task<(Int64?, IDictionary<string, object>)> handleAccountIndex(IDictionary<string, object> parameters, string methodName1, string optionName1, string optionName2, Int64? defaultValue = null)
     {
-        IList<object> _tuple3 = this.handleOptionAndParams2(parameters, methodName1, optionName1, optionName2, defaultValue);
-        Int64? accountIndexOption = this.parseToInt(_tuple3[0]);
-        IDictionary<string, object> paramsAccountIndex = ((IDictionary<string, object>)_tuple3[1]);
+        (object, IDictionary<string, object>) _tuple2 = this.handleOptionAndParams2(parameters, methodName1, optionName1, optionName2, defaultValue);
+        Int64? accountIndexOption = this.parseToInt(_tuple2.Item1);
+        IDictionary<string, object> paramsAccountIndex = _tuple2.Item2;
         Int64? accountIndex = accountIndexOption;
         if ((accountIndex == null))
         {
@@ -193,20 +191,14 @@ public partial class lighter : Exchange
     public async override Task<Dictionary<string, object>> CreateSubAccount(string name, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (Int64?, IDictionary<string, object>) _tuple4 = this.handleApiKeyIndex(parameters, "createSubAccount", "apiKeyIndex", "api_key_index");
-        Int64? apiKeyIndex = _tuple4.Item1;
-        IDictionary<string, object> paramsApiKeyIndex = _tuple4.Item2;
-        (Int64?, IDictionary<string, object>) _tuple5 = await this.handleAccountIndex(paramsApiKeyIndex, "createSubAccount", "accountIndex", "account_index");
-        Int64? accountIndex = _tuple5.Item1;
-        IDictionary<string, object> paramsAccountIndex = _tuple5.Item2;
+        (Int64? apiKeyIndex, IDictionary<string, object> paramsApiKeyIndex) = this.handleApiKeyIndex(parameters, "createSubAccount", "apiKeyIndex", "api_key_index");
+        (Int64? accountIndex, IDictionary<string, object> paramsAccountIndex) = await this.handleAccountIndex(paramsApiKeyIndex, "createSubAccount", "accountIndex", "account_index");
         Int64? nonce = await this.FetchNonce(accountIndex, apiKeyIndex, paramsAccountIndex);
         Dictionary<string, object> signRaw = new Dictionary<string, object>() { { "nonce", nonce }, { "api_key_index", apiKeyIndex }, { "account_index", accountIndex } };
         string strAccountIndex = this.numberToString(accountIndex);
         string strApiKeyIndex = this.numberToString(apiKeyIndex);
         object signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
-        IList<object> _tuple6 = this.lighterSignCreateSubAccount(signer, this.extend(signRaw, paramsAccountIndex));
-        object txType = _tuple6[0];
-        object txInfo = _tuple6[1];
+        (byte txType, string txInfo, _) = this.lighterSignCreateSubAccountTyped(signer, this.extend(signRaw, paramsAccountIndex));
         Dictionary<string, object> request = new Dictionary<string, object>() { { "tx_type", txType }, { "tx_info", txInfo } };
         return await this.publicPostSendTx(request);
     }
@@ -218,14 +210,14 @@ public partial class lighter : Exchange
         string apiKeyIndex = this.safeString2(parameters, "apiKeyIndex", "api_key_index");
         if ((apiKeyIndex == null))
         {
-            List<object> res = this.handleOptionAndParams2(new Dictionary<string, object>() {}, "createAuth", "apiKeyIndex", "api_key_index");
-            apiKeyIndex = this.safeString(res, 0);
+            (object, IDictionary<string, object>) res = this.handleOptionAndParams2(new Dictionary<string, object>() {}, "createAuth", "apiKeyIndex", "api_key_index");
+            apiKeyIndex = ccxt.BaseExchange.SafeStringValue(res.Item1);
         }
         string accountIndex = this.safeString2(parameters, "accountIndex", "account_index");
         if ((accountIndex == null))
         {
-            List<object> res = this.handleOptionAndParams2(new Dictionary<string, object>() {}, "createAuth", "accountIndex", "account_index");
-            accountIndex = this.safeString(res, 0);
+            (object, IDictionary<string, object>) res = this.handleOptionAndParams2(new Dictionary<string, object>() {}, "createAuth", "accountIndex", "account_index");
+            accountIndex = ccxt.BaseExchange.SafeStringValue(res.Item1);
         }
         IDictionary<string, object> auths = this.safeDict(this.options, "auths", new Dictionary<string, object>() {});
         IDictionary<string, object> accountAuths = this.safeDict(auths, accountIndex, new Dictionary<string, object>() {});
@@ -389,10 +381,7 @@ public partial class lighter : Exchange
         Int64? nonce = await this.FetchNonce(accountIndexInt, apiKeyIndexInt, this.extend(parameters, new Dictionary<string, object>() { { "skipNonce", false } }));
         Int64 expiry = (this.milliseconds() + (365L * 864000L));
         Dictionary<string, object> signRaw = new Dictionary<string, object>() { { "integrator_account_index", builder }, { "integrator_taker_fee", takerFeeRate }, { "integrator_maker_fee", makerFeeRate }, { "approval_expiry", expiry }, { "nonce", nonce }, { "api_key_index", apiKeyIndex }, { "account_index", accountIndex } };
-        (byte, string, string?) _tuple7 = this.lighterSignApproveIntegrator(signer, this.extend(signRaw, parameters));
-        byte txType = _tuple7.Item1;
-        string txInfo = _tuple7.Item2;
-        string? messageToSign = _tuple7.Item3;
+        (byte txType, string txInfo, string? messageToSign) = this.lighterSignApproveIntegrator(signer, this.extend(signRaw, parameters));
         string newTxInfo = this.signL1AndPrepareTxInfo(txInfo, messageToSign, this.privateKey);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "tx_type", txType }, { "tx_info", newTxInfo } };
         Dictionary<string, object> response = await this.publicPostSendTx(request);
@@ -402,27 +391,20 @@ public partial class lighter : Exchange
     public async virtual Task<LighterSigner.Signer> changeApiKey(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (Int64?, IDictionary<string, object>) _tuple8 = this.handleApiKeyIndex(parameters, "changeApiKey", "apiKeyIndex", "api_key_index");
-        Int64? apiKeyIndex = _tuple8.Item1;
-        IDictionary<string, object> paramsApiKeyIndex = _tuple8.Item2;
-        (Int64?, IDictionary<string, object>) _tuple9 = await this.handleAccountIndex(paramsApiKeyIndex, "changeApiKey", "accountIndex", "account_index");
-        Int64? accountIndex = _tuple9.Item1;
-        IDictionary<string, object> paramsAccountIndex = _tuple9.Item2;
+        (Int64? apiKeyIndex, IDictionary<string, object> paramsApiKeyIndex) = this.handleApiKeyIndex(parameters, "changeApiKey", "apiKeyIndex", "api_key_index");
+        (Int64? accountIndex, IDictionary<string, object> paramsAccountIndex) = await this.handleAccountIndex(paramsApiKeyIndex, "changeApiKey", "accountIndex", "account_index");
         string strAccountIndex = this.numberToString(accountIndex);
         string strApiKeyIndex = this.numberToString(apiKeyIndex);
         IDictionary<string, object> cachedAuth = this.safeDict(this.safeDict(this.safeDict(this.options, "auths", new Dictionary<string, object>() {}), strAccountIndex, new Dictionary<string, object>() {}), strApiKeyIndex, new Dictionary<string, object>() {});
         object signerNotLoad = this.getLighterSigner(cachedAuth);
-        IList<object> _tuple10 = new List<object>(this.lighterGenerateApiKey(signerNotLoad));
-        string privateKey = ((string)_tuple10[0]);
-        string publicKey = ((string)_tuple10[1]);
+        List<string> _tuple3 = this.lighterGenerateApiKey(signerNotLoad);
+        string privateKey = _tuple3[0];
+        string publicKey = _tuple3[1];
         Int64? nonce = await this.FetchNonce(accountIndex, apiKeyIndex, this.extend(paramsAccountIndex, new Dictionary<string, object>() { { "skipNonce", false } }));
         Dictionary<string, object> signRaw = new Dictionary<string, object>() { { "pubkey", System.Text.Encoding.UTF8.GetBytes((publicKey) ?? "") }, { "nonce", nonce }, { "api_key_index", apiKeyIndex }, { "account_index", accountIndex } };
         // create lighter client
         LighterSigner.Signer signer = this.lighterCreateClient(signerNotLoad, this.safeInteger(this.options, "chainId"), privateKey, apiKeyIndex, accountIndex);
-        (byte, string, string?) _tuple11 = this.lighterSignChangePubkey(signer, this.extend(signRaw, paramsAccountIndex));
-        byte txType = _tuple11.Item1;
-        string txInfo = _tuple11.Item2;
-        string? messageToSign = _tuple11.Item3;
+        (byte txType, string txInfo, string? messageToSign) = this.lighterSignChangePubkey(signer, this.extend(signRaw, paramsAccountIndex));
         string newTxInfo = this.signL1AndPrepareTxInfo(txInfo, messageToSign, this.privateKey);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "tx_type", txType }, { "tx_info", newTxInfo } };
         await this.publicPostSendTx(request);
@@ -475,18 +457,10 @@ public partial class lighter : Exchange
         Dictionary<string, object> market = this.market(symbol);
         string orderSide = ((side)).ToUpper();
         Dictionary<string, object> request = new Dictionary<string, object>() { { "market_index", this.parseToInt((market != null && market.ContainsKey("id") ? market["id"] : null)) } };
-        (Int64?, IDictionary<string, object>) _tuple12 = this.handleApiKeyIndex(parameters, "createOrder", "apiKeyIndex", "api_key_index");
-        Int64? apiKeyIndex = _tuple12.Item1;
-        IDictionary<string, object> paramsApiKeyIndex = _tuple12.Item2;
-        IList<object> _tuple13 = this.handleOptionAndParams2(paramsApiKeyIndex, "createOrder", "accountIndex", "account_index");
-        object accountIndex = _tuple13[0];
-        IDictionary<string, object> paramsAccountIndex = ((IDictionary<string, object>)_tuple13[1]);
-        IList<object> _tuple14 = this.handleOptionAndParams(paramsAccountIndex, "createOrder", "nonce");
-        object nonce = _tuple14[0];
-        IDictionary<string, object> paramsNonce = ((IDictionary<string, object>)_tuple14[1]);
-        (Int64?, object) _tuple15 = this.handleOptionIntegerAndParams(paramsNonce, "createOrder", "orderExpiry", 0);
-        Int64? orderExpiryOption = _tuple15.Item1;
-        IDictionary<string, object> paramsOrderExpiry = ((IDictionary<string, object>)_tuple15.Item2);
+        (Int64? apiKeyIndex, IDictionary<string, object> paramsApiKeyIndex) = this.handleApiKeyIndex(parameters, "createOrder", "apiKeyIndex", "api_key_index");
+        (object accountIndex, IDictionary<string, object> paramsAccountIndex) = this.handleOptionAndParams2(paramsApiKeyIndex, "createOrder", "accountIndex", "account_index");
+        (object nonce, IDictionary<string, object> paramsNonce) = this.handleOptionAndParams(paramsAccountIndex, "createOrder", "nonce");
+        (Int64? orderExpiryOption, IDictionary<string, object> paramsOrderExpiry) = this.handleOptionIntegerAndParams(paramsNonce, "createOrder", "orderExpiry", 0);
         Int64? orderExpiry = orderExpiryOption;
         if ((nonce != null))
         {
@@ -691,11 +665,9 @@ public partial class lighter : Exchange
         {
             this.options["builderFee"] = false;
         }
-        (Int64?, object) _tuple16 = this.handleOptionIntegerAndParams(parameters, method, "groupingType", 3);
-        Int64? groupingType = _tuple16.Item1;
-        IDictionary<string, object> paramsGroupingType = ((IDictionary<string, object>)_tuple16.Item2);
+        (Int64? groupingType, IDictionary<string, object> paramsGroupingType) = this.handleOptionIntegerAndParams(parameters, method, "groupingType", 3);
         List<object> orderRequests = this.createOrderRequest(symbol, type, side, amount, price, paramsGroupingType);
-        Int64 totalOrderRequests = (orderRequests).Count;
+        Int64 totalOrderRequests = ((orderRequests)?.Count ?? 0);
         if ((totalOrderRequests < 1L))
         {
             throw new InvalidOrder((this.id + " createOrder() built no order request"));
@@ -710,9 +682,7 @@ public partial class lighter : Exchange
         string txInfo = null;
         if ((totalOrderRequests < 2L))
         {
-            (byte, string, string?) _tuple17 = this.lighterSignCreateOrder(signer, order);
-            txType = _tuple17.Item1;
-            txInfo = _tuple17.Item2;
+            (txType, txInfo, _) = this.lighterSignCreateOrder(signer, order);
         }
         else
         {
@@ -737,9 +707,7 @@ public partial class lighter : Exchange
                 signingPayload["integrator_taker_fee"] = this.safeInteger(order, "integrator_taker_fee");
                 signingPayload["integrator_maker_fee"] = this.safeInteger(order, "integrator_maker_fee");
             }
-            (byte, string, string?) _tuple18 = this.lighterSignCreateGroupedOrders(signer, signingPayload);
-            txType = _tuple18.Item1;
-            txInfo = _tuple18.Item2;
+            (txType, txInfo, _) = this.lighterSignCreateGroupedOrders(signer, signingPayload);
         }
         return (txType, txInfo, order);
     }
@@ -767,10 +735,7 @@ public partial class lighter : Exchange
     public async override Task<ccxt.Order> CreateOrder(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (byte?, string?, Dictionary<string, object>) _tuple19 = await this.signAndCreateOrder("createOrder", symbol, type, side, amount, price, parameters);
-        byte? txType = _tuple19.Item1;
-        string? txInfo = _tuple19.Item2;
-        Dictionary<string, object> order = _tuple19.Item3;
+        (byte? txType, string? txInfo, Dictionary<string, object> order) = await this.signAndCreateOrder("createOrder", symbol, type, side, amount, price, parameters);
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "tx_type", txType }, { "tx_info", txInfo } };
         Dictionary<string, object> response = await this.publicPostSendTx(request);
@@ -807,12 +772,8 @@ public partial class lighter : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, IDictionary<string, object>) _tuple20 = this.handleApiKeyIndex(parameters, "editOrder", "apiKeyIndex", "api_key_index");
-        Int64? apiKeyIndex = _tuple20.Item1;
-        IDictionary<string, object> paramsApiKeyIndex = _tuple20.Item2;
-        (Int64?, IDictionary<string, object>) _tuple21 = await this.handleAccountIndex(paramsApiKeyIndex, "editOrder", "accountIndex", "account_index");
-        Int64? accountIndex = _tuple21.Item1;
-        IDictionary<string, object> paramsAccountIndex = _tuple21.Item2;
+        (Int64? apiKeyIndex, IDictionary<string, object> paramsApiKeyIndex) = this.handleApiKeyIndex(parameters, "editOrder", "apiKeyIndex", "api_key_index");
+        (Int64? accountIndex, IDictionary<string, object> paramsAccountIndex) = await this.handleAccountIndex(paramsApiKeyIndex, "editOrder", "accountIndex", "account_index");
         string strAccountIndex = this.numberToString(accountIndex);
         string strApiKeyIndex = this.numberToString(apiKeyIndex);
         object signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
@@ -842,9 +803,7 @@ public partial class lighter : Exchange
             signRaw["integrator_taker_fee"] = this.safeInteger(this.options, "integratorTakerFee");
             signRaw["integrator_maker_fee"] = this.safeInteger(this.options, "integratorMakerFee");
         }
-        IList<object> _tuple22 = this.lighterSignModifyOrder(signer, this.extend(signRaw, paramsOmitted));
-        object txType = _tuple22[0];
-        object txInfo = _tuple22[1];
+        (byte txType, string txInfo, _) = this.lighterSignModifyOrderTyped(signer, this.extend(signRaw, paramsOmitted));
         Dictionary<string, object> request = new Dictionary<string, object>() { { "tx_type", txType }, { "tx_info", txInfo } };
         Dictionary<string, object> response = await this.publicPostSendTx(request);
         return this.parseOrder(response, market);
@@ -992,7 +951,7 @@ public partial class lighter : Exchange
         List<object> swapMarkets = this.safeList(response, "order_book_details", new List<object>() {});
         List<object> markets = this.arrayConcat(spotMarkets, swapMarkets);
         List<MarketInterface> result = new List<MarketInterface>();
-        for (int i = 0; i < (markets).Count; i++)
+        for (int i = 0; i < ((markets)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = ((IDictionary<string, object>)markets[i]);
             string id = this.safeString(market, "market_id");
@@ -1508,9 +1467,7 @@ public partial class lighter : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, IDictionary<string, object>) _tuple23 = await this.handleAccountIndex(parameters, "fetchBalance", "accountIndex", "account_index");
-        Int64? accountIndex = _tuple23.Item1;
-        IDictionary<string, object> paramsAccountIndex = _tuple23.Item2;
+        (Int64? accountIndex, IDictionary<string, object> paramsAccountIndex) = await this.handleAccountIndex(parameters, "fetchBalance", "accountIndex", "account_index");
         string defaultType = this.safeString2(this.options, "fetchBalance", "defaultType", "spot");
         string type = this.safeString(paramsAccountIndex, "type", defaultType);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "by", this.safeString(paramsAccountIndex, "by", "index") }, { "value", accountIndex } };
@@ -1632,9 +1589,7 @@ public partial class lighter : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, IDictionary<string, object>) _tuple24 = await this.handleAccountIndex(parameters, "fetchPositions", "accountIndex", "account_index");
-        Int64? accountIndex = _tuple24.Item1;
-        IDictionary<string, object> paramsAccountIndex = _tuple24.Item2;
+        (Int64? accountIndex, IDictionary<string, object> paramsAccountIndex) = await this.handleAccountIndex(parameters, "fetchPositions", "accountIndex", "account_index");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "by", this.safeString(paramsAccountIndex, "by", "index") }, { "value", accountIndex } };
         Dictionary<string, object> response = await this.publicGetAccount(this.extend(request, paramsAccountIndex));
         //
@@ -1774,9 +1729,7 @@ public partial class lighter : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, IDictionary<string, object>) _tuple25 = await this.handleAccountIndex(parameters, "fetchAccounts", "accountIndex", "account_index");
-        Int64? accountIndex = _tuple25.Item1;
-        IDictionary<string, object> paramsAccountIndex = _tuple25.Item2;
+        (Int64? accountIndex, IDictionary<string, object> paramsAccountIndex) = await this.handleAccountIndex(parameters, "fetchAccounts", "accountIndex", "account_index");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "by", this.safeString(paramsAccountIndex, "by", "index") }, { "value", accountIndex } };
         Dictionary<string, object> response = await this.publicGetAccount(this.extend(request, paramsAccountIndex));
         //
@@ -1869,12 +1822,8 @@ public partial class lighter : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, IDictionary<string, object>) _tuple26 = await this.handleAccountIndex(parameters, "fetchOpenOrders", "accountIndex", "account_index");
-        Int64? accountIndex = _tuple26.Item1;
-        IDictionary<string, object> paramsAccountIndex = _tuple26.Item2;
-        (Int64?, IDictionary<string, object>) _tuple27 = this.handleApiKeyIndex(paramsAccountIndex, "fetchOpenOrders", "apiKeyIndex", "api_key_index");
-        Int64? apiKeyIndex = _tuple27.Item1;
-        IDictionary<string, object> paramsApiKeyIndex = _tuple27.Item2;
+        (Int64? accountIndex, IDictionary<string, object> paramsAccountIndex) = await this.handleAccountIndex(parameters, "fetchOpenOrders", "accountIndex", "account_index");
+        (Int64? apiKeyIndex, IDictionary<string, object> paramsApiKeyIndex) = this.handleApiKeyIndex(paramsAccountIndex, "fetchOpenOrders", "apiKeyIndex", "api_key_index");
         string strAccountIndex = this.numberToString(accountIndex);
         string strApiKeyIndex = this.numberToString(apiKeyIndex);
         await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex);
@@ -1950,12 +1899,8 @@ public partial class lighter : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, IDictionary<string, object>) _tuple28 = await this.handleAccountIndex(parameters, "fetchClosedOrders", "accountIndex", "account_index");
-        Int64? accountIndex = _tuple28.Item1;
-        IDictionary<string, object> paramsAccountIndex = _tuple28.Item2;
-        (Int64?, IDictionary<string, object>) _tuple29 = this.handleApiKeyIndex(paramsAccountIndex, "fetchClosedOrders", "apiKeyIndex", "api_key_index");
-        Int64? apiKeyIndex = _tuple29.Item1;
-        IDictionary<string, object> paramsApiKeyIndex = _tuple29.Item2;
+        (Int64? accountIndex, IDictionary<string, object> paramsAccountIndex) = await this.handleAccountIndex(parameters, "fetchClosedOrders", "accountIndex", "account_index");
+        (Int64? apiKeyIndex, IDictionary<string, object> paramsApiKeyIndex) = this.handleApiKeyIndex(paramsAccountIndex, "fetchClosedOrders", "apiKeyIndex", "api_key_index");
         string strAccountIndex = this.numberToString(accountIndex);
         string strApiKeyIndex = this.numberToString(apiKeyIndex);
         await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex);
@@ -2155,15 +2100,9 @@ public partial class lighter : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, IDictionary<string, object>) _tuple30 = this.handleApiKeyIndex(parameters, "transfer", "apiKeyIndex", "api_key_index");
-        Int64? apiKeyIndex = _tuple30.Item1;
-        IDictionary<string, object> paramsApiKeyIndex = _tuple30.Item2;
-        (Int64?, IDictionary<string, object>) _tuple31 = await this.handleAccountIndex(paramsApiKeyIndex, "transfer", "accountIndex", "account_index");
-        Int64? accountIndex = _tuple31.Item1;
-        IDictionary<string, object> paramsAccountIndex = _tuple31.Item2;
-        IList<object> _tuple32 = this.handleOptionAndParams2(paramsAccountIndex, "transfer", "toAccountIndex", "to_account_index", accountIndex);
-        object toAccountIndex = _tuple32[0];
-        IDictionary<string, object> paramsToAccountIndex = ((IDictionary<string, object>)_tuple32[1]);
+        (Int64? apiKeyIndex, IDictionary<string, object> paramsApiKeyIndex) = this.handleApiKeyIndex(parameters, "transfer", "apiKeyIndex", "api_key_index");
+        (Int64? accountIndex, IDictionary<string, object> paramsAccountIndex) = await this.handleAccountIndex(paramsApiKeyIndex, "transfer", "accountIndex", "account_index");
+        (object toAccountIndex, IDictionary<string, object> paramsToAccountIndex) = this.handleOptionAndParams2(paramsAccountIndex, "transfer", "toAccountIndex", "to_account_index", accountIndex);
         string strAccountIndex = this.numberToString(accountIndex);
         string strApiKeyIndex = this.numberToString(apiKeyIndex);
         object signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsToAccountIndex);
@@ -2181,9 +2120,7 @@ public partial class lighter : Exchange
         Dictionary<string, object> paramsOmitted = this.omit(paramsToAccountIndex, new List<object>() { "memo" });
         Int64? nonce = await this.FetchNonce(accountIndex, apiKeyIndex, paramsOmitted);
         Dictionary<string, object> signRaw = new Dictionary<string, object>() { { "to_account_index", toAccountIndex }, { "asset_index", this.parseToInt((currency != null && currency.ContainsKey("id") ? currency["id"] : null)) }, { "from_route_type", fromRouteType }, { "to_route_type", toRouteType }, { "amount", amountScaled }, { "usdc_fee", 0 }, { "memo", memo }, { "nonce", nonce }, { "api_key_index", apiKeyIndex }, { "account_index", accountIndex } };
-        IList<object> _tuple33 = this.lighterSignTransfer(signer, this.extend(signRaw, paramsOmitted));
-        object txType = _tuple33[0];
-        object txInfo = _tuple33[1];
+        (byte txType, string txInfo, _) = this.lighterSignTransferTyped(signer, this.extend(signRaw, paramsOmitted));
         Dictionary<string, object> request = new Dictionary<string, object>() { { "tx_type", txType }, { "tx_info", txInfo } };
         Dictionary<string, object> response = await this.publicPostSendTx(request);
         return new ccxt.TransferEntry(this.parseTransfer(response));
@@ -2209,20 +2146,14 @@ public partial class lighter : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple34 = this.handleOptionBoolAndParams(parameters, "fetchTransfers", "paginate", false);
-        bool? paginate = _tuple34.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple34.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchTransfers", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursor("fetchTransfers", this.FetchTransfers, code, since, limit, paramsPaginate, "cursor", "cursor", null, 50);
         }
-        (Int64?, IDictionary<string, object>) _tuple35 = await this.handleAccountIndex(paramsPaginate, "fetchTransfers", "accountIndex", "account_index");
-        Int64? accountIndex = _tuple35.Item1;
-        IDictionary<string, object> paramsAccountIndex = _tuple35.Item2;
+        (Int64? accountIndex, IDictionary<string, object> paramsAccountIndex) = await this.handleAccountIndex(paramsPaginate, "fetchTransfers", "accountIndex", "account_index");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "account_index", accountIndex } };
-        (Int64?, IDictionary<string, object>) _tuple36 = this.handleApiKeyIndex(paramsAccountIndex, "fetchTransfers", "apiKeyIndex", "api_key_index");
-        Int64? apiKeyIndex = _tuple36.Item1;
-        IDictionary<string, object> paramsApiKeyIndex = _tuple36.Item2;
+        (Int64? apiKeyIndex, IDictionary<string, object> paramsApiKeyIndex) = this.handleApiKeyIndex(paramsAccountIndex, "fetchTransfers", "apiKeyIndex", "api_key_index");
         string strAccountIndex = this.numberToString(accountIndex);
         string strApiKeyIndex = this.numberToString(apiKeyIndex);
         await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex);
@@ -2314,27 +2245,19 @@ public partial class lighter : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple37 = this.handleOptionBoolAndParams(parameters, "fetchDeposits", "paginate", false);
-        bool? paginate = _tuple37.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple37.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchDeposits", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursor("fetchDeposits", this.FetchDeposits, code, since, limit, paramsPaginate, "cursor", "cursor", null, 50);
         }
-        (string?, IDictionary<string, object>) _tuple38 = this.handleOptionStringAndParams2(paramsPaginate, "fetchDeposits", "address", "l1_address");
-        string address = _tuple38.Item1;
-        IDictionary<string, object> paramsAddress = _tuple38.Item2;
+        (string address, IDictionary<string, object> paramsAddress) = this.handleOptionStringAndParams2(paramsPaginate, "fetchDeposits", "address", "l1_address");
         if ((address == null))
         {
             throw new ArgumentsRequired((this.id + " fetchDeposits() requires an address parameter"));
         }
-        (Int64?, IDictionary<string, object>) _tuple39 = await this.handleAccountIndex(paramsAddress, "fetchDeposits", "accountIndex", "account_index");
-        Int64? accountIndex = _tuple39.Item1;
-        IDictionary<string, object> paramsAccountIndex = _tuple39.Item2;
+        (Int64? accountIndex, IDictionary<string, object> paramsAccountIndex) = await this.handleAccountIndex(paramsAddress, "fetchDeposits", "accountIndex", "account_index");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "account_index", accountIndex }, { "l1_address", address } };
-        (Int64?, IDictionary<string, object>) _tuple40 = this.handleApiKeyIndex(paramsAccountIndex, "fetchDeposits", "apiKeyIndex", "api_key_index");
-        Int64? apiKeyIndex = _tuple40.Item1;
-        IDictionary<string, object> paramsApiKeyIndex = _tuple40.Item2;
+        (Int64? apiKeyIndex, IDictionary<string, object> paramsApiKeyIndex) = this.handleApiKeyIndex(paramsAccountIndex, "fetchDeposits", "apiKeyIndex", "api_key_index");
         string strAccountIndex = this.numberToString(accountIndex);
         string strApiKeyIndex = this.numberToString(apiKeyIndex);
         await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex);
@@ -2388,24 +2311,18 @@ public partial class lighter : Exchange
     public async override Task<List<ccxt.Transaction>> FetchWithdrawals(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (bool?, IDictionary<string, object>) _tuple41 = this.handleOptionBoolAndParams(parameters, "fetchWithdrawals", "paginate", false);
-        bool? paginate = _tuple41.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple41.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchWithdrawals", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursor("fetchWithdrawals", this.FetchWithdrawals, code, since, limit, paramsPaginate, "cursor", "cursor", null, 50);
         }
-        (Int64?, IDictionary<string, object>) _tuple42 = await this.handleAccountIndex(paramsPaginate, "fetchWithdrawals", "accountIndex", "account_index");
-        Int64? accountIndex = _tuple42.Item1;
-        IDictionary<string, object> paramsAccountIndex = _tuple42.Item2;
+        (Int64? accountIndex, IDictionary<string, object> paramsAccountIndex) = await this.handleAccountIndex(paramsPaginate, "fetchWithdrawals", "accountIndex", "account_index");
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "account_index", accountIndex } };
-        (Int64?, IDictionary<string, object>) _tuple43 = this.handleApiKeyIndex(paramsAccountIndex, "fetchWithdrawals", "apiKeyIndex", "api_key_index");
-        Int64? apiKeyIndex = _tuple43.Item1;
-        IDictionary<string, object> paramsApiKeyIndex = _tuple43.Item2;
+        (Int64? apiKeyIndex, IDictionary<string, object> paramsApiKeyIndex) = this.handleApiKeyIndex(paramsAccountIndex, "fetchWithdrawals", "apiKeyIndex", "api_key_index");
         string strAccountIndex = this.numberToString(accountIndex);
         string strApiKeyIndex = this.numberToString(apiKeyIndex);
         await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex);
@@ -2508,12 +2425,8 @@ public partial class lighter : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, IDictionary<string, object>) _tuple44 = this.handleApiKeyIndex(parameters, "withdraw", "apiKeyIndex", "api_key_index");
-        Int64? apiKeyIndex = _tuple44.Item1;
-        IDictionary<string, object> paramsApiKeyIndex = _tuple44.Item2;
-        (Int64?, IDictionary<string, object>) _tuple45 = await this.handleAccountIndex(paramsApiKeyIndex, "withdraw", "accountIndex", "account_index");
-        Int64? accountIndex = _tuple45.Item1;
-        IDictionary<string, object> paramsAccountIndex = _tuple45.Item2;
+        (Int64? apiKeyIndex, IDictionary<string, object> paramsApiKeyIndex) = this.handleApiKeyIndex(parameters, "withdraw", "apiKeyIndex", "api_key_index");
+        (Int64? accountIndex, IDictionary<string, object> paramsAccountIndex) = await this.handleAccountIndex(paramsApiKeyIndex, "withdraw", "accountIndex", "account_index");
         string strAccountIndex = this.numberToString(accountIndex);
         string strApiKeyIndex = this.numberToString(apiKeyIndex);
         object signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
@@ -2529,9 +2442,7 @@ public partial class lighter : Exchange
         Dictionary<string, object> paramsOmitted = this.omit(paramsAccountIndex, "routeType");
         Int64? nonce = await this.FetchNonce(accountIndex, apiKeyIndex, paramsOmitted);
         Dictionary<string, object> signRaw = new Dictionary<string, object>() { { "asset_index", this.parseToInt((currency != null && currency.ContainsKey("id") ? currency["id"] : null)) }, { "route_type", routeType }, { "amount", amountScaled }, { "nonce", nonce }, { "api_key_index", apiKeyIndex }, { "account_index", accountIndex } };
-        IList<object> _tuple46 = this.lighterSignWithdraw(signer, this.extend(signRaw, paramsOmitted));
-        object txType = _tuple46[0];
-        object txInfo = _tuple46[1];
+        (byte txType, string txInfo, _) = this.lighterSignWithdrawTyped(signer, this.extend(signRaw, paramsOmitted));
         Dictionary<string, object> request = new Dictionary<string, object>() { { "tx_type", txType }, { "tx_info", txInfo } };
         Dictionary<string, object> response = await this.publicPostSendTx(request);
         return ccxt.BaseExchange.ToTransaction(this.parseTransaction(response));
@@ -2608,30 +2519,19 @@ public partial class lighter : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple47 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
-        bool? paginate = _tuple47.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple47.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursor("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate, "next_cursor", "cursor", null, 50);
         }
-        (Int64?, IDictionary<string, object>) _tuple48 = await this.handleAccountIndex(paramsPaginate, "fetchMyTrades", "accountIndex", "account_index");
-        Int64? accountIndex = _tuple48.Item1;
-        IDictionary<string, object> paramsAccountIndex = _tuple48.Item2;
-        (Int64?, IDictionary<string, object>) _tuple49 = this.handleApiKeyIndex(paramsAccountIndex, "fetchMyTrades", "apiKeyIndex", "api_key_index");
-        Int64? apiKeyIndex = _tuple49.Item1;
-        IDictionary<string, object> paramsApiKeyIndex = _tuple49.Item2;
-        string strAccountIndex = this.numberToString(accountIndex);
-        string strApiKeyIndex = this.numberToString(apiKeyIndex);
-        await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex);
+        (Int64? accountIndex, IDictionary<string, object> paramsAccountIndex) = await this.handleAccountIndex(paramsPaginate, "fetchMyTrades", "accountIndex", "account_index");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "sort_by", "timestamp" }, { "limit", 100 }, { "account_index", accountIndex } };
         if ((limit != null))
         {
             request["limit"] = Math.Min((limit ?? 0L), 100L);
         }
-        (Int64?, object) _tuple50 = this.handleOptionIntegerAndParams2(paramsApiKeyIndex, "fetchMyTrades", "until", "from");
-        Int64? until = _tuple50.Item1;
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple50.Item2);
+        Dictionary<string, object> paramsOmitted = this.omit(paramsAccountIndex, new List<object>() { "apiKeyIndex", "api_key_index" });
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleOptionIntegerAndParams2(paramsOmitted, "fetchMyTrades", "until", "from");
         if ((until != null))
         {
             request["from"] = until;
@@ -2642,7 +2542,7 @@ public partial class lighter : Exchange
             market = this.market(symbol);
             request["market_id"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         }
-        Dictionary<string, object> response = await this.privateGetTrades(this.extend(request, paramsUntil));
+        Dictionary<string, object> response = await this.publicGetTrades(this.extend(request, paramsUntil));
         //
         //     {
         //         "code": 200,
@@ -2772,9 +2672,7 @@ public partial class lighter : Exchange
         {
             throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument"));
         }
-        (string?, IDictionary<string, object>) _tuple51 = this.handleOptionStringAndParams2(parameters, "setLeverage", "marginMode", "margin_mode");
-        string marginMode = _tuple51.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple51.Item2;
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleOptionStringAndParams2(parameters, "setLeverage", "marginMode", "margin_mode");
         if ((marginMode == null))
         {
             throw new ArgumentsRequired((this.id + " setLeverage() requires an marginMode parameter"));
@@ -2801,9 +2699,7 @@ public partial class lighter : Exchange
         {
             throw new ArgumentsRequired((this.id + " setMarginMode() requires an marginMode parameter"));
         }
-        (Int64?, object) _tuple52 = this.handleOptionIntegerAndParams(parameters, "setMarginMode", "leverage");
-        Int64? leverage = _tuple52.Item1;
-        IDictionary<string, object> paramsLeverage = ((IDictionary<string, object>)_tuple52.Item2);
+        (Int64? leverage, IDictionary<string, object> paramsLeverage) = this.handleOptionIntegerAndParams(parameters, "setMarginMode", "leverage");
         if ((leverage == null))
         {
             throw new ArgumentsRequired((this.id + " setMarginMode() requires an leverage parameter"));
@@ -2822,16 +2718,12 @@ public partial class lighter : Exchange
         {
             throw new BadRequest((this.id + " modifyLeverageAndMarginMode() requires a marginMode parameter that must be either cross or isolated"));
         }
-        (Int64?, IDictionary<string, object>) _tuple53 = this.handleApiKeyIndex(parameters, "modifyLeverageAndMarginMode", "apiKeyIndex", "api_key_index");
-        Int64? apiKeyIndex = _tuple53.Item1;
-        IDictionary<string, object> paramsApiKeyIndex = _tuple53.Item2;
+        (Int64? apiKeyIndex, IDictionary<string, object> paramsApiKeyIndex) = this.handleApiKeyIndex(parameters, "modifyLeverageAndMarginMode", "apiKeyIndex", "api_key_index");
         if ((symbol == null))
         {
             throw new ArgumentsRequired((this.id + " modifyLeverageAndMarginMode() requires a symbol argument"));
         }
-        (Int64?, IDictionary<string, object>) _tuple54 = await this.handleAccountIndex(paramsApiKeyIndex, "modifyLeverageAndMarginMode", "accountIndex", "account_index");
-        Int64? accountIndex = _tuple54.Item1;
-        IDictionary<string, object> paramsAccountIndex = _tuple54.Item2;
+        (Int64? accountIndex, IDictionary<string, object> paramsAccountIndex) = await this.handleAccountIndex(paramsApiKeyIndex, "modifyLeverageAndMarginMode", "accountIndex", "account_index");
         string strAccountIndex = this.numberToString(accountIndex);
         string strApiKeyIndex = this.numberToString(apiKeyIndex);
         object signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
@@ -2844,9 +2736,7 @@ public partial class lighter : Exchange
         }
         Int64 marginModeId = ((((marginMode == "cross"))) ? 0L : 1L);
         Dictionary<string, object> signRaw = new Dictionary<string, object>() { { "market_index", this.parseToInt((market != null && market.ContainsKey("id") ? market["id"] : null)) }, { "initial_margin_fraction", this.parseToInt((10000.0 / (leverageNum ?? 0.0))) }, { "margin_mode", marginModeId }, { "nonce", nonce }, { "api_key_index", apiKeyIndex }, { "account_index", accountIndex } };
-        IList<object> _tuple55 = this.lighterSignUpdateLeverage(signer, this.extend(signRaw, paramsAccountIndex));
-        object txType = _tuple55[0];
-        object txInfo = _tuple55[1];
+        (byte txType, string txInfo, _) = this.lighterSignUpdateLeverageTyped(signer, this.extend(signRaw, paramsAccountIndex));
         Dictionary<string, object> request = new Dictionary<string, object>() { { "tx_type", txType }, { "tx_info", txInfo } };
         return await this.publicPostSendTx(request);
     }
@@ -2862,12 +2752,8 @@ public partial class lighter : Exchange
         {
             throw new ArgumentsRequired((((this.id + " ") + method) + " requires a symbol argument"));
         }
-        (Int64?, IDictionary<string, object>) _tuple56 = this.handleApiKeyIndex(parameters, method, "apiKeyIndex", "api_key_index");
-        Int64? apiKeyIndex = _tuple56.Item1;
-        IDictionary<string, object> paramsApiKeyIndex = _tuple56.Item2;
-        (Int64?, IDictionary<string, object>) _tuple57 = await this.handleAccountIndex(paramsApiKeyIndex, method, "accountIndex", "account_index");
-        Int64? accountIndex = _tuple57.Item1;
-        IDictionary<string, object> paramsAccountIndex = _tuple57.Item2;
+        (Int64? apiKeyIndex, IDictionary<string, object> paramsApiKeyIndex) = this.handleApiKeyIndex(parameters, method, "apiKeyIndex", "api_key_index");
+        (Int64? accountIndex, IDictionary<string, object> paramsAccountIndex) = await this.handleAccountIndex(paramsApiKeyIndex, method, "accountIndex", "account_index");
         Dictionary<string, object> market = this.market(symbol);
         string clientOrderId = this.safeString2(paramsAccountIndex, "client_order_index", "clientOrderId");
         Dictionary<string, object> paramsOmitted = this.omit(paramsAccountIndex, new List<object>() { "client_order_index", "clientOrderId" });
@@ -2888,9 +2774,7 @@ public partial class lighter : Exchange
         {
             throw new ArgumentsRequired((((this.id + " ") + method) + " requires order id or client order id"));
         }
-        (byte, string, string?) _tuple58 = this.lighterSignCancelOrder(signer, this.extend(signRaw, paramsOmitted));
-        byte txType = _tuple58.Item1;
-        string txInfo = _tuple58.Item2;
+        (byte txType, string txInfo, _) = this.lighterSignCancelOrder(signer, this.extend(signRaw, paramsOmitted));
         return (txType, txInfo);
     }
 
@@ -2908,9 +2792,7 @@ public partial class lighter : Exchange
     public async override Task<ccxt.Order> CancelOrder(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (byte, string) _tuple59 = await this.signAndCancelOrder("cancelOrder", id, symbol, parameters);
-        byte txType = _tuple59.Item1;
-        string txInfo = _tuple59.Item2;
+        (byte txType, string txInfo) = await this.signAndCancelOrder("cancelOrder", id, symbol, parameters);
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "tx_type", txType }, { "tx_info", txInfo } };
         Dictionary<string, object> response = await this.publicPostSendTx(request);
@@ -2924,12 +2806,8 @@ public partial class lighter : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, IDictionary<string, object>) _tuple60 = this.handleApiKeyIndex(parameters, method, "apiKeyIndex", "api_key_index");
-        Int64? apiKeyIndex = _tuple60.Item1;
-        IDictionary<string, object> paramsApiKeyIndex = _tuple60.Item2;
-        (Int64?, IDictionary<string, object>) _tuple61 = await this.handleAccountIndex(paramsApiKeyIndex, method, "accountIndex", "account_index");
-        Int64? accountIndex = _tuple61.Item1;
-        IDictionary<string, object> paramsAccountIndex = _tuple61.Item2;
+        (Int64? apiKeyIndex, IDictionary<string, object> paramsApiKeyIndex) = this.handleApiKeyIndex(parameters, method, "apiKeyIndex", "api_key_index");
+        (Int64? accountIndex, IDictionary<string, object> paramsAccountIndex) = await this.handleAccountIndex(paramsApiKeyIndex, method, "accountIndex", "account_index");
         string strAccountIndex = this.numberToString(accountIndex);
         string strApiKeyIndex = this.numberToString(apiKeyIndex);
         object signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
@@ -2940,9 +2818,7 @@ public partial class lighter : Exchange
             Dictionary<string, object> market = this.market(symbol);
             signRaw["cancel_all_market_index"] = this.parseToInt((market != null && market.ContainsKey("id") ? market["id"] : null));
         }
-        (byte, string, string?) _tuple62 = this.lighterSignCancelAllOrders(signer, this.extend(signRaw, paramsAccountIndex));
-        byte txType = _tuple62.Item1;
-        string txInfo = _tuple62.Item2;
+        (byte txType, string txInfo, _) = this.lighterSignCancelAllOrders(signer, this.extend(signRaw, paramsAccountIndex));
         return (txType, txInfo);
     }
 
@@ -2959,9 +2835,7 @@ public partial class lighter : Exchange
     public async override Task<List<ccxt.Order>> CancelAllOrders(string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (byte, string) _tuple63 = await this.signAndCancelAllOrders("cancelAllOrdersWs", symbol, parameters);
-        byte txType = _tuple63.Item1;
-        string txInfo = _tuple63.Item2;
+        (byte txType, string txInfo) = await this.signAndCancelAllOrders("cancelAllOrdersWs", symbol, parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "tx_type", txType }, { "tx_info", txInfo } };
         Dictionary<string, object> response = await this.publicPostSendTx(request);
         return this.parseOrders(new List<object>() { response });
@@ -2991,12 +2865,8 @@ public partial class lighter : Exchange
         {
             throw new BadRequest((this.id + " timeout should be between 5 minutes and 15 days, or 0 to cancel the timer."));
         }
-        (Int64?, IDictionary<string, object>) _tuple64 = this.handleApiKeyIndex(parameters, "cancelOrder", "apiKeyIndex", "api_key_index");
-        Int64? apiKeyIndex = _tuple64.Item1;
-        IDictionary<string, object> paramsApiKeyIndex = _tuple64.Item2;
-        (Int64?, IDictionary<string, object>) _tuple65 = await this.handleAccountIndex(paramsApiKeyIndex, "cancelAllOrdersAfter", "accountIndex", "account_index");
-        Int64? accountIndex = _tuple65.Item1;
-        IDictionary<string, object> paramsAccountIndex = _tuple65.Item2;
+        (Int64? apiKeyIndex, IDictionary<string, object> paramsApiKeyIndex) = this.handleApiKeyIndex(parameters, "cancelOrder", "apiKeyIndex", "api_key_index");
+        (Int64? accountIndex, IDictionary<string, object> paramsAccountIndex) = await this.handleAccountIndex(paramsApiKeyIndex, "cancelAllOrdersAfter", "accountIndex", "account_index");
         string strAccountIndex = this.numberToString(accountIndex);
         string strApiKeyIndex = this.numberToString(apiKeyIndex);
         object signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
@@ -3009,9 +2879,7 @@ public partial class lighter : Exchange
             cancelTime = this.sum(this.milliseconds(), timeout);
         }
         Dictionary<string, object> signRaw = new Dictionary<string, object>() { { "time_in_force", timeInForce }, { "time", cancelTime }, { "nonce", nonce }, { "api_key_index", apiKeyIndex }, { "account_index", accountIndex } };
-        (byte, string, string?) _tuple66 = this.lighterSignCancelAllOrders(signer, this.extend(signRaw, paramsAccountIndex));
-        byte txType = _tuple66.Item1;
-        string txInfo = _tuple66.Item2;
+        (byte txType, string txInfo, _) = this.lighterSignCancelAllOrders(signer, this.extend(signRaw, paramsAccountIndex));
         Dictionary<string, object> request = new Dictionary<string, object>() { { "tx_type", txType }, { "tx_info", txInfo } };
         Dictionary<string, object> response = await this.publicPostSendTx(request);
         return response;
@@ -3067,9 +2935,7 @@ public partial class lighter : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, IDictionary<string, object>) _tuple67 = this.handleApiKeyIndex(parameters, "setMargin", "apiKeyIndex", "api_key_index");
-        Int64? apiKeyIndex = _tuple67.Item1;
-        IDictionary<string, object> paramsApiKeyIndex = _tuple67.Item2;
+        (Int64? apiKeyIndex, IDictionary<string, object> paramsApiKeyIndex) = this.handleApiKeyIndex(parameters, "setMargin", "apiKeyIndex", "api_key_index");
         Int64? direction = this.safeInteger(paramsApiKeyIndex, "direction");
         if ((direction == null))
         {
@@ -3083,9 +2949,7 @@ public partial class lighter : Exchange
         {
             throw new ArgumentsRequired((this.id + " setMargin() requires a symbol argument"));
         }
-        (Int64?, IDictionary<string, object>) _tuple68 = await this.handleAccountIndex(paramsApiKeyIndex, "setMargin", "accountIndex", "account_index");
-        Int64? accountIndex = _tuple68.Item1;
-        IDictionary<string, object> paramsAccountIndex = _tuple68.Item2;
+        (Int64? accountIndex, IDictionary<string, object> paramsAccountIndex) = await this.handleAccountIndex(paramsApiKeyIndex, "setMargin", "accountIndex", "account_index");
         string strAccountIndex = this.numberToString(accountIndex);
         string strApiKeyIndex = this.numberToString(apiKeyIndex);
         object signer = await this.loadAccount(this.safeInteger(this.options, "chainId"), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
@@ -3093,9 +2957,7 @@ public partial class lighter : Exchange
         Int64? nonce = await this.FetchNonce(accountIndex, apiKeyIndex, paramsAccountIndex);
         string usdcCode = "USDC";
         Dictionary<string, object> signRaw = new Dictionary<string, object>() { { "market_index", this.parseToInt((market != null && market.ContainsKey("id") ? market["id"] : null)) }, { "usdc_amount", this.parseToInt(Precise.stringMul(this.pow("10", "6"), this.currencyToPrecision(usdcCode, amount))) }, { "direction", direction }, { "nonce", nonce }, { "api_key_index", apiKeyIndex }, { "account_index", accountIndex } };
-        IList<object> _tuple69 = this.lighterSignUpdateMargin(signer, this.extend(signRaw, paramsAccountIndex));
-        object txType = _tuple69[0];
-        object txInfo = _tuple69[1];
+        (byte txType, string txInfo, _) = this.lighterSignUpdateMarginTyped(signer, this.extend(signRaw, paramsAccountIndex));
         Dictionary<string, object> request = new Dictionary<string, object>() { { "tx_type", txType }, { "tx_info", txInfo } };
         Dictionary<string, object> response = await this.publicPostSendTx(request);
         return new ccxt.MarginModification(this.parseMarginModification(response, market));
@@ -3116,7 +2978,7 @@ public partial class lighter : Exchange
         string url = null;
         if ((apiName == "root"))
         {
-            string baseApiUrl = ((string)(this.urlsApi?.TryGetValue("public", out var _item70) == true ? _item70 : null));
+            string baseApiUrl = ((string)(this.urlsApi?.TryGetValue("public", out var _item4) == true ? _item4 : null));
             if ((baseApiUrl == null))
             {
                 throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));

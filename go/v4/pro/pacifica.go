@@ -86,7 +86,7 @@ func (this *Pacifica) SetupApiKeyHeaders(optionalArgs ...any) {
 	var key *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
 	var headers map[string]any = map[string]any{}
 	if key != nil {
-		headers["PF-API-KEY"] = key
+		headers["PF-API-KEY"] = *key
 	} else if this.HandleOption("setupApiKeyHeaders", "apiKey") != nil {
 		headers["PF-API-KEY"] = ccxt.SafeMapGet(this.Options, "apiKey")
 	}
@@ -133,7 +133,7 @@ func (this *Pacifica) CreateOrderWsAsync(symbol string, typeVar string, side str
 	go this.createOrderWsBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Pacifica) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var price *float64 = ccxt.GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -218,7 +218,6 @@ func (this *Pacifica) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], sy
 		"info":          response,
 		"symbol":        symbol,
 	})}
-	return nil
 }
 
 /**
@@ -244,7 +243,7 @@ func (this *Pacifica) EditOrderWsAsync(id string, symbol string, typeVar string,
 	go this.editOrderWsBody(ch, id, symbol, typeVar, side, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) any {
+func (this *Pacifica) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var amount *float64 = ccxt.GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -311,7 +310,6 @@ func (this *Pacifica) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id s
 		"info":          response,
 		"symbol":        symbol,
 	})}
-	return nil
 }
 
 /**
@@ -334,7 +332,7 @@ func (this *Pacifica) CancelOrdersWsAsync(ids []string, optionalArgs ...any) <-c
 	go this.cancelOrdersWsBody(ch, ids, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], ids []string, optionalArgs ...any) any {
+func (this *Pacifica) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], ids []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -419,7 +417,6 @@ func (this *Pacifica) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order],
 		})))
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(ordersToReturn)}
-	return nil
 }
 
 /**
@@ -442,7 +439,7 @@ func (this *Pacifica) CancelOrderWsAsync(id string, optionalArgs ...any) <-chan 
 	go this.cancelOrderWsBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id string, optionalArgs ...any) any {
+func (this *Pacifica) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -512,7 +509,6 @@ func (this *Pacifica) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id
 		"info":          response,
 		"symbol":        symbol,
 	})}
-	return nil
 }
 
 /**
@@ -533,7 +529,7 @@ func (this *Pacifica) CancelAllOrdersWsAsync(optionalArgs ...any) <-chan ccxt.As
 	go this.cancelAllOrdersWsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) cancelAllOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) any {
+func (this *Pacifica) cancelAllOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -577,7 +573,6 @@ func (this *Pacifica) cancelAllOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Orde
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList([]any{ccxt.OrderToMap(this.SafeOrder(map[string]any{
 		"info": response,
 	}))})}
-	return nil
 }
 
 /**
@@ -596,7 +591,7 @@ func (this *Pacifica) WatchOrderBookAsync(symbol string, optionalArgs ...any) <-
 	go this.watchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) any {
+func (this *Pacifica) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
@@ -637,7 +632,6 @@ func (this *Pacifica) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBook
 	v1, _ := r1.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v1
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 /**
@@ -655,7 +649,7 @@ func (this *Pacifica) UnWatchOrderBookAsync(symbol string, optionalArgs ...any) 
 	go this.unWatchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Pacifica) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -694,7 +688,6 @@ func (this *Pacifica) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], symbo
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r1.Value)}
-	return nil
 }
 
 func (this *Pacifica) HandleOrderBook(client ccxt.ClientInterface, message map[string]any) {
@@ -758,7 +751,7 @@ func (this *Pacifica) HandleOrderBook(client ccxt.ClientInterface, message map[s
 	var snapshot map[string]any = this.ParseOrderBook(result, symbol, timestamp, "bids", "asks", "p", "a")
 	var nonce *int64 = this.SafeInteger(entry, "li")
 	if (nonce != nil) && (*nonce != 0) {
-		snapshot["nonce"] = nonce
+		snapshot["nonce"] = *nonce
 	}
 	var messageHash string = "orderbook:" + *symbol
 	if !(this.Orderbooks.Get(symbol) != nil) {
@@ -784,7 +777,7 @@ func (this *Pacifica) WatchTickerAsync(symbol string, optionalArgs ...any) <-cha
 	go this.watchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) any {
+func (this *Pacifica) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -794,7 +787,6 @@ func (this *Pacifica) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], sym
 	}
 	var tickers map[string]ccxt.Ticker = r.Value
 	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: tickers[symbol]}
-	return nil
 }
 
 /**
@@ -811,7 +803,7 @@ func (this *Pacifica) WatchTickersAsync(optionalArgs ...any) <-chan ccxt.AsyncRe
 	go this.watchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) any {
+func (this *Pacifica) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -849,10 +841,9 @@ func (this *Pacifica) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.
 	var tickers map[string]any = r1.Value
 	if this.NewUpdates {
 		ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: ccxt.TickerMapFromMap(this.FilterByArrayTickers(tickers, "symbol", symbolsNormalized))}
-		return nil
+		return
 	}
 	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.Tickers.ToMap()}
-	return nil
 }
 
 /**
@@ -869,7 +860,7 @@ func (this *Pacifica) UnWatchTickersAsync(optionalArgs ...any) <-chan ccxt.Async
 	go this.unWatchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) any {
+func (this *Pacifica) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -905,7 +896,6 @@ func (this *Pacifica) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optiona
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r1.Value)}
-	return nil
 }
 
 /**
@@ -925,7 +915,7 @@ func (this *Pacifica) WatchMyTradesAsync(optionalArgs ...any) <-chan ccxt.AsyncR
 	go this.watchMyTradesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optionalArgs ...any) any {
+func (this *Pacifica) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -975,7 +965,6 @@ func (this *Pacifica) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], 
 		limitResolved = trades.GetLimit(symbolResolved, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true))}
-	return nil
 }
 
 /**
@@ -993,7 +982,7 @@ func (this *Pacifica) UnWatchMyTradesAsync(optionalArgs ...any) <-chan ccxt.Asyn
 	go this.unWatchMyTradesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) unWatchMyTradesBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) any {
+func (this *Pacifica) unWatchMyTradesBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -1033,7 +1022,6 @@ func (this *Pacifica) unWatchMyTradesBody(ch chan ccxt.AsyncResult[bool], option
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r1.Value)}
-	return nil
 }
 
 func (this *Pacifica) HandleWsTickers(client ccxt.ClientInterface, message map[string]any) bool {
@@ -1107,13 +1095,13 @@ func (this *Pacifica) HandleMyTrades(client ccxt.ClientInterface, message map[st
 	}
 	var trades ccxt.WsArrayCache = this.MyTrades
 	var symbols map[string]any = map[string]any{}
-	var data []map[string]any = this.SafeListMapsTyped(message, "data")
+	data, _ := message["data"].([]any)
 	var dataLength int64 = int64(len(data))
 	if dataLength == 0 {
 		return
 	}
 	for i := int64(0); i < int64(len(data)); i++ {
-		var rawTrade map[string]any = data[i]
+		rawTrade, _ := data[i].(map[string]any)
 		var parsed map[string]any = this.ParseWsTrade(rawTrade)
 		var symbol *string = this.SafeString(parsed, "symbol")
 		if symbol != nil {
@@ -1151,7 +1139,7 @@ func (this *Pacifica) WatchTradesAsync(symbol string, optionalArgs ...any) <-cha
 	go this.watchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) any {
+func (this *Pacifica) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -1195,7 +1183,6 @@ func (this *Pacifica) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], sy
 		limitResolved = trades.GetLimit(symbolValue, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
-	return nil
 }
 
 /**
@@ -1212,7 +1199,7 @@ func (this *Pacifica) UnWatchTradesAsync(symbol string, optionalArgs ...any) <-c
 	go this.unWatchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Pacifica) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1250,7 +1237,6 @@ func (this *Pacifica) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol s
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r1.Value)}
-	return nil
 }
 
 func (this *Pacifica) HandleTrades(client ccxt.ClientInterface, message map[string]any) {
@@ -1409,7 +1395,7 @@ func (this *Pacifica) WatchOHLCVAsync(symbol string, optionalArgs ...any) <-chan
 	go this.watchOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) any {
+func (this *Pacifica) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
@@ -1456,7 +1442,6 @@ func (this *Pacifica) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], sym
 		limitResolved = ohlcv.GetLimit(symbolValue, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.FilterBySinceLimit(ohlcv, since, limitResolved, 0, true))}
-	return nil
 }
 
 /**
@@ -1474,7 +1459,7 @@ func (this *Pacifica) UnWatchOHLCVAsync(symbol string, optionalArgs ...any) <-ch
 	go this.unWatchOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Pacifica) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
@@ -1514,7 +1499,6 @@ func (this *Pacifica) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol st
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r1.Value)}
-	return nil
 }
 
 func (this *Pacifica) HandleOHLCV(client ccxt.ClientInterface, message map[string]any) {
@@ -1587,7 +1571,7 @@ func (this *Pacifica) WatchOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncRes
 	go this.watchOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) any {
+func (this *Pacifica) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -1639,7 +1623,6 @@ func (this *Pacifica) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], op
 		limitResolved = orders.GetLimit(symbolResolved, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.FilterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true))}
-	return nil
 }
 
 /**
@@ -1657,7 +1640,7 @@ func (this *Pacifica) UnWatchOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncR
 	go this.unWatchOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) unWatchOrdersBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) any {
+func (this *Pacifica) unWatchOrdersBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -1697,7 +1680,6 @@ func (this *Pacifica) unWatchOrdersBody(ch chan ccxt.AsyncResult[bool], optional
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r1.Value)}
-	return nil
 }
 
 func (this *Pacifica) HandleOrder(client ccxt.ClientInterface, message map[string]any) {
@@ -1728,7 +1710,7 @@ func (this *Pacifica) HandleOrder(client ccxt.ClientInterface, message map[strin
 	//     }
 	//   ]
 	// }
-	var data []map[string]any = this.SafeListMapsTyped(message, "data")
+	data, _ := message["data"].([]any)
 	if this.Orders == nil {
 		var limit int64 = *this.SafeInteger(this.Options, "ordersLimit", 1000)
 		this.Orders = ccxt.NewArrayCacheBySymbolById(limit)
@@ -1741,7 +1723,7 @@ func (this *Pacifica) HandleOrder(client ccxt.ClientInterface, message map[strin
 	var messageHash string = "order"
 	var marketSymbols map[string]any = map[string]any{}
 	for i := int64(0); i < int64(len(data)); i++ {
-		var rawOrder map[string]any = data[i]
+		rawOrder, _ := data[i].(map[string]any)
 		var order map[string]any = ccxt.OrderToMap(this.ParseOrder(rawOrder))
 		stored.Append(order)
 		var symbol *string = this.SafeString(order, "symbol")

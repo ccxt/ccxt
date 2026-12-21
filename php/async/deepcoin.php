@@ -615,7 +615,7 @@ class deepcoin extends Exchange {
         return $this->parse_markets($dataResponse);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         //
         // spot markets
         //
@@ -2736,7 +2736,7 @@ class deepcoin extends Exchange {
         $marketResolved = $this->safe_market($this->safe_string($order, 'instId'), $market);
         $timestamp = $this->safe_integer($order, 'cTime');
         $timestampString = $this->safe_string($order, 'cTime', '');
-        if (strlen($timestampString) < 13) {
+        if (mb_strlen($timestampString) < 13) {
             $timestamp = $this->safe_timestamp($order, 'cTime');
         }
         $state = $this->safe_string($order, 'state');
@@ -3400,7 +3400,7 @@ class deepcoin extends Exchange {
         $requestPath = $path;
         if ($method === 'GET') {
             $query = $this->urlencode($params);
-            if (strlen($query) > 0) {
+            if (mb_strlen($query) > 0) {
                 $requestPath = $path . '?' . $query;
             }
         }

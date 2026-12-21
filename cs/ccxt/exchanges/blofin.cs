@@ -343,9 +343,7 @@ public partial class blofin : Exchange
         {
             request["limit"] = limit;
         }
-        (string?, IDictionary<string, object>) _tuple1 = this.handleOptionStringAndParams(paramsNoPaginate, "fetchTrades", "method", "publicGetMarketTrades");
-        string method = _tuple1.Item1;
-        IDictionary<string, object> paramsMethod = _tuple1.Item2;
+        (string method, IDictionary<string, object> paramsMethod) = this.handleOptionStringAndParams(paramsNoPaginate, "fetchTrades", "method", "publicGetMarketTrades");
         if ((method != "publicGetMarketTrades"))
         {
             return this.parseTrades(new List<object>() {}, market, since, limit);
@@ -398,9 +396,7 @@ public partial class blofin : Exchange
         Dictionary<string, object> market = this.market(symbol);
         bool? paginate = false;
         IDictionary<string, object> query = new Dictionary<string, object>() {};
-        (bool?, IDictionary<string, object>) _tuple2 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
-        paginate = _tuple2.Item1;
-        query = _tuple2.Item2;
+        (paginate, query) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, query, 100);
@@ -450,9 +446,7 @@ public partial class blofin : Exchange
         }
         bool? paginate = false;
         IDictionary<string, object> query = new Dictionary<string, object>() {};
-        (bool?, IDictionary<string, object>) _tuple3 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
-        paginate = _tuple3.Item1;
-        query = _tuple3.Item2;
+        (paginate, query) = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, query, 100);
@@ -680,9 +674,7 @@ public partial class blofin : Exchange
         {
             await this.loadMarkets();
         }
-        (string?, IDictionary<string, object>) _tuple4 = this.handleOptionStringAndParams2(parameters, "fetchBalance", "accountType", "type");
-        string accountType = _tuple4.Item1;
-        IDictionary<string, object> paramsAccountType = _tuple4.Item2;
+        (string accountType, IDictionary<string, object> paramsAccountType) = this.handleOptionStringAndParams2(parameters, "fetchBalance", "accountType", "type");
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if (((accountType != null) && (accountType != "swap")))
         {
@@ -710,9 +702,7 @@ public partial class blofin : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "side", side }, { "orderType", type }, { "size", this.amountToPrecision(symbol, amount) }, { "brokerId", this.safeString(this.options, "brokerId", "ec6dd3a7dd982d0b") } };
         string marginMode = null;
         IDictionary<string, object> query = new Dictionary<string, object>() {};
-        (string?, IDictionary<string, object>) _tuple5 = this.handleMarginModeAndParams("createOrder", parameters, "cross");
-        marginMode = _tuple5.Item1;
-        query = _tuple5.Item2;
+        (marginMode, query) = this.handleMarginModeAndParams("createOrder", parameters, "cross");
         request["marginMode"] = marginMode;
         string triggerPriceAny = this.safeStringN(query, new List<object>() { "triggerPrice", "stopLossPrice", "takeProfitPrice" });
         string triggerPriceSlTp = this.safeString2(query, "stopLossPrice", "takeProfitPrice");
@@ -740,9 +730,7 @@ public partial class blofin : Exchange
             request[key] = this.priceToPrecision(symbol, price);
         }
         bool? postOnly = false;
-        IList<object> _tuple6 = this.handlePostOnly(isMarketOrder, (type == "post_only"), query);
-        postOnly = ((bool?)_tuple6[0]);
-        query = ((IDictionary<string, object>)_tuple6[1]);
+        (postOnly, query) = this.handlePostOnly(isMarketOrder, (type == "post_only"), query);
         if ((postOnly == true))
         {
             request["type"] = "post_only";
@@ -941,9 +929,7 @@ public partial class blofin : Exchange
         bool isStopLossPriceDefined = (this.safeString(parameters, "stopLossPrice") != null);
         bool isTakeProfitPriceDefined = (this.safeString(parameters, "takeProfitPrice") != null);
         bool isTriggerOrder = (this.safeString(parameters, "triggerPrice") != null);
-        (bool?, IDictionary<string, object>) _tuple7 = this.handleOptionBoolAndParams(parameters, "createOrder", "tpsl", false);
-        bool? isTpslEndpoint = _tuple7.Item1;
-        IDictionary<string, object> paramsTpsl = _tuple7.Item2;
+        (bool? isTpslEndpoint, IDictionary<string, object> paramsTpsl) = this.handleOptionBoolAndParams(parameters, "createOrder", "tpsl", false);
         bool isCombinedSlTp = (((isStopLossPriceDefined && isTakeProfitPriceDefined)) || (isTpslEndpoint == true));
         bool isSlOrTp = (isStopLossPriceDefined || isTakeProfitPriceDefined);
         bool? reduceOnly = this.safeBool(paramsTpsl, "reduceOnly");
@@ -1125,7 +1111,7 @@ public partial class blofin : Exchange
             await this.loadMarkets();
         }
         List<object> ordersRequests = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string marketId = this.safeString(rawOrder, "symbol");
@@ -1358,9 +1344,7 @@ public partial class blofin : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple8 = this.handleOptionBoolAndParams(parameters, "fetchOpenOrders", "paginate", false);
-        bool? paginate = _tuple8.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple8.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOpenOrders", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchOpenOrders", this.FetchOpenOrders, symbol, since, limit, paramsPaginate);
@@ -1378,9 +1362,7 @@ public partial class blofin : Exchange
         }
         bool? isTrigger = this.safeBoolN(paramsPaginate, new List<object>() { "stop", "trigger" }, false);
         bool? isTpSl = this.safeBool2(paramsPaginate, "tpsl", "TPSL", false);
-        (string?, IDictionary<string, object>) _tuple9 = this.handleOptionStringAndParams(paramsPaginate, "fetchOpenOrders", "method", "privateGetTradeOrdersPending");
-        string method = _tuple9.Item1;
-        IDictionary<string, object> paramsMethod = _tuple9.Item2;
+        (string method, IDictionary<string, object> paramsMethod) = this.handleOptionStringAndParams(paramsPaginate, "fetchOpenOrders", "method", "privateGetTradeOrdersPending");
         Dictionary<string, object> query = this.omit(paramsMethod, new List<object>() { "method", "stop", "trigger", "tpsl", "TPSL" });
         if ((((isTpSl == true)) || ((method == "privateGetTradeOrdersTpslPending"))))
         {
@@ -1419,9 +1401,7 @@ public partial class blofin : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple10 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
-        bool? paginate = _tuple10.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple10.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate);
@@ -1437,17 +1417,13 @@ public partial class blofin : Exchange
         {
             request["begin"] = since;
         }
-        IList<object> _tuple11 = this.handleUntilOption("end", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple11[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple11[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end", request, paramsPaginate);
         if ((limit != null))
         {
             requestUntil["limit"] = limit;
         }
         string type = "swap";
-        IList<object> _tuple12 = this.handleMarketTypeAndParams("fetchMyTrades", market, paramsUntil, type);
-        string typeMarketType = ((string)_tuple12[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple12[1]);
+        (string typeMarketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchMyTrades", market, paramsUntil, type);
         if ((typeMarketType == "spot"))
         {
             requestUntil["instType"] = "SPOT";
@@ -1500,9 +1476,7 @@ public partial class blofin : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple13 = this.handleOptionBoolAndParams(parameters, "fetchDeposits", "paginate", false);
-        bool? paginate = _tuple13.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple13.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchDeposits", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchDeposits", this.FetchDeposits, code, since, limit, paramsPaginate);
@@ -1522,9 +1496,7 @@ public partial class blofin : Exchange
         {
             request["limit"] = limit;
         }
-        IList<object> _tuple14 = this.handleUntilOption("after", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple14[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple14[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("after", request, paramsPaginate);
         Dictionary<string, object> response = await this.privateGetAssetDepositHistory(this.extend(requestUntil, paramsUntil));
         List<object> data = this.safeList(response, "data", new List<object>() {});
         return ccxt.BaseExchange.ToTransactionList(this.parseTransactions(data, currency, since, limit, paramsUntil));
@@ -1550,9 +1522,7 @@ public partial class blofin : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple15 = this.handleOptionBoolAndParams(parameters, "fetchWithdrawals", "paginate", false);
-        bool? paginate = _tuple15.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple15.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchWithdrawals", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchWithdrawals", this.FetchWithdrawals, code, since, limit, paramsPaginate);
@@ -1572,9 +1542,7 @@ public partial class blofin : Exchange
         {
             request["limit"] = limit;
         }
-        IList<object> _tuple16 = this.handleUntilOption("after", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple16[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple16[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("after", request, paramsPaginate);
         Dictionary<string, object> response = await this.privateGetAssetWithdrawalHistory(this.extend(requestUntil, paramsUntil));
         List<object> data = this.safeList(response, "data", new List<object>() {});
         return ccxt.BaseExchange.ToTransactionList(this.parseTransactions(data, currency, since, limit, paramsUntil));
@@ -1708,7 +1676,7 @@ public partial class blofin : Exchange
             string currencyId = this.safeString(this.safeDict(chains, 0, new Dictionary<string, object>() {}), "currency");
             string code = this.safeCurrencyCode(currencyId);
             Dictionary<string, object> networks = new Dictionary<string, object>() {};
-            Int64 chainsLength = (chains).Count;
+            Int64 chainsLength = ((chains)?.Count ?? 0);
             for (int j = 0; j < ((int)chainsLength); j++)
             {
                 IDictionary<string, object> chain = this.safeDict(chains, j);
@@ -1839,7 +1807,7 @@ public partial class blofin : Exchange
             if ((((codesValue == null)) || (this.inArray(code, codesValue))))
             {
                 IList<object> chains = ((IList<object>)(dataByCurrencyId != null && currencyId != null && dataByCurrencyId.ContainsKey(currencyId) ? dataByCurrencyId[currencyId] : null));
-                Int64 chainsLength = (chains).Count;
+                Int64 chainsLength = ((chains)?.Count ?? 0);
                 Dictionary<string, object> networkFees = new Dictionary<string, object>() {};
                 for (int j = 0; j < ((int)chainsLength); j++)
                 {
@@ -2005,9 +1973,7 @@ public partial class blofin : Exchange
         //   error table documents the message as "Parameter {} error"
         string tagValue = null;
         IDictionary<string, object> query = new Dictionary<string, object>() {};
-        IList<object> _tuple17 = this.handleParamString(parameters, "tag");
-        tagValue = ((string)_tuple17[0]);
-        query = ((IDictionary<string, object>)_tuple17[1]);
+        (tagValue, query) = this.handleParamString(parameters, "tag");
         await this.loadMarkets();
         Dictionary<string, object> currency = this.currency(code);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "currency", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) }, { "address", address }, { "amount", this.numberToString(amount) } };
@@ -2031,9 +1997,7 @@ public partial class blofin : Exchange
         // consume the unified network key unconditionally so it never leaks
         // onto the wire; an explicit raw params['chain'] takes precedence
         string networkCode = null;
-        (string?, IDictionary<string, object>) _tuple18 = this.handleNetworkCodeAndParams(query);
-        networkCode = _tuple18.Item1;
-        query = _tuple18.Item2;
+        (networkCode, query) = this.handleNetworkCodeAndParams(query);
         string chain = this.safeString(query, "chain");
         if ((chain == null))
         {
@@ -2087,9 +2051,7 @@ public partial class blofin : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple19 = this.handleOptionBoolAndParams(parameters, "fetchLedger", "paginate", false);
-        bool? paginate = _tuple19.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple19.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchLedger", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchLedger", this.FetchLedger, code, since, limit, paramsPaginate);
@@ -2105,9 +2067,7 @@ public partial class blofin : Exchange
             currency = this.currency(code);
             request["currency"] = (currency != null && currency.ContainsKey("id") ? currency["id"] : null);
         }
-        IList<object> _tuple20 = this.handleUntilOption("end", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple20[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple20[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end", request, paramsPaginate);
         Dictionary<string, object> response = await this.privateGetAssetBills(this.extend(requestUntil, paramsUntil));
         List<object> data = this.safeList(response, "data", new List<object>() {});
         return this.parseLedger(((IReadOnlyList<object>)data), currency, since, limit);
@@ -2276,12 +2236,12 @@ public partial class blofin : Exchange
         {
             if ((tpslIds != null))
             {
-                for (int i = 0; i < (tpslIds).Count; i++)
+                for (int i = 0; i < ((tpslIds)?.Count ?? 0); i++)
                 {
                     request.Add(new Dictionary<string, object>() { { "tpslId", this.safeString(tpslIds, i) }, { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) } });
                 }
             }
-            for (int i = 0; i < (ids).Count; i++)
+            for (int i = 0; i < ((ids)?.Count ?? 0); i++)
             {
                 if ((trigger == true))
                 {
@@ -2295,7 +2255,7 @@ public partial class blofin : Exchange
         }
         else
         {
-            for (int i = 0; i < (clientOrderIds).Count; i++)
+            for (int i = 0; i < ((clientOrderIds)?.Count ?? 0); i++)
             {
                 request.Add(new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "clientOrderId", this.safeString(clientOrderIds, i) } });
             }
@@ -2423,7 +2383,7 @@ public partial class blofin : Exchange
         IDictionary<string, object> market = null;
         if ((symbols != null))
         {
-            Int64 symbolsLength = (symbols).Count;
+            Int64 symbolsLength = ((symbols)?.Count ?? 0);
             if ((symbolsLength > 0L))
             {
                 market = this.market(((string)symbols[0]));
@@ -2438,9 +2398,7 @@ public partial class blofin : Exchange
         {
             request["begin"] = since;
         }
-        IList<object> _tuple21 = this.handleUntilOption("end", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple21[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple21[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end", request, parameters);
         Dictionary<string, object> response = await this.privateGetAccountPositionsHistory(this.extend(requestUntil, paramsUntil));
         //
         //    {
@@ -2641,9 +2599,7 @@ public partial class blofin : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        (string?, IDictionary<string, object>) _tuple22 = this.handleMarginModeAndParams("fetchMarketLeverageTiers", parameters, "cross");
-        string marginMode = _tuple22.Item1;
-        IDictionary<string, object> query = _tuple22.Item2;
+        (string marginMode, IDictionary<string, object> query) = this.handleMarginModeAndParams("fetchMarketLeverageTiers", parameters, "cross");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "marginMode", marginMode } };
         Dictionary<string, object> response = await this.publicGetMarketPositionTiers(this.extend(request, query));
         //
@@ -2669,7 +2625,7 @@ public partial class blofin : Exchange
     public override List<ccxt.LeverageTier> parseMarketLeverageTiers(IList<object> info, IDictionary<string, object> market = null)
     {
         List<ccxt.LeverageTier> tiers = new List<ccxt.LeverageTier>();
-        for (int i = 0; i < (info).Count; i++)
+        for (int i = 0; i < ((info)?.Count ?? 0); i++)
         {
             IDictionary<string, object> tier = this.safeDict(info, i);
             string marketId = this.safeString(tier, "symbol");
@@ -2699,9 +2655,7 @@ public partial class blofin : Exchange
         {
             throw new ArgumentsRequired((this.id + " fetchLeverages() requires a symbols argument"));
         }
-        (string?, IDictionary<string, object>) _tuple23 = this.handleMarginModeAndParams("fetchLeverages", parameters, "cross");
-        string marginMode = _tuple23.Item1;
-        IDictionary<string, object> query = _tuple23.Item2;
+        (string marginMode, IDictionary<string, object> query) = this.handleMarginModeAndParams("fetchLeverages", parameters, "cross");
         if ((((marginMode != "cross")) && ((marginMode != "isolated"))))
         {
             throw new BadRequest((this.id + " fetchLeverages() requires a marginMode parameter that must be either cross or isolated"));
@@ -2744,9 +2698,7 @@ public partial class blofin : Exchange
         {
             await this.loadMarkets();
         }
-        (string?, IDictionary<string, object>) _tuple24 = this.handleMarginModeAndParams("fetchLeverage", parameters, "cross");
-        string marginMode = _tuple24.Item1;
-        IDictionary<string, object> query = _tuple24.Item2;
+        (string marginMode, IDictionary<string, object> query) = this.handleMarginModeAndParams("fetchLeverage", parameters, "cross");
         if ((((marginMode != "cross")) && ((marginMode != "isolated"))))
         {
             throw new BadRequest((this.id + " fetchLeverage() requires a marginMode parameter that must be either cross or isolated"));
@@ -2806,9 +2758,7 @@ public partial class blofin : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        (string?, IDictionary<string, object>) _tuple25 = this.handleMarginModeAndParams("setLeverage", parameters, "cross");
-        string marginMode = _tuple25.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple25.Item2;
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("setLeverage", parameters, "cross");
         if ((((marginMode != "cross")) && ((marginMode != "isolated"))))
         {
             throw new BadRequest((this.id + " setLeverage() requires a marginMode parameter that must be either cross or isolated"));
@@ -2844,10 +2794,8 @@ public partial class blofin : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         string clientOrderId = this.safeString(parameters, "clientOrderId");
-        (string?, IDictionary<string, object>) _tuple26 = this.handleMarginModeAndParams("closePosition", parameters, "cross");
-        string marginMode = _tuple26.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple26.Item2;
-        Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "marginMode", marginMode } };
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("closePosition", parameters, "cross");
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "marginMode", marginMode }, { "brokerId", this.safeString(this.options, "brokerId", "ec6dd3a7dd982d0b") } };
         if ((clientOrderId != null))
         {
             request["clientOrderId"] = clientOrderId;
@@ -2878,9 +2826,7 @@ public partial class blofin : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple27 = this.handleOptionBoolAndParams(parameters, "fetchClosedOrders", "paginate", false);
-        bool? paginate = _tuple27.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple27.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchClosedOrders", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchClosedOrders", this.FetchClosedOrders, symbol, since, limit, paramsPaginate);
@@ -2901,9 +2847,7 @@ public partial class blofin : Exchange
             request["begin"] = since;
         }
         bool? isTrigger = this.safeBoolN(paramsPaginate, new List<object>() { "stop", "trigger", "tpsl", "TPSL" }, false);
-        (string?, IDictionary<string, object>) _tuple28 = this.handleOptionStringAndParams(paramsPaginate, "fetchClosedOrders", "method", "privateGetTradeOrdersHistory");
-        string method = _tuple28.Item1;
-        IDictionary<string, object> paramsMethod = _tuple28.Item2;
+        (string method, IDictionary<string, object> paramsMethod) = this.handleOptionStringAndParams(paramsPaginate, "fetchClosedOrders", "method", "privateGetTradeOrdersHistory");
         Dictionary<string, object> query = this.omit(paramsMethod, new List<object>() { "method", "stop", "trigger", "tpsl", "TPSL" });
         if ((((isTrigger == true)) || ((method == "privateGetTradeOrdersTpslHistory"))))
         {
@@ -3173,7 +3117,7 @@ public partial class blofin : Exchange
         string apiName = ((string)api[0]);
         string request = ((("/api/" + this.version) + "/") + this.implodeParams(path, parameters));
         object query = this.omit(parameters, this.extractParams(path));
-        string apiUrl = ((string)(this.urlsApi?.TryGetValue("rest", out var _item29) == true ? _item29 : null));
+        string apiUrl = ((string)(this.urlsApi?.TryGetValue("rest", out var _item1) == true ? _item1 : null));
         if ((apiUrl == null))
         {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));

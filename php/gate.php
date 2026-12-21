@@ -2371,7 +2371,7 @@ class gate extends Exchange {
         return $result;
     }
 
-    public function parse_contract_market(array $market, ?string $settleId): array {
+    public function parse_contract_market(array $market, ?string $settleId): ?array {
         //
         //  Perpetual swap
         //
@@ -5625,7 +5625,7 @@ class gate extends Exchange {
                 //     prefixed with t-
                 //     no longer than 28 bytes without t- prefix
                 //     can only include 0-9, A-Z, a-z, underscores (_), hyphens (-) or dots (.)
-                if (strlen($clientOrderIdRaw) > 28) {
+                if (mb_strlen($clientOrderIdRaw) > 28) {
                     throw new BadRequest($this->id . ' createOrder () clientOrderId or text param must be up to 28 characters');
                 }
                 $query = $this->omit($query, 'textIsRequired');
@@ -6132,10 +6132,10 @@ class gate extends Exchange {
         if ($timestampStr === null) {
             $timestampStr = $this->safe_string_2($order, 'create_time', 'ctime');
             if ($timestampStr !== null) {
-                if (strlen($timestampStr) === 10 || mb_strpos($timestampStr, '.') !== false) {
+                if (mb_strlen($timestampStr) === 10 || mb_strpos($timestampStr, '.') !== false) {
                     // ts in seconds, multiply to ms
                     $timestampStr = Precise::string_mul($timestampStr, '1000');
-                } elseif (strlen($timestampStr) === 16) {
+                } elseif (mb_strlen($timestampStr) === 16) {
                     // ts in microseconds, divide to ms
                     $timestampStr = Precise::string_div($timestampStr, '1000');
                 }
@@ -6145,10 +6145,10 @@ class gate extends Exchange {
         if ($lastTradeTimestampStr === null) {
             $lastTradeTimestampStr = $this->safe_string_2($order, 'update_time', 'finish_time');
             if ($lastTradeTimestampStr !== null) {
-                if (strlen($lastTradeTimestampStr) === 10 || mb_strpos($lastTradeTimestampStr, '.') !== false) {
+                if (mb_strlen($lastTradeTimestampStr) === 10 || mb_strpos($lastTradeTimestampStr, '.') !== false) {
                     // ts in seconds, multiply to ms
                     $lastTradeTimestampStr = Precise::string_mul($lastTradeTimestampStr, '1000');
-                } elseif (strlen($lastTradeTimestampStr) === 16) {
+                } elseif (mb_strlen($lastTradeTimestampStr) === 16) {
                     // ts in microseconds, divide to ms
                     $lastTradeTimestampStr = Precise::string_div($lastTradeTimestampStr, '1000');
                 }
@@ -8713,7 +8713,7 @@ class gate extends Exchange {
         $currencyResolved = $this->safe_currency($currencyId, $currency);
         $type = $this->safe_string($item, 'type');
         $rawTimestamp = $this->safe_string($item, 'time', '');
-        $rawTimestampLength = strlen($rawTimestamp);
+        $rawTimestampLength = mb_strlen($rawTimestamp);
         $timestamp = null;
         if ($rawTimestampLength > 10) {
             $timestamp = $this->safe_integer($item, 'time');

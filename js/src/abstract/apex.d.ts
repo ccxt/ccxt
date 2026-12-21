@@ -1,5 +1,5 @@
 import { Dict } from '../base/types.js';
-import { Exchange as _Exchange } from '../base/Exchange.js';
+import { ZklinkExchange as _Exchange } from '../base/ZklinkExchange.js';
 declare abstract class Exchange extends _Exchange {
     publicGetV3Symbols(params?: {}): Promise<Dict>;
     publicGetV3HistoryFunding(params?: {}): Promise<Dict>;

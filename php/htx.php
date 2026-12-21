@@ -8434,7 +8434,7 @@ class htx extends Exchange {
                         $bodyRequest = $query;
                     }
                     $bodyJson = $this->json($bodyRequest);
-                    if (!$isArrayParams && (strlen($bodyJson) === 2)) {
+                    if (!$isArrayParams && (mb_strlen($bodyJson) === 2)) {
                         $signedBody = '{}';
                     } else {
                         $signedBody = $bodyJson;

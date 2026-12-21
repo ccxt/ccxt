@@ -6,6 +6,7 @@ import io.github.ccxt.api.BinancecoinmApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
 import io.github.ccxt.BaseExchange;
+import io.github.ccxt.types.TransferEntry;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -25,23 +26,23 @@ public class Binancecoinm extends BinancecoinmApi {
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("id", "binancecoinm"); put("name", "Binance COIN-M"); put("urls", new HashMap<String, Object>() {{ put("logo", "https://github.com/user-attachments/assets/387cfc4e-5f33-48cd-8f5c-cd4854dabf0c"); put("doc", new ArrayList<String>(Arrays.asList("https://binance-docs.github.io/apidocs/delivery/en/", "https://binance-docs.github.io/apidocs/spot/en", "https://developers.binance.com/en"))); }}); put("has", new HashMap<String, Object>() {{ put("CORS", null); put("spot", false); put("margin", false); put("swap", true); put("future", true); put("option", null); put("createStopMarketOrder", true); }}); put("options", new HashMap<String, Object>() {{ put("fetchMarkets", new HashMap<String, Object>() {{ put("types", new ArrayList<String>(Arrays.asList("inverse"))); }}); put("defaultSubType", "inverse"); put("leverageBrackets", null); }}); }});
     }
 
-    public CompletableFuture<Map<String, Object>> transferIn(String code, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.transferInCore(code, amount, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<TransferEntry> transferIn(String code, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.transferInCore(code, amount, params));
     }
 
-    private Object transferInCore(String code, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TransferEntry transferInCore(String code, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // transfer from spot wallet to coinm futures wallet
-        return (this.futuresTransfer(code, amount, 3.0, parameters)).join();
+        return new TransferEntry((this.futuresTransfer(code, amount, 3L, params)).join());
     }
 
-    public CompletableFuture<Map<String, Object>> transferOut(String code, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.transferOutCore(code, amount, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<TransferEntry> transferOut(String code, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.transferOutCore(code, amount, params));
     }
 
-    private Object transferOutCore(String code, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TransferEntry transferOutCore(String code, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // transfer from coinm futures wallet to spot wallet
-        return (this.futuresTransfer(code, amount, 4.0, parameters)).join();
+        return new TransferEntry((this.futuresTransfer(code, amount, 4L, params)).join());
     }
 }

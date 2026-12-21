@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::lighter::Lighter;
 use crate::exchange::ExchangeRuntime;
 
@@ -67,6 +68,11 @@ impl Lighter {
         self.call_method(Value::Str("public_get_recent_trades".into()), optional_args).await
     }
 
+    /// Auto-generated wrapper for the `publicGetTrades` implicit endpoint.
+    pub async fn public_get_trades(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("public_get_trades".into()), optional_args).await
+    }
+
     /// Auto-generated wrapper for the `publicGetBlockTxs` implicit endpoint.
     pub async fn public_get_block_txs(&mut self, optional_args: &[&Value]) -> Value {
         self.call_method(Value::Str("public_get_block_txs".into()), optional_args).await
@@ -103,7 +109,7 @@ impl Lighter {
     }
 
     /// Auto-generated wrapper for the `publicGetBlocks` implicit endpoint.
-    pub async fn public_get_blocks(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_blocks(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_blocks", optional_args).await
     }
 

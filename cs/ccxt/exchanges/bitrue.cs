@@ -170,7 +170,7 @@ public partial class bitrue : Exchange
             // for backward-compatibility
             types = this.safeList(this.options, "fetchMarkets", defaultTypes);
         }
-        for (int i = 0; i < (types).Count; i++)
+        for (int i = 0; i < ((types)?.Count ?? 0); i++)
         {
             string marketType = this.safeString(types, i, "");
             if ((marketType == "spot"))
@@ -430,12 +430,8 @@ public partial class bitrue : Exchange
         {
             await this.loadMarkets();
         }
-        IList<object> _tuple1 = this.handleMarketTypeAndParams("fetchBalance", null, parameters);
-        string type = ((string)_tuple1[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple1[1]);
-        IList<object> _tuple2 = this.handleSubTypeAndParams("fetchBalance", null, paramsMarketType);
-        string subType = ((string)_tuple2[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple2[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchBalance", null, parameters);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("fetchBalance", null, paramsMarketType);
         if ((type == "swap"))
         {
             if (((subType != null) && (subType == "inverse")))
@@ -984,9 +980,7 @@ public partial class bitrue : Exchange
         }
         else
         {
-            IList<object> _tuple3 = this.handleMarketTypeAndParams("fetchTickers", null, parameters);
-            string marketType = ((string)_tuple3[0]);
-            IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple3[1]);
+            (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchTickers", null, parameters);
             if ((marketType != "spot"))
             {
                 throw new NotSupported((this.id + " fetchTickers only support spot when symbols are not proved"));
@@ -1037,7 +1031,7 @@ public partial class bitrue : Exchange
         // the market ids do not have an underscore, so it has to be removed
         // https://github.com/ccxt/ccxt/issues/13856
         Dictionary<string, object> tickers = new Dictionary<string, object>() {};
-        for (int i = 0; i < (data).Count; i++)
+        for (int i = 0; i < ((data)?.Count ?? 0); i++)
         {
             IDictionary<string, object> ticker = this.safeDict(data, i, new Dictionary<string, object>() {});
             // skip entries without a symbol: an undefined market id would become a null
@@ -1384,9 +1378,7 @@ public partial class bitrue : Exchange
                 request["type"] = "IOC";
             }
             request["contractName"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
-            (bool?, IDictionary<string, object>) _tuple4 = this.handleOptionBoolAndParams(parameters, "createOrder", "createMarketBuyOrderRequiresPrice", true);
-            bool? createMarketBuyOrderRequiresPrice = _tuple4.Item1;
-            IDictionary<string, object> paramsRequiresPrice = _tuple4.Item2;
+            (bool? createMarketBuyOrderRequiresPrice, IDictionary<string, object> paramsRequiresPrice) = this.handleOptionBoolAndParams(parameters, "createOrder", "createMarketBuyOrderRequiresPrice", true);
             bool isMarketBuyWithPrice = ((isMarket && ((side == "buy"))) && (createMarketBuyOrderRequiresPrice == true));
             IDictionary<string, object> paramsNoCost = paramsRequiresPrice;
             if (isMarketBuyWithPrice)
@@ -2266,9 +2258,7 @@ public partial class bitrue : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple5 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple5[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple5[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         this.checkAddress(address, code, tagWithdrawTag);
         if ((this.markets == null))
         {
@@ -2276,9 +2266,7 @@ public partial class bitrue : Exchange
         }
         Dictionary<string, object> currency = this.currency(code);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "coin", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) }, { "amount", amount }, { "addressTo", address } };
-        (string?, IDictionary<string, object>) _tuple6 = this.handleNetworkCodeAndParams(paramsWithdrawTag);
-        string networkCode = _tuple6.Item1;
-        IDictionary<string, object> paramsNetworkCode = _tuple6.Item2;
+        (string networkCode, IDictionary<string, object> paramsNetworkCode) = this.handleNetworkCodeAndParams(paramsWithdrawTag);
         if ((networkCode != null))
         {
             request["chainName"] = this.networkCodeToId(networkCode, (currency != null && currency.ContainsKey("code") ? currency["code"] : null));

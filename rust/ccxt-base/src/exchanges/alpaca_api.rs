@@ -8,12 +8,13 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::alpaca::Alpaca;
 use crate::exchange::ExchangeRuntime;
 
 impl Alpaca {
     /// Auto-generated wrapper for the `brokerPrivateGetV1AccountsAccountIdTokenizationRequests` implicit endpoint.
-    pub async fn broker_private_get_v1_accounts_account_id_tokenization_requests(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn broker_private_get_v1_accounts_account_id_tokenization_requests(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("broker_private_get_v1_accounts_account_id_tokenization_requests", optional_args).await
     }
 
@@ -73,7 +74,7 @@ impl Alpaca {
     }
 
     /// Auto-generated wrapper for the `brokerPrivateGetV1beta1AcatsAccountIdAcatsIdAssets` implicit endpoint.
-    pub async fn broker_private_get_v1beta1_acats_account_id_acats_id_assets(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn broker_private_get_v1beta1_acats_account_id_acats_id_assets(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("broker_private_get_v1beta1_acats_account_id_acats_id_assets", optional_args).await
     }
 
@@ -93,7 +94,7 @@ impl Alpaca {
     }
 
     /// Auto-generated wrapper for the `traderPrivateGetV2Orders` implicit endpoint.
-    pub async fn trader_private_get_v2_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn trader_private_get_v2_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("trader_private_get_v2_orders", optional_args).await
     }
 
@@ -103,7 +104,7 @@ impl Alpaca {
     }
 
     /// Auto-generated wrapper for the `traderPrivateGetV2Positions` implicit endpoint.
-    pub async fn trader_private_get_v2_positions(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn trader_private_get_v2_positions(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("trader_private_get_v2_positions", optional_args).await
     }
 
@@ -118,7 +119,7 @@ impl Alpaca {
     }
 
     /// Auto-generated wrapper for the `traderPrivateGetV2Watchlists` implicit endpoint.
-    pub async fn trader_private_get_v2_watchlists(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn trader_private_get_v2_watchlists(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("trader_private_get_v2_watchlists", optional_args).await
     }
 
@@ -138,17 +139,17 @@ impl Alpaca {
     }
 
     /// Auto-generated wrapper for the `traderPrivateGetV2AccountActivities` implicit endpoint.
-    pub async fn trader_private_get_v2_account_activities(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn trader_private_get_v2_account_activities(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("trader_private_get_v2_account_activities", optional_args).await
     }
 
     /// Auto-generated wrapper for the `traderPrivateGetV2AccountActivitiesActivityType` implicit endpoint.
-    pub async fn trader_private_get_v2_account_activities_activity_type(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn trader_private_get_v2_account_activities_activity_type(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("trader_private_get_v2_account_activities_activity_type", optional_args).await
     }
 
     /// Auto-generated wrapper for the `traderPrivateGetV2Calendar` implicit endpoint.
-    pub async fn trader_private_get_v2_calendar(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn trader_private_get_v2_calendar(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("trader_private_get_v2_calendar", optional_args).await
     }
 
@@ -158,7 +159,7 @@ impl Alpaca {
     }
 
     /// Auto-generated wrapper for the `traderPrivateGetV2Assets` implicit endpoint.
-    pub async fn trader_private_get_v2_assets(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn trader_private_get_v2_assets(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("trader_private_get_v2_assets", optional_args).await
     }
 
@@ -173,7 +174,7 @@ impl Alpaca {
     }
 
     /// Auto-generated wrapper for the `traderPrivateGetV2CorporateActionsAnnouncements` implicit endpoint.
-    pub async fn trader_private_get_v2_corporate_actions_announcements(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn trader_private_get_v2_corporate_actions_announcements(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("trader_private_get_v2_corporate_actions_announcements", optional_args).await
     }
 
@@ -183,7 +184,7 @@ impl Alpaca {
     }
 
     /// Auto-generated wrapper for the `traderPrivateGetV2WalletsTransfers` implicit endpoint.
-    pub async fn trader_private_get_v2_wallets_transfers(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn trader_private_get_v2_wallets_transfers(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("trader_private_get_v2_wallets_transfers", optional_args).await
     }
 
@@ -203,7 +204,7 @@ impl Alpaca {
     }
 
     /// Auto-generated wrapper for the `traderPrivateGetV2TokenizationRequests` implicit endpoint.
-    pub async fn trader_private_get_v2_tokenization_requests(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn trader_private_get_v2_tokenization_requests(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("trader_private_get_v2_tokenization_requests", optional_args).await
     }
 
@@ -283,7 +284,7 @@ impl Alpaca {
     }
 
     /// Auto-generated wrapper for the `traderPrivateDeleteV2Orders` implicit endpoint.
-    pub async fn trader_private_delete_v2_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn trader_private_delete_v2_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("trader_private_delete_v2_orders", optional_args).await
     }
 
@@ -293,7 +294,7 @@ impl Alpaca {
     }
 
     /// Auto-generated wrapper for the `traderPrivateDeleteV2Positions` implicit endpoint.
-    pub async fn trader_private_delete_v2_positions(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn trader_private_delete_v2_positions(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("trader_private_delete_v2_positions", optional_args).await
     }
 

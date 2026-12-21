@@ -33,17 +33,17 @@ public partial class binance : PredictionExchange
     {
         parameters ??= new Dictionary<string, object>();
         List<object> queries = this.parseSearchQueries(parameters);
-        Int64 queriesLength = (queries).Count;
+        Int64 queriesLength = ((queries)?.Count ?? 0);
         if ((queriesLength > 0L))
         {
             Dictionary<string, object> eventParams = this.omit(parameters, new List<object>() { "limit" });
             List<ccxt.PredictionEvent> events = await this.FetchEvents(eventParams);
-            Int64 eventsLength = (events).Count;
+            Int64 eventsLength = ((events)?.Count ?? 0);
             List<object> queryMarkets = new List<object>();
             for (int ei = 0; ei < ((int)eventsLength); ei++)
             {
                 List<ccxt.PredictionMarket> eventMarkets = ((events[ei]).markets ?? new List<ccxt.PredictionMarket>());
-                Int64 eventMarketsLength = (eventMarkets).Count;
+                Int64 eventMarketsLength = ((eventMarkets)?.Count ?? 0);
                 for (int mi = 0; mi < ((int)eventMarketsLength); mi++)
                 {
                     queryMarkets.Add(eventMarkets[mi]);
@@ -56,13 +56,13 @@ public partial class binance : PredictionExchange
         List<object> rawTopics = new List<object>(await this.FetchRawTopics(maxMarkets, rest));
         List<object> parsedEvents = new List<object>();
         List<object> flatMarkets = new List<object>();
-        Int64 rawTopicsLength = (rawTopics).Count;
+        Int64 rawTopicsLength = ((rawTopics)?.Count ?? 0);
         for (int i = 0; i < ((int)rawTopicsLength); i++)
         {
             Dictionary<string, object> parsedEvent = this.parseEvent(this.extend(new Dictionary<string, object>() {}, rawTopics[i]));
             parsedEvents.Add(parsedEvent);
             List<object> eventMarkets = this.safeList(parsedEvent, "markets", new List<object>() {});
-            Int64 eventMarketsLength = (eventMarkets).Count;
+            Int64 eventMarketsLength = ((eventMarkets)?.Count ?? 0);
             for (int mi = 0; mi < ((int)eventMarketsLength); mi++)
             {
                 flatMarkets.Add(eventMarkets[mi]);
@@ -185,7 +185,7 @@ public partial class binance : PredictionExchange
     public async virtual Task<List<Dictionary<string, object>>> CompleteRawTopics(IList<object> rawTopics)
     {
         List<Dictionary<string, object>> result = new List<Dictionary<string, object>>();
-        Int64 rawTopicsLength = (rawTopics).Count;
+        Int64 rawTopicsLength = ((rawTopics)?.Count ?? 0);
         for (int i = 0; i < ((int)rawTopicsLength); i++)
         {
             Dictionary<string, object> rawTopic = ((Dictionary<string, object>)rawTopics[i]);
@@ -248,7 +248,7 @@ public partial class binance : PredictionExchange
         List<object> tags = this.safeList(parameters, "tags", new List<object>() {});
         Int64 tagsLength = (tags).Count;
         List<object> allQueries = new List<object>();
-        for (int i = 0; i < (queries).Count; i++)
+        for (int i = 0; i < ((queries)?.Count ?? 0); i++)
         {
             allQueries.Add(queries[i]);
         }
@@ -278,7 +278,7 @@ public partial class binance : PredictionExchange
         if ((allQueriesLength > 0L))
         {
             List<object> matches = new List<object>(await this.FetchEventsByQuery(allQueries, fetchCap, rest));
-            for (int i = 0; i < (matches).Count; i++)
+            for (int i = 0; i < ((matches)?.Count ?? 0); i++)
             {
                 rawTopics.Add(matches[i]);
             }
@@ -323,7 +323,7 @@ public partial class binance : PredictionExchange
             }
             List<object> listed = new List<object>(await this.FetchRawTopics(fetchCap, this.extend(listingRequest, rest)));
             List<object> topics = new List<object>(await this.CompleteRawTopics(listed));
-            for (int i = 0; i < (topics).Count; i++)
+            for (int i = 0; i < ((topics)?.Count ?? 0); i++)
             {
                 rawTopics.Add(topics[i]);
             }
@@ -371,7 +371,7 @@ public partial class binance : PredictionExchange
         rest ??= new Dictionary<string, object>();
         Dictionary<string, object> seen = new Dictionary<string, object>() {};
         List<object> collected = new List<object>();
-        Int64 queriesLength = (queries).Count;
+        Int64 queriesLength = ((queries)?.Count ?? 0);
         Int64? limitValue = 20L;
         if ((limit != null))
         {
@@ -399,7 +399,7 @@ public partial class binance : PredictionExchange
             //         }
             //     ]
             //
-            Int64 responseLength = (response).Count;
+            Int64 responseLength = ((response)?.Count ?? 0);
             for (int i = 0; i < ((int)responseLength); i++)
             {
                 IDictionary<string, object> rawTopic = this.safeDict(response, i);
@@ -681,7 +681,7 @@ public partial class binance : PredictionExchange
         await this.loadOutcomes(outcomes);
         Dictionary<string, object> responsesByMarketId = new Dictionary<string, object>() {};
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        Int64 outcomesLength = (outcomes).Count;
+        Int64 outcomesLength = ((outcomes)?.Count ?? 0);
         for (int i = 0; i < ((int)outcomesLength); i++)
         {
             IDictionary<string, object> outcomeObj = this.outcome(outcomes[i]);
@@ -749,9 +749,7 @@ public partial class binance : PredictionExchange
     public async override Task<ccxt.Balances> FetchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple1 = this.handleOptionStringAndParams(parameters, "fetchBalance", "type", "SPOT");
-        string type = _tuple1.Item1;
-        IDictionary<string, object> paramsType = _tuple1.Item2;
+        (string type, IDictionary<string, object> paramsType) = this.handleOptionStringAndParams(parameters, "fetchBalance", "type", "SPOT");
         Dictionary<string, object> response = await this.sapiPrivateGetBalancePaymentOptions(paramsType);
         //
         // {
@@ -875,12 +873,8 @@ public partial class binance : PredictionExchange
         parameters ??= new Dictionary<string, object>();
         bool? paginate = false;
         IDictionary<string, object> paramsPaginate = new Dictionary<string, object>() {};
-        (bool?, IDictionary<string, object>) _tuple2 = this.handleOptionBoolAndParams(parameters, "fetchOpenOrders", "paginate", false);
-        paginate = _tuple2.Item1;
-        paramsPaginate = _tuple2.Item2;
-        (Int64?, object) _tuple3 = this.handleOptionIntegerAndParams(paramsPaginate, "fetchOpenOrders", "maxEntriesPerRequest", 100);
-        Int64? maxEntriesPerRequest = _tuple3.Item1;
-        IDictionary<string, object> paramsMaxEntriesPerRequest = ((IDictionary<string, object>)_tuple3.Item2);
+        (paginate, paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOpenOrders", "paginate", false);
+        (Int64? maxEntriesPerRequest, IDictionary<string, object> paramsMaxEntriesPerRequest) = this.handleOptionIntegerAndParams(paramsPaginate, "fetchOpenOrders", "maxEntriesPerRequest", 100);
         string pageKey = "ccxtPageKey";
         if ((paginate == true))
         {
@@ -968,12 +962,8 @@ public partial class binance : PredictionExchange
         parameters ??= new Dictionary<string, object>();
         bool? paginate = false;
         IDictionary<string, object> paramsPaginate = new Dictionary<string, object>() {};
-        (bool?, IDictionary<string, object>) _tuple4 = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
-        paginate = _tuple4.Item1;
-        paramsPaginate = _tuple4.Item2;
-        (Int64?, object) _tuple5 = this.handleOptionIntegerAndParams(paramsPaginate, "fetchOrders", "maxEntriesPerRequest", 100);
-        Int64? maxEntriesPerRequest = _tuple5.Item1;
-        IDictionary<string, object> paramsMaxEntriesPerRequest = ((IDictionary<string, object>)_tuple5.Item2);
+        (paginate, paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
+        (Int64? maxEntriesPerRequest, IDictionary<string, object> paramsMaxEntriesPerRequest) = this.handleOptionIntegerAndParams(paramsPaginate, "fetchOrders", "maxEntriesPerRequest", 100);
         string pageKey = "ccxtPageKey";
         if ((paginate == true))
         {
@@ -1066,7 +1056,7 @@ public partial class binance : PredictionExchange
         Dictionary<string, object> requestedOutcomeSymbols = new Dictionary<string, object>() {};
         if ((outcomes != null))
         {
-            for (int i = 0; i < (outcomes).Count; i++)
+            for (int i = 0; i < ((outcomes)?.Count ?? 0); i++)
             {
                 string requested = ((string)outcomes[i]);
                 IDictionary<string, object> requestedOutcomeObj = this.safeOutcome(requested);
@@ -1133,11 +1123,11 @@ public partial class binance : PredictionExchange
         }
         List<ccxt.PredictionPosition> positions = this.parsePredictionPositions(data);
         List<ccxt.PredictionPosition> filtered = new List<ccxt.PredictionPosition>();
-        Int64 positionsLength = (positions).Count;
+        Int64 positionsLength = ((positions)?.Count ?? 0);
         for (int i = 0; i < ((int)positionsLength); i++)
         {
             ccxt.PredictionPosition position = positions[i];
-            string positionOutcome = (position.outcome is { Length: > 0 } _text6 ? _text6 : null);
+            string positionOutcome = (position.outcome is { Length: > 0 } _text1 ? _text1 : null);
             if ((((positionOutcome != null)) && ((requestedOutcomeSymbols != null && positionOutcome != null && requestedOutcomeSymbols.ContainsKey(positionOutcome)))))
             {
                 filtered.Add(position);
@@ -1228,12 +1218,8 @@ public partial class binance : PredictionExchange
         parameters ??= new Dictionary<string, object>();
         bool? paginate = false;
         IDictionary<string, object> paramsPaginate = new Dictionary<string, object>() {};
-        (bool?, IDictionary<string, object>) _tuple7 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
-        paginate = _tuple7.Item1;
-        paramsPaginate = _tuple7.Item2;
-        (Int64?, object) _tuple8 = this.handleOptionIntegerAndParams(paramsPaginate, "fetchMyTrades", "maxEntriesPerRequest", 100);
-        Int64? maxEntriesPerRequest = _tuple8.Item1;
-        IDictionary<string, object> paramsMaxEntriesPerRequest = ((IDictionary<string, object>)_tuple8.Item2);
+        (paginate, paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
+        (Int64? maxEntriesPerRequest, IDictionary<string, object> paramsMaxEntriesPerRequest) = this.handleOptionIntegerAndParams(paramsPaginate, "fetchMyTrades", "maxEntriesPerRequest", 100);
         string pageKey = "ccxtPageKey";
         if ((paginate == true))
         {
@@ -1645,7 +1631,7 @@ public partial class binance : PredictionExchange
         IDictionary<string, object> wallet = await this.FetchWallet("cancelOrders", parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "walletAddress", this.safeString(wallet, "walletAddress") }, { "walletId", this.safeString(wallet, "walletId") } };
         // flatten cancelInfoList to dot list, eg. cancelInfoList[o].orderId=1234
-        for (int i = 0; i < (ids).Count; i++)
+        for (int i = 0; i < ((ids)?.Count ?? 0); i++)
         {
             string key = (("cancelInfoList[" + this.numberToString(i)) + "].orderId");
             request[key] = ids[i];
@@ -1729,7 +1715,7 @@ public partial class binance : PredictionExchange
         string baseUrl = this.safeString(this.urlsApi, apiGroup, "");
         if ((baseUrl == ""))
         {
-            baseUrl = ((string)(this.urlsApi?.TryGetValue("sapi", out var _item9) == true ? _item9 : null));
+            baseUrl = ((string)(this.urlsApi?.TryGetValue("sapi", out var _item2) == true ? _item2 : null));
         }
         string url = ((baseUrl + "/") + this.implodeParams(path, parameters));
         Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));

@@ -656,7 +656,8 @@ class krakenfutures(Exchange, ImplicitAPI):
                     },
                     'amount': {
                         'min': None,
-                        'max': None,
+                        # the venue caps the position size, it has no per-order maximum
+                        'max': self.safe_number(market, 'maxPositionSize'),
                     },
                     'price': {
                         'min': None,
@@ -3440,12 +3441,11 @@ class krakenfutures(Exchange, ImplicitAPI):
         return self.parse_leverage_tiers(data, symbols, 'symbol')
 
     def parse_market_leverage_tiers(self, info: dict, market: Market = None) -> list[LeverageTier]:
-        # *
-        # @method
-        # @ignore
-        # @param info Exchange market response for 1 market
-        # @param market CCXT market
-        #
+        """
+        @ignore
+        @param info Exchange market response for 1 market
+        @param market CCXT market
+        """
         #
         #    {
         #        "symbol": "fi_ethusd_180928",

@@ -2,39 +2,52 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub async fn testFetchHistoryBase() -> Value {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into())), ("fetchHistoryCacheSize".to_string(), Value::Int(2i64)), ("enableRateLimit".to_string(), Value::Bool(false))])));
-    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("fetchHistoryCacheSize".into())) == Value::Int(2i64)));
-    let mut trueAssertion = (exchange.parse_number(Value::Null, &[]) == Value::Null);
-    let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into())), ("fetchHistoryCacheSize".to_string(), Value::Int(2i64)), ("enableRateLimit".to_string(), Value::Bool(false))])));
+    assert!((shared::exchange_prop(&*exchange, Value::Str("fetchHistoryCacheSize".into())) == Value::Int(2i64)));
+    let trueAssertion = matches!(&exchange.parse_number(&NULL, &[]), Value::Null);
+    let __result = FutureExt::catch_unwind(AssertUnwindSafe(async {
         exchange.fetch2(Value::Str("sample1".into()), &[]).await;
     })).await;
     if let Err(__panic) = __result {
-        let error = ccxt::error::CaughtError::from_panic(__panic);
+        let error = CaughtError::from_panic(__panic);
         assert!(trueAssertion);
     }
-    assert!((Value::Int((exchange.get_fetch_cache().len() as i64)) == Value::Int(1i64)));
-    let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
+    assert!(((exchange.get_fetch_cache().len() as i64) == 1i64));
+    let __result = FutureExt::catch_unwind(AssertUnwindSafe(async {
         exchange.fetch2(Value::Str("sample2".into()), &[]).await;
     })).await;
     if let Err(__panic) = __result {
-        let error = ccxt::error::CaughtError::from_panic(__panic);
+        let error = CaughtError::from_panic(__panic);
         assert!(trueAssertion);
     }
-    assert!((Value::Int((exchange.get_fetch_cache().len() as i64)) == Value::Int(2i64)));
-    let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
+    assert!(((exchange.get_fetch_cache().len() as i64) == 2i64));
+    let __result = FutureExt::catch_unwind(AssertUnwindSafe(async {
         exchange.fetch2(Value::Str("sample3".into()), &[]).await;
     })).await;
     if let Err(__panic) = __result {
-        let error = ccxt::error::CaughtError::from_panic(__panic);
+        let error = CaughtError::from_panic(__panic);
         assert!(trueAssertion);
     }
-    assert!((Value::Int((exchange.get_fetch_cache().len() as i64)) == Value::Int(2i64)));
+    assert!(((exchange.get_fetch_cache().len() as i64) == 2i64));
     assert!(((1i64 + 1i64) < 3i64));
     Value::Null
 }

@@ -29,42 +29,33 @@ public class Kucoinfutures extends KucoinfuturesApi {
     }
 
     /**
-     * @method
-     * @name kucoinfutures#fetchBidsAsks
      * @description fetches the bid and ask price and volume for multiple markets
      * @param {string[]} [symbols] unified symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchBidsAsks(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBidsAsksCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchBidsAsks(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBidsAsksCore(symbols, params));
     }
 
-    private Object fetchBidsAsksCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchBidsAsksCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("method", "futuresPublicGetAllTickers");
-        Map<String, Object> extendedRequest = this.extend(request, parameters);
-        return (this.fetchTickers(symbols, extendedRequest)).join();
+        Map<String, Object> extendedRequest = this.extend(request, params);
+        return new Tickers((this.fetchTickers(symbols, extendedRequest)).join());
     }
 
     /**
-     * @method
-     * @name kucoinfutures#transfer
      * @description transfer currency internally between wallets on the same account
-     * @param {string} code unified currency code
      * @param {float} amount amount to transfer
      * @param {string} fromAccount account to transfer from
      * @param {string} toAccount account to transfer to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, parameters)).thenApply(TransferEntry::new);
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, params));
     }
 
-    private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TransferEntry transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -82,14 +73,14 @@ public class Kucoinfutures extends KucoinfuturesApi {
         } else {
             throw new BadRequest((this.id + " transfer() only supports transfers between future/swap, spot and funding accounts"));
         }
-        Map<String, Object> query = this.extend(request, parameters);
+        Map<String, Object> query = this.extend(request, params);
         Map<String, Object> response = ((Boolean.TRUE.equals(transferOut)) ? ((this.futuresPrivatePostTransferOut(query)).join()) : ((this.futuresPrivatePostTransferIn(query)).join()));
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("amount", this.parseNumber(amountToPrecision));
         _m0.put("fromAccount", fromAccount);
         _m0.put("toAccount", toAccount);
-        return this.extend(this.parseTransfer(data, currency), _m0);
+        return new TransferEntry(this.extend(this.parseTransfer(data, currency), _m0));
     }
 
     public String parseTransferType(String transferType) {

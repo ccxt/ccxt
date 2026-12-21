@@ -38,21 +38,17 @@ public class Bit2me extends Bit2meApi {
     }
 
     /**
-     * @method
-     * @name bit2me#fetchMarkets
      * @description retrieves data on all markets for bit2me
      * @see https://api.bit2me.com/docs/pro/api-reference/marketdata/v2/trading/market-config/get
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marketEnabled] filter by market state, one of 'enabled', 'enabled_at', 'frozen', 'restricted'
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> response = (this.publicGetV2TradingMarketConfig(parameters)).join();
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> response = (this.publicGetV2TradingMarketConfig(params)).join();
         //
         //     [
         //         {
@@ -144,29 +140,25 @@ public class Bit2me extends Bit2meApi {
     }
 
     /**
-     * @method
-     * @name bit2me#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://api.bit2me.com/docs/wallet/rest-overview
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.includeTestnet] default false, when true testnet assets are included
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchCurrencies", "includeTestnet", false);
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchCurrencies", "includeTestnet", false);
         Boolean includeTestnet = _arr0.first();
         Map<String, Object> query = _arr0.second();
         String includeTestnetValue = (((Boolean.TRUE.equals(includeTestnet))) ? ("true") : ("false"));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("includeTestnet", includeTestnetValue);
-        List<Object> promises = new ArrayList<Object>(Arrays.asList(this.publicGetV2CurrencyAssets(this.extend(request, query)), this.publicGetV1WalletSettingsAssets(query)));
-        List<CompletableFuture<?>> _pf1 = (promises).stream().map(_pi2 -> (_pi2 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi2).getFuture() : (CompletableFuture<?>) _pi2)).collect(Collectors.toList());
-        List<Object> responses = (CompletableFuture.allOf(_pf1.toArray(new CompletableFuture<?>[0])).thenApply(_pd3 -> (List<Object>) new ArrayList<Object>(_pf1.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.publicGetV2CurrencyAssets(this.extend(request, query)), this.publicGetV1WalletSettingsAssets(query)));
+        List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd1 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         //
         // assets
         //
@@ -206,7 +198,7 @@ public class Bit2me extends Bit2meApi {
         //     ]
         //
         Map<String, Object> assets = this.safeDict(responses, 0L, new HashMap<String, Object>());
-        List<Object> settings = (List<Object>) (Object) (this.safeList(responses, 1L, new ArrayList<Object>()));
+        List<Object> settings = this.safeList(responses, 1L, new ArrayList<Object>());
         Map<String, Object> settingsById = this.indexBy(settings, "symbol");
         List<String> ids = new ArrayList<String>((assets).keySet());
         Map<String, Object> result = new HashMap<String, Object>();
@@ -215,10 +207,10 @@ public class Bit2me extends Bit2meApi {
             Map<String, Object> asset = this.safeDict(assets, id, new HashMap<String, Object>());
             Map<String, Object> assetSettings = this.safeDict(settingsById, id, new HashMap<String, Object>());
             // an operation that is not listed for an asset is not available for it
-            List<Object> actions = (List<Object>) (Object) (this.safeList(assetSettings, "actions", new ArrayList<Object>()));
-            Map<String, Object> _m4 = new HashMap<String, Object>();
-            _m4.put("actions", actions);
-            Map<String, Object> currency = this.parseCurrency(this.extend(asset, _m4));
+            List<Object> actions = this.safeList(assetSettings, "actions", new ArrayList<Object>());
+            Map<String, Object> _m2 = new HashMap<String, Object>();
+            _m2.put("actions", actions);
+            Map<String, Object> currency = this.parseCurrency(this.extend(asset, _m2));
             String code = this.safeString(currency, "code");
             if (((code) != null)) {
                 (result).put(code, currency);
@@ -234,7 +226,7 @@ public class Bit2me extends Bit2meApi {
         Boolean enabled = this.safeBool(rawCurrency, "enabled", false);
         String removedAt = this.safeString(rawCurrency, "removedAt");
         Boolean active = ((Boolean.TRUE.equals(enabled)) && ((((removedAt) == null))));
-        List<Object> actions = (List<Object>) (Object) (this.safeList(rawCurrency, "actions", new ArrayList<Object>()));
+        List<Object> actions = this.safeList(rawCurrency, "actions", new ArrayList<Object>());
         Boolean deposit = this.inArray("deposit", actions);
         Boolean withdraw = this.inArray("withdrawal", actions);
         // the exponent is only published for a handful of assets, fall back to the usual decimals
@@ -296,23 +288,19 @@ public class Bit2me extends Bit2meApi {
     }
 
     /**
-     * @method
-     * @name bit2me#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://api.bit2me.com/docs/pro/api-reference/marketdata/v2/trading/tickers/get
      * @param {string[]} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures](https://docs.ccxt.com/#/?id=ticker-structure)
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         List<String> marketSymbols = this.marketSymbols(symbols, null, true, false, false);
-        List<Object> response = (this.publicGetV2TradingTickers(parameters)).join();
+        List<Object> response = (this.publicGetV2TradingTickers(params)).join();
         //
         //     [
         //         {
@@ -330,29 +318,24 @@ public class Bit2me extends Bit2meApi {
         //         }
         //     ]
         //
-        return this.parseTickers(response, marketSymbols, new HashMap<String, Object>());
+        return new Tickers(this.parseTickers(response, marketSymbols, new HashMap<String, Object>()));
     }
 
     /**
-     * @method
-     * @name bit2me#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://api.bit2me.com/docs/pro/api-reference/marketdata/v2/trading/tickers/get
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure](https://docs.ccxt.com/#/?id=ticker-structure)
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        List<Object> response = (this.publicGetV2TradingTickers(this.extend(request, parameters))).join();
+        List<Object> response = (this.publicGetV2TradingTickers(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -371,7 +354,7 @@ public class Bit2me extends Bit2meApi {
         //     ]
         //
         Map<String, Object> ticker = this.safeDict(response, 0L, new HashMap<String, Object>());
-        return this.parseTicker(ticker, market);
+        return new Ticker(this.parseTicker(ticker, market));
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -419,26 +402,22 @@ public class Bit2me extends Bit2meApi {
     }
 
     /**
-     * @method
-     * @name bit2me#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://api.bit2me.com/docs/pro/api-reference/marketdata/v2/trading/order-book/get
-     * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] not used by bit2me.fetchOrderBook, the endpoint always returns up to 100 levels per side
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order book structures](https://docs.ccxt.com/#/?id=order-book-structure) indexed by market symbols
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetV2TradingOrderBook(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetV2TradingOrderBook(this.extend(request, params))).join();
         //
         //     {
         //         "bids": [ [ 69058.9, 0.19431333 ], [ 69058.8, 0.0001448 ] ],
@@ -448,26 +427,20 @@ public class Bit2me extends Bit2meApi {
         //     }
         //
         Long timestamp = this.safeInteger(response, "timestamp");
-        return this.parseOrderBook(response, ((market) == null ? null : (market).get("symbol")), timestamp, "bids", "asks", 0L, 1L, null);
+        return new OrderBook(this.parseOrderBook(response, ((market) == null ? null : (market).get("symbol")), timestamp, "bids", "asks", 0L, 1L, null));
     }
 
     /**
-     * @method
-     * @name bit2me#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://api.bit2me.com/docs/pro/api-reference/marketdata/v1/trading/trade/last/get
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
      * @param {int} [limit] the maximum amount of trades to fetch, default 50, max 50
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures](https://docs.ccxt.com/#/?id=public-trades)
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -475,7 +448,7 @@ public class Bit2me extends Bit2meApi {
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 50L));
         }
-        List<Object> response = (this.publicGetV1TradingTradeLast(this.extend(request, parameters))).join();
+        List<Object> response = (this.publicGetV1TradingTradeLast(this.extend(request, params))).join();
         //
         //     [
         //         [ "sell", 69085.4, 0.00284291, 1793711134413 ],
@@ -488,7 +461,7 @@ public class Bit2me extends Bit2meApi {
         for (int i = 0; i < java.util.Objects.requireNonNullElse(length, 0L).intValue(); i++) {
             (reversed).add(this.safeList(response, ((java.util.Objects.requireNonNullElse(length, 0L).longValue() - 1L) - (long) (i)), new ArrayList<Object>()));
         }
-        return this.parseTrades(reversed, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(reversed, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -551,7 +524,7 @@ public class Bit2me extends Bit2meApi {
         if (((isMaker) != null)) {
             takerOrMaker = (((Boolean.TRUE.equals(isMaker))) ? ("maker") : ("taker"));
         }
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String feeCost = this.safeString(trade, "feeAmount");
         if (((feeCost) != null)) {
             String feeRate = null;
@@ -583,56 +556,58 @@ public class Bit2me extends Bit2meApi {
     }
 
     /**
-     * @method
-     * @name bit2me#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://api.bit2me.com/docs/pro/api-reference/marketdata/v1/trading/candle/get
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
+     * @param {int} [since] inclusive lower timestamp in ms
      * @param {int} [limit] the maximum amount of candles to fetch, default 1000, max 1000
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+     * @param {int} [params.until] exclusive upper timestamp in ms
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOHLCV", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         Long maxLimit = 1000L;
+        Long duration = Long.valueOf(((long) (this.parseTimeframe(timeframe)) * 1000L));
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, maxLimit)).join());
+            Long firstCandle = since;
+            if (((since) != null)) {
+                // Start the first page at a candle boundary so later pages do not overlap an unaligned first page.
+                firstCandle = Long.valueOf((java.util.Objects.requireNonNullElse(this.parseToInt((long) Math.ceil((java.util.Objects.requireNonNullElse(since, 0L).doubleValue() / java.util.Objects.requireNonNullElse(duration, 0L).doubleValue()))), 0L).longValue() * java.util.Objects.requireNonNullElse(duration, 0L).longValue()));
+            }
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, firstCandle, limit, timeframe, paramsPaginate, maxLimit)).join()), OHLCV.class, OHLCV::new);
         }
         Long requestLimit = (((((limit) == null))) ? (maxLimit) : (Long.valueOf(Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), java.util.Objects.requireNonNullElse(maxLimit, 0L).longValue()))));
         List<?> _arr1 = (List<?>) (this.handleParamInteger(paramsPaginate, "until", null));
-        Long until = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) == null ? null : Long.valueOf(((Number) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)))).longValue()));
+        Long until = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) instanceof Number _n2 ? Long.valueOf(_n2.longValue()) : null);
         Map<String, Object> paramsUntil = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("interval", this.safeString(this.timeframes, timeframe, timeframe));
         request.put("limit", requestLimit);
+        Long window = Long.valueOf((java.util.Objects.requireNonNullElse(requestLimit, 0L).longValue() * java.util.Objects.requireNonNullElse(duration, 0L).longValue()));
+        // Send both bounds because Bit2Me can return candles outside the requested window when endTime is omitted.
+        // Bit2Me excludes startTime, while CCXT includes the lower bound.
         if (((since) != null)) {
-            (request).put("startTime", since);
+            (request).put("startTime", Math.max(1L, (java.util.Objects.requireNonNullElse(since, 0L).longValue() - 1L)));
+            (request).put("endTime", (((((until) == null))) ? (this.sum(since, window)) : (until)));
+        } else if (((until) != null)) {
+            Long endTime = this.parseToInt(until);
+            (request).put("startTime", ((java.util.Objects.requireNonNullElse(endTime, 0L).longValue() - java.util.Objects.requireNonNullElse(window, 0L).longValue()) - 1L));
+            (request).put("endTime", endTime);
         } else {
-            // the endpoint returns the oldest candles first, so request a window that covers `limit` candles
-            Long duration = Long.valueOf(((long) (this.parseTimeframe(timeframe)) * 1000L));
-            if (((until) != null)) {
-                (request).put("startTime", (java.util.Objects.requireNonNullElse(until, 0L).longValue() - (java.util.Objects.requireNonNullElse(requestLimit, 0L).longValue() * java.util.Objects.requireNonNullElse(duration, 0L).longValue())));
-            } else {
-                (request).put("startTime", (java.util.Objects.requireNonNullElse(this.milliseconds(), 0L).longValue() - (java.util.Objects.requireNonNullElse(requestLimit, 0L).longValue() * java.util.Objects.requireNonNullElse(duration, 0L).longValue())));
-            }
-        }
-        if (((until) != null)) {
-            (request).put("endTime", until);
+            Long now = this.milliseconds();
+            (request).put("startTime", ((java.util.Objects.requireNonNullElse(now, 0L).longValue() - java.util.Objects.requireNonNullElse(window, 0L).longValue()) - 1L));
+            (request).put("endTime", now);
         }
         List<Object> response = (this.publicGetV1TradingCandle(this.extend(request, paramsUntil))).join();
         //
@@ -641,7 +616,7 @@ public class Bit2me extends Bit2meApi {
         //         [ 1793631600000, 69334, 69613.8, 68923.4, 69137.8, 22.29039127 ]
         //     ]
         //
-        return this.parseOHLCVs(response, market, timeframe, since, limit, false);
+        return BaseExchange.toArray(this.parseOHLCVs(response, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -652,22 +627,18 @@ public class Bit2me extends Bit2meApi {
     }
 
     /**
-     * @method
-     * @name bit2me#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://api.bit2me.com/docs/pro/api-reference/funding/v1/trading/wallet/balance/get
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.symbols] comma-separated currency codes, only those wallets are returned
-     * @returns {object} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        List<Object> response = (this.privateGetV1TradingWalletBalance(parameters)).join();
+        List<Object> response = (this.privateGetV1TradingWalletBalance(params)).join();
         //
         //     [
         //         {
@@ -682,7 +653,7 @@ public class Bit2me extends Bit2meApi {
         //         }
         //     ]
         //
-        return this.parseBalanceList(response);
+        return new Balances(this.parseBalanceList(response));
     }
 
     public Balances parseBalanceList(List<Object> response) {
@@ -704,16 +675,12 @@ public class Bit2me extends Bit2meApi {
     }
 
     /**
-     * @method
-     * @name bit2me#createOrder
      * @description create a trade order
      * @see https://api.bit2me.com/docs/pro/api-reference/trading/v1/trading/order/post
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much you want to trade in units of the base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, required for limit orders, for market buy orders it is used to compute the cost to spend (amount * price)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.triggerPrice] the price at which a stop-limit order is activated, requires a limit price
      * @param {float} [params.stopLossPrice] the trigger price of a stop loss, placed as a stop-limit order at the limit price, or as the stop loss leg of an OCO when takeProfitPrice is also set
      * @param {float} [params.takeProfitPrice] the trigger price of a take profit, placed as a stop-limit order at the limit price, or as the take profit leg of an OCO when stopLossPrice is also set
@@ -724,17 +691,17 @@ public class Bit2me extends Bit2meApi {
      * @param {string} [params.clientOrderId] a unique identifier for the order
      * @returns {object} an [order structure](https://docs.ccxt.com/#/?id=order-structure), for an OCO the take profit leg is returned and both legs are available in info, cancelling one leg does not cancel the other
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> request = this.createOrderRequest(symbol, type, side, amount, price, parameters);
+        Map<String, Object> request = this.createOrderRequest(symbol, type, side, amount, price, params);
         Object response = (this.privatePostV1TradingOrder(request)).join();
-        return this.parseCreateOrderResponse(response, market);
+        return new Order(this.parseCreateOrderResponse(response, market));
     }
 
     public Order parseCreateOrderResponse(Object response, Map<String, Object> market) {
@@ -780,37 +747,32 @@ public class Bit2me extends Bit2meApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name bit2me#createOrderRequest
      * @description helper function to build the request body for createOrder
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much you want to trade in units of the base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the request body
      */
-    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> market = this.market(symbol);
         Boolean isMarketOrder = (java.util.Objects.equals(type, "market"));
-        String stopLossPrice = this.safeString(parameters, "stopLossPrice");
-        String takeProfitPrice = this.safeString(parameters, "takeProfitPrice");
-        String stopLimitPrice = this.safeString(parameters, "stopLimitPrice");
+        String stopLossPrice = this.safeString(params, "stopLossPrice");
+        String takeProfitPrice = this.safeString(params, "takeProfitPrice");
+        String stopLimitPrice = this.safeString(params, "stopLimitPrice");
         Boolean isOco = (((((stopLossPrice) != null))) && ((((takeProfitPrice) != null))));
         // a lone stop loss or take profit is a stop-limit order, the exchange triggers it in either direction
-        String triggerPrice = this.safeStringN(parameters, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice")));
-        String cost = this.safeString(parameters, "cost");
+        String triggerPrice = this.safeStringN(params, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice")));
+        String cost = this.safeString(params, "cost");
         // every order placed through the library is tagged with the broker id, CCXT-<id>
-        String clientOrderId = this.safeString(parameters, "clientOrderId");
+        String clientOrderId = this.safeString(params, "clientOrderId");
         if (((clientOrderId) == null)) {
             String brokerId = this.safeString(this.options, "brokerId", "CCXT");
             String prefix = (brokerId + "-");
             clientOrderId = (prefix + this.uuid());
         }
-        Map<String, Object> query = this.omit(parameters, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice", "stopLimitPrice", "cost", "clientOrderId")));
+        Map<String, Object> query = this.omit(params, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice", "stopLimitPrice", "cost", "clientOrderId")));
         Boolean postOnly = false;
         Pair<Boolean, Map<String, Object>> _arr0 = this.handlePostOnly(isMarketOrder, false, query);
         postOnly = _arr0.first();
@@ -881,73 +843,58 @@ public class Bit2me extends Bit2meApi {
     }
 
     /**
-     * @method
-     * @name bit2me#createMarketBuyOrderWithCost
      * @description create a market buy order by providing the symbol and cost
      * @see https://api.bit2me.com/docs/pro/api-reference/trading/v1/trading/order/post
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<Order> createMarketBuyOrderWithCost(String symbol, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(symbol, cost, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createMarketBuyOrderWithCost(String symbol, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(symbol, cost, params));
     }
 
-    private Object createMarketBuyOrderWithCostCore(String symbol, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createMarketBuyOrderWithCostCore(String symbol, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("cost", cost);
-        Map<String, Object> query = this.extend(_m0, parameters);
-        return (this.createOrder(symbol, "market", "buy", cost, null, query)).join();
+        Map<String, Object> query = this.extend(_m0, params);
+        return new Order((this.createOrder(symbol, "market", "buy", cost, null, query)).join());
     }
 
     /**
-     * @method
-     * @name bit2me#createMarketSellOrderWithCost
      * @description create a market sell order by providing the symbol and cost
      * @see https://api.bit2me.com/docs/pro/api-reference/trading/v1/trading/order/post
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<Order> createMarketSellOrderWithCost(String symbol, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketSellOrderWithCostCore(symbol, cost, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createMarketSellOrderWithCost(String symbol, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketSellOrderWithCostCore(symbol, cost, params));
     }
 
-    private Object createMarketSellOrderWithCostCore(String symbol, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createMarketSellOrderWithCostCore(String symbol, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("cost", cost);
-        Map<String, Object> query = this.extend(_m0, parameters);
-        return (this.createOrder(symbol, "market", "sell", cost, null, query)).join();
+        Map<String, Object> query = this.extend(_m0, params);
+        return new Order((this.createOrder(symbol, "market", "sell", cost, null, query)).join());
     }
 
     /**
-     * @method
-     * @name bit2me#cancelOrder
      * @description cancels an open order
      * @see https://api.bit2me.com/docs/pro/api-reference/trading/v1/trading/order/id/delete
-     * @param {string} id order id
      * @param {string} [symbol] not used by bit2me.cancelOrder
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("id", id);
-        Map<String, Object> response = (this.privateDeleteV1TradingOrderId(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateDeleteV1TradingOrderId(this.extend(request, params))).join();
         //
         //     {
         //         "cancelReason": "CR-1: User request",
@@ -972,35 +919,31 @@ public class Bit2me extends Bit2meApi {
         //         "userId": "2bf436fc-43e6-459a-b647-6b446f72ad96"
         //     }
         //
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     /**
-     * @method
-     * @name bit2me#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://api.bit2me.com/docs/pro/api-reference/trading/v1/trading/order/id/get
      * @see https://api.bit2me.com/docs/pro/api-reference/trading/v1/trading/order/get
      * @param {string} id the order id
      * @param {string} [symbol] not used by bit2me.fetchOrder
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.clientOrderId] fetch the order by its client order id instead of its id
-     * @returns {object} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        String clientOrderId = this.safeString(parameters, "clientOrderId");
+        String clientOrderId = this.safeString(params, "clientOrderId");
         if (((clientOrderId) != null)) {
-            Map<String, Object> query = this.omit(parameters, "clientOrderId");
+            Map<String, Object> query = this.omit(params, "clientOrderId");
             Map<String, Object> requestByClientId = new HashMap<String, Object>();
             requestByClientId.put("clientOrderId", clientOrderId);
             List<Object> orders = (this.privateGetV1TradingOrder(this.extend(requestByClientId, query))).join();
@@ -1009,11 +952,11 @@ public class Bit2me extends Bit2meApi {
                 throw new OrderNotFound(((this.id + " fetchOrder() could not find an order with clientOrderId ") + clientOrderId));
             }
             Map<String, Object> first = this.safeDict(orders, 0L, new HashMap<String, Object>());
-            return this.parseOrder(first, market);
+            return new Order(this.parseOrder(first, market));
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("id", id);
-        Map<String, Object> response = (this.privateGetV1TradingOrderId(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetV1TradingOrderId(this.extend(request, params))).join();
         //
         //     {
         //         "cancelReason": null,
@@ -1038,33 +981,27 @@ public class Bit2me extends Bit2meApi {
         //         "userId": "2bf436fc-43e6-459a-b647-6b446f72ad96"
         //     }
         //
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     /**
-     * @method
-     * @name bit2me#fetchOrders
      * @description fetches information on multiple orders made by the user
      * @see https://api.bit2me.com/docs/pro/api-reference/trading/v1/trading/order/get
-     * @param {string} [symbol] unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve, default 100, max 100
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch orders for
      * @param {int} [params.offset] the number of orders to skip, for pagination
      * @param {string} [params.status] only orders in exactly this status, one of 'open', 'inactive', 'filled', 'cancelled'
      * @param {string} [params.status_in] comma-separated statuses to include
      * @param {string} [params.clientOrderId] comma-separated client order ids to filter by
-     * @returns {Order[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
             market = this.market(symbol);
@@ -1073,8 +1010,8 @@ public class Bit2me extends Bit2meApi {
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 100L));
         }
-        List<?> _arr0 = (List<?>) (this.handleParamInteger(parameters, "until", null));
-        Long until = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        List<?> _arr0 = (List<?>) (this.handleParamInteger(params, "until", null));
+        Long until = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         // startTime and endTime must always be sent together
         if ((((((since) != null))) || ((((until) != null))))) {
@@ -1113,99 +1050,75 @@ public class Bit2me extends Bit2meApi {
         //         }
         //     ]
         //
-        return this.parseOrders(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(response, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name bit2me#fetchOpenOrders
      * @description fetch all unfilled currently open orders, including stop-limit orders waiting for their trigger
      * @see https://api.bit2me.com/docs/pro/api-reference/trading/v1/trading/order/get
-     * @param {string} [symbol] unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of open order structures to retrieve, default 100, max 100
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch orders for
-     * @returns {Order[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("status_in", "open,inactive");
-        return (this.fetchOrders(symbol, since, limit, this.extend(request, parameters))).join();
+        return (this.fetchOrders(symbol, since, limit, this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name bit2me#fetchClosedOrders
      * @description fetches information on multiple filled orders made by the user
      * @see https://api.bit2me.com/docs/pro/api-reference/trading/v1/trading/order/get
-     * @param {string} [symbol] unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve, default 100, max 100
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch orders for
-     * @returns {Order[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("status", "filled");
-        return (this.fetchOrders(symbol, since, limit, this.extend(request, parameters))).join();
+        return (this.fetchOrders(symbol, since, limit, this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name bit2me#fetchCanceledOrders
      * @description fetches information on multiple canceled orders made by the user
      * @see https://api.bit2me.com/docs/pro/api-reference/trading/v1/trading/order/get
-     * @param {string} [symbol] unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve, default 100, max 100
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch orders for
-     * @returns {Order[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("status", "cancelled");
-        return (this.fetchOrders(symbol, since, limit, this.extend(request, parameters))).join();
+        return (this.fetchOrders(symbol, since, limit, this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name bit2me#fetchCanceledAndClosedOrders
      * @description fetches information on multiple canceled and filled orders made by the user
      * @see https://api.bit2me.com/docs/pro/api-reference/trading/v1/trading/order/get
-     * @param {string} [symbol] unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve, default 100, max 100
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch orders for
-     * @returns {Order[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<List<Order>> fetchCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("status_in", "filled,cancelled");
-        return (this.fetchOrders(symbol, since, limit, this.extend(request, parameters))).join();
+        return (this.fetchOrders(symbol, since, limit, this.extend(request, params))).join();
     }
 
     public String parseOrderStatus(String status) {
@@ -1256,7 +1169,7 @@ public class Bit2me extends Bit2meApi {
         Map<String, Object> resolvedMarket = this.safeMarket(marketId, market, null, null);
         Long timestamp = this.parse8601(this.safeString(order, "createdAt"));
         String rawType = this.safeString(order, "orderType");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         Double feeCost = this.safeNumber(order, "feeAmount", null);
         if (((feeCost) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -1292,26 +1205,20 @@ public class Bit2me extends Bit2meApi {
     }
 
     /**
-     * @method
-     * @name bit2me#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://api.bit2me.com/docs/pro/api-reference/trading/v1/trading/trade/get
-     * @param {string} [symbol] unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
      * @param {int} [limit] the maximum number of trade structures to retrieve, default 50, max 50
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch trades for
      * @param {int} [params.offset] the number of trades to skip, for pagination
-     * @returns {Trade[]} a list of [trade structures](https://docs.ccxt.com/#/?id=trade-structure)
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
             market = this.market(symbol);
@@ -1320,8 +1227,8 @@ public class Bit2me extends Bit2meApi {
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 50L));
         }
-        List<?> _arr0 = (List<?>) (this.handleParamInteger(parameters, "until", null));
-        Long until = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        List<?> _arr0 = (List<?>) (this.handleParamInteger(params, "until", null));
+        Long until = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         // startTime and endTime must always be sent together
         if ((((((since) != null))) || ((((until) != null))))) {
@@ -1360,36 +1267,28 @@ public class Bit2me extends Bit2meApi {
         //         "total": 12
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseTrades(data, market, since, limit, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(data, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name bit2me#fetchOrderTrades
      * @description fetch all the trades made from a single order
      * @see https://api.bit2me.com/docs/pro/api-reference/trading/v1/trading/order/id/trades/get
-     * @param {string} id order id
-     * @param {string} [symbol] unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures](https://docs.ccxt.com/#/?id=trade-structure)
      */
-    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, params));
     }
 
-    private Object fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("id", id);
-        List<Object> response = (this.privateGetV1TradingOrderIdTrades(this.extend(request, parameters))).join();
+        List<Object> response = (this.privateGetV1TradingOrderIdTrades(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -1415,28 +1314,23 @@ public class Bit2me extends Bit2meApi {
         //         }
         //     ]
         //
-        return this.parseTrades(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(response, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name bit2me#transfer
      * @description transfer currency internally between the bit2me wallet and the trading (pro) wallet
      * @see https://api.bit2me.com/docs/pro/api-reference/funding/v1/trading/wallet/deposit/post
      * @see https://api.bit2me.com/docs/pro/api-reference/funding/v1/trading/wallet/withdraw/post
-     * @param {string} code unified currency code
      * @param {float} amount amount to transfer
      * @param {string} fromAccount 'funding' (the bit2me wallet) or 'spot' (the trading wallet)
      * @param {string} toAccount 'funding' (the bit2me wallet) or 'spot' (the trading wallet)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transfer structure](https://docs.ccxt.com/#/?id=transfer-structure)
      */
-    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, parameters)).thenApply(TransferEntry::new);
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, params));
     }
 
-    private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TransferEntry transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> currency = this.currency(code);
         Object accountsByType = ((this.options) == null ? null : (this.options).get("accountsByType"));
@@ -1450,7 +1344,7 @@ public class Bit2me extends Bit2meApi {
         if (((!(Boolean.TRUE.equals(deposit))) && (!(Boolean.TRUE.equals(withdraw))))) {
             throw new BadRequest((this.id + " transfer() only supports transfers between the funding account (bit2me wallet) and the spot account (trading wallet)"));
         }
-        Map<String, Object> query = this.extend(request, parameters);
+        Map<String, Object> query = this.extend(request, params);
         Map<String, Object> response = ((Boolean.TRUE.equals(deposit)) ? ((this.privatePostV1TradingWalletDeposit(query)).join()) : ((this.privatePostV1TradingWalletWithdraw(query)).join()));
         //
         //     {
@@ -1468,30 +1362,25 @@ public class Bit2me extends Bit2meApi {
         (transfer).put("amount", amount);
         (transfer).put("fromAccount", fromAccount);
         (transfer).put("toAccount", toAccount);
-        return transfer;
+        return new TransferEntry(transfer);
     }
 
     /**
-     * @method
-     * @name bit2me#fetchTransfers
      * @description fetch the history of movements between the bit2me wallet and the trading (pro) wallet
      * @see https://api.bit2me.com/docs/pro/api-reference/funding/v1/trading/movement/get
      * @param {string} [code] unified currency code of the currency transferred
-     * @param {int} [since] the earliest time in ms to fetch transfers for
      * @param {int} [limit] the maximum number of transfer structures to retrieve, default 100, max 100
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch transfers for
      * @param {string} [params.movementType] 'deposit' or 'withdrawal', to fetch only one direction
-     * @returns {object[]} a list of [transfer structures](https://docs.ccxt.com/#/?id=transfer-structure)
      */
-    public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(TransferEntry::new).collect(Collectors.toList()));
+    public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, params));
     }
 
-    private Object fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<TransferEntry> fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((code) != null)) {
             currency = this.currency(code);
@@ -1503,8 +1392,8 @@ public class Bit2me extends Bit2meApi {
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 100L));
         }
-        List<?> _arr0 = (List<?>) (this.handleParamInteger(parameters, "until", null));
-        Long until = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        List<?> _arr0 = (List<?>) (this.handleParamInteger(params, "until", null));
+        Long until = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((until) != null)) {
             (request).put("to", this.iso8601(until));
@@ -1524,7 +1413,7 @@ public class Bit2me extends Bit2meApi {
         //         }
         //     ]
         //
-        return this.parseTransfers(response, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransfers(response, currency, since, limit, new HashMap<String, Object>()), TransferEntry.class, TransferEntry::new);
     }
 
     public Map<String, Object> parseTransfer(Map<String, Object> transfer, Map<String, Object> currency) {
@@ -1603,15 +1492,15 @@ public class Bit2me extends Bit2meApi {
         return this.milliseconds();
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
-        Map<String, Object> requestHeaders = (Map<String, Object>) null;
+        Map<String, Object> requestHeaders = null;
         String requestBody = null;
-        Map<String, Object> query = (Map<String, Object>) (this.omit(parameters, this.extractParams(path)));
-        String url = ("/" + this.implodeParams(path, parameters));
+        Map<String, Object> query = (Map<String, Object>) (this.omit(params, this.extractParams(path)));
+        String url = ("/" + this.implodeParams(path, params));
         Boolean isGetOrDelete = (((java.util.Objects.equals(method, "GET"))) || ((java.util.Objects.equals(method, "DELETE"))));
         if (Boolean.TRUE.equals(isGetOrDelete)) {
             if ((((long) (new ArrayList<String>((query).keySet())).size()) > (0L))) {
@@ -1670,7 +1559,7 @@ public class Bit2me extends Bit2meApi {
         //     {"statusCode":412,"error":"Precondition Failed","message":"...","errorPayload":{"code":"ORDER_AMOUNT_LOWER_MARKET_MIN"}}
         //
         String errorCode = this.safeString2(response, "code", "statusCode");
-        List<Object> errorsList = (List<Object>) (Object) (this.safeList(response, "errors", (List<Object>) null));
+        List<Object> errorsList = this.safeList(response, "errors", null);
         Map<String, Object> errorPayload = this.safeDict(response, "errorPayload", new HashMap<String, Object>());
         String payloadCode = this.safeString(errorPayload, "code");
         if ((((((((errorCode) != null))) || ((((errorsList) != null))))) || ((((payloadCode) != null))))) {

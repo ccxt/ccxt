@@ -39,7 +39,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Paradex extends ParadexApi {
     public Paradex() {
@@ -55,20 +54,17 @@ public class Paradex extends ParadexApi {
     }
 
     /**
-     * @method
-     * @name paradex#fetchTime
      * @description fetches the current integer timestamp in milliseconds from the exchange server
      * @see https://docs.paradex.trade/api/prod/system/get-time-unix-milliseconds
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.longValue() : null);
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(params));
     }
 
-    private Object fetchTimeCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetSystemTime(parameters)).join();
+    private Long fetchTimeCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetSystemTime(params)).join();
         //
         //     {
         //         "server_time": "1681493415023"
@@ -78,20 +74,16 @@ public class Paradex extends ParadexApi {
     }
 
     /**
-     * @method
-     * @name paradex#fetchStatus
      * @description the latest known information on the availability of the exchange API
      * @see https://docs.paradex.trade/api/prod/system/get-state
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
      */
-    public CompletableFuture<Status> fetchStatus(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(parameters)).thenApply(Status::new);
+    public CompletableFuture<Status> fetchStatus(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(params));
     }
 
-    private Object fetchStatusCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetSystemState(parameters)).join();
+    private Status fetchStatusCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetSystemState(params)).join();
         //
         //     {
         //         "status": "ok"
@@ -105,27 +97,23 @@ public class Paradex extends ParadexApi {
         _m0.put("eta", null);
         _m0.put("url", null);
         _m0.put("info", response);
-        return _m0;
+        return new Status(_m0);
     }
 
     /**
-     * @method
-     * @name paradex#fetchMarkets
      * @description retrieves data on all markets for paradex
      * @see https://docs.paradex.trade/api/prod/markets/get-markets
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string[]|string} [params.types] the market types to load, any of 'swap', 'spot' and 'option' as a list or a comma separated string, default is options.fetchMarkets.types, which loads all of them
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Object fetchMarketsOptions = ((this.options) == null ? null : (this.options).get("fetchMarkets"));
         // the types come from params or the option, as a list or a comma separated string such as 'swap,spot'
-        Object typesSource = (((((parameters) != null && (parameters).containsKey("types")))) ? (parameters) : (fetchMarketsOptions));
+        Object typesSource = (((((params) != null && (params).containsKey("types")))) ? (params) : (fetchMarketsOptions));
         List<String> types = new ArrayList<String>(Arrays.asList("swap", "spot", "option"));
         String typesString = this.safeString(typesSource, "types");
         if (((typesString) != null)) {
@@ -136,7 +124,7 @@ public class Paradex extends ParadexApi {
                 types = typesList;
             }
         }
-        Map<String, Object> request = this.omit(parameters, "types");
+        Map<String, Object> request = this.omit(params, "types");
         Map<String, Object> response = (this.publicGetMarkets(request)).join();
         //
         //     {
@@ -171,7 +159,7 @@ public class Paradex extends ParadexApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "results", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "results", new ArrayList<Object>());
         // the endpoint has no type filter, so unwanted kinds are dropped before the costly parse
         Map<String, Object> assetKinds = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (types).size()); i++) {
@@ -572,20 +560,15 @@ public class Paradex extends ParadexApi {
     }
 
     /**
-     * @method
-     * @name paradex#fetchTradingFee
      * @description fetch the trading fees for a market
      * @see https://docs.paradex.trade/api/prod/markets/get-markets
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, parameters)).thenApply(TradingFeeInterface::new);
+    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, params));
     }
 
-    private Object fetchTradingFeeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFeeInterface fetchTradingFeeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchTradingFee() requires a symbol argument"));
         }
@@ -595,7 +578,7 @@ public class Paradex extends ParadexApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetMarkets(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetMarkets(this.extend(request, params))).join();
         //
         //     {
         //         "results": [
@@ -615,29 +598,26 @@ public class Paradex extends ParadexApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "results", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "results", new ArrayList<Object>());
         Map<String, Object> first = this.safeDict(data, 0L, new HashMap<String, Object>());
-        return this.parseTradingFee(first, market);
+        return new TradingFeeInterface(this.parseTradingFee(first, market));
     }
 
     /**
-     * @method
-     * @name paradex#fetchTradingFees
      * @description fetch the trading fees for multiple markets
      * @see https://docs.paradex.trade/api/prod/markets/get-markets
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
-    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(parameters)).thenApply(TradingFees::new);
+    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(params));
     }
 
-    private Object fetchTradingFeesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFees fetchTradingFeesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.publicGetMarkets(parameters)).join();
+        Map<String, Object> response = (this.publicGetMarkets(params)).join();
         //
         //     {
         //         "results": [
@@ -657,49 +637,42 @@ public class Paradex extends ParadexApi {
         //         ]
         //     }
         //
-        List<Object> fees = (List<Object>) (Object) (this.safeList(response, "results", new ArrayList<Object>()));
+        List<Object> fees = this.safeList(response, "results", new ArrayList<Object>());
         // markets left out by options.fetchMarkets.types are skipped
         List<Object> loadedFees = this.filterLoadedSummaries(fees, null);
         Map<String, Object> result = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (loadedFees).size()); i++) {
-            Map<String, Object> fee = this.parseTradingFee(this.extend(new HashMap<String, Object>(), ((loadedFees) == null || (i) < 0 || (i) >= (loadedFees).size() ? null : (loadedFees).get(i))), (Map<String, Object>) null);
+            Map<String, Object> fee = this.parseTradingFee(this.extend(new HashMap<String, Object>(), ((loadedFees) == null || (i) < 0 || (i) >= (loadedFees).size() ? null : (loadedFees).get(i))), null);
             String symbol = this.safeString(fee, "symbol");
             (result).put((symbol), fee);
         }
-        return result;
+        return new TradingFees(result);
     }
 
     /**
-     * @method
-     * @name paradex#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://docs.paradex.trade/api/prod/markets/klines
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest candle to fetch
      * @param {string} [params.price] "last", "mark", "index" (sent as "underlying"), default is "last"
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Long maxLimit = 1000L;
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOHLCV", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, maxLimit)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, maxLimit)).join()), OHLCV.class, OHLCV::new);
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -749,8 +722,8 @@ public class Paradex extends ParadexApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "results", new ArrayList<Object>()));
-        return this.parseOHLCVs(data, market, timeframe, since, limit, false);
+        List<Object> data = this.safeList(response, "results", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOHLCVs(data, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -768,27 +741,23 @@ public class Paradex extends ParadexApi {
     }
 
     /**
-     * @method
-     * @name paradex#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market", this.summaryMarketId(symbolsNormalized));
-        Map<String, Object> response = (this.publicGetMarketsSummary(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetMarketsSummary(this.extend(request, params))).join();
         //
         //     {
         //         "results": [
@@ -810,17 +779,14 @@ public class Paradex extends ParadexApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "results", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "results", new ArrayList<Object>());
         if (java.util.Objects.equals(this.safeString(request, "market"), "ALL")) {
-            return this.parseTickers(this.filterLoadedSummaries(data, null), symbolsNormalized, new HashMap<String, Object>());
+            return new Tickers(this.parseTickers(this.filterLoadedSummaries(data, null), symbolsNormalized, new HashMap<String, Object>()));
         }
-        return this.parseTickers(data, symbolsNormalized, new HashMap<String, Object>());
+        return new Tickers(this.parseTickers(data, symbolsNormalized, new HashMap<String, Object>()));
     }
 
     /**
-     * @method
-     * @ignore
-     * @name paradex#summaryMarketId
      * @description the market a markets/summary request asks for, the endpoint takes one market id or ALL, which answers for every market on the venue in megabytes, so a single symbol is asked for by name
      * @param {string[]|undefined} symbols unified market symbols
      * @returns {string} the market id, or ALL
@@ -836,9 +802,6 @@ public class Paradex extends ParadexApi {
     }
 
     /**
-     * @method
-     * @ignore
-     * @name paradex#filterLoadedSummaries
      * @description keeps the markets or markets/summary rows of loaded markets, the endpoints also answer for the USDC collateral and for market types left out by options.fetchMarkets.types
      * @param {object[]} summaries the results of markets or markets/summary
      * @param {string} [marketType] keep this market type only
@@ -857,7 +820,7 @@ public class Paradex extends ParadexApi {
                 if (((marketType) == null)) {
                     (result).add(summary);
                 } else {
-                    Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, null, null);
+                    Map<String, Object> market = this.safeMarket(marketId, null, null, null);
                     if (java.util.Objects.equals(this.safeString(market, "type"), marketType)) {
                         (result).add(summary);
                     }
@@ -868,27 +831,22 @@ public class Paradex extends ParadexApi {
     }
 
     /**
-     * @method
-     * @name paradex#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetMarketsSummary(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetMarketsSummary(this.extend(request, params))).join();
         //
         //     {
         //         "results": [
@@ -910,9 +868,9 @@ public class Paradex extends ParadexApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "results", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "results", new ArrayList<Object>());
         Map<String, Object> ticker = this.safeDict(data, 0L, new HashMap<String, Object>());
-        return this.parseTicker(ticker, market);
+        return new Ticker(this.parseTicker(ticker, market));
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -969,61 +927,52 @@ public class Paradex extends ParadexApi {
     }
 
     /**
-     * @method
-     * @name paradex#fetchFundingRates
      * @description fetches the current funding rate for multiple markets
      * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
      * @param {string[]} [symbols] unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, parameters)).thenApply(FundingRates::new);
+    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, params));
     }
 
-    private Object fetchFundingRatesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRates fetchFundingRatesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market", this.summaryMarketId(symbolsNormalized));
-        Map<String, Object> response = (this.publicGetMarketsSummary(this.extend(request, parameters))).join();
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "results", new ArrayList<Object>()));
+        Map<String, Object> response = (this.publicGetMarketsSummary(this.extend(request, params))).join();
+        List<Object> data = this.safeList(response, "results", new ArrayList<Object>());
         // only a perpetual funds, the other rows are dropped before they are parsed
         if (java.util.Objects.equals(this.safeString(request, "market"), "ALL")) {
-            return this.parseFundingRates(this.filterLoadedSummaries(data, "swap"), symbolsNormalized);
+            return new FundingRates(this.parseFundingRates(this.filterLoadedSummaries(data, "swap"), symbolsNormalized));
         }
-        return this.parseFundingRates(data, symbolsNormalized);
+        return new FundingRates(this.parseFundingRates(data, symbolsNormalized));
     }
 
     /**
-     * @method
-     * @name paradex#fetchFundingRate
      * @description fetches the current funding rate
      * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, params));
     }
 
-    private Object fetchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         String marketSymbol = (String) (((market) == null ? null : (market).get("symbol")));
-        Map<String, Object> rates = (Map<String, Object>) (Object) ((this.fetchFundingRates(new ArrayList<String>(Arrays.asList(marketSymbol)), parameters)).join());
-        Map<String, Object> rate = this.safeDict(rates, marketSymbol, (Map<String, Object>) null);
+        Map<String, Object> rates = (this.fetchFundingRates(new ArrayList<String>(Arrays.asList(marketSymbol)), params)).join();
+        Map<String, Object> rate = this.safeDict(rates, marketSymbol, null);
         if (((rate) == null)) {
             throw new BadSymbol(((this.id + " fetchFundingRate() could not find a funding rate for ") + symbol));
         }
-        return rate;
+        return new FundingRate(rate);
     }
 
     public Map<String, Object> parseFundingRate(Map<String, Object> contract, Map<String, Object> market) {
@@ -1085,22 +1034,17 @@ public class Paradex extends ParadexApi {
     }
 
     /**
-     * @method
-     * @name paradex#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.paradex.trade/api/prod/markets/get-orderbook
-     * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] the maximum amount of order book entries to return, up to 100 per side, default is 20
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.price_tick] aggregate the levels to this price increment, one of the values the market allows
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1110,7 +1054,7 @@ public class Paradex extends ParadexApi {
         if (((limit) != null)) {
             (request).put("depth", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 100L));
         }
-        Map<String, Object> response = (this.publicGetOrderbookMarket(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetOrderbookMarket(this.extend(request, params))).join();
         //
         //     {
         //         "market": "BTC-USD-PERP",
@@ -1133,36 +1077,29 @@ public class Paradex extends ParadexApi {
         Long timestamp = this.safeInteger(response, "last_updated_at");
         Map<String, Object> orderbook = this.parseOrderBook(response, ((market) == null ? null : (market).get("symbol")), timestamp, null, null, null, null, null);
         (orderbook).put("nonce", this.safeInteger(response, "seq_no"));
-        return orderbook;
+        return new OrderBook(orderbook);
     }
 
     /**
-     * @method
-     * @name paradex#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://docs.paradex.trade/api/prod/trades/trades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch trades for
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchTrades", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchTrades", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallCursor("fetchTrades", this::fetchTrades, null, null, symbol, since, limit, paramsPaginate, "next", "cursor", null, 100L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallCursor("fetchTrades", this::fetchTrades, null, null, symbol, since, limit, paramsPaginate, "next", "cursor", null, 100L)).join()), Trade.class, Trade::new);
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1194,14 +1131,14 @@ public class Paradex extends ParadexApi {
         //         ]
         //     }
         //
-        List<Object> trades = (List<Object>) (Object) (this.safeList(response, "results", new ArrayList<Object>()));
+        List<Object> trades = this.safeList(response, "results", new ArrayList<Object>());
         List<Object> tagged = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (trades).size()); i++) {
             Map<String, Object> _m2 = new HashMap<String, Object>();
             _m2.put("next", this.safeString(response, "next"));
             (tagged).add(this.extend(((trades) == null || (i) < 0 || (i) >= (trades).size() ? null : (trades).get(i)), _m2));
         }
-        return this.parseTrades(tagged, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(tagged, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -1273,20 +1210,18 @@ public class Paradex extends ParadexApi {
     }
 
     /**
-     * @method
-     * @name paradex#fetchOpenInterest
      * @description retrieves the open interest of a contract trading pair
      * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
      * @param {string} symbol unified CCXT market symbol
      * @param {object} [params] exchange specific parameters
      * @returns {object} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, parameters)).thenApply(OpenInterest::new);
+    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, params));
     }
 
-    private Object fetchOpenInterestCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OpenInterest fetchOpenInterestCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1296,7 +1231,7 @@ public class Paradex extends ParadexApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetMarketsSummary(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetMarketsSummary(this.extend(request, params))).join();
         //
         //     {
         //         "results": [
@@ -1318,9 +1253,9 @@ public class Paradex extends ParadexApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "results", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "results", new ArrayList<Object>());
         Map<String, Object> interest = this.safeDict(data, 0L, new HashMap<String, Object>());
-        return this.parseOpenInterest(interest, market);
+        return new OpenInterest(this.parseOpenInterest(interest, market));
     }
 
     public Map<String, Object> parseOpenInterest(Object interest, Map<String, Object> market) {
@@ -1373,11 +1308,11 @@ public class Paradex extends ParadexApi {
     }
 
     public CompletableFuture<Map<String, Object>> getSystemConfig() {
-        return BaseExchange.supplyAsync(() -> this.getSystemConfigCore()).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.getSystemConfigCore());
     }
 
-    private Object getSystemConfigCore() {
-        if (((this.safeDict(this.options, "systemConfig", (Map<String, Object>) null)) == null)) {
+    private Map<String, Object> getSystemConfigCore() {
+        if (((this.safeDict(this.options, "systemConfig", null)) == null)) {
             Map<String, Object> response = (this.publicGetSystemConfig()).join();
             (this.options).put("systemConfig", response);
         }
@@ -1385,10 +1320,10 @@ public class Paradex extends ParadexApi {
     }
 
     public CompletableFuture<Map<String, Object>> prepareParadexDomain(Boolean l1) {
-        return BaseExchange.supplyAsync(() -> this.prepareParadexDomainCore(l1)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.prepareParadexDomainCore(l1));
     }
 
-    private Object prepareParadexDomainCore(Boolean l1) {
+    private Map<String, Object> prepareParadexDomainCore(Boolean l1) {
         if (l1 == null) { l1 = false; }
         Map<String, Object> systemConfig = (this.getSystemConfig()).join();
         if (Boolean.TRUE.equals(l1)) {
@@ -1406,11 +1341,11 @@ public class Paradex extends ParadexApi {
     }
 
     public CompletableFuture<Map<String, Object>> retrieveAccount() {
-        return BaseExchange.supplyAsync(() -> this.retrieveAccountCore()).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.retrieveAccountCore());
     }
 
-    private Object retrieveAccountCore() {
-        if (((this.safeDict(this.options, "paradexAccount", (Map<String, Object>) null)) == null)) {
+    private Map<String, Object> retrieveAccountCore() {
+        if (((this.safeDict(this.options, "paradexAccount", null)) == null)) {
             this.checkRequiredCredentials(true);
             Map<String, Object> systemConfig = (this.getSystemConfig()).join();
             Map<String, Object> domain = (this.prepareParadexDomain(true)).join();
@@ -1429,12 +1364,12 @@ public class Paradex extends ParadexApi {
         return this.safeDict(this.options, "paradexAccount", new HashMap<String, Object>());
     }
 
-    public CompletableFuture<Map<String, Object>> onboarding(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.onboardingCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> onboarding(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.onboardingCore(params));
     }
 
-    private Object onboardingCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> onboardingCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> account = (this.retrieveAccount()).join();
         Map<String, Object> req = new HashMap<String, Object>();
         req.put("action", "Onboarding");
@@ -1450,16 +1385,16 @@ public class Paradex extends ParadexApi {
         request.put("signature", signature);
         request.put("account", this.safeString(account, "address"));
         request.put("public_key", this.safeString(account, "publicKey"));
-        Map<String, Object> response = (this.privatePostOnboarding(this.extend(parameters, request))).join();
+        Map<String, Object> response = (this.privatePostOnboarding(this.extend(params, request))).join();
         return response;
     }
 
-    public CompletableFuture<String> authenticateRest(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.authenticateRestCore(parameters)).thenApply(res -> (String) res);
+    public CompletableFuture<String> authenticateRest(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.authenticateRestCore(params));
     }
 
-    private Object authenticateRestCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private String authenticateRestCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String cachedToken = this.safeString(this.options, "authToken");
         Long now = this.parseToInt(this.nonce());
         if (((cachedToken) != null)) {
@@ -1505,7 +1440,7 @@ public class Paradex extends ParadexApi {
         request.put("account", this.safeString(account, "address"));
         request.put("timestamp", now);
         request.put("expiration", expires);
-        Map<String, Object> response = (this.privatePostAuth(this.extend(parameters, request))).join();
+        Map<String, Object> response = (this.privatePostAuth(this.extend(params, request))).join();
         //
         // {
         //     jwt_token: "ooooccxtooootoooootheoooomoonooooo"
@@ -1587,7 +1522,7 @@ public class Paradex extends ParadexApi {
             postOnly = (java.util.Objects.equals(timeInForce, "PO"));
         }
         Long lastUpdateTimestamp = this.safeInteger(order, "last_updated_at");
-        List<Object> flags = (List<Object>) (Object) (this.safeList(order, "flags", (List<Object>) null));
+        List<Object> flags = this.safeList(order, "flags", null);
         Boolean reduceOnly = null;
         if (((flags) != null)) {
             reduceOnly = this.inArray("REDUCE_ONLY", flags);
@@ -1676,8 +1611,8 @@ public class Paradex extends ParadexApi {
         return instruction;
     }
 
-    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((type) == null)) {
             throw new ArgumentsRequired((this.id + " requires a type argument"));
         }
@@ -1685,7 +1620,7 @@ public class Paradex extends ParadexApi {
             throw new ArgumentsRequired((this.id + " requires a side argument"));
         }
         Map<String, Object> market = this.market(symbol);
-        Boolean reduceOnlyParam = this.safeBool2(parameters, "reduceOnly", "reduce_only", null);
+        Boolean reduceOnlyParam = this.safeBool2(params, "reduceOnly", "reduce_only", null);
         Boolean reduceOnly = (java.util.Objects.equals(reduceOnlyParam, true));
         String orderType = (type).toUpperCase();
         String orderSide = (side).toUpperCase();
@@ -1693,15 +1628,15 @@ public class Paradex extends ParadexApi {
         request.put("market", ((market) == null ? null : (market).get("id")));
         request.put("side", orderSide);
         request.put("type", orderType);
-        String triggerPrice = this.safeString2(parameters, "triggerPrice", "stopPrice");
-        String stopLossPrice = this.safeString(parameters, "stopLossPrice");
-        String takeProfitPrice = this.safeString(parameters, "takeProfitPrice");
+        String triggerPrice = this.safeString2(params, "triggerPrice", "stopPrice");
+        String stopLossPrice = this.safeString(params, "stopLossPrice");
+        String takeProfitPrice = this.safeString(params, "takeProfitPrice");
         Boolean isMarket = java.util.Objects.equals(orderType, "MARKET");
         Boolean isTakeProfitOrder = (((takeProfitPrice) != null));
         Boolean isStopLossOrder = (((stopLossPrice) != null));
         Boolean isStopOrder = (((((((triggerPrice) != null))) || (Boolean.TRUE.equals(isTakeProfitOrder)))) || (Boolean.TRUE.equals(isStopLossOrder)));
-        String timeInForce = this.safeStringUpper(parameters, "timeInForce");
-        Boolean postOnly = this.isPostOnly(isMarket, false, parameters);
+        String timeInForce = this.safeStringUpper(params, "timeInForce");
+        Boolean postOnly = this.isPostOnly(isMarket, false, params);
         String instruction = "GTC";
         if (((timeInForce) != null)) {
             instruction = this.encodeTimeInForce(timeInForce);
@@ -1723,11 +1658,11 @@ public class Paradex extends ParadexApi {
         if ((((((price) != null))) && (!(Boolean.TRUE.equals(isMarket))))) {
             (request).put("price", this.priceToPrecision(symbol, price));
         }
-        String clientOrderId = this.safeStringN(parameters, new ArrayList<String>(Arrays.asList("clOrdID", "clientOrderId", "client_order_id")));
+        String clientOrderId = this.safeStringN(params, new ArrayList<String>(Arrays.asList("clOrdID", "clientOrderId", "client_order_id")));
         if (((clientOrderId) != null)) {
             (request).put("client_id", clientOrderId);
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionAndParams2(parameters, "createOrder", "recvWindow", "recv_window", null));
+        List<?> _arr0 = (List<?>) (this.handleOptionAndParams2(params, "createOrder", "recvWindow", "recv_window", null));
         Object recvWindow = (_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0));
         Map<String, Object> paramsRecvWindow = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((recvWindow) != null)) {
@@ -1769,10 +1704,10 @@ public class Paradex extends ParadexApi {
     }
 
     public CompletableFuture<Map<String, Object>> signOrderRequest(Map<String, Object> request, Boolean modify) {
-        return BaseExchange.supplyAsync(() -> this.signOrderRequestCore(request, modify)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.signOrderRequestCore(request, modify));
     }
 
-    private Object signOrderRequestCore(Map<String, Object> request, Boolean modify) {
+    private Map<String, Object> signOrderRequestCore(Map<String, Object> request, Boolean modify) {
         if (modify == null) { modify = false; }
         Map<String, Object> account = (this.retrieveAccount()).join();
         Long now = this.milliseconds();
@@ -1839,16 +1774,12 @@ public class Paradex extends ParadexApi {
     }
 
     /**
-     * @method
-     * @name paradex#createOrder
      * @description create a trade order
      * @see https://docs.paradex.trade/api/prod/orders/new
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.stopPrice] alias for triggerPrice
      * @param {float} [params.triggerPrice] The price a trigger order is triggered at
      * @param {float} [params.stopLossPrice] the price that a stop loss order is triggered at, an amount of 0 closes the whole position
@@ -1858,20 +1789,19 @@ public class Paradex extends ParadexApi {
      * @param {bool} [params.reduceOnly] Ensures that the executed order does not flip the opened position.
      * @param {string} [params.clientOrderId] a unique id for the order
      * @param {int} [params.recvWindow] the number of milliseconds after the signature timestamp the order is accepted for, the exchange applies its own default when omitted
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticateRest(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> request = this.createOrderRequest(symbol, type, side, amount, price, parameters);
+        Map<String, Object> request = this.createOrderRequest(symbol, type, side, amount, price, params);
         request = (this.signOrderRequest(request, false)).join();
         Map<String, Object> response = (this.privatePostOrders(request)).join();
         //
@@ -1903,33 +1833,28 @@ public class Paradex extends ParadexApi {
         // }
         //
         Map<String, Object> order = this.parseOrder(response, market);
-        return order;
+        return new Order(order);
     }
 
     /**
-     * @method
-     * @name paradex#editOrder
      * @description edit an open limit order or TPSL order
      * @see https://docs.paradex.trade/api/prod/orders/modify
-     * @param {string} id order id
      * @param {string} symbol unified symbol of the market to edit an order in
      * @param {string} type 'limit' or a TPSL order type
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of the currency you want to trade in units of the base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, required for limit orders and ignored for market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.stopPrice] alias for triggerPrice
      * @param {float} [params.triggerPrice] The price a trigger order is triggered at
      * @param {float} [params.stopLossPrice] the price a stop loss order is triggered at
      * @param {float} [params.takeProfitPrice] the price a take profit order is triggered at
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((amount) == null)) {
             throw new ArgumentsRequired((this.id + " editOrder() requires an amount argument"));
         }
@@ -1942,7 +1867,7 @@ public class Paradex extends ParadexApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> request = this.createOrderRequest(symbol, type, side, amount, price, parameters);
+        Map<String, Object> request = this.createOrderRequest(symbol, type, side, amount, price, params);
         request = this.omit(request, new ArrayList<String>(Arrays.asList("instruction", "client_id", "flags", "recv_window")));
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("order_id", id);
@@ -1984,38 +1909,34 @@ public class Paradex extends ParadexApi {
         //         "type": "MARKET"
         //     }
         //
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     /**
-     * @method
-     * @name paradex#createOrders
      * @description create a list of trade orders
      * @see https://docs.paradex.trade/api/prod/orders/batch
      * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, params));
     }
 
-    private Object createOrdersCore(List<?> orders, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> createOrdersCore(List<?> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticateRest(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<Object> ordersRequests = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (orders).size()); i++) {
-            Map<String, Object> rawOrder = this.safeDict(orders, i, (Map<String, Object>) null);
+            Map<String, Object> rawOrder = this.safeDict(orders, i, null);
             String symbol = this.safeString(rawOrder, "symbol");
             String type = this.safeString(rawOrder, "type");
             String side = this.safeString(rawOrder, "side");
             Double amount = this.safeNumber(rawOrder, "amount", null);
             Double price = this.safeNumber(rawOrder, "price", null);
             Map<String, Object> orderParams = this.safeDict(rawOrder, "params", new HashMap<String, Object>());
-            Map<String, Object> extendedParams = this.extend(parameters, orderParams);
+            Map<String, Object> extendedParams = this.extend(params, orderParams);
             Map<String, Object> orderRequest = this.createOrderRequest(symbol, type, side, amount, price, extendedParams);
             orderRequest = (this.signOrderRequest(orderRequest, false)).join();
             (ordersRequests).add(orderRequest);
@@ -2046,84 +1967,74 @@ public class Paradex extends ParadexApi {
         //         ]
         //     }
         //
-        List<Object> responseOrders = (List<Object>) (Object) (this.safeList(response, "orders", new ArrayList<Object>()));
-        List<Object> errors = (List<Object>) (Object) (this.safeList(response, "errors", new ArrayList<Object>()));
+        List<Object> responseOrders = this.safeList(response, "orders", new ArrayList<Object>());
+        List<Object> errors = this.safeList(response, "errors", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i2 = 0; i2 < (int) ((long) (orders).size()); i2++) {
-            Map<String, Object> responseOrder = this.safeDict(responseOrders, i2, (Map<String, Object>) null);
+            Map<String, Object> responseOrder = this.safeDict(responseOrders, i2, null);
             if (((responseOrder) != null)) {
-                (result).add(this.parseOrder(this.extend(new HashMap<String, Object>(), responseOrder), (Map<String, Object>) null));
+                (result).add(this.parseOrder(this.extend(new HashMap<String, Object>(), responseOrder), null));
             } else {
-                Map<String, Object> error = this.safeDict(errors, i2, (Map<String, Object>) null);
+                Map<String, Object> error = this.safeDict(errors, i2, null);
                 Map<String, Object> _m0 = new HashMap<String, Object>();
                 _m0.put("info", error);
                 _m0.put("status", "rejected");
                 (result).add(this.safeOrder(_m0, null));
             }
         }
-        return result;
+        return (List<Order>) (Object) (result);
     }
 
     /**
-     * @method
-     * @name paradex#cancelOrder
      * @description cancels an open order
      * @see https://docs.paradex.trade/api/prod/orders/cancel
      * @see https://docs.paradex.trade/api/prod/orders/cancel-by-client-id
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.clientOrderId] a unique id for the order
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticateRest(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        String clientOrderId = this.safeStringN(parameters, new ArrayList<String>(Arrays.asList("clOrdID", "clientOrderId", "client_order_id")));
+        String clientOrderId = this.safeStringN(params, new ArrayList<String>(Arrays.asList("clOrdID", "clientOrderId", "client_order_id")));
         if (((clientOrderId) != null)) {
             (request).put("client_id", clientOrderId);
-            Map<String, Object> canceled = (this.privateDeleteOrdersByClientIdClientId(this.extend(request, parameters))).join();
-            return this.parseOrder(canceled, (Map<String, Object>) null);
+            Map<String, Object> canceled = (this.privateDeleteOrdersByClientIdClientId(this.extend(request, params))).join();
+            return new Order(this.parseOrder(canceled, null));
         }
         (request).put("order_id", id);
-        Map<String, Object> response = (this.privateDeleteOrdersOrderId(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateDeleteOrdersOrderId(this.extend(request, params))).join();
         //
         // if success, no response...
         //
-        return this.parseOrder(response, (Map<String, Object>) null);
+        return new Order(this.parseOrder(response, null));
     }
 
     /**
-     * @method
-     * @name paradex#cancelOrders
      * @description cancel multiple orders
      * @see https://docs.paradex.trade/api/prod/orders/cancel-batch
      * @param {string[]} ids order ids
      * @param {string} [symbol] unified market symbol, not used by cancelOrders()
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string[]} [params.clientOrderIds] client order ids
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, params));
     }
 
-    private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticateRest(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> clientOrderIds = (List<Object>) (Object) (this.safeListN(parameters, new ArrayList<String>(Arrays.asList("clOrdIDs", "clientOrderIds", "client_order_ids")), null));
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("clOrdIDs", "clientOrderIds", "client_order_ids")));
+        List<Object> clientOrderIds = (List<Object>) (Object) (this.safeListN(params, new ArrayList<String>(Arrays.asList("clOrdIDs", "clientOrderIds", "client_order_ids")), null));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("clOrdIDs", "clientOrderIds", "client_order_ids")));
         Boolean hasOrderIds = (((ids) != null));
         Boolean hasClientOrderIds = (((clientOrderIds) != null));
         if (((!(Boolean.TRUE.equals(hasOrderIds))) && (!(Boolean.TRUE.equals(hasClientOrderIds))))) {
@@ -2161,12 +2072,12 @@ public class Paradex extends ParadexApi {
         //     ]
         // }
         //
-        List<Object> results = (List<Object>) (Object) (this.safeList(response, "results", new ArrayList<Object>()));
+        List<Object> results = this.safeList(response, "results", new ArrayList<Object>());
         List<Object> orders = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (results).size()); i++) {
             Object result = ((results) == null || (i) < 0 || (i) >= (results).size() ? null : (results).get(i));
             String marketId = this.safeString(result, "market");
-            Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, null, null);
+            Map<String, Object> market = this.safeMarket(marketId, null, null, null);
             String status = this.safeString(result, "status");
             String orderStatus = null;
             if (java.util.Objects.equals(status, "QUEUED_FOR_CANCELLATION")) {
@@ -2184,24 +2095,20 @@ public class Paradex extends ParadexApi {
             _m0.put("symbol", ((market) == null ? null : (market).get("symbol")));
             (orders).add(this.safeOrder(_m0, market));
         }
-        return orders;
+        return BaseExchange.toArray(orders, Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name paradex#cancelAllOrders
      * @description cancel all open orders in a market
      * @see https://docs.paradex.trade/api/prod/orders/cancel-all
      * @param {string} symbol unified market symbol of the market to cancel orders in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " cancelAllOrders() requires a symbol argument"));
         }
@@ -2212,44 +2119,39 @@ public class Paradex extends ParadexApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.privateDeleteOrders(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateDeleteOrders(this.extend(request, params))).join();
         //
         // if success, no response...
         //
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
-        return new ArrayList<Object>(Arrays.asList(this.safeOrder(_m0, null)));
+        return new ArrayList<Order>(Arrays.asList(this.safeOrder(_m0, null)));
     }
 
     /**
-     * @method
-     * @name paradex#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://docs.paradex.trade/api/prod/orders/get
      * @see https://docs.paradex.trade/api/prod/orders/get-by-client-id
      * @param {string} id the order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.clientOrderId] a unique id for the order
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticateRest(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        String clientOrderId = this.safeStringN(parameters, new ArrayList<String>(Arrays.asList("clOrdID", "clientOrderId", "client_order_id")));
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("clOrdID", "clientOrderId", "client_order_id")));
+        String clientOrderId = this.safeStringN(params, new ArrayList<String>(Arrays.asList("clOrdID", "clientOrderId", "client_order_id")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("clOrdID", "clientOrderId", "client_order_id")));
         if (((clientOrderId) != null)) {
             (request).put("client_id", clientOrderId);
             Map<String, Object> order = (this.privateGetOrdersByClientIdClientId(this.extend(request, paramsOmitted))).join();
-            return this.parseOrder(order, (Map<String, Object>) null);
+            return new Order(this.parseOrder(order, null));
         }
         (request).put("order_id", id);
         Map<String, Object> response = (this.privateGetOrdersOrderId(this.extend(request, paramsOmitted))).join();
@@ -2279,41 +2181,34 @@ public class Paradex extends ParadexApi {
         //         "trigger_price": "0"
         //     }
         //
-        return this.parseOrder(response, (Map<String, Object>) null);
+        return new Order(this.parseOrder(response, null));
     }
 
     /**
-     * @method
-     * @name paradex#fetchOrders
      * @description fetches information on multiple orders made by the user
      * @see https://docs.paradex.trade/api/prod/orders/get-orders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.side] 'buy' or 'sell'
      * @param {boolean} [params.paginate] set to true if you want to fetch orders with pagination
      * @param {int} params.until timestamp in ms of the latest order to fetch
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticateRest(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOrders", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallCursor("fetchOrders", this::fetchOrders, null, null, symbol, since, limit, paramsPaginate, "next", "cursor", null, 50L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallCursor("fetchOrders", this::fetchOrders, null, null, symbol, since, limit, paramsPaginate, "next", "cursor", null, 50L)).join()), Order.class, Order::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("market", ((market) == null ? null : (market).get("id")));
@@ -2362,7 +2257,7 @@ public class Paradex extends ParadexApi {
         //     ]
         //   }
         //
-        List<Object> orders = (List<Object>) (Object) (this.safeList(response, "results", new ArrayList<Object>()));
+        List<Object> orders = this.safeList(response, "results", new ArrayList<Object>());
         String paginationCursor = this.safeString(response, "next");
         Long ordersLength = Long.valueOf((long) (orders).size());
         if ((((((paginationCursor) != null))) && ((((ordersLength) != null && ((ordersLength).longValue() > (0L))))))) {
@@ -2371,37 +2266,30 @@ public class Paradex extends ParadexApi {
             Map<String, Object> first = this.extend(((orders) == null || (0) < 0 || (0) >= (orders).size() ? null : (orders).get(0)), _m2);
             (orders).set(0, first);
         }
-        return this.parseOrders(orders, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(orders, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name paradex#fetchOpenOrders
      * @description fetches information on multiple orders made by the user
      * @see https://docs.paradex.trade/api/prod/orders/get-open-orders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticateRest(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("market", ((market) == null ? null : (market).get("id")));
         }
-        Map<String, Object> response = (this.privateGetOrders(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetOrders(this.extend(request, params))).join();
         //
         //  {
         //     "results": [
@@ -2434,24 +2322,20 @@ public class Paradex extends ParadexApi {
         //     ]
         //   }
         //
-        List<Object> orders = (List<Object>) (Object) (this.safeList(response, "results", new ArrayList<Object>()));
-        return this.parseOrders(orders, market, since, limit, new HashMap<String, Object>());
+        List<Object> orders = this.safeList(response, "results", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(orders, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name paradex#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://docs.paradex.trade/api/prod/account/get-balance
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticateRest(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -2468,8 +2352,8 @@ public class Paradex extends ParadexApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "results", new ArrayList<Object>()));
-        return this.parseBalanceList(data);
+        List<Object> data = this.safeList(response, "results", new ArrayList<Object>());
+        return new Balances(this.parseBalanceList(data));
     }
 
     public Balances parseBalanceList(List<Object> response) {
@@ -2489,36 +2373,29 @@ public class Paradex extends ParadexApi {
     }
 
     /**
-     * @method
-     * @name paradex#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://docs.paradex.trade/api/prod/account/list-fills
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @param {int} [params.until] the latest time in ms to fetch entries for
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticateRest(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchMyTrades", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallCursor("fetchMyTrades", this::fetchMyTrades, null, null, symbol, since, limit, paramsPaginate, "next", "cursor", null, 100L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallCursor("fetchMyTrades", this::fetchMyTrades, null, null, symbol, since, limit, paramsPaginate, "next", "cursor", null, 100L)).join()), Trade.class, Trade::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("market", ((market) == null ? null : (market).get("id")));
@@ -2556,38 +2433,34 @@ public class Paradex extends ParadexApi {
         //         ]
         //     }
         //
-        List<Object> trades = (List<Object>) (Object) (this.safeList(response, "results", new ArrayList<Object>()));
+        List<Object> trades = this.safeList(response, "results", new ArrayList<Object>());
         List<Object> tagged = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (trades).size()); i++) {
             Map<String, Object> _m2 = new HashMap<String, Object>();
             _m2.put("next", this.safeString(response, "next"));
             (tagged).add(this.extend(((trades) == null || (i) < 0 || (i) >= (trades).size() ? null : (trades).get(i)), _m2));
         }
-        return this.parseTrades(tagged, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(tagged, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name paradex#fetchPosition
      * @description fetch data on a single position, a closed one included
      * @see https://docs.paradex.trade/api/prod/account/get-positions
      * @param {string} symbol unified market symbol of the market the position is held in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, parameters)).thenApply(Position::new);
+    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, params));
     }
 
-    private Object fetchPositionCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Position fetchPositionCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticateRest(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> response = (this.privateGetPositions(parameters)).join();
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "results", new ArrayList<Object>()));
+        Map<String, Object> response = (this.privateGetPositions(params)).join();
+        List<Object> data = this.safeList(response, "results", new ArrayList<Object>());
         // unlike fetchPositions, a closed or flat position is kept so the market still gets a structured position
         List<Object> matching = new ArrayList<Object>();
         String marketId = this.safeString(market, "id", "");
@@ -2598,30 +2471,25 @@ public class Paradex extends ParadexApi {
             }
         }
         List<Object> positions = this.parsePositions(matching, (List<String>) (Object) (new ArrayList<Object>(Arrays.asList(((market) == null ? null : (market).get("symbol"))))), new HashMap<String, Object>());
-        return this.safeDict(positions, 0L, new HashMap<String, Object>());
+        return new Position(this.safeDict(positions, 0L, new HashMap<String, Object>()));
     }
 
     /**
-     * @method
-     * @name paradex#fetchPositions
      * @description fetch all open positions
      * @see https://docs.paradex.trade/api/prod/account/get-positions
-     * @param {string[]} [symbols] list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticateRest(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Map<String, Object> response = (this.privateGetPositions(parameters)).join();
+        Map<String, Object> response = (this.privateGetPositions(params)).join();
         //
         //     {
         //         "results": [
@@ -2649,7 +2517,7 @@ public class Paradex extends ParadexApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "results", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "results", new ArrayList<Object>());
         // the endpoint keeps returning a market's position after it is closed, with a size of 0
         List<Object> openPositions = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
@@ -2660,7 +2528,7 @@ public class Paradex extends ParadexApi {
                 (openPositions).add(position);
             }
         }
-        return this.parsePositions(openPositions, symbolsNormalized, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parsePositions(openPositions, symbolsNormalized, new HashMap<String, Object>()), Position.class, Position::new);
     }
 
     public Map<String, Object> parsePosition(Map<String, Object> position, Map<String, Object> market) {
@@ -2727,8 +2595,6 @@ public class Paradex extends ParadexApi {
     }
 
     /**
-     * @method
-     * @name paradex#fetchMyLiquidations
      * @description retrieves the users liquidated positions
      * @see https://docs.paradex.trade/api/prod/liquidations/get-liquidations
      * @param {string} [symbol] unified CCXT market symbol
@@ -2736,14 +2602,13 @@ public class Paradex extends ParadexApi {
      * @param {int} [limit] the maximum number of liquidation structures to retrieve
      * @param {object} [params] exchange specific parameters
      * @param {int} [params.until] timestamp in ms of the latest liquidation
-     * @returns {object} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
      */
-    public CompletableFuture<List<Liquidation>> fetchMyLiquidations(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyLiquidationsCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Liquidation::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Liquidation>> fetchMyLiquidations(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyLiquidationsCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyLiquidationsCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Liquidation> fetchMyLiquidationsCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticateRest(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -2754,11 +2619,11 @@ public class Paradex extends ParadexApi {
         } else {
             (request).put("from", 1L);
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("to", request, parameters, 1.0);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("to", request, params, 1.0);
         Map<String, Object> requestUntil = _arr0.first();
         Map<String, Object> paramsUntil = _arr0.second();
         Map<String, Object> response = (this.privateGetLiquidations(this.extend(requestUntil, paramsUntil))).join();
@@ -2772,8 +2637,8 @@ public class Paradex extends ParadexApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "results", new ArrayList<Object>()));
-        return this.parseLiquidations(data, market, since, limit);
+        List<Object> data = this.safeList(response, "results", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseLiquidations(data, market, since, limit), Liquidation.class, Liquidation::new);
     }
 
     public Map<String, Object> parseLiquidation(Object liquidation, Map<String, Object> market) {
@@ -2799,38 +2664,31 @@ public class Paradex extends ParadexApi {
     }
 
     /**
-     * @method
-     * @name paradex#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://docs.paradex.trade/api/prod/transfers/get
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch entries for
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticateRest(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchDeposits", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchDeposits", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
             // a page can hold no deposit at all, which would end the pagination early, so every row is paginated and filtered afterwards
             Map<String, Object> _m1 = new HashMap<String, Object>();
             _m1.put("allKinds", true);
-            List<Object> transactions = (List<Object>) (Object) ((this.fetchPaginatedCallCursor("fetchDeposits", this::fetchDeposits, null, null, code, since, null, this.extend(paramsPaginate, _m1), "next", "cursor", null, 100L)).join());
+            List<Object> transactions = (List<Object>) ((this.fetchPaginatedCallCursor("fetchDeposits", this::fetchDeposits, null, null, code, since, null, this.extend(paramsPaginate, _m1), "next", "cursor", null, 100L)).join());
             List<Object> transactionsOfKind = this.filterTransactionsByKind(transactions, "DEPOSIT");
-            return this.filterBySinceLimit(transactionsOfKind, since, limit, "timestamp", false);
+            return BaseExchange.toArray(this.filterBySinceLimit(transactionsOfKind, since, limit, "timestamp", false), Transaction.class, Transaction::new);
         }
         Boolean allKinds = this.safeBool(paramsPaginate, "allKinds", false);
         Map<String, Object> paramsKinds = this.omit(paramsPaginate, "allKinds");
@@ -2866,7 +2724,7 @@ public class Paradex extends ParadexApi {
         //         ]
         //     }
         //
-        List<Object> rows = (List<Object>) (Object) (this.safeList(response, "results", new ArrayList<Object>()));
+        List<Object> rows = this.safeList(response, "results", new ArrayList<Object>());
         // the cursor pagination reads the next page cursor from the parsed entries
         String next = this.safeString(response, "next");
         List<Object> deposits = new ArrayList<Object>();
@@ -2878,42 +2736,35 @@ public class Paradex extends ParadexApi {
                 (deposits).add(withCursor);
             }
         }
-        return this.parseTransactions(deposits, (Map<String, Object>) null, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions(deposits, null, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name paradex#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://docs.paradex.trade/api/prod/transfers/get
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch withdrawals for
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticateRest(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchWithdrawals", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchWithdrawals", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
             // a page can hold no withdrawal at all, which would end the pagination early, so every row is paginated and filtered afterwards
             Map<String, Object> _m1 = new HashMap<String, Object>();
             _m1.put("allKinds", true);
-            List<Object> transactions = (List<Object>) (Object) ((this.fetchPaginatedCallCursor("fetchWithdrawals", this::fetchWithdrawals, null, null, code, since, null, this.extend(paramsPaginate, _m1), "next", "cursor", null, 100L)).join());
+            List<Object> transactions = (List<Object>) ((this.fetchPaginatedCallCursor("fetchWithdrawals", this::fetchWithdrawals, null, null, code, since, null, this.extend(paramsPaginate, _m1), "next", "cursor", null, 100L)).join());
             List<Object> transactionsOfKind = this.filterTransactionsByKind(transactions, "WITHDRAWAL");
-            return this.filterBySinceLimit(transactionsOfKind, since, limit, "timestamp", false);
+            return BaseExchange.toArray(this.filterBySinceLimit(transactionsOfKind, since, limit, "timestamp", false), Transaction.class, Transaction::new);
         }
         Boolean allKinds = this.safeBool(paramsPaginate, "allKinds", false);
         Map<String, Object> paramsKinds = this.omit(paramsPaginate, "allKinds");
@@ -2949,7 +2800,7 @@ public class Paradex extends ParadexApi {
         //         ]
         //     }
         //
-        List<Object> rows = (List<Object>) (Object) (this.safeList(response, "results", new ArrayList<Object>()));
+        List<Object> rows = this.safeList(response, "results", new ArrayList<Object>());
         // the cursor pagination reads the next page cursor from the parsed entries
         String next = this.safeString(response, "next");
         List<Object> deposits = new ArrayList<Object>();
@@ -2961,40 +2812,34 @@ public class Paradex extends ParadexApi {
                 (deposits).add(withCursor);
             }
         }
-        return this.parseTransactions(deposits, (Map<String, Object>) null, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions(deposits, null, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name paradex#fetchTransfers
      * @description fetch a history of transfers made on an account
      * @see https://docs.paradex.trade/api/prod/transfers/get
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch transfers for
      * @param {int} [limit] the maximum number of transfer structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch entries for
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(TransferEntry::new).collect(Collectors.toList()));
+    public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, params));
     }
 
-    private Object fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<TransferEntry> fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticateRest(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchTransfers", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchTransfers", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallCursor("fetchTransfers", this::fetchTransfers, null, null, code, since, limit, paramsPaginate, "next", "cursor", null, 100L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallCursor("fetchTransfers", this::fetchTransfers, null, null, code, since, limit, paramsPaginate, "next", "cursor", null, 100L)).join()), TransferEntry.class, TransferEntry::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.safeCurrency(code, null);
         }
@@ -3029,7 +2874,7 @@ public class Paradex extends ParadexApi {
         //         ]
         //     }
         //
-        List<Object> rows = (List<Object>) (Object) (this.safeList(response, "results", new ArrayList<Object>()));
+        List<Object> rows = this.safeList(response, "results", new ArrayList<Object>());
         // the cursor pagination reads the next page cursor from the parsed entries
         String next = this.safeString(response, "next");
         List<Object> tagged = new ArrayList<Object>();
@@ -3038,7 +2883,7 @@ public class Paradex extends ParadexApi {
             _m2.put("next", next);
             (tagged).add(this.extend(((rows) == null || (i) < 0 || (i) >= (rows).size() ? null : (rows).get(i)), _m2));
         }
-        return this.parseTransfers(tagged, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransfers(tagged, currency, since, limit, new HashMap<String, Object>()), TransferEntry.class, TransferEntry::new);
     }
 
     public Map<String, Object> parseTransfer(Map<String, Object> transfer, Map<String, Object> currency) {
@@ -3139,7 +2984,7 @@ public class Paradex extends ParadexApi {
     public List<Object> filterTransactionsByKind(List<Object> transactions, String kind) {
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (transactions).size()); i++) {
-            Map<String, Object> info = this.safeDict(((transactions) == null || (i) < 0 || (i) >= (transactions).size() ? null : (transactions).get(i)), "info", (Map<String, Object>) null);
+            Map<String, Object> info = this.safeDict(((transactions) == null || (i) < 0 || (i) >= (transactions).size() ? null : (transactions).get(i)), "info", null);
             if (java.util.Objects.equals(this.safeString(info, "kind"), kind)) {
                 (result).add(((transactions) == null || (i) < 0 || (i) >= (transactions).size() ? null : (transactions).get(i)));
             }
@@ -3157,20 +3002,15 @@ public class Paradex extends ParadexApi {
     }
 
     /**
-     * @method
-     * @name paradex#fetchMarginMode
      * @description fetches the margin mode of a specific symbol
      * @see https://docs.paradex.trade/api/prod/account/get-account-margin
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin mode structure]{@link https://docs.ccxt.com/?id=margin-mode-structure}
      */
-    public CompletableFuture<MarginMode> fetchMarginMode(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarginModeCore(symbol, parameters)).thenApply(MarginMode::new);
+    public CompletableFuture<MarginMode> fetchMarginMode(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarginModeCore(symbol, params));
     }
 
-    private Object fetchMarginModeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginMode fetchMarginModeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticateRest(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -3178,7 +3018,7 @@ public class Paradex extends ParadexApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.privateGetAccountMargin(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetAccountMargin(this.extend(request, params))).join();
         //
         // {
         //     "account": "0x6343248026a845b39a8a73fbe9c7ef0a841db31ed5c61ec1446aa9d25e54dbc",
@@ -3191,8 +3031,8 @@ public class Paradex extends ParadexApi {
         //     ]
         // }
         //
-        List<Object> configs = (List<Object>) (Object) (this.safeList(response, "configs", (List<Object>) null));
-        return this.parseMarginMode(this.safeDict(configs, 0L, new HashMap<String, Object>()), market);
+        List<Object> configs = this.safeList(response, "configs", null);
+        return new MarginMode(this.parseMarginMode(this.safeDict(configs, 0L, new HashMap<String, Object>()), market));
     }
 
     public Map<String, Object> parseMarginMode(Map<String, Object> rawMarginMode, Map<String, Object> market) {
@@ -3207,36 +3047,31 @@ public class Paradex extends ParadexApi {
     }
 
     /**
-     * @method
-     * @name paradex#setMarginMode
      * @description set margin mode to 'cross' or 'isolated'
      * @see https://docs.paradex.trade/api/prod/account/upsert-account-margin
      * @param {string} marginMode 'cross' or 'isolated'
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.leverage] the rate of leverage, the current leverage of the market is kept when omitted
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, params));
     }
 
-    private Object setMarginModeCore(String marginMode, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setMarginModeCore(String marginMode, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredArgument("setMarginMode", symbol, "symbol", new ArrayList<Object>());
         (this.authenticateRest(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        List<?> _arr0 = (List<?>) (this.handleOptionAndParams(parameters, "setMarginMode", "leverage", null));
+        List<?> _arr0 = (List<?>) (this.handleOptionAndParams(params, "setMarginMode", "leverage", null));
         Object leverageOption = (_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0));
         Map<String, Object> paramsLeverage = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Object leverage = leverageOption;
         if (((leverage) == null)) {
             // the endpoint always sets the leverage too, keep the current one instead of resetting it
             String leverageSymbol = (String) (((market) == null ? null : (market).get("symbol")));
-            Map<String, Object> currentLeverage = (Map<String, Object>) (Object) ((this.fetchLeverage(leverageSymbol, new HashMap<String, Object>())).join());
+            Map<String, Object> currentLeverage = (this.fetchLeverage(leverageSymbol, new HashMap<String, Object>())).join();
             leverage = this.safeInteger(currentLeverage, "longLeverage");
             if (((leverage) == null)) {
                 throw new ArgumentsRequired((((this.id + " setMarginMode() requires a params.leverage argument, the current leverage of ") + ((market) == null ? null : (market).get("symbol"))) + " could not be fetched"));
@@ -3250,20 +3085,15 @@ public class Paradex extends ParadexApi {
     }
 
     /**
-     * @method
-     * @name paradex#fetchLeverage
      * @description fetch the set leverage for a market
      * @see https://docs.paradex.trade/api/prod/account/get-account-margin
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [leverage structure]{@link https://docs.ccxt.com/?id=leverage-structure}
      */
-    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, parameters)).thenApply(Leverage::new);
+    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, params));
     }
 
-    private Object fetchLeverageCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Leverage fetchLeverageCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.authenticateRest(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -3271,7 +3101,7 @@ public class Paradex extends ParadexApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.privateGetAccountMargin(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetAccountMargin(this.extend(request, params))).join();
         //
         // {
         //     "account": "0x6343248026a845b39a8a73fbe9c7ef0a841db31ed5c61ec1446aa9d25e54dbc",
@@ -3284,8 +3114,8 @@ public class Paradex extends ParadexApi {
         //     ]
         // }
         //
-        List<Object> configs = (List<Object>) (Object) (this.safeList(response, "configs", (List<Object>) null));
-        return this.parseLeverage(this.safeDict(configs, 0L, new HashMap<String, Object>()), market);
+        List<Object> configs = this.safeList(response, "configs", null);
+        return new Leverage(this.parseLeverage(this.safeDict(configs, 0L, new HashMap<String, Object>()), market));
     }
 
     public Map<String, Object> parseLeverage(Map<String, Object> leverage, Map<String, Object> market) {
@@ -3309,29 +3139,25 @@ public class Paradex extends ParadexApi {
     }
 
     /**
-     * @method
-     * @name paradex#setLeverage
      * @description set the level of leverage for a market
      * @see https://docs.paradex.trade/api/prod/account/upsert-account-margin
      * @param {float} leverage the rate of leverage
      * @param {string} [symbol] unified market symbol (is mandatory for swap markets)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] 'cross' or 'isolated'
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, params));
     }
 
-    private Object setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredArgument("setLeverage", symbol, "symbol", new ArrayList<Object>());
         (this.authenticateRest(new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("setLeverage", parameters, "cross");
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("setLeverage", params, "cross");
         String marginMode = _arr0.first();
         Map<String, Object> paramsMarginMode = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -3342,27 +3168,23 @@ public class Paradex extends ParadexApi {
     }
 
     /**
-     * @method
-     * @name paradex#fetchGreeks
      * @description fetches an option contracts greeks, financial metrics used to measure the factors that affect the price of an options contract
      * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
      * @param {string} symbol unified symbol of the market to fetch greeks for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [greeks structure]{@link https://docs.ccxt.com/?id=greeks-structure}
      */
-    public CompletableFuture<Greeks> fetchGreeks(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchGreeksCore(symbol, parameters)).thenApply(Greeks::new);
+    public CompletableFuture<Greeks> fetchGreeks(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchGreeksCore(symbol, params));
     }
 
-    private Object fetchGreeksCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Greeks fetchGreeksCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetMarketsSummary(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetMarketsSummary(this.extend(request, params))).join();
         //
         //     {
         //         "results": [
@@ -3397,33 +3219,30 @@ public class Paradex extends ParadexApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "results", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "results", new ArrayList<Object>());
         Map<String, Object> greeks = this.safeDict(data, 0L, new HashMap<String, Object>());
-        return this.parseGreeks(greeks, market);
+        return new Greeks(this.parseGreeks(greeks, market));
     }
 
     /**
-     * @method
-     * @name paradex#fetchAllGreeks
      * @description fetches all option contracts greeks, financial metrics used to measure the factors that affect the price of an options contract
      * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
      * @param {string[]} [symbols] unified symbols of the option markets to fetch greeks for, all options are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [greeks structures]{@link https://docs.ccxt.com/?id=greeks-structure} indexed by market symbol
      */
-    public CompletableFuture<AllGreeks> fetchAllGreeks(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchAllGreeksCore(symbols, parameters)).thenApply(AllGreeks::new);
+    public CompletableFuture<AllGreeks> fetchAllGreeks(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchAllGreeksCore(symbols, params));
     }
 
-    private Object fetchAllGreeksCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private AllGreeks fetchAllGreeksCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market", this.summaryMarketId(symbolsNormalized));
-        Map<String, Object> response = (this.publicGetMarketsSummary(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetMarketsSummary(this.extend(request, params))).join();
         //
         //     {
         //         "results": [
@@ -3458,12 +3277,12 @@ public class Paradex extends ParadexApi {
         //         ]
         //     }
         //
-        List<Object> results = (List<Object>) (Object) (this.safeList(response, "results", new ArrayList<Object>()));
+        List<Object> results = this.safeList(response, "results", new ArrayList<Object>());
         // the summary also answers for perpetuals, spot and the USDC collateral, which carry no option greeks
         if (java.util.Objects.equals(this.safeString(request, "market"), "ALL")) {
-            return this.parseAllGreeks(this.filterLoadedSummaries(results, "option"), symbolsNormalized, new HashMap<String, Object>());
+            return new AllGreeks(this.parseAllGreeks(this.filterLoadedSummaries(results, "option"), symbolsNormalized, new HashMap<String, Object>()));
         }
-        return this.parseAllGreeks(results, symbolsNormalized, new HashMap<String, Object>());
+        return new AllGreeks(this.parseAllGreeks(results, symbolsNormalized, new HashMap<String, Object>()));
     }
 
     public Map<String, Object> parseGreeks(Map<String, Object> greeks, Map<String, Object> market) {
@@ -3528,20 +3347,15 @@ public class Paradex extends ParadexApi {
     }
 
     /**
-     * @method
-     * @name paradex#fetchOption
      * @description fetches option data that is commonly found in an option chain
      * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [option chain structure]{@link https://docs.ccxt.com/?id=option-chain-structure}
      */
-    public CompletableFuture<Option> fetchOption(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOptionCore(symbol, parameters)).thenApply(Option::new);
+    public CompletableFuture<Option> fetchOption(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOptionCore(symbol, params));
     }
 
-    private Object fetchOptionCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Option fetchOptionCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -3551,7 +3365,7 @@ public class Paradex extends ParadexApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetMarketsSummary(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetMarketsSummary(this.extend(request, params))).join();
         //
         //     {
         //         "results": [
@@ -3582,34 +3396,30 @@ public class Paradex extends ParadexApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "results", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "results", new ArrayList<Object>());
         Map<String, Object> chain = this.safeDict(data, 0L, new HashMap<String, Object>());
-        return this.parseOption(chain, (Map<String, Object>) null, market);
+        return new Option(this.parseOption(chain, null, market));
     }
 
     /**
-     * @method
-     * @name paradex#fetchOptionChain
      * @description fetches data for an underlying asset that is commonly found in an option chain
      * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
      * @param {string} code base currency to fetch an option chain for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [option chain structures]{@link https://docs.ccxt.com/?id=option-chain-structure}
      */
-    public CompletableFuture<OptionChain> fetchOptionChain(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOptionChainCore(code, parameters)).thenApply(OptionChain::new);
+    public CompletableFuture<OptionChain> fetchOptionChain(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOptionChainCore(code, params));
     }
 
-    private Object fetchOptionChainCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OptionChain fetchOptionChainCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         // the summary takes one market or all of them, so the chain is cut from the whole venue
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market", "ALL");
-        Map<String, Object> response = (this.publicGetMarketsSummary(this.extend(request, parameters))).join();
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "results", new ArrayList<Object>()));
+        Map<String, Object> response = (this.publicGetMarketsSummary(this.extend(request, params))).join();
+        List<Object> data = this.safeList(response, "results", new ArrayList<Object>());
         Map<String, Object> result = new HashMap<String, Object>();
         String prefix = (code + "-");
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
@@ -3617,14 +3427,14 @@ public class Paradex extends ParadexApi {
             // the id starts with the base, so the other underlyings are skipped before the market is resolved
             if (((marketId) != null && (marketId).startsWith(prefix))) {
                 // options left out by options.fetchMarkets.types are rebuilt from their id
-                Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, null, null);
+                Map<String, Object> market = this.safeMarket(marketId, null, null, null);
                 if (java.util.Objects.equals(((market) == null ? null : (market).get("option")), true)) {
                     String optionSymbol = this.safeString(market, "symbol", "");
-                    (result).put(optionSymbol, this.parseOption(this.safeDict(data, i, new HashMap<String, Object>()), (Map<String, Object>) null, market));
+                    (result).put(optionSymbol, this.parseOption(this.safeDict(data, i, new HashMap<String, Object>()), null, market));
                 }
             }
         }
-        return result;
+        return new OptionChain(result);
     }
 
     public Map<String, Object> parseOption(Map<String, Object> chain, Map<String, Object> currency, Map<String, Object> market) {
@@ -3682,25 +3492,20 @@ public class Paradex extends ParadexApi {
     }
 
     /**
-     * @method
-     * @name paradex#fetchFundingHistory
      * @description fetch the history of funding payments paid and received on this account
      * @see https://docs.paradex.trade/api/prod/account/get-funding
-     * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch funding history for
      * @param {int} [limit] the maximum number of funding history structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.cursor] returns the next paginated page
      * @param {int} [params.until] the latest time in ms to fetch entries for
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [funding history structures]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
-    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingHistory::new).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingHistory> fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchFundingHistory() requires a symbol argument"));
         }
@@ -3708,11 +3513,11 @@ public class Paradex extends ParadexApi {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchFundingHistory", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallCursor("fetchFundingHistory", this::fetchFundingHistory, null, null, symbol, since, limit, paramsPaginate, "next", "cursor", null, 100L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallCursor("fetchFundingHistory", this::fetchFundingHistory, null, null, symbol, since, limit, paramsPaginate, "next", "cursor", null, 100L)).join()), FundingHistory.class, FundingHistory::new);
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -3746,7 +3551,7 @@ public class Paradex extends ParadexApi {
         //     ]
         // }
         //
-        List<Object> results = (List<Object>) (Object) (this.safeList(response, "results", new ArrayList<Object>()));
+        List<Object> results = this.safeList(response, "results", new ArrayList<Object>());
         // the cursor pagination reads the next page cursor from the parsed entries
         String next = this.safeString(response, "next");
         List<Object> tagged = new ArrayList<Object>();
@@ -3755,7 +3560,7 @@ public class Paradex extends ParadexApi {
             _m2.put("next", next);
             (tagged).add(this.extend(((results) == null || (i) < 0 || (i) >= (results).size() ? null : (results).get(i)), _m2));
         }
-        return this.parseIncomes(tagged, market, since, limit);
+        return BaseExchange.toArray(this.parseIncomes(tagged, market, since, limit), FundingHistory.class, FundingHistory::new);
     }
 
     public Map<String, Object> parseIncome(Map<String, Object> income, Map<String, Object> market) {
@@ -3785,31 +3590,27 @@ public class Paradex extends ParadexApi {
     }
 
     /**
-     * @method
-     * @name paradex#fetchFundingRateHistory
      * @description fetches historical funding rate prices
      * @see https://docs.paradex.trade/api/prod/markets/get-funding-data
      * @param {string} symbol unified symbol of the market to fetch the funding rate history for
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of funding rate structures
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest funding rate to fetch
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times, back from until (default now) to since, which is required. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
-    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingRateHistory::new).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingRateHistory> fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchFundingRateHistory() requires a symbol argument"));
         }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchFundingRateHistory", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         Long rowSpacing = 5000L;
@@ -3820,7 +3621,7 @@ public class Paradex extends ParadexApi {
             // the pages run newest first from end_at and the cursor keeps the start_at filter, so they stop at since,
             // end_at is set to as many full pages from since as the calls allow, so the rows begin at since
             List<?> _arr1 = (List<?>) (this.handleOptionIntegerAndParams(paramsPaginate, "fetchFundingRateHistory", "paginationCalls", 10L));
-            Long paginationCalls = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) == null ? null : Long.valueOf(((Number) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)))).longValue()));
+            Long paginationCalls = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) instanceof Number _n2 ? Long.valueOf(_n2.longValue()) : null);
             Map<String, Object> paramsCalls = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
             Long until = this.safeInteger(paramsCalls, "until");
             Long pageSpan = this.parseToInt((java.util.Objects.requireNonNullElse(paginationCalls, 0L).longValue() * 25000000L));
@@ -3832,13 +3633,13 @@ public class Paradex extends ParadexApi {
             if (((until) != null)) {
                 endAt = until;
             }
-            Map<String, Object> _m2 = new HashMap<String, Object>();
-            _m2.put("end_at", endAt);
-            Map<String, Object> paramsEndAt = this.extend(this.omit(paramsPaginate, "until"), _m2);
+            Map<String, Object> _m3 = new HashMap<String, Object>();
+            _m3.put("end_at", endAt);
+            Map<String, Object> paramsEndAt = this.extend(this.omit(paramsPaginate, "until"), _m3);
             // the cursor helper returns the newest rows first, the limit is applied once they are oldest first
-            List<Object> pages = (List<Object>) (Object) ((this.fetchPaginatedCallCursor("fetchFundingRateHistory", this::fetchFundingRateHistory, null, null, symbol, since, null, paramsEndAt, "next", "cursor", null, 5000L)).join());
-            List<Object> sortedPages = (List<Object>) (Object) (this.sortBy(pages, "timestamp"));
-            return this.filterBySinceLimit(sortedPages, since, limit, "timestamp", false);
+            List<Object> pages = (List<Object>) ((this.fetchPaginatedCallCursor("fetchFundingRateHistory", this::fetchFundingRateHistory, null, null, symbol, since, null, paramsEndAt, "next", "cursor", null, 5000L)).join());
+            List<Object> sortedPages = this.sortBy(pages, "timestamp");
+            return BaseExchange.toArray(this.filterBySinceLimit(sortedPages, since, limit, "timestamp", false), FundingRateHistory.class, FundingRateHistory::new);
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -3848,9 +3649,9 @@ public class Paradex extends ParadexApi {
             pageSize = Long.valueOf(Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 5000L));
         }
         (request).put("page_size", pageSize);
-        Pair<Map<String, Object>, Map<String, Object>> _arr3 = this.handleUntilOption("end_at", request, paramsPaginate, 1.0);
-        Map<String, Object> requestUntil = _arr3.first();
-        Map<String, Object> paramsUntil = _arr3.second();
+        Pair<Map<String, Object>, Map<String, Object>> _arr4 = this.handleUntilOption("end_at", request, paramsPaginate, 1.0);
+        Map<String, Object> requestUntil = _arr4.first();
+        Map<String, Object> paramsUntil = _arr4.second();
         if (((since) != null)) {
             (requestUntil).put("start_at", since);
             // a page holds the newest rows of its range, so a range wider than one page would return the latest
@@ -3882,7 +3683,7 @@ public class Paradex extends ParadexApi {
         // every row is one observation of a rate quoted for a whole funding period,
         // not a settled payment: paradex accrues it into funding_index each second
         // and records an observation every five seconds, so the series cannot be summed
-        List<Object> results = (List<Object>) (Object) (this.safeList(response, "results", new ArrayList<Object>()));
+        List<Object> results = this.safeList(response, "results", new ArrayList<Object>());
         String next = this.safeString(response, "next");
         List<Object> rates = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (results).size()); i++) {
@@ -3892,22 +3693,22 @@ public class Paradex extends ParadexApi {
             }
             Long timestamp = this.safeInteger(rate, "created_at");
             String datetime = this.iso8601(timestamp);
-            Map<String, Object> _m4 = new HashMap<String, Object>();
-            _m4.put("info", rate);
-            _m4.put("symbol", ((market) == null ? null : (market).get("symbol")));
-            _m4.put("fundingRate", this.safeNumber(rate, "funding_rate", null));
-            _m4.put("timestamp", timestamp);
-            _m4.put("datetime", datetime);
-            (rates).add(_m4);
+            Map<String, Object> _m5 = new HashMap<String, Object>();
+            _m5.put("info", rate);
+            _m5.put("symbol", ((market) == null ? null : (market).get("symbol")));
+            _m5.put("fundingRate", this.safeNumber(rate, "funding_rate", null));
+            _m5.put("timestamp", timestamp);
+            _m5.put("datetime", datetime);
+            (rates).add(_m5);
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(rates, "timestamp"));
-        return this.filterBySymbolSinceLimit(sorted, (String) (((market) == null ? null : (market).get("symbol"))), since, limit, false);
+        List<Object> sorted = this.sortBy(rates, "timestamp");
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(sorted, (String) (((market) == null ? null : (market).get("symbol"))), since, limit, false), FundingRateHistory.class, FundingRateHistory::new);
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String version = this.version;
         String pathValue = path;
@@ -3921,8 +3722,8 @@ public class Paradex extends ParadexApi {
         if (((baseApiUrl) == null)) {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
         }
-        String url = ((this.implodeHostname(baseApiUrl) + "/") + this.implodeParams(pathValue, parameters));
-        Object query = this.omit(parameters, this.extractParams(pathValue));
+        String url = ((this.implodeHostname(baseApiUrl) + "/") + this.implodeParams(pathValue, params));
+        Object query = this.omit(params, this.extractParams(pathValue));
         if (java.util.Objects.equals(apiName, "public")) {
             if ((((long) (new ArrayList<String>(((Map<String, ?>) (query)).keySet())).size()) > (0L))) {
                 url = (url + ("?" + this.urlencode(query)));
@@ -4020,7 +3821,7 @@ public class Paradex extends ParadexApi {
             //         "orders": [ null ]
             //     }
             //
-            List<Object> batchErrors = (List<Object>) (Object) (this.safeList(response, "errors", new ArrayList<Object>()));
+            List<Object> batchErrors = this.safeList(response, "errors", new ArrayList<Object>());
             for (int i = 0; i < (int) ((long) (batchErrors).size()); i++) {
                 String batchErrorCode = this.safeString(((batchErrors) == null || (i) < 0 || (i) >= (batchErrors).size() ? null : (batchErrors).get(i)), "error");
                 if (((batchErrorCode) != null)) {

@@ -878,7 +878,7 @@ class gemini extends Exchange {
             $cell2 = $this->safe_string($cells, 2, '');
             $amountPrecisionString = str_replace('<td>', '', $cell2);
             $amountPrecisionParts = explode(' ', $amountPrecisionString);
-            $idLength = strlen($marketId);
+            $idLength = mb_strlen($marketId);
             $startingIndex = $idLength - 3;
             $cell3 = $this->safe_string($cells, 3, '');
             $pricePrecisionString = str_replace('<td>', '', $cell3);
@@ -1055,7 +1055,7 @@ class gemini extends Exchange {
         return $result;
     }
 
-    public function parse_market(mixed $response): array {
+    public function parse_market(mixed $response): ?array {
         //
         // response might be:
         //
@@ -1146,7 +1146,7 @@ class gemini extends Exchange {
                 for ($i = 0; $i < count($quoteCurrencies); $i++) {
                     $quoteCurrency = $this->safe_string($quoteCurrencies, $i, '');
                     if (str_ends_with($marketIdWithoutPerp, $quoteCurrency)) {
-                        $quoteLength = $this->parse_to_int(-1 * strlen($quoteCurrency));
+                        $quoteLength = $this->parse_to_int(-1 * mb_strlen($quoteCurrency));
                         $baseId = mb_substr($marketIdWithoutPerp, 0, $quoteLength);
                         $quoteId = $quoteCurrency;
                         if ($isPerp) {
@@ -1407,7 +1407,7 @@ class gemini extends Exchange {
         $base = null;
         $quote = null;
         if (($marketId !== null) && ($marketResolved === null)) {
-            $idLength = strlen($marketId);
+            $idLength = mb_strlen($marketId);
             if ($idLength === 7) {
                 $baseId = mb_substr($marketId, 0, 4);
                 $quoteId = mb_substr($marketId, 4, 7 - 4);

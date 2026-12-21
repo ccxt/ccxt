@@ -452,7 +452,7 @@ class bitrue extends \ccxt\async\bitrue {
         $client->resolve($orderbook, $messageHash);
     }
 
-    public function find_swap_market_by_ws_base_quote(string $wsBaseQuote): array {
+    public function find_swap_market_by_ws_base_quote(string $wsBaseQuote): ?array {
         // callers pass safeStringLower (parts, 2, ''), a plain string in every port
         if ($this->markets === null) {
             return null;

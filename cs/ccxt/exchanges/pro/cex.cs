@@ -912,7 +912,7 @@ public partial class cex : ccxt.cex
         }
         string messageHash = ("orders:" + symbol);
         ccxt.pro.ArrayCache orderRows = this.orders;
-        Int64 ordersLength = (orderRows).Count;
+        Int64 ordersLength = ((orderRows)?.Count ?? 0);
         if ((ordersLength > 0L))
         {
             client.resolve(myOrders, messageHash);
@@ -1070,7 +1070,7 @@ public partial class cex : ccxt.cex
 
     public override void handleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
-        for (int i = 0; i < (deltas).Count; i++)
+        for (int i = 0; i < ((deltas)?.Count ?? 0); i++)
         {
             this.handleDelta(bookside, deltas[i]);
         }
@@ -1123,7 +1123,7 @@ public partial class cex : ccxt.cex
             ((symbol) is string _key17 && this.ohlcvs?.TryGetValue(_key17, out var _item16) == true ? _item16 : null)["unknown"] = new ccxt.pro.ArrayCacheByTimestamp(limit);
         }
         ccxt.pro.ArrayCacheByTimestamp stored = (((symbol) is string _key19 && this.ohlcvs?.TryGetValue(_key19, out var _item18) == true ? _item18 : null)?.TryGetValue("unknown", out var _item20) == true && _item20 is ccxt.pro.ArrayCacheByTimestamp _found21 ? _found21 : null);
-        for (int i = 0; i < (candles).Count; i++)
+        for (int i = 0; i < ((candles)?.Count ?? 0); i++)
         {
             stored.append(candles[i]);
         }
@@ -1168,7 +1168,7 @@ public partial class cex : ccxt.cex
         List<object> data = this.safeList(message, "data", new List<object>() {});
         List<object> candles = new List<object>();
         List<object> sorted = this.sortBy(data, 0);
-        for (int i = 0; i < (sorted).Count; i++)
+        for (int i = 0; i < ((sorted)?.Count ?? 0); i++)
         {
             IList<object> parsed = this.parseOHLCV(sorted[i], market);
             candles.Add(parsed);

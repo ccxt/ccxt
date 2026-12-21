@@ -96,28 +96,20 @@ public partial class cryptocom : ccxt.cryptocom
         {
             parameters["params"] = new Dictionary<string, object>() {};
         }
-        (string?, IDictionary<string, object>) _tuple1 = this.handleOptionStringAndParams(parameters, "watchOrderBook", "bookSubscriptionType", "SNAPSHOT_AND_UPDATE");
-        string bookSubscriptionType = _tuple1.Item1;
-        IDictionary<string, object> paramsBookSubscriptionType = _tuple1.Item2;
-        (string?, IDictionary<string, object>) _tuple2 = this.handleOptionStringAndParams(paramsBookSubscriptionType, "watchOrderBookForSymbols", "bookSubscriptionType", bookSubscriptionType);
-        string bookSubscriptionType2 = _tuple2.Item1;
-        IDictionary<string, object> paramsBookSubscriptionType2 = _tuple2.Item2;
+        (string bookSubscriptionType, IDictionary<string, object> paramsBookSubscriptionType) = this.handleOptionStringAndParams(parameters, "watchOrderBook", "bookSubscriptionType", "SNAPSHOT_AND_UPDATE");
+        (string bookSubscriptionType2, IDictionary<string, object> paramsBookSubscriptionType2) = this.handleOptionStringAndParams(paramsBookSubscriptionType, "watchOrderBookForSymbols", "bookSubscriptionType", bookSubscriptionType);
         IDictionary<string, object> bookParams = this.safeDict(paramsBookSubscriptionType2, "params", new Dictionary<string, object>() {});
         bookParams["bookSubscriptionType"] = bookSubscriptionType2;
         Dictionary<string, object> paramsWithBook = this.extend(paramsBookSubscriptionType2, new Dictionary<string, object>() { { "params", bookParams } });
-        (string?, IDictionary<string, object>) _tuple3 = this.handleOptionStringAndParams(paramsWithBook, "watchOrderBook", "bookUpdateFrequency");
-        string bookUpdateFrequency = _tuple3.Item1;
-        IDictionary<string, object> paramsBookUpdateFrequency = _tuple3.Item2;
-        (string?, IDictionary<string, object>) _tuple4 = this.handleOptionStringAndParams(paramsBookUpdateFrequency, "watchOrderBookForSymbols", "bookUpdateFrequency", bookUpdateFrequency);
-        string bookUpdateFrequency2 = _tuple4.Item1;
-        IDictionary<string, object> paramsBookUpdateFrequency2 = _tuple4.Item2;
+        (string bookUpdateFrequency, IDictionary<string, object> paramsBookUpdateFrequency) = this.handleOptionStringAndParams(paramsWithBook, "watchOrderBook", "bookUpdateFrequency");
+        (string bookUpdateFrequency2, IDictionary<string, object> paramsBookUpdateFrequency2) = this.handleOptionStringAndParams(paramsBookUpdateFrequency, "watchOrderBookForSymbols", "bookUpdateFrequency", bookUpdateFrequency);
         IDictionary<string, object> frequencyParams = this.safeDict(paramsBookUpdateFrequency2, "params", new Dictionary<string, object>() {});
         if ((bookUpdateFrequency2 != null))
         {
             frequencyParams["bookSubscriptionType"] = bookUpdateFrequency2;
         }
         Dictionary<string, object> paramsWithFrequency = this.extend(paramsBookUpdateFrequency2, new Dictionary<string, object>() { { "params", frequencyParams } });
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -158,28 +150,20 @@ public partial class cryptocom : ccxt.cryptocom
         {
             parameters["params"] = new Dictionary<string, object>() {};
         }
-        (string?, IDictionary<string, object>) _tuple5 = this.handleOptionStringAndParams(parameters, "watchOrderBook", "bookSubscriptionType", "SNAPSHOT_AND_UPDATE");
-        string bookSubscriptionType = _tuple5.Item1;
-        IDictionary<string, object> paramsBookSubscriptionType = _tuple5.Item2;
-        (string?, IDictionary<string, object>) _tuple6 = this.handleOptionStringAndParams(paramsBookSubscriptionType, "watchOrderBookForSymbols", "bookSubscriptionType", bookSubscriptionType);
-        string bookSubscriptionType2 = _tuple6.Item1;
-        IDictionary<string, object> paramsBookSubscriptionType2 = _tuple6.Item2;
+        (string bookSubscriptionType, IDictionary<string, object> paramsBookSubscriptionType) = this.handleOptionStringAndParams(parameters, "watchOrderBook", "bookSubscriptionType", "SNAPSHOT_AND_UPDATE");
+        (string bookSubscriptionType2, IDictionary<string, object> paramsBookSubscriptionType2) = this.handleOptionStringAndParams(paramsBookSubscriptionType, "watchOrderBookForSymbols", "bookSubscriptionType", bookSubscriptionType);
         IDictionary<string, object> bookParams = this.safeDict(paramsBookSubscriptionType2, "params", new Dictionary<string, object>() {});
         bookParams["bookSubscriptionType"] = bookSubscriptionType2;
         Dictionary<string, object> paramsWithBook = this.extend(paramsBookSubscriptionType2, new Dictionary<string, object>() { { "params", bookParams } });
-        (string?, IDictionary<string, object>) _tuple7 = this.handleOptionStringAndParams(paramsWithBook, "watchOrderBook", "bookUpdateFrequency");
-        string bookUpdateFrequency = _tuple7.Item1;
-        IDictionary<string, object> paramsBookUpdateFrequency = _tuple7.Item2;
-        (string?, IDictionary<string, object>) _tuple8 = this.handleOptionStringAndParams(paramsBookUpdateFrequency, "watchOrderBookForSymbols", "bookUpdateFrequency", bookUpdateFrequency);
-        string bookUpdateFrequency2 = _tuple8.Item1;
-        IDictionary<string, object> paramsBookUpdateFrequency2 = _tuple8.Item2;
+        (string bookUpdateFrequency, IDictionary<string, object> paramsBookUpdateFrequency) = this.handleOptionStringAndParams(paramsWithBook, "watchOrderBook", "bookUpdateFrequency");
+        (string bookUpdateFrequency2, IDictionary<string, object> paramsBookUpdateFrequency2) = this.handleOptionStringAndParams(paramsBookUpdateFrequency, "watchOrderBookForSymbols", "bookUpdateFrequency", bookUpdateFrequency);
         IDictionary<string, object> frequencyParams = this.safeDict(paramsBookUpdateFrequency2, "params", new Dictionary<string, object>() {});
         if ((bookUpdateFrequency2 != null))
         {
             frequencyParams["bookSubscriptionType"] = bookUpdateFrequency2;
         }
         Dictionary<string, object> paramsWithFrequency = this.extend(paramsBookUpdateFrequency2, new Dictionary<string, object>() { { "params", frequencyParams } });
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -200,7 +184,7 @@ public partial class cryptocom : ccxt.cryptocom
 
     public override void handleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
-        for (int i = 0; i < (deltas).Count; i++)
+        for (int i = 0; i < ((deltas)?.Count ?? 0); i++)
         {
             this.handleDelta(bookside, this.safeList(deltas, i));
         }
@@ -359,7 +343,7 @@ public partial class cryptocom : ccxt.cryptocom
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         List<object> topics = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -395,7 +379,7 @@ public partial class cryptocom : ccxt.cryptocom
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         List<object> topics = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -452,7 +436,7 @@ public partial class cryptocom : ccxt.cryptocom
             return;
         }
         List<ccxt.Trade> parsedTrades = this.parseTrades(data, market);
-        for (int j = 0; j < (parsedTrades).Count; j++)
+        for (int j = 0; j < ((parsedTrades)?.Count ?? 0); j++)
         {
             stored.append(ccxt.BaseExchange.FromTrade(parsedTrades[j]));
         }
@@ -562,12 +546,12 @@ public partial class cryptocom : ccxt.cryptocom
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             messageHashes.Add(("ticker." + this.safeString(this.market(symbol), "id", "")));
         }
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item9) == true ? _item9 : null)?.TryGetValue("public", out var _item10) == true ? _item10 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item1) == true ? _item1 : null)?.TryGetValue("public", out var _item2) == true ? _item2 : null));
         Int64? id = this.incrementingNonce();
         Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "subscribe" }, { "params", new Dictionary<string, object>() { { "channels", messageHashes } } }, { "nonce", id } };
         IDictionary<string, object> ticker = await this.watchMultiple<IDictionary<string, object>>(url, messageHashes, this.extend(request, parameters), messageHashes);
@@ -603,7 +587,7 @@ public partial class cryptocom : ccxt.cryptocom
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
         List<object> messageHashes = new List<object>();
         List<object> subMessageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             subMessageHashes.Add(("ticker." + this.safeString(this.market(symbol), "id", "")));
@@ -713,13 +697,13 @@ public partial class cryptocom : ccxt.cryptocom
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
         List<object> messageHashes = new List<object>();
         List<object> topics = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             messageHashes.Add(("bidask." + symbol));
             topics.Add(("ticker." + this.safeString(this.market(symbol), "id", "")));
         }
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item11) == true ? _item11 : null)?.TryGetValue("public", out var _item12) == true ? _item12 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item3) == true ? _item3 : null)?.TryGetValue("public", out var _item4) == true ? _item4 : null));
         Int64? id = this.incrementingNonce();
         Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "subscribe" }, { "params", new Dictionary<string, object>() { { "channels", topics } } }, { "nonce", id } };
         IDictionary<string, object> newTickers = await this.watchMultiple<IDictionary<string, object>>(url, messageHashes, this.extend(request, parameters), messageHashes);
@@ -741,14 +725,14 @@ public partial class cryptocom : ccxt.cryptocom
         List<object> data = this.safeList(message, "data", new List<object>() {});
         IDictionary<string, object> ticker = this.safeDict(data, 0, new Dictionary<string, object>() {});
         ccxt.Ticker parsedTicker = this.parseWsBidAsk(ticker);
-        Dictionary<string, object> _payload13 = ccxt.BaseExchange.FromTicker(parsedTicker);
-        string symbol = (parsedTicker.symbol is { Length: > 0 } _text14 ? _text14 : "");
+        Dictionary<string, object> _payload5 = ccxt.BaseExchange.FromTicker(parsedTicker);
+        string symbol = (parsedTicker.symbol is { Length: > 0 } _text6 ? _text6 : "");
         if ((symbol != ""))
         {
-            this.bidsasks[symbol] = _payload13;
+            this.bidsasks[symbol] = _payload5;
         }
         string messageHash = ("bidask." + symbol);
-        client.resolve(_payload13, messageHash);
+        client.resolve(_payload5, messageHash);
     }
 
     public virtual ccxt.Ticker parseWsBidAsk(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
@@ -839,14 +823,14 @@ public partial class cryptocom : ccxt.cryptocom
         {
             return;
         }
-        IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key16 && this.ohlcvs?.TryGetValue(_key16, out var _item15) == true ? _item15 : new Dictionary<string, object>() {});
+        IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key8 && this.ohlcvs?.TryGetValue(_key8, out var _item7) == true ? _item7 : new Dictionary<string, object>() {});
         if (!(((symbolOhlcvs != null && timeframe != null && symbolOhlcvs.ContainsKey(timeframe)))))
         {
             Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
-            this.ohlcvs[symbol] = ((symbol) is string _key18 && this.ohlcvs?.TryGetValue(_key18, out var _item17) == true ? _item17 : new Dictionary<string, object>() {});
-            ((symbol) is string _key20 && this.ohlcvs?.TryGetValue(_key20, out var _item19) == true ? _item19 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
+            this.ohlcvs[symbol] = ((symbol) is string _key10 && this.ohlcvs?.TryGetValue(_key10, out var _item9) == true ? _item9 : new Dictionary<string, object>() {});
+            ((symbol) is string _key12 && this.ohlcvs?.TryGetValue(_key12, out var _item11) == true ? _item11 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
         }
-        ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key24 && ((symbol) is string _key22 && this.ohlcvs?.TryGetValue(_key22, out var _item21) == true ? _item21 : null)?.TryGetValue(_key24, out var _item23) == true && _item23 is ccxt.pro.ArrayCacheByTimestamp _found25 ? _found25 : null);
+        ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key16 && ((symbol) is string _key14 && this.ohlcvs?.TryGetValue(_key14, out var _item13) == true ? _item13 : null)?.TryGetValue(_key16, out var _item15) == true && _item15 is ccxt.pro.ArrayCacheByTimestamp _found17 ? _found17 : null);
         List<object> data = this.safeList(message, "data", new List<object>() {});
         for (int i = 0; i < (data).Count; i++)
         {
@@ -941,7 +925,7 @@ public partial class cryptocom : ccxt.cryptocom
             }
             ccxt.pro.ArrayCache stored = this.orders;
             List<ccxt.Order> parsed = this.parseOrders(orders);
-            for (int i = 0; i < (parsed).Count; i++)
+            for (int i = 0; i < ((parsed)?.Count ?? 0); i++)
             {
                 stored.append(ccxt.BaseExchange.FromOrder(parsed[i]));
             }
@@ -971,7 +955,7 @@ public partial class cryptocom : ccxt.cryptocom
             await this.loadMarkets();
         }
         await this.authenticate();
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item26) == true ? _item26 : null)?.TryGetValue("private", out var _item27) == true ? _item27 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item18) == true ? _item18 : null)?.TryGetValue("private", out var _item19) == true ? _item19 : null));
         Int64? id = this.incrementingNonce();
         Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "subscribe" }, { "params", new Dictionary<string, object>() { { "channels", new List<object>() { "user.position_balance" } } } }, { "nonce", id } };
         string messageHash = "positions";
@@ -1024,7 +1008,7 @@ public partial class cryptocom : ccxt.cryptocom
         List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions());
         this.positions = ((ccxt.pro.ArrayCache)new ccxt.pro.ArrayCacheBySymbolBySide());
         ccxt.pro.ArrayCache cache = this.positions;
-        for (int i = 0; i < (positions).Count; i++)
+        for (int i = 0; i < ((positions)?.Count ?? 0); i++)
         {
             IDictionary<string, object> position = ((IDictionary<string, object>)positions[i]);
             double? contracts = this.safeNumber(position, "contracts", 0);
@@ -1087,16 +1071,16 @@ public partial class cryptocom : ccxt.cryptocom
             cache.append(position);
         }
         List<object> messageHashes = this.findMessageHashes(client, "positions::");
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string messageHash = ((string)messageHashes[i]);
             List<object> parts = new List<object>((messageHash).Split(new string[] { "::" }, StringSplitOptions.None));
             string symbolsString = ((string)parts[1]);
             List<object> symbols = new List<object>((symbolsString).Split(new string[] { "," }, StringSplitOptions.None));
-            IList<object> positions = ((IList<object>)this.filterByArray(newPositions, "symbol", symbols, false));
+            List<ccxt.Position> positions = ccxt.BaseExchange.ToPositionList(this.filterByArray(newPositions, "symbol", symbols, false));
             if (!(this.isEmpty(positions)))
             {
-                client.resolve(positions, messageHash);
+                client.resolve(ccxt.BaseExchange.FromPositionList(positions), messageHash);
             }
         }
         client.resolve(newPositions, "positions");
@@ -1330,7 +1314,7 @@ public partial class cryptocom : ccxt.cryptocom
     public async virtual Task<T> watchPublic<T>(string messageHash, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item28) == true ? _item28 : null)?.TryGetValue("public", out var _item29) == true ? _item29 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item20) == true ? _item20 : null)?.TryGetValue("public", out var _item21) == true ? _item21 : null));
         Int64? id = this.incrementingNonce();
         Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "subscribe" }, { "params", new Dictionary<string, object>() { { "channels", new List<object>() { messageHash } } } }, { "nonce", id } };
         Dictionary<string, object> message = this.extend(request, parameters);
@@ -1340,7 +1324,7 @@ public partial class cryptocom : ccxt.cryptocom
     public async virtual Task<T> watchPublicMultiple<T>(IList<object> messageHashes, IList<object> topics, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item30) == true ? _item30 : null)?.TryGetValue("public", out var _item31) == true ? _item31 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item22) == true ? _item22 : null)?.TryGetValue("public", out var _item23) == true ? _item23 : null));
         Int64? id = this.incrementingNonce();
         Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "subscribe" }, { "params", new Dictionary<string, object>() { { "channels", topics } } }, { "nonce", id } };
         return await this.watchMultiple<T>(url, messageHashes, this.deepExtend(request, parameters), messageHashes);
@@ -1350,7 +1334,7 @@ public partial class cryptocom : ccxt.cryptocom
     {
         parameters ??= new Dictionary<string, object>();
         subExtend ??= new Dictionary<string, object>();
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item32) == true ? _item32 : null)?.TryGetValue("public", out var _item33) == true ? _item33 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item24) == true ? _item24 : null)?.TryGetValue("public", out var _item25) == true ? _item25 : null));
         Int64? id = this.incrementingNonce();
         Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "unsubscribe" }, { "params", new Dictionary<string, object>() { { "channels", topics } } }, { "nonce", id }, { "id", this.numberToString(id) } };
         Dictionary<string, object> subscription = new Dictionary<string, object>() { { "id", this.numberToString(id) }, { "topic", topic }, { "symbols", symbols }, { "subMessageHashes", subMessageHashes }, { "messageHashes", messageHashes } };
@@ -1361,7 +1345,7 @@ public partial class cryptocom : ccxt.cryptocom
     {
         parameters ??= new Dictionary<string, object>();
         await this.authenticate();
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item34) == true ? _item34 : null)?.TryGetValue("private", out var _item35) == true ? _item35 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item26) == true ? _item26 : null)?.TryGetValue("private", out var _item27) == true ? _item27 : null));
         Dictionary<string, object> request = new Dictionary<string, object>() { { "id", nonce }, { "nonce", nonce } };
         Dictionary<string, object> message = this.extend(request, parameters);
         return await this.watch<T>(url, this.numberToString(nonce), message, true);
@@ -1371,7 +1355,7 @@ public partial class cryptocom : ccxt.cryptocom
     {
         parameters ??= new Dictionary<string, object>();
         await this.authenticate();
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item36) == true ? _item36 : null)?.TryGetValue("private", out var _item37) == true ? _item37 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item28) == true ? _item28 : null)?.TryGetValue("private", out var _item29) == true ? _item29 : null));
         Int64? id = this.incrementingNonce();
         Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "subscribe" }, { "params", new Dictionary<string, object>() { { "channels", new List<object>() { messageHash } } } }, { "nonce", id } };
         Dictionary<string, object> message = this.extend(request, parameters);
@@ -1498,7 +1482,7 @@ public partial class cryptocom : ccxt.cryptocom
     {
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item38) == true ? _item38 : null)?.TryGetValue("private", out var _item39) == true ? _item39 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item30) == true ? _item30 : null)?.TryGetValue("private", out var _item31) == true ? _item31 : null));
         WebSocketClient client = this.client(url);
         string messageHash = "authenticated";
         ccxt.BaseExchange.Future future = client.reusableFuture(messageHash);
@@ -1559,7 +1543,7 @@ public partial class cryptocom : ccxt.cryptocom
                 List<object> subMessageHashes = this.safeList(subscription, "subMessageHashes", new List<object>() {});
                 if ((messageHashes != null))
                 {
-                    for (int j = 0; j < (messageHashes).Count; j++)
+                    for (int j = 0; j < ((messageHashes)?.Count ?? 0); j++)
                     {
                         string unsubHash = ((string)messageHashes[j]);
                         string subHash = this.safeString(subMessageHashes, j, "");

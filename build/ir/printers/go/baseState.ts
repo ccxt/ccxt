@@ -357,6 +357,20 @@ function stateLocal(ctx: GoEmitCtx, stmt: Decl, indent: string): string[] | unde
     if (init.kind === 'arrayLit' && !init.elements.length && marketRows(ctx, stmt)) {
         return [`${indent}${ctx.declareVar(stmt.name, '[]any')} := []any{}`];
     }
+    // The raw currency table can contain pointer fields. Use the same plain rows as indexed reads.
+    if (thisCall(init, 'safeDict') && init.args.length === 2 && thisField(init.args[0], 'currencies_by_id')) {
+        const key = init.args[1];
+        if (key.kind === 'varRef' && ctx.lookupVarType(key.name) === '*string') {
+            const id = safeGoName(key.name);
+            const name = ctx.declareVar(stmt.name, 'map[string]any');
+            return [
+                `${indent}var ${name} map[string]any`,
+                `${indent}if ${id} != nil {`,
+                `${indent}\t${name} = this.CurrenciesByIdMap.Get()[*${id}]`,
+                `${indent}}`,
+            ];
+        }
+    }
     if (thisCall(init, 'safeDict') && init.args.length === 2 && thisField(init.args[0], 'currencies')
         && ctx.ownMethods.get('currencyId')?.body.includes(stmt)) {
         const code = emitExpr(ctx, init.args[1]).code;
@@ -397,7 +411,7 @@ export function emitStateStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): str
         const ret = body?.at(-1);
         if (body?.at(-2) === stmt && ret?.kind === 'returnStmt' && ret.value?.kind === 'nullLit') {
             ctx.hoist(`if ${safeGoName(stmt.end.name)} == nil {`);
-            ctx.hoist('\treturn nil');
+            ctx.hoist('\treturn');
             ctx.hoist('}');
         }
     }

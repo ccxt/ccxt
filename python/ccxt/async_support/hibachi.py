@@ -333,7 +333,7 @@ class hibachi(Exchange, ImplicitAPI):
             'precisionMode': TICK_SIZE,
         })
 
-    def get_account_id(self) -> float:
+    def get_account_id(self) -> Int:
         self.check_required_credentials()
         id = self.parse_to_int(self.accountId)
         return id
@@ -855,7 +855,7 @@ class hibachi(Exchange, ImplicitAPI):
             }
         return result
 
-    def order_message(self, market: Market, nonce: float, feeRate: float, type: Str, side: Str, amount: Num, price: Num = None) -> bytes:
+    def order_message(self, market: Market, nonce: Int, feeRate: float, type: Str, side: Str, amount: Num, price: Num = None) -> bytes:
         sideInternal = 0
         if side == 'sell':
             sideInternal = 0
@@ -901,7 +901,7 @@ class hibachi(Exchange, ImplicitAPI):
         message = (encodedNonce + encodedMarketId + encodedQuantity + encodedSide + encodedPrice + encodedFeeRate)
         return message
 
-    def create_order_request(self, nonce: float, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
+    def create_order_request(self, nonce: Int, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
         if type is None:
             raise ArgumentsRequired(self.id + ' requires a type argument')
         if side is None:
@@ -1022,7 +1022,7 @@ class hibachi(Exchange, ImplicitAPI):
             }))
         return ret
 
-    def edit_order_request(self, nonce: float, id: Str, symbol: Str, type: Str, side: Str, amount: Num = None, price: Num = None, params: dict = {}) -> dict:
+    def edit_order_request(self, nonce: Int, id: Str, symbol: Str, type: Str, side: Str, amount: Num = None, price: Num = None, params: dict = {}) -> dict:
         if type is None:
             raise ArgumentsRequired(self.id + ' requires a type argument')
         if side is None:
@@ -2291,17 +2291,18 @@ class hibachi(Exchange, ImplicitAPI):
         #     "markPrice": "3514.288858",
         #     "spotPrice": "3514.715000",
         #     "symbol": "ETH/USDT-P",
+        #     "timestampMs": 1712707190000,
         #     "tradePrice": "2372.746570"
         # }
         #
         funding = self.safe_dict(response, 'fundingRateEstimation', {})
-        timestamp = self.milliseconds()
+        timestamp = self.safe_integer(response, 'timestampMs')
         nextFundingTimestamp = self.safe_integer_product(funding, 'nextFundingTimestamp', 1000)
         return {
-            'info': funding,
+            'info': response,
             'symbol': market['symbol'],
-            'markPrice': None,
-            'indexPrice': None,
+            'markPrice': self.safe_number(response, 'markPrice'),
+            'indexPrice': self.safe_number(response, 'spotPrice'),
             'interestRate': self.parse_number('0'),
             'estimatedSettlePrice': None,
             'timestamp': timestamp,
@@ -2315,7 +2316,7 @@ class hibachi(Exchange, ImplicitAPI):
             'previousFundingRate': None,
             'previousFundingTimestamp': None,
             'previousFundingDatetime': None,
-            'interval': '8h',
+            'interval': '1h',
         }
 
     async def fetch_funding_rate_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingRateHistory]:

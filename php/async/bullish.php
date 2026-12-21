@@ -737,7 +737,7 @@ class bullish extends Exchange {
         return $this->parse_markets($response);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         //
         //     {
         //         "marketId": "20069",
@@ -3357,7 +3357,7 @@ class bullish extends Exchange {
         }
         if ($method === 'GET') {
             $query = $this->urlencode($request);
-            if (strlen($query) > 0) {
+            if (mb_strlen($query) > 0) {
                 $url .= '?' . $query;
             }
         }

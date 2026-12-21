@@ -76,7 +76,7 @@ public partial class xt : ccxt.xt
                     //        "mc": "SUCCESS",
                     //        "ma": [],
                     //        "result": {
-                    //            "token": "eyJhbqGciOiJSUzI1NiJ9.eyJhY2NvdW50SWQiOiIyMTQ2Mjg1MzIyNTU5Iiwic3ViIjoibGh4dDRfMDAwMUBzbmFwbWFpbC5jYyIsInNjb3BlIjoiYXV0aCIsImlzcyI6Inh0LmNvbSIsImxhc3RBdXRoVGltZSI6MTY2MzgxMzY5MDk1NSwic2lnblR5cGUiOiJBSyIsInVzZXJOYW1lIjoibGh4dDRfMDAwMUBzbmFwbWFpbC5jYyIsImV4cCI6MTY2NjQwNTY5MCwiZGV2aWNlIjoidW5rbm93biIsInVzZXJJZCI6MjE0NjI4NTMyMjU1OX0.h3zJlJBQrK2x1HvUxsKivnn6PlSrSDXXXJ7WqHAYSrN2CG5XPTKc4zKnTVoYFbg6fTS0u1fT8wH7wXqcLWXX71vm0YuP8PCvdPAkUIq4-HyzltbPr5uDYd0UByx0FPQtq1exvsQGe7evXQuDXx3SEJXxEqUbq_DNlXPTq_JyScI",
+                    //            "accessToken": "eyJhbqGciOiJSUzI1NiJ9.eyJhY2NvdW50SWQiOiIyMTQ2Mjg1MzIyNTU5Iiwic3ViIjoibGh4dDRfMDAwMUBzbmFwbWFpbC5jYyIsInNjb3BlIjoiYXV0aCIsImlzcyI6Inh0LmNvbSIsImxhc3RBdXRoVGltZSI6MTY2MzgxMzY5MDk1NSwic2lnblR5cGUiOiJBSyIsInVzZXJOYW1lIjoibGh4dDRfMDAwMUBzbmFwbWFpbC5jYyIsImV4cCI6MTY2NjQwNTY5MCwiZGV2aWNlIjoidW5rbm93biIsInVzZXJJZCI6MjE0NjI4NTMyMjU1OX0.h3zJlJBQrK2x1HvUxsKivnn6PlSrSDXXXJ7WqHAYSrN2CG5XPTKc4zKnTVoYFbg6fTS0u1fT8wH7wXqcLWXX71vm0YuP8PCvdPAkUIq4-HyzltbPr5uDYd0UByx0FPQtq1exvsQGe7evXQuDXx3SEJXxEqUbq_DNlXPTq_JyScI",
                     //            "refreshToken": "eyJhbGciOiqJSUzI1NiJ9.eyJhY2NvdW50SWQiOiIyMTQ2Mjg1MzIyNTU5Iiwic3ViIjoibGh4dDRfMDAwMUBzbmFwbWFpbC5jYyIsInNjb3BlIjoicmVmcmVzaCIsImlzcyI6Inh0LmNvbSIsImxhc3RBdXRoVGltZSI6MTY2MzgxMzY5MDk1NSwic2lnblR5cGUiOiJBSyIsInVzZXJOYW1lIjoibGh4dDRfMDAwMUBzbmFwbWFpbC5jYyIsImV4cCI6MTY2NjQwNTY5MCwiZGV2aWNlIjoidW5rbm93biIsInVzZXJJZCI6MjE0NjI4NTMyMjU1OX0.Fs3YVm5YrEOzzYOSQYETSmt9iwxUHBovh2u73liv1hLUec683WGfktA_s28gMk4NCpZKFeQWFii623FvdfNoteXR0v1yZ2519uNvNndtuZICDdv3BQ4wzW1wIHZa1skxFfqvsDnGdXpjqu9UFSbtHwxprxeYfnxChNk4ssei430"
                     //        }
                     //    }
@@ -116,7 +116,7 @@ public partial class xt : ccxt.xt
         {
             return (-1L);
         }
-        for (int i = 0; i < (cache).Count; i++)
+        for (int i = 0; i < ((cache)?.Count ?? 0); i++)
         {
             IDictionary<string, object> delta = this.safeDict(cache, i);
             Int64? deltaNonce = this.safeInteger2(delta, "i", "u");
@@ -125,7 +125,7 @@ public partial class xt : ccxt.xt
                 return i;
             }
         }
-        return (cache).Count;
+        return ((cache)?.Count ?? 0);
     }
 
     public override void handleBookDelta(ccxt.pro.IOrderBook orderbook, object delta)
@@ -153,9 +153,7 @@ public partial class xt : ccxt.xt
     {
         parameters ??= new Dictionary<string, object>();
         bool privateAccess = (access == "private");
-        IList<object> _tuple2 = this.handleMarketTypeAndParams(methodName, market, parameters);
-        string type = ((string)_tuple2[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple2[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams(methodName, market, parameters);
         bool isContract = ((type != "spot"));
         string id = (this.milliseconds().ToString() + name);
         string requestMethod = ((isContract) ? "SUBSCRIBE" : "subscribe");
@@ -199,7 +197,7 @@ public partial class xt : ccxt.xt
             tail = ((privateAccess) ? "user" : "market");
         }
         Dictionary<string, object> subscription = new Dictionary<string, object>() { { "id", id } };
-        string url = ((this.safeString((this.urlsApi?.TryGetValue("ws", out var _item3) == true ? _item3 : null), tradeType, "") + "/") + tail);
+        string url = ((this.safeString((this.urlsApi?.TryGetValue("ws", out var _item2) == true ? _item2 : null), tradeType, "") + "/") + tail);
         return await this.watch<T>(url, messageHash, request, messageHash, subscription);
     }
 
@@ -225,9 +223,7 @@ public partial class xt : ccxt.xt
         parameters ??= new Dictionary<string, object>();
         subscriptionParams ??= new Dictionary<string, object>();
         bool privateAccess = (access == "private");
-        IList<object> _tuple4 = this.handleMarketTypeAndParams(methodName, market, parameters);
-        string type = ((string)_tuple4[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple4[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams(methodName, market, parameters);
         bool isContract = ((type != "spot"));
         string id = (this.milliseconds().ToString() + name);
         string requestMethod = ((isContract) ? "UNSUBSCRIBE" : "unsubscribe");
@@ -266,7 +262,7 @@ public partial class xt : ccxt.xt
         {
             tail = ((privateAccess) ? "user" : "market");
         }
-        string url = ((this.safeString((this.urlsApi?.TryGetValue("ws", out var _item5) == true ? _item5 : null), tradeType, "") + "/") + tail);
+        string url = ((this.safeString((this.urlsApi?.TryGetValue("ws", out var _item3) == true ? _item3 : null), tradeType, "") + "/") + tail);
         Dictionary<string, object> subscription = new Dictionary<string, object>() { { "unsubscribe", true }, { "id", id }, { "subMessageHashes", new List<object>() { subMessageHash } }, { "messageHashes", new List<object>() { messageHash } }, { "symbols", symbols }, { "topic", topic } };
         List<object> symbolsAndTimeframes = this.safeList(subscriptionParams, "symbolsAndTimeframes");
         if ((symbolsAndTimeframes != null))
@@ -689,7 +685,7 @@ public partial class xt : ccxt.xt
         {
             await this.loadMarkets();
         }
-        string url = (((((string)((this.urlsApiSections?.TryGetValue("ws", out var _item6) == true ? _item6 : null)?.TryGetValue("contract", out var _item7) == true ? _item7 : null))) + "/") + "user");
+        string url = (((((string)((this.urlsApiSections?.TryGetValue("ws", out var _item4) == true ? _item4 : null)?.TryGetValue("contract", out var _item5) == true ? _item5 : null))) + "/") + "user");
         WebSocketClient client = this.client(url);
         this.setPositionsCache(client);
         bool? fetchPositionsSnapshot = this.handleOptionBool("watchPositions", "fetchPositionsSnapshot", true);
@@ -816,7 +812,7 @@ public partial class xt : ccxt.xt
         List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions());
         this.positions = ((ccxt.pro.ArrayCache)new ccxt.pro.ArrayCacheBySymbolBySide());
         ccxt.pro.ArrayCache cache = this.positions;
-        for (int i = 0; i < (positions).Count; i++)
+        for (int i = 0; i < ((positions)?.Count ?? 0); i++)
         {
             IDictionary<string, object> position = ((IDictionary<string, object>)positions[i]);
             double? contracts = this.safeNumber(position, "contracts", 0);
@@ -875,16 +871,16 @@ public partial class xt : ccxt.xt
         Dictionary<string, object> position = this.parsePosition(data);
         cache.append(position);
         List<object> messageHashes = this.findMessageHashes(client, "position::contract");
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string messageHash = ((string)messageHashes[i]);
             List<object> parts = new List<object>((messageHash).Split(new string[] { "::" }, StringSplitOptions.None));
             string symbolsString = ((string)parts[1]);
             List<object> symbols = new List<object>((symbolsString).Split(new string[] { "," }, StringSplitOptions.None));
-            IList<object> positions = ((IList<object>)this.filterByArray(new List<object>() { position }, "symbol", symbols, false));
+            List<ccxt.Position> positions = ccxt.BaseExchange.ToPositionList(this.filterByArray(new List<object>() { position }, "symbol", symbols, false));
             if (!(this.isEmpty(positions)))
             {
-                client.resolve(positions, messageHash);
+                client.resolve(ccxt.BaseExchange.FromPositionList(positions), messageHash);
             }
         }
         client.resolve(new List<object>() { position }, "position::contract");
@@ -918,14 +914,14 @@ public partial class xt : ccxt.xt
         //        "topic": "ticker",
         //        "event": "ticker@btc_usdt",
         //        "data": {
-        //            "s": "btc_index",  // trading pair
+        //            "s": "btc_usdt",   // trading pair
         //            "o": "49000",      // opening price
         //            "c": "50000",      // closing price
         //            "h": "0.1",        // highest price
         //            "l": "0.1",        // lowest price
         //            "a": "0.1",        // volume
         //            "v": "0.1",        // turnover
-        //            "ch": "0.21",      // quote change
+        //            "r": "-0.0136",    // price change rate
         //            "t": 123124124     // timestamp
         //       }
         //    }
@@ -936,14 +932,14 @@ public partial class xt : ccxt.xt
         //        "topic": "agg_ticker",
         //        "event": "agg_ticker@btc_usdt",
         //        "data": {
-        //            "s": "btc_index",          // trading pair
+        //            "s": "btc_usdt",           // trading pair
         //            "o": "49000",              // opening price
         //            "c": "50000",              // closing price
         //            "h": "0.1",                // highest price
         //            "l": "0.1",                // lowest price
         //            "a": "0.1",                // volume
         //            "v": "0.1",                // turnover
-        //            "ch": "0.21",              // quote change
+        //            "r": "-0.0136",            // price change rate
         //            "i": "0.21" ,              // index price
         //            "m": "0.21",               // mark price
         //            "bp": "0.21",              // bid price
@@ -1011,14 +1007,14 @@ public partial class xt : ccxt.xt
         //        "event": "tickers",
         //        "data": [
         //            {
-        //                "s": "btc_index",  // trading pair
+        //                "s": "btc_usdt",   // trading pair
         //                "o": "49000",      // opening price
         //                "c": "50000",      // closing price
         //                "h": "0.1",        // highest price
         //                "l": "0.1",        // lowest price
         //                "a": "0.1",        // volume
         //                "v": "0.1",        // turnover
-        //                "ch": "0.21",      // quote change
+        //                "r": "-0.0136",    // price change rate
         //                "t": 123124124     // timestamp
         //            }
         //        ]
@@ -1031,14 +1027,14 @@ public partial class xt : ccxt.xt
         //        "event": "agg_tickers",
         //        "data": [
         //            {
-        //                "s": "btc_index",          // trading pair
+        //                "s": "btc_usdt",           // trading pair
         //                "o": "49000",              // opening price
         //                "c": "50000",              // closing price
         //                "h": "0.1",                // highest price
         //                "l": "0.1",                // lowest price
         //                "a": "0.1",                // volume
         //                "v": "0.1",                // turnover
-        //                "ch": "0.21",              // quote change
+        //                "r": "-0.0136",            // price change rate
         //                "i": "0.21" ,              // index price
         //                "m": "0.21",               // mark price
         //                "bp": "0.21",              // bid price
@@ -1070,7 +1066,7 @@ public partial class xt : ccxt.xt
         }
         string messageHashStart = ((this.safeString(message, "topic", "") + "::") + tradeType);
         List<object> messageHashes = this.findMessageHashes(client, (messageHashStart + "::"));
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string messageHash = ((string)messageHashes[i]);
             List<object> parts = new List<object>((messageHash).Split(new string[] { "::" }, StringSplitOptions.None));
@@ -1115,14 +1111,14 @@ public partial class xt : ccxt.xt
         //        "topic": "kline",
         //        "event": "kline@btc_usdt,5m",
         //        "data": {
-        //            "s": "btc_index",      // trading pair
+        //            "s": "btc_usdt",       // trading pair
         //            "o": "49000",          // opening price
         //            "c": "50000",          // closing price
         //            "h": "0.1",            // highest price
         //            "l": "0.1",            // lowest price
         //            "a": "0.1",            // volume
         //            "v": "0.1",            // turnover
-        //            "ch": "0.21",          // quote change
+        //            "i": "5m",             // interval
         //            "t": 123124124         // timestamp
         //        }
         //    }
@@ -1140,14 +1136,14 @@ public partial class xt : ccxt.xt
             Dictionary<string, object> market = this.safeMarket(marketId, null, null, tradeType);
             string symbol = this.safeString(market, "symbol", "");
             IList<object> parsed = this.parseOHLCV(data, market);
-            IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key9 && this.ohlcvs?.TryGetValue(_key9, out var _item8) == true ? _item8 : new Dictionary<string, object>() {});
+            IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key7 && this.ohlcvs?.TryGetValue(_key7, out var _item6) == true ? _item6 : new Dictionary<string, object>() {});
             if (!(((symbolOhlcvs != null && timeframe != null && symbolOhlcvs.ContainsKey(timeframe)))))
             {
                 Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
-                this.ohlcvs[symbol] = ((symbol) is string _key11 && this.ohlcvs?.TryGetValue(_key11, out var _item10) == true ? _item10 : new Dictionary<string, object>() {});
-                ((symbol) is string _key13 && this.ohlcvs?.TryGetValue(_key13, out var _item12) == true ? _item12 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
+                this.ohlcvs[symbol] = ((symbol) is string _key9 && this.ohlcvs?.TryGetValue(_key9, out var _item8) == true ? _item8 : new Dictionary<string, object>() {});
+                ((symbol) is string _key11 && this.ohlcvs?.TryGetValue(_key11, out var _item10) == true ? _item10 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
             }
-            ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key17 && ((symbol) is string _key15 && this.ohlcvs?.TryGetValue(_key15, out var _item14) == true ? _item14 : null)?.TryGetValue(_key17, out var _item16) == true && _item16 is ccxt.pro.ArrayCacheByTimestamp _found18 ? _found18 : null);
+            ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key15 && ((symbol) is string _key13 && this.ohlcvs?.TryGetValue(_key13, out var _item12) == true ? _item12 : null)?.TryGetValue(_key15, out var _item14) == true && _item14 is ccxt.pro.ArrayCacheByTimestamp _found16 ? _found16 : null);
             stored.append(parsed);
             string eventVar = this.safeString(message, "event");
             if ((eventVar != null))
@@ -1183,7 +1179,7 @@ public partial class xt : ccxt.xt
         //        "topic": "trade",
         //        "event": "trade@btc_usdt",
         //        "data": {
-        //            "s": "btc_index",  // trading pair
+        //            "s": "btc_usdt",   // trading pair
         //            "p": "50000",      // price
         //            "a": "0.1"         // Quantity
         //            "m": "BID"         // Deal side  BID:Buy ASK:Sell
@@ -1310,7 +1306,7 @@ public partial class xt : ccxt.xt
             if ((nonce == null))
             {
                 IList<object> cache = orderbook.cache;
-                Int64 cacheLength = ((Int64)(cache).Count);
+                Int64 cacheLength = ((Int64)((cache)?.Count ?? 0));
                 Int64? snapshotDelay = this.handleOptionInteger("watchOrderBook", "snapshotDelay", 25);
                 if ((cacheLength == snapshotDelay))
                 {
@@ -1322,7 +1318,7 @@ public partial class xt : ccxt.xt
             if ((obAsks != null))
             {
                 ccxt.pro.IOrderBookSide asks = ((ccxt.pro.IOrderBookSide)orderbook["asks"]);
-                for (int i = 0; i < (obAsks).Count; i++)
+                for (int i = 0; i < ((obAsks)?.Count ?? 0); i++)
                 {
                     double? price = this.safeNumber(obAsks[i], 0);
                     double? quantity = this.safeNumber(obAsks[i], 1);
@@ -1332,7 +1328,7 @@ public partial class xt : ccxt.xt
             if ((obBids != null))
             {
                 ccxt.pro.IOrderBookSide bids = ((ccxt.pro.IOrderBookSide)orderbook["bids"]);
-                for (int i = 0; i < (obBids).Count; i++)
+                for (int i = 0; i < ((obBids)?.Count ?? 0); i++)
                 {
                     double? price = this.safeNumber(obBids[i], 0);
                     double? quantity = this.safeNumber(obBids[i], 1);
@@ -1716,7 +1712,7 @@ public partial class xt : ccxt.xt
         List<object> subMessageHashes = this.safeList(subscription, "subMessageHashes", new List<object>() {});
         if ((messageHashes != null))
         {
-            for (int j = 0; j < (messageHashes).Count; j++)
+            for (int j = 0; j < ((messageHashes)?.Count ?? 0); j++)
             {
                 string unsubHash = ((string)messageHashes[j]);
                 string subHash = this.safeString(subMessageHashes, j);

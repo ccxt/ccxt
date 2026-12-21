@@ -119,7 +119,7 @@ public partial class paradex : Exchange
         List<object> data = this.safeList(response, "results", new List<object>() {});
         // the endpoint has no type filter, so unwanted kinds are dropped before the costly parse
         Dictionary<string, object> assetKinds = new Dictionary<string, object>() {};
-        for (int i = 0; i < (types).Count; i++)
+        for (int i = 0; i < ((types)?.Count ?? 0); i++)
         {
             string marketType = this.safeString(types, i, "");
             if ((marketType == "swap"))
@@ -537,7 +537,7 @@ public partial class paradex : Exchange
         // markets left out by options.fetchMarkets.types are skipped
         List<object> loadedFees = this.filterLoadedSummaries(fees);
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        for (int i = 0; i < (loadedFees).Count; i++)
+        for (int i = 0; i < ((loadedFees)?.Count ?? 0); i++)
         {
             Dictionary<string, object> fee = this.parseTradingFee(this.extend(new Dictionary<string, object>() {}, loadedFees[i]));
             string symbol = this.safeString(fee, "symbol");
@@ -570,9 +570,7 @@ public partial class paradex : Exchange
             await this.loadMarkets();
         }
         Int64 maxLimit = 1000L;
-        (bool?, IDictionary<string, object>) _tuple1 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
-        bool? paginate = _tuple1.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple1.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, maxLimit);
@@ -586,9 +584,7 @@ public partial class paradex : Exchange
             // the exchange names the index price "underlying" and rejects "index"
             request["price_kind"] = ((((price == "index"))) ? "underlying" : price);
         }
-        IList<object> _tuple2 = this.handleUntilOption("end_at", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple2[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple2[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end_at", request, paramsPaginate);
         bool hasEnd = ((this.safeInteger(requestUntil, "end_at") != null));
         Dictionary<string, object> paramsOmitted = this.omit(paramsUntil, new List<object>() { "price" });
         // exchange has undocumented limit slightly above, but 1000 is reliable limit
@@ -707,7 +703,7 @@ public partial class paradex : Exchange
     {
         if ((symbols != null))
         {
-            Int64 symbolsLength = (symbols).Count;
+            Int64 symbolsLength = ((symbols)?.Count ?? 0);
             if ((symbolsLength == 1L))
             {
                 return this.safeString(this.market(((string)symbols[0])), "id", "");
@@ -733,7 +729,7 @@ public partial class paradex : Exchange
         {
             return result;
         }
-        for (int i = 0; i < (summaries).Count; i++)
+        for (int i = 0; i < ((summaries)?.Count ?? 0); i++)
         {
             IDictionary<string, object> summary = ((IDictionary<string, object>)summaries[i]);
             string marketId = this.safeString(summary, "symbol");
@@ -880,7 +876,7 @@ public partial class paradex : Exchange
         Dictionary<string, object> market = this.market(symbol);
         string marketSymbol = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         ccxt.FundingRates rates = await this.FetchFundingRates(new List<object>() { marketSymbol }, parameters);
-        ccxt.FundingRate rate = ((marketSymbol) is string _key4 && (rates).fundingRates?.TryGetValue(_key4, out var _item3) == true ? _item3 : default(ccxt.FundingRate));
+        ccxt.FundingRate rate = ((marketSymbol) is string _key2 && (rates).fundingRates?.TryGetValue(_key2, out var _item1) == true ? _item1 : default(ccxt.FundingRate));
         if (EqualityComparer<ccxt.FundingRate>.Default.Equals(rate, default(ccxt.FundingRate)))
         {
             throw new BadSymbol(((this.id + " fetchFundingRate() could not find a funding rate for ") + symbol));
@@ -999,9 +995,7 @@ public partial class paradex : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple5 = this.handleOptionBoolAndParams(parameters, "fetchTrades", "paginate", false);
-        bool? paginate = _tuple5.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple5.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchTrades", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursor("fetchTrades", this.FetchTrades, symbol, since, limit, paramsPaginate, "next", "cursor", null, 100);
@@ -1016,9 +1010,7 @@ public partial class paradex : Exchange
         {
             request["start_at"] = since;
         }
-        IList<object> _tuple6 = this.handleUntilOption("end_at", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple6[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple6[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end_at", request, paramsPaginate);
         Dictionary<string, object> response = await this.publicGetTrades(this.extend(requestUntil, paramsUntil));
         //
         //     {
@@ -1471,9 +1463,7 @@ public partial class paradex : Exchange
         {
             request["client_id"] = clientOrderId;
         }
-        IList<object> _tuple7 = this.handleOptionAndParams2(parameters, "createOrder", "recvWindow", "recv_window");
-        object recvWindow = _tuple7[0];
-        IDictionary<string, object> paramsRecvWindow = ((IDictionary<string, object>)_tuple7[1]);
+        (object recvWindow, IDictionary<string, object> paramsRecvWindow) = this.handleOptionAndParams2(parameters, "createOrder", "recvWindow", "recv_window");
         if ((recvWindow != null))
         {
             request["recv_window"] = this.parseToInt(recvWindow);
@@ -1723,7 +1713,7 @@ public partial class paradex : Exchange
             await this.loadMarkets();
         }
         List<object> ordersRequests = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string symbol = this.safeString(rawOrder, "symbol");
@@ -1766,7 +1756,7 @@ public partial class paradex : Exchange
         List<object> responseOrders = this.safeList(response, "orders", new List<object>() {});
         List<object> errors = this.safeList(response, "errors", new List<object>() {});
         List<ccxt.Order> result = new List<ccxt.Order>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> responseOrder = this.safeDict(responseOrders, i);
             if ((responseOrder != null))
@@ -2017,9 +2007,7 @@ public partial class paradex : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple8 = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
-        bool? paginate = _tuple8.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple8.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursor("fetchOrders", this.FetchOrders, symbol, since, limit, paramsPaginate, "next", "cursor", null, 50);
@@ -2039,9 +2027,7 @@ public partial class paradex : Exchange
         {
             request["page_size"] = limit;
         }
-        IList<object> _tuple9 = this.handleUntilOption("end_at", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple9[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple9[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end_at", request, paramsPaginate);
         Dictionary<string, object> response = await this.privateGetOrdersHistory(this.extend(requestUntil, paramsUntil));
         //
         // {
@@ -2186,7 +2172,7 @@ public partial class paradex : Exchange
     public virtual Dictionary<string, object> parseBalanceList(IList<object> response)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> balance = this.safeDict(response, i, new Dictionary<string, object>() {});
             string currencyId = this.safeString(balance, "token");
@@ -2222,9 +2208,7 @@ public partial class paradex : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple10 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
-        bool? paginate = _tuple10.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple10.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursor("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate, "next", "cursor", null, 100);
@@ -2244,9 +2228,7 @@ public partial class paradex : Exchange
         {
             request["start_at"] = since;
         }
-        IList<object> _tuple11 = this.handleUntilOption("end_at", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple11[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple11[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end_at", request, paramsPaginate);
         Dictionary<string, object> response = await this.privateGetFills(this.extend(requestUntil, paramsUntil));
         //
         //     {
@@ -2449,9 +2431,7 @@ public partial class paradex : Exchange
         {
             market = this.market(symbol);
         }
-        IList<object> _tuple12 = this.handleUntilOption("to", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple12[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple12[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("to", request, parameters);
         Dictionary<string, object> response = await this.privateGetLiquidations(this.extend(requestUntil, paramsUntil));
         //
         //     {
@@ -2500,9 +2480,7 @@ public partial class paradex : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple13 = this.handleOptionBoolAndParams(parameters, "fetchDeposits", "paginate", false);
-        bool? paginate = _tuple13.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple13.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchDeposits", "paginate", false);
         if ((paginate == true))
         {
             // a page can hold no deposit at all, which would end the pagination early, so every row is paginated and filtered afterwards
@@ -2521,9 +2499,7 @@ public partial class paradex : Exchange
         {
             request["start_at"] = since;
         }
-        IList<object> _tuple14 = this.handleUntilOption("end_at", request, paramsKinds);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple14[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple14[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end_at", request, paramsKinds);
         Dictionary<string, object> response = await this.privateGetTransfers(this.extend(requestUntil, paramsUntil));
         //
         //     {
@@ -2582,9 +2558,7 @@ public partial class paradex : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple15 = this.handleOptionBoolAndParams(parameters, "fetchWithdrawals", "paginate", false);
-        bool? paginate = _tuple15.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple15.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchWithdrawals", "paginate", false);
         if ((paginate == true))
         {
             // a page can hold no withdrawal at all, which would end the pagination early, so every row is paginated and filtered afterwards
@@ -2603,9 +2577,7 @@ public partial class paradex : Exchange
         {
             request["start_at"] = since;
         }
-        IList<object> _tuple16 = this.handleUntilOption("end_at", request, paramsKinds);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple16[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple16[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end_at", request, paramsKinds);
         Dictionary<string, object> response = await this.privateGetTransfers(this.extend(requestUntil, paramsUntil));
         //
         //     {
@@ -2664,9 +2636,7 @@ public partial class paradex : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple17 = this.handleOptionBoolAndParams(parameters, "fetchTransfers", "paginate", false);
-        bool? paginate = _tuple17.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple17.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchTransfers", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursor("fetchTransfers", this.FetchTransfers, code, since, limit, paramsPaginate, "next", "cursor", null, 100);
@@ -2685,9 +2655,7 @@ public partial class paradex : Exchange
         {
             request["start_at"] = since;
         }
-        IList<object> _tuple18 = this.handleUntilOption("end_at", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple18[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple18[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end_at", request, paramsPaginate);
         Dictionary<string, object> response = await this.privateGetTransfers(this.extend(requestUntil, paramsUntil));
         //
         //     {
@@ -2793,7 +2761,7 @@ public partial class paradex : Exchange
     public virtual List<ccxt.Transaction> filterTransactionsByKind(List<ccxt.Transaction> transactions, string kind)
     {
         List<ccxt.Transaction> result = new List<ccxt.Transaction>();
-        for (int i = 0; i < (transactions).Count; i++)
+        for (int i = 0; i < ((transactions)?.Count ?? 0); i++)
         {
             Dictionary<string, object> info = (transactions[i]).info;
             if ((this.safeString(info, "kind") == kind))
@@ -2875,9 +2843,7 @@ public partial class paradex : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> _tuple19 = this.handleOptionAndParams(parameters, "setMarginMode", "leverage");
-        object leverageOption = _tuple19[0];
-        IDictionary<string, object> paramsLeverage = ((IDictionary<string, object>)_tuple19[1]);
+        (object leverageOption, IDictionary<string, object> paramsLeverage) = this.handleOptionAndParams(parameters, "setMarginMode", "leverage");
         object leverage = leverageOption;
         if ((leverage == null))
         {
@@ -2965,9 +2931,7 @@ public partial class paradex : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        (string?, IDictionary<string, object>) _tuple20 = this.handleMarginModeAndParams("setLeverage", parameters, "cross");
-        string marginMode = _tuple20.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple20.Item2;
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("setLeverage", parameters, "cross");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "market", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "leverage", leverage }, { "margin_type", this.encodeMarginMode(marginMode) } };
         return await this.privatePostAccountMarginMarket(this.extend(request, paramsMarginMode));
     }
@@ -3295,9 +3259,7 @@ public partial class paradex : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple21 = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "paginate", false);
-        bool? paginate = _tuple21.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple21.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursor("fetchFundingHistory", this.FetchFundingHistory, symbol, since, limit, paramsPaginate, "next", "cursor", null, 100);
@@ -3316,9 +3278,7 @@ public partial class paradex : Exchange
         {
             request["start_at"] = since;
         }
-        IList<object> _tuple22 = this.handleUntilOption("end_at", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple22[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple22[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end_at", request, paramsPaginate);
         Dictionary<string, object> response = await this.privateGetFundingPayments(this.extend(requestUntil, paramsUntil));
         //
         // {
@@ -3391,9 +3351,7 @@ public partial class paradex : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple23 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
-        bool? paginate = _tuple23.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple23.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
         Int64 rowSpacing = 5000L;
         if ((paginate == true))
         {
@@ -3403,9 +3361,7 @@ public partial class paradex : Exchange
             }
             // the pages run newest first from end_at and the cursor keeps the start_at filter, so they stop at since,
             // end_at is set to as many full pages from since as the calls allow, so the rows begin at since
-            (Int64?, object) _tuple24 = this.handleOptionIntegerAndParams(paramsPaginate, "fetchFundingRateHistory", "paginationCalls", 10);
-            Int64? paginationCalls = _tuple24.Item1;
-            IDictionary<string, object> paramsCalls = ((IDictionary<string, object>)_tuple24.Item2);
+            (Int64? paginationCalls, IDictionary<string, object> paramsCalls) = this.handleOptionIntegerAndParams(paramsPaginate, "fetchFundingRateHistory", "paginationCalls", 10);
             Int64? until = this.safeInteger(paramsCalls, "until");
             Int64 pageSpan = this.parseToInt(((paginationCalls ?? 0L) * 25000000L));
             Int64 sinceEnd = this.sum(since, pageSpan);
@@ -3432,9 +3388,7 @@ public partial class paradex : Exchange
             pageSize = Math.Min((limit ?? 0L), 5000L);
         }
         request["page_size"] = pageSize;
-        IList<object> _tuple25 = this.handleUntilOption("end_at", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple25[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple25[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end_at", request, paramsPaginate);
         if ((since != null))
         {
             requestUntil["start_at"] = since;

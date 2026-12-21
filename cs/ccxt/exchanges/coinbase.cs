@@ -81,9 +81,7 @@ public partial class coinbase : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple1 = this.handleOptionBoolAndParams(parameters, "fetchAccounts", "paginate", false);
-        bool? paginate = _tuple1.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple1.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchAccounts", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursor("fetchAccounts", this.FetchAccounts, null, null, null, paramsPaginate, "next_starting_after", "starting_after", null, 100);
@@ -154,9 +152,7 @@ public partial class coinbase : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple2 = this.handleOptionBoolAndParams(parameters, "fetchAccounts", "paginate", false);
-        bool? paginate = _tuple2.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple2.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchAccounts", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursor("fetchAccounts", this.FetchAccounts, null, null, null, paramsPaginate, "cursor", "cursor", null, 250);
@@ -312,7 +308,7 @@ public partial class coinbase : Exchange
         if ((accountId == null))
         {
             List<object> accounts = await this.loadAccounts();
-            for (int i = 0; i < (accounts).Count; i++)
+            for (int i = 0; i < ((accounts)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> account = ((IDictionary<string, object>)accounts[i]);
                 if ((((this.safeString(account, "code") == code)) && ((this.safeString(account, "type") == "wallet"))))
@@ -427,9 +423,7 @@ public partial class coinbase : Exchange
     public async virtual Task<List<ccxt.Transaction>> FetchTransactionsWithMethod(string method, string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple3 = await this.prepareAccountRequestWithCurrencyCode(code, limit, parameters);
-        IDictionary<string, object> request = ((IDictionary<string, object>)_tuple3[0]);
-        IDictionary<string, object> paramsValue = ((IDictionary<string, object>)_tuple3[1]);
+        (IDictionary<string, object> request, IDictionary<string, object> paramsValue) = await this.prepareAccountRequestWithCurrencyCode(code, limit, parameters);
         if ((this.markets == null))
         {
             await this.loadMarkets();
@@ -467,9 +461,7 @@ public partial class coinbase : Exchange
     public async override Task<List<ccxt.Transaction>> FetchWithdrawals(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple4 = this.handleOptionStringAndParams(parameters, "fetchWithdrawals", "currencyType");
-        string currencyType = _tuple4.Item1;
-        IDictionary<string, object> paramsCurrencyType = _tuple4.Item2;
+        (string currencyType, IDictionary<string, object> paramsCurrencyType) = this.handleOptionStringAndParams(parameters, "fetchWithdrawals", "currencyType");
         if ((currencyType == "crypto"))
         {
             List<ccxt.Transaction> results = await this.FetchTransactionsWithMethod("v2PrivateGetAccountsAccountIdTransactions", code, since, limit, paramsCurrencyType);
@@ -494,9 +486,7 @@ public partial class coinbase : Exchange
     public async override Task<List<ccxt.Transaction>> FetchDeposits(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple5 = this.handleOptionStringAndParams(parameters, "fetchDeposits", "currencyType");
-        string currencyType = _tuple5.Item1;
-        IDictionary<string, object> paramsCurrencyType = _tuple5.Item2;
+        (string currencyType, IDictionary<string, object> paramsCurrencyType) = this.handleOptionStringAndParams(parameters, "fetchDeposits", "currencyType");
         if ((currencyType == "crypto"))
         {
             List<ccxt.Transaction> results = await this.FetchTransactionsWithMethod("v2PrivateGetAccountsAccountIdTransactions", code, since, limit, paramsCurrencyType);
@@ -981,9 +971,7 @@ public partial class coinbase : Exchange
     public async virtual Task<List<ccxt.MarketInterface>> FetchMarketsV3(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (bool?, IDictionary<string, object>) _tuple6 = this.handleOptionBoolAndParams(parameters, "fetchMarkets", "usePrivate", false);
-        bool? usePrivate = _tuple6.Item1;
-        IDictionary<string, object> paramsUsePrivate = _tuple6.Item2;
+        (bool? usePrivate, IDictionary<string, object> paramsUsePrivate) = this.handleOptionBoolAndParams(parameters, "fetchMarkets", "usePrivate", false);
         List<Task<Dictionary<string, object>>> spotUnresolvedPromises = new List<Task<Dictionary<string, object>>>();
         if ((usePrivate == true))
         {
@@ -1439,7 +1427,7 @@ public partial class coinbase : Exchange
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         Dictionary<string, object> networks = new Dictionary<string, object>() {};
         Dictionary<string, object> networksById = new Dictionary<string, object>() {};
-        for (int i = 0; i < (currencies).Count; i++)
+        for (int i = 0; i < ((currencies)?.Count ?? 0); i++)
         {
             IDictionary<string, object> currency = ((IDictionary<string, object>)currencies[i]);
             string assetId = this.safeString(currency, "asset_id");
@@ -1560,9 +1548,7 @@ public partial class coinbase : Exchange
     public async virtual Task<Dictionary<string, object>> requestTickerProducts(IDictionary<string, object> request, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (bool?, IDictionary<string, object>) _tuple7 = this.handleOptionBoolAndParams(parameters, "fetchTickers", "usePrivate", false);
-        bool? usePrivate = _tuple7.Item1;
-        IDictionary<string, object> paramsUsePrivate = _tuple7.Item2;
+        (bool? usePrivate, IDictionary<string, object> paramsUsePrivate) = this.handleOptionBoolAndParams(parameters, "fetchTickers", "usePrivate", false);
         if ((usePrivate == true))
         {
             return await this.v3PrivateGetBrokerageProducts(this.extend(request, paramsUsePrivate));
@@ -1583,9 +1569,7 @@ public partial class coinbase : Exchange
         {
             request["product_ids"] = this.marketIds(symbolsNormalized);
         }
-        IList<object> _tuple8 = this.handleMarketTypeAndParams("fetchTickers", this.getMarketFromSymbols(symbolsNormalized), parameters, "default");
-        string marketType = ((string)_tuple8[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple8[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchTickers", this.getMarketFromSymbols(symbolsNormalized), parameters, "default");
         if (((marketType != null) && (marketType != "default")))
         {
             request["product_type"] = ((((marketType == "swap"))) ? "FUTURE" : "SPOT");
@@ -1694,9 +1678,7 @@ public partial class coinbase : Exchange
     public async virtual Task<Dictionary<string, object>> requestProductTrades(string method, IDictionary<string, object> request, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (bool?, IDictionary<string, object>) _tuple9 = this.handleOptionBoolAndParams(parameters, method, "usePrivate", false);
-        bool? usePrivate = _tuple9.Item1;
-        IDictionary<string, object> paramsUsePrivate = _tuple9.Item2;
+        (bool? usePrivate, IDictionary<string, object> paramsUsePrivate) = this.handleOptionBoolAndParams(parameters, method, "usePrivate", false);
         if ((usePrivate == true))
         {
             return await this.v3PrivateGetBrokerageProductsProductIdTicker(this.extend(request, paramsUsePrivate));
@@ -1956,9 +1938,7 @@ public partial class coinbase : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         bool? isV3 = this.safeBool(parameters, "v3", false);
         Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() { "v3" });
-        IList<object> _tuple10 = this.handleMarketTypeAndParams("fetchBalance", null, paramsOmitted);
-        string marketType = ((string)_tuple10[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple10[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchBalance", null, paramsOmitted);
         string method = this.safeString(this.options, "fetchBalance", "v3PrivateGetBrokerageAccounts");
         Dictionary<string, object> balanceParams = this.extend(paramsMarketType, new Dictionary<string, object>() { { "type", marketType } });
         if ((((marketType == "future")) || ((marketType == "swap"))))
@@ -2087,9 +2067,7 @@ public partial class coinbase : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple11 = this.handleOptionBoolAndParams(parameters, "fetchLedger", "paginate", false);
-        bool? paginate = _tuple11.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple11.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchLedger", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursor("fetchLedger", this.FetchLedger, code, since, limit, paramsPaginate, "next_starting_after", "starting_after", null, 100);
@@ -2099,16 +2077,14 @@ public partial class coinbase : Exchange
         {
             currency = this.currency(code);
         }
-        IList<object> _tuple12 = await this.prepareAccountRequestWithCurrencyCode(code, limit, paramsPaginate);
-        IDictionary<string, object> request = ((IDictionary<string, object>)_tuple12[0]);
-        IDictionary<string, object> paramsValue = ((IDictionary<string, object>)_tuple12[1]);
+        (IDictionary<string, object> request, IDictionary<string, object> paramsValue) = await this.prepareAccountRequestWithCurrencyCode(code, limit, paramsPaginate);
         // for pagination use parameter 'starting_after'
         // the value for the next page can be obtained from the result of the previous call in the 'pagination' field
         // eg: instance.last_http_response -> pagination.next_starting_after
         Dictionary<string, object> response = await this.v2PrivateGetAccountsAccountIdTransactions(this.extend(request, paramsValue));
         List<object> data = this.safeList(response, "data", new List<object>() {});
         List<ccxt.LedgerEntry> ledger = this.parseLedger(((IReadOnlyList<object>)data), currency, since, limit);
-        Int64 length = (ledger).Count;
+        Int64 length = ((ledger)?.Count ?? 0);
         if ((length > 0L))
         {
             Int64 lastIndex = (length - 1L);
@@ -2444,7 +2420,7 @@ public partial class coinbase : Exchange
             await this.loadMarkets();
         }
         List<object> accounts = await this.loadAccounts(false, parameters);
-        for (int i = 0; i < (accounts).Count; i++)
+        for (int i = 0; i < ((accounts)?.Count ?? 0); i++)
         {
             IDictionary<string, object> account = ((IDictionary<string, object>)accounts[i]);
             if ((this.safeString(account, "code") == code))
@@ -2471,7 +2447,7 @@ public partial class coinbase : Exchange
         return request;
     }
 
-    public async virtual Task<List<object>> prepareAccountRequestWithCurrencyCode(string code = null, Int64? limit = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<(Dictionary<string, object>, IDictionary<string, object>)> prepareAccountRequestWithCurrencyCode(string code = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         string accountId = this.safeString2(parameters, "account_id", "accountId");
@@ -2494,7 +2470,7 @@ public partial class coinbase : Exchange
             }
             request["account_id"] = foundAccountId;
         }
-        return new List<object>() { request, paramsOmitted };
+        return (request, paramsOmitted);
     }
 
     /**
@@ -2658,9 +2634,7 @@ public partial class coinbase : Exchange
             if (((((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true)) && ((side == "buy"))))
             {
                 string total = null;
-                (bool?, IDictionary<string, object>) _tuple13 = this.handleOptionBoolAndParams(parameters, "createOrder", "createMarketBuyOrderRequiresPrice", true);
-                bool? createMarketBuyOrderRequiresPrice = _tuple13.Item1;
-                IDictionary<string, object> paramsRequiresPrice = _tuple13.Item2;
+                (bool? createMarketBuyOrderRequiresPrice, IDictionary<string, object> paramsRequiresPrice) = this.handleOptionBoolAndParams(parameters, "createOrder", "createMarketBuyOrderRequiresPrice", true);
                 double? cost = this.safeNumber(paramsRequiresPrice, "cost");
                 paramsMarketBuy = this.omit(paramsRequiresPrice, "cost");
                 if ((cost != null))
@@ -3132,9 +3106,7 @@ public partial class coinbase : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple14 = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
-        bool? paginate = _tuple14.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple14.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursor("fetchOrders", this.FetchOrders, symbol, since, limit, paramsPaginate, "cursor", "cursor", null, 1000);
@@ -3320,9 +3292,7 @@ public partial class coinbase : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple15 = this.handleOptionBoolAndParams(parameters, "fetchOpenOrders", "paginate", false);
-        bool? paginate = _tuple15.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple15.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOpenOrders", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursor("fetchOpenOrders", this.FetchOpenOrders, symbol, since, limit, paramsPaginate, "cursor", "cursor", null, 100);
@@ -3350,9 +3320,7 @@ public partial class coinbase : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple16 = this.handleOptionBoolAndParams(parameters, "fetchClosedOrders", "paginate", false);
-        bool? paginate = _tuple16.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple16.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchClosedOrders", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursor("fetchClosedOrders", this.FetchClosedOrders, symbol, since, limit, paramsPaginate, "cursor", "cursor", null, 1000);
@@ -3407,9 +3375,7 @@ public partial class coinbase : Exchange
         {
             limitValue = this.parseToInt(limit);
         }
-        (bool?, IDictionary<string, object>) _tuple17 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
-        bool? paginate = _tuple17.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple17.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 299);
@@ -3446,9 +3412,7 @@ public partial class coinbase : Exchange
         {
             request["end"] = windowEnd;
         }
-        (bool?, IDictionary<string, object>) _tuple18 = this.handleOptionBoolAndParams(paramsOmitted, "fetchOHLCV", "usePrivate", false);
-        bool? usePrivate = _tuple18.Item1;
-        IDictionary<string, object> paramsUsePrivate = _tuple18.Item2;
+        (bool? usePrivate, IDictionary<string, object> paramsUsePrivate) = this.handleOptionBoolAndParams(paramsOmitted, "fetchOHLCV", "usePrivate", false);
         if ((usePrivate == true))
         {
             Dictionary<string, object> privateResponse = await this.v3PrivateGetBrokerageProductsProductIdCandles(this.extend(request, paramsUsePrivate));
@@ -3521,9 +3485,7 @@ public partial class coinbase : Exchange
         {
             request["limit"] = Math.Min((limit ?? 0L), 1000L);
         }
-        (Int64?, object) _tuple19 = this.handleOptionIntegerAndParams(parameters, "fetchTrades", "until");
-        Int64? until = _tuple19.Item1;
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple19.Item2);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleOptionIntegerAndParams(parameters, "fetchTrades", "until");
         if ((until != null))
         {
             request["end"] = this.numberToString(this.parseToInt((((double)(until ?? 0L)) / 1000.0)));
@@ -3572,9 +3534,7 @@ public partial class coinbase : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple20 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
-        bool? paginate = _tuple20.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple20.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursor("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate, "cursor", "cursor", null, 250);
@@ -3693,9 +3653,7 @@ public partial class coinbase : Exchange
     public async virtual Task<Dictionary<string, object>> requestProductBook(IDictionary<string, object> request, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (bool?, IDictionary<string, object>) _tuple21 = this.handleOptionBoolAndParams(parameters, "fetchOrderBook", "usePrivate", false);
-        bool? usePrivate = _tuple21.Item1;
-        IDictionary<string, object> paramsUsePrivate = _tuple21.Item2;
+        (bool? usePrivate, IDictionary<string, object> paramsUsePrivate) = this.handleOptionBoolAndParams(parameters, "fetchOrderBook", "usePrivate", false);
         if ((usePrivate == true))
         {
             return await this.v3PrivateGetBrokerageProductBook(this.extend(request, paramsUsePrivate));
@@ -3769,9 +3727,7 @@ public partial class coinbase : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple22 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple22[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple22[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         this.checkAddress(address, code, tagWithdrawTag);
         if ((this.markets == null))
         {
@@ -3876,9 +3832,7 @@ public partial class coinbase : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> currency = this.currency(code);
-        IList<object> _tuple23 = await this.prepareAccountRequestWithCurrencyCode(((string)(currency != null && currency.ContainsKey("code") ? currency["code"] : null)), null, parameters);
-        IDictionary<string, object> request = ((IDictionary<string, object>)_tuple23[0]);
-        IDictionary<string, object> paramsValue = ((IDictionary<string, object>)_tuple23[1]);
+        (IDictionary<string, object> request, IDictionary<string, object> paramsValue) = await this.prepareAccountRequestWithCurrencyCode(((string)(currency != null && currency.ContainsKey("code") ? currency["code"] : null)), null, parameters);
         Dictionary<string, object> response = await this.v2PrivateGetAccountsAccountIdAddresses(this.extend(request, paramsValue));
         //
         //    {
@@ -4252,7 +4206,7 @@ public partial class coinbase : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         List<Dictionary<string, object>> result = new List<Dictionary<string, object>>();
-        for (int i = 0; i < (ids).Count; i++)
+        for (int i = 0; i < ((ids)?.Count ?? 0); i++)
         {
             Dictionary<string, object> id = this.extend(this.parseDepositMethodId(((IDictionary<string, object>)ids[i])), parameters);
             result.Add(id);
@@ -4563,9 +4517,7 @@ public partial class coinbase : Exchange
         {
             await this.loadMarkets();
         }
-        IList<object> _tuple24 = this.handleMarketTypeAndParams("fetchTradingFees", null, parameters);
-        string type = ((string)_tuple24[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple24[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchTradingFees", null, parameters);
         bool isSpot = ((type == "spot"));
         string productType = "FUTURE";
         if (isSpot)
@@ -4601,7 +4553,7 @@ public partial class coinbase : Exchange
         double? taker_fee = this.safeNumber(data, "taker_fee_rate");
         double? maker_fee = this.safeNumber(data, "maker_fee_rate");
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        for (int i = 0; i < (this.symbols).Count; i++)
+        for (int i = 0; i < ((this.symbols)?.Count ?? 0); i++)
         {
             string symbol = this.safeString(this.symbols, i, "");
             Dictionary<string, object> market = this.market(symbol);
@@ -4773,7 +4725,7 @@ public partial class coinbase : Exchange
                 fullPath += ("?" + this.urlencodeWithArrayRepeat(query));
             }
         }
-        string apiUrl = ((string)(this.urlsApi?.TryGetValue("rest", out var _item25) == true ? _item25 : null));
+        string apiUrl = ((string)(this.urlsApi?.TryGetValue("rest", out var _item1) == true ? _item1 : null));
         if ((apiUrl == null))
         {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
@@ -4945,10 +4897,17 @@ public partial class coinbase : Exchange
             }
         }
         bool? advancedTrade = this.safeBool(this.options, "advanced", false);
-        IDictionary<string, object> envelope = ((((((response == null)) || ((response) is IList<object>)))) ? new Dictionary<string, object>() {} : ((IDictionary<string, object>)response));
-        if ((!(((envelope != null && envelope.ContainsKey("data")))) && !((advancedTrade == true))))
+        if (!((advancedTrade == true)))
         {
-            throw new ExchangeError(((this.id + " failed due to a malformed response ") + this.json(response)));
+            if (((((response == null)) || ((response) is IList<object>)) || !(this.isDictionary(response))))
+            {
+                throw new ExchangeError(((this.id + " failed due to a malformed response ") + this.json(response)));
+            }
+            IDictionary<string, object> envelope = ((IDictionary<string, object>)response);
+            if (!(((envelope != null && envelope.ContainsKey("data")))))
+            {
+                throw new ExchangeError(((this.id + " failed due to a malformed response ") + this.json(response)));
+            }
         }
         return null;
     }

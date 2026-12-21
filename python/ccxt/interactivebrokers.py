@@ -7,6 +7,7 @@ from ccxt.base.exchange import Exchange
 from ccxt.abstract.interactivebrokers import ImplicitAPI
 import hashlib
 import math
+from typing import Optional
 from ccxt.base.types import Account, Balances, Bool, Int, LastPrice, LastPrices, Market, Num, OpenInterest, OpenInterests, Order, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade
 from ccxt.base.errors import OperationFailed
 from ccxt.base.errors import InsufficientFunds
@@ -1279,7 +1280,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
             return False
         return True
 
-    def ibkr_gateway_regain_loop(self) -> None:
+    def ibkr_gateway_regain_loop(self):
         """
         takes the lost brokerage session back, rescheduled every options.autoRegainSession seconds until it succeeds, stops when it is set to 0 or the instance is closed
         @ignore
@@ -1323,7 +1324,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
             return False
         return True
 
-    def ibkr_gateway_keep_alive(self) -> None:
+    def ibkr_gateway_keep_alive(self):
         """
         keeps the client portal gateway session alive with POST /tickle every options.gatewayKeepAliveInterval ms and tracks its authentication status, stops when options.gatewayKeepAlive is set to False or the instance is closed
         @ignore
@@ -2294,7 +2295,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
         markets = self.fetch_sec_with_details(entries)
         return self.parse_markets(markets)
 
-    def markets_endpoint_call(self, request: dict, ep: str, defaultValue: dict | list | None = None) -> dict | list:
+    def markets_endpoint_call(self, request: dict, ep: str, defaultValue: dict | list | None = None) -> Optional[dict | list]:
         opts = self.options['fetchMarkets']
         retries = self.safe_integer(opts, 'endpointRetries', 3)
         retryDelay = self.safe_integer(opts, 'retryDelay', 1000)
@@ -2314,7 +2315,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
                 self.sleep(retryDelay)
         return None
 
-    def ibkr_request_markets(self, request: dict, ep: str) -> dict | list:
+    def ibkr_request_markets(self, request: dict, ep: str) -> Optional[dict | list]:
         if ep == 'webapiGetV1ApiTrsrvSecdef':
             return self.webapiGetV1ApiTrsrvSecdef(request)
         elif ep == 'webapiPostV1ApiIserverScannerRun':
@@ -3709,7 +3710,7 @@ class interactivebrokers(Exchange, ImplicitAPI):
             raise NullResponse(self.id + ' fetchOrder() returned empty response')
         return self.parse_order(self.extend({}, response), market)
 
-    def ibkr_fetch_order_status(self, id: str, params: dict = {}) -> dict:
+    def ibkr_fetch_order_status(self, id: str, params: dict = {}) -> Optional[dict]:
         request = {
             'orderId': id,
         }

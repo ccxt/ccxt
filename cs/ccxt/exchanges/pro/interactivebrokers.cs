@@ -199,7 +199,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
     public async virtual Task<bool> ibkrUnsubscribe(WebSocketClient client, IList<object> subHashes, string request, IDictionary<string, object> subscription = null)
     {
         subscription ??= new Dictionary<string, object>();
-        for (int i = 0; i < (subHashes).Count; i++)
+        for (int i = 0; i < ((subHashes)?.Count ?? 0); i++)
         {
             string subHash = this.safeString(subHashes, i, "");
             string unsubHash = ("unsubscribe::" + subHash);
@@ -335,7 +335,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         string url = await this.ibkrConnect();
         WebSocketClient client = this.client(url);
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (marketSymbols).Count; i++)
+        for (int i = 0; i < ((marketSymbols)?.Count ?? 0); i++)
         {
             messageHashes.Add(((topic + "::") + ((string)marketSymbols[i])));
         }
@@ -346,12 +346,10 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         {
             futures.Add(client.reusableFuture(messageHashes[i]));
         }
-        for (int i = 0; i < (marketSymbols).Count; i++)
+        for (int i = 0; i < ((marketSymbols)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)marketSymbols[i]));
-            (string?, IDictionary<string, object>) _tuple4 = this.ibkrMarketDataRequest(this.safeString(market, "id", ""), parameters);
-            string request = _tuple4.Item1;
-            IDictionary<string, object> query = _tuple4.Item2;
+            (string request, IDictionary<string, object> query) = this.ibkrMarketDataRequest(this.safeString(market, "id", ""), parameters);
             Dictionary<string, object> subscription = this.extend(new Dictionary<string, object>() { { "conid", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "symbol", (market != null && market.ContainsKey("symbol") ? market["symbol"] : null) } }, query);
             await this.ibkrSubscribe(client, this.safeString(messageHashes, i, ""), request, subscription);
         }
@@ -406,14 +404,14 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         string url = await this.ibkrConnect();
         WebSocketClient client = this.client(url);
         List<object> subHashes = new List<object>();
-        for (int i = 0; i < (marketSymbols).Count; i++)
+        for (int i = 0; i < ((marketSymbols)?.Count ?? 0); i++)
         {
             subHashes.Add(((topic + "::") + ((string)marketSymbols[i])));
         }
         string cacheTopic = ((((topic == "bidask"))) ? "bidsasks" : "ticker");
         Dictionary<string, object> subscription = new Dictionary<string, object>() { { "topic", cacheTopic }, { "symbols", marketSymbols } };
         await this.ibkrUnsubscribe(client, subHashes, null, subscription);
-        for (int i = 0; i < (marketSymbols).Count; i++)
+        for (int i = 0; i < ((marketSymbols)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)marketSymbols[i]));
             await this.ibkrUnsubscribeMarketData(client, ((string)(market != null && market.ContainsKey("id") ? market["id"] : null)));
@@ -464,9 +462,9 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         if ((hasBidAsk && hasQuote))
         {
             ccxt.Ticker bidAsk = this.safeTicker(new Dictionary<string, object>() { { "symbol", symbol }, { "timestamp", ticker.timestamp }, { "datetime", ticker.datetime }, { "bid", ticker.bid?.ToString(System.Globalization.CultureInfo.InvariantCulture) }, { "bidVolume", ticker.bidVolume?.ToString(System.Globalization.CultureInfo.InvariantCulture) }, { "ask", ticker.ask?.ToString(System.Globalization.CultureInfo.InvariantCulture) }, { "askVolume", ticker.askVolume?.ToString(System.Globalization.CultureInfo.InvariantCulture) }, { "info", merged } }, market);
-            Dictionary<string, object> _payload5 = ccxt.BaseExchange.FromTicker(bidAsk);
-            this.bidsasks[symbol] = _payload5;
-            client.resolve(_payload5, ("bidask::" + symbol));
+            Dictionary<string, object> _payload4 = ccxt.BaseExchange.FromTicker(bidAsk);
+            this.bidsasks[symbol] = _payload4;
+            client.resolve(_payload4, ("bidask::" + symbol));
         }
         this.ibkrUpdateOHLCVs(client, symbol, message);
     }
@@ -500,9 +498,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         // reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
         ccxt.BaseExchange.Future future = client.reusableFuture(messageHash);
         // the last price stream, it builds the current candles
-        (string?, IDictionary<string, object>) _tuple6 = this.ibkrMarketDataRequest(this.safeString(market, "id", ""), parameters);
-        string marketDataRequest = _tuple6.Item1;
-        IDictionary<string, object> query = _tuple6.Item2;
+        (string marketDataRequest, IDictionary<string, object> query) = this.ibkrMarketDataRequest(this.safeString(market, "id", ""), parameters);
         await this.ibkrSubscribe(client, messageHash, marketDataRequest, new Dictionary<string, object>() { { "conid", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "symbol", unifiedSymbol }, { "timeframe", timeframe } });
         // the history, it seeds the candles
         string historyHash = ((("smh::" + historyMarketId) + "::") + timeframe);
@@ -513,9 +509,9 @@ public partial class interactivebrokers : ccxt.interactivebrokers
                 this.ohlcvs[unifiedSymbol] = new Dictionary<string, object>() {};
             }
             Int64? ohlcvLimit = this.safeInteger(this.options, "OHLCVLimit", 1000);
-            if (!(((((unifiedSymbol) is string _key8 && this.ohlcvs?.TryGetValue(_key8, out var _item7) == true ? _item7 : null) is { } _map9 && (timeframe) is string _key10 && _map9.ContainsKey(_key10)))))
+            if (!(((((unifiedSymbol) is string _key6 && this.ohlcvs?.TryGetValue(_key6, out var _item5) == true ? _item5 : null) is { } _map7 && (timeframe) is string _key8 && _map7.ContainsKey(_key8)))))
             {
-                ((unifiedSymbol) is string _key12 && this.ohlcvs?.TryGetValue(_key12, out var _item11) == true ? _item11 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(ohlcvLimit);
+                ((unifiedSymbol) is string _key10 && this.ohlcvs?.TryGetValue(_key10, out var _item9) == true ? _item9 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(ohlcvLimit);
             }
             IDictionary<string, object> options = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("watchOHLCV") ? this.options["watchOHLCV"] : null));
             Int64 duration = this.parseTimeframe(timeframe);
@@ -619,12 +615,12 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         {
             return;
         }
-        IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key14 && this.ohlcvs?.TryGetValue(_key14, out var _item13) == true ? _item13 : new Dictionary<string, object>() {});
+        IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key12 && this.ohlcvs?.TryGetValue(_key12, out var _item11) == true ? _item11 : new Dictionary<string, object>() {});
         if (!(((symbolOhlcvs != null && timeframe != null && symbolOhlcvs.ContainsKey(timeframe)))))
         {
             return;
         }
-        ccxt.pro.ArrayCacheByTimestamp liveCache = ((timeframe) is string _key18 && ((symbol) is string _key16 && this.ohlcvs?.TryGetValue(_key16, out var _item15) == true ? _item15 : null)?.TryGetValue(_key18, out var _item17) == true && _item17 is ccxt.pro.ArrayCacheByTimestamp _found19 ? _found19 : null);
+        ccxt.pro.ArrayCacheByTimestamp liveCache = ((timeframe) is string _key16 && ((symbol) is string _key14 && this.ohlcvs?.TryGetValue(_key14, out var _item13) == true ? _item13 : null)?.TryGetValue(_key16, out var _item15) == true && _item15 is ccxt.pro.ArrayCacheByTimestamp _found17 ? _found17 : null);
         Dictionary<string, object> market = this.safeMarket(marketId);
         IList<object> stored = liveCache;
         List<object> data = this.safeList(message, "data", new List<object>() {});
@@ -654,7 +650,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
             }
         }
         // the live candles built from smd before the history arrived are kept only when they are newer than the history
-        for (int i = 0; i < (stored).Count; i++)
+        for (int i = 0; i < ((stored)?.Count ?? 0); i++)
         {
             IList<object> candle = this.safeList(stored, i);
             Int64? candleTimestamp = this.safeInteger(candle, 0, 0);
@@ -666,8 +662,8 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         List<object> sorted = this.sortBy(bars, 0);
         Int64? ohlcvLimit = this.safeInteger(this.options, "OHLCVLimit", 1000);
         ccxt.pro.ArrayCacheByTimestamp cache = new ccxt.pro.ArrayCacheByTimestamp(ohlcvLimit);
-        ((symbol) is string _key21 && this.ohlcvs?.TryGetValue(_key21, out var _item20) == true ? _item20 : null)[timeframe] = cache;
-        for (int i = 0; i < (sorted).Count; i++)
+        ((symbol) is string _key19 && this.ohlcvs?.TryGetValue(_key19, out var _item18) == true ? _item18 : null)[timeframe] = cache;
+        for (int i = 0; i < ((sorted)?.Count ?? 0); i++)
         {
             cache.append(sorted[i]);
         }
@@ -755,7 +751,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         {
             return;
         }
-        IDictionary<string, object> ohlcvsBySymbol = ((symbol) is string _key23 && this.ohlcvs?.TryGetValue(_key23, out var _item22) == true ? _item22 : null);
+        IDictionary<string, object> ohlcvsBySymbol = ((symbol) is string _key21 && this.ohlcvs?.TryGetValue(_key21, out var _item20) == true ? _item20 : null);
         if ((ohlcvsBySymbol == null))
         {
             return;
@@ -772,11 +768,11 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         for (int i = 0; i < (timeframes).Count; i++)
         {
             string timeframe = ((string)timeframes[i]);
-            ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key27 && ((symbol) is string _key25 && this.ohlcvs?.TryGetValue(_key25, out var _item24) == true ? _item24 : null)?.TryGetValue(_key27, out var _item26) == true && _item26 is ccxt.pro.ArrayCacheByTimestamp _found28 ? _found28 : null);
+            ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key25 && ((symbol) is string _key23 && this.ohlcvs?.TryGetValue(_key23, out var _item22) == true ? _item22 : null)?.TryGetValue(_key25, out var _item24) == true && _item24 is ccxt.pro.ArrayCacheByTimestamp _found26 ? _found26 : null);
             Int64 duration = (this.parseTimeframe(timeframe) * 1000L);
             Int64 candleTimestamp = (this.parseToInt((((double)(timestamp ?? 0L)) / ((double)duration))) * duration);
-            IList<object> candles = stored;
-            Int64 length = (candles).Count;
+            ccxt.pro.ArrayCacheByTimestamp candles = stored;
+            Int64 length = ((candles)?.Count ?? 0);
             if ((length > 0L))
             {
                 List<object> candle = this.safeList(candles, (length - 1L));
@@ -828,9 +824,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         await this.loadMarkets();
         Dictionary<string, object> market = this.market(symbol);
         string unifiedSymbol = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
-        IList<object> _tuple29 = await this.loadAccountId(parameters);
-        string accountId = ((string)_tuple29[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple29[1]);
+        (string accountId, IDictionary<string, object> query) = await this.loadAccountId(parameters);
         string bookExchange = this.safeString(query, "exchange");
         string url = await this.ibkrConnect();
         WebSocketClient client = this.client(url);
@@ -864,9 +858,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
         await this.loadMarkets();
         Dictionary<string, object> market = this.market(symbol);
         string unifiedSymbol = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
-        IList<object> _tuple30 = await this.loadAccountId(parameters);
-        string accountId = ((string)_tuple30[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple30[1]);
+        (string accountId, IDictionary<string, object> query) = await this.loadAccountId(parameters);
         string url = await this.ibkrConnect();
         WebSocketClient client = this.client(url);
         Dictionary<string, object> subscription = this.extend(new Dictionary<string, object>() { { "topic", "orderbook" }, { "symbols", new List<object>() { unifiedSymbol } } }, query);
@@ -1046,7 +1038,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
             if ((fetchOrdersSnapshot == true))
             {
                 List<object> snapshot = await this.fetchLiveOrdersRaw();
-                for (int i = 0; i < (snapshot).Count; i++)
+                for (int i = 0; i < ((snapshot)?.Count ?? 0); i++)
                 {
                     IDictionary<string, object> rawOrder = ((IDictionary<string, object>)snapshot[i]);
                     string orderId = this.safeString(rawOrder, "orderId");
@@ -1306,7 +1298,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
                 }
             }
             trades.append(ccxt.BaseExchange.FromTrade(trade));
-            string tradeSymbol = (trade.symbol is { Length: > 0 } _text31 ? _text31 : "");
+            string tradeSymbol = (trade.symbol is { Length: > 0 } _text27 ? _text27 : "");
             symbols[tradeSymbol] = true;
         }
         List<object> keys = new List<object>(symbols.Keys);
@@ -1335,9 +1327,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
-        IList<object> _tuple32 = await this.loadAccountId(parameters);
-        string accountId = ((string)_tuple32[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple32[1]);
+        (string accountId, IDictionary<string, object> query) = await this.loadAccountId(parameters);
         string url = await this.ibkrConnect();
         WebSocketClient client = this.client(url);
         string messageHash = "balance";
@@ -1374,9 +1364,7 @@ public partial class interactivebrokers : ccxt.interactivebrokers
     public async virtual Task<bool> unWatchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple33 = await this.loadAccountId(parameters);
-        string accountId = ((string)_tuple33[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple33[1]);
+        (string accountId, IDictionary<string, object> query) = await this.loadAccountId(parameters);
         string url = await this.ibkrConnect();
         WebSocketClient client = this.client(url);
         this.balance = new Dictionary<string, object>() {};

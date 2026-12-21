@@ -490,7 +490,7 @@ func (this *Krakenfutures) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncRe
 	go this.fetchMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
+func (this *Krakenfutures) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -675,7 +675,8 @@ func (this *Krakenfutures) fetchMarketsBody(ch chan AsyncResult[[]MarketInterfac
 				},
 				"amount": map[string]any{
 					"min": nil,
-					"max": nil,
+					// the venue caps the position size, it has no per-order maximum
+					"max": this.SafeNumber(market, "maxPositionSize"),
 				},
 				"price": map[string]any{
 					"min": nil,
@@ -704,7 +705,6 @@ func (this *Krakenfutures) fetchMarketsBody(ch chan AsyncResult[[]MarketInterfac
 	SafeMapReplace(this.Currencies, this.DeepExtend(currencies, this.Currencies))
 	this.RefreshCurrenciesViews()
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(result)}
-	return nil
 }
 
 /**
@@ -722,7 +722,7 @@ func (this *Krakenfutures) FetchOrderBookAsync(symbol string, optionalArgs ...an
 	go this.fetchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) any {
+func (this *Krakenfutures) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -777,7 +777,6 @@ func (this *Krakenfutures) fetchOrderBookBody(ch chan AsyncResult[OrderBook], sy
 		orderBook = map[string]any{}
 	}
 	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(this.ParseOrderBook(orderBook, symbol, timestamp))}
-	return nil
 }
 
 /**
@@ -794,7 +793,7 @@ func (this *Krakenfutures) FetchTickerAsync(symbol string, optionalArgs ...any) 
 	go this.fetchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) any {
+func (this *Krakenfutures) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -840,7 +839,6 @@ func (this *Krakenfutures) fetchTickerBody(ch chan AsyncResult[Ticker], symbol s
 		ticker = map[string]any{}
 	}
 	ch <- AsyncResult[Ticker]{Value: this.ParseTicker(ticker, market)}
-	return nil
 }
 
 /**
@@ -857,7 +855,7 @@ func (this *Krakenfutures) FetchTickersAsync(optionalArgs ...any) <-chan AsyncRe
 	go this.fetchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Krakenfutures) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -907,7 +905,6 @@ func (this *Krakenfutures) fetchTickersBody(ch chan AsyncResult[map[string]Ticke
 	//
 	tickers, _ := response["tickers"].([]any)
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(tickers, symbols))}
-	return nil
 }
 
 func (this *Krakenfutures) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
@@ -1013,7 +1010,7 @@ func (this *Krakenfutures) FetchTradingFeesAsync(optionalArgs ...any) <-chan Asy
 	go this.fetchTradingFeesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingFeeInterface], optionalArgs ...any) any {
+func (this *Krakenfutures) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingFeeInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1090,7 +1087,6 @@ func (this *Krakenfutures) fetchTradingFeesBody(ch chan AsyncResult[map[string]T
 		result[symbol] = TradingFeeInterfaceToMap(this.ParseTradingFee(schedule, market, volume))
 	}
 	ch <- AsyncResult[map[string]TradingFeeInterface]{Value: TradingFeeInterfaceMapFromMap(result)}
-	return nil
 }
 
 func (this *Krakenfutures) ParseTradingFee(fee map[string]any, optionalArgs ...any) TradingFeeInterface {
@@ -1150,7 +1146,7 @@ func (this *Krakenfutures) FetchOHLCVAsync(symbol string, timeframe *string, sin
 	go this.fetchOHLCVBody(ch, symbol, timeframe, since, limit, params)
 	return ch
 }
-func (this *Krakenfutures) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Krakenfutures) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if timeframe == nil {
@@ -1174,7 +1170,7 @@ func (this *Krakenfutures) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol s
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(r1.Value)}
-		return nil
+		return
 	}
 	var priceType string = *this.SafeString(paramsPaginate, "price", "trade")
 	if priceType == "index" {
@@ -1246,7 +1242,6 @@ func (this *Krakenfutures) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol s
 		candles = []any{}
 	}
 	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(candles, market, *timeframe, since, limitResolved, false))}
-	return nil
 }
 
 func (this *Krakenfutures) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
@@ -1283,7 +1278,7 @@ func (this *Krakenfutures) FetchTradesAsync(symbol string, since *int64, limit *
 	go this.fetchTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Krakenfutures) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) any {
+func (this *Krakenfutures) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1302,7 +1297,7 @@ func (this *Krakenfutures) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol 
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]Trade]{Value: TradesFromList(r1.Value)}
-		return nil
+		return
 	}
 	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
@@ -1315,11 +1310,11 @@ func (this *Krakenfutures) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol 
 		// handleUntilOption returns the request it was given, so the filters
 		// can be set on it directly instead of through the returned tuple
 		if since != nil {
-			request["since"] = since
+			request["since"] = *since
 			request["sort"] = "asc"
 		}
 		if limit != nil {
-			request["count"] = limit
+			request["count"] = *limit
 		}
 		requestUntil, paramsUntil := this.HandleUntilOption("before", request, paramsMethod)
 		r2 := <-this.HistoryGetMarketSymbolExecutions(this.Extend(requestUntil, paramsUntil))
@@ -1426,7 +1421,6 @@ func (this *Krakenfutures) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol 
 		rawTrades = rows1
 	}
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(rawTrades, market, since, limit))}
-	return nil
 }
 
 func (this *Krakenfutures) ParseTrade(trade any, optionalArgs ...any) Trade {
@@ -1635,7 +1629,7 @@ func (this *Krakenfutures) CreateOrderRequest(symbol *string, typeVar *string, s
 	}
 	var clientOrderId *string = this.SafeString2(paramsPostOnly, "clientOrderId", "cliOrdId")
 	if clientOrderId != nil {
-		request["cliOrdId"] = clientOrderId
+		request["cliOrdId"] = *clientOrderId
 	}
 	var triggerPrice *string = this.SafeString2(paramsPostOnly, "triggerPrice", "stopPrice")
 	var isTriggerOrder bool = triggerPrice != nil
@@ -1648,7 +1642,11 @@ func (this *Krakenfutures) CreateOrderRequest(symbol *string, typeVar *string, s
 	var reduceOnlyParam *bool = this.SafeBool(paramsPostOnly, "reduceOnly", false)
 	var reduceOnly bool = (reduceOnlyParam != nil && *reduceOnlyParam)
 	if (isStopLossOrTakeProfitTrigger) || (isTriggerOrder) {
-		request["triggerSignal"] = triggerSignal
+		if triggerSignal != nil {
+			request["triggerSignal"] = *triggerSignal
+		} else {
+			request["triggerSignal"] = nil
+		}
 	}
 	if isTriggerOrder {
 		var ptr5 string = "stp"
@@ -1669,7 +1667,11 @@ func (this *Krakenfutures) CreateOrderRequest(symbol *string, typeVar *string, s
 	if reduceOnly {
 		request["reduceOnly"] = true
 	}
-	request["orderType"] = typeValue
+	if typeValue != nil {
+		request["orderType"] = *typeValue
+	} else {
+		request["orderType"] = nil
+	}
 	var priceValue *float64 = this.ParseNumber(price) // some callers pass null instead of undefined, normalize it
 	var isLimitOrder bool = ((typeValue != nil && *typeValue == "lmt") || (typeValue != nil && *typeValue == "post")) || (typeValue != nil && *typeValue == "ioc")
 	var limitPriceParam *string = this.SafeString(paramsPostOnly, "limitPrice") // the venue's own field name, forwarded as-is by this.extend below
@@ -1709,7 +1711,7 @@ func (this *Krakenfutures) CreateOrderAsync(symbol string, typeVar string, side 
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Krakenfutures) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -1796,7 +1798,6 @@ func (this *Krakenfutures) createOrderBody(ch chan AsyncResult[Order], symbol st
 	var status *string = this.SafeString(sendStatus, "status")
 	this.VerifyOrderActionSuccess(status, "createOrder", []string{"filled"})
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, sendStatus), market)}
-	return nil
 }
 
 /**
@@ -1813,7 +1814,7 @@ func (this *Krakenfutures) CreateOrdersAsync(orders []map[string]any, optionalAr
 	go this.createOrdersBody(ch, orders, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[string]any, optionalArgs ...any) any {
+func (this *Krakenfutures) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[string]any, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1871,7 +1872,6 @@ func (this *Krakenfutures) createOrdersBody(ch chan AsyncResult[[]Order], orders
 	//
 	data, _ := response["batchStatus"].([]any)
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(data))}
-	return nil
 }
 
 /**
@@ -1893,7 +1893,7 @@ func (this *Krakenfutures) EditOrderAsync(id string, symbol string, typeVar stri
 	go this.editOrderBody(ch, id, symbol, typeVar, side, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) editOrderBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) any {
+func (this *Krakenfutures) editOrderBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var amount *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -1909,10 +1909,10 @@ func (this *Krakenfutures) editOrderBody(ch chan AsyncResult[Order], id string, 
 		"orderId": id,
 	}
 	if amount != nil {
-		request["size"] = amount
+		request["size"] = *amount
 	}
 	if price != nil {
-		request["limitPrice"] = price
+		request["limitPrice"] = *price
 	}
 	r1 := <-this.PrivatePostEditorder(this.Extend(request, params))
 	if r1.Err != nil {
@@ -1928,7 +1928,6 @@ func (this *Krakenfutures) editOrderBody(ch chan AsyncResult[Order], id string, 
 	var order map[string]any = OrderToMap(this.ParseOrder(editStatus))
 	order["info"] = response
 	ch <- AsyncResult[Order]{Value: OrderFromMap(order)}
-	return nil
 }
 
 /**
@@ -1946,7 +1945,7 @@ func (this *Krakenfutures) CancelOrderAsync(id string, optionalArgs ...any) <-ch
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Krakenfutures) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -1974,7 +1973,6 @@ func (this *Krakenfutures) cancelOrderBody(ch chan AsyncResult[Order], id string
 	ch <- AsyncResult[Order]{Value: OrderFromMap(this.Extend(map[string]any{
 		"info": response,
 	}, order))}
-	return nil
 }
 
 /**
@@ -1995,7 +1993,7 @@ func (this *Krakenfutures) CancelOrdersAsync(ids []string, optionalArgs ...any) 
 	go this.cancelOrdersBody(ch, ids, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, optionalArgs ...any) any {
+func (this *Krakenfutures) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -2062,7 +2060,6 @@ func (this *Krakenfutures) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []
 	// }
 	batchStatus, _ := response["batchStatus"].([]any)
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(batchStatus))}
-	return nil
 }
 
 /**
@@ -2079,7 +2076,7 @@ func (this *Krakenfutures) CancelAllOrdersAsync(optionalArgs ...any) <-chan Asyn
 	go this.cancelAllOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Krakenfutures) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -2139,7 +2136,6 @@ func (this *Krakenfutures) cancelAllOrdersBody(ch chan AsyncResult[[]Order], opt
 		orders = append(orders, order)
 	}
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(orders))}
-	return nil
 }
 
 /**
@@ -2156,7 +2152,7 @@ func (this *Krakenfutures) CancelAllOrdersAfterAsync(timeout int64, optionalArgs
 	go this.cancelAllOrdersAfterBody(ch, timeout, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) cancelAllOrdersAfterBody(ch chan AsyncResult[map[string]any], timeout int64, optionalArgs ...any) any {
+func (this *Krakenfutures) cancelAllOrdersAfterBody(ch chan AsyncResult[map[string]any], timeout int64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2192,7 +2188,6 @@ func (this *Krakenfutures) cancelAllOrdersAfterBody(ch chan AsyncResult[map[stri
 	//     }
 	//
 	ch <- AsyncResult[map[string]any]{Value: response}
-	return nil
 }
 
 /**
@@ -2211,7 +2206,7 @@ func (this *Krakenfutures) FetchOpenOrdersAsync(symbol *string, since *int64, li
 	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Krakenfutures) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Krakenfutures) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -2234,7 +2229,6 @@ func (this *Krakenfutures) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], sym
 	var response map[string]any = r1.Value
 	orders, _ := response["openOrders"].([]any)
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(orders, market, since, limit))}
-	return nil
 }
 
 /**
@@ -2253,7 +2247,7 @@ func (this *Krakenfutures) FetchOrdersAsync(symbol *string, since *int64, limit 
 	go this.fetchOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Krakenfutures) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Krakenfutures) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -2276,7 +2270,6 @@ func (this *Krakenfutures) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol 
 	var response map[string]any = r1.Value
 	orders, _ := response["orders"].([]any)
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(orders, market, since, limit))}
-	return nil
 }
 
 /**
@@ -2294,7 +2287,7 @@ func (this *Krakenfutures) FetchOrderAsync(id string, optionalArgs ...any) <-cha
 	go this.fetchOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Krakenfutures) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -2321,7 +2314,6 @@ func (this *Krakenfutures) fetchOrderBody(ch chan AsyncResult[Order], id string,
 		panic(OrderNotFound(this.Id + " fetchOrder could not find order id " + id))
 	}
 	ch <- AsyncResult[Order]{Value: *order}
-	return nil
 }
 
 /**
@@ -2342,7 +2334,7 @@ func (this *Krakenfutures) FetchClosedOrdersAsync(symbol *string, since *int64, 
 	go this.fetchClosedOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Krakenfutures) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Krakenfutures) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -2360,10 +2352,10 @@ func (this *Krakenfutures) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], s
 	}
 	var request map[string]any = map[string]any{}
 	if limit != nil {
-		request["count"] = limit
+		request["count"] = *limit
 	}
 	if since != nil {
-		request["since"] = since
+		request["since"] = *since
 	}
 	var isTrigger *bool = this.SafeBool2(params, "trigger", "stop", false)
 	var paramsOmitted map[string]any = this.OmitDict(params, []string{"trigger", "stop"})
@@ -2418,7 +2410,6 @@ func (this *Krakenfutures) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], s
 		}
 	}
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(closedOrders, market, since, limit))}
-	return nil
 }
 
 /**
@@ -2438,7 +2429,7 @@ func (this *Krakenfutures) FetchCanceledOrdersAsync(optionalArgs ...any) <-chan 
 	go this.fetchCanceledOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Krakenfutures) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -2457,10 +2448,10 @@ func (this *Krakenfutures) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order],
 	}
 	var request map[string]any = map[string]any{}
 	if limit != nil {
-		request["count"] = limit
+		request["count"] = *limit
 	}
 	if since != nil {
-		request["since"] = since
+		request["since"] = *since
 	}
 	var isTrigger *bool = this.SafeBool2(params, "trigger", "stop", false)
 	var paramsOmitted map[string]any = this.OmitDict(params, []string{"trigger", "stop"})
@@ -2525,7 +2516,6 @@ func (this *Krakenfutures) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order],
 		}
 	}
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(canceledAndRejected, market, since, limit))}
-	return nil
 }
 
 func (this *Krakenfutures) ParseOrderType(orderType *string) *string {
@@ -3139,7 +3129,7 @@ func (this *Krakenfutures) FetchMyTradesAsync(symbol *string, since *int64, limi
 	go this.fetchMyTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Krakenfutures) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Krakenfutures) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -3190,7 +3180,6 @@ func (this *Krakenfutures) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbo
 	// whenever a symbol is requested and returned as-is when symbol is undefined, on purpose,
 	// because it is still the user's own fill and dropping it would hide real trades
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.FilterBySymbolSinceLimit(trades, symbolResolved, since, limit, false))}
-	return nil
 }
 
 /**
@@ -3210,7 +3199,7 @@ func (this *Krakenfutures) FetchLedgerAsync(optionalArgs ...any) <-chan AsyncRes
 	go this.fetchLedgerBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalArgs ...any) any {
+func (this *Krakenfutures) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3227,7 +3216,7 @@ func (this *Krakenfutures) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], o
 	}
 	var request map[string]any = map[string]any{}
 	if since != nil {
-		request["since"] = since
+		request["since"] = *since
 		request["sort"] = "asc"
 	}
 	if limit != nil {
@@ -3238,7 +3227,7 @@ func (this *Krakenfutures) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], o
 	}
 	var until *int64 = this.SafeInteger(params, "until")
 	if until != nil {
-		request["before"] = until
+		request["before"] = *until
 	}
 	var tern1 map[string]any
 	if until != nil {
@@ -3291,7 +3280,6 @@ func (this *Krakenfutures) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], o
 		}
 	}
 	ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(this.ParseLedger(rows, currency, since, limit))}
-	return nil
 }
 
 /**
@@ -3311,7 +3299,7 @@ func (this *Krakenfutures) FetchFundingHistoryAsync(optionalArgs ...any) <-chan 
 	go this.fetchFundingHistoryBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory], optionalArgs ...any) any {
+func (this *Krakenfutures) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3330,18 +3318,18 @@ func (this *Krakenfutures) fetchFundingHistoryBody(ch chan AsyncResult[[]Funding
 		"info": "funding rate change",
 	}
 	if since != nil {
-		request["since"] = since
+		request["since"] = *since
 		request["sort"] = "asc"
 	}
 	if (limit != nil) && (symbol == nil) {
 		// the account log has no contract filter, so a symbol is applied on the
 		// client side - a server side page size would truncate the rows of other
 		// contracts away before that filter runs and under-fill the result
-		request["count"] = limit
+		request["count"] = *limit
 	}
 	var until *int64 = this.SafeInteger(params, "until")
 	if until != nil {
-		request["before"] = until
+		request["before"] = *until
 	}
 	var tern1 map[string]any
 	if until != nil {
@@ -3392,7 +3380,6 @@ func (this *Krakenfutures) fetchFundingHistoryBody(ch chan AsyncResult[[]Funding
 		logs = []any{}
 	}
 	ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(this.ParseIncomes(logs, market, since, limit))}
-	return nil
 }
 
 func (this *Krakenfutures) ParseIncome(income map[string]any, optionalArgs ...any) map[string]any {
@@ -3539,7 +3526,7 @@ func (this *Krakenfutures) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncRe
 	go this.fetchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) any {
+func (this *Krakenfutures) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -3676,9 +3663,12 @@ func (this *Krakenfutures) fetchBalanceBody(ch chan AsyncResult[Balances], optio
 	var balance map[string]any = this.ParseBalance(account)
 	balance["info"] = response
 	balance["timestamp"] = this.Parse8601(datetime)
-	balance["datetime"] = datetime
+	if datetime != nil {
+		balance["datetime"] = *datetime
+	} else {
+		balance["datetime"] = nil
+	}
 	ch <- AsyncResult[Balances]{Value: BalancesFromMap(balance)}
-	return nil
 }
 
 func (this *Krakenfutures) ParseBalance(response map[string]any) map[string]any {
@@ -3807,7 +3797,7 @@ func (this *Krakenfutures) FetchFundingRatesAsync(optionalArgs ...any) <-chan As
 	go this.fetchFundingRatesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) fetchFundingRatesBody(ch chan AsyncResult[map[string]FundingRate], optionalArgs ...any) any {
+func (this *Krakenfutures) fetchFundingRatesBody(ch chan AsyncResult[map[string]FundingRate], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -3842,7 +3832,6 @@ func (this *Krakenfutures) fetchFundingRatesBody(ch chan AsyncResult[map[string]
 		fundingRates = append(fundingRates, parsed)
 	}
 	ch <- AsyncResult[map[string]FundingRate]{Value: FundingRateMapFromMap(this.IndexBy(fundingRates, "symbol"))}
-	return nil
 }
 
 func (this *Krakenfutures) ParseFundingRate(ticker map[string]any, optionalArgs ...any) FundingRate {
@@ -3933,7 +3922,7 @@ func (this *Krakenfutures) FetchFundingRateHistoryAsync(optionalArgs ...any) <-c
 	go this.fetchFundingRateHistoryBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateHistory], optionalArgs ...any) any {
+func (this *Krakenfutures) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateHistory], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3991,7 +3980,6 @@ func (this *Krakenfutures) fetchFundingRateHistoryBody(ch chan AsyncResult[[]Fun
 	}
 	var sorted []any = this.SortBy(result, "timestamp")
 	ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(this.FilterBySymbolSinceLimit(sorted, symbol, since, limit, false))}
-	return nil
 }
 
 /**
@@ -4008,7 +3996,7 @@ func (this *Krakenfutures) FetchPositionsAsync(optionalArgs ...any) <-chan Async
 	go this.fetchPositionsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) any {
+func (this *Krakenfutures) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -4050,7 +4038,6 @@ func (this *Krakenfutures) fetchPositionsBody(ch chan AsyncResult[[]Position], o
 		panic(ExchangeNotAvailable(this.Id + " fetchPositions() returned a response without an \"openPositions\" list"))
 	}
 	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.ParsePositions(positions, symbols))}
-	return nil
 }
 
 /**
@@ -4081,7 +4068,7 @@ func (this *Krakenfutures) FetchPositionsHistoryAsync(optionalArgs ...any) <-cha
 	go this.fetchPositionsHistoryBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) fetchPositionsHistoryBody(ch chan AsyncResult[[]Position], optionalArgs ...any) any {
+func (this *Krakenfutures) fetchPositionsHistoryBody(ch chan AsyncResult[[]Position], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -4107,15 +4094,15 @@ func (this *Krakenfutures) fetchPositionsHistoryBody(ch chan AsyncResult[[]Posit
 		request["tradeable"] = market["id"]
 	}
 	if since != nil {
-		request["since"] = since
+		request["since"] = *since
 		request["sort"] = "asc"
 	}
 	if limit != nil {
-		request["count"] = limit
+		request["count"] = *limit
 	}
 	var until *int64 = this.SafeInteger(params, "until")
 	if until != nil {
-		request["before"] = until
+		request["before"] = *until
 	}
 	var tern2 map[string]any
 	if until != nil {
@@ -4166,7 +4153,6 @@ func (this *Krakenfutures) fetchPositionsHistoryBody(ch chan AsyncResult[[]Posit
 	}
 	var positions []any = this.ParsePositions(updates, symbols)
 	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.FilterBySinceLimit(positions, since, limit, "timestamp", false))}
-	return nil
 }
 
 func (this *Krakenfutures) ParsePosition(position map[string]any, optionalArgs ...any) Position {
@@ -4306,7 +4292,7 @@ func (this *Krakenfutures) FetchLeverageTiersAsync(optionalArgs ...any) <-chan A
 	go this.fetchLeverageTiersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) fetchLeverageTiersBody(ch chan AsyncResult[LeverageTiers], optionalArgs ...any) any {
+func (this *Krakenfutures) fetchLeverageTiersBody(ch chan AsyncResult[LeverageTiers], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -4368,7 +4354,6 @@ func (this *Krakenfutures) fetchLeverageTiersBody(ch chan AsyncResult[LeverageTi
 	//
 	data, _ := response["instruments"].([]any)
 	ch <- AsyncResult[LeverageTiers]{Value: LeverageTiersFromMap(this.ParseLeverageTiers(data, symbols, "symbol"))}
-	return nil
 }
 
 func (this *Krakenfutures) ParseMarketLeverageTiers(info any, optionalArgs ...any) []any {
@@ -4518,7 +4503,7 @@ func (this *Krakenfutures) TransferOutAsync(code string, amount float64, optiona
 	go this.transferOutBody(ch, code, amount, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) transferOutBody(ch chan AsyncResult[TransferEntry], code string, amount float64, optionalArgs ...any) any {
+func (this *Krakenfutures) transferOutBody(ch chan AsyncResult[TransferEntry], code string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4527,7 +4512,6 @@ func (this *Krakenfutures) transferOutBody(ch chan AsyncResult[TransferEntry], c
 		panic(r.Err)
 	}
 	ch <- AsyncResult[TransferEntry]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -4548,7 +4532,7 @@ func (this *Krakenfutures) TransferAsync(code string, amount float64, fromAccoun
 	go this.transferBody(ch, code, amount, fromAccount, toAccount, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) transferBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) any {
+func (this *Krakenfutures) transferBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4603,7 +4587,6 @@ func (this *Krakenfutures) transferBody(ch chan AsyncResult[TransferEntry], code
 		"fromAccount": fromAccount,
 		"toAccount":   toAccount,
 	}))}
-	return nil
 }
 
 /**
@@ -4621,7 +4604,7 @@ func (this *Krakenfutures) SetLeverageAsync(leverage int64, optionalArgs ...any)
 	go this.setLeverageBody(ch, leverage, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) setLeverageBody(ch chan AsyncResult[map[string]any], leverage int64, optionalArgs ...any) any {
+func (this *Krakenfutures) setLeverageBody(ch chan AsyncResult[map[string]any], leverage int64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4651,7 +4634,6 @@ func (this *Krakenfutures) setLeverageBody(ch chan AsyncResult[map[string]any], 
 		panic(r1.Err)
 	}
 	ch <- AsyncResult[map[string]any]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -4668,7 +4650,7 @@ func (this *Krakenfutures) FetchLeveragesAsync(optionalArgs ...any) <-chan Async
 	go this.fetchLeveragesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) fetchLeveragesBody(ch chan AsyncResult[map[string]Leverage], optionalArgs ...any) any {
+func (this *Krakenfutures) fetchLeveragesBody(ch chan AsyncResult[map[string]Leverage], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -4701,7 +4683,6 @@ func (this *Krakenfutures) fetchLeveragesBody(ch chan AsyncResult[map[string]Lev
 		leveragePreferences = []any{}
 	}
 	ch <- AsyncResult[map[string]Leverage]{Value: LeverageMapFromMap(this.ParseLeverages(leveragePreferences, symbols, "symbol"))}
-	return nil
 }
 
 /**
@@ -4718,7 +4699,7 @@ func (this *Krakenfutures) FetchLeverageAsync(symbol string, optionalArgs ...any
 	go this.fetchLeverageBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Krakenfutures) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol string, optionalArgs ...any) any {
+func (this *Krakenfutures) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4760,7 +4741,6 @@ func (this *Krakenfutures) fetchLeverageBody(ch chan AsyncResult[Leverage], symb
 		data = map[string]any{}
 	}
 	ch <- AsyncResult[Leverage]{Value: this.ParseLeverage(data, market)}
-	return nil
 }
 
 func (this *Krakenfutures) ParseLeverage(leverage map[string]any, optionalArgs ...any) Leverage {

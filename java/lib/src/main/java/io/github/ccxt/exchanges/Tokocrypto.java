@@ -23,7 +23,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Tokocrypto extends TokocryptoApi {
     public Tokocrypto() {
@@ -43,20 +42,17 @@ public class Tokocrypto extends TokocryptoApi {
     }
 
     /**
-     * @method
-     * @name tokocrypto#fetchTime
      * @see https://www.tokocrypto.com/apidocs/#check-server-time
      * @description fetches the current integer timestamp in milliseconds from the exchange server
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.longValue() : null);
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(params));
     }
 
-    private Object fetchTimeCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetOpenV1CommonTime(parameters)).join();
+    private Long fetchTimeCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetOpenV1CommonTime(params)).join();
         //
         // {
         //     "code": 0,
@@ -69,20 +65,16 @@ public class Tokocrypto extends TokocryptoApi {
     }
 
     /**
-     * @method
-     * @name tokocrypto#fetchMarkets
      * @see https://www.tokocrypto.com/apidocs/#get-all-supported-trading-symbol
      * @description retrieves data on all markets for tokocrypto
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetOpenV1CommonSymbols(parameters)).join();
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetOpenV1CommonSymbols(params)).join();
         //
         //     {
         //         "code":0,
@@ -123,7 +115,7 @@ public class Tokocrypto extends TokocryptoApi {
             (this.loadTimeDifference(new HashMap<String, Object>())).join();
         }
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> list = (List<Object>) (Object) (this.safeList(data, "list", new ArrayList<Object>()));
+        List<Object> list = this.safeList(data, "list", new ArrayList<Object>());
         return this.parseMarkets(list);
     }
 
@@ -140,11 +132,11 @@ public class Tokocrypto extends TokocryptoApi {
         }
         String settle = this.safeCurrencyCode(settleId, null);
         String symbol = ((base + "/") + quote);
-        List<Object> filters = (List<Object>) (Object) (this.safeList(market, "filters", new ArrayList<Object>()));
+        List<Object> filters = this.safeList(market, "filters", new ArrayList<Object>());
         Map<String, Object> filtersByType = this.indexBy(filters, "filterType");
         String status = this.safeString(market, "spotTradingEnable");
         Boolean active = (java.util.Objects.equals(status, "1"));
-        List<Object> permissions = (List<Object>) (Object) (this.safeList(market, "permissions", new ArrayList<Object>()));
+        List<Object> permissions = this.safeList(market, "permissions", new ArrayList<Object>());
         for (int j = 0; j < (int) ((long) (permissions).size()); j++) {
             if (java.util.Objects.equals(this.safeString(permissions, j), "TRD_GRP_003")) {
                 active = false;
@@ -240,21 +232,16 @@ public class Tokocrypto extends TokocryptoApi {
     }
 
     /**
-     * @method
-     * @name tokocrypto#fetchOrderBook
      * @see https://www.tokocrypto.com/apidocs/#order-book
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-     * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] the maximum amount of order book entries to return, symbol type 3 markets accept 5, 10, 20, 50, 100, 500 or 1000 only
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -264,7 +251,7 @@ public class Tokocrypto extends TokocryptoApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> query = this.extend(request, parameters);
+        Map<String, Object> query = this.extend(request, params);
         Map<String, Object> response = (((Boolean.TRUE.equals(this.isNativeMarket(market)))) ? ((this.publicGetOpenV1MarketDepth(query)).join()) : ((this.binanceGetDepth(query)).join()));
         //
         // future
@@ -299,7 +286,7 @@ public class Tokocrypto extends TokocryptoApi {
         Long timestamp = this.safeInteger2(response, "T", "timestamp");
         Map<String, Object> orderbook = this.parseOrderBook(data, symbol, timestamp, null, null, null, null, null);
         (orderbook).put("nonce", this.safeInteger(data, "lastUpdateId"));
-        return orderbook;
+        return new OrderBook(orderbook);
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -416,7 +403,7 @@ public class Tokocrypto extends TokocryptoApi {
         } else if (((this.safeString(trade, "isBuyer")) != null)) {
             side = (((Boolean.TRUE.equals(this.safeBool(trade, "isBuyer", false)))) ? ("buy") : ("sell"));
         }
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((this.safeString(trade, "commission")) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("cost", this.safeString(trade, "commission"));
@@ -447,23 +434,16 @@ public class Tokocrypto extends TokocryptoApi {
     }
 
     /**
-     * @method
-     * @name tokocrypto#fetchTrades
      * @see https://www.tokocrypto.com/apidocs/#recent-trades-list
      * @see https://www.tokocrypto.com/apidocs/#compressedaggregate-trades-list
      * @description get the list of most recent trades for a particular symbol
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -479,7 +459,7 @@ public class Tokocrypto extends TokocryptoApi {
             }
             // open/v1/market/trades answers an empty list for every market, the
             // aggregate endpoint is the one that carries data for these markets
-            Map<String, Object> responseInner = (this.publicGetOpenV1MarketAggTrades(this.extend(request, parameters))).join();
+            Map<String, Object> responseInner = (this.publicGetOpenV1MarketAggTrades(this.extend(request, params))).join();
             //
             //    {
             //       "code": 0,
@@ -501,13 +481,13 @@ public class Tokocrypto extends TokocryptoApi {
             //    }
             //
             Map<String, Object> data = this.safeDict(responseInner, "data", new HashMap<String, Object>());
-            List<Object> list = (List<Object>) (Object) (this.safeList(data, "list", new ArrayList<Object>()));
-            return this.parseTrades(list, market, since, limit, new HashMap<String, Object>());
+            List<Object> list = this.safeList(data, "list", new ArrayList<Object>());
+            return BaseExchange.toArray(this.parseTrades(list, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
         }
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        List<Object> response = (this.fetchBinanceTrades(request, since, parameters)).join();
+        List<Object> response = (this.fetchBinanceTrades(request, since, params)).join();
         //
         // Caveats:
         // - default limit (500) applies only if no other parameters set, trades up
@@ -546,16 +526,16 @@ public class Tokocrypto extends TokocryptoApi {
         //         }
         //     ]
         //
-        List<Object> responseList = (List<Object>) (Object) (this.toArray(response));
-        return this.parseTrades(responseList, market, since, limit, new HashMap<String, Object>());
+        List<Object> responseList = this.toArray(response);
+        return BaseExchange.toArray(this.parseTrades(responseList, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
-    public CompletableFuture<List<Object>> fetchBinanceTrades(Map<String, Object> request, Long since, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBinanceTradesCore(request, since, parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchBinanceTrades(Map<String, Object> request, Long since, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBinanceTradesCore(request, since, params));
     }
 
-    private Object fetchBinanceTradesCore(Map<String, Object> request, Long since, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchBinanceTradesCore(Map<String, Object> request, Long since, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String method = this.safeString(this.options, "fetchTradesMethod", "binanceGetTrades");
         if ((((java.util.Objects.equals(method, "binanceGetAggTrades"))) && ((((since) != null))))) {
             // https://github.com/ccxt/ccxt/issues/6400
@@ -564,9 +544,9 @@ public class Tokocrypto extends TokocryptoApi {
             timeRange.put("startTime", since);
             timeRange.put("endTime", this.sum(since, 3600000L));
             Map<String, Object> rangedRequest = this.extend(request, timeRange);
-            return (this.binanceGetAggTrades(this.extend(rangedRequest, parameters))).join();
+            return (this.binanceGetAggTrades(this.extend(rangedRequest, params))).join();
         }
-        return (this.binanceGetTrades(this.extend(request, parameters))).join();
+        return (this.binanceGetTrades(this.extend(request, params))).join();
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -655,28 +635,24 @@ public class Tokocrypto extends TokocryptoApi {
     }
 
     /**
-     * @method
-     * @name tokocrypto#fetchTickers
      * @see https://binance-docs.github.io/apidocs/spot/en/#24hr-ticker-price-change-statistics
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         // the binance backed host is the only source of 24hr statistics, so the
         // result omits the native markets instead of raising for them, unlike
         // the single symbol fetchTicker
-        Object response = (this.binanceGetTicker24hr(parameters)).join();
-        return this.parseTickers(this.parseTickerRows(response), symbols, new HashMap<String, Object>());
+        Object response = (this.binanceGetTicker24hr(params)).join();
+        return new Tickers(this.parseTickers(this.parseTickerRows(response), symbols, new HashMap<String, Object>()));
     }
 
     public List<Object> parseTickerRows(Object response) {
@@ -688,9 +664,6 @@ public class Tokocrypto extends TokocryptoApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name tokocrypto#isNativeMarket
      * @description whether a market is served by the tokocrypto native endpoints instead of the binance backed host
      * @param {object} market a unified market structure
      * @returns {boolean} true when the symbol type of the market is known and is not 1
@@ -706,9 +679,6 @@ public class Tokocrypto extends TokocryptoApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name tokocrypto#getMarketIdByType
      * @description the market id spelling expected by the host that serves the market
      * @param {object} market a unified market structure
      * @returns {string} the raw market id for native markets, the id without the underscore separator otherwise
@@ -721,20 +691,15 @@ public class Tokocrypto extends TokocryptoApi {
     }
 
     /**
-     * @method
-     * @name tokocrypto#fetchTicker
      * @see https://binance-docs.github.io/apidocs/spot/en/#24hr-ticker-price-change-statistics
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -744,8 +709,8 @@ public class Tokocrypto extends TokocryptoApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", this.getMarketIdByType(market));
-        Object response = (this.binanceGetTicker24hr(this.extend(request, parameters))).join();
-        return this.parseTickerResponse(response, market);
+        Object response = (this.binanceGetTicker24hr(this.extend(request, params))).join();
+        return new Ticker(this.parseTickerResponse(response, market));
     }
 
     public Ticker parseTickerResponse(Object response, Map<String, Object> market) {
@@ -757,25 +722,21 @@ public class Tokocrypto extends TokocryptoApi {
     }
 
     /**
-     * @method
-     * @name tokocrypto#fetchBidsAsks
      * @see https://binance-docs.github.io/apidocs/spot/en/#symbol-order-book-ticker
      * @description fetches the bid and ask price and volume for multiple markets
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchBidsAsks(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBidsAsksCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchBidsAsks(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBidsAsksCore(symbols, params));
     }
 
-    private Object fetchBidsAsksCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchBidsAsksCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> response = (this.binanceGetTickerBookTicker(parameters)).join();
-        return this.parseTickers(response, symbols, new HashMap<String, Object>());
+        List<Object> response = (this.binanceGetTickerBookTicker(params)).join();
+        return new Tickers(this.parseTickers(response, symbols, new HashMap<String, Object>()));
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -817,26 +778,19 @@ public class Tokocrypto extends TokocryptoApi {
     }
 
     /**
-     * @method
-     * @name tokocrypto#fetchOHLCV
      * @see https://binance-docs.github.io/apidocs/spot/en/#kline-candlestick-data
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.price] "mark" or "index" for mark price and index price candles
      * @param {int} [params.until] timestamp in ms of the latest candle to fetch
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -845,9 +799,9 @@ public class Tokocrypto extends TokocryptoApi {
         // the reality is that the time range wider than 500 candles won't work right
         Long defaultLimit = 500L;
         Long maxLimit = 1500L;
-        String price = this.safeString(parameters, "price");
-        Long until = this.safeInteger(parameters, "until");
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("price", "until")));
+        String price = this.safeString(params, "price");
+        Long until = this.safeInteger(params, "until");
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("price", "until")));
         Long limitValue = defaultLimit;
         if (((limit) != null)) {
             limitValue = Long.valueOf(Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), java.util.Objects.requireNonNullElse(maxLimit, 0L).longValue()));
@@ -902,47 +856,43 @@ public class Tokocrypto extends TokocryptoApi {
         //
         if (Boolean.TRUE.equals(this.isNativeMarket(market))) {
             Map<String, Object> response = (this.publicGetOpenV1MarketKlines(this.extend(request, paramsOmitted))).join();
-            return this.parseOHLCVs(this.parseMarketKlines(response), market, timeframe, since, limitValue, false);
+            return BaseExchange.toArray(this.parseOHLCVs(this.parseMarketKlines(response), market, timeframe, since, limitValue, false), OHLCV.class, OHLCV::new);
         }
         List<Object> data = (this.binanceGetKlines(this.extend(request, paramsOmitted))).join();
-        return this.parseOHLCVs(data, market, timeframe, since, limitValue, false);
+        return BaseExchange.toArray(this.parseOHLCVs(data, market, timeframe, since, limitValue, false), OHLCV.class, OHLCV::new);
     }
 
     public List<Object> parseMarketKlines(Map<String, Object> response) {
-        List<Object> dataList = (List<Object>) (Object) (this.safeList(response, "data", (List<Object>) null));
+        List<Object> dataList = this.safeList(response, "data", null);
         if (((dataList) != null)) {
             return dataList;
         }
         Map<String, Object> dataDict = this.safeDict(response, "data", new HashMap<String, Object>());
-        return (List<Object>) (Object) (this.safeList(dataDict, "list", new ArrayList<Object>()));
+        return this.safeList(dataDict, "list", new ArrayList<Object>());
     }
 
     /**
-     * @method
-     * @name tokocrypto#fetchBalance
      * @see https://www.tokocrypto.com/apidocs/#account-information-signed
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'spot', 'margin', 'swap', 'future', 'savings' or 'funding'
      * @param {string} [params.marginMode] 'cross' or 'isolated', for margin trading, uses this.options.defaultMarginMode if not passed, defaults to undefined/None/null
      * @param {string[]|undefined} [params.symbols] unified market symbols, only used in isolated margin mode
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         String defaultType = this.safeString2(this.options, "fetchBalance", "defaultType", "spot");
-        String type = this.safeString(parameters, "type", defaultType);
+        String type = this.safeString(params, "type", defaultType);
         String defaultMarginMode = this.safeString2(this.options, "marginMode", "defaultMarginMode");
-        String marginMode = this.safeStringLower(parameters, "marginMode", defaultMarginMode);
+        String marginMode = this.safeStringLower(params, "marginMode", defaultMarginMode);
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> response = (this.privateGetOpenV1AccountSpot(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetOpenV1AccountSpot(this.extend(request, params))).join();
         //
         // spot
         //
@@ -967,7 +917,7 @@ public class Tokocrypto extends TokocryptoApi {
         //         "timestamp":1659666786943
         //     }
         //
-        return this.parseBalanceCustom(response, type, marginMode);
+        return new Balances(this.parseBalanceCustom(response, type, marginMode));
     }
 
     public Balances parseBalanceCustom(Map<String, Object> response, String type, String marginMode) {
@@ -977,9 +927,9 @@ public class Tokocrypto extends TokocryptoApi {
         result.put("timestamp", timestamp);
         result.put("datetime", this.iso8601(timestamp));
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> balances = (List<Object>) (Object) (this.safeList(data, "accountAssets", new ArrayList<Object>()));
+        List<Object> balances = this.safeList(data, "accountAssets", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (balances).size()); i++) {
-            Map<String, Object> balance = this.safeDict(balances, i, (Map<String, Object>) null);
+            Map<String, Object> balance = this.safeDict(balances, i, null);
             String currencyId = this.safeString(balance, "asset");
             String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> account = this.account();
@@ -1131,7 +1081,7 @@ public class Tokocrypto extends TokocryptoApi {
         } else if (java.util.Objects.equals(side, "1")) {
             side = "sell";
         }
-        List<Object> fills = (List<Object>) (Object) (this.safeList(order, "fills", new ArrayList<Object>()));
+        List<Object> fills = this.safeList(order, "fills", new ArrayList<Object>());
         String clientOrderId = this.safeString2(order, "clientOrderId", "clientId");
         String timeInForce = this.parseTimeInForce(this.safeString(order, "timeInForce"));
         // the order type carries the post only flag on its own, 7 on the open/v1
@@ -1185,39 +1135,34 @@ public class Tokocrypto extends TokocryptoApi {
     }
 
     /**
-     * @method
-     * @name tokocrypto#createOrder
      * @description create a trade order
      * @see https://www.tokocrypto.com/apidocs/#new-order--signed
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.triggerPrice] the price at which a trigger order would be triggered
      * @param {float} [params.cost] for spot market buy orders, the quote quantity that can be used as an alternative for the amount
      * @param {string} [params.timeInForce] 'GTC', 'IOC' or 'FOK', defaults to the defaultTimeInForce option on the order types that rest on the book, market orders accept 'IOC' as a no-op and reject the rest
      * @param {bool} [params.postOnly] true for a post only order, the 'PO' and 'GTX' timeInForce spellings do the same
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        String clientOrderId = this.safeString2(parameters, "clientOrderId", "clientId");
+        String clientOrderId = this.safeString2(params, "clientOrderId", "clientId");
         String requestedType = (type).toUpperCase();
-        String requestedTimeInForce = this.safeStringUpper(parameters, "timeInForce");
+        String requestedTimeInForce = this.safeStringUpper(params, "timeInForce");
         Boolean isMarketOrder = (java.util.Objects.equals(requestedType, "MARKET"));
         // GTX is the venue spelling of post only, on top of the two unified spellings
         Boolean isPostOnlyTimeInForce = (java.util.Objects.equals(requestedTimeInForce, "GTX"));
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handlePostOnly(isMarketOrder, isPostOnlyTimeInForce, parameters);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handlePostOnly(isMarketOrder, isPostOnlyTimeInForce, params);
         Boolean postOnly = _arr0.first();
         Map<String, Object> paramsPostOnly = _arr0.second();
         // only supported for spot/margin api
@@ -1232,7 +1177,7 @@ public class Tokocrypto extends TokocryptoApi {
         }
         String initialUppercaseType = (typeResolved).toUpperCase();
         String uppercaseType = initialUppercaseType;
-        String triggerPrice = this.safeString2(parameters, "triggerPrice", "stopPrice");
+        String triggerPrice = this.safeString2(params, "triggerPrice", "stopPrice");
         Map<String, Object> paramsRequest = this.omit(paramsPostOnly, new ArrayList<String>(Arrays.asList("clientId", "clientOrderId", "timeInForce")));
         if (((triggerPrice) != null)) {
             paramsRequest = this.omit(paramsRequest, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice")));
@@ -1245,7 +1190,7 @@ public class Tokocrypto extends TokocryptoApi {
                 uppercaseType = "STOP_LOSS_LIMIT";
             }
         }
-        List<Object> validOrderTypes = (List<Object>) (Object) (this.safeList(((market) == null ? null : (market).get("info")), "orderTypes", new ArrayList<Object>()));
+        List<Object> validOrderTypes = this.safeList(((market) == null ? null : (market).get("info")), "orderTypes", new ArrayList<Object>());
         if (!(this.inArray(uppercaseType, validOrderTypes))) {
             if (!java.util.Objects.equals(initialUppercaseType, uppercaseType)) {
                 throw new InvalidOrder((((((this.id + " triggerPrice parameter is not allowed for ") + symbol) + " ") + typeResolved) + " orders"));
@@ -1272,7 +1217,7 @@ public class Tokocrypto extends TokocryptoApi {
             (request).put("side", 1L);
         }
         if (((clientOrderId) == null)) {
-            Map<String, Object> broker = this.safeDict(this.options, "broker", (Map<String, Object>) null);
+            Map<String, Object> broker = this.safeDict(this.options, "broker", null);
             if (((broker) != null)) {
                 String brokerId = this.safeString(broker, "marketType");
                 if (((brokerId) != null)) {
@@ -1417,28 +1362,22 @@ public class Tokocrypto extends TokocryptoApi {
         //     }
         //
         Map<String, Object> rawOrder = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseOrder(rawOrder, market);
+        return new Order(this.parseOrder(rawOrder, market));
     }
 
     /**
-     * @method
-     * @name tokocrypto#fetchOrder
      * @see https://www.tokocrypto.com/apidocs/#query-order-signed
      * @description fetches information on an order made by the user
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("orderId", id);
-        Map<String, Object> response = (this.privateGetOpenV1Orders(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetOpenV1Orders(this.extend(request, params))).join();
         //
         //     {
         //         "code": 0,
@@ -1470,28 +1409,21 @@ public class Tokocrypto extends TokocryptoApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> list = (List<Object>) (Object) (this.safeList(data, "list", new ArrayList<Object>()));
+        List<Object> list = this.safeList(data, "list", new ArrayList<Object>());
         Map<String, Object> rawOrder = this.safeDict(list, 0L, new HashMap<String, Object>());
-        return this.parseOrder(rawOrder, (Map<String, Object>) null);
+        return new Order(this.parseOrder(rawOrder, null));
     }
 
     /**
-     * @method
-     * @name tokocrypto#fetchOrders
      * @see https://www.tokocrypto.com/apidocs/#all-orders-signed
      * @description fetches information on multiple orders made by the user
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOrders() requires a symbol argument"));
         }
@@ -1507,7 +1439,7 @@ public class Tokocrypto extends TokocryptoApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.privateGetOpenV1Orders(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetOpenV1Orders(this.extend(request, params))).join();
         //
         //     {
         //         "code": 0,
@@ -1542,73 +1474,54 @@ public class Tokocrypto extends TokocryptoApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> orders = (List<Object>) (Object) (this.safeList(data, "list", new ArrayList<Object>()));
-        return this.parseOrders(orders, market, since, limit, new HashMap<String, Object>());
+        List<Object> orders = this.safeList(data, "list", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(orders, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name tokocrypto#fetchOpenOrders
      * @see https://www.tokocrypto.com/apidocs/#all-orders-signed
      * @description fetch all unfilled currently open orders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", 1L);
-        return (this.fetchOrders(symbol, since, limit, this.extend(request, parameters))).join();
+        return (this.fetchOrders(symbol, since, limit, this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name tokocrypto#fetchClosedOrders
      * @see https://www.tokocrypto.com/apidocs/#all-orders-signed
      * @description fetches information on multiple closed orders made by the user
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", 2L);
-        return (this.fetchOrders(symbol, since, limit, this.extend(request, parameters))).join();
+        return (this.fetchOrders(symbol, since, limit, this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name tokocrypto#cancelOrder
      * @see https://www.tokocrypto.com/apidocs/#cancel-order-signed
      * @description cancels an open order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("orderId", id);
-        Map<String, Object> response = (this.privatePostOpenV1OrdersCancel(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostOpenV1OrdersCancel(this.extend(request, params))).join();
         //
         //     {
         //         "code": 0,
@@ -1637,26 +1550,19 @@ public class Tokocrypto extends TokocryptoApi {
         //     }
         //
         Map<String, Object> rawOrder = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseOrder(rawOrder, (Map<String, Object>) null);
+        return new Order(this.parseOrder(rawOrder, null));
     }
 
     /**
-     * @method
-     * @name tokocrypto#fetchMyTrades
      * @see https://www.tokocrypto.com/apidocs/#account-trade-list-signed
      * @description fetch all trades made by the user
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchMyTrades() requires a symbol argument"));
         }
@@ -1666,11 +1572,11 @@ public class Tokocrypto extends TokocryptoApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Long endTime = this.safeInteger2(parameters, "until", "endTime");
+        Long endTime = this.safeInteger2(params, "until", "endTime");
         if (((since) != null)) {
             (request).put("startTime", since);
         }
-        Map<String, Object> paramsOmitted = (((((endTime) != null))) ? (this.omit(parameters, new ArrayList<String>(Arrays.asList("endTime", "until")))) : (parameters));
+        Map<String, Object> paramsOmitted = (((((endTime) != null))) ? (this.omit(params, new ArrayList<String>(Arrays.asList("endTime", "until")))) : (params));
         if (((endTime) != null)) {
             (request).put("endTime", endTime);
         }
@@ -1704,25 +1610,20 @@ public class Tokocrypto extends TokocryptoApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> trades = (List<Object>) (Object) (this.safeList(data, "list", new ArrayList<Object>()));
-        return this.parseTrades(trades, market, since, limit, new HashMap<String, Object>());
+        List<Object> trades = this.safeList(data, "list", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name tokocrypto#fetchDepositAddress
      * @description fetch the deposit address for a currency associated with this account
      * @see https://www.tokocrypto.com/apidocs/#deposit-address-signed
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1730,9 +1631,9 @@ public class Tokocrypto extends TokocryptoApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("asset", ((currency) == null ? null : (currency).get("id")));
         Object networks = ((this.options) == null ? null : (this.options).get("networks"));
-        String network = this.safeStringUpper(parameters, "network");
+        String network = this.safeStringUpper(params, "network");
         network = this.safeString(networks, network, network);
-        Map<String, Object> paramsOmitted = (((((network) != null))) ? (this.omit(parameters, "network")) : (parameters));
+        Map<String, Object> paramsOmitted = (((((network) != null))) ? (this.omit(params, "network")) : (params));
         if (((network) != null)) {
             (request).put("network", network);
         }
@@ -1767,33 +1668,26 @@ public class Tokocrypto extends TokocryptoApi {
         _m0.put("network", this.networkIdToCode(this.safeString(data, "network"), code));
         _m0.put("address", address);
         _m0.put("tag", tag);
-        return _m0;
+        return new DepositAddress(_m0);
     }
 
     /**
-     * @method
-     * @name tokocrypto#fetchDeposits
      * @see https://www.tokocrypto.com/apidocs/#deposit-history-signed
      * @description fetch all deposits made to an account
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch deposits for
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         Map<String, Object> request = new HashMap<String, Object>();
-        Long until = this.safeInteger(parameters, "until");
+        Long until = this.safeInteger(params, "until");
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("coin", ((currency) == null ? null : (currency).get("id")));
@@ -1810,7 +1704,7 @@ public class Tokocrypto extends TokocryptoApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.privateGetOpenV1Deposits(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetOpenV1Deposits(this.extend(request, params))).join();
         //
         //     {
         //         "code":0,
@@ -1835,32 +1729,25 @@ public class Tokocrypto extends TokocryptoApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> deposits = (List<Object>) (Object) (this.safeList(data, "list", new ArrayList<Object>()));
-        return this.parseTransactions(deposits, currency, since, limit, new HashMap<String, Object>());
+        List<Object> deposits = this.safeList(data, "list", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTransactions(deposits, currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name tokocrypto#fetchWithdrawals
      * @see https://www.tokocrypto.com/apidocs/#withdraw-signed
      * @description fetch all withdrawals made from an account
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("coin", ((currency) == null ? null : (currency).get("id")));
@@ -1873,7 +1760,7 @@ public class Tokocrypto extends TokocryptoApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.privateGetOpenV1Withdraws(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetOpenV1Withdraws(this.extend(request, params))).join();
         //
         //     {
         //         "code":0,
@@ -1900,8 +1787,8 @@ public class Tokocrypto extends TokocryptoApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> withdrawals = (List<Object>) (Object) (this.safeList(data, "list", new ArrayList<Object>()));
-        return this.parseTransactions(withdrawals, currency, since, limit, new HashMap<String, Object>());
+        List<Object> withdrawals = this.safeList(data, "list", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTransactions(withdrawals, currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     public String parseTransactionStatusByType(String status, String type) {
@@ -2037,24 +1924,19 @@ public class Tokocrypto extends TokocryptoApi {
     }
 
     /**
-     * @method
-     * @name tokocrypto#withdraw
      * @see https://www.tokocrypto.com/apidocs/#withdraw-signed
      * @description make a withdrawal
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "tag", null));
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "tag", null));
         String tagWithdrawTag = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsWithdrawTag = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((this.markets) == null)) {
@@ -2087,13 +1969,13 @@ public class Tokocrypto extends TokocryptoApi {
         //         "timestamp": 1571745049095
         //     }
         //
-        return this.parseTransaction(response, currency);
+        return new Transaction(this.parseTransaction(response, currency));
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         Map<String, Object> restUrls = this.extend(new HashMap<String, Object>(), ((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("rest") : null));
         if (!((((restUrls) != null && (restUrls).containsKey(apiName))))) {
@@ -2114,7 +1996,7 @@ public class Tokocrypto extends TokocryptoApi {
                 Map<String, Object> headersStream = new HashMap<String, Object>();
                 headersStream.put("X-MBX-APIKEY", this.apiKey);
                 headersStream.put("Content-Type", "application/x-www-form-urlencoded");
-                String bodyStream = (((!java.util.Objects.equals(method, "GET"))) ? (this.urlencode(parameters)) : (null));
+                String bodyStream = (((!java.util.Objects.equals(method, "GET"))) ? (this.urlencode(params)) : (null));
                 Map<String, Object> _m2 = new HashMap<String, Object>();
                 _m2.put("url", url);
                 _m2.put("method", method);
@@ -2130,11 +2012,11 @@ public class Tokocrypto extends TokocryptoApi {
             Long defaultRecvWindow = this.safeInteger(this.options, "recvWindow");
             Map<String, Object> _m3 = new HashMap<String, Object>();
             _m3.put("timestamp", this.nonce());
-            Map<String, Object> extendedParams = this.extend(_m3, parameters);
+            Map<String, Object> extendedParams = this.extend(_m3, params);
             if (((defaultRecvWindow) != null)) {
                 (extendedParams).put("recvWindow", defaultRecvWindow);
             }
-            Long recvWindow = this.safeInteger(parameters, "recvWindow");
+            Long recvWindow = this.safeInteger(params, "recvWindow");
             if (((recvWindow) != null)) {
                 (extendedParams).put("recvWindow", recvWindow);
             }
@@ -2163,8 +2045,8 @@ public class Tokocrypto extends TokocryptoApi {
             _m4.put("body", bodySigned);
             _m4.put("headers", headersSigned);
             return _m4;
-        } else if ((((long) (new ArrayList<String>(((Map<String, ?>) (parameters)).keySet())).size()) > (0L))) {
-            url = (url + ("?" + this.urlencode(parameters)));
+        } else if ((((long) (new ArrayList<String>(((Map<String, ?>) (params)).keySet())).size()) > (0L))) {
+            url = (url + ("?" + this.urlencode(params)));
         }
         Map<String, Object> _m5 = new HashMap<String, Object>();
         _m5.put("url", url);
@@ -2248,10 +2130,10 @@ public class Tokocrypto extends TokocryptoApi {
         return null;
     }
 
-    public Object calculateRateLimiterCost(List<String> api, String method, String path, Object parameters, Map<String, Object> config) {
+    public Object calculateRateLimiterCost(List<String> api, String method, String path, Object params, Map<String, Object> config) {
         if (config == null) { config = new HashMap<String, Object>(); }
-        Map<String, Object> paramsDict = this.extend(new HashMap<String, Object>(), parameters);
-        List<Object> byLimit = (List<Object>) (Object) (this.safeList(config, "byLimit", new ArrayList<Object>()));
+        Map<String, Object> paramsDict = this.extend(new HashMap<String, Object>(), params);
+        List<Object> byLimit = this.safeList(config, "byLimit", new ArrayList<Object>());
         if ((((((paramsDict) != null && (paramsDict).containsKey("noCoin")))) && (!((((paramsDict) != null && (paramsDict).containsKey("coin"))))))) {
             return this.safeInteger(config, "noCoin");
         } else if ((((((paramsDict) != null && (paramsDict).containsKey("noSymbol")))) && (!((((paramsDict) != null && (paramsDict).containsKey("symbol"))))))) {

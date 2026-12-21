@@ -303,7 +303,7 @@ public partial class hitbtc : Exchange
     public virtual Dictionary<string, object> parseBalanceList(IList<object> response)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = this.safeDict(response, i);
             string currencyId = this.safeString(entry, "currency");
@@ -559,9 +559,7 @@ public partial class hitbtc : Exchange
         {
             request["from"] = since;
         }
-        (string?, IDictionary<string, object>) _tuple1 = this.prepareTradingRequest("fetchMyTrades", market, request, parameters);
-        string marketType = _tuple1.Item1;
-        IDictionary<string, object> query = _tuple1.Item2;
+        (string marketType, IDictionary<string, object> query) = this.prepareTradingRequest("fetchMyTrades", market, request, parameters);
         List<object> response = await this.fetchTradeHistoryByType(marketType, query);
         return this.parseTrades(response, market, since, limit);
     }
@@ -569,12 +567,8 @@ public partial class hitbtc : Exchange
     public virtual (string?, IDictionary<string, object>) prepareTradingRequest(string methodName, IDictionary<string, object> market, IDictionary<string, object> request, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple2 = this.handleMarketTypeAndParams(methodName, market, parameters);
-        string marketType = ((string)_tuple2[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple2[1]);
-        (string?, IDictionary<string, object>) _tuple3 = this.handleMarginModeAndParams(methodName, paramsMarketType);
-        string marginMode = _tuple3.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple3.Item2;
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams(methodName, market, parameters);
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams(methodName, paramsMarketType);
         Dictionary<string, object> paramsOmitted = this.omit(paramsMarginMode, new List<object>() { "marginMode", "margin" });
         string type = ((((marginMode != null))) ? "margin" : marketType);
         if (((((type != "spot")) && ((type != "swap"))) && ((type != "margin"))))
@@ -1006,9 +1000,7 @@ public partial class hitbtc : Exchange
         {
             await this.loadMarkets();
         }
-        IList<object> _tuple4 = this.handleMarketTypeAndParams("fetchTradingFees", null, parameters);
-        string marketType = ((string)_tuple4[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple4[1]);
+        (string marketType, IDictionary<string, object> query) = this.handleMarketTypeAndParams("fetchTradingFees", null, parameters);
         if ((((marketType != "spot")) && ((marketType != "swap"))))
         {
             throw new NotSupported((this.id + " fetchTradingFees() not support this market type"));
@@ -1024,7 +1016,7 @@ public partial class hitbtc : Exchange
         //     ]
         //
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             Dictionary<string, object> fee = this.parseTradingFee(this.extend(new Dictionary<string, object>() {}, this.safeDict(response, i, new Dictionary<string, object>() {})));
             string symbol = this.safeString(fee, "symbol");
@@ -1061,9 +1053,7 @@ public partial class hitbtc : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple5 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
-        bool? paginate = _tuple5.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple5.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 1000);
@@ -1078,9 +1068,7 @@ public partial class hitbtc : Exchange
         {
             request["limit"] = Math.Min((limit ?? 0L), 1000L);
         }
-        IList<object> _tuple6 = this.handleUntilOption("until", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple6[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple6[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("until", request, paramsPaginate);
         string price = this.safeString(paramsUntil, "price");
         Dictionary<string, object> paramsOmitted = this.omit(paramsUntil, "price");
         List<object> response = await this.fetchCandlesByPrice(price, this.extend(requestUntil, paramsOmitted));
@@ -1197,15 +1185,13 @@ public partial class hitbtc : Exchange
         {
             request["limit"] = limit;
         }
-        (string?, IDictionary<string, object>) _tuple7 = this.prepareTradingRequest("fetchClosedOrders", market, request, parameters);
-        string marketType = _tuple7.Item1;
-        IDictionary<string, object> query = _tuple7.Item2;
+        (string marketType, IDictionary<string, object> query) = this.prepareTradingRequest("fetchClosedOrders", market, request, parameters);
         List<object> response = await this.fetchOrderHistoryByType(marketType, query);
         List<ccxt.Order> parsed = this.parseOrders(response, market, since, limit);
         List<object> result = new List<object>();
-        for (int i = 0; i < (parsed).Count; i++)
+        for (int i = 0; i < ((parsed)?.Count ?? 0); i++)
         {
-            string status = ((parsed[i]).status is { Length: > 0 } _text8 ? _text8 : null);
+            string status = ((parsed[i]).status is { Length: > 0 } _text1 ? _text1 : null);
             if ((((status == "closed")) || ((status == "canceled"))))
             {
                 result.Add(ccxt.BaseExchange.FromOrder(parsed[i]));
@@ -1254,9 +1240,7 @@ public partial class hitbtc : Exchange
             market = this.market(symbol);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "client_order_id", id } };
-        (string?, IDictionary<string, object>) _tuple9 = this.prepareTradingRequest("fetchOrder", market, request, parameters);
-        string marketType = _tuple9.Item1;
-        IDictionary<string, object> query = _tuple9.Item2;
+        (string marketType, IDictionary<string, object> query) = this.prepareTradingRequest("fetchOrder", market, request, parameters);
         List<object> response = await this.fetchOrderHistoryByType(marketType, query);
         //
         //     [
@@ -1309,9 +1293,7 @@ public partial class hitbtc : Exchange
             market = this.market(symbol);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "order_id", id } };
-        (string?, IDictionary<string, object>) _tuple10 = this.prepareTradingRequest("fetchOrderTrades", market, request, parameters);
-        string marketType = _tuple10.Item1;
-        IDictionary<string, object> query = _tuple10.Item2;
+        (string marketType, IDictionary<string, object> query) = this.prepareTradingRequest("fetchOrderTrades", market, request, parameters);
         List<object> response = await this.fetchTradeHistoryByType(marketType, query);
         //
         // Spot
@@ -1383,9 +1365,7 @@ public partial class hitbtc : Exchange
             market = this.market(symbol);
             request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         }
-        (string?, IDictionary<string, object>) _tuple11 = this.prepareTradingRequest("fetchOpenOrders", market, request, parameters);
-        string marketType = _tuple11.Item1;
-        IDictionary<string, object> query = _tuple11.Item2;
+        (string marketType, IDictionary<string, object> query) = this.prepareTradingRequest("fetchOpenOrders", market, request, parameters);
         if ((marketType == "margin"))
         {
             List<object> orders = await this.privateGetMarginOrder(query);
@@ -1441,9 +1421,7 @@ public partial class hitbtc : Exchange
             market = this.market(symbol);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "client_order_id", id } };
-        (string?, IDictionary<string, object>) _tuple12 = this.prepareTradingRequest("fetchOpenOrder", market, request, parameters);
-        string marketType = _tuple12.Item1;
-        IDictionary<string, object> query = _tuple12.Item2;
+        (string marketType, IDictionary<string, object> query) = this.prepareTradingRequest("fetchOpenOrder", market, request, parameters);
         if ((marketType == "margin"))
         {
             Dictionary<string, object> order = await this.privateGetMarginOrderClientOrderId(query);
@@ -1480,9 +1458,7 @@ public partial class hitbtc : Exchange
             market = this.market(symbol);
             request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         }
-        (string?, IDictionary<string, object>) _tuple13 = this.prepareTradingRequest("cancelAllOrders", market, request, parameters);
-        string marketType = _tuple13.Item1;
-        IDictionary<string, object> query = _tuple13.Item2;
+        (string marketType, IDictionary<string, object> query) = this.prepareTradingRequest("cancelAllOrders", market, request, parameters);
         if ((marketType == "margin"))
         {
             List<object> orders = await this.privateDeleteMarginOrder(query);
@@ -1519,9 +1495,7 @@ public partial class hitbtc : Exchange
         {
             market = this.market(symbol);
         }
-        (string?, IDictionary<string, object>) _tuple14 = this.prepareTradingRequest("cancelOrder", market, request, parameters);
-        string marketType = _tuple14.Item1;
-        IDictionary<string, object> query = _tuple14.Item2;
+        (string marketType, IDictionary<string, object> query) = this.prepareTradingRequest("cancelOrder", market, request, parameters);
         if ((marketType == "margin"))
         {
             Dictionary<string, object> order = await this.privateDeleteMarginOrderClientOrderId(query);
@@ -1552,9 +1526,7 @@ public partial class hitbtc : Exchange
         {
             market = this.market(symbol);
         }
-        (string?, IDictionary<string, object>) _tuple15 = this.prepareTradingRequest("editOrder", market, request, parameters);
-        string marketType = _tuple15.Item1;
-        IDictionary<string, object> query = _tuple15.Item2;
+        (string marketType, IDictionary<string, object> query) = this.prepareTradingRequest("editOrder", market, request, parameters);
         if ((marketType == "margin"))
         {
             Dictionary<string, object> order = await this.privatePatchMarginOrderClientOrderId(query);
@@ -1592,15 +1564,9 @@ public partial class hitbtc : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> _tuple16 = this.handleMarketTypeAndParams("createOrder", market, parameters);
-        string marketType = ((string)_tuple16[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple16[1]);
-        (string?, IDictionary<string, object>) _tuple17 = this.handleMarginModeAndParams("createOrder", paramsMarketType);
-        string marginMode = _tuple17.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple17.Item2;
-        (Dictionary<string, object>, IDictionary<string, object>) _tuple18 = this.createOrderRequest(market, marketType, type, side, amount, price, marginMode, paramsMarginMode);
-        IDictionary<string, object> request = _tuple18.Item1;
-        IDictionary<string, object> paramsValue = _tuple18.Item2;
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("createOrder", market, parameters);
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("createOrder", paramsMarketType);
+        (IDictionary<string, object> request, IDictionary<string, object> paramsValue) = this.createOrderRequest(market, marketType, type, side, amount, price, marginMode, paramsMarginMode);
         Dictionary<string, object> query = this.extend(request, paramsValue);
         if ((marketType == "swap"))
         {
@@ -1810,15 +1776,13 @@ public partial class hitbtc : Exchange
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         if ((symbolsNormalized != null))
         {
-            Int64 normalizedLength = (symbolsNormalized).Count;
+            Int64 normalizedLength = ((symbolsNormalized)?.Count ?? 0);
             if ((normalizedLength > 0L))
             {
                 market = this.market(((string)symbolsNormalized[0]));
             }
         }
-        IList<object> _tuple19 = this.handleMarketTypeAndParams("fetchMarginMode", market, parameters);
-        string marketType = ((string)_tuple19[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple19[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchMarginMode", market, parameters);
         if ((marketType == "margin"))
         {
             Dictionary<string, object> response = await this.privateGetMarginConfig(paramsMarketType);
@@ -1975,9 +1939,7 @@ public partial class hitbtc : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple20 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple20[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple20[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         if ((this.markets == null))
         {
             await this.loadMarkets();
@@ -2041,7 +2003,7 @@ public partial class hitbtc : Exchange
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         if ((symbolsNormalized != null))
         {
-            Int64 normalizedLength = (symbolsNormalized).Count;
+            Int64 normalizedLength = ((symbolsNormalized)?.Count ?? 0);
             if ((normalizedLength > 0L))
             {
                 market = this.market(this.safeString(symbolsNormalized, 0));
@@ -2049,9 +2011,7 @@ public partial class hitbtc : Exchange
                 request["symbols"] = String.Join(",", queryMarketIds);
             }
         }
-        IList<object> _tuple21 = this.handleMarketTypeAndParams("fetchFundingRates", market, parameters);
-        string type = ((string)_tuple21[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple21[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchFundingRates", market, parameters);
         if ((type != "swap"))
         {
             throw new NotSupported((((this.id + " fetchFundingRates() does not support ") + type) + " markets"));
@@ -2112,18 +2072,14 @@ public partial class hitbtc : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple22 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
-        bool? paginate = _tuple22.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple22.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, paramsPaginate, 1000);
         }
         IDictionary<string, object> market = null;
         Dictionary<string, object> request = new Dictionary<string, object>() {};
-        IList<object> _tuple23 = this.handleUntilOption("till", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple23[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple23[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("till", request, paramsPaginate);
         if ((symbol != null))
         {
             market = this.market(symbol);
@@ -2193,12 +2149,8 @@ public partial class hitbtc : Exchange
         {
             await this.loadMarkets();
         }
-        IList<object> _tuple24 = this.handleMarketTypeAndParams("fetchPositions", null, parameters);
-        string marketType = ((string)_tuple24[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple24[1]);
-        (string?, IDictionary<string, object>) _tuple25 = this.handleMarginModeAndParams("fetchPositions", paramsMarketType);
-        string marginMode = _tuple25.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple25.Item2;
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchPositions", null, parameters);
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("fetchPositions", paramsMarketType);
         Dictionary<string, object> query = this.omit(paramsMarginMode, new List<object>() { "marginMode", "margin" });
         bool isMargin = (((marginMode != null)) || ((marketType == "margin")));
         if (((!(isMargin) && ((marketType != "swap"))) && ((marketType != "spot"))))
@@ -2239,7 +2191,7 @@ public partial class hitbtc : Exchange
         //     ]
         //
         List<ccxt.Position> result = new List<ccxt.Position>();
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             Dictionary<string, object> position = this.parsePosition(this.safeDict(response, i, new Dictionary<string, object>() {}));
             result.Add(new ccxt.Position(position));
@@ -2268,12 +2220,8 @@ public partial class hitbtc : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
-        IList<object> _tuple26 = this.handleMarketTypeAndParams("fetchPosition", null, parameters);
-        string marketType = ((string)_tuple26[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple26[1]);
-        (string?, IDictionary<string, object>) _tuple27 = this.handleMarginModeAndParams("fetchPosition", paramsMarketType);
-        string marginMode = _tuple27.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple27.Item2;
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchPosition", null, parameters);
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("fetchPosition", paramsMarketType);
         Dictionary<string, object> paramsOmitted = this.omit(paramsMarginMode, new List<object>() { "marginMode", "margin" });
         bool isMargin = (((marginMode != null)) || ((marketType == "margin")));
         if ((!(isMargin) && ((marketType != "swap"))))
@@ -2581,12 +2529,8 @@ public partial class hitbtc : Exchange
         {
             request["leverage"] = leverage;
         }
-        IList<object> _tuple28 = this.handleMarketTypeAndParams("modifyMarginHelper", market, parameters);
-        string marketType = ((string)_tuple28[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple28[1]);
-        (string?, IDictionary<string, object>) _tuple29 = this.handleMarginModeAndParams("modifyMarginHelper", paramsMarketType);
-        string marginMode = _tuple29.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple29.Item2;
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("modifyMarginHelper", market, parameters);
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("modifyMarginHelper", paramsMarketType);
         bool isMargin = ((((marketType == "margin")) || ((marketType == "spot"))) || ((marginMode == "isolated")));
         if ((((marketType != "swap")) && !(isMargin)))
         {
@@ -2707,9 +2651,7 @@ public partial class hitbtc : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
-        (string?, IDictionary<string, object>) _tuple30 = this.handleMarginModeAndParams("fetchLeverage", parameters);
-        string marginMode = _tuple30.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple30.Item2;
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("fetchLeverage", parameters);
         Dictionary<string, object> paramsOmitted = this.omit(paramsMarginMode, new List<object>() { "marginMode", "margin" });
         bool isMargin = ((((marginMode != null)) || (((market != null && market.ContainsKey("type") ? market["type"] : null) is "spot"))) || (((market != null && market.ContainsKey("type") ? market["type"] : null) is "margin")));
         if ((!(isMargin) && (((market != null && market.ContainsKey("type") ? market["type"] : null) is not "swap"))))
@@ -2921,9 +2863,7 @@ public partial class hitbtc : Exchange
         {
             await this.loadMarkets();
         }
-        (string?, IDictionary<string, object>) _tuple31 = this.handleMarginModeAndParams("closePosition", parameters, "cross");
-        string marginMode = _tuple31.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple31.Item2;
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("closePosition", parameters, "cross");
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "margin_mode", marginMode } };
         Dictionary<string, object> response = await this.privateDeleteFuturesPositionMarginModeSymbol(this.extend(request, paramsMarginMode));
@@ -2957,9 +2897,7 @@ public partial class hitbtc : Exchange
         */
         string defaultType = this.safeString(this.options, "defaultType");
         bool? isMargin = this.safeBool(parameters, "margin", false);
-        (string?, IDictionary<string, object>) _tuple32 = base.handleMarginModeAndParams(methodName, parameters, defaultValue);
-        string marginMode = _tuple32.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple32.Item2;
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = base.handleMarginModeAndParams(methodName, parameters, defaultValue);
         if ((((marginMode == null)) && ((((defaultType == "margin")) || ((isMargin == true))))))
         {
             return ("isolated", paramsMarginMode);

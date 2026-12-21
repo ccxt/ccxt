@@ -7,6 +7,7 @@ import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
+import io.github.ccxt.types.Currencies;
 import io.github.ccxt.types.DepositAddress;
 import io.github.ccxt.types.MarketInterface;
 import io.github.ccxt.types.OHLCV;
@@ -40,38 +41,33 @@ public class Gemini extends GeminiApi {
     }
 
     /**
-     * @method
-     * @name gemini#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @param {object} [params] extra parameters specific to the endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchCurrenciesFromWeb(parameters)).join();
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.fetchCurrenciesFromWeb(params)).join();
     }
 
     /**
-     * @method
-     * @name gemini#fetchCurrenciesFromWeb
-     * @ignore
      * @description fetches all available currencies on an exchange
      * @param {object} [params] extra parameters specific to the endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrenciesFromWeb(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesFromWebCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Currencies> fetchCurrenciesFromWeb(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesFromWebCore(params));
     }
 
-    private Object fetchCurrenciesFromWebCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Currencies fetchCurrenciesFromWebCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Object data = (this.fetchWebEndpoint("fetchCurrencies", this::webExchangeGet, true, "=\"currencyData\">", "</script>")).join();
         if (((data) == null)) {
-            return new HashMap<String, Object>();
+            return new Currencies(new HashMap<String, Object>());
         }
         //
         //    {
@@ -93,9 +89,9 @@ public class Gemini extends GeminiApi {
         //        ]
         //    }
         //
-        (this.options).put("tradingPairs", this.safeList(data, "tradingPairs", (List<Object>) null));
-        List<Object> currenciesArray = (List<Object>) (Object) (this.safeList(data, "currencies", new ArrayList<Object>()));
-        return this.parseCurrencies(currenciesArray);
+        (this.options).put("tradingPairs", this.safeList(data, "tradingPairs", null));
+        List<Object> currenciesArray = this.safeList(data, "currencies", new ArrayList<Object>());
+        return new Currencies(this.parseCurrencies(currenciesArray));
     }
 
     public io.github.ccxt.types.CurrencyInterface parseCurrency(Object rawCurrency) {
@@ -162,37 +158,32 @@ public class Gemini extends GeminiApi {
     }
 
     /**
-     * @method
-     * @name gemini#fetchMarkets
      * @description retrieves data on all markets for gemini
      * @see https://docs.gemini.com/rest-api/#symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String method = this.safeString(this.options, "fetchMarketsMethod", "fetch_markets_from_api");
         if (java.util.Objects.equals(method, "fetch_markets_from_web")) {
-            List<Object> promises = new ArrayList<Object>();
-            (promises).add(this.fetchMarketsFromWeb(parameters));
-            (promises).add(this.fetchUSDTMarkets(parameters));
-            List<CompletableFuture<?>> _pf0 = (promises).stream().map(_pi1 -> (_pi1 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi1).getFuture() : (CompletableFuture<?>) _pi1)).collect(Collectors.toList());
-            List<Object> promisesResult = (CompletableFuture.allOf(_pf0.toArray(new CompletableFuture<?>[0])).thenApply(_pd2 -> (List<Object>) new ArrayList<Object>(_pf0.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+            List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
+            (promises).add(this.fetchMarketsFromWeb(params));
+            (promises).add(this.fetchUSDTMarkets(params));
+            List<Object> promisesResult = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
             return this.arrayConcat(((promisesResult) == null || (0) < 0 || (0) >= (promisesResult).size() ? null : (promisesResult).get(0)), ((promisesResult) == null || (1) < 0 || (1) >= (promisesResult).size() ? null : (promisesResult).get(1)));
         }
-        return (this.fetchMarketsFromAPI(parameters)).join();
+        return (List<Object>) (Object) ((this.fetchMarketsFromAPI(params)).join());
     }
 
-    public CompletableFuture<List<MarketInterface>> fetchMarketsFromWeb(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsFromWebCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarketInterface::new).collect(Collectors.toList()));
+    public CompletableFuture<List<MarketInterface>> fetchMarketsFromWeb(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsFromWebCore(params));
     }
 
-    private Object fetchMarketsFromWebCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<MarketInterface> fetchMarketsFromWebCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String data = (String) ((this.fetchWebEndpoint("fetchMarkets", this::webGetRestApi, false, "<h1 id=\"symbols-and-minimums\">Symbols and minimums</h1>", null)).join());
         String error = (this.id + " fetchMarketsFromWeb() the API doc HTML markup has changed, breaking the parser of order limits and precision info for markets.");
         if (((data) == null)) {
@@ -307,7 +298,7 @@ public class Gemini extends GeminiApi {
             _m6.put("info", row);
             (result).add(_m6);
         }
-        return result;
+        return BaseExchange.toArray(result, MarketInterface.class, MarketInterface::new);
     }
 
     public Boolean parseMarketActive(String status) {
@@ -323,40 +314,40 @@ public class Gemini extends GeminiApi {
         return this.safeBool(statuses, status, true);
     }
 
-    public CompletableFuture<List<MarketInterface>> fetchUSDTMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchUSDTMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarketInterface::new).collect(Collectors.toList()));
+    public CompletableFuture<List<MarketInterface>> fetchUSDTMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchUSDTMarketsCore(params));
     }
 
-    private Object fetchUSDTMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<MarketInterface> fetchUSDTMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // these markets can't be scrapped and fetchMarketsFrom api does an extra call
         // to load market ids which we don't need here
         if (((this.urls) != null && (this.urls).containsKey("test"))) {
-            return new ArrayList<Object>();
+            return new ArrayList<MarketInterface>();
         }
-        List<String> fetchUsdtMarkets = (List<String>) (Object) (this.safeList(this.options, "fetchUsdtMarkets", new ArrayList<Object>()));
+        List<String> fetchUsdtMarkets = this.safeList(this.options, "fetchUsdtMarkets", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (fetchUsdtMarkets).size()); i++) {
             String marketId = this.safeString(fetchUsdtMarkets, i, "");
             Map<String, Object> request = new HashMap<String, Object>();
             request.put("symbol", marketId);
             // don't use Promise.all here, for some reason the exchange can't handle it and crashes
-            Map<String, Object> rawResponse = (this.publicGetV1SymbolsDetailsSymbol(this.extend(request, parameters))).join();
+            Map<String, Object> rawResponse = (this.publicGetV1SymbolsDetailsSymbol(this.extend(request, params))).join();
             Map<String, Object> parsed = this.parseMarket(rawResponse);
             if (((parsed) != null)) {
                 (result).add(parsed);
             }
         }
-        return result;
+        return (List<MarketInterface>) (Object) (result);
     }
 
-    public CompletableFuture<List<MarketInterface>> fetchMarketsFromAPI(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsFromAPICore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarketInterface::new).collect(Collectors.toList()));
+    public CompletableFuture<List<MarketInterface>> fetchMarketsFromAPI(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsFromAPICore(params));
     }
 
-    private Object fetchMarketsFromAPICore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> marketIdsRaw = (this.publicGetV1Symbols(parameters)).join();
+    private List<MarketInterface> fetchMarketsFromAPICore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> marketIdsRaw = (this.publicGetV1Symbols(params)).join();
         //
         //     [
         //         "btcusd",
@@ -366,9 +357,9 @@ public class Gemini extends GeminiApi {
         //
         List<Object> result = new ArrayList<Object>();
         Object options = ((this.options) == null ? null : (this.options).get("fetchMarketsFromAPI"));
-        List<Object> brokenPairs = (List<Object>) (Object) (this.safeList(this.options, "brokenPairs", new ArrayList<Object>()));
-        List<String> marketIds = (List<String>) (Object) (new ArrayList<Object>());
-        List<String> allMarketIds = (List<String>) (Object) (new ArrayList<Object>());
+        List<Object> brokenPairs = this.safeList(this.options, "brokenPairs", new ArrayList<Object>());
+        List<String> marketIds = new ArrayList<String>();
+        List<String> allMarketIds = new ArrayList<String>();
         if (((marketIdsRaw) != null)) {
             allMarketIds = (List<String>) (Object) (marketIdsRaw);
         }
@@ -378,15 +369,14 @@ public class Gemini extends GeminiApi {
             }
         }
         if (Boolean.TRUE.equals(this.safeBool(options, "fetchDetailsForAllSymbols", false))) {
-            List<Object> promises = new ArrayList<Object>();
+            List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
             for (int i2 = 0; i2 < (int) ((long) (marketIds).size()); i2++) {
                 String marketId = this.safeString(marketIds, i2, "");
                 Map<String, Object> request = new HashMap<String, Object>();
                 request.put("symbol", marketId);
-                (promises).add(this.publicGetV1SymbolsDetailsSymbol(this.extend(request, parameters)));
+                (promises).add(this.publicGetV1SymbolsDetailsSymbol(this.extend(request, params)));
             }
-            List<CompletableFuture<?>> _pf0 = (promises).stream().map(_pi1 -> (_pi1 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi1).getFuture() : (CompletableFuture<?>) _pi1)).collect(Collectors.toList());
-            List<Object> responses = (CompletableFuture.allOf(_pf0.toArray(new CompletableFuture<?>[0])).thenApply(_pd2 -> (List<Object>) new ArrayList<Object>(_pf0.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+            List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
             for (int i3 = 0; i3 < (int) ((long) (responses).size()); i3++) {
                 Map<String, Object> parsed = this.parseMarket(((responses) == null || (i3) < 0 || (i3) >= (responses).size() ? null : (responses).get(i3)));
                 if (((parsed) != null)) {
@@ -395,12 +385,12 @@ public class Gemini extends GeminiApi {
             }
         } else {
             // use trading-pairs info, if it was fetched
-            List<Object> tradingPairs = (List<Object>) (Object) (this.safeList(this.options, "tradingPairs", (List<Object>) null));
+            List<Object> tradingPairs = this.safeList(this.options, "tradingPairs", null);
             if (((tradingPairs) != null)) {
                 Map<String, Object> indexedTradingPairs = this.indexBy(tradingPairs, 0L);
                 for (int i4 = 0; i4 < (int) ((long) (marketIds).size()); i4++) {
                     String marketId2 = this.safeString(marketIds, i4, "");
-                    List<Object> pairInfo = (List<Object>) (Object) (this.safeList(indexedTradingPairs, (marketId2).toUpperCase(), (List<Object>) null));
+                    List<Object> pairInfo = this.safeList(indexedTradingPairs, (marketId2).toUpperCase(), null);
                     if (((((pairInfo) != null)) && (!(this.inArray(marketId2, brokenPairs))))) {
                         Map<String, Object> parsed2 = this.parseMarket(pairInfo);
                         if (((parsed2) != null)) {
@@ -419,7 +409,7 @@ public class Gemini extends GeminiApi {
                 }
             }
         }
-        return result;
+        return BaseExchange.toArray(result, MarketInterface.class, MarketInterface::new);
     }
 
     public MarketInterface parseMarket(Object response) {
@@ -505,7 +495,7 @@ public class Gemini extends GeminiApi {
                 }
             } else {
                 List<Object> quoteCurrenciesOption = (List<Object>) (this.handleOption("fetchMarketsFromAPI", "quoteCurrencies", new ArrayList<Object>()));
-                List<String> quoteCurrencies = (List<String>) (Object) (new ArrayList<Object>());
+                List<String> quoteCurrencies = new ArrayList<String>();
                 List<String> quoteCurrenciesList = (List<String>) (Object) (this.safeStringList(new ArrayList<Object>(Arrays.asList(quoteCurrenciesOption)), new ArrayList<Object>(Arrays.asList(0L))));
                 if (((quoteCurrenciesList) != null)) {
                     quoteCurrencies = quoteCurrenciesList;
@@ -604,21 +594,15 @@ public class Gemini extends GeminiApi {
     }
 
     /**
-     * @method
-     * @name gemini#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.gemini.com/rest-api/#current-order-book
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -629,23 +613,23 @@ public class Gemini extends GeminiApi {
             (request).put("limit_bids", limit);
             (request).put("limit_asks", limit);
         }
-        Map<String, Object> response = (this.publicGetV1BookSymbol(this.extend(request, parameters))).join();
-        return this.parseOrderBook(response, ((market) == null ? null : (market).get("symbol")), null, "bids", "asks", "price", "amount", null);
+        Map<String, Object> response = (this.publicGetV1BookSymbol(this.extend(request, params))).join();
+        return new OrderBook(this.parseOrderBook(response, ((market) == null ? null : (market).get("symbol")), null, "bids", "asks", "price", "amount", null));
     }
 
-    public CompletableFuture<Ticker> fetchTickerV1(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerV1Core(symbol, parameters)).thenApply(res -> res == null ? null : new Ticker(res));
+    public CompletableFuture<Ticker> fetchTickerV1(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerV1Core(symbol, params));
     }
 
-    private Object fetchTickerV1Core(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerV1Core(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetV1PubtickerSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetV1PubtickerSymbol(this.extend(request, params))).join();
         //
         //     {
         //         "bid":"9117.95",
@@ -658,22 +642,22 @@ public class Gemini extends GeminiApi {
         //         "last":"9115.23"
         //     }
         //
-        return this.parseTicker(response, market);
+        return new Ticker(this.parseTicker(response, market));
     }
 
-    public CompletableFuture<Ticker> fetchTickerV2(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerV2Core(symbol, parameters)).thenApply(res -> res == null ? null : new Ticker(res));
+    public CompletableFuture<Ticker> fetchTickerV2(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerV2Core(symbol, params));
     }
 
-    private Object fetchTickerV2Core(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerV2Core(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetV2TickerSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetV2TickerSymbol(this.extend(request, params))).join();
         //
         //     {
         //         "symbol":"BTCUSD",
@@ -687,18 +671,18 @@ public class Gemini extends GeminiApi {
         //         "ask":"9115.87"
         //     }
         //
-        return this.parseTicker(response, market);
+        return new Ticker(this.parseTicker(response, market));
     }
 
-    public CompletableFuture<Ticker> fetchTickerV1AndV2(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerV1AndV2Core(symbol, parameters)).thenApply(res -> res == null ? null : new Ticker(res));
+    public CompletableFuture<Ticker> fetchTickerV1AndV2(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerV1AndV2Core(symbol, params));
     }
 
-    private Object fetchTickerV1AndV2Core(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerV1AndV2Core(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        CompletableFuture<?> tickerPromiseA = (CompletableFuture<?>) (Object) (this.fetchTickerV1(symbol, parameters));
-        CompletableFuture<?> tickerPromiseB = (CompletableFuture<?>) (Object) (this.fetchTickerV2(symbol, parameters));
+        CompletableFuture<?> tickerPromiseA = (CompletableFuture<?>) (Object) (this.fetchTickerV1(symbol, params));
+        CompletableFuture<?> tickerPromiseB = (CompletableFuture<?>) (Object) (this.fetchTickerV2(symbol, params));
         List<Object> _arr0 = (CompletableFuture.allOf(tickerPromiseA, tickerPromiseB).thenApply(_v1 -> (List<Object>) new ArrayList<Object>(Arrays.asList((tickerPromiseA).join(), (tickerPromiseB).join())))).join();
         Map<String, Object> tickerA = (Map<String, Object>) (Object) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> tickerB = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
@@ -709,35 +693,30 @@ public class Gemini extends GeminiApi {
         _m2.put("change", this.safeString(tickerB, "change"));
         _m2.put("percentage", this.safeString(tickerB, "percentage"));
         _m2.put("average", this.safeString(tickerB, "average"));
-        _m2.put("info", this.safeDict(tickerB, "info", (Map<String, Object>) null));
-        return this.deepExtend(tickerA, _m2);
+        _m2.put("info", this.safeDict(tickerB, "info", null));
+        return new Ticker(this.deepExtend(tickerA, _m2));
     }
 
     /**
-     * @method
-     * @name gemini#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://docs.gemini.com/rest-api/#ticker
      * @see https://docs.gemini.com/rest-api/#ticker-v2
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {object} [params.fetchTickerMethod] 'fetchTickerV2', 'fetchTickerV1' or 'fetchTickerV1AndV2' - 'fetchTickerV1' for original ccxt.gemini.fetchTicker - 'fetchTickerV1AndV2' for 2 api calls to get the result of both fetchTicker methods - default = 'fetchTickerV1'
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String method = this.safeString(this.options, "fetchTickerMethod", "fetchTickerV1");
         if (java.util.Objects.equals(method, "fetchTickerV1")) {
-            return (this.fetchTickerV1(symbol, parameters)).join();
+            return new Ticker((this.fetchTickerV1(symbol, params)).join());
         }
         if (java.util.Objects.equals(method, "fetchTickerV2")) {
-            return (this.fetchTickerV2(symbol, parameters)).join();
+            return new Ticker((this.fetchTickerV2(symbol, params)).join());
         }
-        return (this.fetchTickerV1AndV2(symbol, parameters)).join();
+        return new Ticker((this.fetchTickerV1AndV2(symbol, params)).join());
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -837,24 +816,20 @@ public class Gemini extends GeminiApi {
     }
 
     /**
-     * @method
-     * @name gemini#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://docs.gemini.com/rest-api/#price-feed
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> response = (this.publicGetV1Pricefeed(parameters)).join();
+        List<Object> response = (this.publicGetV1Pricefeed(params)).join();
         //
         //     [
         //         {
@@ -870,8 +845,8 @@ public class Gemini extends GeminiApi {
         //     ]
         //
         Map<String, Object> result = this.parseTickers(response, symbols, new HashMap<String, Object>());
-        List<Object> brokenPairs = (List<Object>) (Object) (this.safeList(this.options, "brokenPairs", new ArrayList<Object>()));
-        return this.removeKeysFromDict(result, brokenPairs);
+        List<Object> brokenPairs = this.safeList(this.options, "brokenPairs", new ArrayList<Object>());
+        return new Tickers(this.removeKeysFromDict(result, brokenPairs));
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -938,22 +913,15 @@ public class Gemini extends GeminiApi {
     }
 
     /**
-     * @method
-     * @name gemini#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://docs.gemini.com/rest-api/#trade-history
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -966,7 +934,7 @@ public class Gemini extends GeminiApi {
         if (((since) != null)) {
             (request).put("timestamp", since);
         }
-        List<Object> response = (this.publicGetV1TradesSymbol(this.extend(request, parameters))).join();
+        List<Object> response = (this.publicGetV1TradesSymbol(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -980,14 +948,14 @@ public class Gemini extends GeminiApi {
         //         },
         //     ]
         //
-        return this.parseTrades(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(response, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public Balances parseBalanceList(List<Object> response) {
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
         for (int i = 0; i < (int) ((long) (response).size()); i++) {
-            Map<String, Object> balance = this.safeDict(response, i, (Map<String, Object>) null);
+            Map<String, Object> balance = this.safeDict(response, i, null);
             String currencyId = this.safeString(balance, "currency");
             String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> account = this.account();
@@ -1001,23 +969,20 @@ public class Gemini extends GeminiApi {
     }
 
     /**
-     * @method
-     * @name gemini#fetchTradingFees
      * @description fetch the trading fees for multiple markets
      * @see https://docs.gemini.com/rest-api/#get-notional-volume
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
-    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(parameters)).thenApply(TradingFees::new);
+    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(params));
     }
 
-    private Object fetchTradingFeesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFees fetchTradingFeesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.privatePostV1Notionalvolume(parameters)).join();
+        Map<String, Object> response = (this.privatePostV1Notionalvolume(params)).join();
         //
         //      {
         //          "web_maker_fee_bps": 25,
@@ -1065,28 +1030,24 @@ public class Gemini extends GeminiApi {
             _m0.put("tierBased", true);
             (result).put(symbol, _m0);
         }
-        return result;
+        return new TradingFees(result);
     }
 
     /**
-     * @method
-     * @name gemini#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://docs.gemini.com/rest-api/#get-available-balances
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> response = (this.privatePostV1Balances(parameters)).join();
-        return this.parseBalanceList(response);
+        List<Object> response = (this.privatePostV1Balances(params)).join();
+        return new Balances(this.parseBalanceList(response));
     }
 
     public Order parseOrder(Map<String, Object> order, Map<String, Object> market) {
@@ -1214,7 +1175,7 @@ public class Gemini extends GeminiApi {
         String id = this.safeString(order, "order_id");
         String side = this.safeStringLower(order, "side");
         String clientOrderId = this.safeString(order, "client_order_id");
-        List<Object> optionsArray = (List<Object>) (Object) (this.safeList(order, "options", new ArrayList<Object>()));
+        List<Object> optionsArray = this.safeList(order, "options", new ArrayList<Object>());
         String option = this.safeString(optionsArray, 0L);
         String timeInForce = "GTC";
         Boolean postOnly = false;
@@ -1254,27 +1215,21 @@ public class Gemini extends GeminiApi {
     }
 
     /**
-     * @method
-     * @name gemini#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://docs.gemini.com/rest-api/#order-status
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("order_id", id);
-        Map<String, Object> response = (this.privatePostV1OrderStatus(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostV1OrderStatus(this.extend(request, params))).join();
         //
         //      {
         //          "order_id":"106028543717",
@@ -1298,30 +1253,24 @@ public class Gemini extends GeminiApi {
         //          "remaining_amount":"0.01"
         //      }
         //
-        return this.parseOrder(response, (Map<String, Object>) null);
+        return new Order(this.parseOrder(response, null));
     }
 
     /**
-     * @method
-     * @name gemini#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://docs.gemini.com/rest-api/#get-active-orders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> response = (this.privatePostV1Orders(parameters)).join();
+        List<Object> response = (this.privatePostV1Orders(params)).join();
         //
         //      [
         //          {
@@ -1347,39 +1296,34 @@ public class Gemini extends GeminiApi {
         //          }
         //      ]
         //
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        return this.parseOrders(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(response, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name gemini#createOrder
      * @description create a trade order
      * @see https://docs.gemini.com/rest-api/#new-order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type must be 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         if (!java.util.Objects.equals(type, "limit")) {
             throw new ExchangeError((this.id + " createOrder() allows limit orders only"));
         }
-        String clientOrderId = this.safeString2(parameters, "clientOrderId", "client_order_id");
+        String clientOrderId = this.safeString2(params, "clientOrderId", "client_order_id");
         if (((clientOrderId) == null)) {
             clientOrderId = String.valueOf(this.milliseconds());
         }
@@ -1393,15 +1337,15 @@ public class Gemini extends GeminiApi {
         request.put("price", priceString);
         request.put("side", side);
         request.put("type", "exchange limit");
-        String typeValue = this.safeString(parameters, "type", type);
-        String triggerPrice = this.safeStringN(parameters, new ArrayList<String>(Arrays.asList("triggerPrice", "stop_price", "stopPrice")));
+        String typeValue = this.safeString(params, "type", type);
+        String triggerPrice = this.safeStringN(params, new ArrayList<String>(Arrays.asList("triggerPrice", "stop_price", "stopPrice")));
         // timeInForce and postOnly are consumed only by non-trigger orders
         List<String> omitKeys = new ArrayList<String>(Arrays.asList("clientOrderId", "client_order_id", "type", "triggerPrice", "stop_price", "stopPrice"));
-        List<String> optionKeys = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> optionKeys = new ArrayList<String>();
         if (((triggerPrice) == null)) {
             optionKeys = new ArrayList<String>(Arrays.asList("timeInForce", "postOnly"));
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, this.arrayConcat(omitKeys, optionKeys));
+        Map<String, Object> paramsOmitted = this.omit(params, this.arrayConcat(omitKeys, optionKeys));
         if (java.util.Objects.equals(typeValue, "stopLimit")) {
             throw new ArgumentsRequired((((this.id + " createOrder() requires a triggerPrice parameter or a stop_price parameter for ") + typeValue) + " orders"));
         }
@@ -1410,7 +1354,7 @@ public class Gemini extends GeminiApi {
             (request).put("type", "exchange stop limit");
         } else {
             // No options can be applied to stop-limit orders at this time.
-            String timeInForce = this.safeString(parameters, "timeInForce");
+            String timeInForce = this.safeString(params, "timeInForce");
             if (((timeInForce) != null)) {
                 if ((((java.util.Objects.equals(timeInForce, "IOC"))) || ((java.util.Objects.equals(timeInForce, "immediate-or-cancel"))))) {
                     (request).put("options", new ArrayList<String>(Arrays.asList("immediate-or-cancel")));
@@ -1420,12 +1364,12 @@ public class Gemini extends GeminiApi {
                     (request).put("options", new ArrayList<String>(Arrays.asList("maker-or-cancel")));
                 }
             }
-            Boolean postOnly = this.safeBool(parameters, "postOnly", false);
+            Boolean postOnly = this.safeBool(params, "postOnly", false);
             if (Boolean.TRUE.equals(postOnly)) {
                 (request).put("options", new ArrayList<String>(Arrays.asList("maker-or-cancel")));
             }
             // allowing override for auction-only and indication-of-interest order options
-            String options = this.safeString(parameters, "options");
+            String options = this.safeString(params, "options");
             if (((options) != null)) {
                 (request).put("options", new ArrayList<String>(Arrays.asList(options)));
             }
@@ -1454,31 +1398,25 @@ public class Gemini extends GeminiApi {
         //          "remaining_amount":"0"
         //      }
         //
-        return this.parseOrder(response, (Map<String, Object>) null);
+        return new Order(this.parseOrder(response, null));
     }
 
     /**
-     * @method
-     * @name gemini#cancelOrder
      * @description cancels an open order
      * @see https://docs.gemini.com/rest-api/#cancel-order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("order_id", id);
-        Map<String, Object> response = (this.privatePostV1OrderCancel(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostV1OrderCancel(this.extend(request, params))).join();
         //
         //      {
         //          "order_id":"106028543717",
@@ -1503,26 +1441,19 @@ public class Gemini extends GeminiApi {
         //          "remaining_amount":"0.01"
         //      }
         //
-        return this.parseOrder(response, (Map<String, Object>) null);
+        return new Order(this.parseOrder(response, null));
     }
 
     /**
-     * @method
-     * @name gemini#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://docs.gemini.com/rest-api/#get-past-trades
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchMyTrades() requires a symbol argument"));
         }
@@ -1538,29 +1469,24 @@ public class Gemini extends GeminiApi {
         if (((since) != null)) {
             (request).put("timestamp", this.parseToInt((java.util.Objects.requireNonNullElse(since, 0L).doubleValue() / 1000.0)));
         }
-        List<Object> response = (this.privatePostV1Mytrades(this.extend(request, parameters))).join();
-        return this.parseTrades(response, market, since, limit, new HashMap<String, Object>());
+        List<Object> response = (this.privatePostV1Mytrades(this.extend(request, params))).join();
+        return BaseExchange.toArray(this.parseTrades(response, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name gemini#withdraw
      * @description make a withdrawal
      * @see https://docs.gemini.com/rest-api/#withdraw-crypto-funds
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "tag", null));
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "tag", null));
         String tagWithdrawTag = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsWithdrawTag = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         this.checkAddress(address, code, tagWithdrawTag);
@@ -1600,7 +1526,7 @@ public class Gemini extends GeminiApi {
         if (java.util.Objects.equals(result, "error")) {
             throw new ExchangeError(((this.id + " withdraw() failed: ") + this.json(response)));
         }
-        return this.parseTransaction(response, currency);
+        return new Transaction(this.parseTransaction(response, currency));
     }
 
     public Long nonce() {
@@ -1612,22 +1538,18 @@ public class Gemini extends GeminiApi {
     }
 
     /**
-     * @method
-     * @name gemini#fetchDepositsWithdrawals
      * @description fetch history of deposits and withdrawals
      * @see https://docs.gemini.com/rest-api/#transfers
      * @param {string} [code] unified currency code for the currency of the deposit/withdrawals, default is undefined
      * @param {int} [since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
      * @param {int} [limit] max number of deposit/withdrawals to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1638,8 +1560,8 @@ public class Gemini extends GeminiApi {
         if (((since) != null)) {
             (request).put("timestamp", since);
         }
-        List<Object> response = (this.privatePostV1Transfers(this.extend(request, parameters))).join();
-        return this.parseTransactions(response, null, null, null, new HashMap<String, Object>());
+        List<Object> response = (this.privatePostV1Transfers(this.extend(request, params))).join();
+        return BaseExchange.toArray(this.parseTransactions(response, null, null, null, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     public Map<String, Object> parseTransaction(Map<String, Object> transaction, Map<String, Object> currency) {
@@ -1668,7 +1590,7 @@ public class Gemini extends GeminiApi {
         String type = this.safeStringLower(transaction, "type");
         // if status field is available, then it's complete
         String statusRaw = this.safeString(transaction, "status");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         Double feeAmount = this.safeNumber(transaction, "feeAmount", null);
         if (((feeAmount) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -1727,52 +1649,45 @@ public class Gemini extends GeminiApi {
     }
 
     /**
-     * @method
-     * @name gemini#fetchDepositAddress
      * @see https://docs.gemini.com/rest-api/#get-deposit-addresses
      * @description fetch the deposit address for a currency associated with this account
-     * @param {string} code unified currency code
      * @param {object} [params] extra parameters specific to the endpoint
      * @param {string} [params.network]  *required* The chain of currency
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> indexedByNetwork = (this.fetchDepositAddressesByNetwork(code, parameters)).join();
-        Object _a0 = this.handleNetworkCodeAndParams(parameters);
+        Map<String, Object> indexedByNetwork = (this.fetchDepositAddressesByNetwork(code, params)).join();
+        Object _a0 = this.handleNetworkCodeAndParams(params);
         String networkCode = (String) (((_a0) == null || (0) < 0 || (0) >= ((List<?>) (_a0)).size() ? null : ((List<?>) (_a0)).get(0)));
-        return this.safeDict(indexedByNetwork, networkCode, (Map<String, Object>) null);
+        return new DepositAddress(this.safeDict(indexedByNetwork, networkCode, null));
     }
 
     /**
-     * @method
-     * @name gemini#fetchDepositAddressesByNetwork
      * @description fetch a dictionary of addresses for a currency, indexed by network
      * @see https://docs.gemini.com/rest-api/#get-deposit-addresses
      * @param {string} code unified currency code of the currency for the deposit address
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.network]  *required* The chain of currency
      * @returns {object} a dictionary of [address structures]{@link https://docs.ccxt.com/?id=address-structure} indexed by the network
      */
-    public CompletableFuture<Map<String, Object>> fetchDepositAddressesByNetwork(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesByNetworkCore(code, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> fetchDepositAddressesByNetwork(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesByNetworkCore(code, params));
     }
 
-    private Object fetchDepositAddressesByNetworkCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchDepositAddressesByNetworkCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
         String codeValue = (String) (((currency) == null ? null : (currency).get("code")));
-        List<?> _arr0 = (List<?>) (this.handleNetworkCodeAndParams(parameters));
+        List<?> _arr0 = (List<?>) (this.handleNetworkCodeAndParams(params));
         String networkCode = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsNetworkCode = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((networkCode) == null)) {
@@ -1791,14 +1706,14 @@ public class Gemini extends GeminiApi {
         return this.indexBy(results, "network");
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
-        String url = ("/" + this.implodeParams(path, parameters));
-        Map<String, Object> query = (Map<String, Object>) (this.omit(parameters, this.extractParams(path)));
-        Map<String, Object> headersSigned = (Map<String, Object>) null;
+        String url = ("/" + this.implodeParams(path, params));
+        Map<String, Object> query = (Map<String, Object>) (this.omit(params, this.extractParams(path)));
+        Map<String, Object> headersSigned = null;
         if (java.util.Objects.equals(apiName, "private")) {
             this.checkRequiredCredentials(true);
             if ((((long) ((this.apiKey) == null ? -1 : (this.apiKey).indexOf("account"))) < (0L))) {
@@ -1870,27 +1785,23 @@ public class Gemini extends GeminiApi {
     }
 
     /**
-     * @method
-     * @name gemini#createDepositAddress
      * @description create a currency deposit address
      * @see https://docs.gemini.com/rest-api/#new-deposit-address
      * @param {string} code unified currency code of the currency for the deposit address
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> createDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> createDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createDepositAddressCore(code, params));
     }
 
-    private Object createDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress createDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("currency", ((currency) == null ? null : (currency).get("id")));
-        Map<String, Object> response = (this.privatePostV1DepositCurrencyNewAddress(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostV1DepositCurrencyNewAddress(this.extend(request, params))).join();
         String address = this.safeString(response, "address");
         this.checkAddress(address, null, null);
         Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -1899,28 +1810,23 @@ public class Gemini extends GeminiApi {
         _m0.put("tag", null);
         _m0.put("network", null);
         _m0.put("info", response);
-        return _m0;
+        return new DepositAddress(_m0);
     }
 
     /**
-     * @method
-     * @name gemini#fetchOHLCV
      * @description fetches OHLCV candles from Gemini's latest window; older windows cannot be requested or paginated
      * @see https://developer.gemini.com/trading/rest-api/market-data/list-candles
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
      * @param {int} [since] inclusive timestamp in ms for local filtering; a date before the window does not retrieve older candles
      * @param {int} [limit] maximum number of candles to return; the first matching candles if since is set, otherwise the most recent ones
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1929,7 +1835,7 @@ public class Gemini extends GeminiApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("timeframe", timeframeId);
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        List<Object> response = (this.publicGetV2CandlesSymbolTimeframe(this.extend(request, parameters))).join();
+        List<Object> response = (this.publicGetV2CandlesSymbolTimeframe(this.extend(request, params))).join();
         //
         //     [
         //         [1591515000000,0.02509,0.02509,0.02509,0.02509,0],
@@ -1937,31 +1843,29 @@ public class Gemini extends GeminiApi {
         //         [1591514400000,0.02503,0.02503,0.02503,0.02503,0],
         //     ]
         //
-        return this.parseOHLCVs(response, market, timeframe, since, limit, false);
+        return BaseExchange.toArray(this.parseOHLCVs(response, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
     }
 
     /**
-     * @method
-     * @name gemini#fetchOpenInterest
      * @description retrieves the open interest of a contract trading pair
      * @see https://docs.gemini.com/rest/derivatives#get-risk-stats
      * @param {string} symbol unified CCXT market symbol
      * @param {object} [params] exchange specific parameters
      * @returns {object} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, parameters)).thenApply(OpenInterest::new);
+    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, params));
     }
 
-    private Object fetchOpenInterestCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OpenInterest fetchOpenInterestCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetV1RiskstatsSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetV1RiskstatsSymbol(this.extend(request, params))).join();
         //
         //    {
         //        product_type: 'PerpetualSwapContract',
@@ -1971,7 +1875,7 @@ public class Gemini extends GeminiApi {
         //        open_interest_notional: '42244.7837'
         //    }
         //
-        return this.parseOpenInterest(response, market);
+        return new OpenInterest(this.parseOpenInterest(response, market));
     }
 
     public Map<String, Object> parseOpenInterest(Object interest, Map<String, Object> market) {

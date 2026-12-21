@@ -1,5 +1,5 @@
 import { Dict, List } from '../base/types.js';
-import { Exchange as _Exchange } from '../base/Exchange.js';
+import { DydxExchange as _Exchange } from '../base/DydxExchange.js';
 declare abstract class Exchange extends _Exchange {
     indexerGetAddressesAddress(params?: {}): Promise<Dict>;
     indexerGetAddressesAddressParentSubaccountNumberNumber(params?: {}): Promise<Dict>;

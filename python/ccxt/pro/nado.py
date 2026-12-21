@@ -4,6 +4,7 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
+from typing import Optional
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
 from ccxt.base.types import Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
@@ -917,7 +918,7 @@ class nado(ccxt.async_support.nado):
             }, cancelledOrders[i]), market))
         return result
 
-    async def watch_execute_request(self, requestIdString: str, request: dict) -> dict:
+    async def watch_execute_request(self, requestIdString: str, request: dict) -> Optional[dict]:
         # the v2 gateway dispatches requests concurrently, so responses arrive
         # in completion order, not send order — every execute carries a unique
         # request id and its response is correlated by the echoed id
@@ -1680,7 +1681,7 @@ class nado(ccxt.async_support.nado):
         elif messageHash.find('positions') == 0:
             self.positions = None
 
-    def ping(self, client: Client) -> dict:
+    def ping(self, client: Client) -> Optional[dict]:
         gatewayUrl = self.urls['api']['ws']['gateway']
         if client.url == gatewayUrl:
             # the v2 gateway is kept alive with protocol-level ping frames,

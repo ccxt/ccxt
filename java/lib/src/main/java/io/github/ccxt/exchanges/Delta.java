@@ -33,7 +33,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Delta extends DeltaApi {
     public Delta() {
@@ -45,7 +44,7 @@ public class Delta extends DeltaApi {
     }
 
     public Map<String, Object> describe() {
-        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("id", "delta"); put("name", "Delta Exchange"); put("countries", new ArrayList<String>(Arrays.asList("VC"))); put("rateLimit", 300L); put("version", "v2"); put("has", new HashMap<String, Object>() {{ put("CORS", null); put("spot", true); put("margin", false); put("swap", true); put("future", false); put("option", true); put("addMargin", true); put("cancelAllOrders", true); put("cancelOrder", true); put("closeAllPositions", true); put("closePosition", false); put("createOrder", true); put("createReduceOnlyOrder", true); put("editOrder", true); put("fetchBalance", true); put("fetchClosedOrders", true); put("fetchCurrencies", true); put("fetchDeposit", null); put("fetchDepositAddress", true); put("fetchDepositAddresses", false); put("fetchDepositAddressesByNetwork", false); put("fetchDeposits", null); put("fetchFundingHistory", false); put("fetchFundingRate", true); put("fetchFundingRateHistory", false); put("fetchFundingRates", true); put("fetchGreeks", true); put("fetchIndexOHLCV", true); put("fetchLedger", true); put("fetchLeverage", true); put("fetchLeverageTiers", false); put("fetchMarginMode", true); put("fetchMarginModes", false); put("fetchMarketLeverageTiers", false); put("fetchMarkets", true); put("fetchMarkOHLCV", true); put("fetchMySettlementHistory", false); put("fetchMyTrades", true); put("fetchOHLCV", true); put("fetchOpenInterest", true); put("fetchOpenOrders", true); put("fetchOption", true); put("fetchOptionChain", false); put("fetchOrder", true); put("fetchOrderBook", true); put("fetchPosition", true); put("fetchPositionADLRank", true); put("fetchPositionMode", false); put("fetchPositions", true); put("fetchPositionsADLRank", true); put("fetchPremiumIndexOHLCV", false); put("fetchSettlementHistory", true); put("fetchStatus", true); put("fetchTicker", true); put("fetchTickers", true); put("fetchTime", true); put("fetchTrades", true); put("fetchTransfer", null); put("fetchTransfers", null); put("fetchUnderlyingAssets", false); put("fetchVolatilityHistory", false); put("fetchWithdrawal", null); put("fetchWithdrawals", null); put("reduceMargin", true); put("setLeverage", true); put("setMargin", false); put("setMarginMode", true); put("setPositionMode", false); put("transfer", false); put("withdraw", false); }}); put("timeframes", new HashMap<String, Object>() {{ put("1m", "1m"); put("3m", "3m"); put("5m", "5m"); put("15m", "15m"); put("30m", "30m"); put("1h", "1h"); put("2h", "2h"); put("4h", "4h"); put("6h", "6h"); put("1d", "1d"); put("7d", "7d"); put("1w", "1w"); put("2w", "2w"); put("1M", "30d"); }}); put("urls", new HashMap<String, Object>() {{ put("logo", "https://user-images.githubusercontent.com/1294454/99450025-3be60a00-2931-11eb-9302-f4fd8d8589aa.jpg"); put("test", new HashMap<String, Object>() {{ put("public", "https://testnet-api.delta.exchange"); put("private", "https://testnet-api.delta.exchange"); }}); put("api", new HashMap<String, Object>() {{ put("public", "https://api.delta.exchange"); put("private", "https://api.delta.exchange"); }}); put("www", "https://www.delta.exchange"); put("doc", new ArrayList<String>(Arrays.asList("https://docs.delta.exchange"))); put("fees", "https://www.delta.exchange/fees"); put("referral", "https://www.delta.exchange/app/signup/?code=IULYNB"); }}); put("api", new HashMap<String, Object>() {{ put("public", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("assets", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("indices", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("products", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("products/{symbol}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tickers", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tickers/{symbol}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("l2orderbook/{symbol}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("trades/{symbol}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("stats", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("history/candles", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("history/sparklines", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("settings", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); put("private", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/{order_id}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/client_order_id/{client_oid}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("products/{product_id}/orders/leverage", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("positions/margined", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("positions", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/history", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("fills", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("fills/history/download/csv", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("wallet/balances", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("wallet/transactions", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("wallet/transactions/download", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("wallets/sub_accounts_transfer_history", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("users/trading_preferences", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("sub_accounts", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("profile", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("rate_limits/quota", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("heartbeat", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("deposits/address", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); put("post", new HashMap<String, Object>() {{ put("orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/bracket", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/batch", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("products/{product_id}/orders/leverage", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("positions/change_margin", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("positions/close_all", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("wallets/sub_account_balance_transfer", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("heartbeat/create", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("heartbeat", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/cancel_after", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/leverage", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); put("put", new HashMap<String, Object>() {{ put("orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/bracket", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/batch", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("positions/auto_topup", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("users/update_mmp", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("users/reset_mmp", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("users/margin_mode", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("users/trading_preferences", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); put("delete", new HashMap<String, Object>() {{ put("orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/all", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/batch", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); }}); put("fees", new HashMap<String, Object>() {{ put("trading", new HashMap<String, Object>() {{ put("tierBased", true); put("percentage", true); put("taker", Delta.this.parseNumber("0.0015")); put("maker", Delta.this.parseNumber("0.0010")); put("tiers", new HashMap<String, Object>() {{ put("taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("0"), Delta.this.parseNumber("0.0015"))), new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("100"), Delta.this.parseNumber("0.0013"))), new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("250"), Delta.this.parseNumber("0.0013"))), new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("1000"), Delta.this.parseNumber("0.001"))), new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("5000"), Delta.this.parseNumber("0.0009"))), new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("10000"), Delta.this.parseNumber("0.00075"))), new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("20000"), Delta.this.parseNumber("0.00065")))))); put("maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("0"), Delta.this.parseNumber("0.001"))), new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("100"), Delta.this.parseNumber("0.001"))), new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("250"), Delta.this.parseNumber("0.0009"))), new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("1000"), Delta.this.parseNumber("0.00075"))), new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("5000"), Delta.this.parseNumber("0.0006"))), new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("10000"), Delta.this.parseNumber("0.0005"))), new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("20000"), Delta.this.parseNumber("0.0005")))))); }}); }}); }}); put("userAgent", ((Delta.this.userAgents) == null ? null : (Delta.this.userAgents).get("chrome39"))); put("options", new HashMap<String, Object>() {{ put("networks", new HashMap<String, Object>() {{ put("TRC20", "TRC20(TRON)"); put("BEP20", "BEP20(BSC)"); }}); }}); put("features", new HashMap<String, Object>() {{ put("default", new HashMap<String, Object>() {{ put("sandbox", true); put("createOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("triggerPrice", true); put("triggerPriceType", new HashMap<String, Object>() {{ put("last", true); put("mark", true); put("index", true); }}); put("triggerDirection", false); put("stopLossPrice", false); put("takeProfitPrice", false); put("attachedStopLossTakeProfit", new HashMap<String, Object>() {{ put("triggerPriceType", null); put("price", true); }}); put("timeInForce", new HashMap<String, Object>() {{ put("IOC", true); put("FOK", true); put("PO", true); put("GTD", false); }}); put("hedged", false); put("selfTradePrevention", false); put("trailing", false); put("iceberg", false); put("leverage", false); put("marketBuyByCost", false); put("marketBuyRequiresPrice", false); }}); put("createOrders", null); put("fetchMyTrades", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 100L); put("daysBack", 100000L); put("untilDays", 100000L); put("symbolRequired", false); }}); put("fetchOrder", null); put("fetchOpenOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 100L); put("trigger", false); put("trailing", false); put("symbolRequired", false); }}); put("fetchOrders", null); put("fetchClosedOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 500L); put("daysBack", 100000L); put("daysBackCanceled", 1L); put("untilDays", 100000L); put("trigger", false); put("trailing", false); put("symbolRequired", false); }}); put("fetchOHLCV", new HashMap<String, Object>() {{ put("limit", 2000L); }}); }}); put("spot", new HashMap<String, Object>() {{ put("extends", "default"); }}); put("swap", new HashMap<String, Object>() {{ put("linear", new HashMap<String, Object>() {{ put("extends", "default"); }}); put("inverse", new HashMap<String, Object>() {{ put("extends", "default"); }}); }}); put("future", new HashMap<String, Object>() {{ put("linear", new HashMap<String, Object>() {{ put("extends", "default"); }}); put("inverse", new HashMap<String, Object>() {{ put("extends", "default"); }}); }}); }}); put("precisionMode", TICK_SIZE); put("requiredCredentials", new HashMap<String, Object>() {{ put("apiKey", true); put("secret", true); }}); put("exceptions", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>() {{ put("insufficient_margin", InsufficientFunds.class); put("order_size_exceed_available", InvalidOrder.class); put("risk_limits_breached", BadRequest.class); put("invalid_contract", BadSymbol.class); put("immediate_liquidation", InvalidOrder.class); put("out_of_bankruptcy", InvalidOrder.class); put("self_matching_disrupted_post_only", InvalidOrder.class); put("immediate_execution_post_only", InvalidOrder.class); put("bad_schema", BadRequest.class); put("invalid_api_key", AuthenticationError.class); put("invalid_signature", AuthenticationError.class); put("open_order_not_found", OrderNotFound.class); put("unavailable", ExchangeNotAvailable.class); }}); put("broad", new HashMap<String, Object>()); }}); }});
+        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("id", "delta"); put("name", "Delta Exchange"); put("countries", new ArrayList<String>(Arrays.asList("VC"))); put("rateLimit", 300L); put("version", "v2"); put("has", new HashMap<String, Object>() {{ put("CORS", null); put("spot", true); put("margin", false); put("swap", true); put("future", false); put("option", true); put("addMargin", true); put("cancelAllOrders", true); put("cancelOrder", true); put("closeAllPositions", true); put("closePosition", false); put("createOrder", true); put("createReduceOnlyOrder", true); put("editOrder", true); put("fetchBalance", true); put("fetchClosedOrders", true); put("fetchCurrencies", true); put("fetchDeposit", null); put("fetchDepositAddress", true); put("fetchDepositAddresses", false); put("fetchDepositAddressesByNetwork", false); put("fetchDeposits", null); put("fetchFundingHistory", false); put("fetchFundingRate", true); put("fetchFundingRateHistory", false); put("fetchFundingRates", true); put("fetchGreeks", true); put("fetchIndexOHLCV", true); put("fetchLedger", true); put("fetchLeverage", true); put("fetchLeverageTiers", false); put("fetchMarginMode", true); put("fetchMarginModes", false); put("fetchMarketLeverageTiers", false); put("fetchMarkets", true); put("fetchMarkOHLCV", true); put("fetchMySettlementHistory", false); put("fetchMyTrades", true); put("fetchOHLCV", true); put("fetchOpenInterest", true); put("fetchOpenOrders", true); put("fetchOption", true); put("fetchOptionChain", false); put("fetchOrder", true); put("fetchOrderBook", true); put("fetchPosition", true); put("fetchPositionADLRank", true); put("fetchPositionMode", false); put("fetchPositions", true); put("fetchPositionsADLRank", true); put("fetchPremiumIndexOHLCV", false); put("fetchSettlementHistory", true); put("fetchStatus", true); put("fetchTicker", true); put("fetchTickers", true); put("fetchTime", true); put("fetchTrades", true); put("fetchTransfer", null); put("fetchTransfers", null); put("fetchUnderlyingAssets", false); put("fetchVolatilityHistory", false); put("fetchWithdrawal", null); put("fetchWithdrawals", null); put("reduceMargin", true); put("setLeverage", true); put("setMargin", false); put("setMarginMode", true); put("setPositionMode", false); put("transfer", false); put("withdraw", false); }}); put("timeframes", new HashMap<String, Object>() {{ put("1m", "1m"); put("3m", "3m"); put("5m", "5m"); put("15m", "15m"); put("30m", "30m"); put("1h", "1h"); put("2h", "2h"); put("4h", "4h"); put("6h", "6h"); put("1d", "1d"); put("7d", "7d"); put("1w", "1w"); put("2w", "2w"); put("1M", "30d"); }}); put("urls", new HashMap<String, Object>() {{ put("logo", "https://user-images.githubusercontent.com/1294454/99450025-3be60a00-2931-11eb-9302-f4fd8d8589aa.jpg"); put("test", new HashMap<String, Object>() {{ put("public", "https://testnet-api.delta.exchange"); put("private", "https://testnet-api.delta.exchange"); }}); put("api", new HashMap<String, Object>() {{ put("public", "https://api.delta.exchange"); put("private", "https://api.delta.exchange"); }}); put("www", "https://www.delta.exchange"); put("doc", new ArrayList<String>(Arrays.asList("https://docs.delta.exchange"))); put("fees", "https://www.delta.exchange/fees"); put("referral", "https://www.delta.exchange/app/signup/?code=IULYNB"); }}); put("api", new HashMap<String, Object>() {{ put("public", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("assets", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("indices", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("products", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("products/{symbol}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tickers", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tickers/{symbol}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("l2orderbook/{symbol}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("trades/{symbol}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("stats", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("history/candles", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("history/sparklines", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("settings", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); put("private", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/{order_id}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/client_order_id/{client_oid}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("products/{product_id}/orders/leverage", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("positions/margined", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("positions", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/history", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("fills", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("fills/history/download/csv", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("wallet/balances", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("wallet/transactions", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("wallet/transactions/download", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("wallets/sub_accounts_transfer_history", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("users/trading_preferences", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("sub_accounts", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("profile", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("rate_limits/quota", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("heartbeat", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("deposits/address", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); put("post", new HashMap<String, Object>() {{ put("orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/bracket", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/batch", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("products/{product_id}/orders/leverage", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("positions/change_margin", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("positions/close_all", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("wallets/sub_account_balance_transfer", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("heartbeat/create", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("heartbeat", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/cancel_after", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/leverage", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); put("put", new HashMap<String, Object>() {{ put("orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/bracket", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/batch", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("positions/auto_topup", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("users/update_mmp", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("users/reset_mmp", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("users/margin_mode", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("users/trading_preferences", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); put("delete", new HashMap<String, Object>() {{ put("orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/all", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/batch", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); }}); put("fees", new HashMap<String, Object>() {{ put("trading", new HashMap<String, Object>() {{ put("tierBased", true); put("percentage", true); put("taker", Delta.this.parseNumber("0.0015")); put("maker", Delta.this.parseNumber("0.0010")); put("tiers", new HashMap<String, Object>() {{ put("taker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("0"), Delta.this.parseNumber("0.0015"))), new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("100"), Delta.this.parseNumber("0.0013"))), new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("250"), Delta.this.parseNumber("0.0013"))), new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("1000"), Delta.this.parseNumber("0.001"))), new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("5000"), Delta.this.parseNumber("0.0009"))), new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("10000"), Delta.this.parseNumber("0.00075"))), new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("20000"), Delta.this.parseNumber("0.00065")))))); put("maker", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("0"), Delta.this.parseNumber("0.001"))), new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("100"), Delta.this.parseNumber("0.001"))), new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("250"), Delta.this.parseNumber("0.0009"))), new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("1000"), Delta.this.parseNumber("0.00075"))), new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("5000"), Delta.this.parseNumber("0.0006"))), new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("10000"), Delta.this.parseNumber("0.0005"))), new ArrayList<Object>(Arrays.asList(Delta.this.parseNumber("20000"), Delta.this.parseNumber("0.0005")))))); }}); }}); }}); put("userAgent", ((Delta.this.userAgents) == null ? null : (Delta.this.userAgents).get("chrome39"))); put("options", new HashMap<String, Object>() {{ put("networks", new HashMap<String, Object>() {{ put("TRC20", "TRC20(TRON)"); put("BEP20", "BEP20(BSC)"); }}); }}); put("features", new HashMap<String, Object>() {{ put("default", new HashMap<String, Object>() {{ put("sandbox", true); put("createOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("triggerPrice", false); put("triggerPriceType", null); put("triggerDirection", false); put("stopLossPrice", false); put("takeProfitPrice", false); put("attachedStopLossTakeProfit", null); put("timeInForce", new HashMap<String, Object>() {{ put("IOC", false); put("FOK", false); put("PO", false); put("GTD", false); }}); put("hedged", false); put("selfTradePrevention", false); put("trailing", false); put("iceberg", false); put("leverage", false); put("marketBuyByCost", false); put("marketBuyRequiresPrice", false); }}); put("createOrders", null); put("fetchMyTrades", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 100L); put("daysBack", 100000L); put("untilDays", 100000L); put("symbolRequired", false); }}); put("fetchOrder", null); put("fetchOpenOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 100L); put("trigger", false); put("trailing", false); put("symbolRequired", false); }}); put("fetchOrders", null); put("fetchClosedOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 500L); put("daysBack", 100000L); put("daysBackCanceled", 1L); put("untilDays", 100000L); put("trigger", false); put("trailing", false); put("symbolRequired", false); }}); put("fetchOHLCV", new HashMap<String, Object>() {{ put("limit", 2000L); }}); }}); put("spot", new HashMap<String, Object>() {{ put("extends", "default"); }}); put("swap", new HashMap<String, Object>() {{ put("linear", new HashMap<String, Object>() {{ put("extends", "default"); }}); put("inverse", new HashMap<String, Object>() {{ put("extends", "default"); }}); }}); put("future", new HashMap<String, Object>() {{ put("linear", new HashMap<String, Object>() {{ put("extends", "default"); }}); put("inverse", new HashMap<String, Object>() {{ put("extends", "default"); }}); }}); }}); put("precisionMode", TICK_SIZE); put("requiredCredentials", new HashMap<String, Object>() {{ put("apiKey", true); put("secret", true); }}); put("exceptions", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>() {{ put("insufficient_margin", InsufficientFunds.class); put("order_size_exceed_available", InvalidOrder.class); put("risk_limits_breached", BadRequest.class); put("invalid_contract", BadSymbol.class); put("immediate_liquidation", InvalidOrder.class); put("out_of_bankruptcy", InvalidOrder.class); put("self_matching_disrupted_post_only", InvalidOrder.class); put("immediate_execution_post_only", InvalidOrder.class); put("bad_schema", BadRequest.class); put("invalid_api_key", AuthenticationError.class); put("invalid_signature", AuthenticationError.class); put("open_order_not_found", OrderNotFound.class); put("unavailable", ExchangeNotAvailable.class); }}); put("broad", new HashMap<String, Object>()); }}); }});
     }
 
     public MarketInterface createExpiredOptionMarket(Object symbol) {
@@ -131,38 +130,29 @@ public class Delta extends DeltaApi {
     }
 
     /**
-     * @method
-     * @name delta#fetchTime
      * @description fetches the current integer timestamp in milliseconds from the exchange server
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.longValue() : null);
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(params));
     }
 
-    private Object fetchTimeCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetSettings(parameters)).join();
+    private Long fetchTimeCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetSettings(params)).join();
         // full response sample under `fetchStatus`
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
         return this.safeIntegerProduct(result, "server_time", 0.001);
     }
 
-    /**
-     * @method
-     * @name delta#fetchStatus
-     * @description the latest known information on the availability of the exchange API
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
-     */
-    public CompletableFuture<Status> fetchStatus(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(parameters)).thenApply(Status::new);
+    /** @description the latest known information on the availability of the exchange API */
+    public CompletableFuture<Status> fetchStatus(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(params));
     }
 
-    private Object fetchStatusCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetSettings(parameters)).join();
+    private Status fetchStatusCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetSettings(params)).join();
         //
         //     {
         //         "result": {
@@ -229,24 +219,21 @@ public class Delta extends DeltaApi {
         _m0.put("eta", null);
         _m0.put("url", null);
         _m0.put("info", response);
-        return _m0;
+        return new Status(_m0);
     }
 
     /**
-     * @method
-     * @name delta#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://docs.delta.exchange/#get-list-of-all-assets
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetAssets(parameters)).join();
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetAssets(params)).join();
         //
         //    {
         //        "result": [
@@ -295,7 +282,7 @@ public class Delta extends DeltaApi {
         //         "success":true
         //     }
         //
-        List<Object> currencies = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
+        List<Object> currencies = this.safeList(response, "result", new ArrayList<Object>());
         return this.parseCurrencies(currencies);
     }
 
@@ -303,7 +290,7 @@ public class Delta extends DeltaApi {
         String id = this.safeString(rawCurrency, "symbol");
         Long numericId = this.safeInteger(rawCurrency, "id");
         String code = this.safeCurrencyCode(id, null);
-        List<Object> chains = (List<Object>) (Object) (this.safeList(rawCurrency, "networks", new ArrayList<Object>()));
+        List<Object> chains = this.safeList(rawCurrency, "networks", new ArrayList<Object>());
         Map<String, Object> networks = new HashMap<String, Object>();
         for (int j = 0; j < (int) ((long) (chains).size()); j++) {
             Object chain = ((chains) == null || (j) < 0 || (j) >= (chains).size() ? null : (chains).get(j));
@@ -359,19 +346,19 @@ public class Delta extends DeltaApi {
     }
 
     // A literal union keeps the PHP override compatible with the untyped base $reload parameter.
-    public CompletableFuture<Object> loadMarkets(Object reload, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.loadMarketsCore(reload, parameters));
+    public CompletableFuture<Object> loadMarkets(Object reload, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.loadMarketsCore(reload, params));
     }
 
-    private Object loadMarketsCore(Object reload, Map<String, Object> parameters) {
+    private Object loadMarketsCore(Object reload, Map<String, Object> params) {
         if (reload == null) { reload = false; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Object markets = (super.loadMarkets(reload, parameters)).join();
-        Map<String, Object> currenciesByNumericId = this.safeDict(this.options, "currenciesByNumericId", (Map<String, Object>) null);
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Object markets = (super.loadMarkets(reload, params)).join();
+        Map<String, Object> currenciesByNumericId = this.safeDict(this.options, "currenciesByNumericId", null);
         if ((((((currenciesByNumericId) == null))) || (((reload) != null && !Boolean.FALSE.equals(reload) && !"".equals(reload))))) {
             (this.options).put("currenciesByNumericId", this.indexByStringifiedNumericId(this.currencies));
         }
-        Map<String, Object> marketsByNumericId = this.safeDict(this.options, "marketsByNumericId", (Map<String, Object>) null);
+        Map<String, Object> marketsByNumericId = this.safeDict(this.options, "marketsByNumericId", null);
         if ((((((marketsByNumericId) == null))) || (((reload) != null && !Boolean.FALSE.equals(reload) && !"".equals(reload))))) {
             (this.options).put("marketsByNumericId", this.indexByStringifiedNumericId(this.markets));
         }
@@ -381,7 +368,7 @@ public class Delta extends DeltaApi {
     public Map<String, Object> indexByStringifiedNumericId(Map<String, Object> input) {
         Map<String, Object> result = new HashMap<String, Object>();
         if (((input) == null)) {
-            return (Map<String, Object>) null;
+            return null;
         }
         List<String> keys = new ArrayList<String>((input).keySet());
         for (int i = 0; i < (int) ((long) (keys).size()); i++) {
@@ -397,20 +384,16 @@ public class Delta extends DeltaApi {
     }
 
     /**
-     * @method
-     * @name delta#fetchMarkets
      * @description retrieves data on all markets for delta
      * @see https://docs.delta.exchange/#get-list-of-products
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetProducts(parameters)).join();
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetProducts(params)).join();
         //
         //     {
         //         "meta":{ "after":null, "before":null, "limit":100, "total_count":81 },
@@ -589,7 +572,7 @@ public class Delta extends DeltaApi {
         //         "success":true
         //     }
         //
-        List<Object> markets = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
+        List<Object> markets = this.safeList(response, "result", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (markets).size()); i++) {
             Object market = ((markets) == null || (i) < 0 || (i) >= (markets).size() ? null : (markets).get(i));
@@ -602,7 +585,7 @@ public class Delta extends DeltaApi {
             // const settlingAsset = this.safeValue (market, 'settling_asset', {});
             Map<String, Object> quotingAsset = this.safeDict(market, "quoting_asset", new HashMap<String, Object>());
             Map<String, Object> underlyingAsset = this.safeDict(market, "underlying_asset", new HashMap<String, Object>());
-            Map<String, Object> settlingAsset = this.safeDict(market, "settling_asset", (Map<String, Object>) null);
+            Map<String, Object> settlingAsset = this.safeDict(market, "settling_asset", null);
             Map<String, Object> productSpecs = this.safeDict(market, "product_specs", new HashMap<String, Object>());
             String baseId = this.safeString(underlyingAsset, "symbol");
             String quoteId = this.safeString(quotingAsset, "symbol");
@@ -879,25 +862,20 @@ public class Delta extends DeltaApi {
     }
 
     /**
-     * @method
-     * @name delta#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://docs.delta.exchange/#get-ticker-for-a-product-by-symbol
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetTickersSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetTickersSymbol(this.extend(request, params))).join();
         //
         // spot
         //
@@ -1023,27 +1001,23 @@ public class Delta extends DeltaApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseTicker(result, market);
+        return new Ticker(this.parseTicker(result, market));
     }
 
     /**
-     * @method
-     * @name delta#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://docs.delta.exchange/#get-tickers-for-products
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Map<String, Object> response = (this.publicGetTickers(parameters)).join();
+        Map<String, Object> response = (this.publicGetTickers(params)).join();
         //
         // spot
         //
@@ -1174,7 +1148,7 @@ public class Delta extends DeltaApi {
         //         "success":true
         //     }
         //
-        List<Object> tickers = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
+        List<Object> tickers = this.safeList(response, "result", new ArrayList<Object>());
         Map<String, Object> result = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (tickers).size()); i++) {
             String contractType = this.safeString(((tickers) == null || (i) < 0 || (i) >= (tickers).size() ? null : (tickers).get(i)), "contract_type");
@@ -1182,31 +1156,25 @@ public class Delta extends DeltaApi {
                 // these instruments are excluded from the unified markets, see fetchMarkets
                 continue;
             }
-            Map<String, Object> ticker = this.parseTicker(this.safeDict(tickers, i, new HashMap<String, Object>()), (Map<String, Object>) null);
+            Map<String, Object> ticker = this.parseTicker(this.safeDict(tickers, i, new HashMap<String, Object>()), null);
             String symbol = (String) (((ticker) == null ? null : (ticker).get("symbol")));
             if (((symbol) != null)) {
                 (result).put(symbol, ticker);
             }
         }
-        return this.filterByArrayTickers(result, "symbol", symbolsNormalized);
+        return new Tickers(this.filterByArrayTickers(result, "symbol", symbolsNormalized));
     }
 
     /**
-     * @method
-     * @name delta#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.delta.exchange/#get-l2-orderbook
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1214,7 +1182,7 @@ public class Delta extends DeltaApi {
         if (((limit) != null)) {
             (request).put("depth", limit);
         }
-        Map<String, Object> response = (this.publicGetL2orderbookSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetL2orderbookSymbol(this.extend(request, params))).join();
         //
         //     {
         //         "result":{
@@ -1234,7 +1202,7 @@ public class Delta extends DeltaApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseOrderBook(result, ((market) == null ? null : (market).get("symbol")), null, "buy", "sell", "price", "size", null);
+        return new OrderBook(this.parseOrderBook(result, ((market) == null ? null : (market).get("symbol")), null, "buy", "sell", "price", "size", null));
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -1310,7 +1278,7 @@ public class Delta extends DeltaApi {
             type = (type).replaceFirst(java.util.regex.Pattern.quote("_order"), java.util.regex.Matcher.quoteReplacement(""));
         }
         String feeCostString = this.safeString(trade, "commission");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((feeCostString) != null)) {
             Map<String, Object> settlingAsset = this.safeDict(product, "settling_asset", new HashMap<String, Object>());
             String feeCurrencyId = this.safeString(settlingAsset, "symbol");
@@ -1338,27 +1306,20 @@ public class Delta extends DeltaApi {
     }
 
     /**
-     * @method
-     * @name delta#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://docs.delta.exchange/#get-public-trades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetTradesSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetTradesSymbol(this.extend(request, params))).join();
         //
         //     {
         //         "result":[
@@ -1374,8 +1335,8 @@ public class Delta extends DeltaApi {
         //         "success":true
         //     }
         //
-        List<Object> result = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
-        return this.parseTrades(result, market, since, limit, new HashMap<String, Object>());
+        List<Object> result = this.safeList(response, "result", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(result, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -1393,25 +1354,18 @@ public class Delta extends DeltaApi {
     }
 
     /**
-     * @method
-     * @name delta#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://docs.delta.exchange/#delta-exchange-api-v2-historical-ohlc-candles-sparklines
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.until] timestamp in ms of the latest candle to fetch
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1423,7 +1377,7 @@ public class Delta extends DeltaApi {
             limitValue = limit;
             windowSeconds = Long.valueOf((java.util.Objects.requireNonNullElse(limit, 0L).longValue() * java.util.Objects.requireNonNullElse(duration, 0L).longValue()));
         }
-        Long until = this.safeIntegerProduct(parameters, "until", 0.001);
+        Long until = this.safeIntegerProduct(params, "until", 0.001);
         if (((since) == null)) {
             Long end = this.seconds();
             if (((until) != null)) {
@@ -1436,18 +1390,18 @@ public class Delta extends DeltaApi {
             (request).put("start", start);
             (request).put("end", (((((until) != null))) ? (until) : (this.sum(start, windowSeconds))));
         }
-        String price = this.safeString(parameters, "price");
+        String price = this.safeString(params, "price");
         String marketId = this.safeString(market, "id", "");
         if (java.util.Objects.equals(price, "mark")) {
             (request).put("symbol", ("MARK:" + marketId));
         } else if (java.util.Objects.equals(price, "index")) {
-            Map<String, Object> marketInfo = this.safeDict(market, "info", (Map<String, Object>) null);
-            Map<String, Object> spotIndex = this.safeDict(marketInfo, "spot_index", (Map<String, Object>) null);
+            Map<String, Object> marketInfo = this.safeDict(market, "info", null);
+            Map<String, Object> spotIndex = this.safeDict(marketInfo, "spot_index", null);
             (request).put("symbol", this.safeString(spotIndex, "symbol"));
         } else {
             (request).put("symbol", marketId);
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("price", "until")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("price", "until")));
         Map<String, Object> response = (this.publicGetHistoryCandles(this.extend(request, paramsOmitted))).join();
         //
         //     {
@@ -1459,19 +1413,19 @@ public class Delta extends DeltaApi {
         //         ]
         //     }
         //
-        List<Object> result = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
-        return this.parseOHLCVs(result, market, timeframe, since, limitValue, false);
+        List<Object> result = this.safeList(response, "result", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOHLCVs(result, market, timeframe, since, limitValue, false), OHLCV.class, OHLCV::new);
     }
 
     public Balances parseBalance(Map<String, Object> response) {
-        List<Object> balances = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
+        List<Object> balances = this.safeList(response, "result", new ArrayList<Object>());
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
         Map<String, Object> currenciesByNumericId = this.safeDict(this.options, "currenciesByNumericId", new HashMap<String, Object>());
         for (int i = 0; i < (int) ((long) (balances).size()); i++) {
-            Map<String, Object> balance = this.safeDict(balances, i, (Map<String, Object>) null);
+            Map<String, Object> balance = this.safeDict(balances, i, null);
             String currencyId = this.safeString(balance, "asset_id");
-            Map<String, Object> currency = this.safeDict(currenciesByNumericId, currencyId, (Map<String, Object>) null);
+            Map<String, Object> currency = this.safeDict(currenciesByNumericId, currencyId, null);
             String code = currencyId;
             if (((currency) != null)) {
                 code = this.safeString(currency, "code");
@@ -1487,21 +1441,17 @@ public class Delta extends DeltaApi {
     }
 
     /**
-     * @method
-     * @name delta#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://docs.delta.exchange/#get-wallet-balances
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Map<String, Object> response = (this.privateGetWalletBalances(parameters)).join();
+        Map<String, Object> response = (this.privateGetWalletBalances(params)).join();
         //
         //     {
         //         "result":[
@@ -1523,29 +1473,25 @@ public class Delta extends DeltaApi {
         //         "success":true
         //     }
         //
-        return this.parseBalance(response);
+        return new Balances(this.parseBalance(response));
     }
 
     /**
-     * @method
-     * @name delta#fetchPosition
      * @description fetch data on a single open contract trade position
      * @see https://docs.delta.exchange/#get-position
      * @param {string} symbol unified market symbol of the market the position is held in, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, parameters)).thenApply(Position::new);
+    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, params));
     }
 
-    private Object fetchPositionCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Position fetchPositionCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("product_id", ((market) == null ? null : (market).get("numericId")));
-        Map<String, Object> response = (this.privateGetPositions(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetPositions(this.extend(request, params))).join();
         //
         //     {
         //         "result":{
@@ -1557,26 +1503,21 @@ public class Delta extends DeltaApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parsePosition(result, market);
+        return new Position(this.parsePosition(result, market));
     }
 
     /**
-     * @method
-     * @name delta#fetchPositions
      * @description fetch all open positions
      * @see https://docs.delta.exchange/#get-margined-positions
-     * @param {string[]|undefined} symbols list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Map<String, Object> response = (this.privateGetPositionsMargined(parameters)).join();
+        Map<String, Object> response = (this.privateGetPositionsMargined(params)).join();
         //
         //     {
         //         "success": true,
@@ -1598,8 +1539,8 @@ public class Delta extends DeltaApi {
         //         ]
         //     }
         //
-        List<Object> result = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
-        return this.parsePositions(result, symbols, new HashMap<String, Object>());
+        List<Object> result = this.safeList(response, "result", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parsePositions(result, symbols, new HashMap<String, Object>()), Position.class, Position::new);
     }
 
     public Map<String, Object> parsePosition(Map<String, Object> position, Map<String, Object> market) {
@@ -1770,12 +1711,12 @@ public class Delta extends DeltaApi {
         String amount = this.safeString(order, "size");
         String remaining = this.safeString(order, "unfilled_size");
         String average = this.safeString(order, "average_fill_price");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String feeCostString = this.safeString(order, "paid_commission");
         if (((feeCostString) != null)) {
             String feeCurrencyCode = null;
             if (((marketValue) != null)) {
-                Map<String, Object> marketInfo = this.safeDict(marketValue, "info", (Map<String, Object>) null);
+                Map<String, Object> marketInfo = this.safeDict(marketValue, "info", null);
                 Map<String, Object> settlingAsset = this.safeDict(marketInfo, "settling_asset", new HashMap<String, Object>());
                 String feeCurrencyId = this.safeString(settlingAsset, "symbol");
                 feeCurrencyCode = this.safeCurrencyCode(feeCurrencyId, null);
@@ -1808,25 +1749,20 @@ public class Delta extends DeltaApi {
     }
 
     /**
-     * @method
-     * @name delta#createOrder
      * @description create a trade order
      * @see https://docs.delta.exchange/#place-order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.reduceOnly] *contract only* indicates if this order is to reduce the size of a position
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         String orderType = (type + "_order");
         Map<String, Object> market = this.market(symbol);
@@ -1839,8 +1775,8 @@ public class Delta extends DeltaApi {
         if (java.util.Objects.equals(type, "limit")) {
             (request).put("limit_price", this.priceToPrecision(precisionSymbol, price));
         }
-        String clientOrderId = this.safeString2(parameters, "clientOrderId", "client_order_id");
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("clientOrderId", "client_order_id")));
+        String clientOrderId = this.safeString2(params, "clientOrderId", "client_order_id");
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("clientOrderId", "client_order_id")));
         if (((clientOrderId) != null)) {
             (request).put("client_order_id", clientOrderId);
         }
@@ -1887,29 +1823,23 @@ public class Delta extends DeltaApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseOrder(result, market);
+        return new Order(this.parseOrder(result, market));
     }
 
     /**
-     * @method
-     * @name delta#editOrder
      * @description edit a trade order
      * @see https://docs.delta.exchange/#edit-order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of the currency you want to trade in units of the base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1925,7 +1855,7 @@ public class Delta extends DeltaApi {
         if (((price) != null)) {
             (request).put("limit_price", this.priceToPrecision(symbol, price));
         }
-        Map<String, Object> response = (this.privatePutOrders(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePutOrders(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
@@ -1944,25 +1874,19 @@ public class Delta extends DeltaApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseOrder(result, market);
+        return new Order(this.parseOrder(result, market));
     }
 
     /**
-     * @method
-     * @name delta#cancelOrder
      * @description cancels an open order
      * @see https://docs.delta.exchange/#cancel-order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " cancelOrder() requires a symbol argument"));
         }
@@ -1971,7 +1895,7 @@ public class Delta extends DeltaApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("id", this.parseToInt(id));
         request.put("product_id", ((market) == null ? null : (market).get("numericId")));
-        Map<String, Object> response = (this.privateDeleteOrders(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateDeleteOrders(this.extend(request, params))).join();
         //
         //     {
         //         "result":{
@@ -2009,24 +1933,20 @@ public class Delta extends DeltaApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseOrder(result, market);
+        return new Order(this.parseOrder(result, market));
     }
 
     /**
-     * @method
-     * @name delta#cancelAllOrders
      * @description cancel all open orders in a market
      * @see https://docs.delta.exchange/#cancel-all-open-orders
      * @param {string} symbol unified market symbol of the market to cancel orders in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " cancelAllOrders() requires a symbol argument"));
         }
@@ -2034,7 +1954,7 @@ public class Delta extends DeltaApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("product_id", ((market) == null ? null : (market).get("numericId")));
-        CompletableFuture<?> response = (CompletableFuture<?>) (Object) (this.privateDeleteOrdersAll(this.extend(request, parameters)));
+        CompletableFuture<?> response = (CompletableFuture<?>) (Object) (this.privateDeleteOrdersAll(this.extend(request, params)));
         //
         //     {
         //         "result":{},
@@ -2043,34 +1963,29 @@ public class Delta extends DeltaApi {
         //
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
-        return new ArrayList<Object>(Arrays.asList(this.safeOrder(_m0, null)));
+        return new ArrayList<Order>(Arrays.asList(this.safeOrder(_m0, null)));
     }
 
     /**
-     * @method
-     * @name delta#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://docs.delta.exchange/#get-order-by-id
      * @see https://docs.delta.exchange/#get-order-by-client-oid
      * @param {string} id the order id
-     * @param {string} [symbol] unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.clientOrderId] client order id of the order
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        String clientOrderId = this.safeStringN(parameters, new ArrayList<String>(Arrays.asList("clientOrderId", "client_oid", "clientOid")));
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("clientOrderId", "client_oid", "clientOid")));
+        String clientOrderId = this.safeStringN(params, new ArrayList<String>(Arrays.asList("clientOrderId", "client_oid", "clientOid")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("clientOrderId", "client_oid", "clientOid")));
         Map<String, Object> request = new HashMap<String, Object>();
         if (((clientOrderId) != null)) {
             (request).put("client_oid", clientOrderId);
@@ -2104,58 +2019,45 @@ public class Delta extends DeltaApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseOrder(result, market);
+        return new Order(this.parseOrder(result, market));
     }
 
     /**
-     * @method
-     * @name delta#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://docs.delta.exchange/#get-active-orders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of open order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchOrdersWithMethod("privateGetOrders", symbol, since, limit, parameters)).join();
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.fetchOrdersWithMethod("privateGetOrders", symbol, since, limit, params)).join();
     }
 
     /**
-     * @method
-     * @name delta#fetchClosedOrders
      * @description fetches information on multiple closed orders made by the user
      * @see https://docs.delta.exchange/#get-order-history-cancelled-and-closed
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchOrdersWithMethod("privateGetOrdersHistory", symbol, since, limit, parameters)).join();
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.fetchOrdersWithMethod("privateGetOrdersHistory", symbol, since, limit, params)).join();
     }
 
-    public CompletableFuture<List<Order>> fetchOrdersWithMethod(String method, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersWithMethodCore(method, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrdersWithMethod(String method, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersWithMethodCore(method, symbol, since, limit, params));
     }
 
-    private Object fetchOrdersWithMethodCore(String method, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersWithMethodCore(String method, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("product_ids", ((market) == null ? null : (market).get("numericId")));
@@ -2167,9 +2069,9 @@ public class Delta extends DeltaApi {
             (request).put("page_size", limit);
         }
         if ((((!java.util.Objects.equals(method, "privateGetOrders"))) && ((!java.util.Objects.equals(method, "privateGetOrdersHistory"))))) {
-            return this.parseOrders(new ArrayList<Object>(), market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseOrders(new ArrayList<Object>(), market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
         }
-        Map<String, Object> requestParams = this.extend(request, parameters);
+        Map<String, Object> requestParams = this.extend(request, params);
         Map<String, Object> response = (((java.util.Objects.equals(method, "privateGetOrders"))) ? ((this.privateGetOrders(requestParams)).join()) : ((this.privateGetOrdersHistory(requestParams)).join()));
         //
         //     {
@@ -2194,30 +2096,23 @@ public class Delta extends DeltaApi {
         //         }
         //     }
         //
-        List<Object> result = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
-        return this.parseOrders(result, market, since, limit, new HashMap<String, Object>());
+        List<Object> result = this.safeList(response, "result", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(result, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name delta#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://docs.delta.exchange/#get-user-fills-by-filters
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("product_ids", ((market) == null ? null : (market).get("numericId")));
@@ -2228,7 +2123,7 @@ public class Delta extends DeltaApi {
         if (((limit) != null)) {
             (request).put("page_size", limit);
         }
-        Map<String, Object> response = (this.privateGetFills(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetFills(this.extend(request, params))).join();
         //
         //     {
         //         "meta":{
@@ -2274,30 +2169,26 @@ public class Delta extends DeltaApi {
         //         "success":true
         //     }
         //
-        List<Object> result = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
-        return this.parseTrades(result, market, since, limit, new HashMap<String, Object>());
+        List<Object> result = this.safeList(response, "result", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(result, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name delta#fetchLedger
      * @description fetch the history of changes, actions done by the user or operations that altered the balance of the user
      * @see https://docs.delta.exchange/#get-wallet-transactions
      * @param {string} [code] unified currency code, default is undefined
      * @param {int} [since] timestamp in ms of the earliest ledger entry, default is undefined
      * @param {int} [limit] max number of ledger entries to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
-    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(LedgerEntry::new).collect(Collectors.toList()));
+    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, params));
     }
 
-    private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<LedgerEntry> fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("asset_id", ((currency) == null ? null : (currency).get("numericId")));
@@ -2305,7 +2196,7 @@ public class Delta extends DeltaApi {
         if (((limit) != null)) {
             (request).put("page_size", limit);
         }
-        Map<String, Object> response = (this.privateGetWalletTransactions(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetWalletTransactions(this.extend(request, params))).join();
         //
         //     {
         //         "meta":{"after":null,"before":null,"limit":10,"total_count":1},
@@ -2327,8 +2218,8 @@ public class Delta extends DeltaApi {
         //         "success":true
         //     }
         //
-        List<Object> result = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
-        return this.parseLedger(result, currency, since, limit, new HashMap<String, Object>());
+        List<Object> result = this.safeList(response, "result", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseLedger(result, currency, since, limit, new HashMap<String, Object>()), LedgerEntry.class, LedgerEntry::new);
     }
 
     public String parseLedgerEntryType(String type) {
@@ -2371,7 +2262,7 @@ public class Delta extends DeltaApi {
         }
         type = this.parseLedgerEntryType(type);
         String currencyId = this.safeString(item, "asset_id");
-        Map<String, Object> currenciesByNumericId = this.safeDict(this.options, "currenciesByNumericId", (Map<String, Object>) null);
+        Map<String, Object> currenciesByNumericId = this.safeDict(this.options, "currenciesByNumericId", null);
         Map<String, Object> currencyValue = this.safeDict(currenciesByNumericId, currencyId, currency);
         String code = this.safeString(currencyValue, "code");
         String amount = this.safeString(item, "amount");
@@ -2399,29 +2290,24 @@ public class Delta extends DeltaApi {
     }
 
     /**
-     * @method
-     * @name delta#fetchDepositAddress
      * @description fetch the deposit address for a currency associated with this account
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.network] unified network code
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> currency = this.currency(code);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("asset_symbol", ((currency) == null ? null : (currency).get("id")));
-        String networkCode = this.safeStringUpper(parameters, "network");
+        String networkCode = this.safeStringUpper(params, "network");
         if (((networkCode) != null)) {
             (request).put("network", this.networkCodeToId(networkCode, code));
         }
-        Map<String, Object> paramsOmitted = (((((networkCode) != null))) ? (this.omit(parameters, "network")) : (parameters));
+        Map<String, Object> paramsOmitted = (((((networkCode) != null))) ? (this.omit(params, "network")) : (params));
         Map<String, Object> response = (this.privateGetDepositsAddress(this.extend(request, paramsOmitted))).join();
         //
         //    {
@@ -2441,7 +2327,7 @@ public class Delta extends DeltaApi {
         //    }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseDepositAddress(result, currency);
+        return new DepositAddress(this.parseDepositAddress(result, currency));
     }
 
     public Map<String, Object> parseDepositAddress(Map<String, Object> depositAddress, Map<String, Object> currency) {
@@ -2474,20 +2360,15 @@ public class Delta extends DeltaApi {
     }
 
     /**
-     * @method
-     * @name delta#fetchFundingRate
      * @description fetch the current funding rate
      * @see https://docs.delta.exchange/#get-ticker-for-a-product-by-symbol
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, params));
     }
 
-    private Object fetchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) {
@@ -2495,7 +2376,7 @@ public class Delta extends DeltaApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetTickersSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetTickersSymbol(this.extend(request, params))).join();
         //
         //     {
         //         "result": {
@@ -2542,29 +2423,25 @@ public class Delta extends DeltaApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseFundingRate(result, market);
+        return new FundingRate(this.parseFundingRate(result, market));
     }
 
     /**
-     * @method
-     * @name delta#fetchFundingRates
      * @description fetch the funding rate for multiple markets
      * @see https://docs.delta.exchange/#get-tickers-for-products
-     * @param {string[]|undefined} symbols list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexed by market symbols
      */
-    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, parameters)).thenApply(FundingRates::new);
+    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, params));
     }
 
-    private Object fetchFundingRatesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRates fetchFundingRatesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("contract_types", "perpetual_futures");
-        Map<String, Object> response = (this.publicGetTickers(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetTickers(this.extend(request, params))).join();
         //
         //     {
         //         "result": [
@@ -2612,8 +2489,8 @@ public class Delta extends DeltaApi {
         //         "success":true
         //     }
         //
-        List<Object> rates = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
-        return this.parseFundingRates(rates, symbolsNormalized);
+        List<Object> rates = this.safeList(response, "result", new ArrayList<Object>());
+        return new FundingRates(this.parseFundingRates(rates, symbolsNormalized));
     }
 
     public Map<String, Object> parseFundingRate(Map<String, Object> contract, Map<String, Object> market) {
@@ -2686,49 +2563,39 @@ public class Delta extends DeltaApi {
     }
 
     /**
-     * @method
-     * @name delta#addMargin
      * @description add margin
      * @see https://docs.delta.exchange/#add-remove-position-margin
-     * @param {string} symbol unified market symbol
      * @param {float} amount amount of margin to add
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
-    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, params));
     }
 
-    private Object addMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.modifyMarginHelper(symbol, amount, "add", parameters)).join();
+    private MarginModification addMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new MarginModification((this.modifyMarginHelper(symbol, amount, "add", params)).join());
     }
 
     /**
-     * @method
-     * @name delta#reduceMargin
      * @description remove margin from a position
      * @see https://docs.delta.exchange/#add-remove-position-margin
-     * @param {string} symbol unified market symbol
      * @param {float} amount the amount of margin to remove
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
-    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, params));
     }
 
-    private Object reduceMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.modifyMarginHelper(symbol, amount, "reduce", parameters)).join();
+    private MarginModification reduceMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new MarginModification((this.modifyMarginHelper(symbol, amount, "reduce", params)).join());
     }
 
-    public CompletableFuture<Map<String, Object>> modifyMarginHelper(String symbol, Double amount, String type, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, type, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<MarginModification> modifyMarginHelper(String symbol, Double amount, String type, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, type, params));
     }
 
-    private Object modifyMarginHelperCore(String symbol, Double amount, String type, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginModification modifyMarginHelperCore(String symbol, Double amount, String type, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         String amountString = this.numberToString(amount);
@@ -2736,7 +2603,7 @@ public class Delta extends DeltaApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("product_id", ((market) == null ? null : (market).get("numericId")));
         request.put("delta_margin", deltaMargin);
-        Map<String, Object> response = (this.privatePostPositionsChangeMargin(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostPositionsChangeMargin(this.extend(request, params))).join();
         //
         //     {
         //         "result": {
@@ -2761,7 +2628,7 @@ public class Delta extends DeltaApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseMarginModification(result, market);
+        return new MarginModification(this.parseMarginModification(result, market));
     }
 
     public Map<String, Object> parseMarginModification(Map<String, Object> data, Map<String, Object> market) {
@@ -2802,20 +2669,17 @@ public class Delta extends DeltaApi {
     }
 
     /**
-     * @method
-     * @name delta#fetchOpenInterest
      * @description retrieves the open interest of a derivative market
      * @see https://docs.delta.exchange/#get-ticker-for-a-product-by-symbol
-     * @param {string} symbol unified market symbol
      * @param {object} [params] exchange specific parameters
      * @returns {object} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, parameters)).thenApply(OpenInterest::new);
+    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, params));
     }
 
-    private Object fetchOpenInterestCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OpenInterest fetchOpenInterestCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("contract"))))) {
@@ -2823,7 +2687,7 @@ public class Delta extends DeltaApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetTickersSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetTickersSymbol(this.extend(request, params))).join();
         //
         //     {
         //         "result": {
@@ -2877,7 +2741,7 @@ public class Delta extends DeltaApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseOpenInterest(result, market);
+        return new OpenInterest(this.parseOpenInterest(result, market));
     }
 
     public Map<String, Object> parseOpenInterest(Object interest, Map<String, Object> market) {
@@ -2945,25 +2809,20 @@ public class Delta extends DeltaApi {
     }
 
     /**
-     * @method
-     * @name delta#fetchLeverage
      * @description fetch the set leverage for a market
      * @see https://docs.delta.exchange/#get-order-leverage
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [leverage structure]{@link https://docs.ccxt.com/?id=leverage-structure}
      */
-    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, parameters)).thenApply(Leverage::new);
+    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, params));
     }
 
-    private Object fetchLeverageCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Leverage fetchLeverageCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("product_id", ((market) == null ? null : (market).get("numericId")));
-        Map<String, Object> response = (this.privateGetProductsProductIdOrdersLeverage(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetProductsProductIdOrdersLeverage(this.extend(request, params))).join();
         //
         //     {
         //         "result": {
@@ -2978,7 +2837,7 @@ public class Delta extends DeltaApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseLeverage(result, market);
+        return new Leverage(this.parseLeverage(result, market));
     }
 
     public Map<String, Object> parseLeverage(Map<String, Object> leverage, Map<String, Object> market) {
@@ -2994,21 +2853,16 @@ public class Delta extends DeltaApi {
     }
 
     /**
-     * @method
-     * @name delta#setLeverage
      * @description set the level of leverage for a market
      * @see https://docs.delta.exchange/#change-order-leverage
      * @param {float} leverage the rate of leverage
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, params));
     }
 
-    private Object setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument"));
         }
@@ -3028,28 +2882,25 @@ public class Delta extends DeltaApi {
         //         "success": true
         //     }
         //
-        return (this.privatePostProductsProductIdOrdersLeverage(this.extend(request, parameters))).join();
+        return (this.privatePostProductsProductIdOrdersLeverage(this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name delta#fetchSettlementHistory
      * @description fetches historical settlement records
      * @see https://docs.delta.exchange/#get-product-settlement-prices
      * @param {string} symbol unified market symbol of the settlement history
-     * @param {int} [since] timestamp in ms
      * @param {int} [limit] number of records
      * @param {object} [params] exchange specific params
      * @returns {object[]} a list of [settlement history objects]{@link https://docs.ccxt.com/?id=settlement-history-structure}
      */
-    public CompletableFuture<List<Object>> fetchSettlementHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSettlementHistoryCore(symbol, since, limit, parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchSettlementHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchSettlementHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchSettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchSettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -3058,7 +2909,7 @@ public class Delta extends DeltaApi {
         if (((limit) != null)) {
             (request).put("page_size", limit);
         }
-        Map<String, Object> response = (this.publicGetProducts(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetProducts(this.extend(request, params))).join();
         //
         //     {
         //         "result": [
@@ -3117,9 +2968,9 @@ public class Delta extends DeltaApi {
         //         "success": true
         //     }
         //
-        List<Object> result = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
+        List<Object> result = this.safeList(response, "result", new ArrayList<Object>());
         List<Object> settlements = this.parseSettlements(result, market);
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(settlements, "timestamp"));
+        List<Object> sorted = this.sortBy(settlements, "timestamp");
         return this.filterBySymbolSinceLimit(sorted, this.safeString(market, "symbol"), since, limit, false);
     }
 
@@ -3198,25 +3049,21 @@ public class Delta extends DeltaApi {
     }
 
     /**
-     * @method
-     * @name delta#fetchGreeks
      * @description fetches an option contracts greeks, financial metrics used to measure the factors that affect the price of an options contract
      * @see https://docs.delta.exchange/#get-ticker-for-a-product-by-symbol
      * @param {string} symbol unified symbol of the market to fetch greeks for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [greeks structure]{@link https://docs.ccxt.com/?id=greeks-structure}
      */
-    public CompletableFuture<Greeks> fetchGreeks(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchGreeksCore(symbol, parameters)).thenApply(Greeks::new);
+    public CompletableFuture<Greeks> fetchGreeks(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchGreeksCore(symbol, params));
     }
 
-    private Object fetchGreeksCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Greeks fetchGreeksCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetTickersSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetTickersSymbol(this.extend(request, params))).join();
         //
         //     {
         //         "result": {
@@ -3270,7 +3117,7 @@ public class Delta extends DeltaApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseGreeks(result, market);
+        return new Greeks(this.parseGreeks(result, market));
     }
 
     public Map<String, Object> parseGreeks(Map<String, Object> greeks, Map<String, Object> market) {
@@ -3352,54 +3199,46 @@ public class Delta extends DeltaApi {
     }
 
     /**
-     * @method
-     * @name delta#closeAllPositions
      * @description closes all open positions for a market type
      * @see https://docs.delta.exchange/#close-all-positions
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.user_id] the users id
-     * @returns {object[]} A list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> closeAllPositions(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.closeAllPositionsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> closeAllPositions(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.closeAllPositionsCore(params));
     }
 
-    private Object closeAllPositionsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> closeAllPositionsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("close_all_portfolio", true);
         request.put("close_all_isolated", true);
-        Map<String, Object> response = (this.privatePostPositionsCloseAll(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostPositionsCloseAll(this.extend(request, params))).join();
         //
         // {"result":{},"success":true}
         //
         Map<String, Object> positionRow = this.safeDict(response, "result", new HashMap<String, Object>());
-        Map<String, Object> position = this.parsePosition(positionRow, (Map<String, Object>) null);
-        return new ArrayList<Object>(Arrays.asList(position));
+        Map<String, Object> position = this.parsePosition(positionRow, null);
+        return BaseExchange.toArray(new ArrayList<Object>(Arrays.asList(position)), Position.class, Position::new);
     }
 
     /**
-     * @method
-     * @name delta#fetchMarginMode
      * @description fetches the margin mode of a trading pair
      * @see https://docs.delta.exchange/#get-user
      * @param {string} symbol unified symbol of the market to fetch the margin mode for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin mode structure]{@link https://docs.ccxt.com/?id=margin-mode-structure}
      */
-    public CompletableFuture<MarginMode> fetchMarginMode(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarginModeCore(symbol, parameters)).thenApply(MarginMode::new);
+    public CompletableFuture<MarginMode> fetchMarginMode(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarginModeCore(symbol, params));
     }
 
-    private Object fetchMarginModeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginMode fetchMarginModeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Map<String, Object> response = (this.privateGetProfile(parameters)).join();
+        Map<String, Object> response = (this.privateGetProfile(params)).join();
         //
         //     {
         //         "result": {
@@ -3464,7 +3303,7 @@ public class Delta extends DeltaApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseMarginMode(result, market);
+        return new MarginMode(this.parseMarginMode(result, market));
     }
 
     public Map<String, Object> parseMarginMode(Map<String, Object> marginMode, Map<String, Object> market) {
@@ -3480,50 +3319,41 @@ public class Delta extends DeltaApi {
     }
 
     /**
-     * @method
-     * @name delta#setMarginMode
      * @description set margin mode to 'isolated' or 'portfolio'
      * @see https://docs.delta.exchange/#change-margin-mode
      * @param {string} marginMode 'isolated' or 'portfolio'
      * @param {string} [symbol] not used by delta.setMarginMode
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} params.subaccount_user_id the user id of the subaccount
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, params));
     }
 
-    private Object setMarginModeCore(String marginMode, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setMarginModeCore(String marginMode, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredArgument("setMarginMode", marginMode, "marginMode", new ArrayList<String>(Arrays.asList("isolated", "portfolio")));
-        String subaccountUserId = this.safeString(parameters, "subaccount_user_id");
+        String subaccountUserId = this.safeString(params, "subaccount_user_id");
         this.checkRequiredArgument("setMarginMode", subaccountUserId, "params[\"subaccount_user_id\"]", new ArrayList<Object>());
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("margin_mode", marginMode);
-        return (this.privatePutUsersMarginMode(this.extend(request, parameters))).join();
+        return (this.privatePutUsersMarginMode(this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name delta#fetchOption
      * @description fetches option data that is commonly found in an option chain
      * @see https://docs.delta.exchange/#get-ticker-for-a-product-by-symbol
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [option chain structure]{@link https://docs.ccxt.com/?id=option-chain-structure}
      */
-    public CompletableFuture<Option> fetchOption(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOptionCore(symbol, parameters)).thenApply(Option::new);
+    public CompletableFuture<Option> fetchOption(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOptionCore(symbol, params));
     }
 
-    private Object fetchOptionCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Option fetchOptionCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetTickersSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetTickersSymbol(this.extend(request, params))).join();
         //
         //     {
         //         "result": {
@@ -3577,7 +3407,7 @@ public class Delta extends DeltaApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseOption(result, (Map<String, Object>) null, market);
+        return new Option(this.parseOption(result, null, market));
     }
 
     public Map<String, Object> parseOption(Map<String, Object> chain, Map<String, Object> currency, Map<String, Object> market) {
@@ -3656,23 +3486,18 @@ public class Delta extends DeltaApi {
     }
 
     /**
-     * @method
-     * @name delta#fetchPositionsADLRank
      * @description fetches the auto deleveraging rank and risk percentage for a list of symbols
      * @see https://docs.delta.exchange/#get-margined-positions
-     * @param {string[]} [symbols] a list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of [auto de leverage structures]{@link https://docs.ccxt.com/?id=auto-de-leverage-structure}
      */
-    public CompletableFuture<List<ADL>> fetchPositionsADLRank(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsADLRankCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(ADL::new).collect(Collectors.toList()));
+    public CompletableFuture<List<ADL>> fetchPositionsADLRank(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsADLRankCore(symbols, params));
     }
 
-    private Object fetchPositionsADLRankCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<ADL> fetchPositionsADLRankCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
-        Map<String, Object> response = (this.privateGetPositionsMargined(parameters)).join();
+        Map<String, Object> response = (this.privateGetPositionsMargined(params)).join();
         //
         //     {
         //         "result":
@@ -3843,8 +3668,8 @@ public class Delta extends DeltaApi {
         //         "success": true
         //     }
         //
-        List<Object> result = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
-        return this.parseADLRanks(result, symbolsNormalized, new HashMap<String, Object>());
+        List<Object> result = this.safeList(response, "result", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseADLRanks(result, symbolsNormalized, new HashMap<String, Object>()), ADL.class, ADL::new);
     }
 
     public Map<String, Object> parseADLRank(Map<String, Object> info, Map<String, Object> market) {
@@ -4027,20 +3852,20 @@ public class Delta extends DeltaApi {
         return _m0;
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
-        String requestPath = ((("/" + this.version) + "/") + this.implodeParams(path, parameters));
+        String requestPath = ((("/" + this.version) + "/") + this.implodeParams(path, params));
         String apiUrl = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), apiName);
         if (((apiUrl) == null)) {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
         }
         String url = (apiUrl + requestPath);
-        Object query = this.omit(parameters, this.extractParams(path));
+        Object query = this.omit(params, this.extractParams(path));
         String requestBody = null;
-        Map<String, Object> requestHeaders = (Map<String, Object>) null;
+        Map<String, Object> requestHeaders = null;
         if (java.util.Objects.equals(apiName, "public")) {
             if (!(this.isEmpty(query))) {
                 url = (url + ("?" + this.urlencode(query)));

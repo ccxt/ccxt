@@ -422,7 +422,7 @@ public partial class extended : Exchange
         if ((symbolsNormalized != null))
         {
             List<object> marketIds = new List<object>();
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
                 marketIds.Add((market != null && market.ContainsKey("id") ? market["id"] : null));
@@ -609,9 +609,7 @@ public partial class extended : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
-        (bool?, IDictionary<string, object>) _tuple1 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
-        bool? paginate = _tuple1.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple1.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursor("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate, "cursor", "cursor", null, 100);
@@ -687,9 +685,7 @@ public partial class extended : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
-        (bool?, IDictionary<string, object>) _tuple2 = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "paginate", false);
-        bool? paginate = _tuple2.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple2.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursor("fetchFundingHistory", this.FetchFundingHistory, symbol, since, limit, paramsPaginate, "cursor", "cursor", null, 100);
@@ -777,7 +773,7 @@ public partial class extended : Exchange
     public virtual List<ccxt.FundingHistory> parseFundingHistories(IList<object> histories, IDictionary<string, object> market = null, Int64? since = null, Int64? limit = null)
     {
         List<ccxt.FundingHistory> result = new List<ccxt.FundingHistory>();
-        for (int i = 0; i < (histories).Count; i++)
+        for (int i = 0; i < ((histories)?.Count ?? 0); i++)
         {
             result.Add(new ccxt.FundingHistory(this.parseFundingHistory(this.safeDict(histories, i, new Dictionary<string, object>() {}), market)));
         }
@@ -949,9 +945,7 @@ public partial class extended : Exchange
             throw new ArgumentsRequired((this.id + " fetchFundingRateHistory() requires a symbol argument"));
         }
         await this.loadMarkets();
-        (bool?, IDictionary<string, object>) _tuple3 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
-        bool? paginate = _tuple3.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple3.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursor("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, paramsPaginate, "cursor", "cursor", null, 10000);
@@ -1131,7 +1125,7 @@ public partial class extended : Exchange
     public virtual Dictionary<string, object> parseBalanceList(IList<object> response)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> balance = this.safeDict(response, i, new Dictionary<string, object>() {});
             string currencyId = this.safeString(balance, "asset");
@@ -1248,9 +1242,7 @@ public partial class extended : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
-        (bool?, IDictionary<string, object>) _tuple4 = this.handleOptionBoolAndParams(parameters, "fetchLedger", "paginate", false);
-        bool? paginate = _tuple4.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple4.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchLedger", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursor("fetchLedger", this.FetchLedger, code, since, limit, paramsPaginate, "cursor", "cursor", null, 50);
@@ -1340,9 +1332,7 @@ public partial class extended : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
-        (bool?, IDictionary<string, object>) _tuple5 = this.handleOptionBoolAndParams(parameters, "fetchTransactions", "paginate", false);
-        bool? paginate = _tuple5.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple5.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchTransactions", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursor("fetchTransactions", this.FetchTransactions, code, since, limit, paramsPaginate, "cursor", "cursor", null, 50);
@@ -1450,9 +1440,7 @@ public partial class extended : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple6 = this.handleParamString(parameters, "tag");
-        string tag = ((string)_tuple6[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple6[1]);
+        (string tag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         this.checkRequiredCredentials();
         await this.loadMarkets();
         Dictionary<string, object> currency = this.currency(code);
@@ -1498,9 +1486,7 @@ public partial class extended : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
-        (bool?, IDictionary<string, object>) _tuple7 = this.handleOptionBoolAndParams(parameters, "fetchTransfers", "paginate", false);
-        bool? paginate = _tuple7.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple7.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchTransfers", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursor("fetchTransfers", this.FetchTransfers, code, since, limit, paramsPaginate, "cursor", "cursor", null, 50);
@@ -1942,9 +1928,7 @@ public partial class extended : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
-        (bool?, IDictionary<string, object>) _tuple8 = this.handleOptionBoolAndParams(parameters, "fetchPositionsHistory", "paginate", false);
-        bool? paginate = _tuple8.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple8.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchPositionsHistory", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursorSymbols("fetchPositionsHistory", this.FetchPositionsHistory, symbols, since, limit, paramsPaginate, "cursor", "cursor", null, 10000);
@@ -2196,12 +2180,8 @@ public partial class extended : Exchange
             else
             {
                 IDictionary<string, object> paramsBuilderFeeRate = null;
-                (string?, IDictionary<string, object>) _tuple9 = this.handleOptionStringAndParams(parameters, "createOrder", "builderFeeRate", "0.0001");
-                builderFeeRate = _tuple9.Item1;
-                paramsBuilderFeeRate = _tuple9.Item2;
-                (string?, IDictionary<string, object>) _tuple10 = this.handleOptionStringAndParams(paramsBuilderFeeRate, "createOrder", "builderId");
-                builderId = _tuple10.Item1;
-                paramsBuilder = _tuple10.Item2;
+                (builderFeeRate, paramsBuilderFeeRate) = this.handleOptionStringAndParams(parameters, "createOrder", "builderFeeRate", "0.0001");
+                (builderId, paramsBuilder) = this.handleOptionStringAndParams(paramsBuilderFeeRate, "createOrder", "builderId");
             }
         }
         string totalFee = fee;
@@ -2546,7 +2526,7 @@ public partial class extended : Exchange
         bool hasOrderIds = (ids != null);
         if (hasOrderIds)
         {
-            Int64 idsLength = (ids).Count;
+            Int64 idsLength = ((ids)?.Count ?? 0);
             if ((idsLength > 0L))
             {
                 request["orderIds"] = ids;
@@ -2555,7 +2535,7 @@ public partial class extended : Exchange
         bool hasClientOrderIds = (clientOrderIds != null);
         if ((clientOrderIds != null))
         {
-            Int64 clientOrderIdsLength = (clientOrderIds).Count;
+            Int64 clientOrderIdsLength = ((clientOrderIds)?.Count ?? 0);
             if ((clientOrderIdsLength > 0L))
             {
                 request["externalOrderIds"] = clientOrderIds;
@@ -2741,9 +2721,7 @@ public partial class extended : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
-        (bool?, IDictionary<string, object>) _tuple11 = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
-        bool? paginate = _tuple11.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple11.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursor("fetchOrders", this.FetchOrders, symbol, since, limit, paramsPaginate, "cursor", "cursor", null, 100);
@@ -2825,7 +2803,7 @@ public partial class extended : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         List<ccxt.Order> orders = await this.FetchOrders(symbol, since, null, parameters);
-        List<ccxt.Order> closedOrders = ccxt.BaseExchange.ToOrderList(this.filterBy(ccxt.BaseExchange.FromOrderList(orders), "status", "closed"));
+        List<ccxt.Order> closedOrders = this.filterOrdersByStatus(orders, "closed");
         return this.filterBySymbolSinceLimit(closedOrders, symbol, since, limit);
     }
 
@@ -2845,7 +2823,7 @@ public partial class extended : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         List<ccxt.Order> orders = await this.FetchOrders(symbol, since, null, parameters);
-        List<ccxt.Order> canceledOrders = ccxt.BaseExchange.ToOrderList(this.filterBy(ccxt.BaseExchange.FromOrderList(orders), "status", "canceled"));
+        List<ccxt.Order> canceledOrders = this.filterOrdersByStatus(orders, "canceled");
         return this.filterBySymbolSinceLimit(canceledOrders, symbol, since, limit);
     }
 
@@ -2964,7 +2942,7 @@ public partial class extended : Exchange
     public virtual object getExtendedDomainHash()
     {
         System.Numerics.BigInteger domainTypeHash = this.convertToBigInt(this.extendedStarknetGetSelectorFromName("\"StarknetDomain\"(\"name\":\"shortstring\",\"version\":\"shortstring\",\"chainId\":\"shortstring\",\"revision\":\"shortstring\")"));
-        string restUrl = ((string)(this.urlsApi?.TryGetValue("rest", out var _item12) == true ? _item12 : null));
+        string restUrl = ((string)(this.urlsApi?.TryGetValue("rest", out var _item1) == true ? _item1 : null));
         bool isTestnet = ((restUrl).IndexOf("sepolia") >= 0L);
         string defaultChainId = "SN_MAIN";
         if (isTestnet)
@@ -3047,7 +3025,7 @@ public partial class extended : Exchange
         string endpoint = ("/" + this.implodeParams(path, parameters));
         Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         bool queryPost = ((path == "user/deadmanswitch"));
-        string baseApiUrl = ((string)(this.urlsApi?.TryGetValue("rest", out var _item13) == true ? _item13 : null));
+        string baseApiUrl = ((string)(this.urlsApi?.TryGetValue("rest", out var _item2) == true ? _item2 : null));
         if ((baseApiUrl == null))
         {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));

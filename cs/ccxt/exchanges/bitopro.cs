@@ -453,7 +453,7 @@ public partial class bitopro : Exchange
         double? maker = this.safeNumber(first, "makerFee");
         double? taker = this.safeNumber(first, "takerFee");
         List<object> symbols = this.symbols;
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbols[i]);
             result[symbol] = new Dictionary<string, object>() { { "info", first }, { "symbol", symbol }, { "maker", maker }, { "taker", taker }, { "percentage", true }, { "tierBased", true } };
@@ -536,7 +536,7 @@ public partial class bitopro : Exchange
     {
         // the exchange doesn't send zero volume candles so we emulate them instead
         // otherwise sending a limit arg leads to unexpected results
-        Int64 length = (candles).Count;
+        Int64 length = ((candles)?.Count ?? 0);
         if ((length == 0L))
         {
             return candles;
@@ -559,7 +559,7 @@ public partial class bitopro : Exchange
             timestamp = this.parseToInt(since);
         }
         Int64? i = 0L;
-        Int64 candleLength = (candles).Count;
+        Int64 candleLength = ((candles)?.Count ?? 0);
         Int64? resultLength = 0L;
         while ((((resultLength < limit)) && ((i < candleLength))))
         {
@@ -596,7 +596,7 @@ public partial class bitopro : Exchange
         //
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
         IList<object> rows = response;
-        for (int i = 0; i < (rows).Count; i++)
+        for (int i = 0; i < ((rows)?.Count ?? 0); i++)
         {
             IDictionary<string, object> balance = this.safeDict(rows, i);
             string currencyId = this.safeString(balance, "currency");
@@ -1380,9 +1380,7 @@ public partial class bitopro : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple1 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple1[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple1[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         if ((this.markets == null))
         {
             await this.loadMarkets();
@@ -1536,7 +1534,7 @@ public partial class bitopro : Exchange
                 url += ("?" + this.urlencode(query));
             }
         }
-        string apiUrl = ((string)(this.urlsApi?.TryGetValue("rest", out var _item2) == true ? _item2 : null));
+        string apiUrl = ((string)(this.urlsApi?.TryGetValue("rest", out var _item1) == true ? _item1 : null));
         if ((apiUrl == null))
         {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));

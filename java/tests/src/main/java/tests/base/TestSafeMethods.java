@@ -191,18 +191,18 @@ public class TestSafeMethods extends BaseTest {
         mapLiteral2.put("a", 1);
         Map<String, Object> compareDict = mapLiteral2;
         // safeDict
-        Object dictObject = exchange.safeDict(inputDict, "dict", (Map<String, Object>) null);
+        Object dictObject = exchange.safeDict(inputDict, "dict", null);
         Assert(Objects.equals(dictObject, compareDict));
-        Object listObject = exchange.safeDict(inputDict, "list", (Map<String, Object>) null);
+        Object listObject = exchange.safeDict(inputDict, "list", null);
         Assert(Objects.isNull(listObject));
-        Assert(Objects.isNull(exchange.safeDict(inputList, 1, (Map<String, Object>) null)));
+        Assert(Objects.isNull(exchange.safeDict(inputList, 1, null)));
         // safeDict2
-        dictObject = exchange.safeDict2(inputDict, "a", "dict", (Map<String, Object>) null);
+        dictObject = exchange.safeDict2(inputDict, "a", "dict", null);
         Assert(Objects.equals(dictObject, compareDict));
-        listObject = exchange.safeDict2(inputDict, "a", "list", (Map<String, Object>) null);
+        listObject = exchange.safeDict2(inputDict, "a", "list", null);
         Assert(Objects.isNull(listObject));
         // @ts-expect-error
-        Assert(Objects.isNull(exchange.safeDict2(inputList, 2, 1, (Map<String, Object>) null)));
+        Assert(Objects.isNull(exchange.safeDict2(inputList, 2, 1, null)));
         // safeDictN
         dictObject = exchange.safeDictN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "dict")), null);
         Assert(Objects.equals(dictObject, compareDict));
@@ -218,16 +218,16 @@ public class TestSafeMethods extends BaseTest {
         Object inputDict = helperDefaultInputDict();
         List<Object> inputList = new ArrayList<Object>(Arrays.asList("Hi", 2));
         // safeList
-        Assert(Objects.isNull(exchange.safeList(inputDict, "dict", (List<Object>) null)));
-        Assert(Objects.isNull(exchange.safeList(inputList, 1, (List<Object>) null)));
-        Object arrayOfDicts = exchange.safeList(inputDict, "listOfDicts", (List<Object>) null);
+        Assert(Objects.isNull(exchange.safeList(inputDict, "dict", null)));
+        Assert(Objects.isNull(exchange.safeList(inputList, 1, null)));
+        Object arrayOfDicts = exchange.safeList(inputDict, "listOfDicts", null);
         Map<String, Object> mapLiteral2 = new HashMap<>();
         mapLiteral2.put("a", 1);
         Assert(Objects.equals((arrayOfDicts == null || 0 >= ((List<?>) arrayOfDicts).size() ? null : ((List<?>) arrayOfDicts).get(0)), mapLiteral2));
         // safeList2
-        Assert(Objects.isNull(exchange.safeList2(inputDict, "a", "dict", (List<Object>) null)));
+        Assert(Objects.isNull(exchange.safeList2(inputDict, "a", "dict", null)));
         // @ts-expect-error
-        Assert(Objects.isNull(exchange.safeList2(inputList, 2, 1, (List<Object>) null)));
+        Assert(Objects.isNull(exchange.safeList2(inputList, 2, 1, null)));
         // safeListN
         Assert(Objects.isNull(exchange.safeListN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "dict")), null)));
         Assert(Objects.isNull(exchange.safeListN(inputList, new ArrayList<Object>(Arrays.asList(3, 2, 1)), null)));
@@ -419,6 +419,74 @@ public class TestSafeMethods extends BaseTest {
         Assert(Objects.isNull(exchange.safeBoolN(inputList, new ArrayList<Object>(Arrays.asList(3, 2, 1)), null)));
     }
 
+    public void testNormalizationShortcuts() {
+        Map<String, Object> mapLiteral1 = new HashMap<>();
+        mapLiteral1.put("id", "sampleexchange");
+        Exchange exchange = new Exchange(mapLiteral1);
+        Map<String, Object> mapLiteral2 = new HashMap<>();
+        mapLiteral2.put("price", "2.5");
+        mapLiteral2.put("amount", "4.1");
+        Map<String, Object> tradeInput = mapLiteral2;
+        Object trade = exchange.safeTrade(tradeInput, null);
+        Assert((exchange.safeNumber(trade, "cost", null) == 10.25));
+        Object fee = exchange.safeDict(trade, "fee", null);
+        // Typed wrappers may represent an empty fee as null.
+        Assert(Objects.isNull(exchange.safeNumber(fee, "cost", null)));
+        Assert(Objects.isNull(exchange.safeString(fee, "currency")));
+        Object tradeFees = exchange.safeList(trade, "fees", null);
+        Assert(!Objects.isNull(tradeFees));
+        Assert(exchange.isEmpty(tradeFees));
+        Map<String, Object> mapLiteral3 = new HashMap<>();
+        mapLiteral3.put("cost", "7.5");
+        Map<String, Object> mapLiteral4 = new HashMap<>();
+        mapLiteral4.put("cost", "0.5");
+        mapLiteral4.put("currency", "USD");
+        mapLiteral3.put("fee", mapLiteral4);
+        Map<String, Object> withFeeInput = mapLiteral3;
+        Object withFee = exchange.safeTrade(withFeeInput, null);
+        Assert((exchange.safeNumber(withFee, "cost", null) == 7.5));
+        Object fees = exchange.safeList(withFee, "fees", null);
+        Object singleFee = exchange.safeDict(fees, 0, null);
+        Assert((exchange.safeNumber(singleFee, "cost", null) == 0.5));
+        Map<String, Object> mapLiteral5 = new HashMap<>();
+        mapLiteral5.put("type", "market");
+        mapLiteral5.put("filled", "2");
+        mapLiteral5.put("average", "3.25");
+        mapLiteral5.put("trades", new ArrayList<Object>());
+        Map<String, Object> orderInput = mapLiteral5;
+        Object order = exchange.safeOrder(orderInput, null);
+        Assert((exchange.safeNumber(order, "cost", null) == 6.5));
+        Assert(Objects.equals(exchange.safeString(order, "timeInForce"), "IOC"));
+        Object orderTrades = exchange.safeList(order, "trades", null);
+        Object orderFees = exchange.safeList(order, "fees", null);
+        Assert(!Objects.isNull(orderTrades));
+        Assert(!Objects.isNull(orderFees));
+        Assert(exchange.isEmpty(orderTrades));
+        Assert(exchange.isEmpty(orderFees));
+        Map<String, Object> mapLiteral6 = new HashMap<>();
+        mapLiteral6.put("type", "market");
+        mapLiteral6.put("triggerPrice", "25.5");
+        Map<String, Object> mapLiteral7 = new HashMap<>();
+        mapLiteral7.put("cost", "1.5");
+        mapLiteral6.put("fee", mapLiteral7);
+        Map<String, Object> triggeredInput = mapLiteral6;
+        Object triggered = exchange.safeOrder(triggeredInput, null);
+        Assert(Objects.isNull(exchange.safeString(triggered, "timeInForce")));
+        Assert((exchange.safeNumber(triggered, "triggerPrice", null) == 25.5));
+        Object triggeredFees = exchange.safeList(triggered, "fees", null);
+        Object triggeredFee = exchange.safeDict(triggeredFees, 0, null);
+        Assert((exchange.safeNumber(triggeredFee, "cost", null) == 1.5));
+        Map<String, Object> mapLiteral8 = new HashMap<>();
+        mapLiteral8.put("last", "12.5");
+        mapLiteral8.put("baseVolume", "10");
+        mapLiteral8.put("symbol", "BTC/USD");
+        Map<String, Object> tickerInput = mapLiteral8;
+        Object ticker = exchange.safeTicker(tickerInput, null);
+        Assert(Objects.isNull(exchange.safeNumber(ticker, "vwap", null)));
+        Assert((exchange.safeNumber(ticker, "last", null) == 12.5));
+        Assert(Objects.equals(exchange.safeString(ticker, "symbol"), "BTC/USD"));
+    }
+
     public void testCacheSafeCalls() {
     }
 
@@ -433,5 +501,6 @@ public class TestSafeMethods extends BaseTest {
         testSafeNumber();
         testSafeBool();
         testCacheSafeCalls();
+        testNormalizationShortcuts();
     }
 }

@@ -469,7 +469,7 @@ class bit2me extends Exchange {
         return $this->parse_markets($response);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $id = $this->safe_string($market, 'symbol', '');
         $parts = explode('/', $id);
         $baseId = $this->safe_string($parts, 0);
@@ -985,10 +985,10 @@ class bit2me extends Exchange {
          *
          * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
-         * @param {int} [$since] timestamp in ms of the earliest candle to fetch
+         * @param {int} [$since] inclusive lower timestamp in ms
          * @param {int} [$limit] the maximum amount of candles to fetch, default 1000, max 1000
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
+         * @param {int} [$params.until] exclusive upper timestamp in ms
          * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
@@ -996,8 +996,14 @@ class bit2me extends Exchange {
         $market = $this->market($symbol);
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOHLCV', 'paginate', false);
         $maxLimit = 1000;
+        $duration = $this->parse_timeframe($timeframe) * 1000;
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $since, $limit, $timeframe, $paramsPaginate, $maxLimit));
+            $firstCandle = $since;
+            if ($since !== null) {
+                // Start the first page at a candle boundary so later pages do not overlap an unaligned first page.
+                $firstCandle = $this->parse_to_int(((int) ceil($since / $duration))) * $duration;
+            }
+            return Async\await($this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $firstCandle, $limit, $timeframe, $paramsPaginate, $maxLimit));
         }
         $requestLimit = ($limit === null) ? $maxLimit : min($limit, $maxLimit);
         list($until, $paramsUntil) = $this->handle_param_integer($paramsPaginate, 'until');
@@ -1006,19 +1012,20 @@ class bit2me extends Exchange {
             'interval' => $this->safe_string($this->timeframes, $timeframe, $timeframe),
             'limit' => $requestLimit,
         );
+        $window = $requestLimit * $duration;
+        // Send both bounds because Bit2Me can return candles outside the requested window when endTime is omitted.
+        // Bit2Me excludes startTime, while CCXT includes the lower bound.
         if ($since !== null) {
-            $request['startTime'] = $since;
+            $request['startTime'] = max(1, $since - 1);
+            $request['endTime'] = ($until === null) ? ($since + $window) : $until;
+        } elseif ($until !== null) {
+            $endTime = $this->parse_to_int($until);
+            $request['startTime'] = $endTime - $window - 1;
+            $request['endTime'] = $endTime;
         } else {
-            // the endpoint returns the oldest candles first, so request a window that covers `limit` candles
-            $duration = $this->parse_timeframe($timeframe) * 1000;
-            if ($until !== null) {
-                $request['startTime'] = $until - $requestLimit * $duration;
-            } else {
-                $request['startTime'] = $this->milliseconds() - $requestLimit * $duration;
-            }
-        }
-        if ($until !== null) {
-            $request['endTime'] = $until;
+            $now = $this->milliseconds();
+            $request['startTime'] = $now - $window - 1;
+            $request['endTime'] = $now;
         }
         $response = Async\await($this->publicGetV1TradingCandle($this->extend($request, $paramsUntil)));
         //

@@ -209,6 +209,9 @@ class lighter(Exchange, ImplicitAPI):
                         'recentTrades': {
                             'cost': 1,
                         },
+                        'trades': {
+                            'cost': 1,
+                        },
                         # transaction
                         'blockTxs': {
                             'cost': 1,
@@ -731,7 +734,7 @@ class lighter(Exchange, ImplicitAPI):
         signature = self.ecdsa(hash[-64:], privateKey[-64:], 'secp256k1', None)
         r = self.safe_string(signature, 'r', '')
         s = self.safe_string(signature, 's', '')
-        v = self.int_to_base16(sum(x for x in (27, self.safe_integer(signature, 'v')) if isinstance(x, (int, float))))
+        v = self.int_to_base16((27 + (self.safe_integer(signature, 'v') or 0)))
         return '0x' + r.rjust(64, '0') + s.rjust(64, '0') + v
 
     def sign_l1_and_prepare_tx_info(self, txInfo: str, message: str, privateKey: str) -> str:
@@ -2982,10 +2985,6 @@ class lighter(Exchange, ImplicitAPI):
         if paginate:
             return await self.fetch_paginated_call_cursor('fetchMyTrades', symbol, since, limit, paramsPaginate, 'next_cursor', 'cursor', None, 50)
         accountIndex, paramsAccountIndex = await self.handle_account_index(paramsPaginate, 'fetchMyTrades', 'accountIndex', 'account_index')
-        apiKeyIndex, paramsApiKeyIndex = self.handle_api_key_index(paramsAccountIndex, 'fetchMyTrades', 'apiKeyIndex', 'api_key_index')
-        strAccountIndex = self.number_to_string(accountIndex)
-        strApiKeyIndex = self.number_to_string(apiKeyIndex)
-        await self.load_account(self.safe_integer(self.options, 'chainId'), self.get_lighter_private_key(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex)
         request = {
             'sort_by': 'timestamp',
             'limit': 100,
@@ -2993,14 +2992,15 @@ class lighter(Exchange, ImplicitAPI):
         }
         if limit is not None:
             request['limit'] = min(limit, 100)
-        until, paramsUntil = self.handle_option_integer_and_params_2(paramsApiKeyIndex, 'fetchMyTrades', 'until', 'from')
+        paramsOmitted = self.omit(paramsAccountIndex, ['apiKeyIndex', 'api_key_index'])
+        until, paramsUntil = self.handle_option_integer_and_params_2(paramsOmitted, 'fetchMyTrades', 'until', 'from')
         if until is not None:
             request['from'] = until
         market = None
         if symbol is not None:
             market = self.market(symbol)
             request['market_id'] = market['id']
-        response = await self.privateGetTrades(self.extend(request, paramsUntil))
+        response = await self.publicGetTrades(self.extend(request, paramsUntil))
         #
         #     {
         #         "code": 200,

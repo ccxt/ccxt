@@ -37,7 +37,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Mexc extends MexcApi {
     public Mexc() {
@@ -53,21 +52,17 @@ public class Mexc extends MexcApi {
     }
 
     /**
-     * @method
-     * @name mexc#fetchStatus
      * @description the latest known information on the availability of the exchange API
      * @see https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/test-connectivity // spot
      * @see https://www.mexc.com/api-docs/futures/market-endpoints/get-server-time // swap
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
      */
-    public CompletableFuture<Status> fetchStatus(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(parameters)).thenApply(Status::new);
+    public CompletableFuture<Status> fetchStatus(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(params));
     }
 
-    private Object fetchStatusCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchStatus", (Map<String, Object>) null, parameters, null);
+    private Status fetchStatusCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchStatus", null, params, null);
         String marketType = _arr0.first();
         Map<String, Object> query = _arr0.second();
         if (java.util.Objects.equals(marketType, "spot")) {
@@ -85,7 +80,7 @@ public class Mexc extends MexcApi {
             _m1.put("url", null);
             _m1.put("eta", null);
             _m1.put("info", spotResponse);
-            return _m1;
+            return new Status(_m1);
         } else if (java.util.Objects.equals(marketType, "swap")) {
             Map<String, Object> response = (this.contractPublicGetPing(query)).join();
             //
@@ -99,7 +94,7 @@ public class Mexc extends MexcApi {
             _m2.put("url", null);
             _m2.put("eta", null);
             _m2.put("info", response);
-            return _m2;
+            return new Status(_m2);
         }
         Map<String, Object> _m3 = new HashMap<String, Object>();
         _m3.put("status", null);
@@ -107,25 +102,22 @@ public class Mexc extends MexcApi {
         _m3.put("url", null);
         _m3.put("eta", null);
         _m3.put("info", new HashMap<String, Object>());
-        return _m3;
+        return new Status(_m3);
     }
 
     /**
-     * @method
-     * @name mexc#fetchTime
      * @description fetches the current integer timestamp in milliseconds from the exchange server
      * @see https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/check-server-time // spot
      * @see https://www.mexc.com/api-docs/futures/market-endpoints/get-server-time // swap
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.longValue() : null);
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(params));
     }
 
-    private Object fetchTimeCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTime", (Map<String, Object>) null, parameters, null);
+    private Long fetchTimeCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTime", null, params, null);
         String marketType = _arr0.first();
         Map<String, Object> query = _arr0.second();
         if (java.util.Objects.equals(marketType, "spot")) {
@@ -145,19 +137,16 @@ public class Mexc extends MexcApi {
     }
 
     /**
-     * @method
-     * @name mexc#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://www.mexc.com/api-docs/spot-v3/wallet-endpoints/query-the-currency-information
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // this endpoint requires authentication
         // while fetchCurrencies is a public API method by design
         // therefore we check the keys here
@@ -165,7 +154,7 @@ public class Mexc extends MexcApi {
         if (!(Boolean.TRUE.equals(this.checkRequiredCredentials(false)))) {
             return new HashMap<String, Object>();
         }
-        List<Object> response = (this.spotPrivateGetCapitalConfigGetall(parameters)).join();
+        List<Object> response = (this.spotPrivateGetCapitalConfigGetall(params)).join();
         //
         // {
         //     "coin": "QANX",
@@ -211,7 +200,7 @@ public class Mexc extends MexcApi {
         String id = this.safeString(rawCurrency, "coin");
         String code = this.safeCurrencyCode(id, null);
         Map<String, Object> networks = new HashMap<String, Object>();
-        List<Object> chains = (List<Object>) (Object) (this.safeList(rawCurrency, "networkList", new ArrayList<Object>()));
+        List<Object> chains = this.safeList(rawCurrency, "networkList", new ArrayList<Object>());
         for (int j = 0; j < (int) ((long) (chains).size()); j++) {
             Object chain = ((chains) == null || (j) < 0 || (j) >= (chains).size() ? null : (chains).get(j));
             String networkId = this.safeString2(chain, "netWork", "network");
@@ -258,25 +247,21 @@ public class Mexc extends MexcApi {
     }
 
     /**
-     * @method
-     * @name mexc#fetchMarkets
      * @description retrieves data on all markets for mexc
      * @see https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/exchange-information // spot
      * @see https://www.mexc.com/api-docs/futures/market-endpoints/get-contract-info // swap
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (Boolean.TRUE.equals(this.safeBool(this.options, "adjustForTimeDifference", false))) {
             (this.loadTimeDifference(new HashMap<String, Object>())).join();
         }
-        CompletableFuture<?> spotMarketPromise = (CompletableFuture<?>) (Object) (this.fetchSpotMarkets(parameters));
-        CompletableFuture<?> swapMarketPromise = (CompletableFuture<?>) (Object) (this.fetchSwapMarkets(parameters));
+        CompletableFuture<?> spotMarketPromise = (CompletableFuture<?>) (Object) (this.fetchSpotMarkets(params));
+        CompletableFuture<?> swapMarketPromise = (CompletableFuture<?>) (Object) (this.fetchSwapMarkets(params));
         List<Object> _arr0 = (CompletableFuture.allOf(spotMarketPromise, swapMarketPromise).thenApply(_v1 -> (List<Object>) new ArrayList<Object>(Arrays.asList((spotMarketPromise).join(), (swapMarketPromise).join())))).join();
         List<Object> spotMarket = (List<Object>) (Object) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         List<Object> swapMarket = (List<Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
@@ -284,21 +269,16 @@ public class Mexc extends MexcApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name mexc#fetchMarkets
      * @description retrieves data on all spot markets for mexc
      * @see https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/exchange-information
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<MarketInterface>> fetchSpotMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSpotMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarketInterface::new).collect(Collectors.toList()));
+    public CompletableFuture<List<MarketInterface>> fetchSpotMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchSpotMarketsCore(params));
     }
 
-    private Object fetchSpotMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.spotPublicGetExchangeInfo(parameters)).join();
+    private List<MarketInterface> fetchSpotMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.spotPublicGetExchangeInfo(params)).join();
         //
         //     {
         //         "timezone": "CST",
@@ -341,7 +321,7 @@ public class Mexc extends MexcApi {
         // Notes:
         // - 'quoteAssetPrecision' & 'baseAssetPrecision' are not currency's real blockchain precision (to view currency's actual individual precision, refer to fetchCurrencies() method).
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "symbols", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "symbols", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             Object market = ((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i));
@@ -415,27 +395,22 @@ public class Mexc extends MexcApi {
             _m0.put("info", market);
             (result).add(_m0);
         }
-        return result;
+        return BaseExchange.toArray(result, MarketInterface.class, MarketInterface::new);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name mexc#fetchMarkets
      * @description retrieves data on all swap markets for mexc
      * @see https://www.mexc.com/api-docs/futures/market-endpoints/get-contract-info
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<MarketInterface>> fetchSwapMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSwapMarketsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarketInterface::new).collect(Collectors.toList()));
+    public CompletableFuture<List<MarketInterface>> fetchSwapMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchSwapMarketsCore(params));
     }
 
-    private Object fetchSwapMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<MarketInterface> fetchSwapMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Double currentRl = Double.valueOf(this.rateLimit);
         this.setProperty(this, "rateLimit", 10L);
-        Map<String, Object> response = (this.contractPublicGetDetail(parameters)).join();
+        Map<String, Object> response = (this.contractPublicGetDetail(params)).join();
         this.setProperty(this, "rateLimit", currentRl);
         //
         //     {
@@ -481,7 +456,7 @@ public class Mexc extends MexcApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             Object market = ((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i));
@@ -549,26 +524,20 @@ public class Mexc extends MexcApi {
             _m0.put("info", market);
             (result).add(_m0);
         }
-        return result;
+        return BaseExchange.toArray(result, MarketInterface.class, MarketInterface::new);
     }
 
     /**
-     * @method
-     * @name mexc#fetchOrderBook
      * @see https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/order-book // spot
      * @see https://www.mexc.com/api-docs/futures/market-endpoints/get-contract-order-book-depth // swap
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -579,7 +548,7 @@ public class Mexc extends MexcApi {
             (request).put("limit", limit);
         }
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) {
-            Map<String, Object> response = (this.spotPublicGetDepth(this.extend(request, parameters))).join();
+            Map<String, Object> response = (this.spotPublicGetDepth(this.extend(request, params))).join();
             //
             //     {
             //         "lastUpdateId": "744267132",
@@ -596,9 +565,9 @@ public class Mexc extends MexcApi {
             Long spotTimestamp = this.safeInteger(response, "timestamp");
             Map<String, Object> spotOrderbook = this.parseOrderBook(response, symbol, spotTimestamp, null, null, null, null, null);
             (spotOrderbook).put("nonce", this.safeInteger(response, "lastUpdateId"));
-            return spotOrderbook;
+            return new OrderBook(spotOrderbook);
         } else if (Boolean.TRUE.equals(((market) == null ? null : (market).get("swap")))) {
-            Map<String, Object> response2 = (this.contractPublicGetDepthSymbol(this.extend(request, parameters))).join();
+            Map<String, Object> response2 = (this.contractPublicGetDepthSymbol(this.extend(request, params))).join();
             //
             //     {
             //         "success":true,
@@ -617,11 +586,11 @@ public class Mexc extends MexcApi {
             //         }
             //     }
             //
-            Map<String, Object> data = this.safeDict(response2, "data", (Map<String, Object>) null);
+            Map<String, Object> data = this.safeDict(response2, "data", null);
             Long timestamp = this.safeInteger(data, "timestamp");
             Map<String, Object> swapOrderbook = this.parseOrderBook(data, symbol, timestamp, null, null, null, null, null);
             (swapOrderbook).put("nonce", this.safeInteger(data, "version"));
-            return swapOrderbook;
+            return new OrderBook(swapOrderbook);
         }
         throw new NotSupported((((this.id + " fetchOrderBook() does not support ") + ((market) == null ? null : (market).get("type"))) + " markets"));
     }
@@ -641,25 +610,18 @@ public class Mexc extends MexcApi {
     }
 
     /**
-     * @method
-     * @name mexc#fetchTrades
      * @see https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/recent-trades-list // spot
      * @see https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/compressedaggregate-trades-list // spot aggregated
      * @see https://www.mexc.com/api-docs/futures/market-endpoints/get-recent-trades // swap
      * @description get the list of most recent trades for a particular symbol
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] *spot only* *since must be defined* the latest time in ms to fetch entries for
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -670,7 +632,7 @@ public class Mexc extends MexcApi {
             (request).put("limit", limit);
         }
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) {
-            Long until = this.safeInteger2(parameters, "endTime", "until");
+            Long until = this.safeInteger2(params, "endTime", "until");
             if (((since) != null)) {
                 (request).put("startTime", since);
                 if (((until) == null)) {
@@ -684,8 +646,8 @@ public class Mexc extends MexcApi {
                 (request).put("endTime", until);
             }
             String method = this.safeString(this.options, "fetchTradesMethod", "spotPublicGetAggTrades");
-            method = this.safeString(parameters, "method", method);
-            Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("method")));
+            method = this.safeString(params, "method", method);
+            Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("method")));
             //
             //     /trades, /historicalTrades
             //
@@ -717,15 +679,15 @@ public class Mexc extends MexcApi {
             //     ]
             //
             if (java.util.Objects.equals(method, "spotPublicGetAggTrades")) {
-                return this.parseTrades((this.spotPublicGetAggTrades(this.extend(request, paramsOmitted))).join(), market, since, limit, new HashMap<String, Object>());
+                return BaseExchange.toArray(this.parseTrades((this.spotPublicGetAggTrades(this.extend(request, paramsOmitted))).join(), market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
             } else if (java.util.Objects.equals(method, "spotPublicGetHistoricalTrades")) {
-                return this.parseTrades((this.spotPublicGetHistoricalTrades(this.extend(request, paramsOmitted))).join(), market, since, limit, new HashMap<String, Object>());
+                return BaseExchange.toArray(this.parseTrades((this.spotPublicGetHistoricalTrades(this.extend(request, paramsOmitted))).join(), market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
             } else if (java.util.Objects.equals(method, "spotPublicGetTrades")) {
-                return this.parseTrades((this.spotPublicGetTrades(this.extend(request, paramsOmitted))).join(), market, since, limit, new HashMap<String, Object>());
+                return BaseExchange.toArray(this.parseTrades((this.spotPublicGetTrades(this.extend(request, paramsOmitted))).join(), market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
             }
             throw new NotSupported((this.id + " fetchTrades() not support this method"));
         } else if (Boolean.TRUE.equals(((market) == null ? null : (market).get("swap")))) {
-            Map<String, Object> response = (this.contractPublicGetDealsSymbol(this.extend(request, parameters))).join();
+            Map<String, Object> response = (this.contractPublicGetDealsSymbol(this.extend(request, params))).join();
             //
             //     {
             //         "success": true,
@@ -742,10 +704,10 @@ public class Mexc extends MexcApi {
             //         ]
             //     }
             //
-            List<Object> trades = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-            return this.parseTrades(trades, market, since, limit, new HashMap<String, Object>());
+            List<Object> trades = this.safeList(response, "data", new ArrayList<Object>());
+            return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
         }
-        return this.parseTrades(new ArrayList<Object>(), market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(new ArrayList<Object>(), market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -753,13 +715,13 @@ public class Mexc extends MexcApi {
         Long timestamp = null;
         String orderId = null;
         String symbol = null;
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String side = null;
         String takerOrMaker = null;
         String priceString = null;
         String amountString = null;
         String costString = null;
-        Map<String, Object> marketResolved = (Map<String, Object>) null;
+        Map<String, Object> marketResolved = null;
         // if swap
         String swapVolume = this.safeString(trade, "v");
         if (((swapVolume) != null)) {
@@ -898,39 +860,32 @@ public class Mexc extends MexcApi {
     }
 
     /**
-     * @method
-     * @name mexc#fetchOHLCV
      * @see https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/klinecandlestick-data // spot
      * @see https://www.mexc.com/api-docs/futures/market-endpoints/get-candlestick-data // swap
      * @see https://www.mexc.com/api-docs/futures/market-endpoints/get-index-price-candles // index
      * @see https://www.mexc.com/api-docs/futures/market-endpoints/get-fair-price-candles // mark
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest candle to fetch
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Long maxLimit = Long.valueOf((((Boolean.TRUE.equals(((market) == null ? null : (market).get("spot"))))) ? (500L) : (2000L)));
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOHLCV", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, maxLimit)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, maxLimit)).join()), OHLCV.class, OHLCV::new);
         }
         Object options = ((this.options) == null ? null : (this.options).get("timeframes"));
         Map<String, Object> timeframes = this.safeDict(options, ((market) == null ? null : (market).get("type")), new HashMap<String, Object>());
@@ -986,7 +941,7 @@ public class Mexc extends MexcApi {
             //       ],
             //     ]
             //
-            candles = (List<Object>) (Object) (this.toArray(response));
+            candles = this.toArray(response);
         } else if (Boolean.TRUE.equals(((market) == null ? null : (market).get("swap")))) {
             if (((since) != null)) {
                 (request).put("start", this.parseToInt((java.util.Objects.requireNonNullElse(since, 0L).doubleValue() / 1000.0)));
@@ -1020,17 +975,17 @@ public class Mexc extends MexcApi {
             //         }
             //     }
             //
-            Map<String, Object> data = this.safeDict(swapResponse, "data", (Map<String, Object>) null);
+            Map<String, Object> data = this.safeDict(swapResponse, "data", null);
             candles = (List<Object>) (Object) (this.convertTradingViewToOHLCV(data, "time", "open", "high", "low", "close", "vol", false));
         }
-        return this.parseOHLCVs(candles, market, timeframe, since, limit, false);
+        return BaseExchange.toArray(this.parseOHLCVs(candles, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
     }
 
     public CompletableFuture<Map<String, Object>> requestSwapKlines(String priceType, Map<String, Object> request) {
-        return BaseExchange.supplyAsync(() -> this.requestSwapKlinesCore(priceType, request)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.requestSwapKlinesCore(priceType, request));
     }
 
-    private Object requestSwapKlinesCore(String priceType, Map<String, Object> request) {
+    private Map<String, Object> requestSwapKlinesCore(String priceType, Map<String, Object> request) {
         if (java.util.Objects.equals(priceType, "default")) {
             return (this.contractPublicGetKlineSymbol(request)).join();
         } else if (java.util.Objects.equals(priceType, "index")) {
@@ -1046,33 +1001,29 @@ public class Mexc extends MexcApi {
     }
 
     /**
-     * @method
-     * @name mexc#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/api-24hr-ticker-price-change-statistics // spot
      * @see https://www.mexc.com/api-docs/futures/market-endpoints/get-ticker-contract-market-data // swap
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Boolean isSingularMarket = false;
         if (((symbols) != null)) {
             Long length = Long.valueOf((long) (symbols).size());
             isSingularMarket = java.util.Objects.equals(length, 1L);
             market = this.market(((symbols) == null || (0) < 0 || (0) >= (symbols).size() ? null : (symbols).get(0)));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTickers", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTickers", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> query = _arr0.second();
         // when it's single symbol request, the returned structure is different (singular object) for both spot & swap, thus we need to wrap inside array
@@ -1082,7 +1033,7 @@ public class Mexc extends MexcApi {
         if (java.util.Objects.equals(marketType, "spot")) {
             if (Boolean.TRUE.equals(isSingularMarket)) {
                 Object ticker = (this.spotPublicGetTicker24hr(this.extend(request, query))).join();
-                return this.parseTickers(new ArrayList<Object>(Arrays.asList(ticker)), symbols, new HashMap<String, Object>());
+                return new Tickers(this.parseTickers(new ArrayList<Object>(Arrays.asList(ticker)), symbols, new HashMap<String, Object>()));
             }
             //
             //     [
@@ -1108,7 +1059,7 @@ public class Mexc extends MexcApi {
             //         }
             //     ]
             //
-            return this.parseTickers((this.spotPublicGetTicker24hr(this.extend(request, query))).join(), symbols, new HashMap<String, Object>());
+            return new Tickers(this.parseTickers((this.spotPublicGetTicker24hr(this.extend(request, query))).join(), symbols, new HashMap<String, Object>()));
         } else if (java.util.Objects.equals(marketType, "swap")) {
             Map<String, Object> response = (this.contractPublicGetTicker(this.extend(request, query))).join();
             //
@@ -1140,40 +1091,35 @@ public class Mexc extends MexcApi {
             //
             if (Boolean.TRUE.equals(isSingularMarket)) {
                 Map<String, Object> ticker2 = this.safeDict(response, "data", new HashMap<String, Object>());
-                return this.parseTickers(new ArrayList<Object>(Arrays.asList(ticker2)), symbols, new HashMap<String, Object>());
+                return new Tickers(this.parseTickers(new ArrayList<Object>(Arrays.asList(ticker2)), symbols, new HashMap<String, Object>()));
             }
-            List<Object> tickers = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-            return this.parseTickers(tickers, symbols, new HashMap<String, Object>());
+            List<Object> tickers = this.safeList(response, "data", new ArrayList<Object>());
+            return new Tickers(this.parseTickers(tickers, symbols, new HashMap<String, Object>()));
         }
         if (Boolean.TRUE.equals(isSingularMarket)) {
             List<Object> missingTickers = new ArrayList<Object>();
             (missingTickers).add(null);
-            return this.parseTickers(missingTickers, symbols, new HashMap<String, Object>());
+            return new Tickers(this.parseTickers(missingTickers, symbols, new HashMap<String, Object>()));
         }
-        return this.parseTickers(null, symbols, new HashMap<String, Object>());
+        return new Tickers(this.parseTickers(null, symbols, new HashMap<String, Object>()));
     }
 
     /**
-     * @method
-     * @name mexc#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/api-24hr-ticker-price-change-statistics // spot
      * @see https://www.mexc.com/api-docs/futures/market-endpoints/get-ticker-contract-market-data // swap
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTicker", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTicker", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> query = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1202,7 +1148,7 @@ public class Mexc extends MexcApi {
             //         "count": null
             //     }
             //
-            return this.parseTicker(this.extend(new HashMap<String, Object>(), ticker), market);
+            return new Ticker(this.parseTicker(this.extend(new HashMap<String, Object>(), ticker), market));
         } else if (java.util.Objects.equals(marketType, "swap")) {
             Map<String, Object> response = (this.contractPublicGetTicker(this.extend(request, query))).join();
             //
@@ -1231,10 +1177,10 @@ public class Mexc extends MexcApi {
             //     }
             //
             Map<String, Object> ticker2 = this.safeDict(response, "data", new HashMap<String, Object>());
-            return this.parseTicker(this.extend(new HashMap<String, Object>(), ticker2), market);
+            return new Ticker(this.parseTicker(this.extend(new HashMap<String, Object>(), ticker2), market));
         }
         // when it's single symbol request, the returned structure is different (singular object) for both spot & swap, thus we need to wrap inside array
-        return this.parseTicker(new HashMap<String, Object>(), market);
+        return new Ticker(this.parseTicker(new HashMap<String, Object>(), market));
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -1366,31 +1312,27 @@ public class Mexc extends MexcApi {
     }
 
     /**
-     * @method
-     * @name mexc#fetchBidsAsks
      * @description fetches the bid and ask price and volume for multiple markets
      * @see https://www.mexc.com/api-docs/spot-v3/market-data-endpoints/symbol-order-book-ticker
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchBidsAsks(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBidsAsksCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchBidsAsks(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBidsAsksCore(symbols, params));
     }
 
-    private Object fetchBidsAsksCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchBidsAsksCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Boolean isSingularMarket = false;
         if (((symbols) != null)) {
             Long length = Long.valueOf((long) (symbols).size());
             isSingularMarket = java.util.Objects.equals(length, 1L);
             market = this.market(((symbols) == null || (0) < 0 || (0) >= (symbols).size() ? null : (symbols).get(0)));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBidsAsks", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBidsAsks", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> query = _arr0.second();
         if (java.util.Objects.equals(marketType, "spot")) {
@@ -1408,36 +1350,31 @@ public class Mexc extends MexcApi {
             //
             // when it's single symbol request, the returned structure is different (singular object) for both spot & swap, thus we need to wrap inside array
             if (Boolean.TRUE.equals(isSingularMarket)) {
-                return this.parseTickers(new ArrayList<Object>(Arrays.asList(tickers)), symbols, new HashMap<String, Object>());
+                return new Tickers(this.parseTickers(new ArrayList<Object>(Arrays.asList(tickers)), symbols, new HashMap<String, Object>()));
             }
-            return this.parseTickers(tickers, symbols, new HashMap<String, Object>());
+            return new Tickers(this.parseTickers(tickers, symbols, new HashMap<String, Object>()));
         } else if (java.util.Objects.equals(marketType, "swap")) {
             throw new NotSupported((((this.id + " fetchBidsAsks() is not available for ") + marketType) + " markets"));
         }
         if (Boolean.TRUE.equals(isSingularMarket)) {
             List<Object> missingTickers = new ArrayList<Object>();
             (missingTickers).add(null);
-            return this.parseTickers(missingTickers, symbols, new HashMap<String, Object>());
+            return new Tickers(this.parseTickers(missingTickers, symbols, new HashMap<String, Object>()));
         }
-        return this.parseTickers(null, symbols, new HashMap<String, Object>());
+        return new Tickers(this.parseTickers(null, symbols, new HashMap<String, Object>()));
     }
 
     /**
-     * @method
-     * @name mexc#createMarketBuyOrderWithCost
      * @description create a market buy order by providing the symbol and cost
      * @see https://www.mexc.com/api-docs/spot-v3/spot-account-trade/new-order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createMarketBuyOrderWithCost(String symbol, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(symbol, cost, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createMarketBuyOrderWithCost(String symbol, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(symbol, cost, params));
     }
 
-    private Object createMarketBuyOrderWithCostCore(String symbol, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createMarketBuyOrderWithCostCore(String symbol, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1447,25 +1384,20 @@ public class Mexc extends MexcApi {
         }
         Map<String, Object> req = new HashMap<String, Object>();
         req.put("cost", cost);
-        return (this.createOrder(symbol, "market", "buy", 0.0, null, this.extend(req, parameters))).join();
+        return new Order((this.createOrder(symbol, "market", "buy", 0.0, null, this.extend(req, params))).join());
     }
 
     /**
-     * @method
-     * @name mexc#createMarketSellOrderWithCost
      * @description create a market sell order by providing the symbol and cost
      * @see https://www.mexc.com/api-docs/spot-v3/spot-account-trade/new-order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createMarketSellOrderWithCost(String symbol, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketSellOrderWithCostCore(symbol, cost, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createMarketSellOrderWithCost(String symbol, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketSellOrderWithCostCore(symbol, cost, params));
     }
 
-    private Object createMarketSellOrderWithCostCore(String symbol, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createMarketSellOrderWithCostCore(String symbol, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1475,22 +1407,18 @@ public class Mexc extends MexcApi {
         }
         Map<String, Object> req = new HashMap<String, Object>();
         req.put("cost", cost);
-        return (this.createOrder(symbol, "market", "sell", 0.0, null, this.extend(req, parameters))).join();
+        return new Order((this.createOrder(symbol, "market", "sell", 0.0, null, this.extend(req, params))).join());
     }
 
     /**
-     * @method
-     * @name mexc#createOrder
      * @description create a trade order
      * @see https://www.mexc.com/api-docs/spot-v3/spot-account-trade/new-order // spot
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/place-order // swap
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/place-plan-order // swap trigger
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] only 'isolated' is supported for spot-margin trading
      * @param {float} [params.triggerPrice] The price at which a trigger order is triggered at
      * @param {string} [params.triggerDirection] *swap only* 'ascending' triggers when the price rises to triggerPrice, 'descending' when it falls to it, default is 'ascending'
@@ -1504,30 +1432,29 @@ public class Mexc extends MexcApi {
      * @param {string} [params.externalOid] *contract only* external order ID
      * @param {int} [params.positionMode] *contract only*  1:hedge, 2:one-way, default: the user's current config
      * @param {boolean} [params.test] *spot only* whether to use the test endpoint or not, default is false
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("createOrder", parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("createOrder", params, null);
         String marginMode = _arr0.first();
         Map<String, Object> query = _arr0.second();
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) {
-            return (this.createSpotOrder(market, type, side, amount, price, marginMode, query)).join();
+            return new Order((this.createSpotOrder(market, type, side, amount, price, marginMode, query)).join());
         } else {
-            return (this.createSwapOrder(market, type, side, amount, price, marginMode, query)).join();
+            return new Order((this.createSwapOrder(market, type, side, amount, price, marginMode, query)).join());
         }
     }
 
-    public Map<String, Object> createSpotOrderRequest(Map<String, Object> market, String type, String side, Object amount, Object price, String marginMode, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> createSpotOrderRequest(Map<String, Object> market, String type, String side, Object amount, Object price, String marginMode, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String symbol = this.safeString(market, "symbol", "");
         if ((((((type) == null))) || ((((side) == null))))) {
             throw new ArgumentsRequired((this.id + " createOrder() requires a type and a side argument"));
@@ -1538,7 +1465,7 @@ public class Mexc extends MexcApi {
         request.put("side", orderSide);
         request.put("type", (type).toUpperCase());
         if (java.util.Objects.equals(type, "market")) {
-            Double cost = this.safeNumber2(parameters, "cost", "quoteOrderQty", null);
+            Double cost = this.safeNumber2(params, "cost", "quoteOrderQty", null);
             if (((cost) != null)) {
                 (request).put("quoteOrderQty", this.costToPrecision(symbol, cost));
             } else if (((price) == null)) {
@@ -1555,7 +1482,7 @@ public class Mexc extends MexcApi {
         if (((price) != null)) {
             (request).put("price", this.priceToPrecision(symbol, price));
         }
-        Map<String, Object> paramsWithoutCost = (((java.util.Objects.equals(type, "market"))) ? (this.omit(parameters, "cost")) : (parameters));
+        Map<String, Object> paramsWithoutCost = (((java.util.Objects.equals(type, "market"))) ? (this.omit(params, "cost")) : (params));
         String clientOrderId = this.safeString(paramsWithoutCost, "clientOrderId");
         if (((clientOrderId) != null)) {
             (request).put("newClientOrderId", clientOrderId);
@@ -1585,9 +1512,6 @@ public class Mexc extends MexcApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name mexc#createSpotOrder
      * @description create a trade order
      * @see https://www.mexc.com/api-docs/spot-v3/spot-account-trade/new-order
      * @param {string} market unified symbol of the market to create an order in
@@ -1596,21 +1520,19 @@ public class Mexc extends MexcApi {
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
      * @param {string} [marginMode] only 'isolated' is supported for spot-margin trading
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.postOnly] if true, the order will only be posted if it will be a maker order
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createSpotOrder(Map<String, Object> market, String type, String side, Double amount, Double price, String marginMode, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createSpotOrderCore(market, type, side, amount, price, marginMode, parameters)).thenApply(res -> res == null ? null : new Order(res));
+    public CompletableFuture<Order> createSpotOrder(Map<String, Object> market, String type, String side, Double amount, Double price, String marginMode, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createSpotOrderCore(market, type, side, amount, price, marginMode, params));
     }
 
-    private Object createSpotOrderCore(Map<String, Object> market, String type, String side, Double amount, Double price, String marginMode, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createSpotOrderCore(Map<String, Object> market, String type, String side, Double amount, Double price, String marginMode, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Boolean test = this.safeBool(parameters, "test", false);
-        Map<String, Object> paramsOmitted = this.omit(parameters, "test");
+        Boolean test = this.safeBool(params, "test", false);
+        Map<String, Object> paramsOmitted = this.omit(params, "test");
         Map<String, Object> request = this.createSpotOrderRequest(market, type, side, amount, price, marginMode, paramsOmitted);
         Map<String, Object> response = (this.submitSpotOrder(request, java.util.Objects.equals(test, true))).join();
         //
@@ -1641,14 +1563,14 @@ public class Mexc extends MexcApi {
         if (((this.safeString(order, "amount")) == null)) {
             (order).put("amount", amount);
         }
-        return order;
+        return new Order(order);
     }
 
     public CompletableFuture<Map<String, Object>> submitSpotOrder(Map<String, Object> request, Boolean test) {
-        return BaseExchange.supplyAsync(() -> this.submitSpotOrderCore(request, test)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.submitSpotOrderCore(request, test));
     }
 
-    private Object submitSpotOrderCore(Map<String, Object> request, Boolean test) {
+    private Map<String, Object> submitSpotOrderCore(Map<String, Object> request, Boolean test) {
         if (java.util.Objects.equals(test, true)) {
             return (this.spotPrivatePostOrderTest(request)).join();
         }
@@ -1656,9 +1578,6 @@ public class Mexc extends MexcApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name mexc#createSwapOrder
      * @description create a trade order
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/place-order
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/place-plan-order
@@ -1668,30 +1587,27 @@ public class Mexc extends MexcApi {
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
      * @param {string} [marginMode] only 'isolated' is supported for spot-margin trading
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.triggerPrice] The price at which a trigger order is triggered at
      * @param {bool} [params.postOnly] if true, the order will only be posted if it will be a maker order
      * @param {bool} [params.reduceOnly] indicates if this order is to reduce the size of a position
      * @param {bool} [params.hedged] *swap only* true for hedged mode, false for one way mode, default is false
-     *
      * EXCHANGE SPECIFIC PARAMETERS
      * @param {int} [params.leverage] leverage is necessary on isolated margin
      * @param {long} [params.positionId] it is recommended to fill in this parameter when closing a position
      * @param {string} [params.externalOid] external order ID
      * @param {int} [params.positionMode] 1:hedge, 2:one-way, default: the user's current config
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createSwapOrder(Map<String, Object> market, String type, String side, Double amount, Double price, String marginMode, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createSwapOrderCore(market, type, side, amount, price, marginMode, parameters)).thenApply(res -> res == null ? null : new Order(res));
+    public CompletableFuture<Order> createSwapOrder(Map<String, Object> market, String type, String side, Double amount, Double price, String marginMode, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createSwapOrderCore(market, type, side, amount, price, marginMode, params));
     }
 
-    private Object createSwapOrderCore(Map<String, Object> market, String type, String side, Double amount, Double price, String marginMode, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createSwapOrderCore(Map<String, Object> market, String type, String side, Double amount, Double price, String marginMode, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         String symbol = this.safeString(market, "symbol", "");
-        Long openType = this.safeInteger(parameters, "openType", 2L);
+        Long openType = this.safeInteger(params, "openType", 2L);
         if (((marginMode) != null)) {
             if (java.util.Objects.equals(marginMode, "cross")) {
                 openType = 2L;
@@ -1712,7 +1628,7 @@ public class Mexc extends MexcApi {
         } else {
             orderType = this.parseToInt(type);
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handlePostOnly(java.util.Objects.equals(type, "market"), java.util.Objects.equals(orderType, 2L), parameters);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handlePostOnly(java.util.Objects.equals(type, "market"), java.util.Objects.equals(orderType, 2L), params);
         Boolean postOnly = _arr0.first();
         Map<String, Object> paramsPostOnly = _arr0.second();
         if (Boolean.TRUE.equals(postOnly)) {
@@ -1771,7 +1687,7 @@ public class Mexc extends MexcApi {
         //
         // {"success":true,"code":0,"data":{"orderId":"814218083416790528","ts":1779795118533}}
         //
-        Map<String, Object> data = this.safeDict(response, "data", (Map<String, Object>) null);
+        Map<String, Object> data = this.safeDict(response, "data", null);
         String id = null;
         if (((data) == null)) {
             id = this.safeString(response, "data");
@@ -1781,17 +1697,17 @@ public class Mexc extends MexcApi {
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("id", id);
         _m1.put("timestamp", this.safeInteger(data, "ts"));
-        return this.safeOrder(_m1, market);
+        return new Order(this.safeOrder(_m1, market));
     }
 
-    public CompletableFuture<Map<String, Object>> submitSwapOrder(Map<String, Object> request, String symbol, Long orderType, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.submitSwapOrderCore(request, symbol, orderType, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> submitSwapOrder(Map<String, Object> request, String symbol, Long orderType, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.submitSwapOrderCore(request, symbol, orderType, params));
     }
 
-    private Object submitSwapOrderCore(Map<String, Object> request, String symbol, Long orderType, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Double triggerPrice = this.safeNumber2(parameters, "triggerPrice", "stopPrice", null);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("clientOrderId", "externalOid", "postOnly", "stopPrice", "triggerPrice", "hedged")));
+    private Map<String, Object> submitSwapOrderCore(Map<String, Object> request, String symbol, Long orderType, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Double triggerPrice = this.safeNumber2(params, "triggerPrice", "stopPrice", null);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("clientOrderId", "externalOid", "postOnly", "stopPrice", "triggerPrice", "hedged")));
         if ((((((triggerPrice) != null))) && ((!((triggerPrice) != null && Double.compare((triggerPrice).doubleValue(), (double) (0L)) == 0))))) {
             (request).put("triggerPrice", this.priceToPrecision(symbol, triggerPrice));
             List<?> _arr0 = (List<?>) (this.handleTriggerDirectionAndParams(paramsOmitted, "triggerType", true));
@@ -1819,28 +1735,25 @@ public class Mexc extends MexcApi {
     }
 
     /**
-     * @method
-     * @name mexc#createOrders
      * @description *spot only*  *all orders must have the same symbol* create a list of trade orders
      * @see https://www.mexc.com/api-docs/spot-v3/spot-account-trade/batch-orders
      * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
      * @param {object} [params] extra parameters specific to api endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, params));
     }
 
-    private Object createOrdersCore(List<?> orders, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> createOrdersCore(List<?> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<Object> ordersRequests = new ArrayList<Object>();
         String symbol = null;
-        Map<String, Object> paramsLoop = parameters;
+        Map<String, Object> paramsLoop = params;
         for (int i = 0; i < (int) ((long) (orders).size()); i++) {
-            Map<String, Object> rawOrder = this.safeDict(orders, i, (Map<String, Object>) null);
+            Map<String, Object> rawOrder = this.safeDict(orders, i, null);
             String marketId = this.safeString(rawOrder, "symbol");
             Map<String, Object> market = this.market(marketId);
             if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("spot"))))) {
@@ -1886,27 +1799,21 @@ public class Mexc extends MexcApi {
         //     }
         // ]
         //
-        return this.parseOrders(response, null, null, null, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(response, null, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name mexc#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://www.mexc.com/api-docs/spot-v3/spot-account-trade/query-order // spot
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-order-information-by-order-id // swap
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] only 'isolated' is supported, for spot-margin trading
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOrder() requires a symbol argument"));
         }
@@ -1917,13 +1824,13 @@ public class Mexc extends MexcApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) {
-            String clientOrderId = this.safeString(parameters, "clientOrderId");
+            String clientOrderId = this.safeString(params, "clientOrderId");
             if (((clientOrderId) != null)) {
                 (request).put("origClientOrderId", clientOrderId);
             } else {
                 (request).put("orderId", id);
             }
-            Map<String, Object> paramsOmitted = (((((clientOrderId) != null))) ? (this.omit(parameters, "clientOrderId")) : (parameters));
+            Map<String, Object> paramsOmitted = (((((clientOrderId) != null))) ? (this.omit(params, "clientOrderId")) : (params));
             Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("fetchOrder", paramsOmitted, null);
             String marginMode = _arr0.first();
             Map<String, Object> query = _arr0.second();
@@ -1932,7 +1839,7 @@ public class Mexc extends MexcApi {
                     throw new BadRequest((((this.id + " fetchOrder() does not support marginMode ") + marginMode) + " for spot-margin trading"));
                 }
                 Map<String, Object> marginOrder = (this.spotPrivateGetMarginOrder(this.extend(request, query))).join();
-                return this.parseOrder(this.extend(new HashMap<String, Object>(), marginOrder), market);
+                return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), marginOrder), market));
             }
             Map<String, Object> spotOrder = (this.spotPrivateGetOrder(this.extend(request, query))).join();
             //
@@ -1979,10 +1886,10 @@ public class Mexc extends MexcApi {
             //         "updateTime": 1662153107000
             //     }
             //
-            return this.parseOrder(this.extend(new HashMap<String, Object>(), spotOrder), market);
+            return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), spotOrder), market));
         } else if (Boolean.TRUE.equals(((market) == null ? null : (market).get("swap")))) {
             (request).put("order_id", id);
-            Map<String, Object> response = (this.contractPrivateGetOrderGetOrderId(this.extend(request, parameters))).join();
+            Map<String, Object> response = (this.contractPrivateGetOrderGetOrderId(this.extend(request, params))).join();
             //
             //     {
             //         "success": true,
@@ -2016,43 +1923,36 @@ public class Mexc extends MexcApi {
             //     }
             //
             Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-            return this.parseOrder(this.extend(new HashMap<String, Object>(), data), market);
+            return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), data), market));
         }
-        return this.parseOrder(new HashMap<String, Object>(), market);
+        return new Order(this.parseOrder(new HashMap<String, Object>(), market));
     }
 
     /**
-     * @method
-     * @name mexc#fetchOrders
      * @description fetches information on multiple orders made by the user
      * @see https://www.mexc.com/api-docs/spot-v3/spot-account-trade/all-orders // spot
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-all-historical-orders // swap
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-plan-order-list // swap trigger
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch orders for
      * @param {string} [params.marginMode] only 'isolated' is supported, for spot-margin trading
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
         }
-        Long until = this.safeInteger(parameters, "until");
-        Map<String, Object> paramsOmitted = this.omit(parameters, "until");
+        Long until = this.safeInteger(params, "until");
+        Map<String, Object> paramsOmitted = this.omit(params, "until");
         Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOrders", market, paramsOmitted, null);
         String marketType = _arr0.first();
         Map<String, Object> query = _arr0.second();
@@ -2076,7 +1976,7 @@ public class Mexc extends MexcApi {
                 if (!java.util.Objects.equals(marginMode, "isolated")) {
                     throw new BadRequest((((this.id + " fetchOrders() does not support marginMode ") + marginMode) + " for spot-margin trading"));
                 }
-                return this.parseOrders((this.spotPrivateGetMarginAllOrders(this.extend(request, queryInner))).join(), market, since, limit, new HashMap<String, Object>());
+                return BaseExchange.toArray(this.parseOrders((this.spotPrivateGetMarginAllOrders(this.extend(request, queryInner))).join(), market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
             }
             //
             // spot
@@ -2126,7 +2026,7 @@ public class Mexc extends MexcApi {
             //         }
             //     ]
             //
-            return this.parseOrders((this.spotPrivateGetAllOrders(this.extend(request, queryInner))).join(), market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseOrders((this.spotPrivateGetAllOrders(this.extend(request, queryInner))).join(), market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
         } else {
             if (((since) != null)) {
                 (request).put("start_time", since);
@@ -2193,7 +2093,7 @@ public class Mexc extends MexcApi {
                 //          ]
                 //     }
                 //
-                ordersOfRegular = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+                ordersOfRegular = this.safeList(response, "data", new ArrayList<Object>());
             } else {
                 // the Planorder endpoints work not only for stop-market orders, but also for stop-limit orders that were supposed to have a separate endpoint
                 Map<String, Object> response2 = (this.contractPrivateGetPlanorderListOrders(this.extend(request, query))).join();
@@ -2223,29 +2123,29 @@ public class Mexc extends MexcApi {
                 //         ]
                 //     }
                 //
-                ordersOfTrigger = (List<Object>) (Object) (this.safeList(response2, "data", new ArrayList<Object>()));
+                ordersOfTrigger = this.safeList(response2, "data", new ArrayList<Object>());
             }
             List<Object> merged = this.arrayConcat(ordersOfTrigger, ordersOfRegular);
-            return this.parseOrders(merged, market, since, limit, paramsOmitted);
+            return BaseExchange.toArray(this.parseOrders(merged, market, since, limit, paramsOmitted), Order.class, Order::new);
         }
     }
 
-    public CompletableFuture<List<Order>> fetchOrdersByIds(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersByIdsCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrdersByIds(List<String> ids, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersByIdsCore(ids, symbol, params));
     }
 
-    private Object fetchOrdersByIdsCore(List<String> ids, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersByIdsCore(List<String> ids, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOrdersByIds", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOrdersByIds", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> query = _arr0.second();
         if (java.util.Objects.equals(marketType, "spot")) {
@@ -2287,41 +2187,35 @@ public class Mexc extends MexcApi {
             //         ]
             //     }
             //
-            List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", (List<Object>) null));
-            return this.parseOrders(data, market, null, null, new HashMap<String, Object>());
+            List<Object> data = this.safeList(response, "data", null);
+            return BaseExchange.toArray(this.parseOrders(data, market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
         }
     }
 
     /**
-     * @method
-     * @name mexc#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://www.mexc.com/api-docs/spot-v3/spot-account-trade/current-open-orders // spot
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-current-orders // swap
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-plan-order-list // swap trigger
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] set to true for fetching trigger orders
      * @param {string} [params.marginMode] only 'isolated' is supported, for spot-margin trading
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOpenOrders", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOpenOrders", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if (java.util.Objects.equals(marketType, "spot")) {
@@ -2335,7 +2229,7 @@ public class Mexc extends MexcApi {
                 if (!java.util.Objects.equals(marginMode, "isolated")) {
                     throw new BadRequest((((this.id + " fetchOpenOrders() does not support marginMode ") + marginMode) + " for spot-margin trading"));
                 }
-                return this.parseOrders((this.spotPrivateGetMarginOpenOrders(this.extend(request, query))).join(), market, since, limit, new HashMap<String, Object>());
+                return BaseExchange.toArray(this.parseOrders((this.spotPrivateGetMarginOpenOrders(this.extend(request, query))).join(), market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
             }
             //
             // spot
@@ -2385,7 +2279,7 @@ public class Mexc extends MexcApi {
             //         }
             //     ]
             //
-            return this.parseOrders((this.spotPrivateGetOpenOrders(this.extend(request, query))).join(), market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseOrders((this.spotPrivateGetOpenOrders(this.extend(request, query))).join(), market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
         } else {
             Boolean trigger = this.safeBool2(paramsMarketType, "stop", "trigger", null);
             Map<String, Object> swapParams = this.omit(paramsMarketType, new ArrayList<String>(Arrays.asList("stop", "trigger")));
@@ -2396,113 +2290,95 @@ public class Mexc extends MexcApi {
             if (java.util.Objects.equals(trigger, true)) {
                 (request).put("states", 1L);
                 Map<String, Object> triggerResponse = (this.contractPrivateGetPlanorderListOrders(this.extend(request, swapParams))).join();
-                data = (List<Object>) (Object) (this.safeList(triggerResponse, "data", new ArrayList<Object>()));
+                data = this.safeList(triggerResponse, "data", new ArrayList<Object>());
             } else {
                 Map<String, Object> swapResponse = (this.contractPrivateGetOrderListOpenOrders(this.extend(request, swapParams))).join();
-                data = (List<Object>) (Object) (this.safeList(swapResponse, "data", new ArrayList<Object>()));
+                data = this.safeList(swapResponse, "data", new ArrayList<Object>());
             }
-            return this.parseOrders(data, market, since, limit, swapParams);
+            return BaseExchange.toArray(this.parseOrders(data, market, since, limit, swapParams), Order.class, Order::new);
         }
     }
 
     /**
-     * @method
-     * @name mexc#fetchClosedOrders
      * @description fetches information on multiple closed orders made by the user
      * @see https://www.mexc.com/api-docs/spot-v3/spot-account-trade/all-orders // spot
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-all-historical-orders // swap
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-plan-order-list // swap trigger
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchOrdersByState(3.0, symbol, since, limit, parameters)).join();
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.fetchOrdersByState(3.0, symbol, since, limit, params)).join();
     }
 
     /**
-     * @method
-     * @name mexc#fetchCanceledOrders
      * @description fetches information on multiple canceled orders made by the user
      * @see https://www.mexc.com/api-docs/spot-v3/spot-account-trade/all-orders // spot
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-all-historical-orders // swap
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-plan-order-list // swap trigger
-     * @param {string} symbol unified market symbol of the market orders were made in
      * @param {int} [since] timestamp in ms of the earliest order, default is undefined
      * @param {int} [limit] max number of orders to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchOrdersByState(4.0, symbol, since, limit, parameters)).join();
+    private List<Order> fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.fetchOrdersByState(4.0, symbol, since, limit, params)).join();
     }
 
-    public CompletableFuture<List<Order>> fetchOrdersByState(Double state, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersByStateCore(state, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrdersByState(Double state, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersByStateCore(state, symbol, since, limit, params));
     }
 
-    private Object fetchOrdersByStateCore(Double state, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersByStateCore(Double state, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOrdersByState", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOrdersByState", market, params, null);
         String marketType = _arr0.first();
         if (java.util.Objects.equals(marketType, "spot")) {
             throw new NotSupported(((this.id + " fetchOrdersByState() is not supported for ") + marketType));
         } else {
             (request).put("states", state);
-            return (this.fetchOrders(symbol, since, limit, this.extend(request, parameters))).join();
+            return (this.fetchOrders(symbol, since, limit, this.extend(request, params))).join();
         }
     }
 
     /**
-     * @method
-     * @name mexc#cancelOrder
      * @description cancels an open order
      * @see https://www.mexc.com/api-docs/spot-v3/spot-account-trade/cancel-order // spot
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/cancel-orders // swap
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/cancel-planned-orders // swap trigger
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] set to true for canceling trigger orders
      * @param {string} [params.marginMode] only 'isolated' is supported for spot-margin trading
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelOrder", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelOrder", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<String, Map<String, Object>> _arr1 = this.handleMarginModeAndParams("cancelOrder", paramsMarketType, null);
@@ -2525,7 +2401,7 @@ public class Mexc extends MexcApi {
                     throw new BadRequest((((this.id + " cancelOrder() does not support marginMode ") + marginMode) + " for spot-margin trading"));
                 }
                 List<Object> marginRows = (this.spotPrivateDeleteMarginOrder(this.extend(requestInner, query))).join();
-                return this.parseOrder(this.safeDict(marginRows, 0L, new HashMap<String, Object>()), market);
+                return new Order(this.parseOrder(this.safeDict(marginRows, 0L, new HashMap<String, Object>()), market));
             }
             Map<String, Object> spotResponse = this.extend(new HashMap<String, Object>(), (this.spotPrivateDeleteOrder(this.extend(requestInner, query))).join());
             //
@@ -2562,7 +2438,7 @@ public class Mexc extends MexcApi {
             //         }
             //     ]
             //
-            return this.parseOrder(spotResponse, market);
+            return new Order(this.parseOrder(spotResponse, market));
         } else {
             Boolean trigger = this.safeBool2(query, "stop", "trigger", null);
             String method = this.safeString(this.options, "cancelOrder", "contractPrivatePostOrderCancel");
@@ -2582,7 +2458,7 @@ public class Mexc extends MexcApi {
                 _m2.put("id", id);
                 _m2.put("symbol", this.safeString(market, "symbol"));
                 _m2.put("info", planResponse);
-                return this.safeOrder(_m2, market);
+                return new Order(this.safeOrder(_m2, market));
             } else if (!java.util.Objects.equals(method, "contractPrivatePostOrderCancel")) {
                 throw new NotSupported((this.id + " cancelOrder() not support this method"));
             }
@@ -2600,37 +2476,33 @@ public class Mexc extends MexcApi {
             //         ]
             //     }
             //
-            List<Object> rows = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+            List<Object> rows = this.safeList(response, "data", new ArrayList<Object>());
             Map<String, Object> data = this.safeDict(rows, 0L, new HashMap<String, Object>());
             String errorMsg = this.safeString(data, "errorMsg", "");
             if (!java.util.Objects.equals(errorMsg, "success")) {
                 throw new InvalidOrder(((((this.id + " cancelOrder() the order with id ") + id) + " cannot be cancelled: ") + errorMsg));
             }
-            return this.parseOrder(this.extend(new HashMap<String, Object>(), data), market);
+            return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), data), market));
         }
     }
 
     /**
-     * @method
-     * @name mexc#cancelOrders
      * @description cancel multiple orders
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/cancel-orders
      * @param {string[]} ids order ids
      * @param {string} symbol unified market symbol, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, params));
     }
 
-    private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = (((((symbol) != null))) ? (this.market(symbol)) : (null));
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelOrders", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelOrders", market, params, null);
         String marketType = _arr0.first();
         if (java.util.Objects.equals(marketType, "spot")) {
             throw new NotSupported(((this.id + " cancelOrders() is not supported for ") + marketType));
@@ -2649,38 +2521,34 @@ public class Mexc extends MexcApi {
             //         ]
             //     }
             //
-            List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", (List<Object>) null));
-            return this.parseOrders(data, market, null, null, new HashMap<String, Object>());
+            List<Object> data = this.safeList(response, "data", null);
+            return BaseExchange.toArray(this.parseOrders(data, market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
         }
     }
 
     /**
-     * @method
-     * @name mexc#cancelAllOrders
      * @description cancel all open orders
      * @see https://www.mexc.com/api-docs/spot-v3/spot-account-trade/cancel-all-open-orders-on-a-symbol // spot
      * @see https://www.mexc.com/api-docs/spot-v3/spot-account-trade/cancel-all-orders // spot all symbols
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/cancel-all-orders-under-a-contract // swap
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/cancel-all-planned-orders // swap trigger
      * @param {string} [symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelAllOrders", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelAllOrders", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if (java.util.Objects.equals(marketType, "spot")) {
@@ -2693,7 +2561,7 @@ public class Mexc extends MexcApi {
                 //         "timestamp": 1778744778528
                 //     }
                 //
-                return new ArrayList<Object>();
+                return BaseExchange.toArray(new ArrayList<Object>(), Order.class, Order::new);
             }
             (request).put("symbol", this.safeString(market, "id"));
             List<Object> response = (this.spotPrivateDeleteOpenOrders(this.extend(request, paramsMarketType))).join();
@@ -2711,7 +2579,7 @@ public class Mexc extends MexcApi {
             //         },
             //     ]
             //
-            return this.parseOrders(response, market, null, null, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseOrders(response, market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
         } else {
             if (((symbol) != null)) {
                 (request).put("symbol", this.safeString(market, "id"));
@@ -2728,12 +2596,12 @@ public class Mexc extends MexcApi {
             //
             if (java.util.Objects.equals(method, "contractPrivatePostOrderCancelAll")) {
                 Map<String, Object> swapResponse = (this.contractPrivatePostOrderCancelAll(this.extend(request, paramsMarketType))).join();
-                return this.parseOrders(this.safeList(swapResponse, "data", new ArrayList<Object>()), market, null, null, new HashMap<String, Object>());
+                return BaseExchange.toArray(this.parseOrders(this.safeList(swapResponse, "data", new ArrayList<Object>()), market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
             } else if (java.util.Objects.equals(method, "contractPrivatePostPlanorderCancelAll")) {
                 Map<String, Object> planResponse = (this.contractPrivatePostPlanorderCancelAll(this.extend(request, paramsMarketType))).join();
-                return this.parseOrders(this.safeList(planResponse, "data", new ArrayList<Object>()), market, null, null, new HashMap<String, Object>());
+                return BaseExchange.toArray(this.parseOrders(this.safeList(planResponse, "data", new ArrayList<Object>()), market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
             }
-            return new ArrayList<Object>();
+            return BaseExchange.toArray(new ArrayList<Object>(), Order.class, Order::new);
         }
     }
 
@@ -2929,7 +2797,7 @@ public class Mexc extends MexcApi {
         String sideRaw = this.safeString(order, "side");
         String side = (((java.util.Objects.equals(isContract, true))) ? (this.parseContractOrderSide(sideRaw)) : (this.parseOrderSide(sideRaw)));
         Long timestamp = this.safeIntegerN(order, new ArrayList<String>(Arrays.asList("time", "createTime", "transactTime")));
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String feeCurrency = this.safeString(order, "feeCurrency");
         if (((feeCurrency) != null)) {
             String takerFee = this.safeString(order, "takerFee");
@@ -3025,15 +2893,15 @@ public class Mexc extends MexcApi {
         return this.safeString(statuses, (orderType), orderType);
     }
 
-    public CompletableFuture<Map<String, Object>> fetchAccountHelper(String type, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchAccountHelperCore(type, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> fetchAccountHelper(String type, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchAccountHelperCore(type, params));
     }
 
-    private Object fetchAccountHelperCore(String type, Map<String, Object> parameters) {
+    private Map<String, Object> fetchAccountHelperCore(String type, Map<String, Object> params) {
         if (java.util.Objects.equals(type, "spot")) {
-            return (this.spotPrivateGetAccount(parameters)).join();
+            return (this.spotPrivateGetAccount(params)).join();
         } else if (java.util.Objects.equals(type, "swap")) {
-            Map<String, Object> response = (this.contractPrivateGetAccountAssets(parameters)).join();
+            Map<String, Object> response = (this.contractPrivateGetAccountAssets(params)).join();
             //
             //     {
             //         "success":true,
@@ -3062,29 +2930,26 @@ public class Mexc extends MexcApi {
     }
 
     /**
-     * @method
-     * @name mexc#fetchAccounts
      * @description fetch all the accounts associated with a profile
      * @see https://www.mexc.com/api-docs/spot-v3/spot-account-trade/account-information // spot
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-all-account-assets // swap
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [account structures]{@link https://docs.ccxt.com/?id=account-structure} indexed by the account type
      */
-    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Account::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(params));
     }
 
-    private Object fetchAccountsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Account> fetchAccountsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // TODO: is the below endpoints suitable for fetchAccounts?
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchAccounts", (Map<String, Object>) null, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchAccounts", null, params, null);
         String marketType = _arr0.first();
         Map<String, Object> query = _arr0.second();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> response = (this.fetchAccountHelper(marketType, query)).join();
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "balances", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "balances", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             Object account = ((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i));
@@ -3097,24 +2962,19 @@ public class Mexc extends MexcApi {
             _m1.put("info", account);
             (result).add(_m1);
         }
-        return result;
+        return BaseExchange.toArray(result, Account.class, Account::new);
     }
 
     /**
-     * @method
-     * @name mexc#fetchTradingFee
      * @description fetch the trading fees for a market
      * @see https://www.mexc.com/api-docs/spot-v3/spot-account-trade/query-symbol-commission
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, parameters)).thenApply(TradingFeeInterface::new);
+    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, params));
     }
 
-    private Object fetchTradingFeeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFeeInterface fetchTradingFeeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -3124,7 +2984,7 @@ public class Mexc extends MexcApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.spotPrivateGetTradeFee(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.spotPrivateGetTradeFee(this.extend(request, params))).join();
         //
         //  {
         //      "data":{
@@ -3144,7 +3004,7 @@ public class Mexc extends MexcApi {
         _m0.put("taker", this.safeNumber(data, "takerCommission", null));
         _m0.put("percentage", null);
         _m0.put("tierBased", null);
-        return _m0;
+        return new TradingFeeInterface(_m0);
     }
 
     public Balances customParseBalance(Map<String, Object> response, String marketType) {
@@ -3212,17 +3072,17 @@ public class Mexc extends MexcApi {
         Boolean isSwapType = java.util.Objects.equals(marketType, "swap");
         List<Object> wallet = null;
         if (Boolean.TRUE.equals(isMarginType)) {
-            wallet = (List<Object>) (Object) (this.safeList(response, "assets", new ArrayList<Object>()));
+            wallet = this.safeList(response, "assets", new ArrayList<Object>());
         } else if (Boolean.TRUE.equals(isSwapType)) {
-            wallet = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+            wallet = this.safeList(response, "data", new ArrayList<Object>());
         } else {
-            wallet = (List<Object>) (Object) (this.safeList(response, "balances", new ArrayList<Object>()));
+            wallet = this.safeList(response, "balances", new ArrayList<Object>());
         }
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
         if (Boolean.TRUE.equals(isMarginType)) {
             for (int i = 0; i < (int) ((long) (wallet).size()); i++) {
-                Map<String, Object> entry = this.safeDict(wallet, i, (Map<String, Object>) null);
+                Map<String, Object> entry = this.safeDict(wallet, i, null);
                 Map<String, Object> base = this.safeDict(entry, "baseAsset", new HashMap<String, Object>());
                 Map<String, Object> quote = this.safeDict(entry, "quoteAsset", new HashMap<String, Object>());
                 String baseCode = this.safeCurrencyCode(this.safeString(base, "asset"), null);
@@ -3237,7 +3097,7 @@ public class Mexc extends MexcApi {
             return this.safeBalance(result);
         } else if (Boolean.TRUE.equals(isSwapType)) {
             for (int i2 = 0; i2 < (int) ((long) (wallet).size()); i2++) {
-                Map<String, Object> entry2 = this.safeDict(wallet, i2, (Map<String, Object>) null);
+                Map<String, Object> entry2 = this.safeDict(wallet, i2, null);
                 String currencyId = this.safeString(entry2, "currency");
                 String code = this.safeCurrencyCode(currencyId, null);
                 Map<String, Object> account = this.account();
@@ -3250,7 +3110,7 @@ public class Mexc extends MexcApi {
             return this.safeBalance(result);
         } else {
             for (int i3 = 0; i3 < (int) ((long) (wallet).size()); i3++) {
-                Map<String, Object> entry3 = this.safeDict(wallet, i3, (Map<String, Object>) null);
+                Map<String, Object> entry3 = this.safeDict(wallet, i3, null);
                 String currencyId2 = this.safeString(entry3, "asset");
                 String code2 = this.safeCurrencyCode(currencyId2, null);
                 Map<String, Object> account2 = this.account();
@@ -3276,27 +3136,23 @@ public class Mexc extends MexcApi {
     }
 
     /**
-     * @method
-     * @name mexc#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://www.mexc.com/api-docs/spot-v3/spot-account-trade/account-information // spot
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-all-account-assets // swap
      * @see https://mexcdevelop.github.io/apidocs/spot_v3_en/#isolated-account
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.symbols] // required for margin, market id's separated by commas
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBalance", (Map<String, Object>) null, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBalance", null, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         String marginMode = this.safeString(paramsMarketType, "marginMode");
@@ -3306,7 +3162,7 @@ public class Mexc extends MexcApi {
             String parsedSymbols = null;
             String symbol = this.safeString(paramsOmitted2, "symbol");
             if (((symbol) == null)) {
-                List<Object> symbols = (List<Object>) (Object) (this.safeList(paramsOmitted2, "symbols", (List<Object>) null));
+                List<Object> symbols = this.safeList(paramsOmitted2, "symbols", null);
                 if (((symbols) != null)) {
                     List<String> symbolIds = this.marketIds(symbols);
                     parsedSymbols = String.join(",", symbolIds);
@@ -3319,7 +3175,7 @@ public class Mexc extends MexcApi {
             (request).put("symbols", parsedSymbols);
             Map<String, Object> paramsOmitted = this.omit(paramsOmitted2, new ArrayList<String>(Arrays.asList("symbol", "symbols")));
             Map<String, Object> isolatedAccount = (this.spotPrivateGetMarginIsolatedAccount(this.extend(request, paramsOmitted))).join();
-            return this.customParseBalance(isolatedAccount, "margin");
+            return new Balances(this.customParseBalance(isolatedAccount, "margin"));
         }
         //
         // spot
@@ -3407,33 +3263,26 @@ public class Mexc extends MexcApi {
         //
         if (java.util.Objects.equals(marketType, "spot")) {
             Map<String, Object> spotAccount = (this.spotPrivateGetAccount(this.extend(request, paramsOmitted2))).join();
-            return this.customParseBalance(spotAccount, marketType);
+            return new Balances(this.customParseBalance(spotAccount, marketType));
         } else if (java.util.Objects.equals(marketType, "swap")) {
             Map<String, Object> contractAccount = (this.contractPrivateGetAccountAssets(this.extend(request, paramsOmitted2))).join();
-            return this.customParseBalance(contractAccount, marketType);
+            return new Balances(this.customParseBalance(contractAccount, marketType));
         }
         throw new NotSupported((this.id + " fetchBalance() not support this method"));
     }
 
     /**
-     * @method
-     * @name mexc#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://www.mexc.com/api-docs/spot-v3/spot-account-trade/account-trade-list // spot
      * @see https://mexcdevelop.github.io/apidocs/contract_v1_en/#get-all-transaction-details-of-the-user-s-order // swap legacy endpoint
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch trades for
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchMyTrades() requires a symbol argument"));
         }
@@ -3441,7 +3290,7 @@ public class Mexc extends MexcApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchMyTrades", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchMyTrades", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -3480,7 +3329,7 @@ public class Mexc extends MexcApi {
             //         }
             //     ]
             //
-            return this.parseTrades(spotTrades, market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseTrades(spotTrades, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
         } else {
             if (((since) != null)) {
                 (request).put("start_time", since);
@@ -3516,39 +3365,31 @@ public class Mexc extends MexcApi {
             //         ]
             //     }
             //
-            List<Object> swapTrades = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-            return this.parseTrades(swapTrades, market, since, limit, new HashMap<String, Object>());
+            List<Object> swapTrades = this.safeList(response, "data", new ArrayList<Object>());
+            return BaseExchange.toArray(this.parseTrades(swapTrades, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
         }
     }
 
     /**
-     * @method
-     * @name mexc#fetchOrderTrades
      * @description fetch all the trades made from a single order
      * @see https://www.mexc.com/api-docs/spot-v3/spot-account-trade/account-trade-list // spot
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-trade-records-by-order-id // swap
-     * @param {string} id order id
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, params));
     }
 
-    private Object fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOrderTrades", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOrderTrades", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> query = _arr0.second();
         if (java.util.Objects.equals(marketType, "spot")) {
@@ -3579,7 +3420,7 @@ public class Mexc extends MexcApi {
             //         }
             //     ]
             //
-            return this.parseTrades(spotTrades, market, since, limit, query);
+            return BaseExchange.toArray(this.parseTrades(spotTrades, market, since, limit, query), Trade.class, Trade::new);
         } else {
             (request).put("order_id", id);
             Map<String, Object> response = (this.contractPrivateGetOrderDealDetailsOrderId(this.extend(request, query))).join();
@@ -3606,18 +3447,18 @@ public class Mexc extends MexcApi {
             //         ]
             //     }
             //
-            List<Object> swapTrades = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-            return this.parseTrades(swapTrades, market, since, limit, query);
+            List<Object> swapTrades = this.safeList(response, "data", new ArrayList<Object>());
+            return BaseExchange.toArray(this.parseTrades(swapTrades, market, since, limit, query), Trade.class, Trade::new);
         }
     }
 
-    public CompletableFuture<Map<String, Object>> modifyMarginHelper(String symbol, Double amount, String addOrReduce, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, addOrReduce, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<MarginModification> modifyMarginHelper(String symbol, Double amount, String addOrReduce, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, addOrReduce, params));
     }
 
-    private Object modifyMarginHelperCore(String symbol, Double amount, String addOrReduce, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Long positionId = this.safeInteger(parameters, "positionId");
+    private MarginModification modifyMarginHelperCore(String symbol, Double amount, String addOrReduce, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Long positionId = this.safeInteger(params, "positionId");
         if (((positionId) == null)) {
             throw new ArgumentsRequired((this.id + " modifyMarginHelper() requires a positionId parameter"));
         }
@@ -3628,79 +3469,64 @@ public class Mexc extends MexcApi {
         request.put("positionId", positionId);
         request.put("amount", amount);
         request.put("type", addOrReduce);
-        Map<String, Object> response = (this.contractPrivatePostPositionChangeMargin(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.contractPrivatePostPositionChangeMargin(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
         //         "code": 0
         //     }
-        return response;
+        return new MarginModification(response);
     }
 
     /**
-     * @method
-     * @name mexc#reduceMargin
      * @description remove margin from a position
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/modify-position-margin
-     * @param {string} symbol unified market symbol
      * @param {float} amount the amount of margin to remove
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
-    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, params));
     }
 
-    private Object reduceMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.modifyMarginHelper(symbol, amount, "SUB", parameters)).join();
+    private MarginModification reduceMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new MarginModification((this.modifyMarginHelper(symbol, amount, "SUB", params)).join());
     }
 
     /**
-     * @method
-     * @name mexc#addMargin
      * @description add margin
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/modify-position-margin
-     * @param {string} symbol unified market symbol
      * @param {float} amount amount of margin to add
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
-    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, params));
     }
 
-    private Object addMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.modifyMarginHelper(symbol, amount, "ADD", parameters)).join();
+    private MarginModification addMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new MarginModification((this.modifyMarginHelper(symbol, amount, "ADD", params)).join());
     }
 
     /**
-     * @method
-     * @name mexc#setLeverage
      * @description set the level of leverage for a market
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/modify-leverage
      * @param {float} leverage the rate of leverage
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, params));
     }
 
-    private Object setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("leverage", leverage);
-        Long positionId = this.safeInteger(parameters, "positionId");
+        Long positionId = this.safeInteger(params, "positionId");
         if (((positionId) == null)) {
-            Double openType = this.safeNumber(parameters, "openType", null);
-            Double positionType = this.safeNumber(parameters, "positionType", null);
-            Map<String, Object> market = (Map<String, Object>) null;
+            Double openType = this.safeNumber(params, "openType", null);
+            Double positionType = this.safeNumber(params, "positionType", null);
+            Map<String, Object> market = null;
             if (((symbol) != null)) {
                 market = this.market(symbol);
             }
@@ -3714,30 +3540,25 @@ public class Mexc extends MexcApi {
         } else {
             (request).put("positionId", positionId);
         }
-        return (this.contractPrivatePostPositionChangeLeverage(this.extend(request, parameters))).join();
+        return (this.contractPrivatePostPositionChangeLeverage(this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name mexc#fetchFundingHistory
      * @description fetch the history of funding payments paid and received on this account
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-funding-fee-details
-     * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch funding history for
      * @param {int} [limit] the maximum number of funding history structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
-    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingHistory::new).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingHistory> fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
             market = this.market(symbol);
@@ -3746,7 +3567,7 @@ public class Mexc extends MexcApi {
         if (((limit) != null)) {
             (request).put("page_size", limit);
         }
-        Map<String, Object> response = (this.contractPrivateGetPositionFundingRecords(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.contractPrivateGetPositionFundingRecords(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
@@ -3780,7 +3601,7 @@ public class Mexc extends MexcApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> resultList = (List<Object>) (Object) (this.safeList(data, "resultList", new ArrayList<Object>()));
+        List<Object> resultList = this.safeList(data, "resultList", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (resultList).size()); i++) {
             Object entry = ((resultList) == null || (i) < 0 || (i) >= (resultList).size() ? null : (resultList).get(i));
@@ -3795,19 +3616,24 @@ public class Mexc extends MexcApi {
             _m0.put("amount", this.safeNumber(entry, "funding", null));
             (result).add(_m0);
         }
-        return result;
+        return BaseExchange.toArray(result, FundingHistory.class, FundingHistory::new);
     }
 
     public Map<String, Object> parseFundingRate(Map<String, Object> contract, Map<String, Object> market) {
         //
+        // fetchFundingRate, fetchFundingRates
+        //
         //     {
         //         "symbol": "BTC_USDT",
-        //         "fundingRate": 0.000014,
-        //         "maxFundingRate": 0.003,
-        //         "minFundingRate": -0.003,
+        //         "fundingRate": 0.000074,
+        //         "maxFundingRate": 0.0018,
+        //         "minFundingRate": -0.0018,
         //         "collectCycle": 8,
-        //         "nextSettleTime": 1643241600000,
-        //         "timestamp": 1643240373359
+        //         "nextSettleTime": 1797465600000,
+        //         "timestamp": 1797446612372,
+        //         "idxPrice": 42962,
+        //         "fairPrice": 42946.2,
+        //         "fundingType": 0
         //     }
         //
         // watchFundingRate
@@ -3831,8 +3657,8 @@ public class Mexc extends MexcApi {
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", contract);
         _m0.put("symbol", symbol);
-        _m0.put("markPrice", null);
-        _m0.put("indexPrice", null);
+        _m0.put("markPrice", this.safeNumber(contract, "fairPrice", null));
+        _m0.put("indexPrice", this.safeNumber(contract, "idxPrice", null));
         _m0.put("interestRate", null);
         _m0.put("estimatedSettlePrice", null);
         _m0.put("timestamp", timestamp);
@@ -3851,84 +3677,74 @@ public class Mexc extends MexcApi {
     }
 
     /**
-     * @method
-     * @name mexc#fetchFundingInterval
      * @description fetch the current funding rate interval
      * @see https://www.mexc.com/api-docs/futures/market-endpoints/get-funding-rate
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingInterval(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingIntervalCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingInterval(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingIntervalCore(symbol, params));
     }
 
-    private Object fetchFundingIntervalCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchFundingRate(symbol, parameters)).join();
+    private FundingRate fetchFundingIntervalCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new FundingRate((this.fetchFundingRate(symbol, params)).join());
     }
 
     /**
-     * @method
-     * @name mexc#fetchFundingRate
      * @description fetch the current funding rate
      * @see https://www.mexc.com/api-docs/futures/market-endpoints/get-funding-rate
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, params));
     }
 
-    private Object fetchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.contractPublicGetFundingRateSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.contractPublicGetFundingRateSymbol(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
         //         "code": 0,
         //         "data": {
         //             "symbol": "BTC_USDT",
-        //             "fundingRate": 0.000014,
-        //             "maxFundingRate": 0.003,
-        //             "minFundingRate": -0.003,
+        //             "fundingRate": 0.000074,
+        //             "maxFundingRate": 0.0018,
+        //             "minFundingRate": -0.0018,
         //             "collectCycle": 8,
-        //             "nextSettleTime": 1643241600000,
-        //             "timestamp": 1643240373359
+        //             "nextSettleTime": 1797465600000,
+        //             "timestamp": 1797446612372,
+        //             "idxPrice": 42962,
+        //             "fairPrice": 42946.2,
+        //             "fundingType": 0
         //         }
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseFundingRate(result, market);
+        return new FundingRate(this.parseFundingRate(result, market));
     }
 
     /**
-     * @method
-     * @name mexc#fetchFundingRates
      * @description fetch the current funding rates of multiple swap markets
      * @see https://www.mexc.com/api-docs/futures/market-endpoints/get-funding-rate
      * @param {string[]} [symbols] unified market symbols, all swap markets are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexed by market symbols
      */
-    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, parameters)).thenApply(FundingRates::new);
+    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, params));
     }
 
-    private Object fetchFundingRatesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRates fetchFundingRatesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, "swap", true, false, false);
-        Map<String, Object> response = (this.contractPublicGetFundingRate(parameters)).join();
+        Map<String, Object> response = (this.contractPublicGetFundingRate(params)).join();
         //
         //     {
         //         "success": true,
@@ -3949,27 +3765,23 @@ public class Mexc extends MexcApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseFundingRates(data, symbolsNormalized);
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return new FundingRates(this.parseFundingRates(data, symbolsNormalized));
     }
 
     /**
-     * @method
-     * @name mexc#fetchFundingRateHistory
      * @description fetches historical funding rate prices
      * @see https://www.mexc.com/api-docs/futures/market-endpoints/get-funding-rate-history
      * @param {string} symbol unified symbol of the market to fetch the funding rate history for
      * @param {int} [since] not used by mexc, but filtered internally by ccxt
      * @param {int} [limit] mexc limit is page_size default 20, maximum is 100
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
-    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingRateHistory::new).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingRateHistory> fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchFundingRateHistory() requires a symbol argument"));
         }
@@ -3982,7 +3794,7 @@ public class Mexc extends MexcApi {
         if (((limit) != null)) {
             (request).put("page_size", limit);
         }
-        Map<String, Object> response = (this.contractPublicGetFundingRateHistory(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.contractPublicGetFundingRateHistory(this.extend(request, params))).join();
         //
         //    {
         //        "success": true,
@@ -4007,8 +3819,8 @@ public class Mexc extends MexcApi {
         //        }
         //    }
         //
-        Map<String, Object> data = this.safeDict(response, "data", (Map<String, Object>) null);
-        List<Object> result = (List<Object>) (Object) (this.safeList(data, "resultList", new ArrayList<Object>()));
+        Map<String, Object> data = this.safeDict(response, "data", null);
+        List<Object> result = this.safeList(data, "resultList", new ArrayList<Object>());
         List<Object> rates = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (result).size()); i++) {
             Object entry = ((result) == null || (i) < 0 || (i) >= (result).size() ? null : (result).get(i));
@@ -4023,30 +3835,26 @@ public class Mexc extends MexcApi {
             _m0.put("datetime", this.iso8601(timestamp));
             (rates).add(_m0);
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(rates, "timestamp"));
-        return this.filterBySymbolSinceLimit(sorted, (String) (((market) == null ? null : (market).get("symbol"))), since, limit, false);
+        List<Object> sorted = this.sortBy(rates, "timestamp");
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(sorted, (String) (((market) == null ? null : (market).get("symbol"))), since, limit, false), FundingRateHistory.class, FundingRateHistory::new);
     }
 
     /**
-     * @method
-     * @name mexc#fetchLeverageTiers
      * @description retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes, if a market has a leverage tier of 0, then the leverage tiers cannot be obtained for this market
      * @see https://www.mexc.com/api-docs/futures/market-endpoints/get-contract-info
-     * @param {string[]} [symbols] list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [leverage tiers structures]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}, indexed by market symbols
      */
-    public CompletableFuture<LeverageTiers> fetchLeverageTiers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLeverageTiersCore(symbols, parameters)).thenApply(LeverageTiers::new);
+    public CompletableFuture<LeverageTiers> fetchLeverageTiers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLeverageTiersCore(symbols, params));
     }
 
-    private Object fetchLeverageTiersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private LeverageTiers fetchLeverageTiersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, "swap", true, true, false);
-        Map<String, Object> response = (this.contractPublicGetDetail(parameters)).join();
+        Map<String, Object> response = (this.contractPublicGetDetail(params)).join();
         //
         //     {
         //         "success":true,
@@ -4092,8 +3900,8 @@ public class Mexc extends MexcApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", (List<Object>) null));
-        return this.parseLeverageTiers(data, symbolsNormalized, "symbol");
+        List<Object> data = this.safeList(response, "data", null);
+        return new LeverageTiers(this.parseLeverageTiers(data, symbolsNormalized, "symbol"));
     }
 
     public List<Object> parseMarketLeverageTiers(Object info, Map<String, Object> market) {
@@ -4201,27 +4009,24 @@ public class Mexc extends MexcApi {
     }
 
     /**
-     * @method
-     * @name mexc#fetchDepositAddressesByNetwork
      * @description fetch a dictionary of addresses for a currency, indexed by network
      * @see https://www.mexc.com/api-docs/spot-v3/wallet-endpoints/deposit-address-supporting-network
      * @param {string} code unified currency code of the currency for the deposit address
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [address structures]{@link https://docs.ccxt.com/?id=address-structure} indexed by the network
      */
-    public CompletableFuture<Map<String, Object>> fetchDepositAddressesByNetwork(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesByNetworkCore(code, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> fetchDepositAddressesByNetwork(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesByNetworkCore(code, params));
     }
 
-    private Object fetchDepositAddressesByNetworkCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchDepositAddressesByNetworkCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("coin", ((currency) == null ? null : (currency).get("id")));
-        String networkCode = this.safeString(parameters, "network");
+        String networkCode = this.safeString(params, "network");
         String networkId = null;
         if (((networkCode) != null)) {
             // createDepositAddress and fetchDepositAddress use a different network-id compared to withdraw
@@ -4238,7 +4043,7 @@ public class Mexc extends MexcApi {
         if (((networkId) != null)) {
             (request).put("network", networkId);
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, "network");
+        Map<String, Object> paramsOmitted = this.omit(params, "network");
         List<Object> response = (this.spotPrivateGetCapitalDepositAddress(this.extend(request, paramsOmitted))).join();
         //
         //    [
@@ -4252,33 +4057,29 @@ public class Mexc extends MexcApi {
         //        ...
         //    ]
         //
-        List<Object> addressStructures = this.parseDepositAddresses(response, (List<String>) null, false, new HashMap<String, Object>());
+        List<Object> addressStructures = this.parseDepositAddresses(response, null, false, new HashMap<String, Object>());
         return this.indexBy(addressStructures, "network");
     }
 
     /**
-     * @method
-     * @name mexc#createDepositAddress
      * @description create a currency deposit address
      * @see https://www.mexc.com/api-docs/spot-v3/wallet-endpoints/generate-deposit-address-supporting-network
      * @param {string} code unified currency code of the currency for the deposit address
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.network] the blockchain network name
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> createDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> createDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createDepositAddressCore(code, params));
     }
 
-    private Object createDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress createDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("coin", ((currency) == null ? null : (currency).get("id")));
-        String networkCode = this.safeString(parameters, "network");
+        String networkCode = this.safeString(params, "network");
         if (((networkCode) == null)) {
             throw new ArgumentsRequired((this.id + " createDepositAddress requires a `network` parameter"));
         }
@@ -4296,7 +4097,7 @@ public class Mexc extends MexcApi {
         if (((networkId) != null)) {
             (request).put("network", networkId);
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, "network");
+        Map<String, Object> paramsOmitted = this.omit(params, "network");
         Map<String, Object> response = (this.spotPrivatePostCapitalDepositAddress(this.extend(request, paramsOmitted))).join();
         //     {
         //        "coin": "EOS",
@@ -4304,27 +4105,22 @@ public class Mexc extends MexcApi {
         //        "address": "zzqqqqqqqqqq",
         //        "memo": "MX10068"
         //     }
-        return this.parseDepositAddress(response, currency);
+        return new DepositAddress(this.parseDepositAddress(response, currency));
     }
 
     /**
-     * @method
-     * @name mexc#fetchDepositAddress
      * @description fetch the deposit address for a currency associated with this account
      * @see https://www.mexc.com/api-docs/spot-v3/wallet-endpoints/deposit-address-supporting-network
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.network] the chain of currency, this only apply for multi-chain currency, and there is no need for single chain currency
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String network = this.safeString(parameters, "network");
-        Map<String, Object> addressStructures = (this.fetchDepositAddressesByNetwork(code, parameters)).join();
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String network = this.safeString(params, "network");
+        Map<String, Object> addressStructures = (this.fetchDepositAddressesByNetwork(code, params)).join();
         String key = null;
         if (((network) != null)) {
             key = this.networkIdToCode(network, code);
@@ -4338,38 +4134,31 @@ public class Mexc extends MexcApi {
                 key = this.safeString(keys, 0L);
             }
         }
-        if ((((((key) == null))) || ((((this.safeDict(addressStructures, key, (Map<String, Object>) null)) == null))))) {
+        if ((((((key) == null))) || ((((this.safeDict(addressStructures, key, null)) == null))))) {
             String networkDisplay = (((((network) != null))) ? (network) : (""));
             throw new InvalidAddress((((((this.id + " fetchDepositAddress() cannot find a deposit address for ") + code) + ", and network") + networkDisplay) + "consider creating one using .createDepositAddress() method or in MEXC website"));
         }
-        return this.safeDict(addressStructures, key, (Map<String, Object>) null);
+        return new DepositAddress(this.safeDict(addressStructures, key, null));
     }
 
     /**
-     * @method
-     * @name mexc#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://www.mexc.com/api-docs/spot-v3/wallet-endpoints/deposit-historysupporting-network
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         String rawNetwork = null;
         if (((code) != null)) {
-            rawNetwork = this.safeString(parameters, "network");
+            rawNetwork = this.safeString(params, "network");
         }
         if (((code) != null)) {
             currency = this.currency(code);
@@ -4390,7 +4179,7 @@ public class Mexc extends MexcApi {
             }
             (request).put("limit", limit);
         }
-        Map<String, Object> paramsOmitted = (((((rawNetwork) != null))) ? (this.omit(parameters, "network")) : (parameters));
+        Map<String, Object> paramsOmitted = (((((rawNetwork) != null))) ? (this.omit(params, "network")) : (params));
         List<Object> response = (this.spotPrivateGetCapitalDepositHisrec(this.extend(request, paramsOmitted))).join();
         //
         // [
@@ -4411,31 +4200,24 @@ public class Mexc extends MexcApi {
         //     }
         // ]
         //
-        return this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name mexc#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://www.mexc.com/api-docs/spot-v3/wallet-endpoints/withdraw-history-supporting-network
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("coin", ((currency) == null ? null : (currency).get("id")));
@@ -4449,7 +4231,7 @@ public class Mexc extends MexcApi {
             }
             (request).put("limit", limit);
         }
-        List<Object> response = (this.spotPrivateGetCapitalWithdrawHistory(this.extend(request, parameters))).join();
+        List<Object> response = (this.spotPrivateGetCapitalWithdrawHistory(this.extend(request, params))).join();
         //
         // [
         //     {
@@ -4473,7 +4255,7 @@ public class Mexc extends MexcApi {
         //     }
         // ]
         //
-        return this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     public Map<String, Object> parseTransaction(Map<String, Object> transaction, Map<String, Object> currency) {
@@ -4550,7 +4332,7 @@ public class Mexc extends MexcApi {
         String amountString = this.safeString(transaction, "amount");
         String address = this.safeString(transaction, "address");
         String txid = this.safeString2(transaction, "transHash", "txId");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String feeCostString = this.safeString(transaction, "transactionFee");
         if (((feeCostString) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -4614,23 +4396,19 @@ public class Mexc extends MexcApi {
     }
 
     /**
-     * @method
-     * @name mexc#closeAllPositions
      * @description closes all open swap positions
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/close-all
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> closeAllPositions(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.closeAllPositionsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> closeAllPositions(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.closeAllPositionsCore(params));
     }
 
-    private Object closeAllPositionsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> closeAllPositionsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.contractPrivatePostPositionCloseAll(parameters)).join();
+        Map<String, Object> response = (this.contractPrivatePostPositionCloseAll(params)).join();
         //
         //     {
         //         "success": true,
@@ -4638,54 +4416,45 @@ public class Mexc extends MexcApi {
         //         "data": []
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parsePositions(data, null, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parsePositions(data, null, new HashMap<String, Object>()), Position.class, Position::new);
     }
 
     /**
-     * @method
-     * @name mexc#fetchPosition
      * @description fetch data on a single open contract trade position
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-open-positions
      * @param {string} symbol unified market symbol of the market the position is held in, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, parameters)).thenApply(Position::new);
+    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, params));
     }
 
-    private Object fetchPositionCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Position fetchPositionCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        List<Object> response = (List<Object>) (Object) ((this.fetchPositions((List<String>) null, this.extend(request, parameters))).join());
-        return this.safeDict(response, 0L, (Map<String, Object>) null);
+        List<Object> response = (List<Object>) (Object) ((this.fetchPositions((List<String>) null, this.extend(request, params))).join());
+        return new Position(this.safeDict(response, 0L, null));
     }
 
     /**
-     * @method
-     * @name mexc#fetchPositions
      * @description fetch all open positions
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-open-positions
-     * @param {string[]|undefined} symbols list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.contractPrivateGetPositionOpenPositions(parameters)).join();
+        Map<String, Object> response = (this.contractPrivateGetPositionOpenPositions(params)).join();
         //
         //     {
         //         "success": true,
@@ -4716,8 +4485,8 @@ public class Mexc extends MexcApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parsePositions(data, symbols, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parsePositions(data, symbols, new HashMap<String, Object>()), Position.class, Position::new);
     }
 
     public Map<String, Object> parsePosition(Map<String, Object> position, Map<String, Object> market) {
@@ -4838,22 +4607,18 @@ public class Mexc extends MexcApi {
     }
 
     /**
-     * @method
-     * @name mexc#fetchTransfer
      * @description fetches a transfer
      * @see https://mexcdevelop.github.io/apidocs/spot_v2_en/#internal-assets-transfer-order-inquiry
      * @param {string} id transfer id
      * @param {string} [code] not used by mexc fetchTransfer
-     * @param {object} params extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<TransferEntry> fetchTransfer(String id, String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransferCore(id, code, parameters)).thenApply(TransferEntry::new);
+    public CompletableFuture<TransferEntry> fetchTransfer(String id, String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransferCore(id, code, params));
     }
 
-    private Object fetchTransferCore(String id, String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTransfer", (Map<String, Object>) null, parameters, null);
+    private TransferEntry fetchTransferCore(String id, String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTransfer", null, params, null);
         String marketType = _arr0.first();
         Map<String, Object> query = _arr0.second();
         if (((this.markets) == null)) {
@@ -4877,39 +4642,34 @@ public class Mexc extends MexcApi {
             //     }
             //
             Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-            return this.parseTransfer(data, (Map<String, Object>) null);
+            return new TransferEntry(this.parseTransfer(data, null));
         }
         throw new NotSupported(((this.id + " fetchTransfer() is not supported for ") + marketType));
     }
 
     /**
-     * @method
-     * @name mexc#fetchTransfers
      * @description fetch a history of internal transfers made on an account
      * @see https://www.mexc.com/api-docs/spot-v3/wallet-endpoints/query-user-universal-transfer-history // spot universal transfer
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-asset-transfer-records // swap
      * @param {string} [code] unified currency code of the currency transferred
-     * @param {int} [since] the earliest time in ms to fetch transfers for
      * @param {int} [limit] the maximum number of  transfers structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.fromAccountType] 'SPOT' for spot wallet, 'FUTURES' for contract wallet
      * @param {string} [params.toAccountType] 'SPOT' for spot wallet, 'FUTURES' for contract wallet
-     * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(TransferEntry::new).collect(Collectors.toList()));
+    public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, params));
     }
 
-    private Object fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTransfers", (Map<String, Object>) null, parameters, null);
+    private List<TransferEntry> fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTransfers", null, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
@@ -4964,37 +4724,32 @@ public class Mexc extends MexcApi {
             //     ],
             //     "total": 1
             // }
-            return this.parseTransfers(this.safeList(response, "rows", new ArrayList<Object>()), currency, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseTransfers(this.safeList(response, "rows", new ArrayList<Object>()), currency, since, limit, new HashMap<String, Object>()), TransferEntry.class, TransferEntry::new);
         } else if (java.util.Objects.equals(marketType, "swap")) {
             if (((limit) != null)) {
                 (request).put("page_size", limit);
             }
             Map<String, Object> response2 = (this.contractPrivateGetAccountTransferRecord(this.extend(request, paramsToAccountType))).join();
-            Map<String, Object> data = this.safeDict(response2, "data", (Map<String, Object>) null);
-            return this.parseTransfers(this.safeList(data, "resultList", new ArrayList<Object>()), currency, since, limit, new HashMap<String, Object>());
+            Map<String, Object> data = this.safeDict(response2, "data", null);
+            return BaseExchange.toArray(this.parseTransfers(this.safeList(data, "resultList", new ArrayList<Object>()), currency, since, limit, new HashMap<String, Object>()), TransferEntry.class, TransferEntry::new);
         }
-        return this.parseTransfers(new ArrayList<Object>(), currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransfers(new ArrayList<Object>(), currency, since, limit, new HashMap<String, Object>()), TransferEntry.class, TransferEntry::new);
     }
 
     /**
-     * @method
-     * @name mexc#transfer
      * @description transfer currency internally between wallets on the same account
      * @see https://www.mexc.com/api-docs/spot-v3/wallet-endpoints/user-universal-transfer
-     * @param {string} code unified currency code
      * @param {float} amount amount to transfer
      * @param {string} fromAccount account to transfer from
      * @param {string} toAccount account to transfer to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.symbol] market symbol required for margin account transfers eg:BTCUSDT
-     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, parameters)).thenApply(TransferEntry::new);
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, params));
     }
 
-    private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TransferEntry transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -5020,14 +4775,14 @@ public class Mexc extends MexcApi {
         request.put("toAccountType", toId);
         Boolean isIsolatedMargin = (((java.util.Objects.equals(fromId, "ISOLATED_MARGIN"))) || ((java.util.Objects.equals(toId, "ISOLATED_MARGIN"))));
         if (Boolean.TRUE.equals(isIsolatedMargin)) {
-            String symbol = this.safeString(parameters, "symbol");
+            String symbol = this.safeString(params, "symbol");
             if (((symbol) == null)) {
                 throw new ArgumentsRequired((this.id + " transfer() requires a symbol argument for isolated margin"));
             }
             Map<String, Object> market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
         }
-        Map<String, Object> paramsOmitted = parameters;
+        Map<String, Object> paramsOmitted = params;
         if (Boolean.TRUE.equals(isIsolatedMargin)) {
             paramsOmitted = this.omit(paramsOmitted, "symbol");
         }
@@ -5042,7 +4797,7 @@ public class Mexc extends MexcApi {
         _m0.put("amount", amount);
         _m0.put("fromAccount", fromAccount);
         _m0.put("toAccount", toAccount);
-        return this.extend(transaction, _m0);
+        return new TransferEntry(this.extend(transaction, _m0));
     }
 
     public Map<String, Object> parseTransfer(Map<String, Object> transfer, Map<String, Object> currency) {
@@ -5138,31 +4893,26 @@ public class Mexc extends MexcApi {
     }
 
     /**
-     * @method
-     * @name mexc#withdraw
      * @description make a withdrawal
      * @see https://www.mexc.com/api-docs/spot-v3/wallet-endpoints/withdrawnew // on-chain withdrawal
      * @see https://www.mexc.com/api-docs/spot-v3/wallet-endpoints/internal-transfer // internal transfer
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @param {object} [params.internal] false by default, set to true for an "internal transfer"
      * @param {object} [params.toAccountType] skipped by default, set to 'EMAIL|UID|MOBILE' when making an "internal transfer"
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "tag", null));
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "tag", null));
         String tagResolved = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsWithdrawTag = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Boolean internal = this.safeBool(paramsWithdrawTag, "internal", false);
@@ -5182,7 +4932,7 @@ public class Mexc extends MexcApi {
             //       "id":"7213fea8e94b4a5593d507237e5a555b"
             //     }
             //
-            return this.parseTransaction(responseForInternal, currency);
+            return new Transaction(this.parseTransaction(responseForInternal, currency));
         }
         Object networks = ((this.options) == null ? null : (this.options).get("networks"));
         String networkRaw = this.safeString2(paramsWithdrawTag, "network", "netWork");
@@ -5205,29 +4955,25 @@ public class Mexc extends MexcApi {
         //       "id":"7213fea8e94b4a5593d507237e5a555b"
         //     }
         //
-        return this.parseTransaction(response, currency);
+        return new Transaction(this.parseTransaction(response, currency));
     }
 
     /**
-     * @method
-     * @name mexc#setPositionMode
      * @description set hedged to true or false for a market
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/modify-user-position-mode
      * @param {bool} hedged set to true to use dualSidePosition
      * @param {string} symbol not used by setPositionMode ()
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setPositionMode(Boolean hedged, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setPositionModeCore(hedged, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> setPositionMode(Boolean hedged, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setPositionModeCore(hedged, symbol, params));
     }
 
-    private Object setPositionModeCore(Boolean hedged, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setPositionModeCore(Boolean hedged, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long positionMode = Long.valueOf(((Boolean.TRUE.equals(hedged)) ? (1L) : (2L)));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("positionMode", positionMode);
-        Map<String, Object> response = (this.contractPrivatePostPositionChangePositionMode(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.contractPrivatePostPositionChangePositionMode(this.extend(request, params))).join();
         //
         //     {
         //         "success":true,
@@ -5238,21 +4984,18 @@ public class Mexc extends MexcApi {
     }
 
     /**
-     * @method
-     * @name mexc#fetchPositionMode
      * @description fetchs the position mode, hedged or one way, hedged for binance is set identically for all linear markets or all inverse markets
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-user-position-mode
      * @param {string} symbol not used by mexc fetchPositionMode
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an object detailing whether the market is in hedged or one-way mode
      */
-    public CompletableFuture<PositionModeInfo> fetchPositionMode(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionModeCore(symbol, parameters)).thenApply(PositionModeInfo::new);
+    public CompletableFuture<PositionModeInfo> fetchPositionMode(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionModeCore(symbol, params));
     }
 
-    private Object fetchPositionModeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.contractPrivateGetPositionPositionMode(parameters)).join();
+    private PositionModeInfo fetchPositionModeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.contractPrivateGetPositionPositionMode(params)).join();
         //
         //     {
         //         "success":true,
@@ -5264,28 +5007,24 @@ public class Mexc extends MexcApi {
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
         _m0.put("hedged", (java.util.Objects.equals(positionMode, 1L)));
-        return _m0;
+        return new PositionModeInfo(_m0);
     }
 
     /**
-     * @method
-     * @name mexc#fetchTransactionFees
      * @description fetch deposit and withdrawal fees
      * @see https://www.mexc.com/api-docs/spot-v3/wallet-endpoints/query-the-currency-information
      * @param {string[]|undefined} codes returns fees for all currencies if undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<Map<String, Object>> fetchTransactionFees(List<String> codes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransactionFeesCore(codes, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> fetchTransactionFees(List<String> codes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransactionFeesCore(codes, params));
     }
 
-    private Object fetchTransactionFeesCore(List<String> codes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchTransactionFeesCore(List<String> codes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> response = (this.spotPrivateGetCapitalConfigGetall(parameters)).join();
+        List<Object> response = (this.spotPrivateGetCapitalConfigGetall(params)).join();
         //
         //    [
         //       {
@@ -5363,10 +5102,10 @@ public class Mexc extends MexcApi {
         //        ]
         //    }
         //
-        List<Object> networkList = (List<Object>) (Object) (this.safeList(transaction, "networkList", new ArrayList<Object>()));
+        List<Object> networkList = this.safeList(transaction, "networkList", new ArrayList<Object>());
         Map<String, Object> result = new HashMap<String, Object>();
         for (int j = 0; j < (int) ((long) (networkList).size()); j++) {
-            Map<String, Object> networkEntry = this.safeDict(networkList, j, (Map<String, Object>) null);
+            Map<String, Object> networkEntry = this.safeDict(networkList, j, null);
             String networkId = this.safeString(networkEntry, "network");
             String networkCode = this.safeString(((this.options) == null ? null : (this.options).get("networks")), networkId, networkId);
             Double fee = this.safeNumber(networkEntry, "withdrawFee", null);
@@ -5376,24 +5115,20 @@ public class Mexc extends MexcApi {
     }
 
     /**
-     * @method
-     * @name mexc#fetchDepositWithdrawFees
      * @description fetch deposit and withdrawal fees
      * @see https://www.mexc.com/api-docs/spot-v3/wallet-endpoints/query-the-currency-information
      * @param {string[]|undefined} codes returns fees for all currencies if undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<DepositWithdrawFees> fetchDepositWithdrawFees(List<String> codes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeesCore(codes, parameters)).thenApply(DepositWithdrawFees::new);
+    public CompletableFuture<DepositWithdrawFees> fetchDepositWithdrawFees(List<String> codes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeesCore(codes, params));
     }
 
-    private Object fetchDepositWithdrawFeesCore(List<String> codes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositWithdrawFees fetchDepositWithdrawFeesCore(List<String> codes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> response = (this.spotPrivateGetCapitalConfigGetall(parameters)).join();
+        List<Object> response = (this.spotPrivateGetCapitalConfigGetall(params)).join();
         //
         //    [
         //       {
@@ -5423,7 +5158,7 @@ public class Mexc extends MexcApi {
         //       ...
         //    ]
         //
-        return this.parseDepositWithdrawFees(response, codes, "coin");
+        return new DepositWithdrawFees(this.parseDepositWithdrawFees(response, codes, "coin"));
     }
 
     public Map<String, Object> parseDepositWithdrawFee(Object fee, Map<String, Object> currency) {
@@ -5453,11 +5188,11 @@ public class Mexc extends MexcApi {
         //        ]
         //    }
         //
-        List<Object> networkList = (List<Object>) (Object) (this.safeList(fee, "networkList", new ArrayList<Object>()));
+        List<Object> networkList = this.safeList(fee, "networkList", new ArrayList<Object>());
         Map<String, Object> result = (Map<String, Object>) (Object) (this.depositWithdrawFee(fee));
         Map<String, Object> networks = new HashMap<String, Object>();
         for (int j = 0; j < (int) ((long) (networkList).size()); j++) {
-            Map<String, Object> networkEntry = this.safeDict(networkList, j, (Map<String, Object>) null);
+            Map<String, Object> networkEntry = this.safeDict(networkList, j, null);
             String networkId = this.safeString(networkEntry, "network");
             String networkCode = this.networkIdToCode(networkId, this.safeString(currency, "code"));
             if (((networkCode) != null)) {
@@ -5478,27 +5213,22 @@ public class Mexc extends MexcApi {
     }
 
     /**
-     * @method
-     * @name mexc#fetchLeverage
      * @description fetch the set leverage for a market
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-position-leverage-multipliers
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [leverage structure]{@link https://docs.ccxt.com/?id=leverage-structure}
      */
-    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, parameters)).thenApply(Leverage::new);
+    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, params));
     }
 
-    private Object fetchLeverageCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Leverage fetchLeverageCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.contractPrivateGetPositionLeverage(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.contractPrivateGetPositionLeverage(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
@@ -5529,8 +5259,8 @@ public class Mexc extends MexcApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseLeverageList(data, market);
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return new Leverage(this.parseLeverageList(data, market));
     }
 
     public Map<String, Object> parseLeverageList(List<Object> leverages, Map<String, Object> market) {
@@ -5539,7 +5269,7 @@ public class Mexc extends MexcApi {
         Long shortLeverage = null;
         Long numLeverages = Long.valueOf((long) (leverages).size());
         for (int i = 0; i < java.util.Objects.requireNonNullElse(numLeverages, 0L).intValue(); i++) {
-            Map<String, Object> entry = this.safeDict(leverages, i, (Map<String, Object>) null);
+            Map<String, Object> entry = this.safeDict(leverages, i, null);
             Long openType = this.safeInteger(entry, "openType");
             Long positionType = this.safeInteger(entry, "positionType");
             if (java.util.Objects.equals(positionType, 1L)) {
@@ -5569,19 +5299,16 @@ public class Mexc extends MexcApi {
         return _m0;
     }
 
-    public Pair<String, Map<String, Object>> handleMarginModeAndParams(String methodName, Map<String, Object> parameters, String defaultValue) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Pair<String, Map<String, Object>> handleMarginModeAndParams(String methodName, Map<String, Object> params, String defaultValue) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         /**
-         * @ignore
-         * @method
          * @description marginMode specified by params["marginMode"], this.options["marginMode"], this.options["defaultMarginMode"], params["margin"] = true or this.options["defaultType"] = 'margin'
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @param {bool} [params.margin] true for trading spot-margin
          * @returns {Array} the marginMode in lowercase
          */
         String defaultType = this.safeString(this.options, "defaultType");
-        Boolean isMargin = this.safeBool(parameters, "margin", false);
-        Pair<String, Map<String, Object>> _arr0 = super.handleMarginModeAndParams(methodName, parameters, defaultValue);
+        Boolean isMargin = this.safeBool(params, "margin", false);
+        Pair<String, Map<String, Object>> _arr0 = super.handleMarginModeAndParams(methodName, params, defaultValue);
         String marginMode = _arr0.first();
         Map<String, Object> paramsMarginMode = _arr0.second();
         if ((((java.util.Objects.equals(defaultType, "margin"))) || ((Boolean.TRUE.equals(isMargin))))) {
@@ -5591,26 +5318,21 @@ public class Mexc extends MexcApi {
     }
 
     /**
-     * @method
-     * @name mexc#fetchPositionsHistory
      * @description fetches historical positions
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/get-historical-positions
      * @param {string[]} [symbols] unified contract symbols
      * @param {int} [since] not used by mexc fetchPositionsHistory
      * @param {int} [limit] the maximum amount of candles to fetch, default=1000
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     *
      * EXCHANGE SPECIFIC PARAMETERS
      * @param {int} [params.type] position type，1: long, 2: short
      * @param {int} [params.page_num] current page number, default is 1
-     * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositionsHistory(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsHistoryCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositionsHistory(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsHistoryCore(symbols, since, limit, params));
     }
 
-    private Object fetchPositionsHistoryCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsHistoryCore(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -5625,7 +5347,7 @@ public class Mexc extends MexcApi {
         if (((limit) != null)) {
             (request).put("page_size", limit);
         }
-        Map<String, Object> response = (this.contractPrivateGetPositionListHistoryPositions(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.contractPrivateGetPositionListHistoryPositions(this.extend(request, params))).join();
         //
         //    {
         //        success: true,
@@ -5666,29 +5388,25 @@ public class Mexc extends MexcApi {
         //        ]
         //    }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        List<Object> positions = this.parsePositions(data, symbols, parameters);
-        return this.filterBySinceLimit(positions, since, limit, "timestamp", false);
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        List<Object> positions = this.parsePositions(data, symbols, params);
+        return BaseExchange.toArray(this.filterBySinceLimit(positions, since, limit, "timestamp", false), Position.class, Position::new);
     }
 
     /**
-     * @method
-     * @name mexc#setMarginMode
      * @description set margin mode to 'cross' or 'isolated'
      * @see https://www.mexc.com/api-docs/futures/account-and-trading-endpoints/modify-leverage
      * @param {string} marginMode 'cross' or 'isolated'
      * @param {string} [symbol] required when there is no position, else provide params["positionId"]
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.positionId] required when a position is set
      * @param {string} [params.direction] "long" or "short" required when there is no position
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, params));
     }
 
-    private Object setMarginModeCore(String marginMode, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setMarginModeCore(String marginMode, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -5700,11 +5418,11 @@ public class Mexc extends MexcApi {
         if (((!java.util.Objects.equals(marginModeLower, "isolated")) && (!java.util.Objects.equals(marginModeLower, "cross")))) {
             throw new BadRequest((this.id + " setMarginMode() marginMode argument should be isolated or cross"));
         }
-        Long leverage = this.safeInteger(parameters, "leverage");
+        Long leverage = this.safeInteger(params, "leverage");
         if (((leverage) == null)) {
             throw new ArgumentsRequired((this.id + " setMarginMode() requires a leverage parameter"));
         }
-        String direction = this.safeStringLower2(parameters, "direction", "positionId");
+        String direction = this.safeStringLower2(params, "direction", "positionId");
         Long openType = Long.valueOf((((java.util.Objects.equals(marginModeLower, "isolated"))) ? (1L) : (2L)));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("leverage", leverage);
@@ -5715,7 +5433,7 @@ public class Mexc extends MexcApi {
         if (((direction) != null)) {
             (request).put("positionType", (((java.util.Objects.equals(direction, "short"))) ? (2L) : (1L)));
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, "direction");
+        Map<String, Object> paramsOmitted = this.omit(params, "direction");
         Map<String, Object> response = (this.contractPrivatePostPositionChangeLeverage(this.extend(request, paramsOmitted))).join();
         //
         // { success: true, code: '0' }
@@ -5727,16 +5445,16 @@ public class Mexc extends MexcApi {
         return Long.valueOf((java.util.Objects.requireNonNullElse(this.milliseconds(), 0L).longValue() - java.util.Objects.requireNonNullElse(this.safeInteger(this.options, "timeDifference", 0L), 0L).longValue()));
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> requestHeaders = (Map<String, Object>) null;
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> requestHeaders = null;
         String requestBody = null;
         String section = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String access = ((api) == null || (1) < 0 || (1) >= (api).size() ? null : (api).get(1));
-        String pathValue = this.implodeParams(path, parameters);
-        Object paramsValue = this.omit(parameters, this.extractParams(path));
+        String pathValue = this.implodeParams(path, params);
+        Object paramsValue = this.omit(params, this.extractParams(path));
         String url = "";
         if (((java.util.Objects.equals(section, "spot")) || (java.util.Objects.equals(section, "broker")))) {
             if (java.util.Objects.equals(section, "broker")) {

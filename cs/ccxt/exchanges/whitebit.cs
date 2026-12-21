@@ -205,7 +205,7 @@ public partial class whitebit : Exchange
         IDictionary<string, object> depositLimits = this.safeDict(networkLimits, "deposit", new Dictionary<string, object>() {});
         IDictionary<string, object> withdrawLimits = this.safeDict(networkLimits, "withdraw", new Dictionary<string, object>() {});
         List<object> allNetworks = this.arrayConcat(depositsNetworks, withdrawsNetworks);
-        for (int j = 0; j < (allNetworks).Count; j++)
+        for (int j = 0; j < ((allNetworks)?.Count ?? 0); j++)
         {
             string networkId = this.safeString(allNetworks, j, "");
             string networkCode = this.networkIdToCode(networkId, code);
@@ -485,7 +485,7 @@ public partial class whitebit : Exchange
         //
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         List<object> symbols = this.symbols;
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbols[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -929,7 +929,7 @@ public partial class whitebit : Exchange
                 List<object> response = await this.v4PrivatePostOrders(this.extend(request, paramsOmitted));
                 // Search for order in active orders response (array format)
                 List<object> orders = response;
-                for (int i = 0; i < (orders).Count; i++)
+                for (int i = 0; i < ((orders)?.Count ?? 0); i++)
                 {
                     IDictionary<string, object> order = ((IDictionary<string, object>)orders[i]);
                     string orderId = this.safeString(order, "orderId", "");
@@ -1008,7 +1008,7 @@ public partial class whitebit : Exchange
         bool? onlyContractSymbols = true;
         if ((symbolsNormalized != null))
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 string symbol = ((string)symbolsNormalized[i]);
                 Dictionary<string, object> market = this.market(symbol);
@@ -1023,12 +1023,8 @@ public partial class whitebit : Exchange
         {
             onlyContractSymbols = false;
         }
-        IList<object> _tuple3 = this.handleMarketTypeAndParams("fetchTickers", null, parameters);
-        string marketType = ((string)_tuple3[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple3[1]);
-        (string?, IDictionary<string, object>) _tuple4 = this.handleOptionStringAndParams(paramsMarketType, "fetchTickers", "method");
-        string methodOption = _tuple4.Item1;
-        IDictionary<string, object> paramsMethod = _tuple4.Item2;
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchTickers", null, parameters);
+        (string methodOption, IDictionary<string, object> paramsMethod) = this.handleOptionStringAndParams(paramsMarketType, "fetchTickers", "method");
         string method = methodOption;
         if ((method == null))
         {
@@ -1576,9 +1572,7 @@ public partial class whitebit : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "market", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "side", side } };
-        IList<object> _tuple5 = this.handleParamString(parameters, "cost");
-        string cost = ((string)_tuple5[0]);
-        IDictionary<string, object> paramsCost = ((IDictionary<string, object>)_tuple5[1]);
+        (string cost, IDictionary<string, object> paramsCost) = this.handleParamString(parameters, "cost");
         if ((cost != null))
         {
             if ((((side != "buy")) || ((type != "market"))))
@@ -1625,9 +1619,7 @@ public partial class whitebit : Exchange
         {
             throw new NotSupported((this.id + " createOrder() timeInForce IOC is only supported for limit orders"));
         }
-        (string?, IDictionary<string, object>) _tuple6 = this.handleMarginModeAndParams("createOrder", paramsOmitted);
-        string marginMode = _tuple6.Item1;
-        IDictionary<string, object> query = _tuple6.Item2;
+        (string marginMode, IDictionary<string, object> query) = this.handleMarginModeAndParams("createOrder", paramsOmitted);
         if (postOnly)
         {
             request["postOnly"] = true;
@@ -1839,16 +1831,12 @@ public partial class whitebit : Exchange
             market = this.market(symbol);
             request["market"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         }
-        IList<object> _tuple7 = this.handleMarketTypeAndParams("cancelAllOrders", market, parameters);
-        string marketType = ((string)_tuple7[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple7[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("cancelAllOrders", market, parameters);
         List<object> requestType = new List<object>();
         IDictionary<string, object> requestParams = paramsMarketType;
         if ((marketType == "spot"))
         {
-            (bool?, IDictionary<string, object>) _tuple8 = this.handleOptionBoolAndParams(paramsMarketType, "cancelAllOrders", "isMargin", false);
-            bool? isMargin = _tuple8.Item1;
-            IDictionary<string, object> paramsIsMargin = _tuple8.Item2;
+            (bool? isMargin, IDictionary<string, object> paramsIsMargin) = this.handleOptionBoolAndParams(paramsMarketType, "cancelAllOrders", "isMargin", false);
             requestParams = paramsIsMargin;
             if ((isMargin == true))
             {
@@ -1896,14 +1884,14 @@ public partial class whitebit : Exchange
         }
         // Fetch both open and closed orders in parallel
         List<Task<List<ccxt.Order>>> promises = new List<Task<List<ccxt.Order>>>() { this.FetchOpenOrders(symbol, since, limit, parameters), this.FetchClosedOrders(symbol, since, limit, parameters) };
-        List<ccxt.Order>[] _whenAll9 = await Task.WhenAll(promises);
-        List<ccxt.Order> openOrders = _whenAll9[0];
-        List<ccxt.Order> closedOrders = _whenAll9[1];
+        List<ccxt.Order>[] _whenAll3 = await Task.WhenAll(promises);
+        List<ccxt.Order> openOrders = _whenAll3[0];
+        List<ccxt.Order> closedOrders = _whenAll3[1];
         List<ccxt.Order> allOrders = this.arrayConcat(openOrders, closedOrders);
         // Sort by timestamp (most recent first)
         List<ccxt.Order> sortedOrders = this.sortBy(allOrders, "timestamp", true);
         // Apply limit if specified (since and symbol filtering already handled by individual methods)
-        Int64 sortedOrdersLength = (sortedOrders).Count;
+        Int64 sortedOrdersLength = ((sortedOrders)?.Count ?? 0);
         if (((limit != null) && (sortedOrdersLength > limit)))
         {
             return ccxt.BaseExchange.ToOrderList(this.arraySlice(sortedOrders, 0, limit));
@@ -2006,9 +1994,7 @@ public partial class whitebit : Exchange
         {
             await this.loadMarkets();
         }
-        IList<object> _tuple10 = this.handleMarketTypeAndParams("fetchBalance", null, parameters);
-        string marketType = ((string)_tuple10[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple10[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchBalance", null, parameters);
         if ((marketType == "swap"))
         {
             Dictionary<string, object> collateral = await this.v4PrivatePostCollateralAccountBalance(paramsMarketType);
@@ -2704,9 +2690,7 @@ public partial class whitebit : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple11 = this.handleParamString(parameters, "tag");
-        string tag = ((string)_tuple11[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple11[1]);
+        (string tag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         if ((this.markets == null))
         {
             await this.loadMarkets();
@@ -3038,7 +3022,7 @@ public partial class whitebit : Exchange
         }
         string symbolValue = this.symbol(symbol);
         ccxt.FundingRates response = await this.FetchFundingRates(new List<object>() { symbolValue }, parameters);
-        ccxt.FundingRate fundingRate = ((symbolValue) is string _key13 && (response).fundingRates?.TryGetValue(_key13, out var _item12) == true ? _item12 : default(ccxt.FundingRate));
+        ccxt.FundingRate fundingRate = ((symbolValue) is string _key5 && (response).fundingRates?.TryGetValue(_key5, out var _item4) == true ? _item4 : default(ccxt.FundingRate));
         return fundingRate;
     }
 
@@ -3185,9 +3169,7 @@ public partial class whitebit : Exchange
         {
             request["limit"] = limit;
         }
-        IList<object> _tuple14 = this.handleUntilOption("endDate", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple14[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple14[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endDate", request, parameters);
         Dictionary<string, object> response = await this.v4PrivatePostCollateralAccountFundingHistory(this.extend(requestUntil, paramsUntil));
         //
         //     {
@@ -3231,7 +3213,7 @@ public partial class whitebit : Exchange
     public virtual List<ccxt.FundingHistory> parseFundingHistories(IList<object> contracts, IDictionary<string, object> market = null, Int64? since = null, Int64? limit = null)
     {
         List<ccxt.FundingHistory> result = new List<ccxt.FundingHistory>();
-        for (int i = 0; i < (contracts).Count; i++)
+        for (int i = 0; i < ((contracts)?.Count ?? 0); i++)
         {
             IDictionary<string, object> contract = this.safeDict(contracts, i);
             result.Add(new ccxt.FundingHistory(this.parseFundingHistory(contract, market)));
@@ -3429,9 +3411,7 @@ public partial class whitebit : Exchange
         {
             request["limit"] = limit;
         }
-        IList<object> _tuple15 = this.handleUntilOption("to", request, parameters, 0.001);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple15[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple15[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("to", request, parameters, 0.001);
         Dictionary<string, object> response = await this.v4PrivatePostConvertHistory(this.extend(requestUntil, paramsUntil));
         //
         //     {
@@ -3540,9 +3520,7 @@ public partial class whitebit : Exchange
         {
             request["limit"] = since;
         }
-        IList<object> _tuple16 = this.handleUntilOption("endDate", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple16[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple16[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endDate", request, parameters);
         List<object> response = await this.v4PrivatePostCollateralAccountPositionsHistory(this.extend(requestUntil, paramsUntil));
         //
         //     [
@@ -3735,9 +3713,7 @@ public partial class whitebit : Exchange
             throw new ArgumentsRequired((this.id + " fetchFundingRateHistory() requires a symbol argument"));
         }
         Int64 maxLimit = 100L;
-        (bool?, IDictionary<string, object>) _tuple17 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
-        bool? paginate = _tuple17.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple17.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, paramsPaginate, maxLimit);
@@ -3752,9 +3728,7 @@ public partial class whitebit : Exchange
         {
             request["startDate"] = Math.Round((((double)(since ?? 0L)) / 1000.0));
         }
-        IList<object> _tuple18 = this.handleUntilOption("endDate", request, paramsPaginate, 0.001);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple18[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple18[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endDate", request, paramsPaginate, 0.001);
         if ((limit != null))
         {
             requestUntil["limit"] = limit;
@@ -3798,7 +3772,7 @@ public partial class whitebit : Exchange
         Dictionary<string, object> publicHeaders = new Dictionary<string, object>() {};
         publicHeaders["User-Agent"] = ((("ccxt/" + this.id) + "-") + this.version);
         string pathWithParams = ("/" + this.implodeParams(path, parameters));
-        string apiUrl = this.safeString(((version) is string _key20 && this.urlsApiSections?.TryGetValue(_key20, out var _item19) == true ? _item19 : null), accessibility);
+        string apiUrl = this.safeString(((version) is string _key7 && this.urlsApiSections?.TryGetValue(_key7, out var _item6) == true ? _item6 : null), accessibility);
         if ((apiUrl == null))
         {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
@@ -3820,9 +3794,7 @@ public partial class whitebit : Exchange
             string nonce = this.incrementingNonce().ToString();
             byte[] secret = System.Text.Encoding.UTF8.GetBytes((this.secret) ?? "");
             string request = (((("/" + "api") + "/") + version) + pathWithParams);
-            (bool?, IDictionary<string, object>) _tuple21 = this.handleOptionBoolAndParams(parameters, "sign", "nonceWindow", false);
-            bool? nonceWindow = _tuple21.Item1;
-            IDictionary<string, object> requestParams = _tuple21.Item2;
+            (bool? nonceWindow, IDictionary<string, object> requestParams) = this.handleOptionBoolAndParams(parameters, "sign", "nonceWindow", false);
             privateBody = this.json(this.extend(new Dictionary<string, object>() { { "request", request }, { "nonce", nonce }, { "nonceWindow", nonceWindow } }, requestParams));
             string payload = this.stringToBase64(privateBody);
             string signature = this.hmac(System.Text.Encoding.UTF8.GetBytes((payload) ?? ""), secret, sha512);

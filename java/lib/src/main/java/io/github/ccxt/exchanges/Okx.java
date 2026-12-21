@@ -66,10 +66,10 @@ public class Okx extends OkxApi {
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("id", "okx"); put("name", "OKX"); put("countries", new ArrayList<String>(Arrays.asList("CN", "US"))); put("version", "v5"); put("rateLimit", 110L); put("pro", true); put("certified", true); put("has", new HashMap<String, Object>() {{ put("CORS", null); put("spot", true); put("margin", true); put("swap", true); put("future", true); put("option", true); put("addMargin", true); put("borrowCrossMargin", true); put("cancelAllOrders", false); put("cancelAllOrdersAfter", true); put("cancelOrder", true); put("cancelOrders", true); put("cancelOrdersForSymbols", true); put("closeAllPositions", false); put("closePosition", true); put("createConvertTrade", true); put("createDepositAddress", false); put("createMarketBuyOrderWithCost", true); put("createMarketSellOrderWithCost", true); put("createOrder", true); put("createOrders", true); put("createOrderWithTakeProfitAndStopLoss", true); put("createPostOnlyOrder", true); put("createReduceOnlyOrder", true); put("createStopLimitOrder", true); put("createStopLossOrder", true); put("createStopMarketOrder", true); put("createStopOrder", true); put("createTakeProfitOrder", true); put("createTrailingPercentOrder", true); put("createTriggerOrder", true); put("editOrder", true); put("editOrders", true); put("fetchAccounts", true); put("fetchAllGreeks", true); put("fetchBalance", true); put("fetchBidsAsks", null); put("fetchBorrowInterest", true); put("fetchBorrowRateHistories", true); put("fetchBorrowRateHistory", true); put("fetchCanceledOrders", true); put("fetchClosedOrder", null); put("fetchClosedOrders", true); put("fetchConvertCurrencies", true); put("fetchConvertQuote", true); put("fetchConvertTrade", true); put("fetchConvertTradeHistory", true); put("fetchCrossBorrowRate", true); put("fetchCrossBorrowRates", true); put("fetchCurrencies", true); put("fetchDeposit", true); put("fetchDepositAddress", true); put("fetchDepositAddresses", false); put("fetchDepositAddressesByNetwork", true); put("fetchDeposits", true); put("fetchDepositsWithdrawals", false); put("fetchDepositWithdrawFee", "emulated"); put("fetchDepositWithdrawFees", true); put("fetchFundingHistory", true); put("fetchFundingInterval", true); put("fetchFundingIntervals", false); put("fetchFundingRate", true); put("fetchFundingRateHistory", true); put("fetchFundingRates", true); put("fetchGreeks", true); put("fetchIndexOHLCV", true); put("fetchIsolatedBorrowRate", false); put("fetchIsolatedBorrowRates", false); put("fetchL3OrderBook", false); put("fetchLedger", true); put("fetchLedgerEntry", null); put("fetchLeverage", true); put("fetchLeverageTiers", false); put("fetchLongShortRatio", false); put("fetchLongShortRatioHistory", true); put("fetchMarginAdjustmentHistory", true); put("fetchMarketLeverageTiers", true); put("fetchMarkets", true); put("fetchMarkOHLCV", true); put("fetchMarkPrice", true); put("fetchMarkPrices", true); put("fetchMySettlementHistory", true); put("fetchMyTrades", true); put("fetchOHLCV", true); put("fetchOpenInterest", true); put("fetchOpenInterestHistory", true); put("fetchOpenInterests", true); put("fetchOpenOrder", null); put("fetchOpenOrders", true); put("fetchOption", true); put("fetchOptionChain", true); put("fetchOrder", true); put("fetchOrderBook", true); put("fetchOrderBooks", false); put("fetchOrders", false); put("fetchOrderTrades", true); put("fetchPosition", true); put("fetchPositionHistory", "emulated"); put("fetchPositionMode", true); put("fetchPositions", true); put("fetchPositionsForSymbol", true); put("fetchPositionsHistory", true); put("fetchPositionsRisk", false); put("fetchPremiumIndexOHLCV", false); put("fetchSettlementHistory", true); put("fetchStatus", true); put("fetchTicker", true); put("fetchTickers", true); put("fetchTime", true); put("fetchTrades", true); put("fetchTradingFee", true); put("fetchTradingFees", false); put("fetchTradingLimits", false); put("fetchTransactionFee", false); put("fetchTransactionFees", false); put("fetchTransactions", false); put("fetchTransfer", true); put("fetchTransfers", true); put("fetchUnderlyingAssets", true); put("fetchVolatilityHistory", false); put("fetchWithdrawal", true); put("fetchWithdrawals", true); put("fetchWithdrawalWhitelist", false); put("reduceMargin", true); put("repayCrossMargin", true); put("sandbox", true); put("setLeverage", true); put("setMargin", false); put("setMarginMode", true); put("setPositionMode", true); put("signIn", false); put("transfer", true); put("withdraw", true); }}); put("timeframes", new HashMap<String, Object>() {{ put("1m", "1m"); put("3m", "3m"); put("5m", "5m"); put("15m", "15m"); put("30m", "30m"); put("1h", "1H"); put("2h", "2H"); put("4h", "4H"); put("6h", "6H"); put("12h", "12H"); put("1d", "1D"); put("1w", "1W"); put("1M", "1M"); put("3M", "3M"); }}); put("hostname", "www.okx.com"); put("urls", new HashMap<String, Object>() {{ put("logo", "https://user-images.githubusercontent.com/1294454/152485636-38b19e4a-bece-4dec-979a-5982859ffc04.jpg"); put("api", new HashMap<String, Object>() {{ put("rest", "https://{hostname}"); }}); put("www", "https://www.okx.com"); put("doc", "https://www.okx.com/docs-v5/en/"); put("fees", "https://www.okx.com/pages/products/fees.html"); put("referral", new HashMap<String, Object>() {{ put("url", "https://www.okx.com/join/CCXTCOM"); put("discount", 0.2); }}); put("test", new HashMap<String, Object>() {{ put("rest", "https://{hostname}"); }}); }}); put("api", new HashMap<String, Object>() {{ put("public", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("market/tickers", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("market/ticker", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("market/books", new HashMap<String, Object>() {{ put("cost", (1.0 / 2.0)); }}); put("market/books-full", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("market/books-rpi", new HashMap<String, Object>() {{ put("cost", (1.0 / 2.0)); }}); put("market/candles", new HashMap<String, Object>() {{ put("cost", (1.0 / 2.0)); }}); put("market/history-candles", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("market/trades", new HashMap<String, Object>() {{ put("cost", (1.0 / 5.0)); }}); put("market/history-trades", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("market/option/instrument-family-trades", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("market/platform-24-volume", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("market/call-auction-detail", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("market/call-auction-details", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("market/books-sbe", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("market/block-tickers", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("market/block-ticker", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("market/sprd-ticker", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("market/sprd-candles", new HashMap<String, Object>() {{ put("cost", (1.0 / 2.0)); }}); put("market/sprd-history-candles", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("market/index-tickers", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("market/index-candles", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("market/history-index-candles", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("market/mark-price-candles", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("market/history-mark-price-candles", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("market/exchange-rate", new HashMap<String, Object>() {{ put("cost", 20L); }}); put("market/index-components", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("market/open-oracle", new HashMap<String, Object>() {{ put("cost", 50L); }}); put("market/books-lite", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("public/option-trades", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("public/block-trades", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("public/instruments", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("public/estimated-price", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("public/delivery-exercise-history", new HashMap<String, Object>() {{ put("cost", (1.0 / 2.0)); }}); put("public/estimated-settlement-info", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("public/settlement-history", new HashMap<String, Object>() {{ put("cost", (1.0 / 2.0)); }}); put("public/funding-rate", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("public/funding-rate-history", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("public/open-interest", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("public/price-limit", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("public/opt-summary", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("public/discount-rate-interest-free-quota", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("public/time", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("public/mark-price", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("public/position-tiers", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("public/interest-rate-loan-quota", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("public/underlying", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("public/insurance-fund", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("public/convert-contract-coin", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("public/instrument-tick-bands", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("public/premium-history", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("public/economic-calendar", new HashMap<String, Object>() {{ put("cost", 50L); }}); put("public/market-data-history", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("public/event-contract/events", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("public/event-contract/markets", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("public/event-contract/series", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("public/vip-interest-rate-loan-quota", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("public/mm-instrument-types", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("public/delta-hedge-currencies", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("public/corporate-actions", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("rubik/stat/trading-data/support-coin", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("rubik/stat/contracts/open-interest-history", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("rubik/stat/taker-volume", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("rubik/stat/taker-volume-contract", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("rubik/stat/margin/loan-ratio", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("rubik/stat/contracts/long-short-account-ratio-contract-top-trader", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("rubik/stat/contracts/long-short-position-ratio-contract-top-trader", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("rubik/stat/contracts/long-short-account-ratio-contract", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("rubik/stat/contracts/long-short-account-ratio", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("rubik/stat/contracts/open-interest-volume", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("rubik/stat/option/open-interest-volume", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("rubik/stat/option/open-interest-volume-ratio", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("rubik/stat/option/open-interest-volume-expiry", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("rubik/stat/option/open-interest-volume-strike", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("rubik/stat/option/taker-block-volume", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("system/status", new HashMap<String, Object>() {{ put("cost", 50L); }}); put("sprd/spreads", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("sprd/books", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("sprd/public-trades", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("sprd/ticker", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/grid/ai-param", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/grid/min-investment", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/public/rsi-back-testing", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/grid/grid-quantity", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("asset/exchange-list", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("finance/staking-defi/eth/apy-history", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("finance/staking-defi/sol/apy-history", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("finance/savings/lending-rate-summary", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("finance/savings/lending-rate-history", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("finance/fixed-loan/lending-offers", new HashMap<String, Object>() {{ put("cost", (10.0 / 3.0)); }}); put("finance/fixed-loan/lending-apy-history", new HashMap<String, Object>() {{ put("cost", (10.0 / 3.0)); }}); put("finance/fixed-loan/pending-lending-volume", new HashMap<String, Object>() {{ put("cost", (10.0 / 3.0)); }}); put("finance/sfp/dcd/products", new HashMap<String, Object>() {{ put("cost", (2.0 / 3.0)); }}); put("copytrading/public-config", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("copytrading/public-lead-traders", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("copytrading/public-weekly-pnl", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("copytrading/public-pnl", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("copytrading/public-stats", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("copytrading/public-preference-currency", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("copytrading/public-current-subpositions", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("copytrading/public-subpositions-history", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("copytrading/public-copy-traders", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("support/announcements", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("support/announcements-types", new HashMap<String, Object>() {{ put("cost", 20L); }}); put("support/announcement-types", new HashMap<String, Object>() {{ put("cost", 20L); }}); }}); put("post", new HashMap<String, Object>() {{ put("tradingBot/grid/min-investment", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); put("private", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("rfq/counterparties", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("rfq/maker-instrument-settings", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("rfq/mmp-config", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("rfq/rfqs", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("rfq/quotes", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("rfq/trades", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("rfq/public-trades", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("sprd/order", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("sprd/orders-pending", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("sprd/orders-history", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("sprd/orders-history-archive", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("sprd/trades", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("trade/order", new HashMap<String, Object>() {{ put("cost", (1.0 / 3.0)); }}); put("trade/orders-pending", new HashMap<String, Object>() {{ put("cost", (1.0 / 3.0)); }}); put("trade/orders-history", new HashMap<String, Object>() {{ put("cost", (1.0 / 2.0)); }}); put("trade/orders-history-archive", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("trade/fills", new HashMap<String, Object>() {{ put("cost", (1.0 / 3.0)); }}); put("trade/fills-history", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("trade/fills-archive", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("trade/order-algo", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("trade/orders-algo-pending", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("trade/orders-algo-history", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("trade/easy-convert-currency-list", new HashMap<String, Object>() {{ put("cost", 20L); }}); put("trade/easy-convert-history", new HashMap<String, Object>() {{ put("cost", 20L); }}); put("trade/one-click-repay-currency-list", new HashMap<String, Object>() {{ put("cost", 20L); }}); put("trade/one-click-repay-currency-list-v2", new HashMap<String, Object>() {{ put("cost", 20L); }}); put("trade/one-click-repay-history", new HashMap<String, Object>() {{ put("cost", 20L); }}); put("trade/one-click-repay-history-v2", new HashMap<String, Object>() {{ put("cost", 20L); }}); put("trade/account-rate-limit", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("asset/currencies", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("asset/balances", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("asset/non-tradable-assets", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("asset/asset-valuation", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("asset/transfer-state", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("asset/bills", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("asset/bills-history", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("asset/deposit-lightning", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("asset/deposit-address", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("asset/deposit-history", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("asset/withdrawal-history", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("asset/deposit-withdraw-status", new HashMap<String, Object>() {{ put("cost", 20L); }}); put("asset/travel-rule/get-locked", new HashMap<String, Object>() {{ put("cost", (10.0 / 3.0)); }}); put("asset/monthly-statement", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("asset/convert/currencies", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("asset/convert/currency-pair", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("asset/convert/history", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("fiat/deposit-payment-methods", new HashMap<String, Object>() {{ put("cost", (10.0 / 3.0)); }}); put("fiat/withdrawal-payment-methods", new HashMap<String, Object>() {{ put("cost", (10.0 / 3.0)); }}); put("fiat/deposit-order-history", new HashMap<String, Object>() {{ put("cost", (10.0 / 3.0)); }}); put("fiat/deposit", new HashMap<String, Object>() {{ put("cost", (10.0 / 3.0)); }}); put("fiat/withdrawal-order-history", new HashMap<String, Object>() {{ put("cost", (10.0 / 3.0)); }}); put("fiat/withdrawal", new HashMap<String, Object>() {{ put("cost", (10.0 / 3.0)); }}); put("fiat/buy-sell/currencies", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("fiat/buy-sell/currency-pair", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("fiat/buy-sell/history", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("account/instruments", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("account/balance", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("account/positions", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("account/positions-history", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("account/account-position-risk", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("account/bills", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("account/bills-archive", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/bills-history-archive", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("account/config", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/subtypes", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/max-size", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("account/max-avail-size", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("account/leverage-info", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("account/adjust-leverage-info", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/max-loan", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("account/trade-fee", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/interest-accrued", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/interest-rate", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/max-withdrawal", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("account/risk-state", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("account/interest-limits", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/spot-borrow-repay-history", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/greeks", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("account/position-tiers", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("account/set-account-switch-precheck", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/collateral-assets", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/mmp-config", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/move-positions-history", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("account/precheck-set-delta-neutral", new HashMap<String, Object>() {{ put("cost", 20L); }}); put("account/quick-margin-borrow-repay-history", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/borrow-repay-history", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/vip-interest-accrued", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/vip-interest-deducted", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/vip-loan-order-list", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/vip-loan-order-detail", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/fixed-loan/borrowing-limit", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/fixed-loan/borrowing-quote", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("account/fixed-loan/borrowing-orders-list", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("account/spot-manual-borrow-repay", new HashMap<String, Object>() {{ put("cost", 30L); }}); put("account/set-auto-repay", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("users/subaccount/list", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("account/subaccount/balances", new HashMap<String, Object>() {{ put("cost", (10.0 / 3.0)); }}); put("asset/subaccount/balances", new HashMap<String, Object>() {{ put("cost", (10.0 / 3.0)); }}); put("account/subaccount/max-withdrawal", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("asset/subaccount/bills", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("asset/subaccount/managed-subaccount-bills", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("users/entrust-subaccount-list", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("account/subaccount/interest-limits", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("users/subaccount/apikey", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("tradingBot/grid/orders-algo-pending", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/grid/orders-algo-history", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/grid/orders-algo-details", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/grid/sub-orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/grid/positions", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/grid/ai-param", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/signal/signals", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/signal/orders-algo-details", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/signal/orders-algo-pending", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/signal/orders-algo-history", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/signal/positions", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/signal/positions-history", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("tradingBot/signal/sub-orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/signal/event-history", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/recurring/orders-algo-pending", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/recurring/orders-algo-history", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/recurring/orders-algo-details", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/recurring/sub-orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/dca/ongoing-list", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/dca/history-list", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/dca/orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/dca/position-details", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/dca/cycle-list", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("finance/savings/balance", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("finance/savings/lending-history", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("finance/staking-defi/offers", new HashMap<String, Object>() {{ put("cost", (10.0 / 3.0)); }}); put("finance/staking-defi/orders-active", new HashMap<String, Object>() {{ put("cost", (10.0 / 3.0)); }}); put("finance/staking-defi/orders-history", new HashMap<String, Object>() {{ put("cost", (10.0 / 3.0)); }}); put("finance/staking-defi/eth/product-info", new HashMap<String, Object>() {{ put("cost", (10.0 / 3.0)); }}); put("finance/staking-defi/eth/balance", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("finance/staking-defi/eth/purchase-redeem-history", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("finance/staking-defi/sol/product-info", new HashMap<String, Object>() {{ put("cost", (10.0 / 3.0)); }}); put("finance/staking-defi/sol/balance", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("finance/staking-defi/sol/purchase-redeem-history", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("finance/flexible-loan/borrow-currencies", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("finance/flexible-loan/collateral-assets", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("finance/flexible-loan/max-collateral-redeem-amount", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("finance/flexible-loan/loan-info", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("finance/flexible-loan/loan-history", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("finance/flexible-loan/interest-accrued", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("finance/flexible-loan/emode-info", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("finance/okusd/limits", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("finance/okusd/account", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("finance/okusd/subscribe/history", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("finance/okusd/redeem/history", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("finance/okusd/rewards/history", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("finance/okusd/rate/history", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("finance/stable-rewards/product-info", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("finance/stable-rewards/balance", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("finance/stable-rewards/apy-history", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("users/glp/todayperformance", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("users/glp/historicalperformance", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("copytrading/current-subpositions", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("copytrading/subpositions-history", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("copytrading/instruments", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("copytrading/profit-sharing-details", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("copytrading/total-profit-sharing", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("copytrading/unrealized-profit-sharing-details", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("copytrading/total-unrealized-profit-sharing", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("copytrading/config", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("copytrading/copy-settings", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("copytrading/current-lead-traders", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("copytrading/batch-leverage-info", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("copytrading/lead-traders-history", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("broker/dma/subaccount-info", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("broker/dma/subaccount-trade-fee", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("broker/dma/subaccount/apikey", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("broker/dma/rebate-per-orders", new HashMap<String, Object>() {{ put("cost", 300L); }}); put("broker/fd/rebate-per-orders", new HashMap<String, Object>() {{ put("cost", 300L); }}); put("broker/fd/if-rebate", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("broker/nd/info", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("broker/nd/subaccount-info", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("broker/nd/subaccount/apikey", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("asset/broker/nd/subaccount-deposit-address", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("asset/broker/nd/subaccount-deposit-history", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("asset/broker/nd/subaccount-withdrawal-history", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("broker/nd/rebate-daily", new HashMap<String, Object>() {{ put("cost", 100L); }}); put("broker/nd/rebate-per-orders", new HashMap<String, Object>() {{ put("cost", 300L); }}); put("finance/sfp/dcd/order", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("finance/sfp/dcd/orders", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("finance/sfp/dcd/currency-pair", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("finance/sfp/dcd/order-status", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("finance/sfp/dcd/order-history", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("affiliate/invitee/detail", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("affiliate/performance/summary", new HashMap<String, Object>() {{ put("cost", (10.0 / 3.0)); }}); put("affiliate/invitee/list", new HashMap<String, Object>() {{ put("cost", (10.0 / 3.0)); }}); put("affiliate/invitee/relation", new HashMap<String, Object>() {{ put("cost", (10.0 / 3.0)); }}); put("affiliate/link/list", new HashMap<String, Object>() {{ put("cost", (10.0 / 3.0)); }}); put("affiliate/co-inviter/list", new HashMap<String, Object>() {{ put("cost", (10.0 / 3.0)); }}); put("affiliate/sub-affiliate/list", new HashMap<String, Object>() {{ put("cost", (10.0 / 3.0)); }}); put("users/partner/if-rebate", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("support/announcements", new HashMap<String, Object>() {{ put("cost", 4L); }}); }}); put("post", new HashMap<String, Object>() {{ put("rfq/create-rfq", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("rfq/cancel-rfq", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("rfq/cancel-batch-rfqs", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("rfq/cancel-all-rfqs", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("rfq/execute-quote", new HashMap<String, Object>() {{ put("cost", 15L); }}); put("rfq/maker-instrument-settings", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("rfq/mmp-reset", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("rfq/mmp-config", new HashMap<String, Object>() {{ put("cost", 100L); }}); put("rfq/create-quote", new HashMap<String, Object>() {{ put("cost", 0.4); }}); put("rfq/cancel-quote", new HashMap<String, Object>() {{ put("cost", 0.4); }}); put("rfq/cancel-batch-quotes", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("rfq/cancel-all-quotes", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("rfq/cancel-all-after", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("sprd/order", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("sprd/cancel-order", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("sprd/mass-cancel", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("sprd/amend-order", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("sprd/cancel-all-after", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("trade/order", new HashMap<String, Object>() {{ put("cost", (1.0 / 3.0)); }}); put("trade/batch-orders", new HashMap<String, Object>() {{ put("cost", (1.0 / 15.0)); }}); put("trade/cancel-order", new HashMap<String, Object>() {{ put("cost", (1.0 / 3.0)); }}); put("trade/cancel-batch-orders", new HashMap<String, Object>() {{ put("cost", (1.0 / 15.0)); }}); put("trade/amend-order", new HashMap<String, Object>() {{ put("cost", (1.0 / 3.0)); }}); put("trade/amend-batch-orders", new HashMap<String, Object>() {{ put("cost", (1.0 / 150.0)); }}); put("trade/close-position", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("trade/fills-archive", new HashMap<String, Object>() {{ put("cost", 172800L); }}); put("trade/cancel-advance-algos", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("trade/easy-convert", new HashMap<String, Object>() {{ put("cost", 20L); }}); put("trade/one-click-repay", new HashMap<String, Object>() {{ put("cost", 20L); }}); put("trade/one-click-repay-v2", new HashMap<String, Object>() {{ put("cost", 20L); }}); put("trade/mass-cancel", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("trade/cancel-all-after", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("trade/order-precheck", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("trade/order-algo", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("trade/cancel-algos", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("trade/amend-algos", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("asset/transfer", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("asset/withdrawal", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("asset/withdrawal-lightning", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("asset/cancel-withdrawal", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("asset/travel-rule/unlock", new HashMap<String, Object>() {{ put("cost", (10.0 / 3.0)); }}); put("asset/convert-dust-assets", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("asset/monthly-statement", new HashMap<String, Object>() {{ put("cost", 1296000L); }}); put("asset/convert/estimate-quote", new HashMap<String, Object>() {{ put("cost", 50L); }}); put("asset/convert/trade", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("fiat/create-withdrawal", new HashMap<String, Object>() {{ put("cost", (10.0 / 3.0)); }}); put("fiat/cancel-withdrawal", new HashMap<String, Object>() {{ put("cost", (10.0 / 3.0)); }}); put("fiat/buy-sell/quote", new HashMap<String, Object>() {{ put("cost", 50L); }}); put("fiat/buy-sell/trade", new HashMap<String, Object>() {{ put("cost", 50L); }}); put("account/bills-history-archive", new HashMap<String, Object>() {{ put("cost", 72000L); }}); put("account/set-position-mode", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/set-leverage", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("account/position/margin-balance", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("account/set-fee-type", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/set-greeks", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/set-isolated-mode", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/spot-manual-borrow-repay", new HashMap<String, Object>() {{ put("cost", 30L); }}); put("account/set-auto-repay", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/quick-margin-borrow-repay", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/borrow-repay", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("account/simulated_margin", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("account/position-builder", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("account/position-builder-graph", new HashMap<String, Object>() {{ put("cost", 50L); }}); put("account/set-riskOffset-type", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("account/set-riskOffset-amt", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("account/activate-option", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/set-auto-loan", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/account-level-switch-preset", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/set-account-level", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/set-collateral-assets", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/mmp-reset", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("account/mmp-config", new HashMap<String, Object>() {{ put("cost", 50L); }}); put("account/fixed-loan/borrowing-order", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("account/fixed-loan/amend-borrowing-order", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("account/fixed-loan/manual-reborrow", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("account/fixed-loan/repay-borrowing-order", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("account/move-positions", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("account/set-auto-earn", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("account/set-settle-currency", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("account/set-trading-config", new HashMap<String, Object>() {{ put("cost", 20L); }}); put("account/demo-adjust-balance", new HashMap<String, Object>() {{ put("cost", 20L); }}); put("asset/subaccount/transfer", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("account/subaccount/set-loan-allocation", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("users/subaccount/create-subaccount", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("users/subaccount/apikey", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("users/subaccount/modify-apikey", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("users/subaccount/subaccount-apikey", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("users/subaccount/delete-apikey", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("users/subaccount/set-transfer-out", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("tradingBot/grid/order-algo", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/grid/copy-order-algo", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/grid/amend-algo-basic-param", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/grid/amend-order-algo", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/grid/stop-order-algo", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/grid/close-position", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/grid/cancel-close-order", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/grid/order-instant-trigger", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/grid/withdraw-income", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/grid/compute-margin-balance", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/grid/margin-balance", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/grid/min-investment", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/grid/adjust-investment", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/signal/create-signal", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/signal/order-algo", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/signal/stop-order-algo", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/signal/margin-balance", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/signal/amendTPSL", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/signal/set-instruments", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/signal/close-position", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/signal/sub-order", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/signal/cancel-sub-order", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/recurring/order-algo", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/recurring/amend-order-algo", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/recurring/stop-order-algo", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/dca/create", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/dca/amend-order-algo", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/dca/stop", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/dca/orders/manual-buy", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/dca/settings/reinvestment", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/dca/settings/take-profit", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/dca/margin/add", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/dca/margin/reduce", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/recurring/add-investment", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/recurring/amend-price-range", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/recurring/amend-recurring-amount", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/recurring/amend-recurring-time", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/recurring/pause", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("tradingBot/recurring/restart", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("finance/savings/purchase-redempt", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("finance/savings/set-lending-rate", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("finance/staking-defi/purchase", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("finance/staking-defi/redeem", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("finance/staking-defi/cancel", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("finance/staking-defi/eth/purchase", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("finance/staking-defi/eth/redeem", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("finance/staking-defi/eth/cancel-redeem", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("finance/staking-defi/sol/purchase", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("finance/staking-defi/sol/redeem", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("finance/staking-defi/sol/cancel-redeem", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("finance/flexible-loan/max-loan", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("finance/flexible-loan/adjust-collateral", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("finance/flexible-loan/borrow", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("finance/flexible-loan/repay", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("finance/okusd/subscribe", new HashMap<String, Object>() {{ put("cost", 20L); }}); put("finance/okusd/redeem", new HashMap<String, Object>() {{ put("cost", 20L); }}); put("copytrading/algo-order", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("copytrading/close-subposition", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("copytrading/set-instruments", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("copytrading/amend-profit-sharing-ratio", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("copytrading/first-copy-settings", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("copytrading/amend-copy-settings", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("copytrading/stop-copy-trading", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("copytrading/batch-set-leverage", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("broker/nd/create-subaccount", new HashMap<String, Object>() {{ put("cost", 0.25); }}); put("broker/nd/delete-subaccount", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("broker/nd/subaccount/apikey", new HashMap<String, Object>() {{ put("cost", 0.25); }}); put("broker/nd/subaccount/modify-apikey", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("broker/nd/subaccount/delete-apikey", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("broker/nd/set-subaccount-level", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("broker/nd/set-subaccount-fee-rate", new HashMap<String, Object>() {{ put("cost", 4L); }}); put("broker/nd/set-subaccount-assets", new HashMap<String, Object>() {{ put("cost", 0.25); }}); put("asset/broker/nd/subaccount-deposit-address", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("asset/broker/nd/modify-subaccount-deposit-address", new HashMap<String, Object>() {{ put("cost", (5.0 / 3.0)); }}); put("broker/nd/rebate-per-orders", new HashMap<String, Object>() {{ put("cost", 36000L); }}); put("finance/sfp/dcd/quote", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("finance/sfp/dcd/order", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("finance/sfp/dcd/trade", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("finance/sfp/dcd/redeem-quote", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("finance/sfp/dcd/redeem", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("broker/nd/report-subaccount-ip", new HashMap<String, Object>() {{ put("cost", 0.25); }}); put("broker/dma/subaccount/apikey", new HashMap<String, Object>() {{ put("cost", (1.0 / 4.0)); }}); put("broker/dma/trades", new HashMap<String, Object>() {{ put("cost", 36000L); }}); put("broker/fd/rebate-per-orders", new HashMap<String, Object>() {{ put("cost", 36000L); }}); }}); }}); }}); put("fees", new HashMap<String, Object>() {{ put("trading", new HashMap<String, Object>() {{ put("taker", Okx.this.parseNumber("0.0015")); put("maker", Okx.this.parseNumber("0.0010")); }}); put("spot", new HashMap<String, Object>() {{ put("taker", Okx.this.parseNumber("0.0015")); put("maker", Okx.this.parseNumber("0.0010")); }}); put("future", new HashMap<String, Object>() {{ put("taker", Okx.this.parseNumber("0.0005")); put("maker", Okx.this.parseNumber("0.0002")); }}); put("swap", new HashMap<String, Object>() {{ put("taker", Okx.this.parseNumber("0.00050")); put("maker", Okx.this.parseNumber("0.00020")); }}); }}); put("requiredCredentials", new HashMap<String, Object>() {{ put("apiKey", true); put("secret", true); put("password", true); }}); put("exceptions", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>() {{ put("1", ExchangeError.class); put("2", ExchangeError.class); put("4088", ManualInteractionNeeded.class); put("50000", BadRequest.class); put("50001", OnMaintenance.class); put("50002", BadRequest.class); put("50004", RequestTimeout.class); put("50005", ExchangeNotAvailable.class); put("50006", BadRequest.class); put("50007", AccountSuspended.class); put("50008", AuthenticationError.class); put("50009", AccountSuspended.class); put("50010", ExchangeError.class); put("50011", RateLimitExceeded.class); put("50012", ExchangeError.class); put("50013", ExchangeNotAvailable.class); put("50014", BadRequest.class); put("50015", ExchangeError.class); put("50016", ExchangeError.class); put("50017", ExchangeError.class); put("50018", ExchangeError.class); put("50019", ExchangeError.class); put("50020", ExchangeError.class); put("50021", ExchangeError.class); put("50022", ExchangeError.class); put("50023", ExchangeError.class); put("50024", BadRequest.class); put("50025", ExchangeError.class); put("50026", ExchangeNotAvailable.class); put("50027", PermissionDenied.class); put("50028", ExchangeError.class); put("50030", PermissionDenied.class); put("50040", RateLimitExceeded.class); put("50044", BadRequest.class); put("50061", RateLimitExceeded.class); put("50062", ExchangeError.class); put("50100", ExchangeError.class); put("50101", AuthenticationError.class); put("50102", InvalidNonce.class); put("50103", AuthenticationError.class); put("50104", AuthenticationError.class); put("50105", AuthenticationError.class); put("50106", AuthenticationError.class); put("50107", AuthenticationError.class); put("50108", ExchangeError.class); put("50109", ExchangeError.class); put("50110", PermissionDenied.class); put("50111", AuthenticationError.class); put("50112", AuthenticationError.class); put("50113", AuthenticationError.class); put("50114", AuthenticationError.class); put("50115", BadRequest.class); put("50120", PermissionDenied.class); put("50123", PermissionDenied.class); put("51000", BadRequest.class); put("51001", BadSymbol.class); put("51002", BadSymbol.class); put("51003", BadRequest.class); put("51004", InvalidOrder.class); put("51005", InvalidOrder.class); put("51006", InvalidOrder.class); put("51007", InvalidOrder.class); put("51008", InsufficientFunds.class); put("51009", AccountSuspended.class); put("51010", AccountNotEnabled.class); put("51011", InvalidOrder.class); put("51012", BadSymbol.class); put("51014", BadSymbol.class); put("51015", BadSymbol.class); put("51016", InvalidOrder.class); put("51017", ExchangeError.class); put("51018", ExchangeError.class); put("51019", ExchangeError.class); put("51020", InvalidOrder.class); put("51021", ContractUnavailable.class); put("51022", ContractUnavailable.class); put("51023", ExchangeError.class); put("51024", AccountSuspended.class); put("51025", ExchangeError.class); put("51026", BadSymbol.class); put("51027", ContractUnavailable.class); put("51028", ContractUnavailable.class); put("51029", ContractUnavailable.class); put("51030", ContractUnavailable.class); put("51031", InvalidOrder.class); put("51046", InvalidOrder.class); put("51047", InvalidOrder.class); put("51051", InvalidOrder.class); put("51072", InvalidOrder.class); put("51073", InvalidOrder.class); put("51074", InvalidOrder.class); put("51090", InvalidOrder.class); put("51091", InvalidOrder.class); put("51092", InvalidOrder.class); put("51093", InvalidOrder.class); put("51094", InvalidOrder.class); put("51095", InvalidOrder.class); put("51096", InvalidOrder.class); put("51098", InvalidOrder.class); put("51099", InvalidOrder.class); put("51100", InvalidOrder.class); put("51101", InvalidOrder.class); put("51102", InvalidOrder.class); put("51103", InvalidOrder.class); put("51104", InvalidOrder.class); put("51105", InvalidOrder.class); put("51106", InvalidOrder.class); put("51107", InvalidOrder.class); put("51108", InvalidOrder.class); put("51109", InvalidOrder.class); put("51110", InvalidOrder.class); put("51111", BadRequest.class); put("51112", InvalidOrder.class); put("51113", RateLimitExceeded.class); put("51115", InvalidOrder.class); put("51116", InvalidOrder.class); put("51117", InvalidOrder.class); put("51118", InvalidOrder.class); put("51119", InsufficientFunds.class); put("51120", InvalidOrder.class); put("51121", InvalidOrder.class); put("51122", InvalidOrder.class); put("51124", InvalidOrder.class); put("51125", InvalidOrder.class); put("51126", InvalidOrder.class); put("51127", InsufficientFunds.class); put("51128", InvalidOrder.class); put("51129", InvalidOrder.class); put("51130", BadSymbol.class); put("51131", InsufficientFunds.class); put("51132", InvalidOrder.class); put("51133", InvalidOrder.class); put("51134", InvalidOrder.class); put("51135", InvalidOrder.class); put("51136", InvalidOrder.class); put("51137", InvalidOrder.class); put("51138", InvalidOrder.class); put("51139", InvalidOrder.class); put("51155", RestrictedLocation.class); put("51156", BadRequest.class); put("51159", BadRequest.class); put("51162", InvalidOrder.class); put("51163", InvalidOrder.class); put("51166", InvalidOrder.class); put("51169", InvalidOrder.class); put("51170", InvalidOrder.class); put("51174", InvalidOrder.class); put("51185", InvalidOrder.class); put("51201", InvalidOrder.class); put("51202", InvalidOrder.class); put("51203", InvalidOrder.class); put("51204", InvalidOrder.class); put("51205", InvalidOrder.class); put("51250", InvalidOrder.class); put("51251", InvalidOrder.class); put("51252", InvalidOrder.class); put("51253", InvalidOrder.class); put("51254", InvalidOrder.class); put("51255", InvalidOrder.class); put("51256", InvalidOrder.class); put("51257", InvalidOrder.class); put("51258", InvalidOrder.class); put("51259", InvalidOrder.class); put("51260", InvalidOrder.class); put("51261", InvalidOrder.class); put("51262", InvalidOrder.class); put("51263", InvalidOrder.class); put("51264", InvalidOrder.class); put("51265", InvalidOrder.class); put("51267", InvalidOrder.class); put("51268", InvalidOrder.class); put("51269", InvalidOrder.class); put("51270", InvalidOrder.class); put("51271", InvalidOrder.class); put("51272", InvalidOrder.class); put("51273", InvalidOrder.class); put("51274", InvalidOrder.class); put("51275", InvalidOrder.class); put("51276", InvalidOrder.class); put("51277", InvalidOrder.class); put("51278", InvalidOrder.class); put("51279", InvalidOrder.class); put("51280", InvalidOrder.class); put("51321", InvalidOrder.class); put("51322", InvalidOrder.class); put("51323", BadRequest.class); put("51324", BadRequest.class); put("51325", InvalidOrder.class); put("51327", InvalidOrder.class); put("51328", InvalidOrder.class); put("51329", InvalidOrder.class); put("51330", InvalidOrder.class); put("51400", OrderNotFound.class); put("51401", OrderNotFound.class); put("51402", OrderNotFound.class); put("51403", InvalidOrder.class); put("51404", InvalidOrder.class); put("51405", ExchangeError.class); put("51406", ExchangeError.class); put("51407", BadRequest.class); put("51408", ExchangeError.class); put("51409", ExchangeError.class); put("51410", CancelPending.class); put("51500", ExchangeError.class); put("51501", ExchangeError.class); put("51502", InsufficientFunds.class); put("51503", OrderNotFound.class); put("51506", ExchangeError.class); put("51508", ExchangeError.class); put("51509", OrderNotFound.class); put("51510", ExchangeError.class); put("51511", ExchangeError.class); put("51600", ExchangeError.class); put("51601", ExchangeError.class); put("51602", ExchangeError.class); put("51603", OrderNotFound.class); put("51732", AuthenticationError.class); put("51733", AuthenticationError.class); put("51734", AuthenticationError.class); put("51735", ExchangeError.class); put("51736", InsufficientFunds.class); put("51763", AccountNotEnabled.class); put("51764", InsufficientFunds.class); put("51765", BadRequest.class); put("51766", ExchangeError.class); put("51767", OnMaintenance.class); put("51768", BadRequest.class); put("51769", ExchangeError.class); put("51770", BadRequest.class); put("51771", ExchangeError.class); put("51772", InsufficientFunds.class); put("51773", PermissionDenied.class); put("51774", OnMaintenance.class); put("52000", ExchangeError.class); put("54000", ExchangeError.class); put("54001", ExchangeError.class); put("54008", InvalidOrder.class); put("54009", InvalidOrder.class); put("54011", InvalidOrder.class); put("54051", InvalidOrder.class); put("54072", ExchangeError.class); put("54073", BadRequest.class); put("54074", ExchangeError.class); put("54094", InvalidOrder.class); put("55100", InvalidOrder.class); put("55101", InvalidOrder.class); put("55102", InvalidOrder.class); put("55103", InvalidOrder.class); put("55104", InvalidOrder.class); put("55111", InvalidOrder.class); put("55112", InvalidOrder.class); put("55113", InvalidOrder.class); put("58000", ExchangeError.class); put("58001", AuthenticationError.class); put("58002", PermissionDenied.class); put("58003", ExchangeError.class); put("58004", AccountSuspended.class); put("58005", ExchangeError.class); put("58006", ExchangeError.class); put("58007", ExchangeError.class); put("58100", ExchangeError.class); put("58101", AccountSuspended.class); put("58102", RateLimitExceeded.class); put("58103", ExchangeError.class); put("58104", ExchangeError.class); put("58105", ExchangeError.class); put("58106", ExchangeError.class); put("58107", ExchangeError.class); put("58108", ExchangeError.class); put("58109", ExchangeError.class); put("58110", ExchangeError.class); put("58111", ExchangeError.class); put("58112", ExchangeError.class); put("58114", ExchangeError.class); put("58115", ExchangeError.class); put("58116", ExchangeError.class); put("58117", ExchangeError.class); put("58125", BadRequest.class); put("58126", BadRequest.class); put("58127", BadRequest.class); put("58128", BadRequest.class); put("58200", ExchangeError.class); put("58201", ExchangeError.class); put("58202", ExchangeError.class); put("58203", InvalidAddress.class); put("58204", AccountSuspended.class); put("58205", ExchangeError.class); put("58206", ExchangeError.class); put("58207", InvalidAddress.class); put("58208", ExchangeError.class); put("58209", ExchangeError.class); put("58210", ExchangeError.class); put("58211", ExchangeError.class); put("58212", ExchangeError.class); put("58213", AuthenticationError.class); put("58221", BadRequest.class); put("58222", BadRequest.class); put("58224", BadRequest.class); put("58227", BadRequest.class); put("58228", BadRequest.class); put("58229", InsufficientFunds.class); put("58300", ExchangeError.class); put("58350", InsufficientFunds.class); put("58385", BadRequest.class); put("58386", BadRequest.class); put("58387", BadRequest.class); put("58388", ManualInteractionNeeded.class); put("58389", OperationRejected.class); put("59000", ExchangeError.class); put("59001", ExchangeError.class); put("59100", ExchangeError.class); put("59101", ExchangeError.class); put("59102", ExchangeError.class); put("59103", InsufficientFunds.class); put("59104", ExchangeError.class); put("59105", ExchangeError.class); put("59106", ExchangeError.class); put("59107", ExchangeError.class); put("59108", InsufficientFunds.class); put("59109", ExchangeError.class); put("59113", AuthenticationError.class); put("59128", InvalidOrder.class); put("59200", InsufficientFunds.class); put("59201", InsufficientFunds.class); put("59216", BadRequest.class); put("59260", PermissionDenied.class); put("59262", PermissionDenied.class); put("59300", ExchangeError.class); put("59301", ExchangeError.class); put("59313", ExchangeError.class); put("59401", ExchangeError.class); put("59410", OperationRejected.class); put("59411", InsufficientFunds.class); put("59412", OperationRejected.class); put("59413", OperationRejected.class); put("59414", BadRequest.class); put("59500", ExchangeError.class); put("59501", ExchangeError.class); put("59502", ExchangeError.class); put("59503", ExchangeError.class); put("59504", ExchangeError.class); put("59505", ExchangeError.class); put("59506", ExchangeError.class); put("59507", ExchangeError.class); put("59508", AccountSuspended.class); put("59515", ExchangeError.class); put("59516", ExchangeError.class); put("59517", ExchangeError.class); put("59518", ExchangeError.class); put("59519", ExchangeError.class); put("59642", BadRequest.class); put("59643", ExchangeError.class); put("59683", ExchangeError.class); put("59684", BadRequest.class); put("59686", BadRequest.class); put("60001", AuthenticationError.class); put("60002", AuthenticationError.class); put("60003", AuthenticationError.class); put("60004", AuthenticationError.class); put("60005", AuthenticationError.class); put("60006", InvalidNonce.class); put("60007", AuthenticationError.class); put("60008", AuthenticationError.class); put("60009", AuthenticationError.class); put("60010", AuthenticationError.class); put("60011", AuthenticationError.class); put("60012", BadRequest.class); put("60013", BadRequest.class); put("60014", RateLimitExceeded.class); put("60015", NetworkError.class); put("60016", ExchangeNotAvailable.class); put("60017", BadRequest.class); put("60018", BadRequest.class); put("60019", BadRequest.class); put("60020", ExchangeError.class); put("60021", AccountNotEnabled.class); put("60022", AuthenticationError.class); put("60023", DDoSProtection.class); put("60024", AuthenticationError.class); put("60025", ExchangeError.class); put("60026", AuthenticationError.class); put("60027", ArgumentsRequired.class); put("60028", NotSupported.class); put("60029", AccountNotEnabled.class); put("60030", AccountNotEnabled.class); put("60031", AuthenticationError.class); put("60032", AuthenticationError.class); put("63999", ExchangeError.class); put("64000", BadRequest.class); put("64001", BadRequest.class); put("64002", BadRequest.class); put("64003", AccountNotEnabled.class); put("64004", BadRequest.class); put("64008", NetworkError.class); put("70010", BadRequest.class); put("70013", BadRequest.class); put("70016", BadRequest.class); put("70060", BadRequest.class); put("70061", BadRequest.class); put("70062", BadRequest.class); put("70064", BadRequest.class); put("70065", BadRequest.class); put("70066", BadRequest.class); put("70067", BadRequest.class); put("1009", BadRequest.class); put("4001", AuthenticationError.class); put("4002", BadRequest.class); put("4003", RateLimitExceeded.class); put("4004", NetworkError.class); put("4005", ExchangeNotAvailable.class); put("4006", BadRequest.class); put("4007", AuthenticationError.class); put("4008", RateLimitExceeded.class); }}); put("broad", new HashMap<String, Object>() {{ put("Internal Server Error", ExchangeNotAvailable.class); put("server error", ExchangeNotAvailable.class); }}); }}); put("httpExceptions", new HashMap<String, Object>() {{ put("429", ExchangeNotAvailable.class); }}); put("precisionMode", TICK_SIZE); put("options", new HashMap<String, Object>() {{ put("sandboxMode", false); put("defaultNetwork", "ERC20"); put("defaultNetworks", new HashMap<String, Object>() {{ put("ETH", "ERC20"); put("BTC", "BTC"); put("USDT", "TRC20"); }}); put("networks", new HashMap<String, Object>() {{ put("BTC", "Bitcoin"); put("BTCLIGHTNING", "Lightning"); put("BEP20", "BSC"); put("BRC20", "BRC20"); put("ERC20", "ERC20"); put("TRC20", "TRC20"); put("CRC20", "Crypto"); put("ACA", "Acala"); put("ALGO", "Algorand"); put("APT", "Aptos"); put("SONIC", "Sonic"); put("SCROLL", "Scroll"); put("ARBITRUM", "Arbitrum One"); put("AVAXC", "Avalanche C-Chain"); put("AVAXX", "Avalanche X-Chain"); put("BASE", "Base"); put("SUI", "SUI"); put("ZKSYNCERA", "zkSync Era"); put("LINEA", "Linea"); put("VAULTA", "Vaulta"); put("AR", "Arweave"); put("ASTR", "Astar"); put("BCH", "BitcoinCash"); put("BSV", "Bitcoin SV"); put("ADA", "Cardano"); put("CSPR", "Casper"); put("CANTON", "Canton Network"); put("CELO", "CELO"); put("XCH", "Chia"); put("BABY", "Babylon"); put("ATOM", "Cosmos"); put("DGB", "Digibyte"); put("DOGE", "Dogecoin"); put("EGLD", "Elrond"); put("CFX", "Conflux"); put("EOS", "EOS"); put("CORE", "CORE"); put("ETC", "Ethereum Classic"); put("ETHW", "EthereumPow"); put("FIL", "Filecoin"); put("HBAR", "Hedera"); put("HYPER", "HyperEVM"); put("ICP", "Dfinity"); put("PI", "PI"); put("IOTA", "MIOTA"); put("KLAY", "Klaytn"); put("KSM", "Kusama"); put("LSK", "Lisk"); put("LTC", "Litecoin"); put("METIS", "Metis"); put("MINA", "Mina"); put("GLRM", "Moonbeam"); put("MOVR", "Moonriver"); put("NANO", "Nano"); put("NEAR", "NEAR"); put("NULS", "NULS"); put("OASYS", "OASYS"); put("ONT", "Ontology"); put("OP", "Optimism"); put("DOT", "Polkadot"); put("MATIC", "Polygon"); put("RVN", "Ravencoin"); put("XRP", "Ripple"); put("SC", "Siacoin"); put("SOL", "Solana"); put("STX", "l-Stacks"); put("XLM", "Stellar Lumens"); put("XTZ", "Tezos"); put("TON", "TON"); put("THETA", "Theta"); put("WAX", "Wax"); put("ZIL", "Zilliqa"); put("ZEC", "Zcash"); put("ZETA", "ZetaChain"); put("TIA", "Celestia"); put("SEI", "SEI"); put("QUANTUM", "Quantum"); put("PHAROS", "Pharos"); put("RONIN", "Ronin"); put("MEGAETH", "MegaETH"); put("INJ", "INJ"); put("FOGO", "Fogo"); put("FLR", "Flare"); put("FLOW", "FLOW"); put("DYDX", "DYDX"); put("AELF", "AELF"); put("BERA", "Berachain"); put("TEMPO", "Tempo"); put("MONAD", "Monad"); put("PLASMA", "Plasma"); }}); put("networksById", new HashMap<String, Object>() {{ put("ERC20", "ERC20"); put("TRC20", "TRC20"); put("BEP20", "BEP20"); }}); put("fetchOpenInterestHistory", new HashMap<String, Object>() {{ put("timeframes", new HashMap<String, Object>() {{ put("5m", "5m"); put("1h", "1H"); put("8h", "8H"); put("1d", "1D"); put("5M", "5m"); put("1H", "1H"); put("8H", "8H"); put("1D", "1D"); }}); }}); put("fetchOHLCV", new HashMap<String, Object>() {{ put("timezone", "UTC"); }}); put("fetchPositions", new HashMap<String, Object>() {{ put("method", "privateGetAccountPositions"); }}); put("createOrder", "privatePostTradeBatchOrders"); put("createMarketBuyOrderRequiresPrice", false); put("fetchMarkets", new HashMap<String, Object>() {{ put("types", new ArrayList<String>(Arrays.asList("spot", "future", "swap", "option"))); }}); put("timeDifference", 0L); put("adjustForTimeDifference", false); put("defaultType", "spot"); put("fetchLedger", new HashMap<String, Object>() {{ put("method", "privateGetAccountBills"); }}); put("fetchOrder", new HashMap<String, Object>() {{ put("method", "privateGetTradeOrder"); }}); put("fetchOpenOrders", new HashMap<String, Object>() {{ put("method", "privateGetTradeOrdersPending"); }}); put("cancelOrders", new HashMap<String, Object>() {{ put("method", "privatePostTradeCancelBatchOrders"); }}); put("fetchCanceledOrders", new HashMap<String, Object>() {{ put("method", "privateGetTradeOrdersHistory"); put("paginationDirection", "forward"); }}); put("fetchClosedOrders", new HashMap<String, Object>() {{ put("method", "privateGetTradeOrdersHistory"); put("paginationDirection", "forward"); }}); put("withdraw", new HashMap<String, Object>() {{ put("password", null); put("pwd", null); }}); put("algoOrderTypes", new HashMap<String, Object>() {{ put("conditional", true); put("trigger", true); put("oco", true); put("move_order_stop", true); put("iceberg", true); put("twap", true); }}); put("accountsByType", new HashMap<String, Object>() {{ put("funding", "6"); put("trading", "18"); put("spot", "18"); put("future", "18"); put("futures", "18"); put("margin", "18"); put("swap", "18"); put("option", "18"); }}); put("accountsById", new HashMap<String, Object>() {{ put("6", "funding"); put("18", "trading"); }}); put("exchangeType", new HashMap<String, Object>() {{ put("spot", "SPOT"); put("margin", "MARGIN"); put("swap", "SWAP"); put("future", "FUTURES"); put("futures", "FUTURES"); put("option", "OPTION"); put("SPOT", "SPOT"); put("MARGIN", "MARGIN"); put("SWAP", "SWAP"); put("FUTURES", "FUTURES"); put("OPTION", "OPTION"); }}); put("brokerId", "6b9ad766b55dBCDE"); }}); put("features", new HashMap<String, Object>() {{ put("default", new HashMap<String, Object>() {{ put("sandbox", true); put("createOrder", new HashMap<String, Object>() {{ put("marginMode", true); put("triggerPrice", true); put("triggerPriceType", new HashMap<String, Object>() {{ put("last", true); put("mark", true); put("index", true); }}); put("triggerDirection", false); put("stopLossPrice", true); put("takeProfitPrice", true); put("attachedStopLossTakeProfit", new HashMap<String, Object>() {{ put("triggerPriceType", new HashMap<String, Object>() {{ put("last", true); put("mark", true); put("index", true); }}); put("price", true); }}); put("timeInForce", new HashMap<String, Object>() {{ put("IOC", true); put("FOK", true); put("PO", true); put("GTD", false); }}); put("hedged", true); put("trailing", true); put("iceberg", true); put("leverage", false); put("selfTradePrevention", new HashMap<String, Object>() {{ put("EXPIRE_MAKER", true); put("EXPIRE_TAKER", true); put("EXPIRE_BOTH", true); put("NONE", false); }}); put("marketBuyByCost", true); put("marketBuyRequiresPrice", false); }}); put("createOrders", new HashMap<String, Object>() {{ put("max", 20L); }}); put("fetchMyTrades", new HashMap<String, Object>() {{ put("marginMode", false); put("daysBack", 90L); put("limit", 100L); put("untilDays", 10000L); put("symbolRequired", false); }}); put("fetchOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("trigger", true); put("trailing", true); put("symbolRequired", true); }}); put("fetchOpenOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 100L); put("trigger", true); put("trailing", true); put("symbolRequired", false); }}); put("fetchOrders", null); put("fetchClosedOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 100L); put("daysBack", 90L); put("daysBackCanceled", (1.0 / 12.0)); put("untilDays", null); put("trigger", true); put("trailing", true); put("symbolRequired", false); }}); put("fetchOHLCV", new HashMap<String, Object>() {{ put("limit", 300L); put("mark", 100L); put("index", 100L); }}); }}); put("spot", new HashMap<String, Object>() {{ put("extends", "default"); put("fetchCurrencies", new HashMap<String, Object>() {{ put("private", true); }}); }}); put("swap", new HashMap<String, Object>() {{ put("linear", new HashMap<String, Object>() {{ put("extends", "default"); }}); put("inverse", new HashMap<String, Object>() {{ put("extends", "default"); }}); }}); put("future", new HashMap<String, Object>() {{ put("linear", new HashMap<String, Object>() {{ put("extends", "default"); }}); put("inverse", new HashMap<String, Object>() {{ put("extends", "default"); }}); }}); }}); put("currencies", new HashMap<String, Object>() {{ put("USD", Okx.this.safeCurrencyStructure(new HashMap<String, Object>() {{ put("id", "USD"); put("code", "USD"); put("precision", Okx.this.parseNumber("0.0001")); }})); put("EUR", Okx.this.safeCurrencyStructure(new HashMap<String, Object>() {{ put("id", "EUR"); put("code", "EUR"); put("precision", Okx.this.parseNumber("0.0001")); }})); put("AED", Okx.this.safeCurrencyStructure(new HashMap<String, Object>() {{ put("id", "AED"); put("code", "AED"); put("precision", Okx.this.parseNumber("0.0001")); }})); put("GBP", Okx.this.safeCurrencyStructure(new HashMap<String, Object>() {{ put("id", "GBP"); put("code", "GBP"); put("precision", Okx.this.parseNumber("0.0001")); }})); put("AUD", Okx.this.safeCurrencyStructure(new HashMap<String, Object>() {{ put("id", "AUD"); put("code", "AUD"); put("precision", Okx.this.parseNumber("0.0001")); }})); }}); put("commonCurrencies", new HashMap<String, Object>() {{ put("AE", "AET"); }}); put("rollingWindowSize", 0L); }});
     }
 
-    public Pair<String, Map<String, Object>> handleMarketTypeAndParams(Object methodName, Map<String, Object> market, Map<String, Object> parameters, String defaultValue) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String instType = this.safeString(parameters, "instType");
-        Map<String, Object> paramsOmitted = this.omit(parameters, "instType");
+    public Pair<String, Map<String, Object>> handleMarketTypeAndParams(Object methodName, Map<String, Object> market, Map<String, Object> params, String defaultValue) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String instType = this.safeString(params, "instType");
+        Map<String, Object> paramsOmitted = this.omit(params, "instType");
         String type = this.safeString(paramsOmitted, "type");
         if ((((((type) == null))) && ((((instType) != null))))) {
             (paramsOmitted).put("type", instType);
@@ -165,20 +165,16 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#fetchStatus
      * @description the latest known information on the availability of the exchange API
      * @see https://www.okx.com/docs-v5/en/#status-get-status
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
      */
-    public CompletableFuture<Status> fetchStatus(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(parameters)).thenApply(Status::new);
+    public CompletableFuture<Status> fetchStatus(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(params));
     }
 
-    private Object fetchStatusCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetSystemStatus(parameters)).join();
+    private Status fetchStatusCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetSystemStatus(params)).join();
         //
         // Note, if there is no maintenance around, the 'data' array is empty
         //
@@ -199,7 +195,7 @@ public class Okx extends OkxApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Long dataLength = Long.valueOf((long) (data).size());
         String status = (((java.util.Objects.equals(dataLength, 0L))) ? ("ok") : ("maintenance"));
         Map<String, Object> update = new HashMap<String, Object>();
@@ -209,7 +205,7 @@ public class Okx extends OkxApi {
         update.put("url", null);
         update.put("info", response);
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
-            Map<String, Object> event = this.safeDict(data, i, (Map<String, Object>) null);
+            Map<String, Object> event = this.safeDict(data, i, null);
             String state = this.safeString(event, "state");
             (update).put("eta", this.safeInteger(event, "end"));
             (update).put("url", this.safeString(event, "href"));
@@ -223,24 +219,21 @@ public class Okx extends OkxApi {
                 (update).put("status", "ok");
             }
         }
-        return update;
+        return new Status(update);
     }
 
     /**
-     * @method
-     * @name okx#fetchTime
      * @description fetches the current integer timestamp in milliseconds from the exchange server
      * @see https://www.okx.com/docs-v5/en/#public-data-rest-api-get-system-time
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.longValue() : null);
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(params));
     }
 
-    private Object fetchTimeCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetPublicTime(parameters)).join();
+    private Long fetchTimeCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetPublicTime(params)).join();
         //
         //     {
         //         "code": "0",
@@ -250,26 +243,23 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> first = this.safeDict(data, 0L, new HashMap<String, Object>());
         return this.safeInteger(first, "ts");
     }
 
     /**
-     * @method
-     * @name okx#fetchAccounts
      * @description fetch all the accounts associated with a profile
      * @see https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-account-configuration
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [account structures]{@link https://docs.ccxt.com/?id=account-structure} indexed by the account type
      */
-    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Account::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(params));
     }
 
-    private Object fetchAccountsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.privateGetAccountConfig(parameters)).join();
+    private List<Account> fetchAccountsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.privateGetAccountConfig(params)).join();
         //
         //     {
         //         "code": "0",
@@ -308,7 +298,7 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             Object account = ((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i));
@@ -322,7 +312,7 @@ public class Okx extends OkxApi {
             _m0.put("code", null);
             (result).add(_m0);
         }
-        return result;
+        return BaseExchange.toArray(result, Account.class, Account::new);
     }
 
     public Long nonce() {
@@ -334,19 +324,15 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#fetchMarkets
      * @description retrieves data on all markets for okx
      * @see https://www.okx.com/docs-v5/en/#rest-api-public-data-get-instruments
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (Boolean.TRUE.equals(this.safeBool(this.options, "adjustForTimeDifference", false))) {
             (this.loadTimeDifference(new HashMap<String, Object>())).join();
         }
@@ -357,13 +343,12 @@ public class Okx extends OkxApi {
         } else {
             types = (List<String>) (Object) (this.safeList(this.options, "fetchMarkets", types));
         }
-        List<Object> promises = new ArrayList<Object>();
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (types).size()); i++) {
-            (promises).add(this.fetchMarketsByType(this.safeString(types, i, ""), parameters));
+            (promises).add(this.fetchMarketsByType(this.safeString(types, i, ""), params));
         }
-        List<CompletableFuture<?>> _pf0 = (promises).stream().map(_pi1 -> (_pi1 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi1).getFuture() : (CompletableFuture<?>) _pi1)).collect(Collectors.toList());
-        List<Object> responses = (CompletableFuture.allOf(_pf0.toArray(new CompletableFuture<?>[0])).thenApply(_pd2 -> (List<Object>) new ArrayList<Object>(_pf0.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         for (int i2 = 0; i2 < (int) ((long) (responses).size()); i2++) {
             result = this.arrayConcat(result, ((responses) == null || (i2) < 0 || (i2) >= (responses).size() ? null : (responses).get(i2)));
         }
@@ -559,32 +544,31 @@ public class Okx extends OkxApi {
         return ((_raw7) == null ? null : new MarketInterface(_raw7));
     }
 
-    public CompletableFuture<List<MarketInterface>> fetchMarketsByType(String type, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsByTypeCore(type, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarketInterface::new).collect(Collectors.toList()));
+    public CompletableFuture<List<MarketInterface>> fetchMarketsByType(String type, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsByTypeCore(type, params));
     }
 
-    private Object fetchMarketsByTypeCore(String type, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<MarketInterface> fetchMarketsByTypeCore(String type, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instType", this.convertToInstrumentType(type));
         if (java.util.Objects.equals(type, "option")) {
-            List<Object> optionsUnderlying = (List<Object>) (Object) (this.safeList(this.options, "defaultUnderlying", new ArrayList<Object>(Arrays.asList("BTC-USD", "ETH-USD"))));
-            List<Object> promises = new ArrayList<Object>();
+            List<Object> optionsUnderlying = this.safeList(this.options, "defaultUnderlying", new ArrayList<Object>(Arrays.asList("BTC-USD", "ETH-USD")));
+            List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
             for (int i = 0; i < (int) ((long) (optionsUnderlying).size()); i++) {
                 (request).put("uly", this.safeString(optionsUnderlying, i));
-                (promises).add(this.publicGetPublicInstruments(this.extend(request, parameters)));
+                (promises).add(this.publicGetPublicInstruments(this.extend(request, params)));
             }
-            List<CompletableFuture<?>> _pf0 = (promises).stream().map(_pi1 -> (_pi1 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi1).getFuture() : (CompletableFuture<?>) _pi1)).collect(Collectors.toList());
-            List<Object> promisesResult = (CompletableFuture.allOf(_pf0.toArray(new CompletableFuture<?>[0])).thenApply(_pd2 -> (List<Object>) new ArrayList<Object>(_pf0.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+            List<Object> promisesResult = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
             List<Object> markets = new ArrayList<Object>();
             for (int i2 = 0; i2 < (int) ((long) (promisesResult).size()); i2++) {
                 Map<String, Object> res = this.safeDict(promisesResult, i2, new HashMap<String, Object>());
-                List<Object> options = (List<Object>) (Object) (this.safeList(res, "data", new ArrayList<Object>()));
+                List<Object> options = this.safeList(res, "data", new ArrayList<Object>());
                 markets = this.arrayConcat(markets, options);
             }
-            return this.parseMarkets(markets);
+            return (List<MarketInterface>) (Object) (this.parseMarkets(markets));
         }
-        Map<String, Object> response = (this.publicGetPublicInstruments(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetPublicInstruments(this.extend(request, params))).join();
         //
         // spot, future, swap, option
         //
@@ -618,7 +602,7 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        List<Object> dataResponse = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> dataResponse = this.safeList(response, "data", new ArrayList<Object>());
         List<Object> marketsWithoutTest = new ArrayList<Object>();
         for (int i3 = 0; i3 < (int) ((long) (dataResponse).size()); i3++) {
             Object data = ((dataResponse) == null || (i3) < 0 || (i3) >= (dataResponse).size() ? null : (dataResponse).get(i3));
@@ -634,23 +618,20 @@ public class Okx extends OkxApi {
             }
             (marketsWithoutTest).add(data);
         }
-        return this.parseMarkets(marketsWithoutTest);
+        return (List<MarketInterface>) (Object) (this.parseMarkets(marketsWithoutTest));
     }
 
     /**
-     * @method
-     * @name okx#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://www.okx.com/docs-v5/en/#rest-api-funding-get-currencies
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // this endpoint requires authentication
         // while fetchCurrencies is a public API method by design
         // therefore we check the keys here
@@ -664,7 +645,7 @@ public class Okx extends OkxApi {
         //
         //     {"msg":"Request header “OK_ACCESS_KEY“ can't be empty.","code":"50103"}
         //
-        Map<String, Object> response = (this.privateGetAssetCurrencies(parameters)).join();
+        Map<String, Object> response = (this.privateGetAssetCurrencies(params)).join();
         //
         //    {
         //        "code": "0",
@@ -708,7 +689,7 @@ public class Okx extends OkxApi {
         //        "msg": ""
         //    }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> dataByCurrencyId = this.groupBy(data, "ccy");
         List<String> keys = new ArrayList<String>((dataByCurrencyId).keySet());
         Map<String, Object> result = new HashMap<String, Object>();
@@ -722,7 +703,7 @@ public class Okx extends OkxApi {
             String currencyType = "crypto";
             Long chainsLength = Long.valueOf((long) (chains).size());
             for (int j = 0; j < java.util.Objects.requireNonNullElse(chainsLength, 0L).intValue(); j++) {
-                Map<String, Object> chain = this.safeDict(chains, j, (Map<String, Object>) null);
+                Map<String, Object> chain = this.safeDict(chains, j, null);
                 // allow empty string for rare fiat-currencies, e.g. TRY
                 String networkId = this.safeString(chain, "chain", "");
                 if (java.util.Objects.equals(networkId, "")) {
@@ -778,32 +759,26 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-get-order-book
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-get-full-order-book
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-get-rpi-order-book
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.method] 'publicGetMarketBooksFull' or 'publicGetMarketBooks' default is 'publicGetMarketBooks'
      * @param {bool} [params.rpi] set to true to use the RPI order book, which consolidates organic and retail-price-improvement liquidity, capped at 400 entries
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instId", ((market) == null ? null : (market).get("id")));
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOrderBook", "rpi", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOrderBook", "rpi", false);
         Boolean rpi = _arr0.first();
         Map<String, Object> paramsRpi = _arr0.second();
         Pair<String, Map<String, Object>> _arr1 = this.handleOptionStringAndParams(paramsRpi, "fetchOrderBook", "method", "publicGetMarketBooks");
@@ -843,17 +818,17 @@ public class Okx extends OkxApi {
         // [ price, totalQty, nonRpiQty, count ] - totalQty already includes the
         // rpi liquidity, so index 0 and 1 stay the price and the amount
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> first = this.safeDict(data, 0L, new HashMap<String, Object>());
         Long timestamp = this.safeInteger(first, "ts");
-        return this.parseOrderBook(first, symbol, timestamp, null, null, null, null, null);
+        return new OrderBook(this.parseOrderBook(first, symbol, timestamp, null, null, null, null, null));
     }
 
     public CompletableFuture<Map<String, Object>> fetchOrderBookByType(Boolean rpi, Boolean fullBook, Map<String, Object> request) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookByTypeCore(rpi, fullBook, request)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookByTypeCore(rpi, fullBook, request));
     }
 
-    private Object fetchOrderBookByTypeCore(Boolean rpi, Boolean fullBook, Map<String, Object> request) {
+    private Map<String, Object> fetchOrderBookByTypeCore(Boolean rpi, Boolean fullBook, Map<String, Object> request) {
         if (Boolean.TRUE.equals(rpi)) {
             return (this.publicGetMarketBooksRpi(request)).join();
         }
@@ -938,27 +913,22 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-get-ticker
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instId", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetMarketTicker(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetMarketTicker(this.extend(request, params))).join();
         //
         //     {
         //         "code": "0",
@@ -985,32 +955,28 @@ public class Okx extends OkxApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> first = this.safeDict(data, 0L, new HashMap<String, Object>());
-        return this.parseTicker(first, market);
+        return new Ticker(this.parseTicker(first, market));
     }
 
     /**
-     * @method
-     * @name okx#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-get-tickers
      * @param {string[]} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         Map<String, Object> market = this.getMarketFromSymbols(symbolsNormalized);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTickers", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTickers", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1051,32 +1017,27 @@ public class Okx extends OkxApi {
         //         ]
         //     }
         //
-        List<Object> tickers = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseTickers(tickers, symbolsNormalized, new HashMap<String, Object>());
+        List<Object> tickers = this.safeList(response, "data", new ArrayList<Object>());
+        return new Tickers(this.parseTickers(tickers, symbolsNormalized, new HashMap<String, Object>()));
     }
 
     /**
-     * @method
-     * @name okx#fetchMarkPrice
      * @description fetches mark price for the market
      * @see https://www.okx.com/docs-v5/en/#public-data-rest-api-get-mark-price
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchMarkPrice(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarkPriceCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchMarkPrice(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarkPriceCore(symbol, params));
     }
 
-    private Object fetchMarkPriceCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchMarkPriceCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instId", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetPublicMarkPrice(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetPublicMarkPrice(this.extend(request, params))).join();
         //
         // {
         //     "code": "0",
@@ -1091,31 +1052,27 @@ public class Okx extends OkxApi {
         //     "msg": ""
         // }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", (List<Object>) null));
-        return this.parseTicker(this.safeDict(data, 0L, new HashMap<String, Object>()), market);
+        List<Object> data = this.safeList(response, "data", null);
+        return new Ticker(this.parseTicker(this.safeDict(data, 0L, new HashMap<String, Object>()), market));
     }
 
     /**
-     * @method
-     * @name okx#fetchMarkPrices
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://www.okx.com/docs-v5/en/#public-data-rest-api-get-mark-price
      * @param {string[]} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchMarkPrices(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarkPricesCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchMarkPrices(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarkPricesCore(symbols, params));
     }
 
-    private Object fetchMarkPricesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchMarkPricesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         Map<String, Object> market = this.getMarketFromSymbols(symbolsNormalized);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchMarkPrices", market, parameters, "swap");
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchMarkPrices", market, params, "swap");
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1130,8 +1087,8 @@ public class Okx extends OkxApi {
             }
         }
         Map<String, Object> response = (this.publicGetPublicMarkPrice(this.extend(request, paramsMarketType))).join();
-        List<Object> tickers = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseTickers(tickers, symbolsNormalized, new HashMap<String, Object>());
+        List<Object> tickers = this.safeList(response, "data", new ArrayList<Object>());
+        return new Tickers(this.parseTickers(tickers, symbolsNormalized, new HashMap<String, Object>()));
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -1194,7 +1151,7 @@ public class Okx extends OkxApi {
         String side = this.safeString(trade, "side");
         String orderId = this.safeString(trade, "ordId");
         String feeCostString = this.safeString(trade, "fee");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((feeCostString) != null)) {
             String feeCostSigned = Precise.stringNeg(feeCostString);
             String feeCurrencyId = this.safeString(trade, "feeCcy");
@@ -1228,42 +1185,35 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://www.okx.com/docs-v5/en/#rest-api-market-data-get-trades
      * @see https://www.okx.com/docs-v5/en/#rest-api-market-data-get-trades-history
      * @see https://www.okx.com/docs-v5/en/#rest-api-public-data-get-option-trades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.method] 'publicGetMarketTrades' or 'publicGetMarketHistoryTrades' default is 'publicGetMarketTrades'
      * @param {boolean} [params.paginate] *only applies to publicGetMarketHistoryTrades* default false, when true will automatically paginate by calling this endpoint multiple times
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchTrades", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchTrades", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallCursor("fetchTrades", this::fetchTrades, null, null, symbol, since, limit, paramsPaginate, "tradeId", "after", null, 100L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallCursor("fetchTrades", this::fetchTrades, null, null, symbol, since, limit, paramsPaginate, "tradeId", "after", null, 100L)).join()), Trade.class, Trade::new);
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instId", ((market) == null ? null : (market).get("id")));
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("option")))) {
             Map<String, Object> optionResponse = (this.publicGetPublicOptionTrades(this.extend(request, paramsPaginate))).join();
-            List<Object> optionTrades = (List<Object>) (Object) (this.safeList(optionResponse, "data", new ArrayList<Object>()));
-            return this.parseTrades(optionTrades, market, since, limit, new HashMap<String, Object>());
+            List<Object> optionTrades = this.safeList(optionResponse, "data", new ArrayList<Object>());
+            return BaseExchange.toArray(this.parseTrades(optionTrades, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
         }
         if (((limit) != null)) {
             (request).put("limit", limit);
@@ -1272,7 +1222,7 @@ public class Okx extends OkxApi {
         String method = _arr1.first();
         Map<String, Object> paramsMethod = _arr1.second();
         if ((((!java.util.Objects.equals(method, "publicGetMarketTrades"))) && ((!java.util.Objects.equals(method, "publicGetMarketHistoryTrades"))))) {
-            return this.parseTrades(new ArrayList<Object>(), market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseTrades(new ArrayList<Object>(), market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
         }
         Map<String, Object> query = this.extend(request, paramsMethod);
         Map<String, Object> response = (((java.util.Objects.equals(method, "publicGetMarketTrades"))) ? ((this.publicGetMarketTrades(query)).join()) : ((this.publicGetMarketHistoryTrades(query)).join()));
@@ -1310,8 +1260,8 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseTrades(data, market, since, limit, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(data, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -1328,15 +1278,13 @@ public class Okx extends OkxApi {
         //         "0" // candlestick state
         //     ]
         //
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOHLCV", market, (Map<String, Object>) null, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOHLCV", market, null, null);
         String type = _arr0.first();
         Long volumeIndex = Long.valueOf((((java.util.Objects.equals(type, "spot"))) ? (5L) : (6L)));
         return new ArrayList<Object>(Arrays.asList(this.safeInteger(ohlcv, 0L), this.safeNumber(ohlcv, 1L, null), this.safeNumber(ohlcv, 2L, null), this.safeNumber(ohlcv, 3L, null), this.safeNumber(ohlcv, 4L, null), this.safeNumber(ohlcv, volumeIndex, null)));
     }
 
     /**
-     * @method
-     * @name okx#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://www.okx.com/docs-v5/en/#rest-api-market-data-get-candlesticks
      * @see https://www.okx.com/docs-v5/en/#rest-api-market-data-get-candlesticks-history
@@ -1345,36 +1293,31 @@ public class Okx extends OkxApi {
      * @see https://www.okx.com/docs-v5/en/#rest-api-market-data-get-index-candlesticks
      * @see https://www.okx.com/docs-v5/en/#rest-api-market-data-get-index-candlesticks-history
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-get-candlesticks-history
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.price] "mark" or "index" for mark price and index price candles
      * @param {int} [params.until] timestamp in ms of the latest candle to fetch
      * @param {string} [params.type] "Candles" or "HistoryCandles", default is "Candles" for recent candles, "HistoryCandles" for older candles
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOHLCV", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         String priceType = this.safeString(paramsPaginate, "price");
         Boolean isMarkOrIndex = this.inArray(priceType, new ArrayList<String>(Arrays.asList("mark", "index")));
         if (Boolean.TRUE.equals(paginate)) {
             Long maxEntriesPerRequest = Long.valueOf((((Boolean.TRUE.equals(isMarkOrIndex))) ? (100L) : (200L)));
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, maxEntriesPerRequest)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, maxEntriesPerRequest)).join()), OHLCV.class, OHLCV::new);
         }
         Map<String, Object> paramsPrice = this.omit(paramsPaginate, "price");
         Object options = ((this.options) == null ? null : (this.options).get("fetchOHLCV"));
@@ -1443,15 +1386,15 @@ public class Okx extends OkxApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOHLCVs(data, market, timeframe, since, limitResolved, false);
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOHLCVs(data, market, timeframe, since, limitResolved, false), OHLCV.class, OHLCV::new);
     }
 
     public CompletableFuture<Map<String, Object>> fetchCandlesByType(String priceType, Boolean isHistoryCandles, Map<String, Object> request) {
-        return BaseExchange.supplyAsync(() -> this.fetchCandlesByTypeCore(priceType, isHistoryCandles, request)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchCandlesByTypeCore(priceType, isHistoryCandles, request));
     }
 
-    private Object fetchCandlesByTypeCore(String priceType, Boolean isHistoryCandles, Map<String, Object> request) {
+    private Map<String, Object> fetchCandlesByTypeCore(String priceType, Boolean isHistoryCandles, Map<String, Object> request) {
         if (java.util.Objects.equals(priceType, "mark")) {
             if (Boolean.TRUE.equals(isHistoryCandles)) {
                 return (this.publicGetMarketHistoryMarkPriceCandles(request)).join();
@@ -1471,35 +1414,31 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#fetchFundingRateHistory
      * @description fetches historical funding rate prices
      * @see https://www.okx.com/docs-v5/en/#public-data-rest-api-get-funding-rate-history
      * @param {string} symbol unified symbol of the market to fetch the funding rate history for
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest funding rate
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
-    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingRateHistory::new).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingRateHistory> fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchFundingRateHistory() requires a symbol argument"));
         }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchFundingRateHistory", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDynamic("fetchFundingRateHistory", this::fetchFundingRateHistory, symbol, since, limit, paramsPaginate, 400L, true)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDynamic("fetchFundingRateHistory", this::fetchFundingRateHistory, symbol, since, limit, paramsPaginate, 400L, true)).join()), FundingRateHistory.class, FundingRateHistory::new);
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1539,7 +1478,7 @@ public class Okx extends OkxApi {
         //     }
         //
         List<Object> rates = new ArrayList<Object>();
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             Object rate = ((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i));
             Long timestamp = this.safeInteger(rate, "fundingTime");
@@ -1551,8 +1490,8 @@ public class Okx extends OkxApi {
             _m1.put("datetime", this.iso8601(timestamp));
             (rates).add(_m1);
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(rates, "timestamp"));
-        return this.filterBySymbolSinceLimit(sorted, (String) (((market) == null ? null : (market).get("symbol"))), since, limit, false);
+        List<Object> sorted = this.sortBy(rates, "timestamp");
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(sorted, (String) (((market) == null ? null : (market).get("symbol"))), since, limit, false), FundingRateHistory.class, FundingRateHistory::new);
     }
 
     public Balances parseBalanceByType(String type, Map<String, Object> response) {
@@ -1566,12 +1505,12 @@ public class Okx extends OkxApi {
     public Balances parseTradingBalance(Map<String, Object> response) {
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> first = this.safeDict(data, 0L, new HashMap<String, Object>());
         Long timestamp = this.safeInteger(first, "uTime");
-        List<Object> details = (List<Object>) (Object) (this.safeList(first, "details", new ArrayList<Object>()));
+        List<Object> details = this.safeList(first, "details", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (details).size()); i++) {
-            Map<String, Object> balance = this.safeDict(details, i, (Map<String, Object>) null);
+            Map<String, Object> balance = this.safeDict(details, i, null);
             String code = this.safeCurrencyCode(this.safeString(balance, "ccy"), null);
             Map<String, Object> account = this.account();
             // it may be incorrect to use total, free and used for swap accounts
@@ -1596,9 +1535,9 @@ public class Okx extends OkxApi {
     public Balances parseFundingBalance(Map<String, Object> response) {
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
-            Map<String, Object> balance = this.safeDict(data, i, (Map<String, Object>) null);
+            Map<String, Object> balance = this.safeDict(data, i, null);
             String code = this.safeCurrencyCode(this.safeString(balance, "ccy"), null);
             Map<String, Object> account = this.account();
             // it may be incorrect to use total, free and used for swap accounts
@@ -1637,20 +1576,15 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#fetchTradingFee
      * @description fetch the trading fees for a market
      * @see https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-fee-rates
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, parameters)).thenApply(TradingFeeInterface::new);
+    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, params));
     }
 
-    private Object fetchTradingFeeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFeeInterface fetchTradingFeeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1664,7 +1598,7 @@ public class Okx extends OkxApi {
         } else {
             throw new NotSupported((this.id + " fetchTradingFee() supports spot, swap, future or option markets only"));
         }
-        Map<String, Object> response = (this.privateGetAccountTradeFee(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetAccountTradeFee(this.extend(request, params))).join();
         //
         //     {
         //         "code": "0",
@@ -1683,31 +1617,27 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> first = this.safeDict(data, 0L, new HashMap<String, Object>());
-        return this.parseTradingFee(first, market);
+        return new TradingFeeInterface(this.parseTradingFee(first, market));
     }
 
     /**
-     * @method
-     * @name okx#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://www.okx.com/docs-v5/en/#funding-account-rest-api-get-balance
      * @see https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-balance
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] wallet type, ['funding' or 'trading'] default is 'trading'
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBalance", (Map<String, Object>) null, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBalance", null, params, null);
         String marketType = _arr0.first();
         Map<String, Object> query = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1815,25 +1745,20 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        return this.parseBalanceByType(marketType, response);
+        return new Balances(this.parseBalanceByType(marketType, response));
     }
 
     /**
-     * @method
-     * @name okx#createMarketBuyOrderWithCost
      * @description create a market buy order by providing the symbol and cost
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createMarketBuyOrderWithCost(String symbol, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(symbol, cost, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createMarketBuyOrderWithCost(String symbol, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(symbol, cost, params));
     }
 
-    private Object createMarketBuyOrderWithCostCore(String symbol, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createMarketBuyOrderWithCostCore(String symbol, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1844,25 +1769,20 @@ public class Okx extends OkxApi {
         Map<String, Object> req = new HashMap<String, Object>();
         req.put("createMarketBuyOrderRequiresPrice", false);
         req.put("tgtCcy", "quote_ccy");
-        return (this.createOrder(symbol, "market", "buy", cost, null, this.extend(req, parameters))).join();
+        return new Order((this.createOrder(symbol, "market", "buy", cost, null, this.extend(req, params))).join());
     }
 
     /**
-     * @method
-     * @name okx#createMarketSellOrderWithCost
      * @description create a market buy order by providing the symbol and cost
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createMarketSellOrderWithCost(String symbol, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketSellOrderWithCostCore(symbol, cost, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createMarketSellOrderWithCost(String symbol, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketSellOrderWithCostCore(symbol, cost, params));
     }
 
-    private Object createMarketSellOrderWithCostCore(String symbol, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createMarketSellOrderWithCostCore(String symbol, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1873,11 +1793,11 @@ public class Okx extends OkxApi {
         Map<String, Object> req = new HashMap<String, Object>();
         req.put("createMarketBuyOrderRequiresPrice", false);
         req.put("tgtCcy", "quote_ccy");
-        return (this.createOrder(symbol, "market", "sell", cost, null, this.extend(req, parameters))).join();
+        return new Order((this.createOrder(symbol, "market", "sell", cost, null, this.extend(req, params))).join());
     }
 
-    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((type) == null)) {
             throw new ArgumentsRequired((this.id + " requires a type argument"));
         }
@@ -1885,54 +1805,54 @@ public class Okx extends OkxApi {
             throw new ArgumentsRequired((this.id + " requires a side argument"));
         }
         Map<String, Object> market = this.market(symbol);
-        String takeProfitPrice = this.safeString2(parameters, "takeProfitPrice", "tpTriggerPx");
-        String stopLossPrice = this.safeString2(parameters, "stopLossPrice", "slTriggerPx");
+        String takeProfitPrice = this.safeString2(params, "takeProfitPrice", "tpTriggerPx");
+        String stopLossPrice = this.safeString2(params, "stopLossPrice", "slTriggerPx");
         Boolean conditional = (((((((stopLossPrice) != null))) || ((((takeProfitPrice) != null))))) || ((java.util.Objects.equals(type, "conditional"))));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instId", ((market) == null ? null : (market).get("id")));
         request.put("side", side);
         request.put("ordType", type);
         Boolean isConditionalOrOCO = ((Boolean.TRUE.equals(conditional)) || ((java.util.Objects.equals(type, "oco"))));
-        String closeFraction = this.safeString(parameters, "closeFraction");
+        String closeFraction = this.safeString(params, "closeFraction");
         Boolean shouldOmitSize = ((Boolean.TRUE.equals(isConditionalOrOCO)) && (((closeFraction) != null)));
         if (!(Boolean.TRUE.equals(shouldOmitSize))) {
             (request).put("sz", this.amountToPrecision(symbol, amount));
         }
         Boolean spot = (Boolean) (((market) == null ? null : (market).get("spot")));
         Boolean contract = (Boolean) (((market) == null ? null : (market).get("contract")));
-        String triggerPrice = this.safeStringN(parameters, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice", "triggerPx")));
-        String timeInForce = this.safeString(parameters, "timeInForce", "GTC");
+        String triggerPrice = this.safeStringN(params, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice", "triggerPx")));
+        String timeInForce = this.safeString(params, "timeInForce", "GTC");
         // const takeProfitPrice = this.safeValue2 (params, 'takeProfitPrice', 'tpTriggerPx');
-        Double tpOrdPx = this.safeNumber(parameters, "tpOrdPx", price);
-        String tpTriggerPxType = this.safeString(parameters, "tpTriggerPxType", "last");
+        Double tpOrdPx = this.safeNumber(params, "tpOrdPx", price);
+        String tpTriggerPxType = this.safeString(params, "tpTriggerPxType", "last");
         // const stopLossPrice = this.safeValue2 (params, 'stopLossPrice', 'slTriggerPx');
-        Double slOrdPx = this.safeNumber(parameters, "slOrdPx", price);
-        String slTriggerPxType = this.safeString(parameters, "slTriggerPxType", "last");
-        String clientOrderId = this.safeString2(parameters, "clOrdId", "clientOrderId");
-        Map<String, Object> stopLoss = this.safeDict(parameters, "stopLoss", (Map<String, Object>) null);
-        Map<String, Object> takeProfit = this.safeDict(parameters, "takeProfit", (Map<String, Object>) null);
+        Double slOrdPx = this.safeNumber(params, "slOrdPx", price);
+        String slTriggerPxType = this.safeString(params, "slTriggerPxType", "last");
+        String clientOrderId = this.safeString2(params, "clOrdId", "clientOrderId");
+        Map<String, Object> stopLoss = this.safeDict(params, "stopLoss", null);
+        Map<String, Object> takeProfit = this.safeDict(params, "takeProfit", null);
         Boolean hasStopLoss = (((stopLoss) != null));
         Boolean hasTakeProfit = (((takeProfit) != null));
-        String trailingPercent = this.safeString2(parameters, "trailingPercent", "callbackRatio");
+        String trailingPercent = this.safeString2(params, "trailingPercent", "callbackRatio");
         Boolean isTrailingPercentOrder = ((trailingPercent) != null);
-        String trailingPrice = this.safeStringN(parameters, new ArrayList<String>(Arrays.asList("trailingAmount", "trailingPrice", "callbackSpread")));
+        String trailingPrice = this.safeStringN(params, new ArrayList<String>(Arrays.asList("trailingAmount", "trailingPrice", "callbackSpread")));
         Boolean isTrailingPriceOrder = ((trailingPrice) != null);
         Boolean trigger = (((((triggerPrice) != null))) || ((java.util.Objects.equals(type, "trigger"))));
-        Boolean isReduceOnly = (((Boolean.TRUE.equals(this.safeBool(parameters, "reduceOnly", false)))) || ((((closeFraction) != null))));
+        Boolean isReduceOnly = (((Boolean.TRUE.equals(this.safeBool(params, "reduceOnly", false)))) || ((((closeFraction) != null))));
         String defaultMarginMode = this.safeString2(this.options, "defaultMarginMode", "marginMode", "cross");
-        String marginMode = this.safeString2(parameters, "marginMode", "tdMode");
+        String marginMode = this.safeString2(params, "marginMode", "tdMode");
         Boolean marginModeIsExplicit = (((((marginMode) != null))) && ((!java.util.Objects.equals(marginMode, "cash"))));
         if (!(Boolean.TRUE.equals(marginModeIsExplicit))) {
             marginMode = defaultMarginMode;
         }
-        Boolean marginParam = this.safeBool(parameters, "margin", false);
+        Boolean marginParam = this.safeBool(params, "margin", false);
         Boolean margin = ((Boolean.TRUE.equals(marginModeIsExplicit)) || (Boolean.TRUE.equals(marginParam)));
         // position side / hedged options only apply to swap and future orders
         Boolean isSwapOrFuture = (((java.util.Objects.equals(contract, true))) && (((((java.util.Objects.equals(((market) == null ? null : (market).get("swap")), true))) || ((java.util.Objects.equals(((market) == null ? null : (market).get("future")), true)))))));
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "createOrder", "positionSide", null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "createOrder", "positionSide", null);
         String positionSide = _arr0.first();
         Map<String, Object> paramsPositionSide = _arr0.second();
-        Map<String, Object> paramsSwapOrFuture = parameters;
+        Map<String, Object> paramsSwapOrFuture = params;
         if (Boolean.TRUE.equals(isSwapOrFuture)) {
             paramsSwapOrFuture = paramsPositionSide;
         }
@@ -1952,7 +1872,7 @@ public class Okx extends OkxApi {
         if (Boolean.TRUE.equals(spot)) {
             if (Boolean.TRUE.equals(margin)) {
                 String defaultCurrency = (String) ((((java.util.Objects.equals(side, "buy"))) ? (((market) == null ? null : (market).get("quote"))) : (((market) == null ? null : (market).get("base")))));
-                (request).put("ccy", this.safeCurrencyCode(this.safeString(parameters, "ccy", defaultCurrency), null));
+                (request).put("ccy", this.safeCurrencyCode(this.safeString(params, "ccy", defaultCurrency), null));
             }
             String tradeMode = (((Boolean.TRUE.equals(margin))) ? (marginMode) : ("cash"));
             (request).put("tdMode", tradeMode);
@@ -2014,8 +1934,7 @@ public class Okx extends OkxApi {
                             throw new InvalidOrder((this.id + " createOrder() requires the price argument with market buy orders to calculate total order cost (amount to spend), where cost = amount * price. Supply a price argument to createOrder() call if you want the cost to be calculated for you from price and amount, or, alternatively, add .options['createMarketBuyOrderRequiresPrice'] = false and supply the total cost value in the 'amount' argument or in the 'cost' unified extra parameter or in exchange-specific 'sz' extra parameter (the exchange-specific behaviour)"));
                         }
                     } else {
-                        Number _num4 = (Number) ((((((notionalParam) == null))) ? (amount) : (notionalParam)));
-                        notional = ((_num4) == null ? null : Double.valueOf((_num4).doubleValue()));
+                        notional = (((((((notionalParam) == null))) ? (amount) : (notionalParam))) instanceof Number _n4 ? Double.valueOf(_n4.doubleValue()) : null);
                     }
                     (request).put("sz", this.costToPrecision(symbol, notional));
                 }
@@ -2202,18 +2121,14 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#createOrder
      * @description create a trade order
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-order
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-multiple-orders
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-post-place-algo-order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit', or 'rpi' for a retail price improvement maker order
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.reduceOnly] a mark to reduce the position size for margin, swap and future orders
      * @param {bool} [params.postOnly] true to place a post only order
      * @param {object} [params.takeProfit] *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered (perpetual swap markets only)
@@ -2232,38 +2147,37 @@ public class Okx extends OkxApi {
      * @param {bool} [params.rpiTakerAccess] true to let a taker order match against retail price improvement liquidity
      * @param {bool} [params.rpiPxRound] *rpi orders only* true to round the price outward to the nearest placeable non-crossing level
      * @param {string} [params.selfTradePrevention] set unified value for stp, EXPIRE_MAKER, EXPIRE_TAKER or EXPIRE_BOTH, other values are forwarded as-is, NONE is not supported, not supported for algo orders, and EXPIRE_BOTH is not supported for fok orders
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> request = this.createOrderRequest(symbol, type, side, amount, price, parameters);
+        Map<String, Object> request = this.createOrderRequest(symbol, type, side, amount, price, params);
         String method = this.safeString(this.options, "createOrder", "privatePostTradeBatchOrders");
         String requestOrdType = this.safeString(request, "ordType");
         if ((((((((((((((((java.util.Objects.equals(requestOrdType, "trigger"))) || ((java.util.Objects.equals(requestOrdType, "conditional"))))) || ((java.util.Objects.equals(requestOrdType, "move_order_stop"))))) || ((java.util.Objects.equals(requestOrdType, "oco"))))) || ((java.util.Objects.equals(type, "move_order_stop"))))) || ((java.util.Objects.equals(type, "oco"))))) || ((java.util.Objects.equals(type, "iceberg"))))) || ((java.util.Objects.equals(type, "twap"))))) {
             method = "privatePostTradeOrderAlgo";
         }
         Map<String, Object> response = (this.createOrderByMethod(method, request)).join();
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> first = this.safeDict(data, 0L, new HashMap<String, Object>());
         Map<String, Object> order = this.parseOrder(first, market);
         (order).put("type", type);
         (order).put("side", side);
-        return order;
+        return new Order(order);
     }
 
     public CompletableFuture<Map<String, Object>> createOrderByMethod(String method, Map<String, Object> request) {
-        return BaseExchange.supplyAsync(() -> this.createOrderByMethodCore(method, request)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.createOrderByMethodCore(method, request));
     }
 
-    private Object createOrderByMethodCore(String method, Map<String, Object> request) {
+    private Map<String, Object> createOrderByMethodCore(String method, Map<String, Object> request) {
         if (java.util.Objects.equals(method, "privatePostTradeOrder")) {
             return (this.privatePostTradeOrder(request)).join();
         }
@@ -2278,26 +2192,22 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#createOrders
      * @description create a list of trade orders
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-multiple-orders
      * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, params));
     }
 
-    private Object createOrdersCore(List<?> orders, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> createOrdersCore(List<?> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<Object> ordersRequests = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (orders).size()); i++) {
-            Map<String, Object> rawOrder = this.safeDict(orders, i, (Map<String, Object>) null);
+            Map<String, Object> rawOrder = this.safeDict(orders, i, null);
             String marketId = this.safeString(rawOrder, "symbol");
             String type = this.safeString(rawOrder, "type", "");
             String side = this.safeString(rawOrder, "side");
@@ -2312,7 +2222,7 @@ public class Okx extends OkxApi {
             Double amount = this.safeNumber(rawOrder, "amount", null);
             Double price = this.safeNumber(rawOrder, "price", null);
             Map<String, Object> orderParams = this.safeDict(rawOrder, "params", new HashMap<String, Object>());
-            Map<String, Object> extendedParams = this.extend(orderParams, parameters);
+            Map<String, Object> extendedParams = this.extend(orderParams, params);
             Map<String, Object> orderRequest = this.createOrderRequest(marketId, type, side, amount, price, extendedParams);
             (ordersRequests).add(orderRequest);
         }
@@ -2339,12 +2249,12 @@ public class Okx extends OkxApi {
         //     "msg": "",
         //     "outTime": "1697979038586493"
         // }
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOrders(data, null, null, null, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(data, null, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
-    public Map<String, Object> editOrderRequest(String id, String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> editOrderRequest(String id, String symbol, String type, String side, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instId", ((market) == null ? null : (market).get("id")));
@@ -2352,7 +2262,7 @@ public class Okx extends OkxApi {
         if ((((((((((((java.util.Objects.equals(type, "trigger"))) || ((java.util.Objects.equals(type, "conditional"))))) || ((java.util.Objects.equals(type, "move_order_stop"))))) || ((java.util.Objects.equals(type, "oco"))))) || ((java.util.Objects.equals(type, "iceberg"))))) || ((java.util.Objects.equals(type, "twap"))))) {
             isAlgoOrder = true;
         }
-        String clientOrderId = this.safeString2(parameters, "clOrdId", "clientOrderId");
+        String clientOrderId = this.safeString2(params, "clOrdId", "clientOrderId");
         if (((clientOrderId) != null)) {
             if (Boolean.TRUE.equals(isAlgoOrder)) {
                 (request).put("algoClOrdId", clientOrderId);
@@ -2364,22 +2274,22 @@ public class Okx extends OkxApi {
         } else {
             (request).put("ordId", id);
         }
-        Double stopLossTriggerPrice = this.safeNumber2(parameters, "stopLossPrice", "newSlTriggerPx", null);
-        Double stopLossPrice = this.safeNumber(parameters, "newSlOrdPx", null);
-        String stopLossTriggerPriceType = this.safeString(parameters, "newSlTriggerPxType", "last");
-        Double takeProfitTriggerPrice = this.safeNumber2(parameters, "takeProfitPrice", "newTpTriggerPx", null);
-        Double takeProfitPrice = this.safeNumber(parameters, "newTpOrdPx", null);
-        String takeProfitTriggerPriceType = this.safeString(parameters, "newTpTriggerPxType", "last");
-        Map<String, Object> stopLoss = this.safeDict(parameters, "stopLoss", (Map<String, Object>) null);
-        Map<String, Object> takeProfit = this.safeDict(parameters, "takeProfit", (Map<String, Object>) null);
+        Double stopLossTriggerPrice = this.safeNumber2(params, "stopLossPrice", "newSlTriggerPx", null);
+        Double stopLossPrice = this.safeNumber(params, "newSlOrdPx", null);
+        String stopLossTriggerPriceType = this.safeString(params, "newSlTriggerPxType", "last");
+        Double takeProfitTriggerPrice = this.safeNumber2(params, "takeProfitPrice", "newTpTriggerPx", null);
+        Double takeProfitPrice = this.safeNumber(params, "newTpOrdPx", null);
+        String takeProfitTriggerPriceType = this.safeString(params, "newTpTriggerPxType", "last");
+        Map<String, Object> stopLoss = this.safeDict(params, "stopLoss", null);
+        Map<String, Object> takeProfit = this.safeDict(params, "takeProfit", null);
         Boolean hasStopLoss = (((stopLoss) != null));
         Boolean hasTakeProfit = (((takeProfit) != null));
         if (Boolean.TRUE.equals(isAlgoOrder)) {
-            Double triggerPrice = this.safeNumber2(parameters, "triggerPrice", "newTriggerPx", null);
+            Double triggerPrice = this.safeNumber2(params, "triggerPrice", "newTriggerPx", null);
             if (((triggerPrice) != null)) {
                 (request).put("newTriggerPx", this.priceToPrecision(symbol, triggerPrice));
                 (request).put("newOrdPx", (((((price) == null))) ? ("-1") : (this.priceToPrecision(symbol, price))));
-                (request).put("newTriggerPxType", this.safeString(parameters, "newTriggerPxType", "last"));
+                (request).put("newTriggerPxType", this.safeString(params, "newTriggerPxType", "last"));
             }
             if ((((((((((stopLossTriggerPrice) == null))) && ((((takeProfitTriggerPrice) == null))))) && ((((triggerPrice) == null))))) && ((((amount) == null))))) {
                 throw new BadRequest((this.id + " editOrder() requires a triggerPrice, stopLossPrice, takeProfitPrice or amount for editing an algo order"));
@@ -2437,23 +2347,18 @@ public class Okx extends OkxApi {
                 (request).put("newPx", this.priceToPrecision(symbol, price));
             }
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("clOrdId", "clientOrderId", "takeProfitPrice", "stopLossPrice", "stopLoss", "takeProfit", "postOnly", "triggerPrice")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("clOrdId", "clientOrderId", "takeProfitPrice", "stopLossPrice", "stopLoss", "takeProfit", "postOnly", "triggerPrice")));
         return this.extend(request, paramsOmitted);
     }
 
     /**
-     * @method
-     * @name okx#editOrder
      * @description edit a trade order
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-amend-order
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-post-amend-algo-order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of the currency you want to trade in units of the base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.clientOrderId] client order id, uses id if not passed
      * @param {float} [params.stopLossPrice] stop loss trigger price
      * @param {float} [params.newSlOrdPx] the stop loss order price, set to stopLossPrice if the type is market
@@ -2470,24 +2375,23 @@ public class Okx extends OkxApi {
      * @param {float} [params.takeProfit.price] used for take profit limit orders, not used for take profit market price orders
      * @param {string} [params.takeProfit.type] 'market' or 'limit' used to specify the take profit price type
      * @param {string} [params.newTpOrdKind] 'condition' or 'limit', the default is 'condition'
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> request = this.editOrderRequest(id, symbol, type, side, amount, price, parameters);
+        Map<String, Object> request = this.editOrderRequest(id, symbol, type, side, amount, price, params);
         Boolean isAlgoOrder = null;
         if ((((((((((((java.util.Objects.equals(type, "trigger"))) || ((java.util.Objects.equals(type, "conditional"))))) || ((java.util.Objects.equals(type, "move_order_stop"))))) || ((java.util.Objects.equals(type, "oco"))))) || ((java.util.Objects.equals(type, "iceberg"))))) || ((java.util.Objects.equals(type, "twap"))))) {
             isAlgoOrder = true;
         }
-        Map<String, Object> query = this.extend(request, parameters);
+        Map<String, Object> query = this.extend(request, params);
         Map<String, Object> response = (((Boolean.TRUE.equals(isAlgoOrder))) ? ((this.privatePostTradeAmendAlgos(query)).join()) : ((this.privatePostTradeAmendOrder(query)).join()));
         //
         //     {
@@ -2504,35 +2408,31 @@ public class Okx extends OkxApi {
         //        "msg": ""
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> first = this.safeDict(data, 0L, new HashMap<String, Object>());
         Map<String, Object> order = this.parseOrder(first, market);
         (order).put("type", type);
         (order).put("side", side);
-        return order;
+        return new Order(order);
     }
 
     /**
-     * @method
-     * @name okx#editOrders
      * @description edit a list of trade orders
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-amend-multiple-orders
      * @param {Array} orders list of orders to edit, each object should contain the parameters required by editOrder, namely id, symbol, type, side, amount, price and params
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> editOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> editOrders(List<?> orders, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrdersCore(orders, params));
     }
 
-    private Object editOrdersCore(List<?> orders, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> editOrdersCore(List<?> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<Object> ordersRequests = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (orders).size()); i++) {
-            Map<String, Object> rawOrder = this.safeDict(orders, i, (Map<String, Object>) null);
+            Map<String, Object> rawOrder = this.safeDict(orders, i, null);
             String symbol = this.safeString(rawOrder, "symbol");
             if (((symbol) == null)) {
                 throw new ArgumentsRequired((this.id + " editOrders() requires a symbol for each order"));
@@ -2550,7 +2450,7 @@ public class Okx extends OkxApi {
             String side = this.safeString(rawOrder, "side", "");
             Double amount = this.safeNumber(rawOrder, "amount", null);
             Double price = this.safeNumber(rawOrder, "price", null);
-            Map<String, Object> extendedParams = this.extend(orderParams, parameters);
+            Map<String, Object> extendedParams = this.extend(orderParams, params);
             Map<String, Object> orderRequest = this.editOrderRequest(id, symbol, type, side, amount, price, extendedParams);
             (ordersRequests).add(orderRequest);
         }
@@ -2573,39 +2473,33 @@ public class Okx extends OkxApi {
         //         "outTime": "1695190491423240"
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOrders(data, null, null, null, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(data, null, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name okx#cancelOrder
      * @description cancels an open order
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-cancel-order
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-post-cancel-algo-order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] true if trigger orders
      * @param {boolean} [params.trailing] set to true if you want to cancel a trailing order
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " cancelOrder() requires a symbol argument"));
         }
-        Boolean trigger = this.safeBool2(parameters, "stop", "trigger", null);
-        Boolean trailing = this.safeBool(parameters, "trailing", false);
+        Boolean trigger = this.safeBool2(params, "stop", "trigger", null);
+        Boolean trailing = this.safeBool(params, "trailing", false);
         Boolean isTrigger = (java.util.Objects.equals(trigger, true));
         if (((Boolean.TRUE.equals(isTrigger)) || ((Boolean.TRUE.equals(trailing))))) {
-            List<Object> orderInner = (List<Object>) (Object) ((this.cancelOrders(new ArrayList<String>(Arrays.asList(id)), symbol, parameters)).join());
-            Map<String, Object> canceledInner = this.safeDict(orderInner, 0L, (Map<String, Object>) null);
-            return canceledInner;
+            List<Object> orderInner = (List<Object>) (Object) ((this.cancelOrders(new ArrayList<String>(Arrays.asList(id)), symbol, params)).join());
+            Map<String, Object> canceledInner = this.safeDict(orderInner, 0L, null);
+            return new Order(canceledInner);
         }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -2613,24 +2507,21 @@ public class Okx extends OkxApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instId", ((market) == null ? null : (market).get("id")));
-        String clientOrderId = this.safeString2(parameters, "clOrdId", "clientOrderId");
+        String clientOrderId = this.safeString2(params, "clOrdId", "clientOrderId");
         if (((clientOrderId) != null)) {
             (request).put("clOrdId", clientOrderId);
         } else {
             (request).put("ordId", id);
         }
-        Map<String, Object> query = this.omit(parameters, new ArrayList<String>(Arrays.asList("clOrdId", "clientOrderId")));
+        Map<String, Object> query = this.omit(params, new ArrayList<String>(Arrays.asList("clOrdId", "clientOrderId")));
         Map<String, Object> response = (this.privatePostTradeCancelOrder(this.extend(request, query))).join();
         // {"code":"0","data":[{"clOrdId":"","ordId":"317251910906576896","sCode":"0","sMsg":""}],"msg":""}
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOrder(this.safeDict(data, 0L, new HashMap<String, Object>()), market);
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return new Order(this.parseOrder(this.safeDict(data, 0L, new HashMap<String, Object>()), market));
     }
 
     public List<String> parseIds(Object ids) {
         /**
-         * @ignore
-         * @method
-         * @name okx#parseIds
          * @param {string[]|string} ids order ids
          * @returns {string[]} list of order ids
          */
@@ -2642,24 +2533,19 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#cancelOrders
      * @description cancel multiple orders
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-cancel-multiple-orders
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-post-cancel-algo-order
      * @param {string[]} ids order ids
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] whether the order is a stop/trigger order
      * @param {boolean} [params.trailing] set to true if you want to cancel trailing orders
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, params));
     }
 
-    private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " cancelOrders() requires a symbol argument"));
         }
@@ -2670,17 +2556,17 @@ public class Okx extends OkxApi {
         List<Object> request = new ArrayList<Object>();
         Object options = ((this.options) == null ? null : (this.options).get("cancelOrders"));
         String defaultMethod = this.safeString(options, "method", "privatePostTradeCancelBatchOrders");
-        String method = this.safeString(parameters, "method", defaultMethod);
-        List<String> clientOrderIds = (List<String>) (Object) (this.safeListN(parameters, new ArrayList<String>(Arrays.asList("clOrdId", "clientOrderId")), null));
+        String method = this.safeString(params, "method", defaultMethod);
+        List<String> clientOrderIds = (List<String>) (Object) (this.safeListN(params, new ArrayList<String>(Arrays.asList("clOrdId", "clientOrderId")), null));
         if (((clientOrderIds) == null)) {
-            clientOrderIds = this.parseIds(this.safeString2(parameters, "clOrdId", "clientOrderId"));
+            clientOrderIds = this.parseIds(this.safeString2(params, "clOrdId", "clientOrderId"));
         }
-        List<String> algoIds = (List<String>) (Object) (this.safeList(parameters, "algoId", (List<Object>) null));
+        List<String> algoIds = this.safeList(params, "algoId", null);
         if (((algoIds) == null)) {
-            algoIds = this.parseIds(this.safeString(parameters, "algoId"));
+            algoIds = this.parseIds(this.safeString(params, "algoId"));
         }
-        Boolean trigger = this.safeBool2(parameters, "stop", "trigger", null);
-        Boolean trailing = this.safeBool(parameters, "trailing", false);
+        Boolean trigger = this.safeBool2(params, "stop", "trigger", null);
+        Boolean trailing = this.safeBool(params, "trailing", false);
         Boolean isTrigger = (java.util.Objects.equals(trigger, true));
         if (((Boolean.TRUE.equals(isTrigger)) || ((Boolean.TRUE.equals(trailing))))) {
             method = "privatePostTradeCancelAlgos";
@@ -2756,46 +2642,42 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        List<Object> ordersData = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> ordersData = this.safeList(response, "data", new ArrayList<Object>());
         // the request-only keys must not be merged onto every parsed order: a clientOrderId[]
         // request would otherwise come back as a list under the unified string field
-        Map<String, Object> orderParams = this.omit(parameters, new ArrayList<String>(Arrays.asList("clOrdId", "clientOrderId", "algoId", "stop", "trigger", "trailing", "method")));
-        return this.parseOrders(ordersData, market, null, null, orderParams);
+        Map<String, Object> orderParams = this.omit(params, new ArrayList<String>(Arrays.asList("clOrdId", "clientOrderId", "algoId", "stop", "trigger", "trailing", "method")));
+        return BaseExchange.toArray(this.parseOrders(ordersData, market, null, null, orderParams), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name okx#cancelOrdersForSymbols
      * @description cancel multiple orders for multiple symbols
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-cancel-multiple-orders
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-post-cancel-algo-order
      * @param {CancellationRequest[]} orders each order should contain the parameters required by cancelOrder namely id and symbol, example [{"id": "a", "symbol": "BTC/USDT"}, {"id": "b", "symbol": "ETH/USDT"}]
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] whether the order is a stop/trigger order
      * @param {boolean} [params.trailing] set to true if you want to cancel trailing orders
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrdersForSymbols(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersForSymbolsCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelOrdersForSymbols(List<?> orders, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersForSymbolsCore(orders, params));
     }
 
-    private Object cancelOrdersForSymbolsCore(List<?> orders, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersForSymbolsCore(List<?> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<Object> request = new ArrayList<Object>();
         Object options = ((this.options) == null ? null : (this.options).get("cancelOrders"));
         String defaultMethod = this.safeString(options, "method", "privatePostTradeCancelBatchOrders");
-        String method = this.safeString(parameters, "method", defaultMethod);
-        Boolean trigger = this.safeBool2(parameters, "stop", "trigger", null);
-        Boolean trailing = this.safeBool(parameters, "trailing", false);
+        String method = this.safeString(params, "method", defaultMethod);
+        Boolean trigger = this.safeBool2(params, "stop", "trigger", null);
+        Boolean trailing = this.safeBool(params, "trailing", false);
         Boolean isStopOrTrailing = (((java.util.Objects.equals(trigger, true))) || ((Boolean.TRUE.equals(trailing))));
         if (Boolean.TRUE.equals(isStopOrTrailing)) {
             method = "privatePostTradeCancelAlgos";
         }
         for (int i = 0; i < (int) ((long) (orders).size()); i++) {
-            Map<String, Object> order = this.safeDict(orders, i, (Map<String, Object>) null);
+            Map<String, Object> order = this.safeDict(orders, i, null);
             String id = this.safeString(order, "id");
             String clientOrderId = this.safeString2(order, "clOrdId", "clientOrderId");
             String symbol = this.safeString(order, "symbol");
@@ -2845,25 +2727,22 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        List<Object> ordersData = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOrders(ordersData, (Map<String, Object>) null, null, null, parameters);
+        List<Object> ordersData = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(ordersData, null, null, null, params), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name okx#cancelAllOrdersAfter
      * @description dead man's switch, cancel all orders after the given timeout
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-cancel-all-after
      * @param {number} timeout time in milliseconds, 0 represents cancel the timer
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the api result
      */
-    public CompletableFuture<Map<String, Object>> cancelAllOrdersAfter(Long timeout, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersAfterCore(timeout, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> cancelAllOrdersAfter(Long timeout, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersAfterCore(timeout, params));
     }
 
-    private Object cancelAllOrdersAfterCore(Long timeout, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> cancelAllOrdersAfterCore(Long timeout, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2873,7 +2752,7 @@ public class Okx extends OkxApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("timeOut", timeOut);
-        Map<String, Object> response = (this.privatePostTradeCancelAllAfter(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostTradeCancelAllAfter(this.extend(request, params))).join();
         //
         //     {
         //         "code":"0",
@@ -3142,7 +3021,7 @@ public class Okx extends OkxApi {
             // "sz" refers to the trade currency amount
             amount = this.safeString(order, "sz");
         }
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((feeCostString) != null)) {
             String feeCostSigned = Precise.stringNeg(feeCostString);
             String feeCurrencyCode = this.safeCurrencyCode(this.safeString(order, "feeCcy"), null);
@@ -3158,7 +3037,7 @@ public class Okx extends OkxApi {
         Double stopLossPrice = this.safeNumber2(order, "slTriggerPx", "slOrdPx", null);
         Double takeProfitPrice = this.safeNumber2(order, "tpTriggerPx", "tpOrdPx", null);
         // regular orders carry attached sl/tp inside attachAlgoOrds
-        List<Object> attachAlgoOrds = (List<Object>) (Object) (this.safeList(order, "attachAlgoOrds", new ArrayList<Object>()));
+        List<Object> attachAlgoOrds = this.safeList(order, "attachAlgoOrds", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (attachAlgoOrds).size()); i++) {
             Object attached = ((attachAlgoOrds) == null || (i) < 0 || (i) >= (attachAlgoOrds).size() ? null : (attachAlgoOrds).get(i));
             if (((stopLossPrice) == null)) {
@@ -3203,23 +3082,20 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#fetchOrder
      * @description fetch an order by the id
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-get-order-details
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-get-algo-order-details
      * @param {string} id the order id
-     * @param {string} symbol unified market symbol
      * @param {object} [params] extra and exchange specific parameters
      * @param {boolean} [params.trigger] true if fetching trigger orders
      * @returns [an order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOrder() requires a symbol argument"));
         }
@@ -3229,12 +3105,12 @@ public class Okx extends OkxApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instId", ((market) == null ? null : (market).get("id")));
-        String clientOrderId = this.safeString2(parameters, "clOrdId", "clientOrderId");
+        String clientOrderId = this.safeString2(params, "clOrdId", "clientOrderId");
         Object options = ((this.options) == null ? null : (this.options).get("fetchOrder"));
         String defaultMethod = this.safeString(options, "method", "privateGetTradeOrder");
-        String method = this.safeString(parameters, "method", defaultMethod);
-        Boolean trigger = this.safeBool2(parameters, "stop", "trigger", false);
-        Boolean trailing = this.safeBool(parameters, "trailing", false);
+        String method = this.safeString(params, "method", defaultMethod);
+        Boolean trigger = this.safeBool2(params, "stop", "trigger", false);
+        Boolean trailing = this.safeBool(params, "trailing", false);
         if (((Boolean.TRUE.equals(trigger)) || (Boolean.TRUE.equals(trailing)))) {
             method = "privateGetTradeOrderAlgo";
             if (((clientOrderId) != null)) {
@@ -3247,7 +3123,7 @@ public class Okx extends OkxApi {
         } else {
             (request).put("ordId", id);
         }
-        Map<String, Object> query = this.omit(parameters, new ArrayList<String>(Arrays.asList("method", "clOrdId", "clientOrderId", "stop", "trigger", "trailing")));
+        Map<String, Object> query = this.omit(params, new ArrayList<String>(Arrays.asList("method", "clOrdId", "clientOrderId", "stop", "trigger", "trailing")));
         Map<String, Object> payload = this.extend(request, query);
         Map<String, Object> response = (((java.util.Objects.equals(method, "privateGetTradeOrderAlgo"))) ? ((this.privateGetTradeOrderAlgo(payload)).join()) : ((this.privateGetTradeOrder(payload)).join()));
         //
@@ -3346,45 +3222,39 @@ public class Okx extends OkxApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOrder(this.safeDict(data, 0L, new HashMap<String, Object>()), market);
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return new Order(this.parseOrder(this.safeDict(data, 0L, new HashMap<String, Object>()), market));
     }
 
     /**
-     * @method
-     * @name okx#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-get-order-list
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-get-algo-order-list
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.trigger] True if fetching trigger or conditional orders
      * @param {string} [params.ordType] market, limit, post_only, fok, ioc and stop orders: conditional, oco, trigger, move_order_stop, iceberg, or twap
      * @param {string} [params.algoId] Algo ID "'433845797218942976'"
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @param {boolean} [params.trailing] set to true if you want to fetch trailing orders
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Long maxLimit = 100L;
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOpenOrders", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOpenOrders", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDynamic("fetchOpenOrders", this::fetchOpenOrders, symbol, since, limit, paramsPaginate, maxLimit, true)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDynamic("fetchOpenOrders", this::fetchOpenOrders, symbol, since, limit, paramsPaginate, maxLimit, true)).join()), Order.class, Order::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("instId", ((market) == null ? null : (market).get("id")));
@@ -3506,45 +3376,40 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOrders(data, market, since, limit, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(data, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name okx#fetchCanceledOrders
      * @description fetches information on multiple canceled orders made by the user
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-get-order-history-last-7-days
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-get-algo-order-history
-     * @param {string} symbol unified market symbol of the market orders were made in
      * @param {int} [since] timestamp in ms of the earliest order, default is undefined
      * @param {int} [limit] max number of orders to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.trigger] True if fetching trigger or conditional orders
      * @param {string} [params.ordType] "conditional", "oco", "trigger", "move_order_stop", "iceberg", or "twap"
      * @param {string} [params.algoId] Algo ID "'433845797218942976'"
      * @param {int} [params.until] timestamp in ms to fetch orders for
      * @param {boolean} [params.trailing] set to true if you want to fetch trailing orders
-     * @returns {object} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("instId", ((market) == null ? null : (market).get("id")));
         }
         String type = null;
         Object query = null;
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchCanceledOrders", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchCanceledOrders", market, params, null);
         type = _arr0.first();
         query = _arr0.second();
         (request).put("instType", this.convertToInstrumentType(type));
@@ -3555,17 +3420,17 @@ public class Okx extends OkxApi {
         Object options = ((this.options) == null ? null : (this.options).get("fetchCanceledOrders"));
         Map<String, Object> algoOrderTypes = (Map<String, Object>) (((this.options) == null ? null : (this.options).get("algoOrderTypes")));
         String defaultMethod = this.safeString(options, "method", "privateGetTradeOrdersHistory");
-        String method = this.safeString(parameters, "method", defaultMethod);
-        String ordType = this.safeString(parameters, "ordType");
-        Boolean trigger = this.safeBool2(parameters, "stop", "trigger", null);
-        Boolean trailing = this.safeBool(parameters, "trailing", false);
+        String method = this.safeString(params, "method", defaultMethod);
+        String ordType = this.safeString(params, "ordType");
+        Boolean trigger = this.safeBool2(params, "stop", "trigger", null);
+        Boolean trailing = this.safeBool(params, "trailing", false);
         Boolean isTrigger = (java.util.Objects.equals(trigger, true));
         if (Boolean.TRUE.equals(trailing)) {
             method = "privateGetTradeOrdersAlgoHistory";
             (request).put("ordType", "move_order_stop");
         } else if (((Boolean.TRUE.equals(isTrigger)) || (((((((ordType) != null))) && ((((algoOrderTypes) != null && (algoOrderTypes).containsKey(ordType))))))))) {
             method = "privateGetTradeOrdersAlgoHistory";
-            String algoId = this.safeString(parameters, "algoId");
+            String algoId = this.safeString(params, "algoId");
             if (((algoId) != null)) {
                 (request).put("algoId", algoId);
             }
@@ -3685,21 +3550,15 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOrders(data, market, since, limit, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(data, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name okx#fetchClosedOrders
      * @description fetches information on multiple closed orders made by the user
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-get-order-history-last-7-days
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-get-algo-order-history
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-get-order-history-last-3-months
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.trigger] True if fetching trigger or conditional orders
      * @param {string} [params.ordType] "conditional", "oco", "trigger", "move_order_stop", "iceberg", or "twap"
      * @param {string} [params.algoId] Algo ID "'433845797218942976'"
@@ -3707,26 +3566,25 @@ public class Okx extends OkxApi {
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @param {string} [params.method] method to be used, either 'privateGetTradeOrdersHistory', 'privateGetTradeOrdersHistoryArchive' or 'privateGetTradeOrdersAlgoHistory' default is 'privateGetTradeOrdersHistory'
      * @param {boolean} [params.trailing] set to true if you want to fetch trailing orders
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Long maxLimit = 100L;
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchClosedOrders", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchClosedOrders", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDynamic("fetchClosedOrders", this::fetchClosedOrders, symbol, since, limit, paramsPaginate, maxLimit, true)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDynamic("fetchClosedOrders", this::fetchClosedOrders, symbol, since, limit, paramsPaginate, maxLimit, true)).join()), Order.class, Order::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("instId", ((market) == null ? null : (market).get("id")));
@@ -3865,15 +3723,15 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOrders(data, market, since, limit, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(data, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     public CompletableFuture<Map<String, Object>> fetchOrderHistoryByMethod(String method, Map<String, Object> request, Boolean allowArchive) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderHistoryByMethodCore(method, request, allowArchive)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchOrderHistoryByMethodCore(method, request, allowArchive));
     }
 
-    private Object fetchOrderHistoryByMethodCore(String method, Map<String, Object> request, Boolean allowArchive) {
+    private Map<String, Object> fetchOrderHistoryByMethodCore(String method, Map<String, Object> request, Boolean allowArchive) {
         if (java.util.Objects.equals(method, "privateGetTradeOrdersAlgoHistory")) {
             return (this.privateGetTradeOrdersAlgoHistory(request)).join();
         }
@@ -3884,35 +3742,28 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-get-transaction-details-last-3-months
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] Timestamp in ms of the latest time to retrieve trades for
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchMyTrades", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDynamic("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, null, true)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDynamic("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, null, true)).join()), Trade.class, Trade::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("instId", ((market) == null ? null : (market).get("id")));
@@ -3956,36 +3807,26 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseTrades(data, market, since, limit, query);
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(data, market, since, limit, query), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name okx#fetchOrderTrades
      * @description fetch all the trades made from a single order
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-get-transaction-details-last-3-months
-     * @param {string} id order id
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, params));
     }
 
-    private Object fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("ordId", id);
-        return (this.fetchMyTrades(symbol, since, limit, this.extend(request, parameters))).join();
+        return (this.fetchMyTrades(symbol, since, limit, this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name okx#fetchLedger
      * @description fetch the history of changes, actions done by the user or operations that altered balance of the user
      * @see https://www.okx.com/docs-v5/en/#rest-api-account-get-bills-details-last-7-days
      * @see https://www.okx.com/docs-v5/en/#rest-api-account-get-bills-details-last-3-months
@@ -3993,26 +3834,24 @@ public class Okx extends OkxApi {
      * @param {string} [code] unified currency code, default is undefined
      * @param {int} [since] timestamp in ms of the earliest ledger entry, default is undefined
      * @param {int} [limit] max number of ledger entries to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] 'cross' or 'isolated'
      * @param {int} [params.until] the latest time in ms to fetch entries for
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
-    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(LedgerEntry::new).collect(Collectors.toList()));
+    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, params));
     }
 
-    private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<LedgerEntry> fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchLedger", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchLedger", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDynamic("fetchLedger", this::fetchLedger, code, since, limit, paramsPaginate, null, true)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDynamic("fetchLedger", this::fetchLedger, code, since, limit, paramsPaginate, null, true)).join()), LedgerEntry.class, LedgerEntry::new);
         }
         Object options = ((this.options) == null ? null : (this.options).get("fetchLedger"));
         String method = this.safeString(options, "method");
@@ -4031,7 +3870,7 @@ public class Okx extends OkxApi {
                 (request).put("mgnMode", marginMode);
             }
         }
-        Pair<String, Map<String, Object>> _arr2 = this.handleMarketTypeAndParams("fetchLedger", (Map<String, Object>) null, paramsMarginMode, null);
+        Pair<String, Map<String, Object>> _arr2 = this.handleMarketTypeAndParams("fetchLedger", null, paramsMarginMode, null);
         String type = _arr2.first();
         Map<String, Object> query = _arr2.second();
         if (((type) != null)) {
@@ -4040,7 +3879,7 @@ public class Okx extends OkxApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("ccy", ((currency) == null ? null : (currency).get("id")));
@@ -4096,15 +3935,15 @@ public class Okx extends OkxApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseLedger(data, currency, since, limit, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseLedger(data, currency, since, limit, new HashMap<String, Object>()), LedgerEntry.class, LedgerEntry::new);
     }
 
     public CompletableFuture<Map<String, Object>> fetchBillsByMethod(String method, Map<String, Object> request) {
-        return BaseExchange.supplyAsync(() -> this.fetchBillsByMethodCore(method, request)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchBillsByMethodCore(method, request));
     }
 
-    private Object fetchBillsByMethodCore(String method, Map<String, Object> request) {
+    private Map<String, Object> fetchBillsByMethodCore(String method, Map<String, Object> request) {
         if (java.util.Objects.equals(method, "privateGetAccountBillsArchive")) {
             return (this.privateGetAccountBillsArchive(request)).join();
         }
@@ -4172,7 +4011,7 @@ public class Okx extends OkxApi {
         Map<String, Object> currencyResolved = this.safeCurrency(currencyId, currency);
         Long timestamp = this.safeInteger(item, "ts");
         String feeCostString = this.safeString(item, "fee");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((feeCostString) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("cost", this.parseNumber(Precise.stringNeg(feeCostString)));
@@ -4180,7 +4019,7 @@ public class Okx extends OkxApi {
             fee = _m0;
         }
         String marketId = this.safeString(item, "instId");
-        String symbol = this.safeSymbol(marketId, (Map<String, Object>) null, "-", null);
+        String symbol = this.safeSymbol(marketId, null, "-", null);
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("info", item);
         _m1.put("id", this.safeString(item, "billId"));
@@ -4241,7 +4080,7 @@ public class Okx extends OkxApi {
         String chain = this.safeString(depositAddress, "chain");
         Map<String, Object> networks = this.safeDict(currencyResolved, "networks", new HashMap<String, Object>());
         Map<String, Object> networksById = this.indexBy(networks, "id");
-        Map<String, Object> networkData = (((((chain) == null))) ? (null) : (this.safeDict(networksById, chain, (Map<String, Object>) null)));
+        Map<String, Object> networkData = (((((chain) == null))) ? (null) : (this.safeDict(networksById, chain, null)));
         // inconsistent naming responses from exchange
         // with respect to network naming provided in currency info vs address chain-names and ids
         //
@@ -4284,7 +4123,7 @@ public class Okx extends OkxApi {
         //     },
         //
         if (java.util.Objects.equals(chain, "USDT-Polygon")) {
-            networkData = this.safeDict2(networksById, "USDT-Polygon-Bridge", "USDT-Polygon", (Map<String, Object>) null);
+            networkData = this.safeDict2(networksById, "USDT-Polygon-Bridge", "USDT-Polygon", null);
         }
         String network = this.safeString(networkData, "network");
         String networkCode = this.networkIdToCode(network, code);
@@ -4299,27 +4138,24 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#fetchDepositAddressesByNetwork
      * @description fetch a dictionary of addresses for a currency, indexed by network
      * @see https://www.okx.com/docs-v5/en/#funding-account-rest-api-get-deposit-address
      * @param {string} code unified currency code of the currency for the deposit address
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [address structures]{@link https://docs.ccxt.com/?id=address-structure} indexed by the network
      */
-    public CompletableFuture<Map<String, Object>> fetchDepositAddressesByNetwork(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesByNetworkCore(code, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> fetchDepositAddressesByNetwork(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesByNetworkCore(code, params));
     }
 
-    private Object fetchDepositAddressesByNetworkCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchDepositAddressesByNetworkCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("ccy", ((currency) == null ? null : (currency).get("id")));
-        Map<String, Object> response = (this.privateGetAssetDepositAddress(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetAssetDepositAddress(this.extend(request, params))).join();
         //
         //     {
         //         "code": "0",
@@ -4341,74 +4177,64 @@ public class Okx extends OkxApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        List<Object> filtered = (List<Object>) (Object) (this.filterBy(data, "selected", true));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        List<Object> filtered = this.filterBy(data, "selected", true);
         List<Object> parsed = this.parseDepositAddresses(filtered, (List<String>) (Object) (new ArrayList<Object>(Arrays.asList(((currency) == null ? null : (currency).get("code"))))), false, new HashMap<String, Object>());
         return this.indexBy(parsed, "network");
     }
 
     /**
-     * @method
-     * @name okx#fetchDepositAddress
      * @description fetch the deposit address for a currency associated with this account
      * @see https://www.okx.com/docs-v5/en/#funding-account-rest-api-get-deposit-address
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.network] the network name for the deposit address
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        String rawNetwork = this.safeString(parameters, "network");
-        Map<String, Object> paramsOmitted = this.omit(parameters, "network");
+        String rawNetwork = this.safeString(params, "network");
+        Map<String, Object> paramsOmitted = this.omit(params, "network");
         String codeValue = this.safeCurrencyCode(code, null);
         String network = this.networkIdToCode(rawNetwork, codeValue);
         Map<String, Object> responseRaw = (this.fetchDepositAddressesByNetwork(codeValue, paramsOmitted)).join();
         Map<String, Object> response = responseRaw;
         if (((network) != null)) {
-            Map<String, Object> result = this.safeDict(response, network, (Map<String, Object>) null);
+            Map<String, Object> result = this.safeDict(response, network, null);
             if (((result) == null)) {
                 throw new InvalidAddress(((((this.id + " fetchDepositAddress() cannot find ") + network) + " deposit address for ") + codeValue));
             }
-            return result;
+            return new DepositAddress(result);
         }
         String codeNetwork = this.networkIdToCode(codeValue, codeValue);
         if ((((((codeNetwork) != null))) && ((((response) != null && (response).containsKey(codeNetwork)))))) {
-            return this.safeDict(response, codeNetwork, (Map<String, Object>) null);
+            return new DepositAddress(this.safeDict(response, codeNetwork, null));
         }
         // if the network is not specified, return the first address
         Map<String, Object> responseDict = this.extend(new HashMap<String, Object>(), response);
         List<String> keys = new ArrayList<String>((responseDict).keySet());
         String first = this.safeString(keys, 0L, "");
-        return this.safeDict(response, first, (Map<String, Object>) null);
+        return new DepositAddress(this.safeDict(response, first, null));
     }
 
     /**
-     * @method
-     * @name okx#withdraw
      * @description make a withdrawal
      * @see https://www.okx.com/docs-v5/en/#funding-account-rest-api-withdrawal
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "tag", null));
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "tag", null));
         String tagWithdrawTag = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsWithdrawTag = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         this.checkAddress(address, code, tagWithdrawTag);
@@ -4463,41 +4289,34 @@ public class Okx extends OkxApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> transaction = this.safeDict(data, 0L, new HashMap<String, Object>());
-        return this.parseTransaction(transaction, currency);
+        return new Transaction(this.parseTransaction(transaction, currency));
     }
 
     /**
-     * @method
-     * @name okx#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://www.okx.com/docs-v5/en/#rest-api-funding-get-deposit-history
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch entries for
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchDeposits", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchDeposits", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (this.fetchPaginatedCallDynamic("fetchDeposits", this::fetchDeposits, code, since, limit, paramsPaginate, null, true)).join();
+            return BaseExchange.toArray((this.fetchPaginatedCallDynamic("fetchDeposits", this::fetchDeposits, code, since, limit, paramsPaginate, null, true)).join(), Transaction.class, Transaction::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("ccy", ((currency) == null ? null : (currency).get("id")));
@@ -4550,72 +4369,61 @@ public class Okx extends OkxApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseTransactions(data, currency, since, limit, paramsUntil);
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTransactions(data, currency, since, limit, paramsUntil), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name okx#fetchDeposit
      * @description fetch data on a currency deposit via the deposit id
      * @see https://www.okx.com/docs-v5/en/#rest-api-funding-get-deposit-history
      * @param {string} id deposit id
      * @param {string} code filter by currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Map<String, Object>> fetchDeposit(String id, String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositCore(id, code, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Transaction> fetchDeposit(String id, String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositCore(id, code, params));
     }
 
-    private Object fetchDepositCore(String id, String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Transaction fetchDepositCore(String id, String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("depId", id);
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("ccy", ((currency) == null ? null : (currency).get("id")));
         }
-        Map<String, Object> response = (this.privateGetAssetDepositHistory(this.extend(request, parameters))).join();
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", (List<Object>) null));
+        Map<String, Object> response = (this.privateGetAssetDepositHistory(this.extend(request, params))).join();
+        List<Object> data = this.safeList(response, "data", null);
         Map<String, Object> deposit = this.safeDict(data, 0L, new HashMap<String, Object>());
-        return this.parseTransaction(deposit, currency);
+        return new Transaction(this.parseTransaction(deposit, currency));
     }
 
     /**
-     * @method
-     * @name okx#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://www.okx.com/docs-v5/en/#rest-api-funding-get-withdrawal-history
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch entries for
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchWithdrawals", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchWithdrawals", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (this.fetchPaginatedCallDynamic("fetchWithdrawals", this::fetchWithdrawals, code, since, limit, paramsPaginate, null, true)).join();
+            return BaseExchange.toArray((this.fetchPaginatedCallDynamic("fetchWithdrawals", this::fetchWithdrawals, code, since, limit, paramsPaginate, null, true)).join(), Transaction.class, Transaction::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("ccy", ((currency) == null ? null : (currency).get("id")));
@@ -4660,37 +4468,33 @@ public class Okx extends OkxApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseTransactions(data, currency, since, limit, paramsUntil);
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTransactions(data, currency, since, limit, paramsUntil), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name okx#fetchWithdrawal
      * @description fetch data on a currency withdrawal via the withdrawal id
      * @see https://www.okx.com/docs-v5/en/#rest-api-funding-get-withdrawal-history
      * @param {string} id withdrawal id
      * @param {string} code unified currency code of the currency withdrawn, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Map<String, Object>> fetchWithdrawal(String id, String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalCore(id, code, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Transaction> fetchWithdrawal(String id, String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalCore(id, code, params));
     }
 
-    private Object fetchWithdrawalCore(String id, String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Transaction fetchWithdrawalCore(String id, String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("wdId", id);
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("ccy", ((currency) == null ? null : (currency).get("id")));
         }
-        Map<String, Object> response = (this.privateGetAssetWithdrawalHistory(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetAssetWithdrawalHistory(this.extend(request, params))).join();
         //
         //    {
         //        "code": "0",
@@ -4712,9 +4516,9 @@ public class Okx extends OkxApi {
         //        "msg": ''
         //    }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> withdrawal = this.safeDict(data, 0L, new HashMap<String, Object>());
-        return this.parseTransaction(withdrawal, (Map<String, Object>) null);
+        return new Transaction(this.parseTransaction(withdrawal, null));
     }
 
     public String parseTransactionStatus(String status) {
@@ -4874,27 +4678,22 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#fetchLeverage
      * @description fetch the set leverage for a market
      * @see https://www.okx.com/docs-v5/en/#rest-api-account-get-leverage
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] 'cross' or 'isolated'
-     * @returns {object} a [leverage structure]{@link https://docs.ccxt.com/?id=leverage-structure}
      */
-    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, parameters)).thenApply(Leverage::new);
+    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, params));
     }
 
-    private Object fetchLeverageCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Leverage fetchLeverageCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         // cross as default marginMode
-        String defaultMarginMode = this.safeString(parameters, "mgnMode", "cross");
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("fetchLeverage", parameters, defaultMarginMode);
+        String defaultMarginMode = this.safeString(params, "mgnMode", "cross");
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("fetchLeverage", params, defaultMarginMode);
         String marginMode = _arr0.first();
         Map<String, Object> paramsMarginMode = _arr0.second();
         if ((((!java.util.Objects.equals(marginMode, "cross"))) && ((!java.util.Objects.equals(marginMode, "isolated"))))) {
@@ -4919,13 +4718,13 @@ public class Okx extends OkxApi {
         //        "msg": ""
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         String marketId = null;
         String rowMarginMode = null;
         Long longLeverage = null;
         Long shortLeverage = null;
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
-            Map<String, Object> entry = this.safeDict(data, i, (Map<String, Object>) null);
+            Map<String, Object> entry = this.safeDict(data, i, null);
             rowMarginMode = this.safeStringLower(entry, "mgnMode");
             marketId = this.safeString(entry, "instId");
             String positionSide = this.safeStringLower(entry, "posSide");
@@ -4943,7 +4742,7 @@ public class Okx extends OkxApi {
         _m1.put("marginMode", rowMarginMode);
         _m1.put("longLeverage", longLeverage);
         _m1.put("shortLeverage", shortLeverage);
-        return _m1;
+        return new Leverage(_m1);
     }
 
     public Map<String, Object> parseLeverage(Map<String, Object> leverage, Map<String, Object> market) {
@@ -4969,26 +4768,22 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#fetchPosition
      * @description fetch data on a single open contract trade position
      * @see https://www.okx.com/docs-v5/en/#rest-api-account-get-positions
      * @param {string} symbol unified market symbol of the market the position is held in, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.instType] MARGIN, SWAP, FUTURES, OPTION
-     * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, parameters)).thenApply(Position::new);
+    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, params));
     }
 
-    private Object fetchPositionCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Position fetchPositionCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchPosition", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchPosition", market, params, null);
         String type = _arr0.first();
         Map<String, Object> query = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -5043,38 +4838,33 @@ public class Okx extends OkxApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> position = this.safeDict(data, 0L, new HashMap<String, Object>());
         Long numPositions = Long.valueOf((long) (data).size());
         if (java.util.Objects.equals(numPositions, 0L)) {
             throw new NullResponse(((this.id + " fetchPosition() could not find a position for ") + symbol));
         }
-        return this.parsePosition(position, market);
+        return new Position(this.parsePosition(position, market));
     }
 
     /**
-     * @method
-     * @name okx#fetchPositions
      * @see https://www.okx.com/docs-v5/en/#rest-api-account-get-positions
      * @see https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-positions-history history
      * @description fetch all open positions
-     * @param {string[]|undefined} symbols list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.instType] MARGIN, SWAP, FUTURES, OPTION
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbols) != null)) {
-            List<String> marketIds = (List<String>) (Object) (new ArrayList<Object>());
+            List<String> marketIds = new ArrayList<String>();
             for (int i = 0; i < (int) ((long) (symbols).size()); i++) {
                 String entry = ((symbols) == null || (i) < 0 || (i) >= (symbols).size() ? null : (symbols).get(i));
                 Map<String, Object> market = this.market(entry);
@@ -5087,7 +4877,7 @@ public class Okx extends OkxApi {
         }
         Object fetchPositionsOptions = ((this.options) == null ? null : (this.options).get("fetchPositions"));
         String method = this.safeString(fetchPositionsOptions, "method", "privateGetAccountPositions");
-        Map<String, Object> query = this.extend(request, parameters);
+        Map<String, Object> query = this.extend(request, params);
         Map<String, Object> response = (((java.util.Objects.equals(method, "privateGetAccountPositionsHistory"))) ? ((this.privateGetAccountPositionsHistory(query)).join()) : ((this.privateGetAccountPositions(query)).join()));
         //
         //     {
@@ -5135,31 +4925,26 @@ public class Okx extends OkxApi {
         //         ]
         //     }
         //
-        List<Object> positions = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> positions = this.safeList(response, "data", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i2 = 0; i2 < (int) ((long) (positions).size()); i2++) {
-            (result).add(this.parsePosition(this.safeDict(positions, i2, new HashMap<String, Object>()), (Map<String, Object>) null));
+            (result).add(this.parsePosition(this.safeDict(positions, i2, new HashMap<String, Object>()), null));
         }
-        return this.filterByArrayPositions(result, "symbol", this.marketSymbols(symbols, null, true, false, false));
+        return BaseExchange.toArray(this.filterByArrayPositions(result, "symbol", this.marketSymbols(symbols, null, true, false, false)), Position.class, Position::new);
     }
 
     /**
-     * @method
-     * @name okx#fetchPositionsForSymbol
      * @see https://www.okx.com/docs-v5/en/#rest-api-account-get-positions
      * @description fetch all open positions for specific symbol
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.instType] MARGIN (if needed)
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositionsForSymbol(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsForSymbolCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositionsForSymbol(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsForSymbolCore(symbol, params));
     }
 
-    private Object fetchPositionsForSymbolCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchPositions(new ArrayList<String>(Arrays.asList(symbol)), parameters)).join();
+    private List<Position> fetchPositionsForSymbolCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.fetchPositions(new ArrayList<String>(Arrays.asList(symbol)), params)).join();
     }
 
     public Map<String, Object> parsePosition(Map<String, Object> position, Map<String, Object> market) {
@@ -5344,23 +5129,18 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#transfer
      * @description transfer currency internally between wallets on the same account
      * @see https://www.okx.com/docs-v5/en/#rest-api-funding-funds-transfer
-     * @param {string} code unified currency code
      * @param {float} amount amount to transfer
      * @param {string} fromAccount account to transfer from
      * @param {string} toAccount account to transfer to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, parameters)).thenApply(TransferEntry::new);
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, params));
     }
 
-    private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TransferEntry transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -5377,15 +5157,15 @@ public class Okx extends OkxApi {
         if (java.util.Objects.equals(fromId, "master")) {
             (request).put("type", "1");
             (request).put("subAcct", toId);
-            (request).put("from", this.safeString(parameters, "from", "6"));
-            (request).put("to", this.safeString(parameters, "to", "6"));
+            (request).put("from", this.safeString(params, "from", "6"));
+            (request).put("to", this.safeString(params, "to", "6"));
         } else if (java.util.Objects.equals(toId, "master")) {
             (request).put("type", "2");
             (request).put("subAcct", fromId);
-            (request).put("from", this.safeString(parameters, "from", "6"));
-            (request).put("to", this.safeString(parameters, "to", "6"));
+            (request).put("from", this.safeString(params, "from", "6"));
+            (request).put("to", this.safeString(params, "to", "6"));
         }
-        Map<String, Object> response = (this.privatePostAssetTransfer(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostAssetTransfer(this.extend(request, params))).join();
         //
         //     {
         //         "code": "0",
@@ -5401,9 +5181,9 @@ public class Okx extends OkxApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> rawTransfer = this.safeDict(data, 0L, new HashMap<String, Object>());
-        return this.parseTransfer(rawTransfer, currency);
+        return new TransferEntry(this.parseTransfer(rawTransfer, currency));
     }
 
     public Map<String, Object> parseTransfer(Map<String, Object> transfer, Map<String, Object> currency) {
@@ -5497,27 +5277,23 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#fetchTransfer
      * @description fetch a transfer
      * @see https://www.okx.com/docs-v5/en/#funding-account-rest-api-get-funds-transfer-state
      * @param {string} id transfer id
      * @param {string} [code] unified currency code of the currency transferred
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<TransferEntry> fetchTransfer(String id, String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransferCore(id, code, parameters)).thenApply(TransferEntry::new);
+    public CompletableFuture<TransferEntry> fetchTransfer(String id, String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransferCore(id, code, params));
     }
 
-    private Object fetchTransferCore(String id, String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TransferEntry fetchTransferCore(String id, String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("transId", id);
-        Map<String, Object> response = (this.privateGetAssetTransferState(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetAssetTransferState(this.extend(request, params))).join();
         //
         //     {
         //         "code": "0",
@@ -5538,32 +5314,26 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> transfer = this.safeDict(data, 0L, new HashMap<String, Object>());
-        return this.parseTransfer(transfer, (Map<String, Object>) null);
+        return new TransferEntry(this.parseTransfer(transfer, null));
     }
 
     /**
-     * @method
-     * @name okx#fetchTransfers
      * @description fetch a history of internal transfers made on an account
      * @see https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-bills-details-last-3-months
      * @param {string} code unified currency code of the currency transferred
-     * @param {int} [since] the earliest time in ms to fetch transfers for
-     * @param {int} [limit] the maximum number of transfers structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(TransferEntry::new).collect(Collectors.toList()));
+    public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, params));
     }
 
-    private Object fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<TransferEntry> fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", "1");
         if (((code) != null)) {
@@ -5576,7 +5346,7 @@ public class Okx extends OkxApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.privateGetAccountBillsArchive(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetAccountBillsArchive(this.extend(request, params))).join();
         //
         //    {
         //        "code": "0",
@@ -5609,24 +5379,24 @@ public class Okx extends OkxApi {
         //        "msg": ""
         //    }
         //
-        List<Object> transfers = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseTransfers(transfers, currency, since, limit, parameters);
+        List<Object> transfers = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTransfers(transfers, currency, since, limit, params), TransferEntry.class, TransferEntry::new);
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
-        Boolean isArray = ((parameters) instanceof List);
-        String request = ((("/api/" + this.version) + "/") + this.implodeParams(path, parameters));
-        Object query = this.omit(parameters, this.extractParams(path));
+        Boolean isArray = ((params) instanceof List);
+        String request = ((("/api/" + this.version) + "/") + this.implodeParams(path, params));
+        Object query = this.omit(params, this.extractParams(path));
         String baseApiUrl = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("rest") : null));
         if (((baseApiUrl) == null)) {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
         }
         String url = (this.implodeHostname(baseApiUrl) + request);
-        Map<String, Object> privateHeaders = (Map<String, Object>) null;
+        Map<String, Object> privateHeaders = null;
         Boolean hasJsonBody = false;
         String jsonBody = "";
         String batchBody = "";
@@ -5640,10 +5410,10 @@ public class Okx extends OkxApi {
             // inject id in implicit api call
             if (((java.util.Objects.equals(method, "POST")) && ((((((java.util.Objects.equals(path, "trade/batch-orders")) || (java.util.Objects.equals(path, "trade/order-algo")))) || (java.util.Objects.equals(path, "trade/order"))))))) {
                 String brokerId = this.safeString(this.options, "brokerId", "6b9ad766b55dBCDE");
-                if (((parameters) instanceof List)) {
+                if (((params) instanceof List)) {
                     List<Object> taggedOrders = new ArrayList<Object>();
-                    for (int i = 0; i < (int) ((long) ((List<?>) (parameters)).size()); i++) {
-                        Map<String, Object> entry = (Map<String, Object>) (((parameters) == null || (i) < 0 || (i) >= ((List<?>) (parameters)).size() ? null : ((List<?>) (parameters)).get(i)));
+                    for (int i = 0; i < (int) ((long) ((List<?>) (params)).size()); i++) {
+                        Map<String, Object> entry = (Map<String, Object>) (((params) == null || (i) < 0 || (i) >= ((List<?>) (params)).size() ? null : ((List<?>) (params)).get(i)));
                         String clientOrderId = this.safeString(entry, "clOrdId");
                         if (((clientOrderId) == null)) {
                             Map<String, Object> taggedEntry = this.extend(new HashMap<String, Object>(), entry);
@@ -5656,7 +5426,7 @@ public class Okx extends OkxApi {
                     }
                     batchBody = this.json(taggedOrders);
                 } else {
-                    String clientOrderId2 = this.safeString(parameters, "clOrdId");
+                    String clientOrderId2 = this.safeString(params, "clOrdId");
                     if (((clientOrderId2) == null)) {
                         Map<String, Object> taggedOrder = this.extend(new HashMap<String, Object>(), query);
                         (taggedOrder).put("clOrdId", (brokerId + this.uuid16()));
@@ -5783,38 +5553,28 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#fetchFundingInterval
      * @description fetch the current funding rate interval
      * @see https://www.okx.com/docs-v5/en/#public-data-rest-api-get-funding-rate
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingInterval(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingIntervalCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingInterval(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingIntervalCore(symbol, params));
     }
 
-    private Object fetchFundingIntervalCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchFundingRate(symbol, parameters)).join();
+    private FundingRate fetchFundingIntervalCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new FundingRate((this.fetchFundingRate(symbol, params)).join());
     }
 
     /**
-     * @method
-     * @name okx#fetchFundingRate
      * @description fetch the current funding rate
      * @see https://www.okx.com/docs-v5/en/#public-data-rest-api-get-funding-rate
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, params));
     }
 
-    private Object fetchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -5827,7 +5587,7 @@ public class Okx extends OkxApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instId", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetPublicFundingRate(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetPublicFundingRate(this.extend(request, params))).join();
         //
         //    {
         //        "code": "0",
@@ -5844,26 +5604,22 @@ public class Okx extends OkxApi {
         //        "msg": ""
         //    }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> entry = this.safeDict(data, 0L, new HashMap<String, Object>());
-        return this.parseFundingRate(entry, market);
+        return new FundingRate(this.parseFundingRate(entry, market));
     }
 
     /**
-     * @method
-     * @name okx#fetchFundingRates
      * @description fetches the current funding rates for multiple symbols
      * @see https://www.okx.com/docs-v5/en/#public-data-rest-api-get-funding-rate
      * @param {string[]} symbols unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [funding rates structure]{@link https://docs.ccxt.com/?id=funding-rates-structure}
      */
-    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, parameters)).thenApply(FundingRates::new);
+    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, params));
     }
 
-    private Object fetchFundingRatesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRates fetchFundingRatesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -5881,7 +5637,7 @@ public class Okx extends OkxApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instId", "ANY");
-        Map<String, Object> response = (this.publicGetPublicFundingRate(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetPublicFundingRate(this.extend(request, params))).join();
         //
         //    {
         //        "code": "0",
@@ -5898,28 +5654,23 @@ public class Okx extends OkxApi {
         //        "msg": ""
         //    }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseFundingRates(data, symbolsNormalized);
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return new FundingRates(this.parseFundingRates(data, symbolsNormalized));
     }
 
     /**
-     * @method
-     * @name okx#fetchFundingHistory
      * @description fetch the history of funding payments paid and received on this account
      * @see https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-bills-details-last-3-months
-     * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch funding history for
      * @param {int} [limit] the maximum number of funding history structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch funding history for
-     * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
-    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingHistory::new).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingHistory> fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -5928,7 +5679,7 @@ public class Okx extends OkxApi {
         if (((limit) != null)) {
             (request).put("limit", this.numberToString(limit));
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("instId", ((market) == null ? null : (market).get("id")));
@@ -5945,7 +5696,7 @@ public class Okx extends OkxApi {
         if (((since) != null)) {
             (request).put("begin", since);
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("end", request, parameters, 1.0);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("end", request, params, 1.0);
         Map<String, Object> requestUntil = _arr0.first();
         Map<String, Object> paramsUntil = _arr0.second();
         String symbolResolved = (String) ((((((market) != null))) ? (((market) == null ? null : (market).get("symbol"))) : (null)));
@@ -5981,13 +5732,13 @@ public class Okx extends OkxApi {
         //        "type": "8"
         //    }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             Object entry = ((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i));
             Long timestamp = this.safeInteger(entry, "ts");
             String instId = this.safeString(entry, "instId");
-            Map<String, Object> marketInner = this.safeMarket(instId, (Map<String, Object>) null, null, null);
+            Map<String, Object> marketInner = this.safeMarket(instId, null, null, null);
             String currencyId = this.safeString(entry, "ccy");
             String code = this.safeCurrencyCode(currencyId, null);
             String balanceChange = this.safeString(entry, "balChg");
@@ -6008,28 +5759,23 @@ public class Okx extends OkxApi {
             _m2.put("amount", this.parseNumber(amount));
             (result).add(_m2);
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(result, "timestamp"));
-        return this.filterBySymbolSinceLimit(sorted, symbolResolved, since, limit, false);
+        List<Object> sorted = this.sortBy(result, "timestamp");
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(sorted, symbolResolved, since, limit, false), FundingHistory.class, FundingHistory::new);
     }
 
     /**
-     * @method
-     * @name okx#setLeverage
      * @description set the level of leverage for a market
      * @see https://www.okx.com/docs-v5/en/#rest-api-account-set-leverage
      * @param {float} leverage the rate of leverage
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] 'cross' or 'isolated'
      * @param {string} [params.posSide] 'long' or 'short' or 'net' for isolated margin long/short mode on futures and swap markets, default is 'net'
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, params));
     }
 
-    private Object setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument"));
         }
@@ -6043,8 +5789,8 @@ public class Okx extends OkxApi {
         }
         Map<String, Object> market = this.market(symbol);
         // cross as default marginMode
-        String defaultMarginMode = this.safeString(parameters, "mgnMode", "cross");
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("setLeverage", parameters, defaultMarginMode);
+        String defaultMarginMode = this.safeString(params, "mgnMode", "cross");
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("setLeverage", params, defaultMarginMode);
         String marginMode = _arr0.first();
         Map<String, Object> paramsMarginMode = _arr0.second();
         if ((((!java.util.Objects.equals(marginMode, "cross"))) && ((!java.util.Objects.equals(marginMode, "isolated"))))) {
@@ -6080,64 +5826,56 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#fetchPositionMode
      * @see https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-account-configuration
      * @description fetchs the position mode, hedged or one way, hedged for binance is set identically for all linear markets or all inverse markets
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.accountId] if you have multiple accounts, you must specify the account id to fetch the position mode
      * @returns {object} an object detailing whether the market is in hedged or one-way mode
      */
-    public CompletableFuture<PositionModeInfo> fetchPositionMode(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionModeCore(symbol, parameters)).thenApply(PositionModeInfo::new);
+    public CompletableFuture<PositionModeInfo> fetchPositionMode(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionModeCore(symbol, params));
     }
 
-    private Object fetchPositionModeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PositionModeInfo fetchPositionModeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         List<Object> accounts = (List<Object>) (Object) ((this.fetchAccounts(new HashMap<String, Object>())).join());
         Long length = Long.valueOf((long) (accounts).size());
         Object selectedAccount = null;
         if (((length) != null && ((length).longValue() > (1L)))) {
-            String accountId = this.safeString(parameters, "accountId");
+            String accountId = this.safeString(params, "accountId");
             if (((accountId) == null)) {
-                List<String> accountIds = (List<String>) (Object) (new ArrayList<Object>());
+                List<String> accountIds = new ArrayList<String>();
                 for (int i = 0; i < java.util.Objects.requireNonNullElse(length, 0L).intValue(); i++) {
-                    (accountIds).add(this.safeString(this.safeDict(accounts, i, (Map<String, Object>) null), "id", ""));
+                    (accountIds).add(this.safeString(this.safeDict(accounts, i, null), "id", ""));
                 }
                 throw new ExchangeError(((this.id + " fetchPositionMode() can not detect position mode, because you have multiple accounts. Set params[\"accountId\"] to desired id from: ") + String.join(", ", accountIds)));
             } else {
                 Map<String, Object> accountsById = this.indexBy(accounts, "id");
-                selectedAccount = this.safeDict(accountsById, accountId, (Map<String, Object>) null);
+                selectedAccount = this.safeDict(accountsById, accountId, null);
             }
         } else if (((length) != null && ((length).longValue() > (0L)))) {
             selectedAccount = ((accounts) == null || (0) < 0 || (0) >= (accounts).size() ? null : (accounts).get(0));
         }
-        Map<String, Object> mainAccount = this.extend(new HashMap<String, Object>(), this.safeDict(selectedAccount, "info", (Map<String, Object>) null));
+        Map<String, Object> mainAccount = this.extend(new HashMap<String, Object>(), this.safeDict(selectedAccount, "info", null));
         String posMode = this.safeString(mainAccount, "posMode");
         Boolean isHedged = java.util.Objects.equals(posMode, "long_short_mode");
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", mainAccount);
         _m0.put("hedged", isHedged);
-        return _m0;
+        return new PositionModeInfo(_m0);
     }
 
     /**
-     * @method
-     * @name okx#setPositionMode
      * @description set hedged to true or false for a market
      * @see https://www.okx.com/docs-v5/en/#trading-account-rest-api-set-position-mode
      * @param {bool} hedged set to true to use long_short_mode, false for net_mode
      * @param {string} symbol not used by okx setPositionMode
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setPositionMode(Boolean hedged, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setPositionModeCore(hedged, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> setPositionMode(Boolean hedged, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setPositionModeCore(hedged, symbol, params));
     }
 
-    private Object setPositionModeCore(Boolean hedged, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setPositionModeCore(Boolean hedged, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String hedgeMode = null;
         if (Boolean.TRUE.equals(hedged)) {
             hedgeMode = "long_short_mode";
@@ -6146,7 +5884,7 @@ public class Okx extends OkxApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("posMode", hedgeMode);
-        Map<String, Object> response = (this.privatePostAccountSetPositionMode(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostAccountSetPositionMode(this.extend(request, params))).join();
         //
         //    {
         //        "code": "0",
@@ -6162,22 +5900,17 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#setMarginMode
      * @description set margin mode to 'cross' or 'isolated'
      * @see https://www.okx.com/docs-v5/en/#trading-account-rest-api-set-leverage
      * @param {string} marginMode 'cross' or 'isolated'
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.leverage] leverage
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, params));
     }
 
-    private Object setMarginModeCore(String marginMode, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setMarginModeCore(String marginMode, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setMarginMode() requires a symbol argument"));
         }
@@ -6191,11 +5924,11 @@ public class Okx extends OkxApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Long lever = this.safeInteger2(parameters, "lever", "leverage");
+        Long lever = this.safeInteger2(params, "lever", "leverage");
         if ((((((((lever) == null))) || ((((lever) != null && ((lever).longValue() < (1L))))))) || ((((lever) != null && ((lever).longValue() > (125L))))))) {
             throw new BadRequest((this.id + " setMarginMode() params[\"lever\"] should be between 1 and 125"));
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("leverage")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("leverage")));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("lever", lever);
         request.put("mgnMode", marginModeValue);
@@ -6219,23 +5952,19 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#fetchCrossBorrowRates
      * @description fetch the borrow interest rates of all currencies
      * @see https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-interest-rate
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [borrow rate structures]{@link https://docs.ccxt.com/?id=borrow-rate-structure}
      */
-    public CompletableFuture<CrossBorrowRates> fetchCrossBorrowRates(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCrossBorrowRatesCore(parameters)).thenApply(CrossBorrowRates::new);
+    public CompletableFuture<CrossBorrowRates> fetchCrossBorrowRates(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCrossBorrowRatesCore(params));
     }
 
-    private Object fetchCrossBorrowRatesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private CrossBorrowRates fetchCrossBorrowRatesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.privateGetAccountInterestRate(parameters)).join();
+        Map<String, Object> response = (this.privateGetAccountInterestRate(params)).join();
         //
         //    {
         //        "code": "0",
@@ -6248,41 +5977,36 @@ public class Okx extends OkxApi {
         //        ],
         //    }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         // code-keyed dict (CrossBorrowRates); base fetchCrossBorrowRate looks up by code
         Map<String, Object> rates = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
-            Map<String, Object> rate = this.parseBorrowRate(((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i)), (Map<String, Object>) null);
+            Map<String, Object> rate = this.parseBorrowRate(((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i)), null);
             String code = this.safeString(rate, "currency");
             if (((code) != null)) {
                 (rates).put(code, rate);
             }
         }
-        return rates;
+        return new CrossBorrowRates(rates);
     }
 
     /**
-     * @method
-     * @name okx#fetchCrossBorrowRate
      * @description fetch the rate of interest to borrow a currency for margin trading
      * @see https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-interest-rate
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [borrow rate structure]{@link https://docs.ccxt.com/?id=borrow-rate-structure}
      */
-    public CompletableFuture<CrossBorrowRate> fetchCrossBorrowRate(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCrossBorrowRateCore(code, parameters)).thenApply(CrossBorrowRate::new);
+    public CompletableFuture<CrossBorrowRate> fetchCrossBorrowRate(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCrossBorrowRateCore(code, params));
     }
 
-    private Object fetchCrossBorrowRateCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private CrossBorrowRate fetchCrossBorrowRateCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("ccy", ((currency) == null ? null : (currency).get("id")));
-        Map<String, Object> response = (this.privateGetAccountInterestRate(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetAccountInterestRate(this.extend(request, params))).join();
         //
         //    {
         //        "code": "0",
@@ -6296,9 +6020,9 @@ public class Okx extends OkxApi {
         //        "msg": ""
         //    }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> rate = this.safeDict(data, 0L, new HashMap<String, Object>());
-        return this.parseBorrowRate(rate, (Map<String, Object>) null);
+        return new CrossBorrowRate(this.parseBorrowRate(rate, null));
     }
 
     public Map<String, Object> parseBorrowRate(Object info, Map<String, Object> currency) {
@@ -6336,13 +6060,13 @@ public class Okx extends OkxApi {
         //
         Map<String, Object> borrowRateHistories = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (response).size()); i++) {
-            Map<String, Object> item = this.safeDict(response, i, (Map<String, Object>) null);
+            Map<String, Object> item = this.safeDict(response, i, null);
             String code = this.safeCurrencyCode(this.safeString(item, "ccy"), null);
             if ((((((code) != null))) && ((((((codes) == null)) || (this.inArray(code, codes))))))) {
                 if (!((((borrowRateHistories) != null && (borrowRateHistories).containsKey(code))))) {
                     (borrowRateHistories).put(code, new ArrayList<Object>());
                 }
-                Map<String, Object> borrowRateStructure = this.parseBorrowRate(item, (Map<String, Object>) null);
+                Map<String, Object> borrowRateStructure = this.parseBorrowRate(item, null);
                 // GET /api/v5/finance/savings/lending-rate-history returns annualized rates, unlike the hourly cross-margin endpoint
                 (borrowRateStructure).put("period", 31536000000L);
                 List<Object> borrrowRateCode = (List<Object>) (((borrowRateHistories) == null ? null : (borrowRateHistories).get(code)));
@@ -6358,22 +6082,19 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#fetchBorrowRateHistories
      * @description retrieves a history of a multiple currencies borrow interest rate at specific time slots, returns all currencies if no symbols passed, default is undefined
      * @see https://www.okx.com/docs-v5/en/#financial-product-savings-get-public-borrow-history-public
      * @param {string[]|undefined} codes list of unified currency codes, default is undefined
      * @param {int} [since] timestamp in ms of the earliest borrowRate, default is undefined
      * @param {int} [limit] max number of borrow rate prices to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [borrow rate structures]{@link https://docs.ccxt.com/?id=borrow-rate-structure} indexed by the market symbol
      */
-    public CompletableFuture<Map<String, Object>> fetchBorrowRateHistories(List<String> codes, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBorrowRateHistoriesCore(codes, since, limit, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> fetchBorrowRateHistories(List<String> codes, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBorrowRateHistoriesCore(codes, since, limit, params));
     }
 
-    private Object fetchBorrowRateHistoriesCore(List<String> codes, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchBorrowRateHistoriesCore(List<String> codes, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -6384,7 +6105,7 @@ public class Okx extends OkxApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.publicGetFinanceSavingsLendingRateHistory(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetFinanceSavingsLendingRateHistory(this.extend(request, params))).join();
         //
         //     {
         //         "code": "0",
@@ -6399,27 +6120,22 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         return this.parseBorrowRateHistories(data, codes, since, limit);
     }
 
     /**
-     * @method
-     * @name okx#fetchBorrowRateHistory
      * @description retrieves a history of a currencies borrow interest rate at specific time slots
      * @see https://www.okx.com/docs-v5/en/#financial-product-savings-get-public-borrow-history-public
-     * @param {string} code unified currency code
      * @param {int} [since] timestamp for the earliest borrow rate
      * @param {int} [limit] the maximum number of [borrow rate structures]{@link https://docs.ccxt.com/?id=borrow-rate-structure} to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of [borrow rate structures]{@link https://docs.ccxt.com/?id=borrow-rate-structure}
      */
-    public CompletableFuture<List<Object>> fetchBorrowRateHistory(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBorrowRateHistoryCore(code, since, limit, parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchBorrowRateHistory(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBorrowRateHistoryCore(code, since, limit, params));
     }
 
-    private Object fetchBorrowRateHistoryCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchBorrowRateHistoryCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -6432,7 +6148,7 @@ public class Okx extends OkxApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.publicGetFinanceSavingsLendingRateHistory(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetFinanceSavingsLendingRateHistory(this.extend(request, params))).join();
         //
         //     {
         //         "code": "0",
@@ -6447,22 +6163,22 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseBorrowRateHistory(data, code, since, limit);
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return (List<Object>) (Object) (this.parseBorrowRateHistory(data, code, since, limit));
     }
 
-    public CompletableFuture<Map<String, Object>> modifyMarginHelper(String symbol, Double amount, String type, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, type, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<MarginModification> modifyMarginHelper(String symbol, Double amount, String type, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, type, params));
     }
 
-    private Object modifyMarginHelperCore(String symbol, Double amount, String type, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginModification modifyMarginHelperCore(String symbol, Double amount, String type, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        String posSide = this.safeString(parameters, "posSide", "net");
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("posSide")));
+        String posSide = this.safeString(params, "posSide", "net");
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("posSide")));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instId", ((market) == null ? null : (market).get("id")));
         request.put("amt", amount);
@@ -6483,13 +6199,13 @@ public class Okx extends OkxApi {
         //       "msg": ""
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> entry = this.safeDict(data, 0L, new HashMap<String, Object>());
         String errorCode = this.safeString(response, "code");
         String status = (((java.util.Objects.equals(errorCode, "0"))) ? ("ok") : ("failed"));
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("status", status);
-        return this.extend(this.parseMarginModification(entry, market), _m0);
+        return new MarginModification(this.extend(this.parseMarginModification(entry, market), _m0));
     }
 
     public Map<String, Object> parseMarginModification(Map<String, Object> data, Map<String, Object> market) {
@@ -6569,59 +6285,44 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#reduceMargin
      * @description remove margin from a position
      * @see https://www.okx.com/docs-v5/en/#trading-account-rest-api-increase-decrease-margin
-     * @param {string} symbol unified market symbol
      * @param {float} amount the amount of margin to remove
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
-    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, params));
     }
 
-    private Object reduceMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.modifyMarginHelper(symbol, amount, "reduce", parameters)).join();
+    private MarginModification reduceMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new MarginModification((this.modifyMarginHelper(symbol, amount, "reduce", params)).join());
     }
 
     /**
-     * @method
-     * @name okx#addMargin
      * @description add margin
      * @see https://www.okx.com/docs-v5/en/#trading-account-rest-api-increase-decrease-margin
-     * @param {string} symbol unified market symbol
      * @param {float} amount amount of margin to add
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
-    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, params));
     }
 
-    private Object addMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.modifyMarginHelper(symbol, amount, "add", parameters)).join();
+    private MarginModification addMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new MarginModification((this.modifyMarginHelper(symbol, amount, "add", params)).join());
     }
 
     /**
-     * @method
-     * @name okx#fetchMarketLeverageTiers
      * @description retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes for a single market
      * @see https://www.okx.com/docs-v5/en/#rest-api-public-data-get-position-tiers
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] 'cross' or 'isolated'
-     * @returns {object} a [leverage tiers structure]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}
      */
-    public CompletableFuture<List<LeverageTier>> fetchMarketLeverageTiers(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketLeverageTiersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(LeverageTier::new).collect(Collectors.toList()));
+    public CompletableFuture<List<LeverageTier>> fetchMarketLeverageTiers(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketLeverageTiersCore(symbol, params));
     }
 
-    private Object fetchMarketLeverageTiersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<LeverageTier> fetchMarketLeverageTiersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -6634,8 +6335,8 @@ public class Okx extends OkxApi {
             }
         }
         // cross as default marginMode
-        String defaultMarginMode = this.safeString(parameters, "tdMode", "cross");
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("fetchMarketLeverageTiers", parameters, defaultMarginMode);
+        String defaultMarginMode = this.safeString(params, "tdMode", "cross");
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("fetchMarketLeverageTiers", params, defaultMarginMode);
         String marginMode = _arr0.first();
         Map<String, Object> paramsMarginMode = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -6667,14 +6368,12 @@ public class Okx extends OkxApi {
         //        ]
         //    }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseMarketLeverageTiers(data, market);
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseMarketLeverageTiers(data, market), LeverageTier.class, LeverageTier::new);
     }
 
     public List<Object> parseMarketLeverageTiers(Object info, Map<String, Object> market) {
         /**
-         * @ignore
-         * @method
          * @param {object} info Exchange response for 1 market
          * @param {object} market CCXT market
          */
@@ -6698,7 +6397,7 @@ public class Okx extends OkxApi {
         //
         List<Object> tiers = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) ((List<?>) (info)).size()); i++) {
-            Map<String, Object> tier = this.safeDict(info, i, (Map<String, Object>) null);
+            Map<String, Object> tier = this.safeDict(info, i, null);
             String marketId = this.safeString(tier, "instId");
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("tier", this.safeInteger(tier, "tier"));
@@ -6715,8 +6414,6 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#fetchBorrowInterest
      * @description fetch the interest owed b the user for borrowing currency for margin trading
      * @see https://www.okx.com/docs-v5/en/#rest-api-account-get-interest-accrued-data
      * @param {string} code the unified currency code for the currency of the interest
@@ -6726,25 +6423,24 @@ public class Okx extends OkxApi {
      * @param {object} [params] exchange specific parameters
      * @param {int} [params.type] Loan type 1 - VIP loans 2 - Market loans *Default is Market loans*
      * @param {string} [params.marginMode] 'cross' or 'isolated'
-     * @returns {object[]} An list of [borrow interest structures]{@link https://docs.ccxt.com/?id=borrow-interest-structure}
      */
-    public CompletableFuture<List<BorrowInterest>> fetchBorrowInterest(String code, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBorrowInterestCore(code, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(BorrowInterest::new).collect(Collectors.toList()));
+    public CompletableFuture<List<BorrowInterest>> fetchBorrowInterest(String code, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBorrowInterestCore(code, symbol, since, limit, params));
     }
 
-    private Object fetchBorrowInterestCore(String code, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<BorrowInterest> fetchBorrowInterestCore(String code, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         // cross as default marginMode
-        String defaultMarginMode = this.safeString(parameters, "mgnMode", "cross");
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("fetchBorrowInterest", parameters, defaultMarginMode);
+        String defaultMarginMode = this.safeString(params, "mgnMode", "cross");
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("fetchBorrowInterest", params, defaultMarginMode);
         String marginMode = _arr0.first();
         Map<String, Object> paramsMarginMode = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("mgnMode", marginMode);
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((code) != null)) {
             Map<String, Object> currency = this.currency(code);
             (request).put("ccy", ((currency) == null ? null : (currency).get("id")));
@@ -6779,9 +6475,9 @@ public class Okx extends OkxApi {
         //        "msg": ""
         //    }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         List<Object> interest = this.parseBorrowInterests(data, null);
-        return this.filterByCurrencySinceLimit(interest, code, since, limit, false);
+        return BaseExchange.toArray(this.filterByCurrencySinceLimit(interest, code, since, limit, false), BorrowInterest.class, BorrowInterest::new);
     }
 
     public Map<String, Object> parseBorrowInterest(Map<String, Object> info, Map<String, Object> market) {
@@ -6802,21 +6498,17 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#borrowCrossMargin
      * @description create a loan to borrow margin (need to be VIP 5 and above)
      * @see https://www.okx.com/docs-v5/en/#trading-account-rest-api-vip-loans-borrow-and-repay
      * @param {string} code unified currency code of the currency to borrow
      * @param {float} amount the amount to borrow
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin loan structure]{@link https://docs.ccxt.com/?id=margin-loan-structure}
      */
-    public CompletableFuture<MarginLoan> borrowCrossMargin(String code, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.borrowCrossMarginCore(code, amount, parameters)).thenApply(MarginLoan::new);
+    public CompletableFuture<MarginLoan> borrowCrossMargin(String code, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.borrowCrossMarginCore(code, amount, params));
     }
 
-    private Object borrowCrossMarginCore(String code, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginLoan borrowCrossMarginCore(String code, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -6825,7 +6517,7 @@ public class Okx extends OkxApi {
         request.put("ccy", ((currency) == null ? null : (currency).get("id")));
         request.put("amt", this.currencyToPrecision(code, amount, null));
         request.put("side", "borrow");
-        Map<String, Object> response = (this.privatePostAccountBorrowRepay(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostAccountBorrowRepay(this.extend(request, params))).join();
         //
         //     {
         //         "code": "0",
@@ -6841,33 +6533,29 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> loan = this.safeDict(data, 0L, new HashMap<String, Object>());
-        return this.parseMarginLoan(loan, currency);
+        return new MarginLoan(this.parseMarginLoan(loan, currency));
     }
 
     /**
-     * @method
-     * @name okx#repayCrossMargin
      * @description repay borrowed margin and interest
      * @see https://www.okx.com/docs-v5/en/#trading-account-rest-api-vip-loans-borrow-and-repay
      * @param {string} code unified currency code of the currency to repay
      * @param {float} amount the amount to repay
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.id] the order ID of borrowing, it is necessary while repaying
-     * @returns {object} a [margin loan structure]{@link https://docs.ccxt.com/?id=margin-loan-structure}
      */
-    public CompletableFuture<MarginLoan> repayCrossMargin(String code, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.repayCrossMarginCore(code, amount, parameters)).thenApply(MarginLoan::new);
+    public CompletableFuture<MarginLoan> repayCrossMargin(String code, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.repayCrossMarginCore(code, amount, params));
     }
 
-    private Object repayCrossMarginCore(String code, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginLoan repayCrossMarginCore(String code, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        String id = this.safeString2(parameters, "id", "ordId");
-        Map<String, Object> paramsOmitted = this.omit(parameters, "id");
+        String id = this.safeString2(params, "id", "ordId");
+        Map<String, Object> paramsOmitted = this.omit(params, "id");
         if (((id) == null)) {
             throw new ArgumentsRequired((this.id + " repayCrossMargin() requires an id parameter"));
         }
@@ -6893,9 +6581,9 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> loan = this.safeDict(data, 0L, new HashMap<String, Object>());
-        return this.parseMarginLoan(loan, currency);
+        return new MarginLoan(this.parseMarginLoan(loan, currency));
     }
 
     public Map<String, Object> parseMarginLoan(Map<String, Object> info, Map<String, Object> currency) {
@@ -6923,20 +6611,18 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#fetchOpenInterest
      * @description Retrieves the open interest of a currency
      * @see https://www.okx.com/docs-v5/en/#rest-api-public-data-get-open-interest
      * @param {string} symbol Unified CCXT market symbol
      * @param {object} [params] exchange specific parameters
      * @returns {object} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, parameters)).thenApply(OpenInterest::new);
+    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, params));
     }
 
-    private Object fetchOpenInterestCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OpenInterest fetchOpenInterestCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -6950,7 +6636,7 @@ public class Okx extends OkxApi {
         request.put("instType", type);
         request.put("uly", uly);
         request.put("instId", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetPublicOpenInterest(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetPublicOpenInterest(this.extend(request, params))).join();
         //
         //     {
         //         "code": "0",
@@ -6966,13 +6652,11 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOpenInterest(((data) == null || (0) < 0 || (0) >= (data).size() ? null : (data).get(0)), market);
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return new OpenInterest(this.parseOpenInterest(((data) == null || (0) < 0 || (0) >= (data).size() ? null : (data).get(0)), market));
     }
 
     /**
-     * @method
-     * @name okx#fetchOpenInterests
      * @description Retrieves the open interests of some currencies
      * @see https://www.okx.com/docs-v5/en/#rest-api-public-data-get-open-interest
      * @param {string[]} symbols Unified CCXT market symbols
@@ -6980,19 +6664,18 @@ public class Okx extends OkxApi {
      * @param {string} params.instType Instrument type, options: 'SWAP', 'FUTURES', 'OPTION', default to 'SWAP'
      * @param {string} params.uly Underlying, Applicable to FUTURES/SWAP/OPTION, if instType is 'OPTION', either uly or instFamily is required
      * @param {string} params.instFamily Instrument family, Applicable to FUTURES/SWAP/OPTION, if instType is 'OPTION', either uly or instFamily is required
-     * @returns {object} an dictionary of [open interest structures]{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    public CompletableFuture<OpenInterests> fetchOpenInterests(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestsCore(symbols, parameters)).thenApply(OpenInterests::new);
+    public CompletableFuture<OpenInterests> fetchOpenInterests(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestsCore(symbols, params));
     }
 
-    private Object fetchOpenInterestsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OpenInterests fetchOpenInterestsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, true, false);
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbolsNormalized) != null)) {
             Long normalizedLength = Long.valueOf((long) (symbolsNormalized).size());
             if (((normalizedLength) != null && ((normalizedLength).longValue() > (0L)))) {
@@ -7001,7 +6684,7 @@ public class Okx extends OkxApi {
         }
         String marketType = null;
         Map<String, Object> paramsSubType = new HashMap<String, Object>();
-        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchOpenInterests", market, parameters, "swap");
+        Pair<Object, Map<String, Object>> _arr0 = this.handleSubTypeAndParams("fetchOpenInterests", market, params, "swap");
         marketType = (String) (_arr0.first());
         paramsSubType = _arr0.second();
         String instType = "SWAP";
@@ -7039,13 +6722,11 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOpenInterests(data, symbolsNormalized);
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return new OpenInterests(this.parseOpenInterests(data, symbolsNormalized));
     }
 
     /**
-     * @method
-     * @name okx#fetchOpenInterestHistory
      * @description Retrieves the open interest history of a swap or future market, or of a currency when a currency code is given
      * @see https://www.okx.com/docs-v5/en/#trading-statistics-rest-api-get-contract-open-interest-history
      * @see https://www.okx.com/docs-v5/en/#trading-statistics-rest-api-get-contracts-open-interest-and-volume
@@ -7056,15 +6737,14 @@ public class Okx extends OkxApi {
      * @param {int} [limit] the maximum number of records to retrieve, at most 100 for a swap or future market; not used by the currency aggregate
      * @param {object} [params] Exchange specific parameters
      * @param {int} [params.until] The time in ms of the latest record to retrieve as a unix timestamp
-     * @returns An array of [open interest structures]{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    public CompletableFuture<List<OpenInterest>> fetchOpenInterestHistory(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestHistoryCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OpenInterest::new).collect(Collectors.toList()));
+    public CompletableFuture<List<OpenInterest>> fetchOpenInterestHistory(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestHistoryCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOpenInterestHistoryCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OpenInterest> fetchOpenInterestHistoryCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1d"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         Object options = ((this.options) == null ? null : (this.options).get("fetchOpenInterestHistory"));
         String timeframeValue = this.safeString(this.safeDict(options, "timeframes", new HashMap<String, Object>()), timeframe, timeframe);
         if (((((!java.util.Objects.equals(timeframeValue, "5m")) && (!java.util.Objects.equals(timeframeValue, "1H")))) && (!java.util.Objects.equals(timeframeValue, "1D")))) {
@@ -7075,7 +6755,7 @@ public class Okx extends OkxApi {
         }
         // handle unified currency code or symbol
         String currencyId = null;
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((((((((this.markets) != null))) && ((((this.markets) != null && (this.markets).containsKey(symbol))))))) || (((((((this.markets_by_id) != null))) && ((((this.markets_by_id) != null && (this.markets_by_id).containsKey(symbol))))))))) {
             market = this.market(symbol);
             currencyId = this.safeString(market, "baseId");
@@ -7086,16 +6766,16 @@ public class Okx extends OkxApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("ccy", currencyId);
         request.put("period", timeframeValue);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOpenInterestHistory", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOpenInterestHistory", market, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if ((((((market) != null))) && (((((Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) || ((Boolean.TRUE.equals(((market) == null ? null : (market).get("future")))))))))) {
             Map<String, Object> instrumentRequest = new HashMap<String, Object>();
             instrumentRequest.put("instId", ((market) == null ? null : (market).get("id")));
             instrumentRequest.put("period", timeframeValue);
-            List<Object> _arr1 = this.handleTradingStatisticsWindow(instrumentRequest, timeframeValue, since, limit, paramsMarketType);
-            Map<String, Object> instrumentRequestWindow = (Map<String, Object>) (Object) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-            Map<String, Object> paramsWindow = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+            Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.handleTradingStatisticsWindow(instrumentRequest, timeframeValue, since, limit, paramsMarketType);
+            Map<String, Object> instrumentRequestWindow = _arr1.first();
+            Map<String, Object> paramsWindow = _arr1.second();
             Map<String, Object> instrumentResponse = (this.publicGetRubikStatContractsOpenInterestHistory(this.extend(instrumentRequestWindow, paramsWindow))).join();
             //
             //    {
@@ -7112,11 +6792,11 @@ public class Okx extends OkxApi {
             //        "msg": ""
             //    }
             //
-            return this.parseOpenInterestHistoryRows(instrumentResponse, market, since, limit);
+            return BaseExchange.toArray(this.parseOpenInterestHistoryRows(instrumentResponse, market, since, limit), OpenInterest.class, OpenInterest::new);
         }
         if (java.util.Objects.equals(type, "option")) {
             Map<String, Object> optionResponse = (this.publicGetRubikStatOptionOpenInterestVolume(this.extend(request, paramsMarketType))).join();
-            return this.parseOpenInterestHistoryRows(optionResponse, (Map<String, Object>) null, since, limit);
+            return BaseExchange.toArray(this.parseOpenInterestHistoryRows(optionResponse, null, since, limit), OpenInterest.class, OpenInterest::new);
         }
         if (((since) != null)) {
             (request).put("begin", since);
@@ -7141,14 +6821,14 @@ public class Okx extends OkxApi {
         //        "msg": ''
         //    }
         //
-        return this.parseOpenInterestHistoryRows(response, (Map<String, Object>) null, since, limit);
+        return BaseExchange.toArray(this.parseOpenInterestHistoryRows(response, null, since, limit), OpenInterest.class, OpenInterest::new);
     }
 
     public List<Object> parseOpenInterestHistoryRows(Map<String, Object> response, Map<String, Object> market, Long since, Long limit) {
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         List<Object> interests = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
-            (interests).add(this.parseOpenInterestRow((List<Object>) (Object) (this.safeList(data, i, new ArrayList<Object>())), market));
+            (interests).add(this.parseOpenInterestRow(this.safeList(data, i, new ArrayList<Object>()), market));
         }
         return this.filterBySymbolSinceLimit(this.sortBy(interests, "timestamp"), this.safeString(market, "symbol"), since, limit, false);
     }
@@ -7204,20 +6884,16 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name okx#handleTradingStatisticsWindow
      * @description sets begin, end and limit of a trading statistics history request: okx treats both bounds as exclusive and returns the latest entries first, while since and until are inclusive and since with a limit asks for the earliest entries from since on
      * @param {object} request the request of the history endpoint
      * @param {string} period the okx period of the request, e.g. 5m, 1H, 2D, 1M or 6Hutc
      * @param {int} [since] the earliest time in ms of the entries to fetch
      * @param {int} [limit] the maximum number of entries to fetch, at most 100
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms of the entries to fetch
      * @returns {object[]} the request and the remaining params
      */
-    public List<Object> handleTradingStatisticsWindow(Map<String, Object> request, String period, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Pair<Map<String, Object>, Map<String, Object>> handleTradingStatisticsWindow(Map<String, Object> request, String period, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long maxLimit = 100L;
         Long effectiveLimit = 100L;
         if ((((((limit) != null))) && ((((limit) != null && ((100L) > (limit).longValue())))))) {
@@ -7229,8 +6905,8 @@ public class Okx extends OkxApi {
         if (((since) != null)) {
             (request).put("begin", (java.util.Objects.requireNonNullElse(since, 0L).longValue() - 1L));
         }
-        Long until = this.safeInteger(parameters, "until");
-        Map<String, Object> paramsOmitted = this.omit(parameters, "until");
+        Long until = this.safeInteger(params, "until");
+        Map<String, Object> paramsOmitted = this.omit(params, "until");
         Long end = null;
         if (((until) != null)) {
             end = this.parseToInt(this.sum(until, 1L));
@@ -7257,7 +6933,7 @@ public class Okx extends OkxApi {
         if (((end) != null)) {
             (request).put("end", end);
         }
-        return new ArrayList<Object>(Arrays.asList(request, paramsOmitted));
+        return new Pair<>(request, paramsOmitted);
     }
 
     public Map<String, Object> parseOpenInterest(Object interest, Map<String, Object> market) {
@@ -7299,20 +6975,16 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#fetchDepositWithdrawFees
      * @description fetch deposit and withdraw fees
      * @see https://www.okx.com/docs-v5/en/#rest-api-funding-get-currencies
      * @param {string[]|undefined} codes list of unified currency codes
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [fees structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<DepositWithdrawFees> fetchDepositWithdrawFees(List<String> codes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeesCore(codes, parameters)).thenApply(DepositWithdrawFees::new);
+    public CompletableFuture<DepositWithdrawFees> fetchDepositWithdrawFees(List<String> codes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeesCore(codes, params));
     }
 
-    private Object fetchDepositWithdrawFeesCore(List<String> codes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositWithdrawFees fetchDepositWithdrawFeesCore(List<String> codes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -7321,7 +6993,7 @@ public class Okx extends OkxApi {
             List<String> ids = (List<String>) (Object) (this.currencyIds(codes));
             (request).put("ccy", String.join(",", ids));
         }
-        Map<String, Object> response = (this.privateGetAssetCurrencies(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetAssetCurrencies(this.extend(request, params))).join();
         //
         //    {
         //        "code": "0",
@@ -7365,8 +7037,8 @@ public class Okx extends OkxApi {
         //        "msg": ""
         //    }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", (List<Object>) null));
-        return this.parseDepositWithdrawFees(data, codes, null);
+        List<Object> data = this.safeList(response, "data", null);
+        return new DepositWithdrawFees(this.parseDepositWithdrawFees(data, codes, null));
     }
 
     public Map<String, Object> parseDepositWithdrawFees(Object response, List<String> codes, String currencyIdKey) {
@@ -7395,11 +7067,11 @@ public class Okx extends OkxApi {
         List<String> codesValue = (List<String>) (Object) (this.marketCodes(codes));
         if (((response) instanceof List)) {
             for (int i = 0; i < (int) ((long) ((List<?>) (response)).size()); i++) {
-                Map<String, Object> feeInfo = this.extend(new HashMap<String, Object>(), this.safeDict(response, i, (Map<String, Object>) null));
+                Map<String, Object> feeInfo = this.extend(new HashMap<String, Object>(), this.safeDict(response, i, null));
                 String currencyId = this.safeString(feeInfo, "ccy");
                 String code = this.safeCurrencyCode(currencyId, null);
                 if ((((((code) != null))) && (((((((codesValue) == null))) || ((this.inArray(code, codesValue)))))))) {
-                    Map<String, Object> depositWithdrawFee = this.safeDict(depositWithdrawFees, code, (Map<String, Object>) null);
+                    Map<String, Object> depositWithdrawFee = this.safeDict(depositWithdrawFees, code, null);
                     if (((depositWithdrawFee) == null)) {
                         (depositWithdrawFees).put(code, this.depositWithdrawFee(new HashMap<String, Object>()));
                     }
@@ -7447,22 +7119,19 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#fetchSettlementHistory
      * @description fetches historical settlement records
      * @see https://www.okx.com/docs-v5/en/#rest-api-public-data-get-delivery-exercise-history
      * @param {string} symbol unified market symbol to fetch the settlement history for
-     * @param {int} [since] timestamp in ms
      * @param {int} [limit] number of records
      * @param {object} [params] exchange specific params
      * @returns {object[]} a list of [settlement history objects]{@link https://docs.ccxt.com/?id=settlement-history-structure}
      */
-    public CompletableFuture<List<Object>> fetchSettlementHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSettlementHistoryCore(symbol, since, limit, parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchSettlementHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchSettlementHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchSettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchSettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchSettlementHistory() requires a symbol argument"));
         }
@@ -7470,7 +7139,7 @@ public class Okx extends OkxApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchSettlementHistory", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchSettlementHistory", market, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if (((!java.util.Objects.equals(type, "future")) && (!java.util.Objects.equals(type, "option")))) {
@@ -7504,37 +7173,34 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         // rows cover every contract of the instrument family, including expired ids missing from markets
-        List<Object> settlements = this.parseSettlements(data, (Map<String, Object>) null);
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(settlements, "timestamp"));
+        List<Object> settlements = this.parseSettlements(data, null);
+        List<Object> sorted = this.sortBy(settlements, "timestamp");
         return this.filterBySinceLimit(sorted, since, limit, "timestamp", false);
     }
 
     /**
-     * @method
-     * @name okx#fetchMySettlementHistory
      * @description fetches historical settlement records of the user, derived from delivery and exercise account bills
      * @see https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-bills-details-last-3-months
      * @see https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-bills-details-last-7-days
      * @param {string} [symbol] unified market symbol of the settlement history
-     * @param {int} [since] timestamp in ms
      * @param {int} [limit] number of records, max 100
      * @param {object} [params] exchange specific params
      * @param {string} [params.method] 'privateGetAccountBillsArchive' (default, last 3 months) or 'privateGetAccountBills' (last 7 days)
      * @param {int} [params.until] timestamp in ms of the latest record to fetch
      * @returns {object[]} a list of [settlement history objects]{@link https://docs.ccxt.com/?id=settlement-history-structure}
      */
-    public CompletableFuture<List<Object>> fetchMySettlementHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMySettlementHistoryCore(symbol, since, limit, parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchMySettlementHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMySettlementHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchMySettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchMySettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", "3");
         if (((symbol) != null)) {
@@ -7549,7 +7215,7 @@ public class Okx extends OkxApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "fetchMySettlementHistory", "method", "privateGetAccountBillsArchive");
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "fetchMySettlementHistory", "method", "privateGetAccountBillsArchive");
         String method = _arr0.first();
         Map<String, Object> paramsMethod = _arr0.second();
         Long until = this.safeInteger(paramsMethod, "until");
@@ -7559,12 +7225,12 @@ public class Okx extends OkxApi {
         Map<String, Object> query = this.omit(paramsMethod, "until");
         Map<String, Object> payload = this.extend(request, query);
         Map<String, Object> response = (((java.util.Objects.equals(method, "privateGetAccountBills"))) ? ((this.privateGetAccountBills(payload)).join()) : ((this.privateGetAccountBillsArchive(payload)).join()));
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             (result).add(this.parseSettlement(this.extend(new HashMap<String, Object>(), ((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i))), market));
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(result, "timestamp"));
+        List<Object> sorted = this.sortBy(result, "timestamp");
         return this.filterBySymbolSinceLimit(sorted, this.safeString(market, "symbol"), since, limit, false);
     }
 
@@ -7617,9 +7283,9 @@ public class Okx extends OkxApi {
         //
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (settlements).size()); i++) {
-            Map<String, Object> entry = this.safeDict(settlements, i, (Map<String, Object>) null);
+            Map<String, Object> entry = this.safeDict(settlements, i, null);
             Long timestamp = this.safeInteger(entry, "ts");
-            List<Object> details = (List<Object>) (Object) (this.safeList(entry, "details", new ArrayList<Object>()));
+            List<Object> details = this.safeList(entry, "details", new ArrayList<Object>());
             for (int j = 0; j < (int) ((long) (details).size()); j++) {
                 Map<String, Object> settlement = this.parseSettlement(this.extend(new HashMap<String, Object>(), ((details) == null || (j) < 0 || (j) >= (details).size() ? null : (details).get(j))), market);
                 Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -7632,24 +7298,22 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#fetchUnderlyingAssets
      * @description fetches the market ids of underlying assets for a specific contract market type
      * @see https://www.okx.com/docs-v5/en/#public-data-rest-api-get-underlying
      * @param {object} [params] exchange specific params
      * @param {string} [params.type] the contract market type, 'option', 'swap' or 'future', the default is 'option'
      * @returns {object[]} a list of [underlying assets]{@link https://docs.ccxt.com/?id=underlying-assets-structure}
      */
-    public CompletableFuture<List<String>> fetchUnderlyingAssets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchUnderlyingAssetsCore(parameters)).thenApply(res -> (List<String>) res);
+    public CompletableFuture<List<String>> fetchUnderlyingAssets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchUnderlyingAssetsCore(params));
     }
 
-    private Object fetchUnderlyingAssetsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<String> fetchUnderlyingAssetsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchUnderlyingAssets", (Map<String, Object>) null, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchUnderlyingAssets", null, params, null);
         String marketTypeOption = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Boolean isSpotOrUndefined = (((((marketTypeOption) == null))) || ((java.util.Objects.equals(marketTypeOption, "spot"))));
@@ -7675,9 +7339,9 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        List<Object> underlyings = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        List<Object> first = (List<Object>) (Object) (this.safeList(underlyings, 0L, new ArrayList<Object>()));
-        List<String> result = (List<String>) (Object) (new ArrayList<Object>());
+        List<Object> underlyings = this.safeList(response, "data", new ArrayList<Object>());
+        List<Object> first = this.safeList(underlyings, 0L, new ArrayList<Object>());
+        List<String> result = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (first).size()); i++) {
             String item = this.safeString(first, i);
             if (((item) != null)) {
@@ -7688,20 +7352,16 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#fetchGreeks
      * @description fetches an option contracts greeks, financial metrics used to measure the factors that affect the price of an options contract
      * @see https://www.okx.com/docs-v5/en/#public-data-rest-api-get-option-market-data
      * @param {string} symbol unified symbol of the market to fetch greeks for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [greeks structure]{@link https://docs.ccxt.com/?id=greeks-structure}
      */
-    public CompletableFuture<Greeks> fetchGreeks(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchGreeksCore(symbol, parameters)).thenApply(Greeks::new);
+    public CompletableFuture<Greeks> fetchGreeks(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchGreeksCore(symbol, params));
     }
 
-    private Object fetchGreeksCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Greeks fetchGreeksCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -7713,7 +7373,7 @@ public class Okx extends OkxApi {
         request.put("uly", ((marketInfo) == null ? null : (marketInfo).get("uly")));
         request.put("instFamily", ((marketInfo) == null ? null : (marketInfo).get("instFamily")));
         request.put("expTime", this.safeString(optionParts, 2L));
-        Map<String, Object> response = (this.publicGetPublicOptSummary(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetPublicOptSummary(this.extend(request, params))).join();
         //
         //     {
         //         "code": "0",
@@ -7743,34 +7403,31 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             Map<String, Object> entry = this.safeDict(data, i, new HashMap<String, Object>());
             String entryMarketId = this.safeString(entry, "instId");
             if (java.util.Objects.equals(entryMarketId, marketId)) {
-                return this.parseGreeks(entry, market);
+                return new Greeks(this.parseGreeks(entry, market));
             }
         }
         throw new NullResponse(((this.id + " fetchGreeks() could not find greeks for ") + symbol));
     }
 
     /**
-     * @method
-     * @name okx#fetchAllGreeks
      * @description fetches all option contracts greeks, financial metrics used to measure the factors that affect the price of an options contract
      * @see https://www.okx.com/docs-v5/en/#public-data-rest-api-get-option-market-data
      * @param {string[]} [symbols] unified symbols of the markets to fetch greeks for, all markets are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} params.uly Underlying, either uly or instFamily is required
      * @param {string} params.instFamily Instrument family, either uly or instFamily is required
      * @returns {object} a dictionary of [greeks structures]{@link https://docs.ccxt.com/?id=greeks-structure} indexed by market symbol
      */
-    public CompletableFuture<AllGreeks> fetchAllGreeks(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchAllGreeksCore(symbols, parameters)).thenApply(AllGreeks::new);
+    public CompletableFuture<AllGreeks> fetchAllGreeks(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchAllGreeksCore(symbols, params));
     }
 
-    private Object fetchAllGreeksCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private AllGreeks fetchAllGreeksCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -7778,11 +7435,11 @@ public class Okx extends OkxApi {
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
         Long symbolsLength = Long.valueOf((((((symbolsNormalized) == null))) ? (0L) : ((long) (symbolsNormalized).size())));
         if ((((((symbolsNormalized) == null))) || ((!java.util.Objects.equals(symbolsLength, 1L))))) {
-            String uly = this.safeString(parameters, "uly");
+            String uly = this.safeString(params, "uly");
             if (((uly) != null)) {
                 (request).put("uly", uly);
             }
-            String instFamily = this.safeString(parameters, "instFamily");
+            String instFamily = this.safeString(params, "instFamily");
             if (((instFamily) != null)) {
                 (request).put("instFamily", instFamily);
             }
@@ -7790,7 +7447,7 @@ public class Okx extends OkxApi {
                 throw new BadRequest((this.id + " fetchAllGreeks() requires either a uly or instFamily parameter"));
             }
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbolsNormalized) != null)) {
             if (java.util.Objects.equals(symbolsLength, 1L)) {
                 market = this.market(this.safeString(symbolsNormalized, 0L));
@@ -7802,7 +7459,7 @@ public class Okx extends OkxApi {
                 (request).put("expTime", this.safeString(optionParts, 2L));
             }
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("uly", "instFamily")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("uly", "instFamily")));
         Map<String, Object> response = (this.publicGetPublicOptSummary(this.extend(request, paramsOmitted))).join();
         //
         //     {
@@ -7833,8 +7490,8 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseAllGreeks(data, symbolsNormalized, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return new AllGreeks(this.parseAllGreeks(data, symbolsNormalized, new HashMap<String, Object>()));
     }
 
     public Map<String, Object> parseGreeks(Map<String, Object> greeks, Map<String, Object> market) {
@@ -7888,35 +7545,31 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#closePosition
      * @description closes open positions for a market
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-close-positions
      * @param {string} symbol Unified CCXT market symbol
      * @param {string} [side] 'buy' or 'sell', leave as undefined in net mode
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.clientOrderId] a unique identifier for the order
      * @param {string} [params.marginMode] 'cross' or 'isolated', default is 'cross;
      * @param {string} [params.code] *required in the case of closing cross MARGIN position for Single-currency margin* margin currency
-     *
      * EXCHANGE SPECIFIC PARAMETERS
      * @param {boolean} [params.autoCxl] whether any pending orders for closing out needs to be automatically canceled when close position via a market order. false or true, the default is false
      * @param {string} [params.tag] order tag a combination of case-sensitive alphanumerics, all numbers, or all letters of up to 16 characters
      * @returns {object[]} [A list of position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<Order> closePosition(String symbol, String side, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.closePositionCore(symbol, side, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> closePosition(String symbol, String side, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.closePositionCore(symbol, side, params));
     }
 
-    private Object closePositionCore(String symbol, String side, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order closePositionCore(String symbol, String side, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        String clientOrderId = this.safeString(parameters, "clientOrderId");
-        String code = this.safeString(parameters, "code");
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("closePosition", parameters, "cross");
+        String clientOrderId = this.safeString(params, "clientOrderId");
+        String code = this.safeString(params, "code");
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("closePosition", params, "cross");
         String marginMode = _arr0.first();
         Map<String, Object> paramsMarginMode = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -7956,32 +7609,27 @@ public class Okx extends OkxApi {
         //        "outTime": "1701877077102579"
         //    }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOrder(this.safeDict(data, 0L, new HashMap<String, Object>()), market);
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return new Order(this.parseOrder(this.safeDict(data, 0L, new HashMap<String, Object>()), market));
     }
 
     /**
-     * @method
-     * @name okx#fetchOption
      * @description fetches option data that is commonly found in an option chain
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-get-ticker
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [option chain structure]{@link https://docs.ccxt.com/?id=option-chain-structure}
      */
-    public CompletableFuture<Option> fetchOption(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOptionCore(symbol, parameters)).thenApply(Option::new);
+    public CompletableFuture<Option> fetchOption(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOptionCore(symbol, params));
     }
 
-    private Object fetchOptionCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Option fetchOptionCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instId", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetMarketTicker(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetMarketTicker(this.extend(request, params))).join();
         //
         //     {
         //         "code": "0",
@@ -8008,27 +7656,23 @@ public class Okx extends OkxApi {
         //         ]
         //     }
         //
-        List<Object> result = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> result = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> chain = this.safeDict(result, 0L, new HashMap<String, Object>());
-        return this.parseOption(chain, (Map<String, Object>) null, market);
+        return new Option(this.parseOption(chain, null, market));
     }
 
     /**
-     * @method
-     * @name okx#fetchOptionChain
      * @description fetches data for an underlying asset that is commonly found in an option chain
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-get-tickers
      * @param {string} code base currency to fetch an option chain for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.uly] the underlying asset, can be obtained from fetchUnderlyingAssets ()
-     * @returns {object} a list of [option chain structures]{@link https://docs.ccxt.com/?id=option-chain-structure}
      */
-    public CompletableFuture<OptionChain> fetchOptionChain(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOptionChainCore(code, parameters)).thenApply(OptionChain::new);
+    public CompletableFuture<OptionChain> fetchOptionChain(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOptionChainCore(code, params));
     }
 
-    private Object fetchOptionChainCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OptionChain fetchOptionChainCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -8036,7 +7680,7 @@ public class Okx extends OkxApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("uly", (((currency) == null ? null : (currency).get("code")) + "-USD"));
         request.put("instType", "OPTION");
-        Map<String, Object> response = (this.publicGetMarketTickers(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetMarketTickers(this.extend(request, params))).join();
         //
         //     {
         //         "code": "0",
@@ -8063,8 +7707,8 @@ public class Okx extends OkxApi {
         //         ]
         //     }
         //
-        List<Object> result = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOptionChain(result, null, "instId");
+        List<Object> result = this.safeList(response, "data", new ArrayList<Object>());
+        return new OptionChain(this.parseOptionChain(result, null, "instId"));
     }
 
     public Map<String, Object> parseOption(Map<String, Object> chain, Map<String, Object> currency, Map<String, Object> market) {
@@ -8113,22 +7757,18 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#fetchConvertQuote
      * @description fetch a quote for converting from one currency to another
      * @see https://www.okx.com/docs-v5/en/#funding-account-rest-api-estimate-quote
      * @param {string} fromCode the currency that you want to sell and convert from
      * @param {string} toCode the currency that you want to buy and convert into
      * @param {float} [amount] how much you want to trade in units of the from currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [conversion structure]{@link https://docs.ccxt.com/?id=conversion-structure}
      */
-    public CompletableFuture<Conversion> fetchConvertQuote(String fromCode, String toCode, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchConvertQuoteCore(fromCode, toCode, amount, parameters)).thenApply(Conversion::new);
+    public CompletableFuture<Conversion> fetchConvertQuote(String fromCode, String toCode, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchConvertQuoteCore(fromCode, toCode, amount, params));
     }
 
-    private Object fetchConvertQuoteCore(String fromCode, String toCode, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Conversion fetchConvertQuoteCore(String fromCode, String toCode, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -8138,7 +7778,7 @@ public class Okx extends OkxApi {
         request.put("rfqSzCcy", (fromCode).toUpperCase());
         request.put("rfqSz", this.numberToString(amount));
         request.put("side", "sell");
-        Map<String, Object> response = (this.privatePostAssetConvertEstimateQuote(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostAssetConvertEstimateQuote(this.extend(request, params))).join();
         //
         //     {
         //         "code": "0",
@@ -8162,33 +7802,29 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> result = this.safeDict(data, 0L, new HashMap<String, Object>());
         String fromCurrencyId = this.safeString(result, "baseCcy", fromCode);
         Map<String, Object> fromCurrency = this.currency(fromCurrencyId);
         String toCurrencyId = this.safeString(result, "quoteCcy", toCode);
         Map<String, Object> toCurrency = this.currency(toCurrencyId);
-        return this.parseConversion(result, fromCurrency, toCurrency);
+        return new Conversion(this.parseConversion(result, fromCurrency, toCurrency));
     }
 
     /**
-     * @method
-     * @name okx#createConvertTrade
      * @description convert from one currency to another
      * @see https://www.okx.com/docs-v5/en/#funding-account-rest-api-convert-trade
      * @param {string} id the id of the trade that you want to make
      * @param {string} fromCode the currency that you want to sell and convert from
      * @param {string} toCode the currency that you want to buy and convert into
      * @param {float} [amount] how much you want to trade in units of the from currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [conversion structure]{@link https://docs.ccxt.com/?id=conversion-structure}
      */
-    public CompletableFuture<Conversion> createConvertTrade(String id, String fromCode, String toCode, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createConvertTradeCore(id, fromCode, toCode, amount, parameters)).thenApply(Conversion::new);
+    public CompletableFuture<Conversion> createConvertTrade(String id, String fromCode, String toCode, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createConvertTradeCore(id, fromCode, toCode, amount, params));
     }
 
-    private Object createConvertTradeCore(String id, String fromCode, String toCode, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Conversion createConvertTradeCore(String id, String fromCode, String toCode, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -8199,7 +7835,7 @@ public class Okx extends OkxApi {
         request.put("szCcy", fromCode);
         request.put("sz", this.numberToString(amount));
         request.put("side", "sell");
-        Map<String, Object> response = (this.privatePostAssetConvertTrade(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostAssetConvertTrade(this.extend(request, params))).join();
         //
         //     {
         //         "code": "0",
@@ -8222,37 +7858,33 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> result = this.safeDict(data, 0L, new HashMap<String, Object>());
         String fromCurrencyId = this.safeString(result, "baseCcy", fromCode);
         Map<String, Object> fromCurrency = this.currency(fromCurrencyId);
         String toCurrencyId = this.safeString(result, "quoteCcy", toCode);
         Map<String, Object> toCurrency = this.currency(toCurrencyId);
-        return this.parseConversion(result, fromCurrency, toCurrency);
+        return new Conversion(this.parseConversion(result, fromCurrency, toCurrency));
     }
 
     /**
-     * @method
-     * @name okx#fetchConvertTrade
      * @description fetch the data for a conversion trade
      * @see https://www.okx.com/docs-v5/en/#funding-account-rest-api-get-convert-history
      * @param {string} id the id of the trade that you want to fetch
      * @param {string} [code] the unified currency code of the conversion trade
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [conversion structure]{@link https://docs.ccxt.com/?id=conversion-structure}
      */
-    public CompletableFuture<Conversion> fetchConvertTrade(String id, String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchConvertTradeCore(id, code, parameters)).thenApply(Conversion::new);
+    public CompletableFuture<Conversion> fetchConvertTrade(String id, String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchConvertTradeCore(id, code, params));
     }
 
-    private Object fetchConvertTradeCore(String id, String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Conversion fetchConvertTradeCore(String id, String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("clTReqId", id);
-        Map<String, Object> response = (this.privateGetAssetConvertHistory(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetAssetConvertHistory(this.extend(request, params))).join();
         //
         //     {
         //         "code": "0",
@@ -8274,44 +7906,40 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> result = this.safeDict(data, 0L, new HashMap<String, Object>());
         String fromCurrencyId = this.safeString(result, "baseCcy");
         String toCurrencyId = this.safeString(result, "quoteCcy");
-        Map<String, Object> fromCurrency = (Map<String, Object>) null;
-        Map<String, Object> toCurrency = (Map<String, Object>) null;
+        Map<String, Object> fromCurrency = null;
+        Map<String, Object> toCurrency = null;
         if (((fromCurrencyId) != null)) {
             fromCurrency = this.currency(fromCurrencyId);
         }
         if (((toCurrencyId) != null)) {
             toCurrency = this.currency(toCurrencyId);
         }
-        return this.parseConversion(result, fromCurrency, toCurrency);
+        return new Conversion(this.parseConversion(result, fromCurrency, toCurrency));
     }
 
     /**
-     * @method
-     * @name okx#fetchConvertTradeHistory
      * @description fetch the users history of conversion trades
      * @see https://www.okx.com/docs-v5/en/#funding-account-rest-api-get-convert-history
      * @param {string} [code] the unified currency code
      * @param {int} [since] the earliest time in ms to fetch conversions for
      * @param {int} [limit] the maximum number of conversion structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest conversion to fetch
-     * @returns {object[]} a list of [conversion structures]{@link https://docs.ccxt.com/?id=conversion-structure}
      */
-    public CompletableFuture<List<Conversion>> fetchConvertTradeHistory(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchConvertTradeHistoryCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Conversion::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Conversion>> fetchConvertTradeHistory(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchConvertTradeHistoryCore(code, since, limit, params));
     }
 
-    private Object fetchConvertTradeHistoryCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Conversion> fetchConvertTradeHistoryCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("after", request, parameters, 1.0);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("after", request, params, 1.0);
         Map<String, Object> requestUntil = _arr0.first();
         Map<String, Object> paramsUntil = _arr0.second();
         if (((since) != null)) {
@@ -8342,7 +7970,7 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        return this.parseConversions((List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>())), code, "baseCcy", "quoteCcy", since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseConversions(this.safeList(response, "data", new ArrayList<Object>()), code, "baseCcy", "quoteCcy", since, limit, new HashMap<String, Object>()), Conversion.class, Conversion::new);
     }
 
     public Map<String, Object> parseConversion(Map<String, Object> conversion, Map<String, Object> fromCurrency, Map<String, Object> toCurrency) {
@@ -8418,23 +8046,20 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#fetchConvertCurrencies
      * @description fetches all available currencies that can be converted
      * @see https://www.okx.com/docs-v5/en/#funding-account-rest-api-get-convert-currencies
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Currencies> fetchConvertCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchConvertCurrenciesCore(parameters)).thenApply(Currencies::new);
+    public CompletableFuture<Currencies> fetchConvertCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchConvertCurrenciesCore(params));
     }
 
-    private Object fetchConvertCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Currencies fetchConvertCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.privateGetAssetConvertCurrencies(parameters)).join();
+        Map<String, Object> response = (this.privateGetAssetConvertCurrencies(params)).join();
         //
         //     {
         //         "code": "0",
@@ -8449,7 +8074,7 @@ public class Okx extends OkxApi {
         //     }
         //
         Map<String, Object> result = new HashMap<String, Object>();
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             Object entry = ((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i));
             String id = this.safeString(entry, "ccy");
@@ -8485,7 +8110,7 @@ public class Okx extends OkxApi {
                 (result).put(code, _m0);
             }
         }
-        return result;
+        return new Currencies(result);
     }
 
     public Boolean handleErrors(Long code, String reason, String url, String method, Map<String, Object> headers, String body, Object response, Map<String, Object> requestHeaders, String requestBody) {
@@ -8515,9 +8140,9 @@ public class Okx extends OkxApi {
         String codeError = this.safeString(response, "code");
         if ((((!java.util.Objects.equals(codeError, "0"))) && ((!java.util.Objects.equals(codeError, "2"))))) {
             String feedback = ((this.id + " ") + body);
-            List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+            List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
             for (int i = 0; i < (int) ((long) (data).size()); i++) {
-                Map<String, Object> error = this.safeDict(data, i, (Map<String, Object>) null);
+                Map<String, Object> error = this.safeDict(data, i, null);
                 String errorCode = this.safeString(error, "sCode");
                 String message = this.safeString(error, "sMsg");
                 this.throwExactlyMatchedException((Map<String, Object>) (((this.exceptions) == null ? null : (this.exceptions).get("exact"))), errorCode, feedback);
@@ -8530,8 +8155,6 @@ public class Okx extends OkxApi {
     }
 
     /**
-     * @method
-     * @name okx#fetchMarginAdjustmentHistory
      * @description fetches the history of margin added or reduced from contract isolated positions
      * @see https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-bills-details-last-7-days
      * @see https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-bills-details-last-3-months
@@ -8539,20 +8162,18 @@ public class Okx extends OkxApi {
      * @param {string} [type] "add" or "reduce"
      * @param {int} [since] the earliest time in ms to fetch margin adjustment history for
      * @param {int} [limit] the maximum number of entries to retrieve
-     * @param {object} params extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.auto] true if fetching auto margin increases
-     * @returns {object[]} a list of [margin structures]{@link https://docs.ccxt.com/?id=margin-loan-structure}
      */
-    public CompletableFuture<List<MarginModification>> fetchMarginAdjustmentHistory(String symbol, String type, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarginAdjustmentHistoryCore(symbol, type, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(MarginModification::new).collect(Collectors.toList()));
+    public CompletableFuture<List<MarginModification>> fetchMarginAdjustmentHistory(String symbol, String type, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarginAdjustmentHistoryCore(symbol, type, since, limit, params));
     }
 
-    private Object fetchMarginAdjustmentHistoryCore(String symbol, String type, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<MarginModification> fetchMarginAdjustmentHistoryCore(String symbol, String type, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Boolean auto = this.safeBool(parameters, "auto", false);
+        Boolean auto = this.safeBool(params, "auto", false);
         if (((type) == null)) {
             throw new ArgumentsRequired((this.id + " fetchMarginAdjustmentHistory () requires a type argument"));
         }
@@ -8568,8 +8189,8 @@ public class Okx extends OkxApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("subType", subType);
         request.put("mgnMode", "isolated");
-        Long until = this.safeInteger(parameters, "until");
-        Map<String, Object> paramsOmitted = this.omit(parameters, "until");
+        Long until = this.safeInteger(params, "until");
+        Map<String, Object> paramsOmitted = this.omit(params, "until");
         if (((since) != null)) {
             (request).put("startTime", since);
         }
@@ -8630,42 +8251,37 @@ public class Okx extends OkxApi {
         //        msg: ''
         //    }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         List<Object> modifications = this.parseMarginModifications(data, null, null, null);
-        return this.filterBySymbolSinceLimit(modifications, symbol, since, limit, false);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(modifications, symbol, since, limit, false), MarginModification.class, MarginModification::new);
     }
 
     /**
-     * @method
-     * @name okx#fetchPositionsHistory
      * @description fetches historical positions
      * @see https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-positions-history
      * @param {string} [symbols] unified market symbols
      * @param {int} [since] timestamp in ms of the earliest position to fetch
      * @param {int} [limit] the maximum amount of records to fetch, default=100, max=100
-     * @param {object} params extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] "cross" or "isolated"
-     *
      * EXCHANGE SPECIFIC PARAMETERS
      * @param {string} [params.instType] margin, swap, futures or option
      * @param {string} [params.type] the type of latest close position 1: close position partially, 2：close all, 3：liquidation, 4：partial liquidation; 5：adl, is it is the latest type if there are several types for the same position
      * @param {string} [params.posId] position id, there is attribute expiration, the posid will be expired if it is more than 30 days after the last full close position, then position will use new posid
      * @param {string} [params.before] timestamp in ms of the earliest position to fetch based on the last update time of the position
      * @param {string} [params.after] timestamp in ms of the latest position to fetch based on the last update time of the position
-     * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositionsHistory(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsHistoryCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositionsHistory(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsHistoryCore(symbols, since, limit, params));
     }
 
-    private Object fetchPositionsHistoryCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsHistoryCore(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        String marginMode = this.safeString(parameters, "marginMode");
-        String instType = this.safeStringUpper(parameters, "instType");
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("until", "marginMode", "instType")));
+        String marginMode = this.safeString(params, "marginMode");
+        String instType = this.safeStringUpper(params, "instType");
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("until", "marginMode", "instType")));
         Long limitResolved = (((((limit) == null))) ? (Long.valueOf(100L)) : (limit));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("limit", limitResolved);
@@ -8716,30 +8332,26 @@ public class Okx extends OkxApi {
         //        msg: ''
         //    }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         List<Object> positions = this.parsePositions(data, symbols, paramsOmitted);
-        return this.filterBySinceLimit(positions, since, limitResolved, "timestamp", false);
+        return BaseExchange.toArray(this.filterBySinceLimit(positions, since, limitResolved, "timestamp", false), Position.class, Position::new);
     }
 
     /**
-     * @method
-     * @name okx#fetchLongShortRatioHistory
      * @description fetches the long short ratio history for a unified market symbol
      * @see https://www.okx.com/docs-v5/en/#trading-statistics-rest-api-get-contract-long-short-ratio
      * @param {string} symbol unified symbol of the market to fetch the long short ratio for
      * @param {string} [timeframe] the period for the ratio
      * @param {int} [since] the earliest time in ms to fetch ratios for
      * @param {int} [limit] the maximum number of long short ratio structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest ratio to fetch
-     * @returns {object[]} an array of [long short ratio structures]{@link https://docs.ccxt.com/?id=long-short-ratio-structure}
      */
-    public CompletableFuture<List<LongShortRatio>> fetchLongShortRatioHistory(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLongShortRatioHistoryCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(LongShortRatio::new).collect(Collectors.toList()));
+    public CompletableFuture<List<LongShortRatio>> fetchLongShortRatioHistory(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLongShortRatioHistoryCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchLongShortRatioHistoryCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<LongShortRatio> fetchLongShortRatioHistoryCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -8754,9 +8366,9 @@ public class Okx extends OkxApi {
             period = this.safeString(this.timeframes, timeframe, timeframe);
             (request).put("period", period);
         }
-        List<Object> _arr0 = this.handleTradingStatisticsWindow(request, period, since, limit, parameters);
-        Map<String, Object> requestWindow = (Map<String, Object>) (Object) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> paramsWindow = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleTradingStatisticsWindow(request, period, since, limit, params);
+        Map<String, Object> requestWindow = _arr0.first();
+        Map<String, Object> paramsWindow = _arr0.second();
         Map<String, Object> response = (this.publicGetRubikStatContractsLongShortAccountRatioContract(this.extend(requestWindow, paramsWindow))).join();
         //
         //     {
@@ -8769,16 +8381,16 @@ public class Okx extends OkxApi {
         //         "msg": ""
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
-            List<Object> entry = (List<Object>) (Object) (this.safeList(data, i, (List<Object>) null));
+            List<Object> entry = this.safeList(data, i, null);
             Map<String, Object> _m1 = new HashMap<String, Object>();
             _m1.put("timestamp", this.safeString(entry, 0L));
             _m1.put("longShortRatio", this.safeString(entry, 1L));
             (result).add(_m1);
         }
-        return this.parseLongShortRatioHistory(result, market, since, limit);
+        return BaseExchange.toArray(this.parseLongShortRatioHistory(result, market, since, limit), LongShortRatio.class, LongShortRatio::new);
     }
 
     public Map<String, Object> parseLongShortRatio(Map<String, Object> info, Map<String, Object> market) {

@@ -83,7 +83,7 @@ public partial class gate : ccxt.gate
         }
         List<object> request = this.createOrdersRequest(orders, parameters);
         string symbol = null;
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             if ((i == 0L))
             {
@@ -130,17 +130,11 @@ public partial class gate : ccxt.gate
         bool? trigger = this.safeBool2(parameters, "stop", "trigger");
         string messageType = this.getTypeByMarket(market);
         string channel = (messageType + ".order_cancel_cp");
-        (string?, IDictionary<string, object>) _tuple1 = this.handleOptionStringAndParams(parameters, "cancelAllOrdersWs", "channel", channel);
-        string channelOption = _tuple1.Item1;
-        IDictionary<string, object> paramsChannel = _tuple1.Item2;
+        (string channelOption, IDictionary<string, object> paramsChannel) = this.handleOptionStringAndParams(parameters, "cancelAllOrdersWs", "channel", channel);
         string url = this.getUrlByMarket(market);
         Dictionary<string, object> paramsOmitted = this.omit(paramsChannel, new List<object>() { "stop", "trigger" });
-        IList<object> _tuple2 = this.handleMarketTypeAndParams("cancelAllOrders", market, paramsOmitted);
-        string type = ((string)_tuple2[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple2[1]);
-        (Dictionary<string, object>, IDictionary<string, object>) _tuple3 = ((((type == "spot"))) ? this.multiOrderSpotPrepareRequest(market, trigger, query) : this.prepareRequest(market, type, query));
-        IDictionary<string, object> request = _tuple3.Item1;
-        IDictionary<string, object> requestParams = _tuple3.Item2;
+        (string type, IDictionary<string, object> query) = this.handleMarketTypeAndParams("cancelAllOrders", market, paramsOmitted);
+        (IDictionary<string, object> request, IDictionary<string, object> requestParams) = ((((type == "spot"))) ? this.multiOrderSpotPrepareRequest(market, trigger, query) : this.prepareRequest(market, type, query));
         await this.authenticate(url, messageType);
         IList<object> rawOrders = await this.requestPrivate<IList<object>>(url, this.extend(request, requestParams), channelOption);
         return this.parseOrders(rawOrders, market);
@@ -176,12 +170,8 @@ public partial class gate : ccxt.gate
         }
         bool? trigger = this.safeBoolN(parameters, new List<object>() { "is_stop_order", "stop", "trigger" }, false);
         Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() { "is_stop_order", "stop", "trigger" });
-        IList<object> _tuple4 = this.handleMarketTypeAndParams("cancelOrder", market, paramsOmitted);
-        string type = ((string)_tuple4[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple4[1]);
-        (Dictionary<string, object>, IDictionary<string, object>) _tuple5 = (((((type == "spot") || (type == "margin")))) ? this.spotOrderPrepareRequest(market, trigger, query) : this.prepareRequest(market, type, query));
-        IDictionary<string, object> request = _tuple5.Item1;
-        IDictionary<string, object> requestParams = _tuple5.Item2;
+        (string type, IDictionary<string, object> query) = this.handleMarketTypeAndParams("cancelOrder", market, paramsOmitted);
+        (IDictionary<string, object> request, IDictionary<string, object> requestParams) = (((((type == "spot") || (type == "margin")))) ? this.spotOrderPrepareRequest(market, trigger, query) : this.prepareRequest(market, type, query));
         string messageType = this.getTypeByMarket(market);
         string channel = (messageType + ".order_cancel");
         string url = this.getUrlByMarket(market);
@@ -254,9 +244,7 @@ public partial class gate : ccxt.gate
         {
             market = this.market(symbol);
         }
-        (Dictionary<string, object>, IDictionary<string, object>) _tuple6 = this.fetchOrderRequest(id, symbol, parameters);
-        IDictionary<string, object> request = _tuple6.Item1;
-        IDictionary<string, object> requestParams = _tuple6.Item2;
+        (IDictionary<string, object> request, IDictionary<string, object> requestParams) = this.fetchOrderRequest(id, symbol, parameters);
         string messageType = this.getTypeByMarket(market);
         string channel = (messageType + ".order_status");
         string url = this.getUrlByMarket(market);
@@ -331,9 +319,7 @@ public partial class gate : ccxt.gate
                 throw new NotSupported((this.id + " fetchOrdersByStatusWs is only supported by swap markets. Use rest API for other markets"));
             }
         }
-        (Dictionary<string, object>, IDictionary<string, object>) _tuple7 = this.prepareOrdersByStatusRequest(status, symbolResolved, since, limit, parameters);
-        IDictionary<string, object> request = _tuple7.Item1;
-        IDictionary<string, object> requestParams = _tuple7.Item2;
+        (IDictionary<string, object> request, IDictionary<string, object> requestParams) = this.prepareOrdersByStatusRequest(status, symbolResolved, since, limit, parameters);
         Dictionary<string, object> newRequest = this.omit(request, new List<object>() { "settle" });
         string messageType = this.getTypeByMarket(market);
         string channel = (messageType + ".order_list");
@@ -377,9 +363,7 @@ public partial class gate : ccxt.gate
         {
             intervalDefault = "50";
         }
-        (string?, IDictionary<string, object>) _tuple8 = this.handleOptionStringAndParams(parameters, "watchOrderBook", "interval", intervalDefault);
-        string interval = _tuple8.Item1;
-        IDictionary<string, object> query = _tuple8.Item2;
+        (string interval, IDictionary<string, object> query) = this.handleOptionStringAndParams(parameters, "watchOrderBook", "interval", intervalDefault);
         string messageType = this.getTypeByMarket(market);
         string messageHash = (("orderbook" + ":") + symbolValue);
         // max 100 atm, max 50 for options
@@ -454,9 +438,7 @@ public partial class gate : ccxt.gate
             intervalDefault = "50";
         }
         string interval = intervalDefault;
-        (string?, IDictionary<string, object>) _tuple9 = this.handleOptionStringAndParams(parameters, "watchOrderBook", "interval", interval);
-        string intervalOption = _tuple9.Item1;
-        IDictionary<string, object> paramsInterval = _tuple9.Item2;
+        (string intervalOption, IDictionary<string, object> paramsInterval) = this.handleOptionStringAndParams(parameters, "watchOrderBook", "interval", interval);
         string messageType = this.getTypeByMarket(market);
         Int64? limitParam = this.safeInteger(paramsInterval, "limit");
         Int64 defaultLimit = (((((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true))) ? 50L : 100L);
@@ -660,7 +642,7 @@ public partial class gate : ccxt.gate
         if ((nonce == null))
         {
             IList<object> cache = storedOrderBook.cache;
-            Int64 storedCacheLength = (cache).Count;
+            Int64 storedCacheLength = ((cache)?.Count ?? 0);
             Int64 cacheLength = this.parseToInt(storedCacheLength);
             Int64? snapshotDelay = this.handleOptionInteger("watchOrderBook", "snapshotDelay", 10);
             Int64? waitAmount = 0L;
@@ -710,7 +692,7 @@ public partial class gate : ccxt.gate
         {
             return (-1L);
         }
-        for (int i = 0; i < (cache).Count; i++)
+        for (int i = 0; i < ((cache)?.Count ?? 0); i++)
         {
             IDictionary<string, object> delta = this.safeDict(cache, i);
             Int64? deltaStart = this.safeInteger(delta, "U");
@@ -720,12 +702,12 @@ public partial class gate : ccxt.gate
                 return i;
             }
         }
-        return (cache).Count;
+        return ((cache)?.Count ?? 0);
     }
 
     public virtual void handleBidAsks(ccxt.pro.IOrderBookSide bookSide, IList<object> bidAsks)
     {
-        for (int i = 0; i < (bidAsks).Count; i++)
+        for (int i = 0; i < ((bidAsks)?.Count ?? 0); i++)
         {
             object bidAsk = bidAsks[i];
             if (((bidAsk) is IList<object>))
@@ -778,7 +760,7 @@ public partial class gate : ccxt.gate
         string symbolValue = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         parameters["callerMethodName"] = "watchTicker";
         ccxt.Tickers result = await this.WatchTickers(new List<object>() { symbolValue }, parameters);
-        return ((symbolValue) is string _key11 && (result).tickers?.TryGetValue(_key11, out var _item10) == true ? _item10 : default(ccxt.Ticker));
+        return ((symbolValue) is string _key2 && (result).tickers?.TryGetValue(_key2, out var _item1) == true ? _item1 : default(ccxt.Ticker));
     }
 
     /**
@@ -917,16 +899,12 @@ public partial class gate : ccxt.gate
         {
             await this.loadMarkets();
         }
-        IList<object> _tuple12 = this.handleParamString(parameters, "callerMethodName", callerMethodName);
-        string callerMethodNameOption = ((string)_tuple12[0]);
-        IDictionary<string, object> paramsCallerMethodName = ((IDictionary<string, object>)_tuple12[1]);
+        (string callerMethodNameOption, IDictionary<string, object> paramsCallerMethodName) = this.handleParamString(parameters, "callerMethodName", callerMethodName);
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
         Dictionary<string, object> market = this.market(((string)symbolsNormalized[0]));
         string messageType = this.getTypeByMarket(market);
         IList<object> marketIds = this.marketIds(symbolsNormalized);
-        (string?, IDictionary<string, object>) _tuple13 = this.handleOptionStringAndParams(paramsCallerMethodName, callerMethodNameOption, "method", "");
-        string channelName = _tuple13.Item1;
-        IDictionary<string, object> paramsMethod = _tuple13.Item2;
+        (string channelName, IDictionary<string, object> paramsMethod) = this.handleOptionStringAndParams(paramsCallerMethodName, callerMethodNameOption, "method", "");
         string url = this.getUrlByMarket(market);
         string channel = ((messageType + ".") + channelName);
         if ((callerMethodNameOption == null))
@@ -940,7 +918,7 @@ public partial class gate : ccxt.gate
             prefix = "ticker";
         }
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             messageHashes.Add(((prefix + ":") + symbol));
@@ -987,14 +965,12 @@ public partial class gate : ccxt.gate
         Dictionary<string, object> market = this.market(((string)symbolsNormalized[0]));
         string messageType = this.getTypeByMarket(market);
         IList<object> marketIds = this.marketIds(symbolsNormalized);
-        (string?, IDictionary<string, object>) _tuple14 = this.handleOptionStringAndParams(parameters, callerMethodName, "method", "");
-        string channelName = _tuple14.Item1;
-        IDictionary<string, object> paramsMethod = _tuple14.Item2;
+        (string channelName, IDictionary<string, object> paramsMethod) = this.handleOptionStringAndParams(parameters, callerMethodName, "method", "");
         string url = this.getUrlByMarket(market);
         string channel = ((messageType + ".") + channelName);
         List<object> subMessageHashes = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             subMessageHashes.Add(((prefix + ":") + symbol));
@@ -1025,7 +1001,7 @@ public partial class gate : ccxt.gate
             results = new List<object>() { rawTicker };
         }
         bool isTicker = ((objectName == "ticker"));
-        for (int i = 0; i < (results).Count; i++)
+        for (int i = 0; i < ((results)?.Count ?? 0); i++)
         {
             string marketId = this.safeString(results[i], "s");
             Dictionary<string, object> market = this.safeMarket(marketId, null, "_", marketType);
@@ -1094,7 +1070,7 @@ public partial class gate : ccxt.gate
         string messageType = this.getTypeByMarket(market);
         string channel = (messageType + ".trades");
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             messageHashes.Add(("trades:" + symbol));
@@ -1133,7 +1109,7 @@ public partial class gate : ccxt.gate
         string channel = (messageType + ".trades");
         List<object> subMessageHashes = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             subMessageHashes.Add(("trades:" + symbol));
@@ -1191,10 +1167,10 @@ public partial class gate : ccxt.gate
             result = new List<object>() { row };
         }
         List<ccxt.Trade> parsedTrades = this.parseTrades(result);
-        for (int i = 0; i < (parsedTrades).Count; i++)
+        for (int i = 0; i < ((parsedTrades)?.Count ?? 0); i++)
         {
             ccxt.Trade trade = parsedTrades[i];
-            string symbol = (trade.symbol is { Length: > 0 } _text15 ? _text15 : "");
+            string symbol = (trade.symbol is { Length: > 0 } _text3 ? _text3 : "");
             string hash = ("trades:" + symbol);
             if (!(((this.trades != null && symbol != null && this.trades.ContainsKey(symbol)))))
             {
@@ -1345,7 +1321,7 @@ public partial class gate : ccxt.gate
             result = new List<object>() { row };
         }
         Dictionary<string, object> marketIds = new Dictionary<string, object>() {};
-        for (int i = 0; i < (result).Count; i++)
+        for (int i = 0; i < ((result)?.Count ?? 0); i++)
         {
             IDictionary<string, object> ohlcv = ((IDictionary<string, object>)result[i]);
             string subscription = this.safeString(ohlcv, "n", "");
@@ -1370,14 +1346,14 @@ public partial class gate : ccxt.gate
             {
                 continue;
             }
-            IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key17 && this.ohlcvs?.TryGetValue(_key17, out var _item16) == true ? _item16 : new Dictionary<string, object>() {});
+            IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key5 && this.ohlcvs?.TryGetValue(_key5, out var _item4) == true ? _item4 : new Dictionary<string, object>() {});
             if (!(((symbolOhlcvs != null && timeframe != null && symbolOhlcvs.ContainsKey(timeframe)))))
             {
                 Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
-                this.ohlcvs[symbol] = ((symbol) is string _key19 && this.ohlcvs?.TryGetValue(_key19, out var _item18) == true ? _item18 : new Dictionary<string, object>() {});
-                ((symbol) is string _key21 && this.ohlcvs?.TryGetValue(_key21, out var _item20) == true ? _item20 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
+                this.ohlcvs[symbol] = ((symbol) is string _key7 && this.ohlcvs?.TryGetValue(_key7, out var _item6) == true ? _item6 : new Dictionary<string, object>() {});
+                ((symbol) is string _key9 && this.ohlcvs?.TryGetValue(_key9, out var _item8) == true ? _item8 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
             }
-            ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key25 && ((symbol) is string _key23 && this.ohlcvs?.TryGetValue(_key23, out var _item22) == true ? _item22 : null)?.TryGetValue(_key25, out var _item24) == true && _item24 is ccxt.pro.ArrayCacheByTimestamp _found26 ? _found26 : null);
+            ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key13 && ((symbol) is string _key11 && this.ohlcvs?.TryGetValue(_key11, out var _item10) == true ? _item10 : null)?.TryGetValue(_key13, out var _item12) == true && _item12 is ccxt.pro.ArrayCacheByTimestamp _found14 ? _found14 : null);
             stored.append(parsed);
         }
         List<object> keys = new List<object>(marketIds.Keys);
@@ -1389,10 +1365,10 @@ public partial class gate : ccxt.gate
             if ((interval != null))
             {
                 string hash = (((("candles" + ":") + interval) + ":") + symbol);
-                IDictionary<string, object> byTimeframe = ((symbol) is string _key28 && this.ohlcvs?.TryGetValue(_key28, out var _item27) == true ? _item27 : new Dictionary<string, object>() {});
+                IDictionary<string, object> byTimeframe = ((symbol) is string _key16 && this.ohlcvs?.TryGetValue(_key16, out var _item15) == true ? _item15 : new Dictionary<string, object>() {});
                 if ((byTimeframe != null && interval != null && byTimeframe.ContainsKey(interval)))
                 {
-                    ccxt.pro.ArrayCacheByTimestamp symbolOhlcv = ((interval) is string _key32 && ((symbol) is string _key30 && this.ohlcvs?.TryGetValue(_key30, out var _item29) == true ? _item29 : null)?.TryGetValue(_key32, out var _item31) == true && _item31 is ccxt.pro.ArrayCacheByTimestamp _found33 ? _found33 : null);
+                    ccxt.pro.ArrayCacheByTimestamp symbolOhlcv = ((interval) is string _key20 && ((symbol) is string _key18 && this.ohlcvs?.TryGetValue(_key18, out var _item17) == true ? _item17 : null)?.TryGetValue(_key20, out var _item19) == true && _item19 is ccxt.pro.ArrayCacheByTimestamp _found21 ? _found21 : null);
                     client.resolve(symbolOhlcv, hash);
                 }
                 else
@@ -1431,12 +1407,8 @@ public partial class gate : ccxt.gate
             market = this.market(symbol);
             marketId = this.safeString(market, "id", "");
         }
-        IList<object> _tuple34 = this.handleMarketTypeAndParams("watchMyTrades", market, parameters);
-        string type = ((string)_tuple34[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple34[1]);
-        IList<object> _tuple35 = this.handleSubTypeAndParams("watchMyTrades", market, paramsMarketType);
-        string subType = ((string)_tuple35[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple35[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchMyTrades", market, parameters);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("watchMyTrades", market, paramsMarketType);
         string messageType = this.getSupportedMapping(type, new Dictionary<string, object>() { { "spot", "spot" }, { "margin", "spot" }, { "future", "futures" }, { "swap", "futures" }, { "option", "options" } });
         string channel = (messageType + ".usertrades");
         string messageHash = "myTrades";
@@ -1495,11 +1467,11 @@ public partial class gate : ccxt.gate
         }
         List<ccxt.Trade> parsed = this.parseTrades(result);
         Dictionary<string, object> marketIds = new Dictionary<string, object>() {};
-        for (int i = 0; i < (parsed).Count; i++)
+        for (int i = 0; i < ((parsed)?.Count ?? 0); i++)
         {
             ccxt.Trade trade = parsed[i];
             cachedTrades.append(ccxt.BaseExchange.FromTrade(trade));
-            string symbol = (trade.symbol is { Length: > 0 } _text36 ? _text36 : null);
+            string symbol = (trade.symbol is { Length: > 0 } _text22 ? _text22 : null);
             if ((symbol != null))
             {
                 marketIds[symbol] = true;
@@ -1533,12 +1505,8 @@ public partial class gate : ccxt.gate
         {
             await this.loadMarkets();
         }
-        IList<object> _tuple37 = this.handleMarketTypeAndParams("watchBalance", null, parameters);
-        string type = ((string)_tuple37[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple37[1]);
-        IList<object> _tuple38 = this.handleSubTypeAndParams("watchBalance", null, paramsMarketType);
-        string subType = ((string)_tuple38[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple38[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchBalance", null, parameters);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("watchBalance", null, paramsMarketType);
         bool isInverse = ((subType == "inverse"));
         string url = this.getUrlByMarketType(type, isInverse);
         bool requiresUid = ((type != "spot"));
@@ -1672,9 +1640,7 @@ public partial class gate : ccxt.gate
         {
             market = this.getMarketFromSymbols(symbolsNormalized);
         }
-        IList<object> _tuple39 = this.handleMarketTypeAndParams("watchPositions", market, parameters);
-        string marketType = ((string)_tuple39[0]);
-        IDictionary<string, object> marketQuery = ((IDictionary<string, object>)_tuple39[1]);
+        (string marketType, IDictionary<string, object> marketQuery) = this.handleMarketTypeAndParams("watchPositions", market, parameters);
         IDictionary<string, object> query = marketQuery;
         string type = marketType;
         string messageHash = "swap:positions";
@@ -1697,9 +1663,7 @@ public partial class gate : ccxt.gate
         }
         string channel = (typeId + ".positions");
         string subType = null;
-        IList<object> _tuple40 = this.handleSubTypeAndParams("watchPositions", market, query);
-        subType = ((string)_tuple40[0]);
-        query = ((IDictionary<string, object>)_tuple40[1]);
+        (subType, query) = this.handleSubTypeAndParams("watchPositions", market, query);
         bool isInverse = ((subType == "inverse"));
         string url = this.getUrlByMarketType(type, isInverse);
         WebSocketClient client = this.client(url);
@@ -1746,7 +1710,7 @@ public partial class gate : ccxt.gate
         List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions(null, new Dictionary<string, object>() { { "type", type } }));
         ccxt.pro.ArrayCacheBySymbolBySide cache = new ccxt.pro.ArrayCacheBySymbolBySide();
         this.positionsByType[type] = ((ccxt.pro.ArrayCache)cache);
-        for (int i = 0; i < (positions).Count; i++)
+        for (int i = 0; i < ((positions)?.Count ?? 0); i++)
         {
             IDictionary<string, object> position = ((IDictionary<string, object>)positions[i]);
             double? contracts = this.safeNumber(position, "contracts", 0);
@@ -1842,16 +1806,16 @@ public partial class gate : ccxt.gate
             }
         }
         List<object> messageHashes = this.findMessageHashes(client, (type + ":positions::"));
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string messageHash = ((string)messageHashes[i]);
             List<object> parts = new List<object>((messageHash).Split(new string[] { "::" }, StringSplitOptions.None));
             string symbolsString = ((string)parts[1]);
             List<object> symbols = new List<object>((symbolsString).Split(new string[] { "," }, StringSplitOptions.None));
-            IList<object> positions = ((IList<object>)this.filterByArray(newPositions, "symbol", symbols, false));
+            List<ccxt.Position> positions = ccxt.BaseExchange.ToPositionList(this.filterByArray(newPositions, "symbol", symbols, false));
             if (!(this.isEmpty(positions)))
             {
-                client.resolve(positions, messageHash);
+                client.resolve(ccxt.BaseExchange.FromPositionList(positions), messageHash);
             }
         }
         client.resolve(newPositions, (type + ":positions"));
@@ -1892,14 +1856,10 @@ public partial class gate : ccxt.gate
         }
         string type = null;
         IDictionary<string, object> query = null;
-        IList<object> _tuple41 = this.handleMarketTypeAndParams("watchOrders", market, parameters);
-        type = ((string)_tuple41[0]);
-        query = ((IDictionary<string, object>)_tuple41[1]);
+        (type, query) = this.handleMarketTypeAndParams("watchOrders", market, parameters);
         string typeId = this.getSupportedMapping(type, new Dictionary<string, object>() { { "spot", "spot" }, { "margin", "spot" }, { "future", "futures" }, { "swap", "futures" }, { "option", "options" } });
         bool? isTrigger = false;
-        IList<object> _tuple42 = this.handleParamBool2(query, "trigger", "stop", false);
-        isTrigger = ((bool?)_tuple42[0]);
-        query = ((IDictionary<string, object>)_tuple42[1]);
+        (isTrigger, query) = this.handleParamBool2(query, "trigger", "stop", false);
         if ((((isTrigger == true)) && ((typeId == "options"))))
         {
             throw new NotSupported((this.id + " watchOrders() does not support trigger orders for options, see https://github.com/ccxt/ccxt/issues/27202"));
@@ -1928,9 +1888,7 @@ public partial class gate : ccxt.gate
             }
         }
         string subType = null;
-        IList<object> _tuple43 = this.handleSubTypeAndParams("watchOrders", market, query);
-        subType = ((string)_tuple43[0]);
-        query = ((IDictionary<string, object>)_tuple43[1]);
+        (subType, query) = this.handleSubTypeAndParams("watchOrders", market, query);
         bool isInverse = ((subType == "inverse"));
         string url = this.getUrlByMarketType(type, isInverse);
         // uid required for non spot markets
@@ -2005,7 +1963,7 @@ public partial class gate : ccxt.gate
         ccxt.pro.ArrayCache stored = ((isTrigger) ? ((ccxt.pro.ArrayCache)this.triggerOrders) : this.orders);
         Dictionary<string, object> marketIds = new Dictionary<string, object>() {};
         List<ccxt.Order> parsedOrders = this.parseOrders(orders);
-        for (int i = 0; i < (parsedOrders).Count; i++)
+        for (int i = 0; i < ((parsedOrders)?.Count ?? 0); i++)
         {
             // inject order status
             Dictionary<string, object> info = (parsedOrders[i]).info;
@@ -2017,7 +1975,7 @@ public partial class gate : ccxt.gate
             }
             else if ((eventVar == "finish"))
             {
-                string status = ((parsedOrders[i]).status is { Length: > 0 } _text44 ? _text44 : null);
+                string status = ((parsedOrders[i]).status is { Length: > 0 } _text23 ? _text23 : null);
                 if ((status == null))
                 {
                     string left = this.safeString(info, "left");
@@ -2086,14 +2044,10 @@ public partial class gate : ccxt.gate
         Dictionary<string, object> market = this.getMarketFromSymbols(symbolsNormalized);
         string type = null;
         IDictionary<string, object> query = null;
-        IList<object> _tuple45 = this.handleMarketTypeAndParams("watchMyLiquidationsForSymbols", market, parameters);
-        type = ((string)_tuple45[0]);
-        query = ((IDictionary<string, object>)_tuple45[1]);
+        (type, query) = this.handleMarketTypeAndParams("watchMyLiquidationsForSymbols", market, parameters);
         string typeId = this.getSupportedMapping(type, new Dictionary<string, object>() { { "future", "futures" }, { "swap", "futures" }, { "option", "options" } });
         string subType = null;
-        IList<object> _tuple46 = this.handleSubTypeAndParams("watchMyLiquidationsForSymbols", market, query);
-        subType = ((string)_tuple46[0]);
-        query = ((IDictionary<string, object>)_tuple46[1]);
+        (subType, query) = this.handleSubTypeAndParams("watchMyLiquidationsForSymbols", market, query);
         bool isInverse = ((subType == "inverse"));
         string url = this.getUrlByMarketType(type, isInverse);
         List<object> payload = new List<object>();
@@ -2109,7 +2063,7 @@ public partial class gate : ccxt.gate
         }
         else
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength != 1L))
             {
                 throw new BadRequest((this.id + " watchMyLiquidationsForSymbols() only allows one symbol at a time. To listen to several symbols call watchMyLiquidationsForSymbols() several times."));
@@ -2189,7 +2143,7 @@ public partial class gate : ccxt.gate
             string symbol = this.safeString(liquidation, "symbol");
             if ((symbol != null))
             {
-                List<ccxt.Liquidation> symbolLiquidations = (symbol != null && liquidationsBySymbol?.TryGetValue(symbol, out var _item47) == true ? _item47 : new List<ccxt.Liquidation>());
+                List<ccxt.Liquidation> symbolLiquidations = (symbol != null && liquidationsBySymbol?.TryGetValue(symbol, out var _item24) == true ? _item24 : new List<ccxt.Liquidation>());
                 symbolLiquidations.Add(new ccxt.Liquidation(liquidation));
                 liquidationsBySymbol[symbol] = symbolLiquidations;
             }
@@ -2198,7 +2152,7 @@ public partial class gate : ccxt.gate
         for (int i = 0; i < (symbols).Count; i++)
         {
             string symbol = ((string)symbols[i]);
-            client.resolve((symbol != null && liquidationsBySymbol?.TryGetValue(symbol, out var _item48) == true ? _item48 : default(List<ccxt.Liquidation>)), ("myLiquidations::" + symbol));
+            client.resolve((symbol != null && liquidationsBySymbol?.TryGetValue(symbol, out var _item25) == true ? _item25 : default(List<ccxt.Liquidation>)), ("myLiquidations::" + symbol));
         }
         Int64 numNewLiquidations = (newLiquidations).Count;
         if ((numNewLiquidations > 0L))
@@ -2428,7 +2382,7 @@ public partial class gate : ccxt.gate
                 List<object> subMessageHashes = this.safeList(subscription, "subMessageHashes", new List<object>() {});
                 if ((messageHashes != null))
                 {
-                    for (int j = 0; j < (messageHashes).Count; j++)
+                    for (int j = 0; j < ((messageHashes)?.Count ?? 0); j++)
                     {
                         string unsubHash = ((string)messageHashes[j]);
                         string subHash = this.safeString(subMessageHashes, j);
@@ -2592,7 +2546,7 @@ public partial class gate : ccxt.gate
         if ((this.safeBool(market, "contract", false) == true))
         {
             string settleKey = ((((this.safeBool(market, "linear", false) == true))) ? "usdt" : "btc");
-            string contractUrl = this.safeString(((marketType) is string _key50 && this.urlsApiSections?.TryGetValue(_key50, out var _item49) == true ? _item49 : null), settleKey, "");
+            string contractUrl = this.safeString(((marketType) is string _key27 && this.urlsApiSections?.TryGetValue(_key27, out var _item26) == true ? _item26 : null), settleKey, "");
             return contractUrl;
         }
         string spotUrl = this.safeString(this.urlsApi, marketType, "");
@@ -2621,7 +2575,7 @@ public partial class gate : ccxt.gate
         if ((((type == "swap")) || ((type == "future"))))
         {
             string settleKey = (((isInverse == true)) ? "btc" : "usdt");
-            return this.safeString(((type) is string _key52 && this.urlsApiSections?.TryGetValue(_key52, out var _item51) == true ? _item51 : null), settleKey);
+            return this.safeString(((type) is string _key29 && this.urlsApiSections?.TryGetValue(_key29, out var _item28) == true ? _item28 : null), settleKey);
         }
         else
         {

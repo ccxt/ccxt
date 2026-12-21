@@ -12,12 +12,10 @@ import io.github.ccxt.types.Order;
 import io.github.ccxt.types.OrderBook;
 import io.github.ccxt.types.Trade;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
     public Bit2me() {
@@ -33,22 +31,17 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name bit2me#subscribePublic
      * @description subscribes to a public channel of one market
      * @param {string} name the channel name
-     * @param {string} symbol unified market symbol
      * @param {string} messageHash the message hash the subscription resolves
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the resolved value of the subscription
      */
-    public CompletableFuture<Object> subscribePublic(String name, String symbol, String messageHash, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.subscribePublicCore(name, symbol, messageHash, parameters));
+    public CompletableFuture<Object> subscribePublic(String name, String symbol, String messageHash, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.subscribePublicCore(name, symbol, messageHash, params));
     }
 
-    private Object subscribePublicCore(String name, String symbol, String messageHash, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object subscribePublicCore(String name, String symbol, String messageHash, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
@@ -58,25 +51,21 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("name", name);
         request.put("subscription", _m1);
-        return (this.<Object>watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
+        return (this.<Object>watch(url, messageHash, this.extend(request, params), messageHash, null)).join();
     }
 
     /**
-     * @ignore
-     * @method
-     * @name bit2me#subscribePrivate
      * @description subscribes to a private channel of the account
      * @param {string} name the channel name
      * @param {string} messageHash the message hash the subscription resolves
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the resolved value of the subscription
      */
-    public CompletableFuture<Object> subscribePrivate(String name, String messageHash, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.subscribePrivateCore(name, messageHash, parameters));
+    public CompletableFuture<Object> subscribePrivate(String name, String messageHash, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.subscribePrivateCore(name, messageHash, params));
     }
 
-    private Object subscribePrivateCore(String name, String messageHash, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object subscribePrivateCore(String name, String messageHash, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         (this.authenticate(new HashMap<String, Object>())).join();
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
@@ -85,30 +74,25 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("name", name);
         request.put("subscription", _m1);
-        return (this.<Object>watch(url, messageHash, this.extend(request, parameters), name, null)).join();
+        return (this.<Object>watch(url, messageHash, this.extend(request, params), name, null)).join();
     }
 
     /**
-     * @method
-     * @name bit2me#watchOrderBook
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://api.bit2me.com/docs/pro/websocket-public
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order book structures](https://docs.ccxt.com/#/?id=order-book-structure) indexed by market symbols
      */
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         String messageHash = ("orderbook:" + ((market) == null ? null : (market).get("symbol")));
-        Map<String, Object> orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.subscribePublic("order-book", symbol, messageHash, parameters)).join());
-        return ((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit();
+        Map<String, Object> orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.subscribePublic("order-book", symbol, messageHash, params)).join());
+        return new OrderBook(((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit());
     }
 
     public void handleOrderBook(Client client, Map<String, Object> message) {
@@ -142,31 +126,24 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
     }
 
     /**
-     * @method
-     * @name bit2me#watchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://api.bit2me.com/docs/pro/websocket-public
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures](https://docs.ccxt.com/#/?id=public-trades)
      */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
         String messageHash = ("trades:" + ((market) == null ? null : (market).get("symbol")));
-        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.subscribePublic("public-trades", symbol, messageHash, parameters)).join());
+        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.subscribePublic("public-trades", symbol, messageHash, params)).join());
         Long finalLimit = limit;
         if (this.newUpdates) {
             finalLimit = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, ((market) == null ? null : (market).get("symbol")), limit);
         }
-        return this.filterBySinceLimit(trades, since, finalLimit, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, finalLimit, "timestamp", true), Trade.class, Trade::new);
     }
 
     public void handleTrades(Client client, Map<String, Object> message) {
@@ -233,8 +210,8 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
         if (((isMaker) != null)) {
             takerOrMaker = (((Boolean.TRUE.equals(isMaker))) ? ("maker") : ("taker"));
         }
-        Map<String, Object> fee = (Map<String, Object>) null;
-        Map<String, Object> rawFee = this.safeDict(trade, "fee", (Map<String, Object>) null);
+        Map<String, Object> fee = null;
+        Map<String, Object> rawFee = this.safeDict(trade, "fee", null);
         if (((rawFee) != null)) {
             String feeRate = null;
             String feePercentage = this.safeString(rawFee, "rate");
@@ -265,22 +242,15 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
     }
 
     /**
-     * @method
-     * @name bit2me#watchOrders
      * @description watches information on multiple orders made by the user
      * @see https://api.bit2me.com/docs/pro/websocket-private
-     * @param {string} [symbol] unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         String messageHash = "orders";
         String unifiedSymbol = null;
@@ -290,12 +260,12 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
             messageHash = ("orders:" + marketSymbol);
             unifiedSymbol = marketSymbol;
         }
-        io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById orders = (io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById) ((this.subscribePrivate("my-orders", messageHash, parameters)).join());
+        io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById orders = (io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById) ((this.subscribePrivate("my-orders", messageHash, params)).join());
         Long finalLimit = limit;
         if (this.newUpdates) {
             finalLimit = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, unifiedSymbol, limit);
         }
-        return this.filterBySymbolSinceLimit(orders, unifiedSymbol, since, finalLimit, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(orders, unifiedSymbol, since, finalLimit, true), Order.class, Order::new);
     }
 
     public void handleOrder(Client client, Map<String, Object> message) {
@@ -325,7 +295,7 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
         //     }
         //
         Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>());
-        Map<String, Object> order = this.parseWsOrder(data, (Map<String, Object>) null);
+        Map<String, Object> order = this.parseWsOrder(data, null);
         if (((this.orders) == null)) {
             Long limit = this.safeInteger(this.options, "ordersLimit", 1000L);
             this.orders = new ArrayCache.ArrayCacheBySymbolById(java.util.Objects.requireNonNullElse(limit, 0L).intValue());
@@ -364,7 +334,7 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
         String marketId = this.safeString(order, "symbol");
         Map<String, Object> resolvedMarket = this.safeMarket(marketId, market, null, null);
         Long timestamp = this.safeInteger(order, "timestamp");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         Double feeCost = this.safeNumber(order, "feeAmount", null);
         if (((feeCost) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -400,22 +370,16 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
     }
 
     /**
-     * @method
-     * @name bit2me#watchMyTrades
      * @description watches information on multiple trades made by the user
      * @see https://api.bit2me.com/docs/pro/websocket-private
      * @param {string} [symbol] unified market symbol of the market trades were made in
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trade structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures](https://docs.ccxt.com/#/?id=trade-structure)
      */
-    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         String messageHash = "myTrades";
         String unifiedSymbol = null;
@@ -425,12 +389,12 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
             messageHash = ("myTrades:" + marketSymbol);
             unifiedSymbol = marketSymbol;
         }
-        io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById trades = (io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById) ((this.subscribePrivate("my-trades", messageHash, parameters)).join());
+        io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById trades = (io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById) ((this.subscribePrivate("my-trades", messageHash, params)).join());
         Long finalLimit = limit;
         if (this.newUpdates) {
             finalLimit = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, unifiedSymbol, limit);
         }
-        return this.filterBySymbolSinceLimit(trades, unifiedSymbol, since, finalLimit, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(trades, unifiedSymbol, since, finalLimit, true), Trade.class, Trade::new);
     }
 
     public void handleMyTrade(Client client, Map<String, Object> message) {
@@ -455,7 +419,7 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
         //     }
         //
         Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>());
-        Map<String, Object> trade = this.parseWsTrade(data, (Map<String, Object>) null);
+        Map<String, Object> trade = this.parseWsTrade(data, null);
         if (((this.myTrades) == null)) {
             Long limit = this.safeInteger(this.options, "tradesLimit", 1000L);
             this.myTrades = new ArrayCache.ArrayCacheBySymbolById(java.util.Objects.requireNonNullElse(limit, 0L).intValue());
@@ -467,20 +431,16 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
     }
 
     /**
-     * @method
-     * @name bit2me#watchBalance
      * @description watch balance and get the amount of funds available for trading or funds locked in orders
      * @see https://api.bit2me.com/docs/pro/websocket-private
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
      */
-    public CompletableFuture<Balances> watchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> watchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(params));
     }
 
-    private Object watchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (Map<String, Object>) (Object) ((this.subscribePrivate("my-balance", "balance", parameters)).join());
+    private Balances watchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new Balances((Map<String, Object>) (Object) ((this.subscribePrivate("my-balance", "balance", params)).join()));
     }
 
     public void handleBalance(Client client, Map<String, Object> message) {
@@ -497,17 +457,14 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
         //     }
         //
         Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>());
-        List<Object> balances = (List<Object>) (Object) (this.safeList(data, "balance", new ArrayList<Object>()));
+        List<Object> balances = this.safeList(data, "balance", new ArrayList<Object>());
         this.balance = this.parseBalanceList(balances);
         (client).resolve(this.balance, "balance");
     }
 
     /**
-     * @method
-     * @name bit2me#createOrderWs
      * @description create a trade order over the websocket
      * @see https://api.bit2me.com/docs/pro/websocket-commands
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much you want to trade in units of the base currency
@@ -516,18 +473,17 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
      * @param {float} [params.triggerPrice] the price at which a stop-limit order is activated, requires a limit price
      * @param {float} [params.cost] for market orders only, the amount to trade in units of the quote currency, overrides amount
      * @param {string} [params.clientOrderId] a unique identifier for the order
-     * @returns {object} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<Order> createOrderWs(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderWsCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrderWs(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderWsCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderWsCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderWsCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         (this.authenticate(new HashMap<String, Object>())).join();
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> restRequest = this.createOrderRequest(symbol, type, side, amount, price, parameters);
+        Map<String, Object> restRequest = this.createOrderRequest(symbol, type, side, amount, price, params);
         String orderType = this.safeString(restRequest, "orderType");
         if (java.util.Objects.equals(orderType, "oco")) {
             throw new NotSupported((this.id + " createOrderWs() does not support oco orders, use createOrder() instead"));
@@ -544,13 +500,10 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
         (this.options).put("pendingWsOrders", pending);
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         String messageHash = ("added-order:" + clientOrderId);
-        return (this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join();
+        return new Order((this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join());
     }
 
     /**
-     * @ignore
-     * @method
-     * @name bit2me#settleRequest
      * @description resolves or rejects a one-shot command and forgets its subscription so the same command can be sent again
      * @param {object} client the websocket client
      * @param {string} messageHash the message hash of the command
@@ -608,21 +561,16 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
     }
 
     /**
-     * @method
-     * @name bit2me#cancelOrderWs
      * @description cancels an open order over the websocket
      * @see https://api.bit2me.com/docs/pro/websocket-commands
-     * @param {string} id order id
      * @param {string} [symbol] not used by bit2me.cancelOrderWs
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<Order> cancelOrderWs(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderWsCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrderWs(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderWsCore(id, symbol, params));
     }
 
-    private Object cancelOrderWsCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderWsCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         (this.authenticate(new HashMap<String, Object>())).join();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -630,7 +578,7 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
         request.put("orderId", id);
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         String messageHash = ("canceled-order:" + id);
-        return (this.<Map<String, Object>>watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
+        return new Order((this.<Map<String, Object>>watch(url, messageHash, this.extend(request, params), messageHash, null)).join());
     }
 
     public void handleCancelOrder(Client client, Map<String, Object> message) {
@@ -658,21 +606,18 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
     }
 
     /**
-     * @method
-     * @name bit2me#cancelOrdersWs
      * @description cancels multiple orders over the websocket, up to 20 at a time
      * @see https://api.bit2me.com/docs/pro/websocket-commands
      * @param {string[]} ids order ids
      * @param {string} [symbol] not used by bit2me.cancelOrdersWs
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure), orders the exchange refused to cancel keep an undefined status and carry the reason in info
      */
-    public CompletableFuture<List<Order>> cancelOrdersWs(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersWsCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelOrdersWs(List<String> ids, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersWsCore(ids, symbol, params));
     }
 
-    private Object cancelOrdersWsCore(List<String> ids, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersWsCore(List<String> ids, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         (this.authenticate(new HashMap<String, Object>())).join();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -680,7 +625,7 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
         request.put("ordersId", ids);
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         String messageHash = "canceled-orders";
-        return (this.<List<Object>>watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
+        return BaseExchange.toArray((this.<List<Object>>watch(url, messageHash, this.extend(request, params), messageHash, null)).join(), Order.class, Order::new);
     }
 
     public void handleCancelOrders(Client client, Map<String, Object> message) {
@@ -703,8 +648,8 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
         //     }
         //
         Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>());
-        List<Object> deleted = (List<Object>) (Object) (this.safeList(data, "ordersDeleted", new ArrayList<Object>()));
-        List<Object> notDeleted = (List<Object>) (Object) (this.safeList(data, "ordersNotDeletedReasons", new ArrayList<Object>()));
+        List<Object> deleted = this.safeList(data, "ordersDeleted", new ArrayList<Object>());
+        List<Object> notDeleted = this.safeList(data, "ordersNotDeletedReasons", new ArrayList<Object>());
         List<Object> orders = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (deleted).size()); i++) {
             Object entry = ((deleted) == null || (i) < 0 || (i) >= (deleted).size() ? null : (deleted).get(i));
@@ -726,21 +671,17 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
     }
 
     /**
-     * @method
-     * @name bit2me#cancelAllOrdersWs
      * @description cancels all open orders of a market over the websocket
      * @see https://api.bit2me.com/docs/pro/websocket-commands
      * @param {string} symbol unified market symbol of the market to cancel orders in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.side] 'buy' or 'sell', to cancel only that side
-     * @returns {object[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public CompletableFuture<List<Order>> cancelAllOrdersWs(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersWsCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelAllOrdersWs(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersWsCore(symbol, params));
     }
 
-    private Object cancelAllOrdersWsCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersWsCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " cancelAllOrdersWs() requires a symbol argument"));
         }
@@ -752,7 +693,7 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         String messageHash = ("canceled-all-orders:" + this.safeString(market, "id", ""));
-        return (this.<List<Object>>watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
+        return BaseExchange.toArray((this.<List<Object>>watch(url, messageHash, this.extend(request, params), messageHash, null)).join(), Order.class, Order::new);
     }
 
     public void handleCancelAllOrders(Client client, Map<String, Object> message) {
@@ -769,7 +710,7 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
         String marketId = this.safeString(message, "symbol");
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>());
-        List<Object> ids = (List<Object>) (Object) (this.safeList(data, "cancelledOrders", new ArrayList<Object>()));
+        List<Object> ids = this.safeList(data, "cancelledOrders", new ArrayList<Object>());
         List<Object> orders = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (ids).size()); i++) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -783,26 +724,22 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name bit2me#authenticate
      * @description authenticates the websocket connection with a short-lived token obtained over REST
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the authentication message
      */
-    public CompletableFuture<Map<String, Object>> authenticate(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> authenticate(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(params));
     }
 
-    private Object authenticateCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> authenticateCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         Client client = this.client(url);
         String messageHash = "authenticated";
         io.github.ccxt.ws.Future future = (client).reusableFuture(messageHash);
         if (((this.safeBool(client.subscriptions, messageHash, null)) == null)) {
             // the token is valid for one minute, it is only used to open the session
-            Map<String, Object> response = (this.privatePostV1SigninApikey(parameters)).join();
+            Map<String, Object> response = (this.privatePostV1SigninApikey(params)).join();
             //
             //     { "accessToken": { "token": "header.payload.signature", "expirationTime": 1794378427 } }
             //
@@ -812,7 +749,7 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
             request.put("token", this.safeString(accessToken, "token"));
             this.<Object>watch(url, messageHash, request, messageHash, null);
         }
-        return (future).getFuture().join();
+        return (Map<String, Object>) (Object) ((future).getFuture().join());
     }
 
     public void handleAuthenticate(Client client, Map<String, Object> message) {
@@ -927,7 +864,7 @@ public class Bit2me extends io.github.ccxt.exchanges.Bit2me {
             this.handleAuthenticate(client, message);
             return;
         }
-        if ((((((this.safeDict(message, "error", (Map<String, Object>) null)) != null))) || ((((this.safeString(message, "error")) != null))))) {
+        if ((((((this.safeDict(message, "error", null)) != null))) || ((((this.safeString(message, "error")) != null))))) {
             this.handleErrorMessage(client, message);
             return;
         }

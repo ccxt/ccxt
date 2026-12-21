@@ -1365,7 +1365,7 @@ class aster extends Exchange {
         return $this->parse_markets($rows);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $id = $this->safe_string($market, 'symbol');
         $baseId = $this->safe_string($market, 'baseAsset');
         $quoteId = $this->safe_string($market, 'quoteAsset');
@@ -5056,7 +5056,7 @@ class aster extends Exchange {
             }
             return false;
         }
-        if (strlen($this->privateKey) > 66) {
+        if (mb_strlen($this->privateKey) > 66) {
             throw new NotSupported($this->id . ' after the latest update (v4.5.52), CCXT now expects the l1 private key to be provided in the credentials.');
         }
         Async\await($this->initialize_client($params));

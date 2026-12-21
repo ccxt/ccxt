@@ -277,9 +277,7 @@ public partial class deribit : Exchange
         List<object> instrumentsResponses = new List<object>();
         List<MarketInterface> result = new List<MarketInterface>();
         Dictionary<string, object> parsedMarkets = new Dictionary<string, object>() {};
-        (bool?, IDictionary<string, object>) _tuple1 = this.handleOptionBoolAndParams(parameters, "fetchMarkets", "fetchAllMarkets", true);
-        bool? fetchAllMarkets = _tuple1.Item1;
-        IDictionary<string, object> paramsFetchAllMarkets = _tuple1.Item2;
+        (bool? fetchAllMarkets, IDictionary<string, object> paramsFetchAllMarkets) = this.handleOptionBoolAndParams(parameters, "fetchMarkets", "fetchAllMarkets", true);
         if ((fetchAllMarkets == true))
         {
             Dictionary<string, object> instrumentsResponse = await this.publicGetGetInstruments(paramsFetchAllMarkets);
@@ -507,7 +505,7 @@ public partial class deribit : Exchange
         {
             summaries = new List<object>() { balance };
         }
-        for (int i = 0; i < (summaries).Count; i++)
+        for (int i = 0; i < ((summaries)?.Count ?? 0); i++)
         {
             IDictionary<string, object> data = this.safeDict(summaries, i);
             string currencyId = this.safeString(data, "currency");
@@ -804,7 +802,7 @@ public partial class deribit : Exchange
         Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() { "code" });
         if ((symbolsNormalized != null))
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
                 string marketBase = ((string)(market != null && market.ContainsKey("base") ? market["base"] : null));
@@ -907,9 +905,7 @@ public partial class deribit : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple2 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
-        bool? paginate = _tuple2.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple2.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 5000);
@@ -1216,7 +1212,7 @@ public partial class deribit : Exchange
         }
         Dictionary<string, object> parsedFees = new Dictionary<string, object>() {};
         List<object> symbols = this.symbols;
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbols[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -2539,9 +2535,7 @@ public partial class deribit : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple3 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple3[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple3[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         this.checkAddress(address, code, tagWithdrawTag);
         if ((this.markets == null))
         {
@@ -2673,9 +2667,7 @@ public partial class deribit : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        (bool?, IDictionary<string, object>) _tuple4 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
-        bool? paginate = _tuple4.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple4.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
         Int64 maxEntriesPerRequest = 744L;
         string eachItemDuration = "1h";
         if ((paginate == true))
@@ -2789,9 +2781,7 @@ public partial class deribit : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple5 = this.handleOptionBoolAndParams(parameters, "fetchLiquidations", "paginate", false);
-        bool? paginate = _tuple5.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple5.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchLiquidations", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallCursor("fetchLiquidations", this.FetchLiquidations, symbol, since, limit, paramsPaginate, "continuation", "continuation", null);
@@ -2844,7 +2834,7 @@ public partial class deribit : Exchange
 
     public virtual List<object> addPaginationCursorToResult(string cursor, IList<object> data)
     {
-        Int64 dataLength = (data).Count;
+        Int64 dataLength = ((data)?.Count ?? 0);
         List<object> withCursor = new List<object>();
         for (int i = 0; i < ((int)dataLength); i++)
         {
@@ -3340,7 +3330,7 @@ public partial class deribit : Exchange
             string auth = ((((timestamp + "\n") + nonce) + "\n") + requestData);
             string signature = this.hmac(System.Text.Encoding.UTF8.GetBytes((auth) ?? ""), System.Text.Encoding.UTF8.GetBytes((this.secret) ?? ""), sha256);
             Dictionary<string, object> signedHeaders = new Dictionary<string, object>() { { "Authorization", (((((((("deri-hmac-sha256 id=" + this.apiKey) + ",ts=") + timestamp) + ",sig=") + signature) + ",") + "nonce=") + nonce) } };
-            string baseApiUrl = ((string)(this.urlsApi?.TryGetValue("rest", out var _item6) == true ? _item6 : null));
+            string baseApiUrl = ((string)(this.urlsApi?.TryGetValue("rest", out var _item1) == true ? _item1 : null));
             if ((baseApiUrl == null))
             {
                 throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
@@ -3348,7 +3338,7 @@ public partial class deribit : Exchange
             string signedUrl = (baseApiUrl + request);
             return new Dictionary<string, object>() { { "url", signedUrl }, { "method", method }, { "body", null }, { "headers", signedHeaders } };
         }
-        string apiUrl = ((string)(this.urlsApi?.TryGetValue("rest", out var _item7) == true ? _item7 : null));
+        string apiUrl = ((string)(this.urlsApi?.TryGetValue("rest", out var _item2) == true ? _item2 : null));
         if ((apiUrl == null))
         {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));

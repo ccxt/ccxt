@@ -1036,7 +1036,7 @@ class derive extends Exchange {
         return $allInstruments;
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $type = $this->safe_string($market, 'instrument_type');
         $marketType = null;
         $spot = false;

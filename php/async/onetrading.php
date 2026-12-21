@@ -579,7 +579,7 @@ class onetrading extends Exchange {
         return $this->parse_markets($response);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         //
         //   {
         //      "base":{

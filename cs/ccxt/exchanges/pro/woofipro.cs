@@ -822,7 +822,7 @@ public partial class woofipro : ccxt.woofipro
         if ((dataList != null))
         {
             // algoexecutionreport
-            for (int i = 0; i < (dataList).Count; i++)
+            for (int i = 0; i < ((dataList)?.Count ?? 0); i++)
             {
                 string tradeId = this.omitZero(this.safeString(dataList, "tradeId"));
                 if ((tradeId != null))
@@ -956,7 +956,7 @@ public partial class woofipro : ccxt.woofipro
             {
                 throw new ArgumentsRequired((this.id + " watchPositions() symbols is required"));
             }
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 if ((symbolsNormalized == null))
                 {
@@ -1012,7 +1012,7 @@ public partial class woofipro : ccxt.woofipro
         List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions());
         this.positions = ((ccxt.pro.ArrayCache)new ccxt.pro.ArrayCacheBySymbolBySide());
         ccxt.pro.ArrayCache cache = this.positions;
-        for (int i = 0; i < (positions).Count; i++)
+        for (int i = 0; i < ((positions)?.Count ?? 0); i++)
         {
             IDictionary<string, object> position = ((IDictionary<string, object>)positions[i]);
             string contracts = this.safeString(position, "contracts", "0");

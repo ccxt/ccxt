@@ -25,7 +25,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Coinbaseexchange extends CoinbaseexchangeApi {
     public Coinbaseexchange() {
@@ -41,20 +40,17 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
     }
 
     /**
-     * @method
-     * @name coinbaseexchange#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getcurrencies
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> response = (this.publicGetCurrencies(parameters)).join();
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> response = (this.publicGetCurrencies(params)).join();
         //
         //   {
         //     "id": "USDT",
@@ -105,7 +101,7 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
         String code = this.safeCurrencyCode(id, null);
         Map<String, Object> details = this.safeDict(rawCurrency, "details", new HashMap<String, Object>());
         Map<String, Object> networks = new HashMap<String, Object>();
-        List<Object> supportedNetworks = (List<Object>) (Object) (this.safeList(rawCurrency, "supported_networks", new ArrayList<Object>()));
+        List<Object> supportedNetworks = this.safeList(rawCurrency, "supported_networks", new ArrayList<Object>());
         for (int j = 0; j < (int) ((long) (supportedNetworks).size()); j++) {
             Object network = ((supportedNetworks) == null || (j) < 0 || (j) >= (supportedNetworks).size() ? null : (supportedNetworks).get(j));
             String networkId = this.safeString(network, "id");
@@ -157,20 +153,16 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
     }
 
     /**
-     * @method
-     * @name coinbaseexchange#fetchMarkets
      * @description retrieves data on all markets for coinbaseexchange
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getproducts
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> response = (this.publicGetProducts(parameters)).join();
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> response = (this.publicGetProducts(params)).join();
         //
         //     [
         //         {
@@ -220,7 +212,7 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
         //     ]
         //
         List<Object> result = new ArrayList<Object>();
-        List<Object> rawMarkets = (List<Object>) (Object) (this.toArray(response));
+        List<Object> rawMarkets = this.toArray(response);
         for (int i = 0; i < (int) ((long) (rawMarkets).size()); i++) {
             Object market = ((rawMarkets) == null || (i) < 0 || (i) >= (rawMarkets).size() ? null : (rawMarkets).get(i));
             String id = this.safeString(market, "id");
@@ -290,23 +282,20 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
     }
 
     /**
-     * @method
-     * @name coinbaseexchange#fetchAccounts
      * @description fetch all the accounts associated with a profile
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getaccounts
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [account structures]{@link https://docs.ccxt.com/?id=account-structure} indexed by the account type
      */
-    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Account::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(params));
     }
 
-    private Object fetchAccountsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Account> fetchAccountsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> response = (this.privateGetAccounts(parameters)).join();
+        List<Object> response = (this.privateGetAccounts(params)).join();
         //
         //     [
         //         {
@@ -327,8 +316,8 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
         //         },
         //     ]
         //
-        List<Object> accounts = (List<Object>) (Object) (this.toArray(response));
-        return this.parseAccounts(accounts, parameters);
+        List<Object> accounts = this.toArray(response);
+        return BaseExchange.toArray(this.parseAccounts(accounts, params), Account.class, Account::new);
     }
 
     public Map<String, Object> parseAccount(Map<String, Object> account) {
@@ -354,9 +343,9 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
     public Balances parseBalanceList(List<Object> response) {
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
-        List<Object> rawBalances = (List<Object>) (Object) (this.toArray(response));
+        List<Object> rawBalances = this.toArray(response);
         for (int i = 0; i < (int) ((long) (rawBalances).size()); i++) {
-            Map<String, Object> balance = this.safeDict(rawBalances, i, (Map<String, Object>) null);
+            Map<String, Object> balance = this.safeDict(rawBalances, i, null);
             String currencyId = this.safeString(balance, "currency");
             String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> account = this.account();
@@ -371,42 +360,32 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
     }
 
     /**
-     * @method
-     * @name coinbaseexchange#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getaccounts
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> response = (this.privateGetAccounts(parameters)).join();
-        return this.parseBalanceList(response);
+        List<Object> response = (this.privateGetAccounts(params)).join();
+        return new Balances(this.parseBalanceList(response));
     }
 
     /**
-     * @method
-     * @name coinbaseexchange#fetchOrderBook
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getproductbook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -416,7 +395,7 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("id", this.marketId(symbol));
         request.put("level", 2L);
-        Map<String, Object> response = (this.publicGetProductsIdBook(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetProductsIdBook(this.extend(request, params))).join();
         //
         //     {
         //         "sequence":1924393896,
@@ -434,7 +413,7 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
         //
         Map<String, Object> orderbook = this.parseOrderBook(response, symbol, null, null, null, null, null, null);
         (orderbook).put("nonce", this.safeInteger(response, "sequence"));
-        return orderbook;
+        return new OrderBook(orderbook);
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -548,26 +527,22 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
     }
 
     /**
-     * @method
-     * @name coinbaseexchange#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getproduct
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> response = (this.publicGetProductsSparkLines(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetProductsSparkLines(this.extend(request, params))).join();
         //
         //     {
         //         YYY-USD: [
@@ -593,29 +568,24 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
         String delimiter = "-";
         for (int i = 0; i < (int) ((long) (marketIds).size()); i++) {
             String marketId = ((marketIds) == null || (i) < 0 || (i) >= (marketIds).size() ? null : (marketIds).get(i));
-            List<Object> entry = (List<Object>) (Object) (this.safeList(response, marketId, new ArrayList<Object>()));
-            Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, delimiter, null);
+            List<Object> entry = this.safeList(response, marketId, new ArrayList<Object>());
+            Map<String, Object> market = this.safeMarket(marketId, null, delimiter, null);
             String symbol = this.safeString(market, "symbol", "");
-            (result).put(symbol, this.parseTickerList((List<Object>) (Object) (this.safeList(entry, 0L, new ArrayList<Object>())), market));
+            (result).put(symbol, this.parseTickerList(this.safeList(entry, 0L, new ArrayList<Object>()), market));
         }
-        return this.filterByArrayTickers(result, "symbol", symbolsNormalized);
+        return new Tickers(this.filterByArrayTickers(result, "symbol", symbolsNormalized));
     }
 
     /**
-     * @method
-     * @name coinbaseexchange#fetchTicker
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getproductticker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -624,7 +594,7 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
         request.put("id", ((market) == null ? null : (market).get("id")));
         // publicGetProductsIdTicker or publicGetProductsIdStats
         String method = this.safeString(this.options, "fetchTickerMethod", "publicGetProductsIdTicker");
-        Map<String, Object> requestParams = this.extend(request, parameters);
+        Map<String, Object> requestParams = this.extend(request, params);
         Map<String, Object> response = (((java.util.Objects.equals(method, "publicGetProductsIdStats"))) ? ((this.publicGetProductsIdStats(requestParams)).join()) : ((this.publicGetProductsIdTicker(requestParams)).join()));
         //
         // publicGetProductsIdTicker
@@ -648,7 +618,7 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
         //         "volume": "2.41000000"
         //     }
         //
-        return this.parseTicker(response, market);
+        return new Ticker(this.parseTicker(response, market));
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -729,32 +699,25 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
     }
 
     /**
-     * @method
-     * @name coinbaseexchange#fetchMyTrades
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getfills
      * @description fetch all trades made by the user
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch trades for
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchMyTrades() requires a symbol argument"));
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchMyTrades", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDynamic("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, 100L, true)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDynamic("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, 100L, true)).join()), Trade.class, Trade::new);
         }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -774,26 +737,19 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
         }
         Map<String, Object> paramsUntil = (((((until) != null))) ? (this.omit(paramsPaginate, new ArrayList<String>(Arrays.asList("until")))) : (paramsPaginate));
         List<Object> response = (this.privateGetFills(this.extend(request, paramsUntil))).join();
-        return this.parseTrades(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(response, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name coinbaseexchange#fetchTrades
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getproducttrades
      * @description get the list of most recent trades for a particular symbol
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -803,7 +759,7 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        List<Object> response = (this.publicGetProductsIdTrades(this.extend(request, parameters))).join();
+        List<Object> response = (this.publicGetProductsIdTrades(this.extend(request, params))).join();
         //
         //    [
         //        {
@@ -815,27 +771,24 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
         //        },
         //    ]
         //
-        return this.parseTrades(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(response, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name coinbaseexchange#fetchTradingFees
      * @description fetch the trading fees for multiple markets
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getfees
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
-    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(parameters)).thenApply(TradingFees::new);
+    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(params));
     }
 
-    private Object fetchTradingFeesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFees fetchTradingFeesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.privateGetFees(parameters)).join();
+        Map<String, Object> response = (this.privateGetFees(params)).join();
         //
         //    {
         //        "maker_fee_rate": "0.0050",
@@ -858,7 +811,7 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
             _m0.put("tierBased", true);
             (result).put(symbol, _m0);
         }
-        return result;
+        return new TradingFees(result);
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -876,34 +829,27 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
     }
 
     /**
-     * @method
-     * @name coinbaseexchange#fetchOHLCV
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getproductcandles
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch trades for
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOHLCV", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 300L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 300L)).join()), OHLCV.class, OHLCV::new);
         }
         Map<String, Object> market = this.market(symbol);
         Long parsedTimeframe = this.safeInteger(this.timeframes, timeframe);
@@ -945,23 +891,20 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
         //         [1591514040,0.02505,0.02507,0.02505,0.02507,0.19918178]
         //     ]
         //
-        return this.parseOHLCVs(this.toArray(response), market, timeframe, since, limitResolved, false);
+        return BaseExchange.toArray(this.parseOHLCVs(this.toArray(response), market, timeframe, since, limitResolved, false), OHLCV.class, OHLCV::new);
     }
 
     /**
-     * @method
-     * @name coinbaseexchange#fetchTime
      * @description fetches the current integer timestamp in milliseconds from the exchange server
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.longValue() : null);
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(params));
     }
 
-    private Object fetchTimeCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetTime(parameters)).join();
+    private Long fetchTimeCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetTime(params)).join();
         //
         //     {
         //         "iso":"2020-05-12T08:00:51.504Z",
@@ -1017,7 +960,7 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
         String amount = this.safeString(order, "size", filled);
         String cost = this.safeString(order, "executed_value");
         Double feeCost = this.safeNumber(order, "fill_fees", null);
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((feeCost) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("cost", feeCost);
@@ -1058,121 +1001,94 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
     }
 
     /**
-     * @method
-     * @name coinbaseexchange#fetchOrder
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getorder
      * @description fetches information on an order made by the user
      * @param {string} id the order id
      * @param {string} symbol not used by coinbaseexchange fetchOrder
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        String clientOrderId = this.safeString2(parameters, "clientOrderId", "client_oid");
+        String clientOrderId = this.safeString2(params, "clientOrderId", "client_oid");
         if (((clientOrderId) == null)) {
             (request).put("id", id);
-            Map<String, Object> response = (this.privateGetOrdersId(this.extend(request, parameters))).join();
-            return this.parseOrder(response, (Map<String, Object>) null);
+            Map<String, Object> response = (this.privateGetOrdersId(this.extend(request, params))).join();
+            return new Order(this.parseOrder(response, null));
         } else {
             (request).put("client_oid", clientOrderId);
-            Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("clientOrderId", "client_oid")));
+            Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("clientOrderId", "client_oid")));
             Map<String, Object> response2 = (this.privateGetOrdersClientClientOid(this.extend(request, paramsOmitted))).join();
-            return this.parseOrder(response2, (Map<String, Object>) null);
+            return new Order(this.parseOrder(response2, null));
         }
     }
 
-    /**
-     * @method
-     * @name coinbaseexchange#fetchOrderTrades
-     * @description fetch all the trades made from a single order
-     * @param {string} id order id
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
-     */
-    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    /** @description fetch all the trades made from a single order */
+    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, params));
     }
 
-    private Object fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("order_id", id);
-        List<Object> response = (this.privateGetFills(this.extend(request, parameters))).join();
-        return this.parseTrades(response, market, since, limit, new HashMap<String, Object>());
+        List<Object> response = (this.privateGetFills(this.extend(request, params))).join();
+        return BaseExchange.toArray(this.parseTrades(response, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name coinbaseexchange#fetchOrders
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getorders
      * @description fetches information on multiple orders made by the user
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch open orders for
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("status", "all");
-        return (this.fetchOpenOrders(symbol, since, limit, this.extend(request, parameters))).join();
+        return (this.fetchOpenOrders(symbol, since, limit, this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name coinbaseexchange#fetchOpenOrders
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getorders
      * @description fetch all unfilled currently open orders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch open orders for
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOpenOrders", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOpenOrders", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDynamic("fetchOpenOrders", this::fetchOpenOrders, symbol, since, limit, paramsPaginate, 100L, true)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDynamic("fetchOpenOrders", this::fetchOpenOrders, symbol, since, limit, paramsPaginate, 100L, true)).join()), Order.class, Order::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("product_id", ((market) == null ? null : (market).get("id")));
@@ -1189,51 +1105,39 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
         }
         Map<String, Object> paramsUntil = (((((until) != null))) ? (this.omit(paramsPaginate, new ArrayList<String>(Arrays.asList("until")))) : (paramsPaginate));
         List<Object> response = (this.privateGetOrders(this.extend(request, paramsUntil))).join();
-        return this.parseOrders(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(response, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name coinbaseexchange#fetchClosedOrders
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getorders
      * @description fetches information on multiple closed orders made by the user
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch open orders for
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("status", "done");
-        return (this.fetchOpenOrders(symbol, since, limit, this.extend(request, parameters))).join();
+        return (this.fetchOpenOrders(symbol, since, limit, this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name coinbaseexchange#createOrder
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_postorders
      * @description create a trade order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1242,23 +1146,23 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
         request.put("type", type);
         request.put("side", side);
         request.put("product_id", ((market) == null ? null : (market).get("id")));
-        String clientOrderId = this.safeString2(parameters, "clientOrderId", "client_oid");
+        String clientOrderId = this.safeString2(params, "clientOrderId", "client_oid");
         if (((clientOrderId) != null)) {
             (request).put("client_oid", clientOrderId);
         }
-        Double triggerPrice = this.safeNumberN(parameters, new ArrayList<String>(Arrays.asList("stopPrice", "stop_price", "triggerPrice")), null);
+        Double triggerPrice = this.safeNumberN(params, new ArrayList<String>(Arrays.asList("stopPrice", "stop_price", "triggerPrice")), null);
         if (((triggerPrice) != null)) {
             (request).put("stop_price", this.priceToPrecision(symbol, triggerPrice));
         }
-        String timeInForce = this.safeString2(parameters, "timeInForce", "time_in_force");
+        String timeInForce = this.safeString2(params, "timeInForce", "time_in_force");
         if (((timeInForce) != null)) {
             (request).put("time_in_force", timeInForce);
         }
-        Boolean postOnly = this.safeBool2(parameters, "postOnly", "post_only", false);
+        Boolean postOnly = this.safeBool2(params, "postOnly", "post_only", false);
         if (Boolean.TRUE.equals(postOnly)) {
             (request).put("post_only", true);
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("timeInForce", "time_in_force", "stopPrice", "stop_price", "clientOrderId", "client_oid", "postOnly", "post_only", "triggerPrice")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("timeInForce", "time_in_force", "stopPrice", "stop_price", "clientOrderId", "client_oid", "postOnly", "post_only", "triggerPrice")));
         Double costParam = this.safeNumber2(paramsOmitted, "cost", "funds", null);
         Boolean omitCost = (((java.util.Objects.equals(type, "market"))) && ((((costParam) != null))));
         Map<String, Object> paramsCost = paramsOmitted;
@@ -1297,37 +1201,31 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
         //         "settled": false
         //     }
         //
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     /**
-     * @method
-     * @name coinbaseexchange#cancelOrder
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_deleteorder
      * @description cancels an open order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        String clientOrderId = this.safeString2(parameters, "clientOrderId", "client_oid");
+        String clientOrderId = this.safeString2(params, "clientOrderId", "client_oid");
         if (((clientOrderId) == null)) {
             (request).put("id", id);
         } else {
             (request).put("client_oid", clientOrderId);
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("clientOrderId", "client_oid")));
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("clientOrderId", "client_oid")));
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("product_id", ((market) == null ? null : (market).get("symbol")));
@@ -1336,74 +1234,65 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
             Map<String, Object> response = (this.privateDeleteOrdersId(this.extend(request, paramsOmitted))).join();
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("info", response);
-            return this.safeOrder(_m0, null);
+            return new Order(this.safeOrder(_m0, null));
         } else {
             String response2 = (this.privateDeleteOrdersClientClientOid(this.extend(request, paramsOmitted))).join();
             Map<String, Object> _m1 = new HashMap<String, Object>();
             _m1.put("info", response2);
-            return this.safeOrder(_m1, null);
+            return new Order(this.safeOrder(_m1, null));
         }
     }
 
     /**
-     * @method
-     * @name coinbaseexchange#cancelAllOrders
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_deleteorders
      * @description cancel all open orders
      * @param {string} [symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("product_id", ((market) == null ? null : (market).get("symbol")));
         }
-        List<Object> response = (this.privateDeleteOrders(this.extend(request, parameters))).join();
+        List<Object> response = (this.privateDeleteOrders(this.extend(request, params))).join();
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
-        return new ArrayList<Object>(Arrays.asList(this.safeOrder(_m0, null)));
+        return new ArrayList<Order>(Arrays.asList(this.safeOrder(_m0, null)));
     }
 
-    public CompletableFuture<Object> fetchPaymentMethods(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPaymentMethodsCore(parameters));
+    public CompletableFuture<Object> fetchPaymentMethods(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPaymentMethodsCore(params));
     }
 
-    private Object fetchPaymentMethodsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.privateGetPaymentMethods(parameters)).join();
+    private List<Object> fetchPaymentMethodsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.privateGetPaymentMethods(params)).join();
     }
 
     /**
-     * @method
-     * @name coinbaseexchange#withdraw
      * @description make a withdrawal
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_postwithdrawpaymentmethod
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_postwithdrawcoinbaseaccount
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "tag", null));
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "tag", null));
         String tagWithdrawTag = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsWithdrawTag = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         this.checkAddress(address, code, tagWithdrawTag);
@@ -1418,14 +1307,14 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
         if (((response) == null)) {
             throw new ExchangeError(((this.id + " withdraw() error: ") + this.json(response)));
         }
-        return this.parseTransaction(response, currency);
+        return new Transaction(this.parseTransaction(response, currency));
     }
 
     public CompletableFuture<Map<String, Object>> submitWithdrawal(Map<String, Object> request, String address, String tagWithdrawTag, Map<String, Object> paramsWithdrawTag) {
-        return BaseExchange.supplyAsync(() -> this.submitWithdrawalCore(request, address, tagWithdrawTag, paramsWithdrawTag)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.submitWithdrawalCore(request, address, tagWithdrawTag, paramsWithdrawTag));
     }
 
-    private Object submitWithdrawalCore(Map<String, Object> request, String address, String tagWithdrawTag, Map<String, Object> paramsWithdrawTag) {
+    private Map<String, Object> submitWithdrawalCore(Map<String, Object> request, String address, String tagWithdrawTag, Map<String, Object> paramsWithdrawTag) {
         if (((paramsWithdrawTag) != null && (paramsWithdrawTag).containsKey("payment_method_id"))) {
             return (this.privatePostWithdrawalsPaymentMethod(this.extend(request, paramsWithdrawTag))).join();
         } else if (((paramsWithdrawTag) != null && (paramsWithdrawTag).containsKey("coinbase_account_id"))) {
@@ -1523,23 +1412,19 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
     }
 
     /**
-     * @method
-     * @name coinbaseexchange#fetchLedger
      * @description fetch the history of changes, actions done by the user or operations that altered the balance of the user
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getaccountledger
      * @param {string} code unified currency code, default is undefined
      * @param {int} [since] timestamp in ms of the earliest ledger entry, default is undefined
      * @param {int} [limit] max number of ledger entries to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch trades for
-     * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
-    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(LedgerEntry::new).collect(Collectors.toList()));
+    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, params));
     }
 
-    private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<LedgerEntry> fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getaccountledger
         if (((code) == null)) {
             throw new ArgumentsRequired((this.id + " fetchLedger() requires a code param"));
@@ -1550,7 +1435,7 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
         (this.loadAccounts(false, new HashMap<String, Object>())).join();
         Map<String, Object> currency = this.currency(code);
         Map<String, Object> accountsByCurrencyCode = this.indexBy(this.accounts, "code");
-        Map<String, Object> account = this.safeDict(accountsByCurrencyCode, code, (Map<String, Object>) null);
+        Map<String, Object> account = this.safeDict(accountsByCurrencyCode, code, null);
         if (((account) == null)) {
             throw new ExchangeError(((this.id + " fetchLedger() could not find account id for ") + code));
         }
@@ -1562,52 +1447,48 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Long until = this.safeInteger2(parameters, "until", "end_date");
+        Long until = this.safeInteger2(params, "until", "end_date");
         if (((until) != null)) {
             (request).put("end_date", this.iso8601(until));
         }
-        Map<String, Object> paramsUntil = this.omit(parameters, new ArrayList<String>(Arrays.asList("until")));
+        Map<String, Object> paramsUntil = this.omit(params, new ArrayList<String>(Arrays.asList("until")));
         List<Object> response = (this.privateGetAccountsIdLedger(this.extend(request, paramsUntil))).join();
-        List<Object> entries = (List<Object>) (Object) (this.toArray(response));
+        List<Object> entries = this.toArray(response);
         List<Object> entriesWithCurrency = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (entries).size()); i++) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("currency", code);
             (entriesWithCurrency).add(this.extend(((entries) == null || (i) < 0 || (i) >= (entries).size() ? null : (entries).get(i)), _m0));
         }
-        return this.parseLedger(entriesWithCurrency, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseLedger(entriesWithCurrency, currency, since, limit, new HashMap<String, Object>()), LedgerEntry.class, LedgerEntry::new);
     }
 
     /**
-     * @method
-     * @name coinbaseexchange#fetchDepositsWithdrawals
      * @description fetch history of deposits and withdrawals
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_gettransfers
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getaccounttransfers
      * @param {string} [code] unified currency code for the currency of the deposit/withdrawals, default is undefined
      * @param {int} [since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
      * @param {int} [limit] max number of deposit/withdrawals to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.id] account id, when defined, the endpoint used is '/accounts/{account_id}/transfers/' instead of '/transfers/'
-     * @returns {object} a list of [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.loadAccounts(false, new HashMap<String, Object>())).join();
-        Map<String, Object> currency = (Map<String, Object>) null;
-        String id = this.safeString(parameters, "id");
+        Map<String, Object> currency = null;
+        String id = this.safeString(params, "id");
         if (((id) == null)) {
             if (((code) != null)) {
                 currency = this.currency(code);
                 Map<String, Object> accountsByCurrencyCode = this.indexBy(this.accounts, "code");
-                Map<String, Object> account = this.safeDict(accountsByCurrencyCode, code, (Map<String, Object>) null);
+                Map<String, Object> account = this.safeDict(accountsByCurrencyCode, code, null);
                 if (((account) == null)) {
                     throw new ExchangeError(((this.id + " fetchDepositsWithdrawals() could not find account id for ") + code));
                 }
@@ -1623,7 +1504,7 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
         }
         List<Object> response = null;
         if (((id) == null)) {
-            List<Object> transfers = (this.privateGetTransfers(this.extend(request, parameters))).join();
+            List<Object> transfers = (this.privateGetTransfers(this.extend(request, params))).join();
             //
             //    [
             //        {
@@ -1652,17 +1533,17 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
             //        }
             //    ]
             //
-            List<Object> transferRows = (List<Object>) (Object) (this.toArray(transfers));
+            List<Object> transferRows = this.toArray(transfers);
             response = new ArrayList<Object>();
             for (int i = 0; i < (int) ((long) (transferRows).size()); i++) {
                 Map<String, Object> row = this.extend(new HashMap<String, Object>(), ((transferRows) == null || (i) < 0 || (i) >= (transferRows).size() ? null : (transferRows).get(i)));
                 String account_id = this.safeString(row, "account_id");
-                Map<String, Object> account2 = this.safeDict(this.accountsById, account_id, (Map<String, Object>) null);
+                Map<String, Object> account2 = this.safeDict(this.accountsById, account_id, null);
                 (row).put("currency", this.safeString(account2, "code"));
                 (response).add(row);
             }
         } else {
-            List<Object> accountTransfers = (this.privateGetAccountsIdTransfers(this.extend(request, parameters))).join();
+            List<Object> accountTransfers = (this.privateGetAccountsIdTransfers(this.extend(request, params))).join();
             //
             //    [
             //        {
@@ -1689,7 +1570,7 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
             //        }
             //    ]
             //
-            List<Object> transferRows2 = (List<Object>) (Object) (this.toArray(accountTransfers));
+            List<Object> transferRows2 = this.toArray(accountTransfers);
             response = new ArrayList<Object>();
             for (int i2 = 0; i2 < (int) ((long) (transferRows2).size()); i2++) {
                 Map<String, Object> row2 = this.extend(new HashMap<String, Object>(), ((transferRows2) == null || (i2) < 0 || (i2) >= (transferRows2).size() ? null : (transferRows2).get(i2)));
@@ -1697,53 +1578,39 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
                 (response).add(row2);
             }
         }
-        return this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name coinbaseexchange#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_gettransfers
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getaccounttransfers
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("type", "deposit");
-        return (this.fetchDepositsWithdrawals(code, since, limit, this.extend(_m0, parameters))).join();
+        return (this.fetchDepositsWithdrawals(code, since, limit, this.extend(_m0, params))).join();
     }
 
     /**
-     * @method
-     * @name coinbaseexchange#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_gettransfers
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getaccounttransfers
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("type", "withdraw");
-        return (this.fetchDepositsWithdrawals(code, since, limit, this.extend(_m0, parameters))).join();
+        return (this.fetchDepositsWithdrawals(code, since, limit, this.extend(_m0, params))).join();
     }
 
     public String parseTransactionStatus(Map<String, Object> transaction) {
@@ -1844,40 +1711,36 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
     }
 
     /**
-     * @method
-     * @name coinbaseexchange#createDepositAddress
      * @description create a currency deposit address
      * @see https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_postcoinbaseaccountaddresses
      * @param {string} code unified currency code of the currency for the deposit address
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> createDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> createDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createDepositAddressCore(code, params));
     }
 
-    private Object createDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress createDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
-        List<Object> accounts = (List<Object>) (Object) (this.safeList(this.options, "coinbaseAccounts", (List<Object>) null));
+        List<Object> accounts = this.safeList(this.options, "coinbaseAccounts", null);
         if (((accounts) == null)) {
             accounts = (this.privateGetCoinbaseAccounts()).join();
             (this.options).put("coinbaseAccounts", accounts);
             (this.options).put("coinbaseAccountsByCurrencyId", this.indexBy(accounts, "currency"));
         }
         String currencyId = (String) (((currency) == null ? null : (currency).get("id")));
-        Map<String, Object> accountsByCurrencyId = this.safeDict(this.options, "coinbaseAccountsByCurrencyId", (Map<String, Object>) null);
-        Map<String, Object> account = this.safeDict(accountsByCurrencyId, currencyId, (Map<String, Object>) null);
+        Map<String, Object> accountsByCurrencyId = this.safeDict(this.options, "coinbaseAccountsByCurrencyId", null);
+        Map<String, Object> account = this.safeDict(accountsByCurrencyId, currencyId, null);
         if (((account) == null)) {
             // eslint-disable-next-line quotes
             throw new InvalidAddress((((((this.id + " createDepositAddress() could not find currency code ") + code) + " with id = ") + currencyId) + " in this.options['coinbaseAccountsByCurrencyId']"));
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("id", ((account) == null ? null : (account).get("id")));
-        Map<String, Object> response = (this.privatePostCoinbaseAccountsIdAddresses(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostCoinbaseAccountsIdAddresses(this.extend(request, params))).join();
         String address = this.safeString(response, "address");
         String tag = this.safeString(response, "destination_tag");
         Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -1886,18 +1749,18 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
         _m0.put("network", null);
         _m0.put("tag", tag);
         _m0.put("info", response);
-        return _m0;
+        return new DepositAddress(_m0);
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
-        Map<String, Object> requestHeaders = (Map<String, Object>) null;
+        Map<String, Object> requestHeaders = null;
         String requestBody = null;
-        String request = ("/" + this.implodeParams(path, parameters));
-        Map<String, Object> query = (Map<String, Object>) (this.omit(parameters, this.extractParams(path)));
+        String request = ("/" + this.implodeParams(path, params));
+        Map<String, Object> query = (Map<String, Object>) (this.omit(params, this.extractParams(path)));
         if (java.util.Objects.equals(method, "GET")) {
             if ((((long) (new ArrayList<String>((query).keySet())).size()) > (0L))) {
                 request = (request + ("?" + this.urlencode(query)));
@@ -1957,16 +1820,16 @@ public class Coinbaseexchange extends CoinbaseexchangeApi {
         return null;
     }
 
-    public CompletableFuture<Object> request(String path, List<String> api, Object method, Object parameters, Map<String, Object> config) {
-        return BaseExchange.supplyAsync(() -> this.requestCore(path, api, method, parameters, config));
+    public CompletableFuture<Object> request(String path, List<String> api, Object method, Object params, Map<String, Object> config) {
+        return BaseExchange.supplyAsync(() -> this.requestCore(path, api, method, params, config));
     }
 
-    private Object requestCore(String path, List<String> api, Object method, Object parameters, Map<String, Object> config) {
+    private Object requestCore(String path, List<String> api, Object method, Object params, Map<String, Object> config) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (config == null) { config = new HashMap<String, Object>(); }
-        Object response = (this.fetch2(path, api, (String) (method), parameters, config)).join();
+        Object response = (this.fetch2(path, api, (String) (method), params, config)).join();
         String message = this.safeString(response, "message");
         if (((message) != null)) {
             throw new ExchangeError(((this.id + " ") + this.json(response)));

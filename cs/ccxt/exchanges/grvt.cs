@@ -501,9 +501,7 @@ public partial class grvt : Exchange
         {
             request["start_time"] = this.numberToString(((since ?? 0L) * 1000000L));
         }
-        (IDictionary<string, object>, IDictionary<string, object>) _tuple3 = this.handleUntilOptionString("end_time", request, parameters, 1000000L);
-        IDictionary<string, object> requestUntilOptionString = _tuple3.Item1;
-        IDictionary<string, object> paramsUntilOptionString = _tuple3.Item2;
+        (IDictionary<string, object> requestUntilOptionString, IDictionary<string, object> paramsUntilOptionString) = this.handleUntilOptionString("end_time", request, parameters, 1000000L);
         Dictionary<string, object> response = await this.publicMarketPostFullV1TradeHistory(this.extend(requestUntilOptionString, paramsUntilOptionString));
         //
         //    {
@@ -625,9 +623,7 @@ public partial class grvt : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple4 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
-        bool? paginate = _tuple4.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple4.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, maxLimit);
@@ -645,9 +641,7 @@ public partial class grvt : Exchange
         {
             request["start_time"] = this.numberToString(((since ?? 0L) * 1000000L));
         }
-        (IDictionary<string, object>, IDictionary<string, object>) _tuple5 = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
-        IDictionary<string, object> requestUntilOptionString = _tuple5.Item1;
-        IDictionary<string, object> paramsUntilOptionString = _tuple5.Item2;
+        (IDictionary<string, object> requestUntilOptionString, IDictionary<string, object> paramsUntilOptionString) = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
         Dictionary<string, object> response = await this.publicMarketPostFullV1Kline(this.extend(requestUntilOptionString, paramsUntilOptionString));
         //
         //    {
@@ -715,9 +709,7 @@ public partial class grvt : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple6 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
-        bool? paginate = _tuple6.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple6.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, "8h", paramsPaginate);
@@ -732,9 +724,7 @@ public partial class grvt : Exchange
         {
             request["start_time"] = this.numberToString(((since ?? 0L) * 1000000L));
         }
-        (IDictionary<string, object>, IDictionary<string, object>) _tuple7 = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
-        IDictionary<string, object> requestUntilOptionString = _tuple7.Item1;
-        IDictionary<string, object> paramsUntilOptionString = _tuple7.Item2;
+        (IDictionary<string, object> requestUntilOptionString, IDictionary<string, object> paramsUntilOptionString) = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
         Dictionary<string, object> response = await this.publicMarketPostFullV1Funding(this.extend(requestUntilOptionString, paramsUntilOptionString));
         //
         //    {
@@ -778,7 +768,7 @@ public partial class grvt : Exchange
 
     public virtual string getSubAccountId(IDictionary<string, object> parameters)
     {
-        string subAccountId = this.safeString(this.handleOptionAndParams(parameters, "getSubAccountId", "accountId"), 0);
+        string subAccountId = ccxt.BaseExchange.SafeStringValue((this.handleOptionAndParams(parameters, "getSubAccountId", "accountId")).Item1);
         if ((subAccountId == null))
         {
             throw new ArgumentsRequired((this.id + " you should set \"accountId\" in options or params, which can be found in the grvt dashboard, under Api-Keys page"));
@@ -911,9 +901,7 @@ public partial class grvt : Exchange
         {
             request["start_time"] = this.numberToString(((since ?? 0L) * 1000000L));
         }
-        (IDictionary<string, object>, IDictionary<string, object>) _tuple8 = this.handleUntilOptionString("end_time", request, parameters, 1000000L);
-        IDictionary<string, object> requestUntilOptionString = _tuple8.Item1;
-        IDictionary<string, object> paramsUntilOptionString = _tuple8.Item2;
+        (IDictionary<string, object> requestUntilOptionString, IDictionary<string, object> paramsUntilOptionString) = this.handleUntilOptionString("end_time", request, parameters, 1000000L);
         bool? useTransfersEndpoint = this.safeBool(this.options, "useTransfersEndpointForDepositsWithdrawals", true);
         if ((useTransfersEndpoint == true))
         {
@@ -979,9 +967,7 @@ public partial class grvt : Exchange
         {
             request["start_time"] = this.numberToString(((since ?? 0L) * 1000000L));
         }
-        (IDictionary<string, object>, IDictionary<string, object>) _tuple9 = this.handleUntilOptionString("end_time", request, parameters, 1000000L);
-        IDictionary<string, object> requestUntilOptionString = _tuple9.Item1;
-        IDictionary<string, object> paramsUntilOptionString = _tuple9.Item2;
+        (IDictionary<string, object> requestUntilOptionString, IDictionary<string, object> paramsUntilOptionString) = this.handleUntilOptionString("end_time", request, parameters, 1000000L);
         bool? useTransfersEndpoint = this.safeBool(this.options, "useTransfersEndpointForDepositsWithdrawals", true);
         if ((useTransfersEndpoint == true))
         {
@@ -1178,9 +1164,7 @@ public partial class grvt : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         Dictionary<string, object> currency = this.currency(code);
         Int64 maxLimit = 1000L;
-        (bool?, IDictionary<string, object>) _tuple10 = this.handleOptionBoolAndParams(parameters, "fetchTransfers", "paginate", false);
-        bool? paginate = _tuple10.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple10.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchTransfers", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchTransfers", this.FetchTransfers, null, since, limit, paramsPaginate, maxLimit);
@@ -1193,9 +1177,7 @@ public partial class grvt : Exchange
         {
             request["start_time"] = this.numberToString(((since ?? 0L) * 1000000L));
         }
-        (IDictionary<string, object>, IDictionary<string, object>) _tuple11 = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
-        IDictionary<string, object> requestUntilOptionString = _tuple11.Item1;
-        IDictionary<string, object> paramsUntilOptionString = _tuple11.Item2;
+        (IDictionary<string, object> requestUntilOptionString, IDictionary<string, object> paramsUntilOptionString) = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
         Dictionary<string, object> response = await this.privateTradingPostFullV1TransferHistory(this.extend(requestUntilOptionString, paramsUntilOptionString));
         //
         //    {
@@ -1236,11 +1218,11 @@ public partial class grvt : Exchange
         onlyMainAccount ??= true;
         List<ccxt.TransferEntry> matchedResults = new List<ccxt.TransferEntry>();
         List<ccxt.TransferEntry> nonMatchedResults = new List<ccxt.TransferEntry>();
-        for (int i = 0; i < (transfers).Count; i++)
+        for (int i = 0; i < ((transfers)?.Count ?? 0); i++)
         {
             ccxt.TransferEntry transfer = transfers[i];
-            string fromAccount = (transfer.fromAccount is { Length: > 0 } _text12 ? _text12 : "");
-            string toAccount = (transfer.toAccount is { Length: > 0 } _text13 ? _text13 : "");
+            string fromAccount = (transfer.fromAccount is { Length: > 0 } _text3 ? _text3 : "");
+            string toAccount = (transfer.toAccount is { Length: > 0 } _text4 ? _text4 : "");
             if ((((((onlyMainAccount == true) && (fromAccount == "0")) && (toAccount == "0"))) || ((!((onlyMainAccount == true)) && (((fromAccount != "0") || (toAccount != "0")))))))
             {
                 string metadata = this.safeString((transfer.info ?? new Dictionary<string, object>() {}), "transfer_metadata");
@@ -1283,12 +1265,8 @@ public partial class grvt : Exchange
         IDictionary<string, object> paramsFundingAccountId = parameters;
         if (isInternal)
         {
-            (string?, IDictionary<string, object>) _tuple14 = this.handleOptionStringAndParams(parameters, "transfer", "tradingAccountId");
-            string tradingAccountId = _tuple14.Item1;
-            IDictionary<string, object> paramsTradingAccountId = _tuple14.Item2;
-            (string?, IDictionary<string, object>) _tuple15 = this.handleOptionStringAndParams(paramsTradingAccountId, "transfer", "fundingAccountId");
-            string fundingAccountId = _tuple15.Item1;
-            IDictionary<string, object> paramsFunding = _tuple15.Item2;
+            (string tradingAccountId, IDictionary<string, object> paramsTradingAccountId) = this.handleOptionStringAndParams(parameters, "transfer", "tradingAccountId");
+            (string fundingAccountId, IDictionary<string, object> paramsFunding) = this.handleOptionStringAndParams(paramsTradingAccountId, "transfer", "fundingAccountId");
             if (((tradingAccountId == null) || (fundingAccountId == null)))
             {
                 throw new ArgumentsRequired((this.id + " transfer(): you should set (in the options or params) \"tradingAccountId\" and \"fundingAccountId\" (you can use \"0\" as a main funding account id)"));
@@ -1476,9 +1454,7 @@ public partial class grvt : Exchange
         await this.loadMarketsAndSignIn();
         string defaultFromAccountId = this.safeString(this.options, "userMainAccountId");
         Dictionary<string, object> currency = this.currency(code);
-        (string?, IDictionary<string, object>) _tuple16 = this.handleNetworkCodeAndParams(parameters);
-        string networkCode = _tuple16.Item1;
-        IDictionary<string, object> query = _tuple16.Item2;
+        (string networkCode, IDictionary<string, object> query) = this.handleNetworkCodeAndParams(parameters);
         string networkId = this.networkCodeToId(networkCode, code);
         if ((networkId == null))
         {
@@ -1585,11 +1561,7 @@ public partial class grvt : Exchange
         }
         Dictionary<string, object> paramsOmitted2 = this.omit(paramsOmitted3, new List<object>() { "reduceOnly", "postOnly", "timeInForce" });
         // Trigger & SL & TP
-        (string?, string?, string?, IDictionary<string, object>) _tuple17 = this.handleTriggerPricesAndParams(symbol, paramsOmitted2);
-        string triggerPrice = _tuple17.Item1;
-        string stopLossPrice = _tuple17.Item2;
-        string takeProfitPrice = _tuple17.Item3;
-        IDictionary<string, object> paramsTriggerPrices = _tuple17.Item4;
+        (string triggerPrice, string stopLossPrice, string takeProfitPrice, IDictionary<string, object> paramsTriggerPrices) = this.handleTriggerPricesAndParams(symbol, paramsOmitted2);
         bool isTriggerOrder = ((((triggerPrice != null) || (stopLossPrice != null)) || (takeProfitPrice != null)));
         if (isTriggerOrder)
         {
@@ -1797,9 +1769,7 @@ public partial class grvt : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarketsAndSignIn();
-        (bool?, IDictionary<string, object>) _tuple18 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
-        bool? paginate = _tuple18.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple18.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate);
@@ -1820,9 +1790,7 @@ public partial class grvt : Exchange
         {
             request["start_time"] = this.numberToString(((since ?? 0L) * 1000000L));
         }
-        (IDictionary<string, object>, IDictionary<string, object>) _tuple19 = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
-        IDictionary<string, object> requestUntilOptionString = _tuple19.Item1;
-        IDictionary<string, object> paramsUntilOptionString = _tuple19.Item2;
+        (IDictionary<string, object> requestUntilOptionString, IDictionary<string, object> paramsUntilOptionString) = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
         Dictionary<string, object> response = await this.privateTradingPostFullV1FillHistory(this.extend(requestUntilOptionString, paramsUntilOptionString));
         //
         //    {
@@ -1878,7 +1846,7 @@ public partial class grvt : Exchange
         {
             List<object> baseIds = new List<object>();
             List<object> quoteIds = new List<object>();
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 string symbol = ((string)symbolsNormalized[i]);
                 Dictionary<string, object> market = this.market(symbol);
@@ -2112,9 +2080,7 @@ public partial class grvt : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarketsAndSignIn();
-        (bool?, IDictionary<string, object>) _tuple20 = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "paginate", false);
-        bool? paginate = _tuple20.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple20.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchFundingHistory", this.FetchFundingHistory, symbol, since, limit, paramsPaginate, 1000);
@@ -2135,9 +2101,7 @@ public partial class grvt : Exchange
         {
             request["start_time"] = this.numberToString(((since ?? 0L) * 1000000L));
         }
-        (IDictionary<string, object>, IDictionary<string, object>) _tuple21 = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
-        IDictionary<string, object> requestUntilOptionString = _tuple21.Item1;
-        IDictionary<string, object> paramsUntilOptionString = _tuple21.Item2;
+        (IDictionary<string, object> requestUntilOptionString, IDictionary<string, object> paramsUntilOptionString) = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
         Dictionary<string, object> response = await this.privateTradingPostFullV1FundingPaymentHistory(this.extend(requestUntilOptionString, paramsUntilOptionString));
         //
         //    {
@@ -2210,9 +2174,7 @@ public partial class grvt : Exchange
         {
             request["start_time"] = this.numberToString(((since ?? 0L) * 1000000L));
         }
-        (IDictionary<string, object>, IDictionary<string, object>) _tuple22 = this.handleUntilOptionString("end_time", request, parameters, 1000000L);
-        IDictionary<string, object> requestUntilOptionString = _tuple22.Item1;
-        IDictionary<string, object> paramsUntilOptionString = _tuple22.Item2;
+        (IDictionary<string, object> requestUntilOptionString, IDictionary<string, object> paramsUntilOptionString) = this.handleUntilOptionString("end_time", request, parameters, 1000000L);
         Dictionary<string, object> response = await this.privateTradingPostFullV1OrderHistory(this.extend(requestUntilOptionString, paramsUntilOptionString));
         //
         //    {

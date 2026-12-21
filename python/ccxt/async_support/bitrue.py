@@ -7,6 +7,7 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.bitrue import ImplicitAPI
 import asyncio
 import hashlib
+from typing import Optional
 from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, DepositWithdrawFee, DepositWithdrawFees, Int, MarginModification, Market, MarketInterface, Num, Order, OrderBook, OrderSide, OrderType, Status, Str, Strings, Ticker, Tickers, Trade, Transaction, TransferEntry
 from ccxt.base.errors import OnMaintenance
 from ccxt.base.errors import ExchangeError
@@ -1545,7 +1546,7 @@ class bitrue(Exchange, ImplicitAPI):
         #
         return self.parse_ticker(self.extend({}, self.safe_dict(response, 0, {})), market)
 
-    async def request_swap_ticker(self, market: MarketInterface, query: dict) -> dict:
+    async def request_swap_ticker(self, market: MarketInterface, query: dict) -> Optional[dict]:
         request = {
             'contractName': market['id'],
         }

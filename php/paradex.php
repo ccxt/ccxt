@@ -881,7 +881,7 @@ class paradex extends Exchange {
         return $this->parse_markets($wanted);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         //
         //     {
         //         "symbol": "BODEN-USD-PERP",

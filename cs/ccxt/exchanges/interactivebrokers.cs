@@ -490,12 +490,10 @@ public partial class interactivebrokers : Exchange
     * @param {string} [params.accountId] the account id to use
     * @returns {Array} the account id and the params without accountId
     */
-    public async virtual Task<List<object>> loadAccountId(IDictionary<string, object> parameters = null)
+    public async virtual Task<(string?, IDictionary<string, object>)> loadAccountId(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple1 = this.handleOptionStringAndParams(parameters, "loadAccountId", "accountId");
-        string accountIdFromParams = _tuple1.Item1;
-        IDictionary<string, object> query = _tuple1.Item2;
+        (string accountIdFromParams, IDictionary<string, object> query) = this.handleOptionStringAndParams(parameters, "loadAccountId", "accountId");
         string accountId = accountIdFromParams;
         if ((accountId == null))
         {
@@ -506,7 +504,7 @@ public partial class interactivebrokers : Exchange
         {
             throw new ArgumentsRequired((this.id + " requires an accountId in params[\"accountId\"] or options[\"accountId\"], fetchAccounts() returned no accounts"));
         }
-        return new List<object>() { accountId, query };
+        return (accountId, query);
     }
 
     /**
@@ -526,16 +524,10 @@ public partial class interactivebrokers : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         await this.authenticate();
-        IList<object> _tuple2 = await this.loadAccountId(parameters);
-        string accountId = ((string)_tuple2[0]);
-        IDictionary<string, object> accountQuery = ((IDictionary<string, object>)_tuple2[1]);
+        (string accountId, IDictionary<string, object> accountQuery) = await this.loadAccountId(parameters);
         Dictionary<string, object> accountParams = this.extend(new Dictionary<string, object>() {}, accountQuery);
-        (bool?, IDictionary<string, object>) _tuple3 = this.handleOptionBoolAndParams(accountParams, "fetchBalance", "positions", true);
-        bool? withPositions = _tuple3.Item1;
-        IDictionary<string, object> positionsQuery = _tuple3.Item2;
-        (bool?, IDictionary<string, object>) _tuple4 = this.handleOptionBoolAndParams(positionsQuery, "fetchBalance", "openOrders", true);
-        bool? withOpenOrders = _tuple4.Item1;
-        IDictionary<string, object> query = _tuple4.Item2;
+        (bool? withPositions, IDictionary<string, object> positionsQuery) = this.handleOptionBoolAndParams(accountParams, "fetchBalance", "positions", true);
+        (bool? withOpenOrders, IDictionary<string, object> query) = this.handleOptionBoolAndParams(positionsQuery, "fetchBalance", "openOrders", true);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "accountId", accountId } };
         if (((withPositions == true) || (withOpenOrders == true)))
         {
@@ -545,24 +537,24 @@ public partial class interactivebrokers : Exchange
                 await this.loadMarkets();
             }
         }
-        Task<Dictionary<string, object>>? _pt5 = null;
-        Task<List<object>>? _pt6 = null;
-        Task<List<object>>? _pt7 = null;
+        Task<Dictionary<string, object>>? _pt1 = null;
+        Task<List<object>>? _pt2 = null;
+        Task<List<object>>? _pt3 = null;
         List<Task> promises = new List<Task>();
-        promises.Add(_pt5 = this.webapiGetV1ApiPortfolioAccountIdLedger(this.extend(request, query)));
+        promises.Add(_pt1 = this.webapiGetV1ApiPortfolioAccountIdLedger(this.extend(request, query)));
         if ((withPositions == true))
         {
-            promises.Add(_pt6 = this.webapiGetV1ApiPortfolio2AccountIdPositions(request));
+            promises.Add(_pt2 = this.webapiGetV1ApiPortfolio2AccountIdPositions(request));
         }
         if ((withOpenOrders == true))
         {
-            promises.Add(_pt7 = this.fetchLiveOrdersRaw());
+            promises.Add(_pt3 = this.fetchLiveOrdersRaw());
         }
         await Task.WhenAll(promises);
         List<object> results = new List<object>();
-        if (_pt5 != null) { results.Add(_pt5.Result); }
-        if (_pt6 != null) { results.Add(_pt6.Result); }
-        if (_pt7 != null) { results.Add(_pt7.Result); }
+        if (_pt1 != null) { results.Add(_pt1.Result); }
+        if (_pt2 != null) { results.Add(_pt2.Result); }
+        if (_pt3 != null) { results.Add(_pt3.Result); }
         IDictionary<string, object> response = this.safeDict(results, 0, new Dictionary<string, object>() {});
         //
         //     {
@@ -814,47 +806,47 @@ public partial class interactivebrokers : Exchange
         parameters ??= new Dictionary<string, object>();
         IDictionary<string, object> options = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("fetchMarkets") ? this.options["fetchMarkets"] : null));
         List<object> types = this.safeList(options, "types", new List<object>() {});
+        Task<IList<object>>? _pt4 = null;
+        Task<IList<object>>? _pt5 = null;
+        Task<IList<object>>? _pt6 = null;
+        Task<List<object>>? _pt7 = null;
         Task<IList<object>>? _pt8 = null;
-        Task<IList<object>>? _pt9 = null;
-        Task<IList<object>>? _pt10 = null;
-        Task<List<object>>? _pt11 = null;
-        Task<IList<object>>? _pt12 = null;
-        Task<List<object>>? _pt13 = null;
+        Task<List<object>>? _pt9 = null;
         List<Task> promises = new List<Task>();
         // the order matters, on symbol collisions the earlier contract keeps the plain symbol
         if (this.inArray("stock", types))
         {
-            promises.Add(_pt8 = this.fetchStockMarkets(parameters));
+            promises.Add(_pt4 = this.fetchStockMarkets(parameters));
         }
         if (this.inArray("crypto", types))
         {
-            promises.Add(_pt9 = this.fetchCryptoMarkets(parameters));
+            promises.Add(_pt5 = this.fetchCryptoMarkets(parameters));
         }
         if (this.inArray("forex", types))
         {
-            promises.Add(_pt10 = this.fetchForexMarkets(parameters));
+            promises.Add(_pt6 = this.fetchForexMarkets(parameters));
         }
         if ((this.inArray("swap", types) || this.inArray("future", types)))
         {
             // the swaps and the futures come from the same scans and requests
-            promises.Add(_pt11 = this.fetchFuturesAndSwapMarkets(parameters));
+            promises.Add(_pt7 = this.fetchFuturesAndSwapMarkets(parameters));
         }
         if (this.inArray("cfd", types))
         {
-            promises.Add(_pt12 = this.fetchCfdMarkets(parameters));
+            promises.Add(_pt8 = this.fetchCfdMarkets(parameters));
         }
         if (this.inArray("bond", types))
         {
-            promises.Add(_pt13 = this.fetchBondMarkets(parameters));
+            promises.Add(_pt9 = this.fetchBondMarkets(parameters));
         }
         await Task.WhenAll(promises);
         List<object> results = new List<object>();
+        if (_pt4 != null) { results.Add(_pt4.Result); }
+        if (_pt5 != null) { results.Add(_pt5.Result); }
+        if (_pt6 != null) { results.Add(_pt6.Result); }
+        if (_pt7 != null) { results.Add(_pt7.Result); }
         if (_pt8 != null) { results.Add(_pt8.Result); }
         if (_pt9 != null) { results.Add(_pt9.Result); }
-        if (_pt10 != null) { results.Add(_pt10.Result); }
-        if (_pt11 != null) { results.Add(_pt11.Result); }
-        if (_pt12 != null) { results.Add(_pt12.Result); }
-        if (_pt13 != null) { results.Add(_pt13.Result); }
         List<object> markets = this.arraysConcat(results);
         return ccxt.BaseExchange.ToMarketInterfaceList(this.ibkrDisambiguateContractSymbols(markets));
     }
@@ -871,7 +863,7 @@ public partial class interactivebrokers : Exchange
     {
         Dictionary<string, object> seen = new Dictionary<string, object>() {};
         List<object> result = new List<object>();
-        for (int i = 0; i < (markets).Count; i++)
+        for (int i = 0; i < ((markets)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = this.extend(new Dictionary<string, object>() {}, markets[i]);
             string symbol = this.safeString(market, "symbol");
@@ -925,7 +917,7 @@ public partial class interactivebrokers : Exchange
         {
             string detailId = this.safeString(detailIds, k, "");
             chunk.Add(detailId);
-            Int64 chunkLength = (chunk).Count;
+            Int64 chunkLength = ((chunk)?.Count ?? 0);
             if ((((chunkLength == chunkSize)) || ((k == (numDetails - 1L)))))
             {
                 Dictionary<string, object> secdefRequest = new Dictionary<string, object>() { { "conids", String.Join(",", chunk) } };
@@ -949,7 +941,7 @@ public partial class interactivebrokers : Exchange
         //         ]
         //     }
         //
-        for (int i = 0; i < (responses).Count; i++)
+        for (int i = 0; i < ((responses)?.Count ?? 0); i++)
         {
             List<object> secdefs = this.safeList(responses[i], "secdef", new List<object>() {});
             for (int j = 0; j < (secdefs).Count; j++)
@@ -976,7 +968,7 @@ public partial class interactivebrokers : Exchange
             promises.Add(this.marketsEndpointCall(this.extend(pairsRequest, parameters), "webapiGetV1ApiIserverCurrencyPairs", new Dictionary<string, object>() {}));
         }
         List<object> fxResults = new List<object>(await Task.WhenAll(promises));
-        for (int i = 0; i < (fxResults).Count; i++)
+        for (int i = 0; i < ((fxResults)?.Count ?? 0); i++)
         {
             object pairsResponse = fxResults[i];
             string fxCurrency = this.safeString(forexCurrencies, i);
@@ -1010,7 +1002,7 @@ public partial class interactivebrokers : Exchange
         }
         List<object> results = new List<object>(await Task.WhenAll(promises));
         List<object> neededSecTypes = new List<object>() { "CRYPTO" };
-        for (int i = 0; i < (results).Count; i++)
+        for (int i = 0; i < ((results)?.Count ?? 0); i++)
         {
             List<object> result = this.safeList(results, i, new List<object>() {});
             for (int j = 0; j < (result).Count; j++)
@@ -1111,7 +1103,7 @@ public partial class interactivebrokers : Exchange
         List<object> cfeSymbols = new List<object>(cryptoCboeFutureSymbols.Keys);
         List<object> targetSymbols = this.arraysConcat(new List<object>() { coinbaseDerivSymbols, cmeSymbols, cfeSymbols });
         List<object> symbols = new List<object>();
-        Int64 targetSymbolsLength = (targetSymbols).Count;
+        Int64 targetSymbolsLength = ((targetSymbols)?.Count ?? 0);
         for (int i = 0; i < ((int)targetSymbolsLength); i++)
         {
             string targetSymbol = this.safeString(targetSymbols, i, "");
@@ -1159,7 +1151,7 @@ public partial class interactivebrokers : Exchange
         // unrelated contracts listed on other venues (e.g. EUREX), only the crypto futures venues are kept
         List<object> allowedVenues = new List<object>() { "CME", "CFE", "COINDERIV" };
         List<object> detailMarkets = new List<object>();
-        for (int i = 0; i < (details).Count; i++)
+        for (int i = 0; i < ((details)?.Count ?? 0); i++)
         {
             string venue = this.safeString(details[i], "listingExchange");
             if (this.inArray(venue, allowedVenues))
@@ -1171,7 +1163,7 @@ public partial class interactivebrokers : Exchange
         bool withSwaps = this.inArray("swap", types);
         bool withFutures = this.inArray("future", types);
         List<object> result = new List<object>();
-        for (int i = 0; i < (markets).Count; i++)
+        for (int i = 0; i < ((markets)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = ((IDictionary<string, object>)markets[i]);
             string parsedType = this.safeString(market, "type");
@@ -1209,7 +1201,7 @@ public partial class interactivebrokers : Exchange
             promises.Add(this.marketsEndpointCall(request, "webapiGetV1ApiTrsrvAllConids", new List<object>() {}));
         }
         List<object> responses = new List<object>(await Task.WhenAll(promises));
-        for (int i = 0; i < (responses).Count; i++)
+        for (int i = 0; i < ((responses)?.Count ?? 0); i++)
         {
             List<object> cfds = this.safeList(responses, i, new List<object>() {});
             for (int j = 0; j < (cfds).Count; j++)
@@ -1222,7 +1214,7 @@ public partial class interactivebrokers : Exchange
         List<object> detailMarkets = await this.fetchSecWithDetails(entries);
         // keep the order of options.fetchMarkets.cfdExchanges, the first exchange wins the plain symbol on collisions
         List<object> result = new List<object>();
-        Int64 detailMarketsLength = (detailMarkets).Count;
+        Int64 detailMarketsLength = ((detailMarkets)?.Count ?? 0);
         for (int i = 0; i < (cfdExchanges).Count; i++)
         {
             string cfdExchange = this.safeString(cfdExchanges, i, "");
@@ -1274,7 +1266,7 @@ public partial class interactivebrokers : Exchange
         }
         Int64 filterPartsLength = (filterParts).Count;
         List<Task<object>> contractPromises = new List<Task<object>>();
-        for (int i = 0; i < (searchResults).Count; i++)
+        for (int i = 0; i < ((searchResults)?.Count ?? 0); i++)
         {
             List<object> searchResult = this.safeList(searchResults, i, new List<object>() {});
             for (int j = 0; j < (searchResult).Count; j++)
@@ -1545,7 +1537,7 @@ public partial class interactivebrokers : Exchange
         //    }
         //  ]
         //
-        for (int i = 0; i < (contractResults).Count; i++)
+        for (int i = 0; i < ((contractResults)?.Count ?? 0); i++)
         {
             List<object> contracts = this.safeList(contractResults, i, new List<object>() {});
             for (int j = 0; j < (contracts).Count; j++)
@@ -1563,7 +1555,7 @@ public partial class interactivebrokers : Exchange
         // bonds sharing the issuer, coupon and maturity (e.g. a bill and a strip) are told apart by the conid, e.g. US-T-270215-265342934.SMART/USD
         Dictionary<string, object> seen = new Dictionary<string, object>() {};
         List<object> result = new List<object>();
-        for (int i = 0; i < (markets).Count; i++)
+        for (int i = 0; i < ((markets)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = this.extend(new Dictionary<string, object>() {}, markets[i]);
             string symbol = this.safeString(market, "symbol", "");
@@ -1598,7 +1590,7 @@ public partial class interactivebrokers : Exchange
             //
             //     [ { "ticker": "AAPL", "conid": 265598, "exchange": "NMS" } ]
             //
-            for (int k = 0; k < (stocks).Count; k++)
+            for (int k = 0; k < ((stocks)?.Count ?? 0); k++)
             {
                 IDictionary<string, object> stock = ((IDictionary<string, object>)stocks[k]);
                 string stockConid = this.safeString(stock, "conid");
@@ -2187,9 +2179,7 @@ public partial class interactivebrokers : Exchange
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        IList<object> _tuple14 = this.handleOptionAndParams(parameters, "fetchTickers", "fields");
-        object fields = _tuple14[0];
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple14[1]);
+        (object fields, IDictionary<string, object> query) = this.handleOptionAndParams(parameters, "fetchTickers", "fields");
         List<object> fieldsList = this.safeStringList(new List<object>() { fields }, new List<object>() { 0 });
         string fieldsString = "";
         if ((fieldsList != null))
@@ -2235,7 +2225,7 @@ public partial class interactivebrokers : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         List<object> conids = new List<object>();
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbols[i]));
             conids.Add(this.safeString(market, "id", ""));
@@ -2258,10 +2248,10 @@ public partial class interactivebrokers : Exchange
 
     public virtual bool ibkrSnapshotReady(IList<object> response, IList<object> fieldIds)
     {
-        Int64 numFields = (fieldIds).Count;
+        Int64 numFields = ((fieldIds)?.Count ?? 0);
         if (((response) is IList<object>))
         {
-            Int64 numItems = (response).Count;
+            Int64 numItems = ((response)?.Count ?? 0);
             if ((numItems == 0L))
             {
                 return false;
@@ -2407,7 +2397,7 @@ public partial class interactivebrokers : Exchange
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
             if (!(((market != null && market.ContainsKey("contract") ? market["contract"] : null) is true)))
@@ -2484,7 +2474,7 @@ public partial class interactivebrokers : Exchange
         }
         if ((result).EndsWith("%"))
         {
-            result = ((result != null && (((int)((result).Length - 1L))) is var _se15) ? result.Substring(0, Math.Max(Math.Min((_se15 < 0 ? result.Length + _se15 : _se15), result.Length), 0)) : null);
+            result = ((result != null && (((int)((result).Length - 1L))) is var _se10) ? result.Substring(0, Math.Max(Math.Min((_se10 < 0 ? result.Length + _se10 : _se10), result.Length), 0)) : null);
         }
         string multiplier = null;
         if ((result).EndsWith("K"))
@@ -2501,7 +2491,7 @@ public partial class interactivebrokers : Exchange
         }
         if ((multiplier != null))
         {
-            return Precise.stringMul(((result != null && (((int)((result).Length - 1L))) is var _se16) ? result.Substring(0, Math.Max(Math.Min((_se16 < 0 ? result.Length + _se16 : _se16), result.Length), 0)) : null), multiplier);
+            return Precise.stringMul(((result != null && (((int)((result).Length - 1L))) is var _se11) ? result.Substring(0, Math.Max(Math.Min((_se11 < 0 ? result.Length + _se11 : _se11), result.Length), 0)) : null), multiplier);
         }
         if ((result == ""))
         {
@@ -2666,7 +2656,7 @@ public partial class interactivebrokers : Exchange
             }
         }
         List<ccxt.Account> accounts = new List<ccxt.Account>();
-        for (int i = 0; i < (portfolioAccounts).Count; i++)
+        for (int i = 0; i < ((portfolioAccounts)?.Count ?? 0); i++)
         {
             accounts.Add(new ccxt.Account(this.parseAccount(this.extend(new Dictionary<string, object>() {}, portfolioAccounts[i]))));
         }
@@ -2798,9 +2788,7 @@ public partial class interactivebrokers : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         await this.authenticate();
-        IList<object> _tuple17 = this.handleOptionAndParams(parameters, "fetchPortfolioAccounts", "method", "privateGetPortfolioAccounts");
-        string method = ((string)_tuple17[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple17[1]);
+        (string method, IDictionary<string, object> query) = this.handleOptionStringAndParams(parameters, "fetchPortfolioAccounts", "method", "privateGetPortfolioAccounts");
         if ((method == "privateGetPortfolioSubaccounts"))
         {
             List<object> subaccounts = await this.webapiGetV1ApiPortfolioSubaccounts(query);
@@ -2908,9 +2896,7 @@ public partial class interactivebrokers : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> _tuple18 = await this.loadAccountId(parameters);
-        string accountId = ((string)_tuple18[0]);
-        IDictionary<string, object> paramsWithoutAccoundId = ((IDictionary<string, object>)_tuple18[1]);
+        (string accountId, IDictionary<string, object> paramsWithoutAccoundId) = await this.loadAccountId(parameters);
         Dictionary<string, object> orderRequest = this.createOrderRequest(symbol, type, side, amount, price, paramsWithoutAccoundId);
         orderRequest["acctId"] = accountId;
         Dictionary<string, object> request = new Dictionary<string, object>() { { "accountId", accountId }, { "orders", new List<object>() { orderRequest } } };
@@ -2929,9 +2915,7 @@ public partial class interactivebrokers : Exchange
         {
             await this.loadMarkets();
         }
-        IList<object> _tuple19 = await this.loadAccountId(parameters);
-        string accountId = ((string)_tuple19[0]);
-        IDictionary<string, object> paramsWithoutAccoundId = ((IDictionary<string, object>)_tuple19[1]);
+        (string accountId, IDictionary<string, object> paramsWithoutAccoundId) = await this.loadAccountId(parameters);
         Dictionary<string, object> orderRequest = this.createOrderRequest(symbol, type, side, amount, price, paramsWithoutAccoundId);
         orderRequest["acctId"] = accountId;
         Dictionary<string, object> request = new Dictionary<string, object>() { { "accountId", accountId }, { "orders", new List<object>() { orderRequest } } };
@@ -3150,9 +3134,7 @@ public partial class interactivebrokers : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> _tuple20 = await this.loadAccountId(parameters);
-        string accountId = ((string)_tuple20[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple20[1]);
+        (string accountId, IDictionary<string, object> query) = await this.loadAccountId(parameters);
         Dictionary<string, object> orderRequest = this.createOrderRequest(symbol, type, side, (amount ?? 0.0), price, query);
         orderRequest["acctId"] = accountId;
         orderRequest["accountId"] = accountId;
@@ -3190,9 +3172,7 @@ public partial class interactivebrokers : Exchange
         {
             market = this.market(symbol);
         }
-        IList<object> _tuple21 = await this.loadAccountId(parameters);
-        string accountId = ((string)_tuple21[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple21[1]);
+        (string accountId, IDictionary<string, object> query) = await this.loadAccountId(parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "accountId", accountId }, { "orderId", id } };
         Dictionary<string, object> response = await this.webapiDeleteV1ApiIserverAccountAccountIdOrderOrderId(this.extend(request, query));
         //
@@ -3381,9 +3361,9 @@ public partial class interactivebrokers : Exchange
         List<object> orders = await this.fetchLiveOrdersRaw(parameters);
         List<ccxt.Order> parsed = this.parseOrders(orders, market, null, null);
         List<object> result = new List<object>();
-        for (int i = 0; i < (parsed).Count; i++)
+        for (int i = 0; i < ((parsed)?.Count ?? 0); i++)
         {
-            string status = ((parsed[i]).status is { Length: > 0 } _text22 ? _text22 : null);
+            string status = ((parsed[i]).status is { Length: > 0 } _text12 ? _text12 : null);
             if ((((status == "closed")) || ((status == "canceled"))))
             {
                 result.Add(ccxt.BaseExchange.FromOrder(parsed[i]));
@@ -3419,7 +3399,7 @@ public partial class interactivebrokers : Exchange
         }
         List<object> orders = await this.fetchLiveOrdersRaw(parameters);
         List<ccxt.Order> parsed = this.parseOrders(orders, market, null, null);
-        List<ccxt.Order> filtered = ccxt.BaseExchange.ToOrderList(this.filterBy(ccxt.BaseExchange.FromOrderList(parsed), "status", status));
+        List<ccxt.Order> filtered = this.filterOrdersByStatus(parsed, status);
         return this.filterBySymbolSinceLimit(filtered, symbol, since, limit);
     }
 
@@ -3679,12 +3659,8 @@ public partial class interactivebrokers : Exchange
             throw new ArgumentsRequired((this.id + " fetchMyTrades() requires a symbol argument when fetching trades from pa/transactions"));
         }
         IDictionary<string, object> options = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("fetchMyTrades") ? this.options["fetchMyTrades"] : null));
-        IList<object> _tuple23 = await this.loadAccountId(parameters);
-        string accountId = ((string)_tuple23[0]);
-        IDictionary<string, object> accountQuery = ((IDictionary<string, object>)_tuple23[1]);
-        IList<object> _tuple24 = this.handleOptionAndParams(accountQuery, "fetchMyTrades", "currency", this.safeString(options, "transactionsCurrency", "USD"));
-        string currency = ((string)_tuple24[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple24[1]);
+        (string accountId, IDictionary<string, object> accountQuery) = await this.loadAccountId(parameters);
+        (string currency, IDictionary<string, object> query) = this.handleOptionStringAndParams(accountQuery, "fetchMyTrades", "currency", this.safeString(options, "transactionsCurrency", "USD"));
         Int64? days = this.safeInteger(options, "transactionsDays", 90);
         if ((since != null))
         {
@@ -3832,9 +3808,7 @@ public partial class interactivebrokers : Exchange
         {
             await this.loadMarkets();
         }
-        IList<object> _tuple25 = await this.loadAccountId(parameters);
-        string accountId = ((string)_tuple25[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple25[1]);
+        (string accountId, IDictionary<string, object> query) = await this.loadAccountId(parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "accountId", accountId } };
         List<object> response = await this.webapiGetV1ApiPortfolio2AccountIdPositions(this.extend(request, query));
         //
@@ -3882,9 +3856,7 @@ public partial class interactivebrokers : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> _tuple26 = await this.loadAccountId(parameters);
-        string accountId = ((string)_tuple26[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple26[1]);
+        (string accountId, IDictionary<string, object> query) = await this.loadAccountId(parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "accountId", accountId }, { "conid", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         List<object> response = await this.webapiGetV1ApiPortfolioAccountIdPositionConid(this.extend(request, query));
         //
@@ -3916,7 +3888,7 @@ public partial class interactivebrokers : Exchange
         {
             return result;
         }
-        for (int i = 0; i < (((IList<object>)response)).Count; i++)
+        for (int i = 0; i < ((((IList<object>)response))?.Count ?? 0); i++)
         {
             Dictionary<string, object> position = this.parsePosition(this.safeDict(response, i, new Dictionary<string, object>() {}), market);
             if (Precise.stringGt(this.safeString(position, "contracts", "0"), "0"))

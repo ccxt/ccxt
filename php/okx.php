@@ -2742,7 +2742,7 @@ class okx extends Exchange {
         return $result;
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         //
         //     {
         //         "alias": "", // this_week, next_week, quarter, next_quarter
@@ -5435,7 +5435,7 @@ class okx extends Exchange {
             );
         }
         $clientOrderId = $this->safe_string($order, 'clOrdId');
-        if (($clientOrderId !== null) && (strlen($clientOrderId) < 1)) {
+        if (($clientOrderId !== null) && (mb_strlen($clientOrderId) < 1)) {
             $clientOrderId = null; // fix empty clientOrderId string
         }
         $stopLossPrice = $this->safe_number_2($order, 'slTriggerPx', 'slOrdPx');

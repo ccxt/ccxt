@@ -628,7 +628,7 @@ class polymarket extends Exchange {
         return $this->parse_markets($response);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $numericId = $this->safe_string($market, 'instrument_id');
         $venueSymbol = $this->safe_string($market, 'symbol');
         $baseId = $this->safe_string($market, 'base_asset');

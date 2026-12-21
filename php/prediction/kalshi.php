@@ -670,7 +670,7 @@ class kalshi extends Exchange {
         );
     }
 
-    public function parse_market(array $raw): array {
+    public function parse_market(array $raw): ?array {
         // {
         //    "can_close_early":true,
         //    "close_time":"2029-07-01T14:00:00Z",
@@ -1371,8 +1371,7 @@ class kalshi extends Exchange {
         if ($periodMin === null) {
             // reject an unsupported timeframe locally instead of silently returning 1-minute candles.
             // hoist Object.keys(...).join(...) to a local — inline in a throw mangles in PHP
-            $timeframes = $this->extend(array(), $this->timeframes);
-            $tfKeys = (is_array($timeframes) ? array_keys($timeframes) : array());
+            $tfKeys = (is_array($this->timeframes) ? array_keys($this->timeframes) : array());
             $supported = implode(', ', $tfKeys);
             throw new BadRequest($this->id . ' fetchOHLCV() does not support the ' . $timeframe . ' timeframe (supported: ' . $supported . ')');
         }
@@ -1560,18 +1559,29 @@ class kalshi extends Exchange {
          */
         $id = $this->safe_string($trade, 'trade_id');
         $ts = $this->parse8601($this->safe_string($trade, 'created_time'));
+        $outcomeObj = $this->safe_outcome($this->safe_string($market, 'outcome'), $market);
+        $marketInfo = $this->safe_dict($outcomeObj, 'info', array());
+        $requestedOutcomeLabel = $this->safe_string_lower($outcomeObj, 'label', $this->safe_string_lower($marketInfo, 'outcomeLabel'));
         $priceCents = $this->safe_number_2($trade, 'yes_price', 'price');
         $centsPrice = null;
         if ($priceCents !== null) {
             $centsPrice = $priceCents / 100;
         }
         $price = $this->safe_number_2($trade, 'yes_price_dollars', 'price_dollars', $centsPrice);
+        // every trade carries both legs' prices — report the no price for a NO outcome, the same
+        // way the ticker, the order book and fetchMyTrades quote the NO leg
+        if ($requestedOutcomeLabel === 'no') {
+            $noPrice = $this->safe_number($trade, 'no_price_dollars');
+            if ($noPrice !== null) {
+                $price = $noPrice;
+            } elseif ($price !== null) {
+                $price = $this->parse_number(Precise::string_sub('1', $this->number_to_string($price)));
+            }
+        }
         $amountFp = $this->safe_number_2($trade, 'count_fp', 'size_fp');
         $amount = $this->safe_number($trade, 'count', $amountFp);
-        $rawSide = $this->safe_string_lower($trade, 'taker_side');
-        $outcomeObj = $this->safe_outcome($this->safe_string($market, 'outcome'), $market);
-        $marketInfo = $this->safe_dict($outcomeObj, 'info', array());
-        $requestedOutcomeLabel = $this->safe_string_lower($outcomeObj, 'label', $this->safe_string_lower($marketInfo, 'outcomeLabel'));
+        // taker_side is deprecated in favour of taker_outcome_side, which carries the same 'yes' | 'no' values
+        $rawSide = $this->safe_string_lower_2($trade, 'taker_outcome_side', 'taker_side');
         $outcomeSymbol = $this->safe_string($outcomeObj, 'outcome');
         $outcomeId = $this->safe_string_2($outcomeObj, 'outcomeId', 'id');
         $side = null;

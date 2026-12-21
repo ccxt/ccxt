@@ -21,14 +21,28 @@ import { boxedJavaType, exprJavaType } from './expr.js';
 import { typedReturnTable } from '../../../javaTypedCore.js';
 import { CCXT_TYPE_IMPORTS, JAVA_BARE_SIMPLE_IMPORTS, JAVA_UTIL_IMPORTS } from '../../../javaUtilImports.js';
 import {
+    ASYNC_TYPED_MAP_RETURNS,
     BASE_ASYNC_PARAM_OVERRIDES,
+    BASE_METHOD_RETURNS,
     BASE_OVERRIDE_SIGS,
     UNIFIED_TYPED_MAP_RETURNS,
     capitalizeJava,
     javaIdent,
+    javaReturnTypeOf,
     javaTypeOf,
     parsePairTypeArgs,
 } from './types.js';
+
+/** TypedSurface return types that *Core can return directly without an extra .thenApply stage. */
+const DIRECT_TYPED_CORE_RETURNS = new Set([
+    'Long',
+    'Double',
+    'String',
+    'Boolean',
+    'Map<String, Object>',
+    'List<Object>',
+    'List<String>',
+]);
 
 export interface JavaVarBinding {
     javaName: string;
@@ -49,11 +63,10 @@ export interface JavaMethodSpec {
     paramOptional: boolean[];
     /** Public return type (e.g. CompletableFuture<Order> for async, Order / Map<String, Object> / void for sync). */
     publicReturnType: string;
-    /** Core return type (for async methods: Object or void; for sync: same as publicReturnType). */
     coreReturnType: string;
     /** TypedSurface MethodInfo when this async method is a typed surface method. */
     typedInfo?: MethodInfo;
-    /** Optional .thenApply(...) suffix for async wrapper. */
+    projectResult?: (raw: string) => string;
     asyncConverter?: string;
 }
 
@@ -69,6 +82,11 @@ export class JavaPrintContext {
     hasListRequestBody = false;
     readonly typeCheckedVars = new Map<string, Set<string>>();
     readonly varAssignments = new Map<string, (Extract<IRStmt, { kind: 'assign' | 'compoundAssign' }> | string)[]>();
+    readonly promiseAllVars = new Set<string>();
+    readonly varPushes = new Map<string, IRExpr[]>();
+    readonly varMutatedAsArray = new Set<string>();
+    readonly varPassedToCall = new Set<string>();
+    readonly varDeclCounts = new Map<string, number>();
     localUsage = new Map<string, Set<string>>();
     readonly neededImports = new Set<string>();
 
@@ -80,6 +98,8 @@ export class JavaPrintContext {
     private anonClassDepth = 0;
     currentMethod: JavaMethodSpec | null = null;
     inAsyncCore = false;
+    inLambda = false;
+    inferredCoreType?: string;
     baseExpr?: (expr: IRExpr) => string | undefined;
     baseType?: (expr: IRExpr) => string | undefined;
     baseReturn?: (expr: IRExpr) => string;
@@ -157,6 +177,23 @@ export class JavaPrintContext {
             const spec = this.resolveMethodSpec(m);
             this.ownMethods.set(m.name, spec);
         }
+        if (!this.baseReturn) {
+            for (const m of cls.methods) {
+                const spec = this.ownMethods.get(m.name)!;
+                if (!spec.projectResult) continue;
+                if (spec.coreReturnType.startsWith('List<')
+                    && bodyReturnsAlreadyWrappedList(this, m.body, spec.coreReturnType.slice(5, -1))) {
+                    spec.projectResult = undefined;
+                    continue;
+                }
+                // Keep projection outside venue catch/finally blocks so failures still escape to the caller.
+                if (someIRNode(m.body, n => n.kind === 'tryStmt' && someIRNode(n, child => child.kind === 'returnStmt'))) {
+                    spec.asyncConverter = `.thenApply(res -> ${spec.projectResult('res')})`;
+                    spec.projectResult = undefined;
+                    spec.coreReturnType = 'Object';
+                }
+            }
+        }
         for (const m of cls.methods) {
             if (m.name === 'describe' || m.name === 'describeData') continue;
             collectClassUsage(m.body, this);
@@ -209,32 +246,18 @@ export class JavaPrintContext {
 
         let publicReturnType: string;
         let coreReturnType: string;
-        let asyncConverter: string | undefined;
+        let projectResult: JavaMethodSpec['projectResult'];
 
         if (effectiveAsync) {
             this.addImport('java.util.concurrent.CompletableFuture');
             if (typedInfo) {
-                publicReturnType = `CompletableFuture<${typedInfo.javaReturnType}>`;
-                this.registerTypeImports(typedInfo.javaReturnType);
-                coreReturnType = 'Object';
+                coreReturnType = typedInfo.javaReturnType;
+                publicReturnType = `CompletableFuture<${coreReturnType}>`;
+                this.registerTypeImports(coreReturnType);
                 if (typedInfo.isArray && typedInfo.elementType) {
-                    this.addImport('java.util.stream.Collectors');
-                    this.registerTypeImports(typedInfo.elementType);
-                    asyncConverter = `.thenApply(res -> res == null ? null : ((List<?>) res).stream().map(${typedInfo.elementType}::new).collect(Collectors.toList()))`;
-                } else if (typedInfo.javaReturnType === 'Long') {
-                    asyncConverter = '.thenApply(res -> (res instanceof Number n) ? n.longValue() : null)';
-                } else if (typedInfo.javaReturnType === 'Double') {
-                    asyncConverter = '.thenApply(res -> (res instanceof Number n) ? n.doubleValue() : null)';
-                } else if (typedInfo.javaReturnType === 'String') {
-                    asyncConverter = '.thenApply(res -> (String) res)';
-                } else if (typedInfo.javaReturnType === 'Boolean') {
-                    asyncConverter = '.thenApply(res -> (Boolean) res)';
-                } else if (typedInfo.javaReturnType === 'Map<String, Object>') {
-                    asyncConverter = '.thenApply(res -> (Map<String, Object>) res)';
-                } else if (typedInfo.javaReturnType === 'List<Object>') {
-                    asyncConverter = '.thenApply(res -> (List<Object>) res)';
-                } else {
-                    asyncConverter = `.thenApply(${typedInfo.javaReturnType}::new)`;
+                    projectResult = listProjection(typedInfo.elementType);
+                } else if (!DIRECT_TYPED_CORE_RETURNS.has(coreReturnType)) {
+                    projectResult = raw => `new ${coreReturnType}(${raw})`;
                 }
             } else if (this.isWs && m.name === 'fetchOrderBookSnapshot') {
                 publicReturnType = 'CompletableFuture<Void>';
@@ -246,22 +269,22 @@ export class JavaPrintContext {
             } else {
                 const inner = m.returnType.kind === 'promise' ? m.returnType.inner : m.returnType;
                 const raw = m.rawReturnTypeName?.match(/^Promise<(.+)>$/)?.[1];
-                const dto = !m.isOverride && raw ? UNIFIED_TYPED_MAP_RETURNS[raw.replace(/\[\]$/, '')] : undefined;
+                const dto = !m.isOverride && raw ? ASYNC_TYPED_MAP_RETURNS[raw.replace(/\[\]$/, '')] : undefined;
                 const isArray = raw?.endsWith('[]');
-                const inferred = javaTypeOf(inner, raw);
+                const inferred = javaReturnTypeOf(inner, raw);
                 const innerJava = dto ? (isArray ? `List<${dto}>` : dto) : inferred === 'void' ? 'Object' : inferred;
                 this.registerTypeImports(innerJava);
                 publicReturnType = `CompletableFuture<${innerJava}>`;
-                coreReturnType = 'Object';
+                coreReturnType = innerJava;
                 if (dto && isArray) {
-                    this.addImport('java.util.stream.Collectors');
-                    asyncConverter = `.thenApply(res -> res == null ? null : ((List<?>) res).stream().map(${dto}::new).collect(Collectors.toList()))`;
+                    projectResult = listProjection(dto);
+                } else if (dto && bodyCanReturnNull(m.body)) {
+                    projectResult = raw => {
+                        if (raw === 'null') return raw;
+                        return `java.util.Optional.ofNullable(${raw}).map(${dto}::new).orElse(null)`;
+                    };
                 } else if (dto) {
-                    asyncConverter = `.thenApply(res -> res == null ? null : new ${dto}(res))`;
-                } else if (innerJava === 'Long' || innerJava === 'Double') {
-                    asyncConverter = `.thenApply(res -> (res instanceof Number n) ? n.${innerJava.toLowerCase()}Value() : null)`;
-                } else if (innerJava !== 'Object') {
-                    asyncConverter = `.thenApply(res -> (${innerJava}) res)`;
+                    projectResult = raw => `new ${dto}(${raw})`;
                 }
             }
         } else {
@@ -286,18 +309,17 @@ export class JavaPrintContext {
             publicReturnType,
             coreReturnType,
             typedInfo,
-            asyncConverter,
+            projectResult,
         };
     }
 
     private resolveParamType(m: IRMethod, p: IRParam, index: number, effectiveAsync = m.isAsync): string {
-        // If overriding a BaseExchange/Exchange method, prefer baseParamTypes when available
+        // If overriding a BaseExchange/Exchange method, always preserve the base parameter type
+        // (including Object) so Java overrides instead of creating an unreachable overload.
         if (m.isOverride && m.baseParams && index < m.baseParams.length) {
             const bp = m.baseParams[index];
             const bt = javaTypeOf(bp.type, bp.rawTypeName);
-            if (bt !== 'Object' || p.type.kind === 'any') {
-                return bt;
-            }
+            return bt === 'void' ? 'Object' : bt;
         }
         // Handle special WS/REST params where TS says `any` or `number` (e.g. fromEn scale, priceKey, amountKey)
         const t = javaTypeOf(p.type, p.rawTypeName);
@@ -317,7 +339,7 @@ export class JavaPrintContext {
         if (raw && UNIFIED_TYPED_MAP_RETURNS[raw]) {
             return UNIFIED_TYPED_MAP_RETURNS[raw];
         }
-        const t = javaTypeOf(m.returnType, raw);
+        const t = javaReturnTypeOf(m.returnType, raw);
         // Non-override sync helper methods returning TS `number`/`Num` (e.g. toEn -> parseToNumeric)
         // may return Long or Double at runtime; keep as Object to preserve integer formatting.
         if (!m.isOverride && t === 'Double') return 'Object';
@@ -331,12 +353,18 @@ export class JavaPrintContext {
     // Scope & temp variable management
     // -----------------------------------------------------------------------
 
-    beginMethod(spec: JavaMethodSpec, params: IRParam[], body?: unknown): void {
+    beginMethod(spec: JavaMethodSpec, params: IRParam[], body?: readonly IRStmt[] | IRNode): void {
         this.currentMethod = spec;
+        this.inferredCoreType = undefined;
         this.scopes = [new Map()];
         this.methodUsedNames = new Set();
         this.typeCheckedVars.clear();
         this.varAssignments.clear();
+        this.promiseAllVars.clear();
+        this.varPushes.clear();
+        this.varMutatedAsArray.clear();
+        this.varPassedToCall.clear();
+        this.varDeclCounts.clear();
         this.tempCounter = 0;
         const tsByJavaName = new Map<string, IRParam>();
         for (const p of params) {
@@ -399,6 +427,11 @@ export class JavaPrintContext {
         this.methodUsedNames.clear();
         this.typeCheckedVars.clear();
         this.varAssignments.clear();
+        this.promiseAllVars.clear();
+        this.varPushes.clear();
+        this.varMutatedAsArray.clear();
+        this.varPassedToCall.clear();
+        this.varDeclCounts.clear();
         this.localUsage.clear();
     }
 
@@ -476,6 +509,16 @@ export class JavaPrintContext {
 
     formatComment(comment: IRComment, indent: string): string[] {
         const lines = splitCommentLines(comment);
+        if (comment.kind === 'jsdoc') {
+            const content = lines.map((line, i) => {
+                if (i === 0) line = line.replace(/^\/\*\*/, '');
+                if (i === lines.length - 1) line = line.replace(/\*\/$/, '');
+                return line.replace(/^\s*\*\s?/, '').trim();
+            }).filter(line => line && !isDocBoilerplate(line));
+            if (!content.length) return [];
+            if (content.length === 1) return [`${indent}/** ${content[0]} */`];
+            return [`${indent}/**`, ...content.map(line => `${indent} * ${line}`), `${indent} */`];
+        }
         return lines.map((line) => {
             if (line.startsWith('*')) {
                 return `${indent} ${line}`;
@@ -489,6 +532,31 @@ export class JavaPrintContext {
         for (const c of comments.leading) {
             out.push(...this.formatComment(c, indent));
         }
+    }
+}
+
+// Match complete standard lines only; suffixes often carry venue-specific constraints.
+function isDocBoilerplate(line: string): boolean {
+    if (/^@(?:method|ignore|deprecated)$|^@name\s+\S+$/.test(line)) return true;
+    if (/^@returns?\s/.test(line)) {
+        const text = line.replace(/^@returns?\s+(?:\{[^}]+\}\s+)?/, '');
+        return /^(?:(?:the )?response from the exchange|(?:the )?exchange response|an array of objects representing market data)\.?$/i.test(text)
+            || /^an? (?:(?:list|dictionary|array) of )?\[[a-z -]+ structures?\](?:\{@link https:\/\/docs\.ccxt\.com\/[^\s}]+\}|\(https:\/\/docs\.ccxt\.com\/[^\s)]+\))\.?$/i.test(text);
+    }
+    const param = /^@param\s+\{[^}]+\}\s+\[?(\w+)\]?\s+(.+?)\.?$/.exec(line);
+    if (!param) return false;
+    const text = param[2].toLowerCase();
+    switch (param[1]) {
+    case 'params': return /^(?:extra|additional|optional) (?:parameters|params) specific to (?:the )?exchange (?:api )?endpoint$/.test(text);
+    case 'symbol': return /^unified (?:market )?symbol(?: of the market(?: (?:the order was made in|orders were made in|to create an order in|to fetch (?:the ticker|the order book|trades|ohlcv data) for))?)?$/.test(text);
+    case 'symbols': return /^(?:a )?list of unified market symbols$/.test(text);
+    case 'code': return text === 'unified currency code';
+    case 'id': return text === 'order id';
+    case 'timeframe': return /^(?:the )?length of time each candle represents$/.test(text);
+    case 'since': return /^timestamp in (?:ms|milliseconds)(?: of the earliest (?:trade|candle|order) to fetch)?$/.test(text)
+        || /^the earliest time in ms to fetch (?:(?:open |closed |canceled )?orders|trades|deposits|withdrawals|transactions|transfers|candles) for$/.test(text);
+    case 'limit': return /^(?:the )?maximum (?:number|amount) of (?:order book entries|orders?|trades?|candles|deposits|withdrawals|transactions|transfers|positions|results)(?: structures)? to (?:retrieve|return|fetch)$/.test(text);
+    default: return false;
     }
 }
 
@@ -643,17 +711,168 @@ function addAssignedExprKinds(val: unknown, kinds: Set<string>): void {
     recordTypeKinds(cur.type, kinds);
 }
 
+function unwrapParenExpr(e: IRExpr): IRExpr {
+    let cur = e;
+    while (cur.kind === 'paren') cur = cur.expr;
+    return cur;
+}
+
+function listProjection(element: string): (raw: string) => string {
+    return raw => {
+        if (raw === 'null') return raw;
+        return `BaseExchange.toArray(${raw}, ${element}.class, ${element}::new)`;
+    };
+}
+
+function bodyCanReturnNull(body: readonly IRStmt[]): boolean {
+    let found = false;
+    const visit = (node: IRNode): void => {
+        if (found || node.kind === 'lambda') return;
+        if (node.kind === 'returnStmt') {
+            if (!node.value) {
+                found = true;
+                return;
+            }
+            const v = unwrapParenExpr(node.value);
+            if (v.kind === 'nullLit') {
+                found = true;
+                return;
+            }
+        }
+        forEachIRChild(node, visit);
+    };
+    for (let i = 0; i < body.length; i++) visit(body[i]);
+    return found;
+}
+
+function bodyReturnsAlreadyWrappedList(ctx: JavaPrintContext, body: readonly IRStmt[], elemDto: string): boolean {
+    const returns: Array<Extract<IRStmt, { kind: 'returnStmt' }>> = [];
+    const decls = new Map<string, { init?: IRExpr; count: number }>();
+    const reassigned = new Set<string>();
+    const mutatedNonPush = new Set<string>();
+    const pushes = new Map<string, IRExpr[]>();
+
+    const visit = (node: IRNode): void => {
+        if (node.kind === 'lambda') return;
+        if (node.kind === 'returnStmt') {
+            returns.push(node);
+        } else if (node.kind === 'varDecl') {
+            const prev = decls.get(node.name);
+            decls.set(node.name, { init: node.init, count: (prev?.count ?? 0) + 1 });
+        } else if (node.kind === 'assign' || node.kind === 'compoundAssign') {
+            const tgt = unwrapParenExpr(node.target);
+            if (tgt.kind === 'varRef') reassigned.add(tgt.name);
+        } else if (node.kind === 'arrayDestructure' || node.kind === 'objectDestructure') {
+            for (const t of node.targets) {
+                if (t) reassigned.add(t.name);
+            }
+        } else if (node.kind === 'arrPush') {
+            const tgt = unwrapParenExpr(node.target);
+            if (tgt.kind === 'varRef') {
+                let arr = pushes.get(tgt.name);
+                if (!arr) pushes.set(tgt.name, arr = []);
+                arr.push(node.item);
+            }
+        } else if (node.kind === 'arrSet' || node.kind === 'arrPop' || node.kind === 'arrShift') {
+            const tgt = unwrapParenExpr(node.target);
+            if (tgt.kind === 'varRef') mutatedNonPush.add(tgt.name);
+        }
+        forEachIRChild(node, visit);
+    };
+    for (let i = 0; i < body.length; i++) visit(body[i]);
+    if (returns.length === 0) return false;
+
+    const isDirectDtoExpr = (e: IRExpr, dtoVars: Set<string>): boolean => {
+        const u = unwrapParenExpr(e);
+        if (u.kind === 'varRef') return dtoVars.has(u.name);
+        if (u.kind === 'methodCall' && u.receiver.kind === 'thisRef') {
+            const own = ctx.ownMethods.get(u.method);
+            if (own) return own.publicReturnType === elemDto;
+            return BASE_METHOD_RETURNS[u.method] === elemDto;
+        }
+        return false;
+    };
+
+    const constDtoVars = new Set<string>();
+    for (const [name, info] of decls) {
+        if (info.count === 1 && !reassigned.has(name) && info.init && isDirectDtoExpr(info.init, constDtoVars)) {
+            constDtoVars.add(name);
+        }
+    }
+
+    const wrappedListVars = new Set<string>();
+    for (const [name, info] of decls) {
+        if (info.count !== 1 || reassigned.has(name) || mutatedNonPush.has(name) || !info.init) continue;
+        const initU = unwrapParenExpr(info.init);
+        if (initU.kind !== 'arrayLit' || initU.elements.some((el) => el.spread)) continue;
+        if (!initU.elements.every((el) => isDirectDtoExpr(el.expr, constDtoVars))) continue;
+        const varPushes = pushes.get(name) ?? [];
+        if (!varPushes.every((item) => isDirectDtoExpr(item, constDtoVars))) continue;
+        wrappedListVars.add(name);
+    }
+
+    const isWrappedListExpr = (e: IRExpr): boolean => {
+        const u = unwrapParenExpr(e);
+        if (u.kind === 'nullLit') return true;
+        if (u.kind === 'arrayLit' && !u.elements.some((el) => el.spread)) {
+            return u.elements.every((el) => isDirectDtoExpr(el.expr, constDtoVars));
+        }
+        if (u.kind === 'varRef') return wrappedListVars.has(u.name);
+        if (u.kind === 'ternary') {
+            return isWrappedListExpr(u.thenExpr) && isWrappedListExpr(u.elseExpr);
+        }
+        const call = u.kind === 'awaitExpr' ? unwrapParenExpr(u.expr) : u;
+        if (call.kind === 'methodCall' && call.receiver.kind === 'thisRef') {
+            if (elemDto === 'MarketInterface' && call.method === 'parseMarkets') return true;
+            const own = ctx.ownMethods.get(call.method);
+            if (own) {
+                return own.publicReturnType === `CompletableFuture<List<${elemDto}>>`
+                    || own.publicReturnType === `List<${elemDto}>`;
+            }
+            const typed = ctx.typedTable.get(call.method);
+            if (typed?.isArray && typed.elementType === elemDto) return true;
+        }
+        return false;
+    };
+
+    return returns.every((ret) => !ret.value || isWrappedListExpr(ret.value));
+}
+
 function collectVarAssignments(ctx: JavaPrintContext, root: IRNode | readonly IRStmt[]): void {
     walkIR(root, (stmt) => {
-        if (stmt.kind === 'assign' || stmt.kind === 'compoundAssign') {
-            let target = stmt.target;
-            while (target.kind === 'paren') target = target.expr;
+        if (stmt.kind === 'varDecl') {
+            ctx.varDeclCounts.set(stmt.name, (ctx.varDeclCounts.get(stmt.name) ?? 0) + 1);
+        } else if (stmt.kind === 'assign' || stmt.kind === 'compoundAssign') {
+            const target = unwrapParenExpr(stmt.target);
             if (target.kind === 'varRef') ctx.recordAssignment(target.name, stmt);
         } else if (stmt.kind === 'arrayDestructure' && !stmt.isConst) {
             const pair = parsePairTypeArgs(exprJavaType(ctx, stmt.init));
             for (let i = 0; i < stmt.targets.length; i++) {
                 const target = stmt.targets[i];
                 if (target) ctx.recordAssignment(target.name, pair?.[i] ?? javaTypeOf(target.type));
+            }
+        } else if (stmt.kind === 'promiseAll') {
+            const arg = unwrapParenExpr(stmt.arg);
+            if (arg.kind === 'varRef') ctx.promiseAllVars.add(arg.name);
+        } else if (stmt.kind === 'arrPush') {
+            const target = unwrapParenExpr(stmt.target);
+            if (target.kind === 'varRef') {
+                let arr = ctx.varPushes.get(target.name);
+                if (!arr) ctx.varPushes.set(target.name, arr = []);
+                arr.push(stmt.item);
+            }
+        } else if (stmt.kind === 'arrSet' || stmt.kind === 'arrPop' || stmt.kind === 'arrShift' || stmt.kind === 'arrReverse') {
+            const target = unwrapParenExpr(stmt.target);
+            if (target.kind === 'varRef') ctx.varMutatedAsArray.add(target.name);
+        } else if (stmt.kind === 'arrConcat') {
+            const t1 = unwrapParenExpr(stmt.target);
+            const t2 = unwrapParenExpr(stmt.other);
+            if (t1.kind === 'varRef') ctx.varPassedToCall.add(t1.name);
+            if (t2.kind === 'varRef') ctx.varPassedToCall.add(t2.name);
+        } else if (stmt.kind === 'methodCall' || stmt.kind === 'superCall' || stmt.kind === 'funcCall' || stmt.kind === 'staticCall' || stmt.kind === 'newExpr') {
+            for (const a of stmt.args) {
+                const au = unwrapParenExpr(a);
+                if (au.kind === 'varRef') ctx.varPassedToCall.add(au.name);
             }
         }
     });

@@ -28,48 +28,36 @@ public partial class BaseTest
         //
         // case #1, should prevail: param
         //
-        var pair1 = exchange.handleMarketTypeAndParams("fetchX", market, initialParams, "valueDefault");
-        object marketType1 = pair1[0];
-        object params1 = pair1[1];
+        (string? marketType1, IDictionary<string, object> params1) = exchange.handleMarketTypeAndParams("fetchX", market, initialParams, "valueDefault");
         Assert((initialParams?.ContainsKey("defaultType") == true));
-        Assert(!(((params1 as IDictionary<string, object>)?.ContainsKey("defaultType") == true)));
-        Assert((marketType1 is "valueFromParam"));
+        Assert(!((params1?.ContainsKey("defaultType") == true)));
+        Assert(EqualityComparer<object>.Default.Equals(marketType1, "valueFromParam"));
         //
         // case #2, should prevail: market.type
         //
-        var pair2 = exchange.handleMarketTypeAndParams("fetchX", market, new Dictionary<string, object>(), "valueDefault");
-        object marketType2 = pair2[0];
-        object params2 = pair2[1];
-        Assert((marketType2 is "spot"));
+        (string? marketType2, IDictionary<string, object> params2) = exchange.handleMarketTypeAndParams("fetchX", market, new Dictionary<string, object>(), "valueDefault");
+        Assert(EqualityComparer<object>.Default.Equals(marketType2, "spot"));
         //
         // case #3, should prevail: valueDefault
         //
-        var pair3 = exchange.handleMarketTypeAndParams("fetchX", null, new Dictionary<string, object>(), "valueDefault");
-        object marketType3 = pair3[0];
-        object params3 = pair3[1];
-        Assert((marketType3 is "valueDefault"));
+        (string? marketType3, IDictionary<string, object> params3) = exchange.handleMarketTypeAndParams("fetchX", null, new Dictionary<string, object>(), "valueDefault");
+        Assert(EqualityComparer<object>.Default.Equals(marketType3, "valueDefault"));
         //
         // case #4, should prevail: method options
         //
-        var pair4 = exchange.handleMarketTypeAndParams("fetchX", null, new Dictionary<string, object>());
-        object marketType4 = pair4[0];
-        object params4 = pair4[1];
-        Assert((marketType4 is "valueFromMethodOptions"));
+        (string? marketType4, IDictionary<string, object> params4) = exchange.handleMarketTypeAndParams("fetchX", null, new Dictionary<string, object>());
+        Assert(EqualityComparer<object>.Default.Equals(marketType4, "valueFromMethodOptions"));
         //
         // case #5, should prevail: options
         //
-        var pair5 = exchange.handleMarketTypeAndParams("fetchY", null, new Dictionary<string, object>(), null);
-        object marketType5 = pair5[0];
-        object params5 = pair5[1];
-        Assert((marketType5 is "option"));
+        (string? marketType5, IDictionary<string, object> params5) = exchange.handleMarketTypeAndParams("fetchY", null, new Dictionary<string, object>(), null);
+        Assert(EqualityComparer<object>.Default.Equals(marketType5, "option"));
         //
         // case #6, should prevail: spot (because hardcoded in base)
         //
         exchange.options["defaultType"] = null;
-        var pair6 = exchange.handleMarketTypeAndParams("fetchY", null, new Dictionary<string, object>(), null);
-        object marketType6 = pair6[0];
-        object params6 = pair6[1];
-        Assert((marketType6 is "spot"));
+        (string? marketType6, IDictionary<string, object> params6) = exchange.handleMarketTypeAndParams("fetchY", null, new Dictionary<string, object>(), null);
+        Assert(EqualityComparer<object>.Default.Equals(marketType6, "spot"));
         // fake assertion to avoid unused vars
         Assert(((((((params1 != null) || (params2 != null)) || (params3 != null)) || (params4 != null)) || (params5 != null)) || (params6 != null)));
     }
@@ -87,35 +75,23 @@ public partial class BaseTest
                 },
             },
         });
-        var pair1 = exchange.handleMarginModeAndParams("fetchX", new Dictionary<string, object>(), "cross");
-        string marginMode = pair1.Item1;
-        IDictionary<string, object> params1 = pair1.Item2;
-        Assert((marginMode == "isolated"));
-        var pair2 = exchange.handleOptionBoolAndParams(new Dictionary<string, object>(), "fetchX", "uta", false);
-        bool? uta = pair2.Item1;
-        IDictionary<string, object> params2 = pair2.Item2;
+        (string? marginMode, IDictionary<string, object> params1) = exchange.handleMarginModeAndParams("fetchX", new Dictionary<string, object>(), "cross");
+        Assert(EqualityComparer<object>.Default.Equals(marginMode, "isolated"));
+        (bool? uta, IDictionary<string, object> params2) = exchange.handleOptionBoolAndParams(new Dictionary<string, object>(), "fetchX", "uta", false);
         Assert(uta);
-        var pair3 = exchange.handleOptionStringAndParams(new Dictionary<string, object>(), "fetchX", "absentKey", "fallback");
-        string absent = pair3.Item1;
-        IDictionary<string, object> params3 = pair3.Item2;
-        Assert((absent == "fallback"));
-        var pair4 = exchange.handleOptionStringAndParams(new Dictionary<string, object> {
+        (string? absent, IDictionary<string, object> params3) = exchange.handleOptionStringAndParams(new Dictionary<string, object>(), "fetchX", "absentKey", "fallback");
+        Assert(EqualityComparer<object>.Default.Equals(absent, "fallback"));
+        (string? fromParams, IDictionary<string, object> params4) = exchange.handleOptionStringAndParams(new Dictionary<string, object> {
             ["absentKey"] = "p",
         }, "fetchX", "absentKey", "fallback");
-        string fromParams = pair4.Item1;
-        IDictionary<string, object> params4 = pair4.Item2;
-        Assert((fromParams == "p"));
+        Assert(EqualityComparer<object>.Default.Equals(fromParams, "p"));
         Assert(!((params4?.ContainsKey("absentKey") == true)));
         // "true"/"false" strings and 1/0 numbers read as booleans; any other present non-boolean throws
-        var pair5 = exchange.handleOptionBoolAndParams(new Dictionary<string, object>(), "fetchX", "boolString", true);
-        bool? boolString = pair5.Item1;
-        IDictionary<string, object> params5 = pair5.Item2;
+        (bool? boolString, IDictionary<string, object> params5) = exchange.handleOptionBoolAndParams(new Dictionary<string, object>(), "fetchX", "boolString", true);
         Assert((boolString == false));
-        var pair6 = exchange.handleOptionBoolAndParams(new Dictionary<string, object> {
+        (bool? boolNumber, IDictionary<string, object> params6) = exchange.handleOptionBoolAndParams(new Dictionary<string, object> {
             ["boolNumber"] = 1,
         }, "fetchX", "boolNumber", false);
-        bool? boolNumber = pair6.Item1;
-        IDictionary<string, object> params6 = pair6.Item2;
         Assert((boolNumber == true));
         Assert(!((params6?.ContainsKey("boolNumber") == true)));
         bool caught = false;

@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::hollaex::Hollaex;
 use crate::exchange::ExchangeRuntime;
 
@@ -58,7 +59,7 @@ impl Hollaex {
     }
 
     /// Auto-generated wrapper for the `publicGetChart` implicit endpoint.
-    pub async fn public_get_chart(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_chart(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_chart", optional_args).await
     }
 
@@ -158,7 +159,7 @@ impl Hollaex {
     }
 
     /// Auto-generated wrapper for the `privateDeleteOrderAll` implicit endpoint.
-    pub async fn private_delete_order_all(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_delete_order_all(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_delete_order_all", optional_args).await
     }
 

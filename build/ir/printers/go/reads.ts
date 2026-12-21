@@ -45,7 +45,11 @@ export function collectionReadUse(methods: ReadonlyMap<string, IRMethod>, call: 
         const returned = new Set<IRExpr>();
         const readers: Extract<IRExpr, { kind: 'methodCall' }>[] = [];
         const sources = new Map<string, IRExpr[]>();
-        const unknownSources = new Set(method.params.map(p => p.name));
+        const wsMessage = /^handle/.test(method.name)
+            && method.params[0]?.type.kind === 'class' && method.params[0].type.name === 'Client'
+            && method.params[1]?.type.kind === 'dict' && method.params[1].name === 'message'
+            ? method.params[1].name : undefined;
+        const unknownSources = new Set(method.params.map(p => p.name).filter(n => n !== wsMessage));
         const mutated = new Set<string>();
         const bags = new Set(method.params.filter(p => p.type.kind === 'dict' && (p.isOptional || p.defaultValue)).map(p => p.name));
         function source(name: string, value: IRExpr): void {
@@ -94,6 +98,7 @@ export function collectionReadUse(methods: ReadonlyMap<string, IRMethod>, call: 
             switch (value.kind) {
             case 'varRef': {
                 if (seen.has(value.name) || unknownSources.has(value.name) || mutated.has(value.name)) return false;
+                if (value.name === wsMessage) return true;
                 const writes = sources.get(value.name);
                 return !!writes && writes.every(v => decoded(v, new Set(seen).add(value.name)));
             }

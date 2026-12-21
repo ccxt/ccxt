@@ -296,6 +296,7 @@ class ndax extends \ccxt\async\ndax {
         //     ]
         //
         $updates = $this->last_update_by_market($payload, 8);
+        $keys = (is_array($this->timeframes) ? array_keys($this->timeframes) : array());
         for ($i = 0; $i < count($payload); $i++) {
             $ohlcv = $this->safe_list($payload, $i);
             $marketId = $this->safe_string($ohlcv, 8);
@@ -303,8 +304,6 @@ class ndax extends \ccxt\async\ndax {
             $symbol = $this->safe_string($market, 'symbol', '');
             $lastIndex = $this->safe_integer($updates, $marketId);
             $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
-            $timeframes = $this->extend(array(), $this->timeframes);
-            $keys = (is_array($timeframes) ? array_keys($timeframes) : array());
             for ($j = 0; $j < count($keys); $j++) {
                 $timeframe = $keys[$j];
                 $interval = $this->safe_string($this->timeframes, $timeframe, $timeframe);
@@ -329,7 +328,7 @@ class ndax extends \ccxt\async\ndax {
                 }
                 $current = $this->safe_dict($this->ohlcvs, $symbol, array());
                 $stored = $current[$timeframe];
-                $candles = $this->to_array($stored);
+                $candles = $stored;
                 $length = count($candles);
                 $previous = $this->safe_list($candles, $length - 1, $parsed);
                 $previousTimestamp = $this->safe_integer($previous, 0);

@@ -3963,7 +3963,7 @@ class kucoin extends Exchange {
         //     ]
         //
         $timestampString = $this->safe_string($ohlcv, 0);
-        if ($timestampString !== null && strlen($timestampString) <= 10) {
+        if ($timestampString !== null && mb_strlen($timestampString) <= 10) {
             // kucoin spot and uta return seconds timestamps
             return array(
                 $this->safe_timestamp($ohlcv, 0),
@@ -8695,7 +8695,7 @@ class kucoin extends Exchange {
             if ($numTxidParts > 1) {
                 $txidAddress = $txidParts[1];
                 if ($address === null) {
-                    if (strlen($txidAddress) > 1) {
+                    if (mb_strlen($txidAddress) > 1) {
                         $address = $txidAddress;
                     }
                 }

@@ -22,9 +22,7 @@ public partial class backpack : ccxt.backpack
     */
     public async virtual Task<IDictionary<string, object>> prepareWsStockParams(string methodName, IDictionary<string, object> parameters)
     {
-        (bool?, IDictionary<string, object>) _tuple1 = this.handleOptionBoolAndParams(parameters, methodName, "stock");
-        bool? stock = _tuple1.Item1;
-        IDictionary<string, object> query = _tuple1.Item2;
+        (bool? stock, IDictionary<string, object> query) = this.handleOptionBoolAndParams(parameters, methodName, "stock");
         if ((this.markets == null))
         {
             await this.loadMarkets();
@@ -91,19 +89,17 @@ public partial class backpack : ccxt.backpack
         List<object> topics = new List<object>();
         List<object> topicNames = new List<object>();
         List<object> messageHashes = new List<object>();
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item2) == true ? _item2 : null)?.TryGetValue("public", out var _item3) == true ? _item3 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item1) == true ? _item1 : null)?.TryGetValue("public", out var _item2) == true ? _item2 : null));
         WebSocketClient client = this.client(url);
         string kind = ((((bidAsk == true))) ? "bidask" : "ticker");
-        for (int i = 0; i < (normalized).Count; i++)
+        for (int i = 0; i < ((normalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)normalized[i]));
             if (((((symbols == null)) && ((((stock == true) || ((explicitSource == "External"))) || ((channel != null))))) && (((market != null && market.ContainsKey("stock") ? market["stock"] : null) is not true))))
             {
                 continue;
             }
-            IList<object> _tuple4 = this.handleStockParams(methodName, query, market);
-            bool? marketStock = ((bool?)_tuple4[0]);
-            IDictionary<string, object> marketParams = ((IDictionary<string, object>)_tuple4[1]);
+            (bool? marketStock, IDictionary<string, object> marketParams) = this.handleStockParams(methodName, query, market);
             bool isRfq = (this.safeString((market != null && market.ContainsKey("info") ? market["info"] : null), "marketType") == "RFQ");
             string source = explicitSource;
             if ((source == null))
@@ -231,7 +227,7 @@ public partial class backpack : ccxt.backpack
         {
             await this.loadMarkets();
         }
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item5) == true ? _item5 : null)?.TryGetValue("public", out var _item6) == true ? _item6 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item3) == true ? _item3 : null)?.TryGetValue("public", out var _item4) == true ? _item4 : null));
         string method = "SUBSCRIBE";
         if ((unwatch == true))
         {
@@ -252,7 +248,7 @@ public partial class backpack : ccxt.backpack
         parameters ??= new Dictionary<string, object>();
         unwatch ??= false;
         this.checkRequiredCredentials();
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item7) == true ? _item7 : null)?.TryGetValue("private", out var _item8) == true ? _item8 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item5) == true ? _item5 : null)?.TryGetValue("private", out var _item6) == true ? _item6 : null));
         string instruction = "subscribe";
         string ts = this.numberToString(this.nonce());
         string method = "SUBSCRIBE";
@@ -279,7 +275,7 @@ public partial class backpack : ccxt.backpack
     {
         WebSocketClient client = this.client(url);
         this.watchMultiple<object>(url, messageHashes, message, messageHashes);
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string messageHash = this.safeString(messageHashes, i, "");
             string subMessageHash = (messageHash).Replace("unsubscribe:", "");
@@ -307,9 +303,9 @@ public partial class backpack : ccxt.backpack
                 string timeframe = this.safeString(splitHashes, 3);
                 if (((((symbol != null)) && ((timeframe != null))) && ((this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol)))))
                 {
-                    if ((((symbol) is string _key10 && this.ohlcvs?.TryGetValue(_key10, out var _item9) == true ? _item9 : null) is { } _map11 && (timeframe) is string _key12 && _map11.ContainsKey(_key12)))
+                    if ((((symbol) is string _key8 && this.ohlcvs?.TryGetValue(_key8, out var _item7) == true ? _item7 : null) is { } _map9 && (timeframe) is string _key10 && _map9.ContainsKey(_key10)))
                     {
-                        ((symbol) is string _key14 && this.ohlcvs?.TryGetValue(_key14, out var _item13) == true ? _item13 : null).Remove(timeframe);
+                        ((symbol) is string _key12 && this.ohlcvs?.TryGetValue(_key12, out var _item11) == true ? _item11 : null).Remove(timeframe);
                     }
                 }
             }
@@ -365,7 +361,7 @@ public partial class backpack : ccxt.backpack
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> tickers = await this.subscribeWsTickers("watchTicker", new List<object>() { symbol }, parameters);
-        return ccxt.BaseExchange.ToTicker((tickers != null && (this.symbol(symbol)) is { } _k15 && tickers.ContainsKey(_k15) ? tickers[_k15] : null));
+        return ccxt.BaseExchange.ToTicker((tickers != null && (this.symbol(symbol)) is { } _k13 && tickers.ContainsKey(_k13) ? tickers[_k13] : null));
     }
 
     /**
@@ -475,10 +471,10 @@ public partial class backpack : ccxt.backpack
         Dictionary<string, object> fallbackMarket = this.safeMarket(marketId);
         string fallbackSymbol = this.safeSymbol(marketId, fallbackMarket);
         ccxt.Ticker fallbackTicker = this.parseWsTicker(ticker, fallbackMarket);
-        Dictionary<string, object> _payload16 = ccxt.BaseExchange.FromTicker(fallbackTicker);
+        Dictionary<string, object> _payload14 = ccxt.BaseExchange.FromTicker(fallbackTicker);
         string fallbackHash = (("ticker" + ":") + fallbackSymbol);
-        this.tickers[fallbackSymbol] = _payload16;
-        client.resolve(_payload16, fallbackHash);
+        this.tickers[fallbackSymbol] = _payload14;
+        client.resolve(_payload14, fallbackHash);
     }
 
     public virtual ccxt.Ticker parseWsTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
@@ -535,16 +531,16 @@ public partial class backpack : ccxt.backpack
             Dictionary<string, object> market = this.market(symbol);
             Int64? timestamp = this.safeInteger(data, "timestamp");
             ccxt.Ticker parsed = this.safeTicker(new Dictionary<string, object>() { { "symbol", symbol }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "bid", this.safeString(data, "bid") }, { "ask", this.safeString(data, "ask") }, { "info", data } }, market);
-            Dictionary<string, object> _payload17 = ccxt.BaseExchange.FromTicker(parsed);
+            Dictionary<string, object> _payload15 = ccxt.BaseExchange.FromTicker(parsed);
             if ((this.safeBool(subscription, "bidAsk", false) == true))
             {
-                this.bidsasks[symbol] = _payload17;
+                this.bidsasks[symbol] = _payload15;
             }
             else
             {
-                this.tickers[symbol] = _payload17;
+                this.tickers[symbol] = _payload15;
             }
-            client.resolve(_payload17, messageHash);
+            client.resolve(_payload15, messageHash);
         }
         return (hashesLength > 0L);
     }
@@ -620,9 +616,9 @@ public partial class backpack : ccxt.backpack
             }
             Dictionary<string, object> market = this.market(symbol);
             ccxt.Ticker parsedBidAsk = this.parseWsBidAsk(data, market);
-            Dictionary<string, object> _payload18 = ccxt.BaseExchange.FromTicker(parsedBidAsk);
-            this.bidsasks[symbol] = _payload18;
-            client.resolve(_payload18, messageHash);
+            Dictionary<string, object> _payload16 = ccxt.BaseExchange.FromTicker(parsedBidAsk);
+            this.bidsasks[symbol] = _payload16;
+            client.resolve(_payload16, messageHash);
         }
         if ((hashesLength > 0L))
         {
@@ -632,10 +628,10 @@ public partial class backpack : ccxt.backpack
         Dictionary<string, object> fallbackMarket = this.safeMarket(marketId);
         string fallbackSymbol = this.safeSymbol(marketId, fallbackMarket);
         ccxt.Ticker fallbackBidAsk = this.parseWsBidAsk(data, fallbackMarket);
-        Dictionary<string, object> _payload19 = ccxt.BaseExchange.FromTicker(fallbackBidAsk);
+        Dictionary<string, object> _payload17 = ccxt.BaseExchange.FromTicker(fallbackBidAsk);
         string fallbackHash = (("bidask" + ":") + fallbackSymbol);
-        this.bidsasks[fallbackSymbol] = _payload19;
-        client.resolve(_payload19, fallbackHash);
+        this.bidsasks[fallbackSymbol] = _payload17;
+        client.resolve(_payload17, fallbackHash);
     }
 
     public virtual ccxt.Ticker parseWsBidAsk(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
@@ -686,7 +682,7 @@ public partial class backpack : ccxt.backpack
         IDictionary<string, object> query = await this.prepareWsStockParams("watchOHLCV", parameters);
         Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>> result = await this.WatchOHLCVForSymbols(new List<object>() { new List<object>() { symbol, timeframe } }, since, limit, query);
         Dictionary<string, List<ccxt.OHLCV>> bySymbol = (result != null && symbol != null && result.ContainsKey(symbol) ? result[symbol] : null);
-        return (timeframe != null && bySymbol?.TryGetValue(timeframe, out var _item20) == true ? _item20 : default(List<ccxt.OHLCV>));
+        return (timeframe != null && bySymbol?.TryGetValue(timeframe, out var _item18) == true ? _item18 : default(List<ccxt.OHLCV>));
     }
 
     /**
@@ -726,7 +722,7 @@ public partial class backpack : ccxt.backpack
     {
         parameters ??= new Dictionary<string, object>();
         IDictionary<string, object> query = await this.prepareWsStockParams("watchOHLCVForSymbols", parameters);
-        Int64 symbolsLength = (symbolsAndTimeframes).Count;
+        Int64 symbolsLength = ((symbolsAndTimeframes)?.Count ?? 0);
         if (((symbolsLength == 0L) || !(((symbolsAndTimeframes[0]) is IList<object>))))
         {
             throw new ArgumentsRequired((this.id + " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  ['ETH/USDC', '1m']"));
@@ -747,10 +743,10 @@ public partial class backpack : ccxt.backpack
             topics.Add(((("kline." + interval) + ".") + this.safeString(market, "id", "")));
             messageHashes.Add(((("candles:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))) + ":") + interval));
         }
-        IList<object> _tuple21 = ((IList<object>)await this.watchPublic(topics, messageHashes, this.omit(query, new List<object>() { "stock", "source" })));
-        string symbol = ((string)_tuple21[0]);
-        string timeframe = ((string)_tuple21[1]);
-        ccxt.pro.ArrayCacheByTimestamp candles = ((ccxt.pro.ArrayCacheByTimestamp)_tuple21[2]);
+        IList<object> _tuple19 = ((IList<object>)await this.watchPublic(topics, messageHashes, this.omit(query, new List<object>() { "stock", "source" })));
+        string symbol = ((string)_tuple19[0]);
+        string timeframe = ((string)_tuple19[1]);
+        ccxt.pro.ArrayCacheByTimestamp candles = ((ccxt.pro.ArrayCacheByTimestamp)_tuple19[2]);
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
@@ -775,7 +771,7 @@ public partial class backpack : ccxt.backpack
     {
         parameters ??= new Dictionary<string, object>();
         IDictionary<string, object> query = await this.prepareWsStockParams("watchOHLCVForSymbols", parameters);
-        Int64 symbolsLength = (symbolsAndTimeframes).Count;
+        Int64 symbolsLength = ((symbolsAndTimeframes)?.Count ?? 0);
         if (((symbolsLength == 0L) || !(((symbolsAndTimeframes[0]) is IList<object>))))
         {
             throw new ArgumentsRequired((this.id + " unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  ['ETH/USDC', '1m']"));
@@ -924,14 +920,14 @@ public partial class backpack : ccxt.backpack
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        Int64 symbolsLength = (symbolsNormalized).Count;
+        Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         if ((symbolsLength == 0L))
         {
             throw new ArgumentsRequired((this.id + " watchTradesForSymbols() requires a non-empty array of symbols"));
         }
         List<object> topics = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -971,14 +967,14 @@ public partial class backpack : ccxt.backpack
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        Int64 symbolsLength = (symbolsNormalized).Count;
+        Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         if ((symbolsLength == 0L))
         {
             throw new ArgumentsRequired((this.id + " unWatchTradesForSymbols() requires a non-empty array of symbols"));
         }
         List<object> topics = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -1120,7 +1116,7 @@ public partial class backpack : ccxt.backpack
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
         List<object> messageHashes = new List<object>();
         List<object> topics = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             messageHashes.Add(("orderbook:" + symbol));
@@ -1175,7 +1171,7 @@ public partial class backpack : ccxt.backpack
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
         List<object> messageHashes = new List<object>();
         List<object> topics = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             messageHashes.Add(("unsubscribe:orderbook:" + symbol));
@@ -1222,7 +1218,7 @@ public partial class backpack : ccxt.backpack
         if ((nonce == null))
         {
             IList<object> cache = storedOrderBook.cache;
-            Int64 cacheSize = (cache).Count;
+            Int64 cacheSize = ((cache)?.Count ?? 0);
             Int64 cacheLength = this.parseToInt(cacheSize);
             // cache the triggering delta before a synchronous snapshot can inspect the cache
             storedOrderBook.cache.Add(data);
@@ -1261,7 +1257,7 @@ public partial class backpack : ccxt.backpack
 
     public virtual void handleBidAsks(ccxt.pro.IOrderBookSide bookSide, IList<object> bidAsks)
     {
-        for (int i = 0; i < (bidAsks).Count; i++)
+        for (int i = 0; i < ((bidAsks)?.Count ?? 0); i++)
         {
             List<object> bidAsk = this.parseOrderBookBidAsk(bidAsks[i]);
             bookSide.storeArray(bidAsk);
@@ -1275,7 +1271,7 @@ public partial class backpack : ccxt.backpack
         IDictionary<string, object> firstDelta = this.safeDict(cache, 0);
         Int64? nonce = this.safeInteger(orderbook, "nonce");
         Int64? firstDeltaStart = this.safeInteger(firstDelta, "U");
-        Int64 cacheLength = (cache).Count;
+        Int64 cacheLength = ((cache)?.Count ?? 0);
         if ((nonce == null))
         {
             return cacheLength;
@@ -1669,7 +1665,7 @@ public partial class backpack : ccxt.backpack
         List<object> topics = new List<object>();
         if ((symbolsNormalized != null))
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 string symbol = ((string)symbolsNormalized[i]);
                 messageHashes.Add((("positions" + ":") + symbol));
@@ -1711,7 +1707,7 @@ public partial class backpack : ccxt.backpack
         List<object> topics = new List<object>();
         if ((symbolsNormalized != null))
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 string symbol = ((string)symbolsNormalized[i]);
                 messageHashes.Add((("unsubscribe:positions" + ":") + symbol));

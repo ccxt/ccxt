@@ -431,7 +431,7 @@ fn public_spot_kline_v3_api(bytes: &[u8]) -> Value {
     Value::Map(fields)
 }
 
-pub(super) fn decode(bytes: &[u8]) -> Value {
+pub(super) fn decode(bytes: &[u8]) -> crate::value::Dict {
     let mut r = PbReader::new(bytes);
     let mut fields = HashMap::new();
     let mut body = None;
@@ -461,7 +461,7 @@ pub(super) fn decode(bytes: &[u8]) -> Value {
         }
     }
     if let Some((key, value)) = body { fields.insert(key.to_string(), value); }
-    Value::Map(fields)
+    std::sync::Arc::new(fields)
 }
 
 // Futures WebSocket messages from ts/src/protobuf/bydfi/bydfi_contract.proto.
@@ -934,7 +934,7 @@ fn read_contract_user_risk_limit(bytes: &[u8]) -> Value {
     Value::Map(fields)
 }
 
-pub(super) fn decode_contract(bytes: &[u8]) -> Value {
+pub(super) fn decode_contract(bytes: &[u8]) -> crate::value::Dict {
     let mut r = PbReader::new(bytes);
     let mut fields = HashMap::new();
     let mut body = None;
@@ -1002,7 +1002,7 @@ pub(super) fn decode_contract(bytes: &[u8]) -> Value {
         }
     }
     if let Some((key, value)) = body { fields.insert(key.to_string(), value); }
-    Value::Map(fields)
+    std::sync::Arc::new(fields)
 }
 
 fn read_coupon(bytes: &[u8]) -> Value {
