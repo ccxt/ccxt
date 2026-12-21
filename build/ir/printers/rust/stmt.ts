@@ -206,6 +206,27 @@ export function readsIndexedRow(body: IRStmt[], name: string): boolean {
     });
 }
 
+// Only literal defaults can be shared across exchanges and requests.
+function isStaticDefault(expr: IRExpr): boolean {
+    if (expr.kind === 'dictLit') {
+        return expr.entries.every(e => !e.spread && e.key.kind === 'strLit' && isStaticDefault(e.value));
+    }
+    return isNullLit(expr) || expr.kind === 'boolLit' || expr.kind === 'strLit' || expr.kind === 'intLit' || expr.kind === 'floatLit';
+}
+
+// Unknown uses (including a future mutation or escape) must keep ordinary per-call construction.
+function onlyExtended(body: IRStmt[], decl: VarDecl): boolean {
+    let used = false;
+    const valid = everyNode(body, (node, parent) => {
+        if (node !== decl && bindsName(node, decl.name)) return false;
+        if (node.kind !== 'varRef' || node.name !== decl.name) return true;
+        used = true;
+        return parent?.kind === 'methodCall' && parent.receiver.kind === 'thisRef'
+            && parent.method === 'extend' && parent.args[0] === node;
+    });
+    return valid && used;
+}
+
 function bindsName(node: LocalNode, name: string): boolean {
     switch (node.kind) {
     case 'varDecl': return node.name === name;
@@ -1106,6 +1127,18 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
             }
         } else if (stmt.init?.kind === 'dictLit') {
             ty = reconcileWrites(ctx, stmt, resolveVarDeclTy(ctx, stmt, { code: '', ty: 'Dict' }));
+            // Share literal market defaults before lowering single-use maps to IndexMap.
+            if (ctx.base && ctx.method.name === 'safeMarketStructure' && stmt.isConst && ty === 'Dict'
+                && isStaticDefault(stmt.init) && onlyExtended(ctx.method.body, stmt)) {
+                const literals = ctx.method.body.filter(s => s.kind === 'varDecl' && s.init?.kind === 'dictLit');
+                if (literals.length === 1 && literals[0] === stmt) {
+                    const template = printExpr(ctx, stmt.init);
+                    ctx.vars.set(stmt.name, ty);
+                    lines.push(`${pad}static MARKET_DEFAULTS: LazyLock<Dict> = LazyLock::new(|| ${template.code});`,
+                        `${pad}let ${rn} = MARKET_DEFAULTS.clone();`);
+                    return;
+                }
+            }
             if (ty === 'Dict' && canUseIndexMapLocal(ctx, stmt)) {
                 ty = 'IndexMap';
                 initExpr = printRawIndexMapLit(ctx, stmt.init);
@@ -2157,7 +2190,12 @@ function emitAssign(ctx: RustMethodContext, lines: string[], target: IRExpr, val
         if (root.kind === 'varRef') {
             const rn = rustIdent(root.name);
             const rty = lookupVarTy(ctx, root.name);
-            const val = printExpr(ctx, value);
+            let val = printExpr(ctx, value);
+            // Lazy nested market defaults are constant too. Keep each literal in its own scope.
+            if (ctx.base && ctx.method.name === 'safeMarketStructure' && value.kind === 'dictLit'
+                && val.ty === 'Dict' && isStaticDefault(value)) {
+                val = typed(`{ static DEFAULT: LazyLock<Dict> = LazyLock::new(|| ${val.code}); DEFAULT.clone() }`, 'Dict');
+            }
             // Typed records keep their wire representation in `raw`. Rebuild
             // projected fields as well, so future native reads see the write.
             if (ctx.base && (rty === 'OptMarket' || rty === 'OptCurrency') && keys.length === 1) {

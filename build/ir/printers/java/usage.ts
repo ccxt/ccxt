@@ -11,6 +11,7 @@ import {
     BASE_OVERRIDE_SIGS,
     JAVA_WS_CACHE_CLASSES,
     UNIFIED_TYPED_MAP_CLASSES,
+    isJavaBaseClass,
     javaIdent,
     javaTypeOf,
 } from './types.js';
@@ -139,7 +140,7 @@ function collectCall(ctx: JavaPrintContext, e: Call, use: Use, useKeyed: Use): v
     const pad = base ? BASE_CALL_PADS[method]?.paramTypes : undefined;
     const sig = base ? BASE_OVERRIDE_SIGS[method]?.params ?? BASE_ASYNC_PARAM_OVERRIDES[method] : undefined;
     const declared = calleeSig?.declaringClass;
-    const inheritedBase = declared === 'Exchange' || declared === 'BaseExchange' || declared === 'PredictionExchange';
+    const inheritedBase = isJavaBaseClass(declared);
     for (let i = 0; i < args.length; i++) {
         // Mirror the printer's precedence. An explicit Object slot is not evidence,
         // even if the corresponding TS declaration has a narrower annotation.

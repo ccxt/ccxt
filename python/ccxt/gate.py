@@ -2468,7 +2468,7 @@ class gate(Exchange, ImplicitAPI):
                 'page_size': 500,
                 'page': page,
             }
-            response = self.public_stock_get_symbols_detail(self.extend(request, params))
+            response = self.publicStockGetSymbolsDetail(self.extend(request, params))
             data = self.safe_dict(response, 'data', {})
             rows = self.safe_list(data, 'list', [])
             for i in range(0, len(rows)):
@@ -4052,7 +4052,7 @@ class gate(Exchange, ImplicitAPI):
             self.load_markets()
         market = self.market(symbol)
         if self.is_gate_stock(market):
-            stockResponse = self.public_stock_get_market_symbol_orderbook(self.extend(self.omit(params, 'stock'), {
+            stockResponse = self.publicStockGetMarketSymbolOrderbook(self.extend(self.omit(params, 'stock'), {
                 'symbol': market['id'],
             }))
             data = self.safe_dict(stockResponse, 'data', {})
@@ -4294,7 +4294,7 @@ class gate(Exchange, ImplicitAPI):
             self.load_markets()
         stock, stockParams = self.handle_option_bool_and_params(params, 'fetchBalance', 'stock', False)
         if stock:
-            assets = self.private_stock_get_users_assets(stockParams)
+            assets = self.privateStockGetUsersAssets(stockParams)
             stockData = self.safe_dict(assets, 'data', {})
             stockBalance = {
                 'info': assets,
@@ -4909,7 +4909,7 @@ class gate(Exchange, ImplicitAPI):
             }
             if limit is not None:
                 request['page_size'] = min(limit, 100)
-            response = self.private_stock_get_orders_deals(self.extend(self.omit(params, 'stock'), request))
+            response = self.privateStockGetOrdersDeals(self.extend(self.omit(params, 'stock'), request))
             data = self.safe_dict(response, 'data', {})
             rows = self.safe_list(data, 'list', [])
             result = []
@@ -5531,7 +5531,7 @@ class gate(Exchange, ImplicitAPI):
         market = self.market(symbol)
         if self.is_gate_stock(market):
             request = self.stock_order_request(symbol, type, side, amount, price, params)
-            response = self.private_stock_post_orders(request)
+            response = self.privateStockPostOrders(request)
             data = self.safe_dict(response, 'data', {})
             return self.parse_stock_order(self.extend(request, data), market)
         orderRequest = self.create_order_request(symbol, type, side, amount, price, params)
@@ -5735,7 +5735,7 @@ class gate(Exchange, ImplicitAPI):
                 request['page_size'] = min(limit, 500)
         query = self.omit(orderParams, ['stock', 'until', 'type'])
         extendedRequest = self.extend(request, query)
-        response = self.private_stock_get_orders(extendedRequest) if openOnly else self.private_stock_get_orders_history(extendedRequest)
+        response = self.privateStockGetOrders(extendedRequest) if openOnly else self.privateStockGetOrdersHistory(extendedRequest)
         data = self.safe_dict(response, 'data', {})
         rows = self.safe_list(data, 'list', [])
         orders = []
@@ -6123,7 +6123,7 @@ class gate(Exchange, ImplicitAPI):
                 'volume': request['volume'],
                 'price': request['price'],
             }
-            response = self.private_stock_put_orders_order_id(update)
+            response = self.privateStockPutOrdersOrderId(update)
             data = self.safe_dict(response, 'data', {})
             return self.parse_stock_order(self.extend(request, data), market)
         triggerPrice = self.safe_number_2(params, 'triggerPrice', 'trigger_price')
@@ -6139,7 +6139,7 @@ class gate(Exchange, ImplicitAPI):
             if self.is_gate_futures_contract_with_decimal_size(market) and (amount is not None):
                 triggerRequest['amount'] = self.safe_string(triggerRequest, 'size')
                 triggerRequest = self.omit(triggerRequest, 'size')
-            response = self.private_futures_put_settle_price_orders_amend_order_id(triggerRequest)
+            response = self.privateFuturesPutSettlePriceOrdersAmendOrderId(triggerRequest)
             # Gate also returns the trigger order id directly on testnet.
             triggerOrder = self.safe_dict([response], 0, {
                 'id': response,
@@ -7103,7 +7103,7 @@ class gate(Exchange, ImplicitAPI):
         if self.is_gate_stock(market) or ((symbol is None) and self.safe_bool(params, 'stock', False)):
             if self.safe_bool_2(params, 'trigger', 'stop', False):
                 raise NotSupported(self.id + ' cancelOrder() does not support stock trigger orders')
-            response = self.private_stock_delete_orders_order_id({
+            response = self.privateStockDeleteOrdersOrderId({
                 'order_id': id,
             })
             return self.safe_order({
@@ -7362,7 +7362,7 @@ class gate(Exchange, ImplicitAPI):
             filters = self.omit(params, 'stock')
             if len(filters) > 0:
                 raise NotSupported(self.id + ' stock order cancellation cannot be filtered')
-            self.private_stock_delete_orders()
+            self.privateStockDeleteOrders()
             return []
         trigger = self.safe_bool_2(params, 'stop', 'trigger')
         paramsOmitted = self.omit(params, ['stop', 'trigger'])
@@ -7838,7 +7838,7 @@ class gate(Exchange, ImplicitAPI):
                 count = len(symbolsNormalized)
                 if (count == 1) and (market is not None):
                     stockRequest['symbol'] = market['id']
-            holdings = self.private_stock_get_positions(stockRequest)
+            holdings = self.privateStockGetPositions(stockRequest)
             stockData = self.safe_dict(holdings, 'data', {})
             rows = self.safe_list(stockData, 'list', [])
             positions = []

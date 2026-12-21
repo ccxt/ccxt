@@ -270,7 +270,7 @@ export declare class BaseExchange {
     milliseconds: () => int;
     binaryToBase16: (data: Uint8Array) => string;
     numberToBE: typeof functions.numberToBE;
-    base16ToBinary: (str: string) => Uint8Array;
+    base16ToBinary: (str: string) => Uint8Array<ArrayBuffer>;
     decryptPrivateKey: typeof decryptPrivateKey;
     iso8601: typeof functions.iso8601;
     omit: typeof functions.omit;
@@ -281,10 +281,10 @@ export declare class BaseExchange {
     implodeParams: typeof functions.implodeParams;
     extractParams: typeof functions.extractParams;
     json: typeof functions.json;
-    binaryConcat: (...arrays: import("@noble/curves/utils.js").TArg<Uint8Array[]>) => import("@noble/curves/utils.js").TRet<Uint8Array>;
+    binaryConcat: (...arrays: Uint8Array[]) => Uint8Array<ArrayBuffer>;
     hash: typeof functions.hash;
     arrayConcat: typeof functions.arrayConcat;
-    encode: (str: string) => Uint8Array;
+    encode: (str: string) => Uint8Array<ArrayBuffer>;
     urlencode: typeof functions.urlencode;
     hmac: typeof functions.hmac;
     numberToString: typeof functions.numberToString;
@@ -304,8 +304,8 @@ export declare class BaseExchange {
     safeIntegerProduct2: typeof functions.safeIntegerProduct2;
     safeIntegerProduct: typeof functions.safeIntegerProduct;
     binaryToBase58: (data: Uint8Array) => string;
-    base58ToBinary: (str: string) => Uint8Array;
-    base64ToBinary: (str: string) => Uint8Array;
+    base58ToBinary: (str: string) => Uint8Array<ArrayBuffer>;
+    base64ToBinary: (str: string) => Uint8Array<ArrayBuffer>;
     safeTimestamp2: typeof functions.safeTimestamp2;
     rawencode: typeof functions.rawencode;
     keysort: {

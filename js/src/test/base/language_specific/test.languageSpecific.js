@@ -14,6 +14,7 @@ import testSafeBalance from './test.safeBalance.js';
 import testTypes from './test.type.js';
 import testOnJsonResponse from './test.onJsonResponse.js';
 import testDecodeProtoMsg from './test.decodeProtoMsg.js';
+import testDydxProto from './test.dydxProto.js';
 import testPrecisionFromStringZero from './test.precisionFromString.js';
 import testBingxTestOrder from './test.bingxTestOrder.js';
 import testFetchTradesDiagnostics from './test.fetchTradesDiagnostics.js';
@@ -31,6 +32,7 @@ async function testLanguageSpecific() {
     testTypes();
     testOnJsonResponse();
     testDecodeProtoMsg();
+    testDydxProto();
     testOptionTypes();
     testPrecisionFromStringZero();
     await testBingxTestOrder();

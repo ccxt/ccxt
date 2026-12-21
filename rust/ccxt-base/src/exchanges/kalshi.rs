@@ -865,7 +865,10 @@ impl Kalshi {
 
     #[inline]
     fn __slot_try_handle_errors(&mut self, code: i64, reason: &str, url: &str, method: &str, headers: &HashMap<String, Value>, body: &str, mut response: Value, requestHeaders: Option<&HashMap<String, Value>>, requestBody: Option<&str>) -> std::result::Result<Option<bool>, String> {
-        if ((((((code) >= (400i64))) && (!matches!(&(response), Value::Null)))) && (!matches!(&(response), Value::Null))) {
+        if ((matches!(&(response), Value::Null)) || (matches!(&(response), Value::Null))) {
+            return Ok((Value::Null).as_bool());
+        }
+        if ((code) >= (400i64)) {
             let mut error: Dict = self.safe_dict_k_t(&(response), "error");
             let mut errorCode: Option<String> = { let __d = self.safe_string_k_opt(&(response), "code", &[]); self.safe_string_k_opt(&(error), "code", &[&__d]) };
             let mut feedback: String = format!("{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", body);

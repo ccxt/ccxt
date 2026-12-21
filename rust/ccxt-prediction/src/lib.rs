@@ -6,7 +6,7 @@
 // prediction exchanges compiled in the `ccxt-base` engine.
 
 pub use ccxt_base::{
-    error, value, types, params, exchange, precise, runtime, exchange_errors, exchange_stubs,
+    base, error, value, types, params, exchange, precise, runtime, exchange_errors, exchange_stubs,
     exchange_generated, exchanges, prediction, prediction_exchange, prediction_exchange_generated,
 };
 pub use ccxt_base::{

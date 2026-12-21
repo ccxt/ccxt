@@ -1473,17 +1473,6 @@ impl Exchange {
         crc = !crc;
         if signed { crc as i32 as i64 } else { crc as i64 }
     }
-    /// `decode_proto_msg(message)` — exchange-specific protobuf decoder for mexc binary frames.
-    pub fn decode_proto_msg(&self, args: &[Value]) -> Value {
-        match args.get(0) {
-            Some(v) if is_byte_array(v) => {
-                let bytes = crate::exchange::value_to_bytes(v);
-                decode_mexc_proto(&bytes)
-            }
-            Some(v) => v.clone(),
-            None => Value::Null,
-        }
-    }
     // ── hand-written base helpers ──────────────────────────────────────────
     // These live above the `METHODS BELOW THIS LINE ARE TRANSPILED` marker in
     // ts/src/base/Exchange.ts, so they are language-specific hand-written code
@@ -1691,16 +1680,16 @@ impl Exchange {
     }
 
     // ── exchange-specific signing helpers (above-the-marker base methods) ──
-    // These wrap heavy crypto (curve25519, StarkNet, dydx protobuf, lighter
-    // zk-proofs) that has not yet been ported to Rust. The terminal
-    // signature-producing methods fail loudly with NotSupported rather than
-    // returning a null/empty signature — an unsigned request silently sent to an
-    // exchange is worse than an explicit error (review #4). The static request
-    // fixtures mark the affected private cases `disabledRS`, as Go/Java do.
+    // These wrap heavy crypto (lighter zk-proofs; StarkNet, dYdX, and zkLink
+    // live in `crate::base::exchanges::*`) that has not yet been ported to Rust.
+    // The terminal signature-producing methods fail loudly with NotSupported
+    // rather than returning a null/empty signature — an unsigned request silently
+    // sent to an exchange is worse than an explicit error (review #4). The static
+    // request fixtures mark the affected private cases `disabledRS`, as Go/Java do.
 
     /// Fail loudly for an unported crypto/signing primitive. Diverges (`-> !`),
     /// so it satisfies any `-> Value` stub body.
-    fn crypto_not_supported(&self, what: &str) -> ! {
+    pub(crate) fn crypto_not_supported(&self, what: &str) -> ! {
         let id = match &self.id {
             Value::Str(s) => s.clone(),
             _ => String::new().into(),
@@ -1711,93 +1700,6 @@ impl Exchange {
                 "{id} {what}() signing is not implemented in the Rust port yet"
             ).into(),))
         );
-    }
-
-    /// `retrieveStarkAccount(signature, accountClassHash, accountProxyClassHash)`.
-    pub fn retrieve_stark_account(
-        &self,
-        _signature: Value,
-        _class_hash: Value,
-        _proxy_hash: Value,
-    ) -> Value {
-        Value::Null
-    }
-
-    /// `starknetEncodeStructuredData(domain, messageTypes, messageData, address)`.
-    pub fn starknet_encode_structured_data(
-        &self,
-        _domain: Value,
-        _types: Value,
-        _data: Value,
-        _address: Value,
-    ) -> Value {
-        Value::Null
-    }
-
-    /// `starknetSign(msgHash, pri)`.
-    pub fn starknet_sign(&self, _msg_hash: Value, _pri: Value) -> Value {
-        self.crypto_not_supported("starknetSign")
-    }
-
-    /// `extendedStarknetSign(msgHash, pri)` — starknet-curve signing for the
-    /// `extended` exchange. Stub: starknet crypto (poseidon/stark-curve) is
-    /// not ported to Rust yet, matching `starknet_sign` above.
-    pub fn extended_starknet_sign(&self, _msg_hash: Value, _pri: Value) -> String {
-        self.crypto_not_supported("extendedStarknetSign")
-    }
-
-    /// `extendedStarknetGetSelectorFromName(name)`.
-    pub fn extended_starknet_get_selector_from_name(&self, _name: Value) -> Value {
-        Value::Null
-    }
-
-    /// `extendedStarknetComputePoseidonHashOnElements(data)`.
-    pub fn extended_starknet_compute_poseidon_hash_on_elements(&self, _data: Value) -> Value {
-        Value::Null
-    }
-
-    /// `toDydxLong(numStr)`.
-    pub fn to_dydx_long(&self, _num_str: Value) -> Value {
-        Value::Null
-    }
-
-    /// `retrieveDydxCredentials(entropy)`.
-    pub fn retrieve_dydx_credentials(&self, _entropy: Value) -> Value {
-        Value::Null
-    }
-
-    /// `loadDydxProtos()`.
-    pub async fn load_dydx_protos(&self) -> Value {
-        Value::Null
-    }
-
-    /// `encodeDydxTxRaw(signDoc, signature)`.
-    pub fn encode_dydx_tx_raw(&self, _sign_doc: Value, _signature: Value) -> Value {
-        self.crypto_not_supported("encodeDydxTxRaw")
-    }
-
-    /// `encodeDydxTxForSimulation(message, memo, sequence, publicKey)`.
-    pub fn encode_dydx_tx_for_simulation(
-        &self,
-        _message: Value,
-        _memo: Value,
-        _sequence: Value,
-        _public_key: Value,
-    ) -> Value {
-        Value::Null
-    }
-
-    /// `encodeDydxTxForSigning(message, memo, chainId, account, authenticators, fee?)`.
-    pub fn encode_dydx_tx_for_signing(
-        &self,
-        _message: Value,
-        _memo: Value,
-        _chain_id: Value,
-        _account: Value,
-        _authenticators: Value,
-        _optional_args: &[Value],
-    ) -> Value {
-        Value::Null
     }
 
     /// `loadLighterLibrary(libraryPath, chainId, privateKey, apiKeyIndex, accountIndex, createClient?)`.
@@ -1828,24 +1730,6 @@ impl Exchange {
     /// `lighterGenerateApiKey(signer)`.
     pub fn lighter_generate_api_key(&self, _signer: Value) -> Value {
         self.crypto_not_supported("lighterGenerateApiKey")
-    }
-
-    /// `getZKTransferSignatureObj(seeds, order)` — apex StarkEx signing.
-    pub async fn get_zk_transfer_signature_obj(
-        &self,
-        _seeds: Value,
-        _optional_args: &[Value],
-    ) -> Value {
-        self.crypto_not_supported("getZKTransferSignatureObj")
-    }
-
-    /// `getZKContractSignatureObj(seeds, order)` — apex StarkEx signing.
-    pub async fn get_zk_contract_signature_obj(
-        &self,
-        _seeds: Value,
-        _optional_args: &[Value],
-    ) -> Value {
-        self.crypto_not_supported("getZKContractSignatureObj")
     }
 
     /// `futuresTransfer(code, amount, type, params?)` — binance futures
@@ -4428,263 +4312,6 @@ mod packb_tests {
         assert_eq!(&one(Value::Str("\u{e9}".repeat(128).into()))[..6], "da0100");
         let m16: Value = Value::from(serde_json::from_str::<serde_json::Value>(&format!("{{{}}}", (0..65536).map(|i| format!("\"{}\":0", i)).collect::<Vec<_>>().join(","))).unwrap());
         assert_eq!(&one(m16)[..10], "df00010000");
-    }
-}
-
-/// Minimal protobuf wire-format reader for mexc's `PushDataV3ApiWrapper` frames.
-struct PbReader<'a> {
-    buf: &'a [u8],
-    pos: usize,
-}
-
-impl<'a> PbReader<'a> {
-    fn new(buf: &'a [u8]) -> Self {
-        Self { buf, pos: 0 }
-    }
-    fn eof(&self) -> bool {
-        self.pos >= self.buf.len()
-    }
-    fn read_varint(&mut self) -> u64 {
-        let mut result: u64 = 0;
-        let mut shift = 0u32;
-        while self.pos < self.buf.len() && shift < 64 {
-            let b = self.buf[self.pos];
-            self.pos += 1;
-            result |= ((b & 0x7f) as u64) << shift;
-            if b & 0x80 == 0 {
-                break;
-            }
-            shift += 7;
-        }
-        result
-    }
-    fn read_tag(&mut self) -> (u64, u8) {
-        let t = self.read_varint();
-        (t >> 3, (t & 7) as u8)
-    }
-    fn read_bytes(&mut self) -> &'a [u8] {
-        let len = self.read_varint() as usize;
-        let end = self.pos.saturating_add(len).min(self.buf.len());
-        let s = &self.buf[self.pos..end];
-        self.pos = end;
-        s
-    }
-    fn skip(&mut self, wire: u8) {
-        match wire {
-            0 => { self.read_varint(); }
-            1 => self.pos = self.pos.saturating_add(8).min(self.buf.len()),
-            2 => {
-                let len = self.read_varint() as usize;
-                self.pos = self.pos.saturating_add(len).min(self.buf.len());
-            }
-            5 => self.pos = self.pos.saturating_add(4).min(self.buf.len()),
-            _ => self.pos = self.buf.len(),
-        }
-    }
-}
-
-fn pb_string(b: &[u8]) -> Value {
-    Value::Str(String::from_utf8_lossy(b).into_owned().into())
-}
-
-enum PbField {
-    Str(&'static str),
-    Int32(&'static str),
-    Int64(&'static str),
-    Bool(&'static str),
-}
-
-// MEXC's scalar messages use consecutive field numbers starting at 1.
-fn pb_decode_fields(b: &[u8], fields: &[PbField]) -> Value {
-    let mut r = PbReader::new(b);
-    let mut m = HashMap::new();
-    while !r.eof() {
-        let (tag, wire) = r.read_tag();
-        if tag == 0 || tag > fields.len() as u64 {
-            r.skip(wire);
-            continue;
-        }
-        let (name, value) = match (&fields[(tag - 1) as usize], wire) {
-            (PbField::Str(name), 2) => (name, pb_string(r.read_bytes())),
-            (PbField::Int32(name), 0) => (name, Value::Int(r.read_varint() as i32 as i64)),
-            (PbField::Int64(name), 0) => (name, Value::Int(r.read_varint() as i64)),
-            (PbField::Bool(name), 0) => (name, Value::Bool(r.read_varint() != 0)),
-            _ => {
-                r.skip(wire);
-                continue;
-            }
-        };
-        m.insert(name.to_string(), value);
-    }
-    Value::Map(m)
-}
-
-fn pb_decode_private_orders(b: &[u8]) -> Value {
-    use PbField::*;
-    pb_decode_fields(b, &[
-        Str("id"), Str("clientId"), Str("price"), Str("quantity"), Str("amount"), Str("avgPrice"),
-        Int32("orderType"), Int32("tradeType"), Bool("isMaker"), Str("remainAmount"),
-        Str("remainQuantity"), Str("lastDealQuantity"), Str("cumulativeQuantity"), Str("cumulativeAmount"),
-        Int32("status"), Int64("createTime"), Str("market"), Int32("triggerType"), Str("triggerPrice"),
-        Int32("state"), Str("ocoId"), Str("routeFactor"), Str("symbolId"), Str("marketId"),
-        Str("marketCurrencyId"), Str("currencyId"),
-    ])
-}
-
-fn pb_decode_private_deals(b: &[u8]) -> Value {
-    use PbField::*;
-    pb_decode_fields(b, &[
-        Str("price"), Str("quantity"), Str("amount"), Int32("tradeType"), Bool("isMaker"),
-        Bool("isSelfTrade"), Str("tradeId"), Str("clientOrderId"), Str("orderId"), Str("feeAmount"),
-        Str("feeCurrency"), Int64("time"),
-    ])
-}
-
-fn pb_decode_private_account(b: &[u8]) -> Value {
-    use PbField::*;
-    pb_decode_fields(b, &[
-        Str("vcoinName"), Str("coinId"), Str("balanceAmount"), Str("balanceAmountChange"),
-        Str("frozenAmount"), Str("frozenAmountChange"), Str("type"), Int64("time"),
-    ])
-}
-
-fn pb_decode_mini_ticker(b: &[u8]) -> Value {
-    use PbField::Str;
-    pb_decode_fields(b, &[
-        Str("symbol"), Str("price"), Str("rate"), Str("zonedRate"), Str("high"), Str("low"),
-        Str("volume"), Str("quantity"), Str("lastCloseRate"), Str("lastCloseZonedRate"),
-        Str("lastCloseHigh"), Str("lastCloseLow"),
-    ])
-}
-
-fn pb_decode_book_ticker(b: &[u8]) -> Value {
-    use PbField::Str;
-    pb_decode_fields(b, &[Str("bidPrice"), Str("bidQuantity"), Str("askPrice"), Str("askQuantity")])
-}
-
-fn pb_decode_spot_kline(b: &[u8]) -> Value {
-    use PbField::*;
-    pb_decode_fields(b, &[
-        Str("interval"), Int64("windowStart"), Str("openingPrice"), Str("closingPrice"),
-        Str("highestPrice"), Str("lowestPrice"), Str("volume"), Str("amount"), Int64("windowEnd"),
-    ])
-}
-
-fn pb_decode_depth_item(b: &[u8]) -> Value {
-    use PbField::Str;
-    pb_decode_fields(b, &[Str("price"), Str("quantity")])
-}
-
-fn pb_decode_depths(b: &[u8], aggregated: bool) -> Value {
-    let mut r = PbReader::new(b);
-    let mut asks: Vec<Value> = Vec::new();
-    let mut bids: Vec<Value> = Vec::new();
-    let mut m: HashMap<String, Value> = HashMap::new();
-    while !r.eof() {
-        match r.read_tag() {
-            (1, 2) => asks.push(pb_decode_depth_item(r.read_bytes())),
-            (2, 2) => bids.push(pb_decode_depth_item(r.read_bytes())),
-            (3, 2) => { m.insert("eventType".to_string(), pb_string(r.read_bytes())); }
-            (4, 2) if aggregated => { m.insert("fromVersion".to_string(), pb_string(r.read_bytes())); }
-            (5, 2) if aggregated => { m.insert("toVersion".to_string(), pb_string(r.read_bytes())); }
-            (4, 2) => { m.insert("version".to_string(), pb_string(r.read_bytes())); }
-            (_, wire) => r.skip(wire),
-        }
-    }
-    m.insert("asks".to_string(), Value::from(asks));
-    m.insert("bids".to_string(), Value::from(bids));
-    Value::Map(m)
-}
-
-fn pb_decode_list(b: &[u8], key: &str, has_event_type: bool, decode_item: fn(&[u8]) -> Value) -> Value {
-    let mut r = PbReader::new(b);
-    let mut items = Vec::new();
-    let mut m = HashMap::new();
-    while !r.eof() {
-        match r.read_tag() {
-            (1, 2) => items.push(decode_item(r.read_bytes())),
-            (2, 2) if has_event_type => { m.insert("eventType".to_string(), pb_string(r.read_bytes())); }
-            (_, wire) => r.skip(wire),
-        }
-    }
-    m.insert(key.to_string(), Value::from(items));
-    Value::Map(m)
-}
-
-fn pb_decode_deals(b: &[u8]) -> Value {
-    use PbField::*;
-    pb_decode_list(b, "deals", true, |item| {
-        pb_decode_fields(item, &[Str("price"), Str("quantity"), Int32("tradeType"), Int64("time")])
-    })
-}
-
-fn decode_mexc_proto(bytes: &[u8]) -> Value {
-    let mut r = PbReader::new(bytes);
-    let mut m = HashMap::new();
-    while !r.eof() {
-        let (name, value) = match r.read_tag() {
-            (1, 2) => ("channel", pb_string(r.read_bytes())),
-            (3, 2) => ("symbol", pb_string(r.read_bytes())),
-            (4, 2) => ("symbolId", pb_string(r.read_bytes())),
-            (5, 0) => ("createTime", Value::Int(r.read_varint() as i64)),
-            (6, 0) => ("sendTime", Value::Int(r.read_varint() as i64)),
-            (301, 2) => ("publicDeals", pb_decode_deals(r.read_bytes())),
-            (302, 2) => ("publicIncreaseDepths", pb_decode_depths(r.read_bytes(), false)),
-            (303, 2) => ("publicLimitDepths", pb_decode_depths(r.read_bytes(), false)),
-            (304, 2) => ("privateOrders", pb_decode_private_orders(r.read_bytes())),
-            (305, 2) => ("publicBookTicker", pb_decode_book_ticker(r.read_bytes())),
-            (306, 2) => ("privateDeals", pb_decode_private_deals(r.read_bytes())),
-            (307, 2) => ("privateAccount", pb_decode_private_account(r.read_bytes())),
-            (308, 2) => ("publicSpotKline", pb_decode_spot_kline(r.read_bytes())),
-            (309, 2) => ("publicMiniTicker", pb_decode_mini_ticker(r.read_bytes())),
-            (310, 2) => ("publicMiniTickers", pb_decode_list(r.read_bytes(), "items", false, pb_decode_mini_ticker)),
-            (311, 2) => ("publicBookTickerBatch", pb_decode_list(r.read_bytes(), "items", false, pb_decode_book_ticker)),
-            (312, 2) => ("publicIncreaseDepthsBatch", pb_decode_list(r.read_bytes(), "items", true, |item| pb_decode_depths(item, false))),
-            (313, 2) => ("publicAggreDepths", pb_decode_depths(r.read_bytes(), true)),
-            (314, 2) => ("publicAggreDeals", pb_decode_deals(r.read_bytes())),
-            (315, 2) => ("publicAggreBookTicker", pb_decode_book_ticker(r.read_bytes())),
-            (_, wire) => {
-                r.skip(wire);
-                continue;
-            }
-        };
-        m.insert(name.to_string(), value);
-    }
-    Value::Map(m)
-}
-
-#[cfg(test)]
-mod mexc_proto_tests {
-    use super::{decode_mexc_proto, Value};
-    use serde_json::json;
-
-    #[test]
-    fn decode_mexc_proto_private_and_batch_streams() {
-        // Independent PushDataV3ApiWrapper frames encoded by the JS protobuf binding.
-        let cases: &[(&[u8], serde_json::Value)] = &[
-            (&[130, 19, 29, 10, 1, 65, 56, 2, 72, 1, 120, 3, 128, 1, 128, 208, 149, 255, 188, 49, 154, 1, 3, 49, 46, 53, 210, 1, 3, 66, 84, 67],
-             json!({"privateOrders": {"id": "A", "orderType": 2, "isMaker": true, "status": 3,
-                     "createTime": 1700000000000_i64, "triggerPrice": "1.5", "currencyId": "BTC"}})),
-            (&[146, 19, 18, 18, 3, 49, 46, 48, 32, 2, 40, 0, 48, 1, 90, 2, 77, 88, 96, 150, 1],
-             json!({"privateDeals": {"quantity": "1.0", "tradeType": 2, "isMaker": false,
-                     "isSelfTrade": true, "feeCurrency": "MX", "time": 150}})),
-            (&[154, 19, 11, 10, 3, 66, 84, 67, 26, 1, 50, 64, 150, 1],
-             json!({"privateAccount": {"vcoinName": "BTC", "balanceAmount": "2", "time": 150}})),
-            (&[170, 19, 9, 10, 1, 65, 18, 1, 51, 98, 1, 49],
-             json!({"publicMiniTicker": {"symbol": "A", "price": "3", "lastCloseLow": "1"}})),
-            (&[178, 19, 10, 10, 3, 10, 1, 65, 10, 3, 10, 1, 66],
-             json!({"publicMiniTickers": {"items": [{"symbol": "A"}, {"symbol": "B"}]}})),
-            (&[186, 19, 8, 10, 6, 10, 1, 50, 26, 1, 51],
-             json!({"publicBookTickerBatch": {"items": [{"bidPrice": "2", "askPrice": "3"}]}})),
-            (&[194, 19, 16, 10, 11, 10, 6, 10, 1, 51, 18, 1, 50, 34, 1, 53, 18, 1, 68],
-             json!({"publicIncreaseDepthsBatch": {"items": [{"asks": [{"price": "3", "quantity": "2"}],
-                     "bids": [], "version": "5"}], "eventType": "D"}})),
-            (&[202, 19, 6, 34, 1, 54, 42, 1, 55],
-             json!({"publicAggreDepths": {"asks": [], "bids": [], "fromVersion": "6", "toVersion": "7"}})),
-        ];
-        for (frame, expected) in cases {
-            assert_eq!(decode_mexc_proto(frame), Value::from(expected));
-        }
     }
 }
 

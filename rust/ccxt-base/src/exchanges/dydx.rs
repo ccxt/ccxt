@@ -21,15 +21,16 @@ use crate::pro::ws_client::{ClientHandle, Flight, ws_await_flight};
 use crate::runtime::*;
 use crate::types::*;
 use crate::value::*;
+use crate::base::exchanges::{DydxExchange, DydxExchangeBase};
 
 pub struct Dydx {
-    pub exchange: Exchange,
+    pub exchange: DydxExchange,
 }
 
 impl Dydx {
     pub fn new(config: impl Into<Config>) -> Self {
         let config: Config = config.into();
-        let mut s = Self { exchange: Exchange::new(config.into_option()) };
+        let mut s = Self { exchange: DydxExchange::new(config.into_option()) };
         s.init();
         s
     }
@@ -175,13 +176,18 @@ impl ExchangeBase for Dydx {
     }
 }
 
+impl DydxExchangeBase for Dydx {
+    fn dydx_exchange(&self) -> &DydxExchange { &self.exchange }
+    fn dydx_exchange_mut(&mut self) -> &mut DydxExchange { &mut self.exchange }
+}
+
 impl Deref for Dydx {
     type Target = Exchange;
-    fn deref(&self) -> &Self::Target { &self.exchange }
+    fn deref(&self) -> &Self::Target { Deref::deref(&self.exchange) }
 }
 
 impl DerefMut for Dydx {
-    fn deref_mut(&mut self) -> &mut Self::Target { &mut self.exchange }
+    fn deref_mut(&mut self) -> &mut Self::Target { DerefMut::deref_mut(&mut self.exchange) }
 }
 
 impl Dydx {

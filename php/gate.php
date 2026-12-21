@@ -2466,7 +2466,7 @@ class gate extends Exchange {
                 'page_size' => 500,
                 'page' => $page,
             );
-            $response = $this->public_stock_get_symbols_detail($this->extend($request, $params));
+            $response = $this->publicStockGetSymbolsDetail($this->extend($request, $params));
             $data = $this->safe_dict($response, 'data', array());
             $rows = $this->safe_list($data, 'list', array());
             for ($i = 0; $i < count($rows); $i++) {
@@ -4178,7 +4178,7 @@ class gate extends Exchange {
         }
         $market = $this->market($symbol);
         if ($this->is_gate_stock($market)) {
-            $stockResponse = $this->public_stock_get_market_symbol_orderbook($this->extend($this->omit($params, 'stock'), array(
+            $stockResponse = $this->publicStockGetMarketSymbolOrderbook($this->extend($this->omit($params, 'stock'), array(
                 'symbol' => $market['id'],
             )));
             $data = $this->safe_dict($stockResponse, 'data', array());
@@ -4443,7 +4443,7 @@ class gate extends Exchange {
         }
         list($stock, $stockParams) = $this->handle_option_bool_and_params($params, 'fetchBalance', 'stock', false);
         if ($stock) {
-            $assets = $this->private_stock_get_users_assets($stockParams);
+            $assets = $this->privateStockGetUsersAssets($stockParams);
             $stockData = $this->safe_dict($assets, 'data', array());
             $stockBalance = array(
                 'info' => $assets,
@@ -5107,7 +5107,7 @@ class gate extends Exchange {
             if ($limit !== null) {
                 $request['page_size'] = min($limit, 100);
             }
-            $response = $this->private_stock_get_orders_deals($this->extend($this->omit($params, 'stock'), $request));
+            $response = $this->privateStockGetOrdersDeals($this->extend($this->omit($params, 'stock'), $request));
             $data = $this->safe_dict($response, 'data', array());
             $rows = $this->safe_list($data, 'list', array());
             $result = array();
@@ -5776,7 +5776,7 @@ class gate extends Exchange {
         $market = $this->market($symbol);
         if ($this->is_gate_stock($market)) {
             $request = $this->stock_order_request($symbol, $type, $side, $amount, $price, $params);
-            $response = $this->private_stock_post_orders($request);
+            $response = $this->privateStockPostOrders($request);
             $data = $this->safe_dict($response, 'data', array());
             return $this->parse_stock_order($this->extend($request, $data), $market);
         }
@@ -6003,7 +6003,7 @@ class gate extends Exchange {
         }
         $query = $this->omit($orderParams, array('stock', 'until', 'type'));
         $extendedRequest = $this->extend($request, $query);
-        $response = $openOnly ? $this->private_stock_get_orders($extendedRequest) : $this->private_stock_get_orders_history($extendedRequest);
+        $response = $openOnly ? $this->privateStockGetOrders($extendedRequest) : $this->privateStockGetOrdersHistory($extendedRequest);
         $data = $this->safe_dict($response, 'data', array());
         $rows = $this->safe_list($data, 'list', array());
         $orders = array();
@@ -6463,7 +6463,7 @@ class gate extends Exchange {
                 'volume' => $request['volume'],
                 'price' => $request['price'],
             );
-            $response = $this->private_stock_put_orders_order_id($update);
+            $response = $this->privateStockPutOrdersOrderId($update);
             $data = $this->safe_dict($response, 'data', array());
             return $this->parse_stock_order($this->extend($request, $data), $market);
         }
@@ -6483,7 +6483,7 @@ class gate extends Exchange {
                 $triggerRequest['amount'] = $this->safe_string($triggerRequest, 'size');
                 $triggerRequest = $this->omit($triggerRequest, 'size');
             }
-            $response = $this->private_futures_put_settle_price_orders_amend_order_id($triggerRequest);
+            $response = $this->privateFuturesPutSettlePriceOrdersAmendOrderId($triggerRequest);
             // Gate also returns the trigger order id directly on testnet.
             $triggerOrder = $this->safe_dict(array($response), 0, array(
                 'id' => $response,
@@ -7539,7 +7539,7 @@ class gate extends Exchange {
             if ($this->safe_bool_2($params, 'trigger', 'stop', false)) {
                 throw new NotSupported($this->id . ' cancelOrder() does not support stock trigger orders');
             }
-            $response = $this->private_stock_delete_orders_order_id(array(
+            $response = $this->privateStockDeleteOrdersOrderId(array(
                 'order_id' => $id,
             ));
             return $this->safe_order(array(
@@ -7826,7 +7826,7 @@ class gate extends Exchange {
             if (count($filters) > 0) {
                 throw new NotSupported($this->id . ' stock order cancellation cannot be filtered');
             }
-            $this->private_stock_delete_orders();
+            $this->privateStockDeleteOrders();
             return array();
         }
         $trigger = $this->safe_bool_2($params, 'stop', 'trigger');
@@ -8347,7 +8347,7 @@ class gate extends Exchange {
                     $stockRequest['symbol'] = $market['id'];
                 }
             }
-            $holdings = $this->private_stock_get_positions($stockRequest);
+            $holdings = $this->privateStockGetPositions($stockRequest);
             $stockData = $this->safe_dict($holdings, 'data', array());
             $rows = $this->safe_list($stockData, 'list', array());
             $positions = array();
