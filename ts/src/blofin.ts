@@ -669,23 +669,6 @@ export default class blofin extends Exchange {
     /**
      * @ignore
      * @method
-     * @name blofin#checkSpotSymbols
-     * @description throws if any of the symbols is a spot market, for methods that only support swap markets
-     * @param {string[]} symbols unified market symbols
-     * @param {string} methodName name of the calling method
-     */
-    checkSpotSymbols (symbols: Strings, methodName: string): void {
-        if (symbols !== undefined) {
-            for (let i = 0; i < symbols.length; i++) {
-                const market = this.market (symbols[i]);
-                this.checkSpotMarket (market, methodName);
-            }
-        }
-    }
-
-    /**
-     * @ignore
-     * @method
      * @name blofin#checkSpotParams
      * @description throws if params request the spot market type, for methods that only support swap markets
      * @param {object} params extra parameters specific to the exchange API endpoint
@@ -3230,7 +3213,11 @@ export default class blofin extends Exchange {
             await this.loadMarkets ();
         }
         this.checkSpotParams (params, 'fetchPositions');
-        this.checkSpotSymbols (symbols, 'fetchPositions');
+        if (symbols !== undefined) {
+            for (let i = 0; i < symbols.length; i++) {
+                this.checkSpotMarket (this.market (symbols[i]), 'fetchPositions');
+            }
+        }
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const response = await this.privateGetAccountPositions (params);
         const data = this.safeList (response, 'data', []);
@@ -3257,10 +3244,12 @@ export default class blofin extends Exchange {
             await this.loadMarkets ();
         }
         this.checkSpotParams (params, 'fetchPositionsHistory');
-        this.checkSpotSymbols (symbols, 'fetchPositionsHistory');
         const request: Dict = {};
         let market: Market = undefined;
         if (symbols !== undefined) {
+            for (let i = 0; i < symbols.length; i++) {
+                this.checkSpotMarket (this.market (symbols[i]), 'fetchPositionsHistory');
+            }
             const symbolsLength = symbols.length;
             if (symbolsLength > 0) {
                 market = this.market (symbols[0]);
@@ -3555,7 +3544,9 @@ export default class blofin extends Exchange {
         if ((marginMode !== 'cross') && (marginMode !== 'isolated')) {
             throw new BadRequest (this.id + ' fetchLeverages() requires a marginMode parameter that must be either cross or isolated');
         }
-        this.checkSpotSymbols (symbols, 'fetchLeverages');
+        for (let i = 0; i < symbols.length; i++) {
+            this.checkSpotMarket (this.market (symbols[i]), 'fetchLeverages');
+        }
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const marketIds: string[] = this.marketIds (symbolsNormalized);
         const request: Dict = {
@@ -3914,7 +3905,11 @@ export default class blofin extends Exchange {
             await this.loadMarkets ();
         }
         this.checkSpotParams (params, 'fetchPositionsADLRank');
-        this.checkSpotSymbols (symbols, 'fetchPositionsADLRank');
+        if (symbols !== undefined) {
+            for (let i = 0; i < symbols.length; i++) {
+                this.checkSpotMarket (this.market (symbols[i]), 'fetchPositionsADLRank');
+            }
+        }
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, true, true, true);
         const response = await this.privateGetAccountPositions (params);
         //

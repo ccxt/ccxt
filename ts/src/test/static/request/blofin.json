@@ -721,6 +721,20 @@
                     null,
                     5
                 ]
+            },
+            {
+                "description": "spot candles translate until to after without forwarding until",
+                "method": "fetchOHLCV",
+                "url": "https://openapi.blofin.com/api/v1/spot/market/candles?instId=BTC-USDT&bar=1H&limit=5&after=1760540400000&instType=SPOT",
+                "input": [
+                    "BTC/USDT",
+                    "1h",
+                    null,
+                    5,
+                    {
+                        "until": 1760540400000
+                    }
+                ]
             }
         ],
         "fetchTicker": [
