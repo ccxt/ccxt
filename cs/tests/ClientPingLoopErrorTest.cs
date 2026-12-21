@@ -138,7 +138,8 @@ public partial class BaseTest
         // callback must not skip the Close() and leave the dead socket open
         using var server = new KeepAliveProbeServer();
         var callbacks = 0;
-        var client = new BaseExchange.WebSocketClient(server.url, null, (c, m) => { }, null, (c, e) => { }, (c, e) =>
+        // A ping delegate keeps the timeout in PingLoop instead of the .NET 9+ runtime.
+        var client = new BaseExchange.WebSocketClient(server.url, null, (c, m) => { }, (c) => null, (c, e) => { }, (c, e) =>
         {
             Interlocked.Increment(ref callbacks);
             throw new Exception("onError callback threw");

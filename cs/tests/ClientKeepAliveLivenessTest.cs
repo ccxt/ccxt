@@ -52,7 +52,7 @@ public partial class BaseTest
         if (quiet.runtimeDetectsStale)
         {
             quiet.isConnected = true;
-            quiet.PingLoop();
+            _ = quiet.PingLoop();
             await Task.Delay(500); // well past the 150ms window (keepAlive 50 x 3 misses)
             quiet.isConnected = false;
             Assert(quietError == null, "a quiet connection must be left to the runtime keepalive when the exchange has no ping");
