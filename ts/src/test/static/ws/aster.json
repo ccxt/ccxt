@@ -28,9 +28,12 @@
                 "parsedResponse": true
             },
             {
-                "description": "spot ticker unsubscribe acknowledged",
+                "description": "spot ticker unsubscribe keeps its internal acknowledgement id",
                 "input": [
-                    "BTC/USDT"
+                    "BTC/USDT",
+                    {
+                        "id": 333
+                    }
                 ],
                 "url": "wss://sstream.asterdex.com/stream",
                 "messages": [

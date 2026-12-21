@@ -196,7 +196,7 @@ export default class aster extends asterRest {
             'params': subscriptionArgs,
             'id': this.requestId (url),
         };
-        const newTicker = await this.watchMultiple (url, messageHashes, this.extend (request, this.omit (paramsCallerMethodName, 'callerMethodName')), messageHashes);
+        const newTicker = await this.watchMultiple (url, messageHashes, this.extend (request, this.omit (paramsCallerMethodName, [ 'callerMethodName', 'id' ])), messageHashes);
         if (this.newUpdates) {
             const result: Dict = {};
             const newTickerSymbol = this.safeString (newTicker, 'symbol');
@@ -263,7 +263,7 @@ export default class aster extends asterRest {
             'params': subscriptionArgs,
             'id': requestId,
         };
-        return await this.watchMultiple (url, messageHashes, this.extend (request, this.omit (paramsCallerMethodName, 'callerMethodName')), messageHashes, subscription);
+        return await this.watchMultiple (url, messageHashes, this.extend (request, this.omit (paramsCallerMethodName, [ 'callerMethodName', 'id' ])), messageHashes, subscription);
     }
 
     /**
@@ -330,7 +330,7 @@ export default class aster extends asterRest {
         }
         const firstMarket = this.getMarketFromSymbols (symbolsList);
         const type = this.safeString (firstMarket, 'type', 'swap');
-        const paramsOmitted: Dict = this.omit (paramsCallerMethodName, 'callerMethodName');
+        const paramsOmitted: Dict = this.omit (paramsCallerMethodName, [ 'callerMethodName', 'id' ]);
         const url = this.safeString (this.urls['api']['ws']['public'], type);
         if (url === undefined) {
             throw new ExchangeError (this.id + ' has no websocket url for this endpoint');
@@ -391,7 +391,7 @@ export default class aster extends asterRest {
         }
         const firstMarket = this.getMarketFromSymbols (symbolsList);
         const type = this.safeString (firstMarket, 'type', 'swap');
-        const paramsOmitted = this.omit (paramsCallerMethodName, 'callerMethodName');
+        const paramsOmitted = this.omit (paramsCallerMethodName, [ 'callerMethodName', 'id' ]);
         const url = this.safeString (this.urls['api']['ws']['public'], type);
         if (url === undefined) {
             throw new ExchangeError (this.id + ' has no websocket url for this endpoint');
@@ -553,7 +553,7 @@ export default class aster extends asterRest {
             'params': subscriptionArgs,
             'id': this.requestId (url),
         };
-        const newTicker = await this.watchMultiple (url, messageHashes, this.extend (request, params), messageHashes);
+        const newTicker = await this.watchMultiple (url, messageHashes, this.extend (request, this.omit (params, 'id')), messageHashes);
         if (this.newUpdates) {
             const result: Dict = {};
             const newTickerSymbol = this.safeString (newTicker, 'symbol');
@@ -619,7 +619,7 @@ export default class aster extends asterRest {
             'params': subscriptionArgs,
             'id': requestId,
         };
-        return await this.watchMultiple (url, messageHashes, this.extend (request, params), messageHashes, subscription);
+        return await this.watchMultiple (url, messageHashes, this.extend (request, this.omit (params, 'id')), messageHashes, subscription);
     }
 
     handleBidAsk (client: Client, message: Dict): void {
@@ -745,7 +745,7 @@ export default class aster extends asterRest {
             'params': subscriptionArgs,
             'id': this.requestId (url),
         };
-        const trades: ArrayCache = await this.watchMultiple (url, messageHashes, this.extend (request, this.omit (paramsCallerMethodName, 'callerMethodName')), messageHashes);
+        const trades: ArrayCache = await this.watchMultiple (url, messageHashes, this.extend (request, this.omit (paramsCallerMethodName, [ 'callerMethodName', 'id' ])), messageHashes);
         const first = this.safeDict (trades, 0);
         const tradeSymbol = this.safeString (first, 'symbol');
         let limitResolved = limit;
@@ -804,7 +804,7 @@ export default class aster extends asterRest {
             'params': subscriptionArgs,
             'id': requestId,
         };
-        return await this.watchMultiple (url, messageHashes, this.extend (request, this.omit (paramsCallerMethodName, 'callerMethodName')), messageHashes, subscription);
+        return await this.watchMultiple (url, messageHashes, this.extend (request, this.omit (paramsCallerMethodName, [ 'callerMethodName', 'id' ])), messageHashes, subscription);
     }
 
     handleTrade (client: Client, message: Dict): void {
@@ -1077,7 +1077,7 @@ export default class aster extends asterRest {
             'params': subscriptionArgs,
             'id': this.requestId (url),
         };
-        const orderbook: WsOrderBook = await this.watchMultiple (url, messageHashes, this.extend (request, this.omit (paramsCallerMethodName, 'callerMethodName')), messageHashes);
+        const orderbook: WsOrderBook = await this.watchMultiple (url, messageHashes, this.extend (request, this.omit (paramsCallerMethodName, [ 'callerMethodName', 'id' ])), messageHashes);
         return orderbook.limit ();
     }
 
@@ -1103,7 +1103,7 @@ export default class aster extends asterRest {
         const type = this.safeString (firstMarket, 'type', 'swap');
         const symbolsLength = symbolsNormalized.length;
         const [ methodName, paramsCallerMethodName ] = this.handleParamString (params, 'callerMethodName', 'unWatchOrderBookForSymbols');
-        const paramsOmitted = this.omit (paramsCallerMethodName, 'callerMethodName');
+        const paramsOmitted = this.omit (paramsCallerMethodName, [ 'callerMethodName', 'id' ]);
         if (symbolsLength === 0) {
             throw new ArgumentsRequired (this.id + ' ' + methodName + '() requires a non-empty array of symbols');
         }
@@ -1273,7 +1273,7 @@ export default class aster extends asterRest {
             'params': subscriptionArgs,
             'id': this.requestId (url),
         };
-        const [ symbol, timeframe, stored ] = await this.watchMultiple (url, messageHashes, this.extend (request, this.omit (paramsCallerMethodName, 'callerMethodName')), messageHashes);
+        const [ symbol, timeframe, stored ] = await this.watchMultiple (url, messageHashes, this.extend (request, this.omit (paramsCallerMethodName, [ 'callerMethodName', 'id' ])), messageHashes);
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = stored.getLimit (symbol, limit);
@@ -1343,7 +1343,7 @@ export default class aster extends asterRest {
             'params': subscriptionArgs,
             'id': requestId,
         };
-        return await this.watchMultiple (url, messageHashes, this.extend (request, this.omit (paramsCallerMethodName, 'callerMethodName')), messageHashes, subscription);
+        return await this.watchMultiple (url, messageHashes, this.extend (request, this.omit (paramsCallerMethodName, [ 'callerMethodName', 'id' ])), messageHashes, subscription);
     }
 
     handleOHLCV (client: Client, message: Dict): void {
@@ -2272,7 +2272,17 @@ export default class aster extends asterRest {
                 const subscriptionId = this.safeString (subscription, 'id');
                 const isUnSubscription = this.safeBool (subscription, 'unsubscribe', false);
                 if (isUnSubscription && (subscriptionId === messageId)) {
-                    this.handleUnSubscription (client, subscription);
+                    if (('code' in message) || ('error' in message)) {
+                        // A rejected unsubscribe leaves the original streams and their caches active.
+                        const messageHashes: string[] = this.safeList (subscription, 'messageHashes', []);
+                        for (let j = 0; j < messageHashes.length; j++) {
+                            const messageHash = messageHashes[j];
+                            delete client.subscriptions[messageHash];
+                            client.reject (new ExchangeError (this.id + ' ' + this.json (message)), messageHash);
+                        }
+                    } else if (('result' in message) && (message['result'] === null)) {
+                        this.handleUnSubscription (client, subscription);
+                    }
                     break;
                 }
             }
