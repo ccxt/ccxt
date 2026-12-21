@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::delta::Delta;
 use crate::exchange::ExchangeRuntime;
 
@@ -53,7 +54,7 @@ impl Delta {
     }
 
     /// Auto-generated wrapper for the `publicGetStats` implicit endpoint.
-    pub async fn public_get_stats(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_stats(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_stats", optional_args).await
     }
 

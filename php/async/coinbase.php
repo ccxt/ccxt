@@ -5731,7 +5731,7 @@ class coinbase extends Exchange {
          * @return {boolean} true if the secret is an Ed25519 key
          */
         // using the size might be fragile, so we add an option to force v2 cloud api key if needed
-        return strlen($this->secret) === 88 || $this->safe_bool($this->options, 'v2CloudAPiKey', false) || str_ends_with($this->secret, '=');
+        return mb_strlen($this->secret) === 88 || $this->safe_bool($this->options, 'v2CloudAPiKey', false) || str_ends_with($this->secret, '=');
     }
 
     public function create_auth_token(int $seconds, string $url, ?string $method = null, bool $useEddsa = false): string {

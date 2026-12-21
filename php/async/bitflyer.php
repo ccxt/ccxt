@@ -667,7 +667,7 @@ class bitflyer extends Exchange {
         //
         $side = $this->safe_string_lower($trade, 'side');
         if ($side !== null) {
-            if (strlen($side) < 1) {
+            if (mb_strlen($side) < 1) {
                 $side = null;
             }
         }

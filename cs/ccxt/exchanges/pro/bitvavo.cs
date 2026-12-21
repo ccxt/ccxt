@@ -1122,9 +1122,7 @@ public partial class bitvavo : ccxt.bitvavo
         }
         await this.authenticate();
         Dictionary<string, object> request = new Dictionary<string, object>() {};
-        IList<object> _tuple22 = this.handleOptionAndParams(parameters, "cancelAllOrdersWs", "operatorId");
-        object operatorId = _tuple22[0];
-        IDictionary<string, object> paramsOperatorId = ((IDictionary<string, object>)_tuple22[1]);
+        (object operatorId, IDictionary<string, object> paramsOperatorId) = this.handleOptionAndParams(parameters, "cancelAllOrdersWs", "operatorId");
         if ((operatorId != null))
         {
             request["operatorId"] = this.parseToInt(operatorId);
@@ -1233,7 +1231,7 @@ public partial class bitvavo : ccxt.bitvavo
         string messageHashStr = messageHash.ToString();
         request["action"] = action;
         request["requestId"] = messageHash;
-        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item23) == true ? _item23 : null));
+        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item22) == true ? _item22 : null));
         return await this.watch<T>(url, messageHashStr, request, messageHashStr);
     }
 
@@ -1340,9 +1338,7 @@ public partial class bitvavo : ccxt.bitvavo
     public async override Task<ccxt.Transaction> WithdrawWs(string code, object amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple24 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple24[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple24[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         this.checkAddress(address, code, tagWithdrawTag);
         if ((this.markets == null))
         {
@@ -1821,7 +1817,7 @@ public partial class bitvavo : ccxt.bitvavo
     public async virtual Task<IDictionary<string, object>> authenticate(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item25) == true ? _item25 : null));
+        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item23) == true ? _item23 : null));
         WebSocketClient client = this.client(url);
         string messageHash = "authenticated";
         ccxt.BaseExchange.Future future = client.reusableFuture(messageHash);

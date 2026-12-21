@@ -108,7 +108,7 @@ func (this *Poloniex) AuthenticateAsync(optionalArgs ...any) <-chan ccxt.AsyncRe
 	go this.authenticateBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) authenticateBody(ch chan ccxt.AsyncResult[*string], optionalArgs ...any) any {
+func (this *Poloniex) authenticateBody(ch chan ccxt.AsyncResult[*string], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -177,7 +177,6 @@ func (this *Poloniex) authenticateBody(ch chan ccxt.AsyncResult[*string], option
 		client.SubscriptionSet(messageHash, future)
 	}
 	ch <- ccxt.AsyncResult[*string]{Value: ccxt.WatchResolved[*string](future)}
-	return nil
 }
 
 /**
@@ -196,7 +195,7 @@ func (this *Poloniex) SubscribeAsync(name string, messageHash string, isPrivate 
 	go this.subscribeBody(ch, name, messageHash, isPrivate, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) subscribeBody(ch chan ccxt.AsyncResult[any], name string, messageHash string, isPrivate bool, optionalArgs ...any) any {
+func (this *Poloniex) subscribeBody(ch chan ccxt.AsyncResult[any], name string, messageHash string, isPrivate bool, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -220,15 +219,24 @@ func (this *Poloniex) subscribeBody(ch chan ccxt.AsyncResult[any], name string, 
 		if symbols == nil {
 			panic(ccxt.ArgumentsRequired(this.Id + " subscribe() symbols is required"))
 		}
+		if !(isPrivate) {
+			for i := int64(0); i < int64(len(symbols)); i++ {
+				var ptr3 string = symbols[i]
+				var market map[string]any = this.Market(&ptr3)
+				if !(*this.SafeBool(market, "spot", false)) {
+					panic(ccxt.NotSupported(this.Id + " " + name + " websocket channel does not support " + *this.SafeString(market, "type", "") + " markets"))
+				}
+			}
+		}
 		marketIds = this.MarketIds(symbols)
 	}
-	var tern3 string
+	var tern4 string
 	if symbols == nil {
-		tern3 = ""
+		tern4 = ""
 	} else {
-		tern3 = strings.Join(symbols, ",")
+		tern4 = strings.Join(symbols, ",")
 	}
-	var symbolsSuffix string = tern3
+	var symbolsSuffix string = tern4
 	var symbolsHash string = messageHash
 	if !(this.IsEmpty(symbols)) {
 		symbolsHash = messageHash + "::" + symbolsSuffix
@@ -242,7 +250,6 @@ func (this *Poloniex) subscribeBody(ch chan ccxt.AsyncResult[any], name string, 
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[any]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -260,7 +267,7 @@ func (this *Poloniex) UnSubscribeAsync(name string, symbols []string, messageHas
 	go this.unSubscribeBody(ch, name, symbols, messageHashes, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) unSubscribeBody(ch chan ccxt.AsyncResult[bool], name string, symbols []string, messageHashes []string, optionalArgs ...any) any {
+func (this *Poloniex) unSubscribeBody(ch chan ccxt.AsyncResult[bool], name string, symbols []string, messageHashes []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -276,7 +283,6 @@ func (this *Poloniex) unSubscribeBody(ch chan ccxt.AsyncResult[bool], name strin
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r.Value)}
-	return nil
 }
 
 /**
@@ -292,7 +298,7 @@ func (this *Poloniex) TradeRequestAsync(name string, optionalArgs ...any) <-chan
 	go this.tradeRequestBody(ch, name, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) tradeRequestBody(ch chan ccxt.AsyncResult[[]any], name string, optionalArgs ...any) any {
+func (this *Poloniex) tradeRequestBody(ch chan ccxt.AsyncResult[[]any], name string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -309,7 +315,6 @@ func (this *Poloniex) tradeRequestBody(ch chan ccxt.AsyncResult[[]any], name str
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[[]any]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -339,7 +344,7 @@ func (this *Poloniex) CreateOrderWsAsync(symbol string, typeVar string, side str
 	go this.createOrderWsBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Poloniex) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var price *float64 = ccxt.GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -391,7 +396,11 @@ func (this *Poloniex) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], sy
 		} else {
 			quoteAmount = this.CostToPrecision(&symbol, amount)
 		}
-		request["amount"] = quoteAmount
+		if quoteAmount != nil {
+			request["amount"] = *quoteAmount
+		} else {
+			request["amount"] = nil
+		}
 	} else {
 		request["quantity"] = this.AmountToPrecision(&precisionSymbol, amount)
 		if price != nil {
@@ -409,7 +418,6 @@ func (this *Poloniex) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], sy
 	}
 	var order map[string]any = dict1
 	ch <- ccxt.AsyncResult[ccxt.Order]{Value: ccxt.OrderFromMap(order)}
-	return nil
 }
 
 /**
@@ -428,7 +436,7 @@ func (this *Poloniex) CancelOrderWsAsync(id string, optionalArgs ...any) <-chan 
 	go this.cancelOrderWsBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id string, optionalArgs ...any) any {
+func (this *Poloniex) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -452,7 +460,6 @@ func (this *Poloniex) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id
 	}
 	var order ccxt.Order = row1
 	ch <- ccxt.AsyncResult[ccxt.Order]{Value: order}
-	return nil
 }
 
 /**
@@ -471,7 +478,7 @@ func (this *Poloniex) CancelOrdersWsAsync(ids []string, optionalArgs ...any) <-c
 	go this.cancelOrdersWsBody(ch, ids, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], ids []string, optionalArgs ...any) any {
+func (this *Poloniex) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], ids []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
@@ -493,7 +500,6 @@ func (this *Poloniex) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order],
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(r2.Value)}
-	return nil
 }
 
 /**
@@ -510,7 +516,7 @@ func (this *Poloniex) CancelAllOrdersWsAsync(optionalArgs ...any) <-chan ccxt.As
 	go this.cancelAllOrdersWsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) cancelAllOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) any {
+func (this *Poloniex) cancelAllOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
@@ -529,7 +535,6 @@ func (this *Poloniex) cancelAllOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Orde
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(r2.Value)}
-	return nil
 }
 
 func (this *Poloniex) HandleOrderRequest(client ccxt.ClientInterface, message map[string]any) {
@@ -545,10 +550,10 @@ func (this *Poloniex) HandleOrderRequest(client ccxt.ClientInterface, message ma
 	//    }
 	//
 	var messageHash *string = this.SafeString(message, "id")
-	var data []map[string]any = this.SafeListMapsTyped(message, "data")
+	data, _ := message["data"].([]any)
 	var orders []any = []any{}
 	for i := int64(0); i < int64(len(data)); i++ {
-		var order map[string]any = data[i]
+		order, _ := data[i].(map[string]any)
 		var parsedOrder map[string]any = this.ParseWsOrder(order)
 		orders = append(orders, parsedOrder)
 	}
@@ -572,7 +577,7 @@ func (this *Poloniex) WatchOHLCVAsync(symbol string, optionalArgs ...any) <-chan
 	go this.watchOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) any {
+func (this *Poloniex) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
@@ -602,7 +607,6 @@ func (this *Poloniex) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], sym
 		limitResolved = ohlcv.GetLimit(symbol, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.FilterBySinceLimit(ohlcv, since, limitResolved, 0, true))}
-	return nil
 }
 
 /**
@@ -620,7 +624,7 @@ func (this *Poloniex) UnWatchOHLCVAsync(symbol string, optionalArgs ...any) <-ch
 	go this.unWatchOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Poloniex) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
@@ -649,7 +653,6 @@ func (this *Poloniex) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol st
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -666,7 +669,7 @@ func (this *Poloniex) WatchTickerAsync(symbol string, optionalArgs ...any) <-cha
 	go this.watchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) any {
+func (this *Poloniex) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -683,7 +686,6 @@ func (this *Poloniex) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], sym
 	}
 	var tickers map[string]ccxt.Ticker = r1.Value
 	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: tickers[symbolValue]}
-	return nil
 }
 
 /**
@@ -700,7 +702,7 @@ func (this *Poloniex) WatchTickersAsync(optionalArgs ...any) <-chan ccxt.AsyncRe
 	go this.watchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) any {
+func (this *Poloniex) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -721,10 +723,9 @@ func (this *Poloniex) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.
 	var newTickers map[string]any = v1
 	if this.NewUpdates {
 		ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: ccxt.TickerMapFromMap(newTickers)}
-		return nil
+		return
 	}
 	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers.ToMap(), symbolsNormalized)}
-	return nil
 }
 
 /**
@@ -743,7 +744,7 @@ func (this *Poloniex) WatchTradesAsync(symbol string, optionalArgs ...any) <-cha
 	go this.watchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) any {
+func (this *Poloniex) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -754,7 +755,6 @@ func (this *Poloniex) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], sy
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -773,7 +773,7 @@ func (this *Poloniex) WatchTradesForSymbolsAsync(symbols []any, optionalArgs ...
 	go this.watchTradesForSymbolsBody(ch, symbols, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbols []any, optionalArgs ...any) any {
+func (this *Poloniex) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbols []any, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -799,6 +799,11 @@ func (this *Poloniex) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.
 	var messageHashes []string = []string{}
 	if symbolsNormalized != nil {
 		for i := int64(0); i < int64(len(symbolsNormalized)); i++ {
+			var ptr2 string = symbolsNormalized[i]
+			var market map[string]any = this.Market(&ptr2)
+			if !(*this.SafeBool(market, "spot", false)) {
+				panic(ccxt.NotSupported(this.Id + " " + name + " websocket channel does not support " + *this.SafeString(market, "type", "") + " markets"))
+			}
 			messageHashes = append(messageHashes, name+"::"+symbolsNormalized[i])
 		}
 	}
@@ -807,13 +812,13 @@ func (this *Poloniex) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.
 		panic(r1.Err)
 	}
 	var trades ccxt.ArrayCacheInterface = ccxt.AsArrayCache(r1.Value)
-	var snapshot2 []any
+	var snapshot3 []any
 	if trades != nil {
-		snapshot2 = trades.ToArray()
+		snapshot3 = trades.ToArray()
 	}
 	var first map[string]any
-	if 0 < len(snapshot2) {
-		first, _ = snapshot2[0].(map[string]any)
+	if 0 < len(snapshot3) {
+		first, _ = snapshot3[0].(map[string]any)
 	}
 	var tradeSymbol *string = this.SafeString(first, "symbol")
 	var limitResolved *int64 = limit
@@ -821,7 +826,6 @@ func (this *Poloniex) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.
 		limitResolved = trades.GetLimit(tradeSymbol, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
-	return nil
 }
 
 /**
@@ -838,7 +842,7 @@ func (this *Poloniex) UnWatchTradesAsync(symbol string, optionalArgs ...any) <-c
 	go this.unWatchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Poloniex) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -847,7 +851,6 @@ func (this *Poloniex) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol s
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -864,7 +867,7 @@ func (this *Poloniex) UnWatchTradesForSymbolsAsync(symbols []string, optionalArg
 	go this.unWatchTradesForSymbolsBody(ch, symbols, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool], symbols []string, optionalArgs ...any) any {
+func (this *Poloniex) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool], symbols []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -885,7 +888,6 @@ func (this *Poloniex) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool]
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -903,7 +905,7 @@ func (this *Poloniex) WatchOrderBookAsync(symbol string, optionalArgs ...any) <-
 	go this.watchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) any {
+func (this *Poloniex) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
@@ -924,7 +926,6 @@ func (this *Poloniex) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBook
 	v2, _ := r1.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v2
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 /**
@@ -943,7 +944,7 @@ func (this *Poloniex) WatchOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncRes
 	go this.watchOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) any {
+func (this *Poloniex) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -991,7 +992,6 @@ func (this *Poloniex) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], op
 		limitResolved = orders.GetLimit(symbolResolved, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.FilterBySinceLimit(orders, since, limitResolved, "timestamp", true))}
-	return nil
 }
 
 /**
@@ -1010,7 +1010,7 @@ func (this *Poloniex) WatchMyTradesAsync(optionalArgs ...any) <-chan ccxt.AsyncR
 	go this.watchMyTradesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optionalArgs ...any) any {
+func (this *Poloniex) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -1059,7 +1059,6 @@ func (this *Poloniex) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], 
 		limitResolved = trades.GetLimit(symbolResolved, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
-	return nil
 }
 
 /**
@@ -1075,7 +1074,7 @@ func (this *Poloniex) WatchBalanceAsync(optionalArgs ...any) <-chan ccxt.AsyncRe
 	go this.watchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Poloniex) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) any {
+func (this *Poloniex) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1120,7 +1119,6 @@ func (this *Poloniex) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], 
 	}
 	v6, _ := r3.Value.(map[string]any)
 	ch <- ccxt.AsyncResult[ccxt.Balances]{Value: ccxt.BalancesFromMap(v6)}
-	return nil
 }
 
 func (this *Poloniex) SetBalanceCache(client ccxt.ClientInterface, typeVar string) {
@@ -1145,7 +1143,7 @@ func (this *Poloniex) LoadBalanceSnapshotAsync(client ccxt.ClientInterface, mess
 	go this.loadBalanceSnapshotBody(ch, client, messageHash, typeVar)
 	return ch
 }
-func (this *Poloniex) loadBalanceSnapshotBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface, messageHash string, typeVar string) any {
+func (this *Poloniex) loadBalanceSnapshotBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface, messageHash string, typeVar string) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	r := <-this.FetchBalanceAsync()
@@ -1194,7 +1192,6 @@ func (this *Poloniex) loadBalanceSnapshotBody(ch chan ccxt.AsyncResult[bool], cl
 		client.Resolve(ccxt.SafeMapToMap(this.Balance), typeVar)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: false}
-	return nil
 }
 
 func (this *Poloniex) ParseWsOHLCV(ohlcv map[string]any, optionalArgs ...any) ccxt.OHLCV {
@@ -1579,7 +1576,11 @@ func (this *Poloniex) HandleOrder(client ccxt.ClientInterface, message map[strin
 					var tradeAmount *string = this.NumberToString(trade["amount"])
 					var previousOrderFilled *string = this.NumberToString(previousOrder["filled"])
 					previousOrderFilled = ccxt.Precise.StringAdd(previousOrderFilled, tradeAmount)
-					previousOrder["filled"] = previousOrderFilled
+					if previousOrderFilled != nil {
+						previousOrder["filled"] = *previousOrderFilled
+					} else {
+						previousOrder["filled"] = nil
+					}
 					var previousOrderAmountRaw *string = this.SafeString(previousOrder, "amount")
 					if previousOrderAmountRaw != nil {
 						var previousOrderAmount *string = this.NumberToString(previousOrder["amount"])
@@ -1604,7 +1605,11 @@ func (this *Poloniex) HandleOrder(client ccxt.ClientInterface, message map[strin
 				}
 				var rawState *string = this.SafeString(order, "state")
 				var state *string = this.ParseStatus(rawState)
-				previousOrder["status"] = state
+				if state != nil {
+					previousOrder["status"] = *state
+				} else {
+					previousOrder["status"] = nil
+				}
 				// update the newUpdates count
 				orders.Append(previousOrder)
 			}

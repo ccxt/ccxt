@@ -8,12 +8,13 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::nado::Nado;
 use crate::exchange::ExchangeRuntime;
 
 impl Nado {
     /// Auto-generated wrapper for the `gatewayPublicGetSymbols` implicit endpoint.
-    pub async fn gateway_public_get_symbols(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn gateway_public_get_symbols(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("gateway_public_get_symbols", optional_args).await
     }
 
@@ -43,12 +44,12 @@ impl Nado {
     }
 
     /// Auto-generated wrapper for the `gatewayV2PublicGetAssets` implicit endpoint.
-    pub async fn gateway_v2_public_get_assets(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn gateway_v2_public_get_assets(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("gateway_v2_public_get_assets", optional_args).await
     }
 
     /// Auto-generated wrapper for the `gatewayV2PublicGetPairs` implicit endpoint.
-    pub async fn gateway_v2_public_get_pairs(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn gateway_v2_public_get_pairs(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("gateway_v2_public_get_pairs", optional_args).await
     }
 
@@ -73,7 +74,7 @@ impl Nado {
     }
 
     /// Auto-generated wrapper for the `archiveV2PublicGetTrades` implicit endpoint.
-    pub async fn archive_v2_public_get_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn archive_v2_public_get_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("archive_v2_public_get_trades", optional_args).await
     }
 

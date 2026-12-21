@@ -6,389 +6,389 @@ namespace ccxt\async\abstract;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 
-abstract class apex extends \ccxt\async\Exchange {
+abstract class apex extends \ccxt\async\base\exchanges\ZklinkExchange {
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_v3_symbols($params = array()) {
+    public function public_get_v3_symbols($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/symbols', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_v3_history_funding($params = array()) {
+    public function public_get_v3_history_funding($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/history-funding', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_v3_ticker($params = array()) {
+    public function public_get_v3_ticker($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/ticker', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_v3_klines($params = array()) {
+    public function public_get_v3_klines($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/klines', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_v3_trades($params = array()) {
+    public function public_get_v3_trades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/trades', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_v3_depth($params = array()) {
+    public function public_get_v3_depth($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/depth', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_v3_time($params = array()) {
+    public function public_get_v3_time($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/time', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_v3_data_all_ticker_info($params = array()) {
+    public function public_get_v3_data_all_ticker_info($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/data/all-ticker-info', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v3_account($params = array()) {
+    public function private_get_v3_account($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/account', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v3_account_balance($params = array()) {
+    public function private_get_v3_account_balance($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/account-balance', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v3_fills($params = array()) {
+    public function private_get_v3_fills($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/fills', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v3_order_fills($params = array()) {
+    public function private_get_v3_order_fills($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/order-fills', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v3_order($params = array()) {
+    public function private_get_v3_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/order', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v3_history_orders($params = array()) {
+    public function private_get_v3_history_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/history-orders', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v3_order_by_client_order_id($params = array()) {
+    public function private_get_v3_order_by_client_order_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/order-by-client-order-id', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v3_funding($params = array()) {
+    public function private_get_v3_funding($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/funding', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v3_historical_pnl($params = array()) {
+    public function private_get_v3_historical_pnl($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/historical-pnl', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v3_open_orders($params = array()) {
+    public function private_get_v3_open_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/open-orders', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v3_transfers($params = array()) {
+    public function private_get_v3_transfers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/transfers', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v3_transfer($params = array()) {
+    public function private_get_v3_transfer($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/transfer', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_v3_stock_account($params = array()) {
+    public function private_get_v3_stock_account($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/stock/account', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_v3_delete_open_orders($params = array()) {
+    public function private_post_v3_delete_open_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/delete-open-orders', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_v3_delete_client_order_id($params = array()) {
+    public function private_post_v3_delete_client_order_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/delete-client-order-id', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_v3_delete_order($params = array()) {
+    public function private_post_v3_delete_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/delete-order', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_v3_order($params = array()) {
+    public function private_post_v3_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/order', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_v3_set_initial_margin_rate($params = array()) {
+    public function private_post_v3_set_initial_margin_rate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/set-initial-margin-rate', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_v3_transfer_out($params = array()) {
+    public function private_post_v3_transfer_out($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/transfer-out', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_v3_contract_transfer_out($params = array()) {
+    public function private_post_v3_contract_transfer_out($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/contract-transfer-out', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_v3_contract_transfer_to($params = array()) {
+    public function private_post_v3_contract_transfer_to($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/contract-transfer-to', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_v3_submit_withdraw_claim($params = array()) {
+    public function private_post_v3_submit_withdraw_claim($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/submit-withdraw-claim', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_v3_stock_register_account($params = array()) {
+    public function private_post_v3_stock_register_account($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/stock/register-account', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_v3_stock_generate_api($params = array()) {
+    public function private_post_v3_stock_generate_api($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/stock/generate-api', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetV3Symbols($params = array()) {
+    public function publicGetV3Symbols($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/symbols', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetV3HistoryFunding($params = array()) {
+    public function publicGetV3HistoryFunding($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/history-funding', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetV3Ticker($params = array()) {
+    public function publicGetV3Ticker($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/ticker', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetV3Klines($params = array()) {
+    public function publicGetV3Klines($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/klines', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetV3Trades($params = array()) {
+    public function publicGetV3Trades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/trades', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetV3Depth($params = array()) {
+    public function publicGetV3Depth($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/depth', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetV3Time($params = array()) {
+    public function publicGetV3Time($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/time', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetV3DataAllTickerInfo($params = array()) {
+    public function publicGetV3DataAllTickerInfo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/data/all-ticker-info', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV3Account($params = array()) {
+    public function privateGetV3Account($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/account', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV3AccountBalance($params = array()) {
+    public function privateGetV3AccountBalance($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/account-balance', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV3Fills($params = array()) {
+    public function privateGetV3Fills($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/fills', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV3OrderFills($params = array()) {
+    public function privateGetV3OrderFills($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/order-fills', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV3Order($params = array()) {
+    public function privateGetV3Order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/order', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV3HistoryOrders($params = array()) {
+    public function privateGetV3HistoryOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/history-orders', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV3OrderByClientOrderId($params = array()) {
+    public function privateGetV3OrderByClientOrderId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/order-by-client-order-id', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV3Funding($params = array()) {
+    public function privateGetV3Funding($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/funding', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV3HistoricalPnl($params = array()) {
+    public function privateGetV3HistoricalPnl($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/historical-pnl', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV3OpenOrders($params = array()) {
+    public function privateGetV3OpenOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/open-orders', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV3Transfers($params = array()) {
+    public function privateGetV3Transfers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/transfers', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV3Transfer($params = array()) {
+    public function privateGetV3Transfer($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/transfer', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetV3StockAccount($params = array()) {
+    public function privateGetV3StockAccount($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/stock/account', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostV3DeleteOpenOrders($params = array()) {
+    public function privatePostV3DeleteOpenOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/delete-open-orders', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostV3DeleteClientOrderId($params = array()) {
+    public function privatePostV3DeleteClientOrderId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/delete-client-order-id', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostV3DeleteOrder($params = array()) {
+    public function privatePostV3DeleteOrder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/delete-order', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostV3Order($params = array()) {
+    public function privatePostV3Order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/order', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostV3SetInitialMarginRate($params = array()) {
+    public function privatePostV3SetInitialMarginRate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/set-initial-margin-rate', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostV3TransferOut($params = array()) {
+    public function privatePostV3TransferOut($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/transfer-out', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostV3ContractTransferOut($params = array()) {
+    public function privatePostV3ContractTransferOut($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/contract-transfer-out', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostV3ContractTransferTo($params = array()) {
+    public function privatePostV3ContractTransferTo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/contract-transfer-to', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostV3SubmitWithdrawClaim($params = array()) {
+    public function privatePostV3SubmitWithdrawClaim($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/submit-withdraw-claim', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostV3StockRegisterAccount($params = array()) {
+    public function privatePostV3StockRegisterAccount($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/stock/register-account', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostV3StockGenerateApi($params = array()) {
+    public function privatePostV3StockGenerateApi($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v3/stock/generate-api', array('private'), 'POST', $params, array("cost" => 1));
     }
 }

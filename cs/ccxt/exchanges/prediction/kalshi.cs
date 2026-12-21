@@ -1126,6 +1126,9 @@ public partial class kalshi : PredictionExchange
     {
         string id = this.safeString(trade, "trade_id");
         Int64? ts = this.parse8601(this.safeString(trade, "created_time"));
+        IDictionary<string, object> outcomeObj = this.safeOutcome(this.safeString(market, "outcome"), market);
+        IDictionary<string, object> marketInfo = this.safeDict(outcomeObj, "info", new Dictionary<string, object>() {});
+        string requestedOutcomeLabel = this.safeStringLower(outcomeObj, "label", this.safeStringLower(marketInfo, "outcomeLabel"));
         double? priceCents = this.safeNumber2(trade, "yes_price", "price");
         double? centsPrice = null;
         if ((priceCents != null))
@@ -1133,12 +1136,24 @@ public partial class kalshi : PredictionExchange
             centsPrice = ((priceCents ?? 0.0) / 100.0);
         }
         double? price = this.safeNumber2(trade, "yes_price_dollars", "price_dollars", centsPrice);
+        // every trade carries both legs' prices — report the no price for a NO outcome, the same
+        // way the ticker, the order book and fetchMyTrades quote the NO leg
+        if ((requestedOutcomeLabel == "no"))
+        {
+            double? noPrice = this.safeNumber(trade, "no_price_dollars");
+            if ((noPrice != null))
+            {
+                price = noPrice;
+            }
+            else if ((price != null))
+            {
+                price = this.parseNumber(Precise.stringSub("1", this.numberToString(price)));
+            }
+        }
         double? amountFp = this.safeNumber2(trade, "count_fp", "size_fp");
         double? amount = this.safeNumber(trade, "count", amountFp);
-        string rawSide = this.safeStringLower(trade, "taker_side");
-        IDictionary<string, object> outcomeObj = this.safeOutcome(this.safeString(market, "outcome"), market);
-        IDictionary<string, object> marketInfo = this.safeDict(outcomeObj, "info", new Dictionary<string, object>() {});
-        string requestedOutcomeLabel = this.safeStringLower(outcomeObj, "label", this.safeStringLower(marketInfo, "outcomeLabel"));
+        // taker_side is deprecated in favour of taker_outcome_side, which carries the same 'yes' | 'no' values
+        string rawSide = this.safeStringLower2(trade, "taker_outcome_side", "taker_side");
         string outcomeSymbol = this.safeString(outcomeObj, "outcome");
         string outcomeId = this.safeString2(outcomeObj, "outcomeId", "id");
         string side = null;
@@ -1787,12 +1802,8 @@ public partial class kalshi : PredictionExchange
         {
             defaultTif = "good_till_canceled";
         }
-        (string?, IDictionary<string, object>) _tuple5 = this.handleOptionStringAndParams(paramsOmitted, "createOrder", "time_in_force", defaultTif);
-        string timeInForce = _tuple5.Item1;
-        IDictionary<string, object> paramsTimeInForce = _tuple5.Item2;
-        (string?, IDictionary<string, object>) _tuple6 = this.handleOptionStringAndParams(paramsTimeInForce, "createOrder", "self_trade_prevention_type", "taker_at_cross");
-        string stp = _tuple6.Item1;
-        IDictionary<string, object> paramsSelfTradePreventionType = _tuple6.Item2;
+        (string timeInForce, IDictionary<string, object> paramsTimeInForce) = this.handleOptionStringAndParams(paramsOmitted, "createOrder", "time_in_force", defaultTif);
+        (string stp, IDictionary<string, object> paramsSelfTradePreventionType) = this.handleOptionStringAndParams(paramsTimeInForce, "createOrder", "self_trade_prevention_type", "taker_at_cross");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "ticker", ticker }, { "side", bookSide }, { "count", this.numberToString(amount) }, { "time_in_force", timeInForce }, { "self_trade_prevention_type", stp } };
         if ((yesPrice != null))
         {

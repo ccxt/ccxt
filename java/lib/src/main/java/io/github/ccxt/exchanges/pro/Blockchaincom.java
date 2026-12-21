@@ -18,7 +18,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Blockchaincom extends io.github.ccxt.exchanges.Blockchaincom {
     public Blockchaincom() {
@@ -34,27 +33,23 @@ public class Blockchaincom extends io.github.ccxt.exchanges.Blockchaincom {
     }
 
     /**
-     * @method
-     * @name blockchaincom#watchBalance
      * @description watch balance and get the amount of funds available for trading or funds locked in orders
      * @see https://exchange.blockchain.com/api/#balances
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> watchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> watchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(params));
     }
 
-    private Object watchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        (this.authenticate(parameters)).join();
+    private Balances watchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        (this.authenticate(params)).join();
         String messageHash = "balance";
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         Map<String, Object> subscribe = new HashMap<String, Object>();
         subscribe.put("action", "subscribe");
         subscribe.put("channel", "balances");
-        Map<String, Object> request = this.deepExtend(subscribe, parameters);
-        return (this.<Map<String, Object>>watch(url, messageHash, request, messageHash, request)).join();
+        Map<String, Object> request = this.deepExtend(subscribe, params);
+        return new Balances((this.<Map<String, Object>>watch(url, messageHash, request, messageHash, request)).join());
     }
 
     public void handleBalance(Client client, Map<String, Object> message) {
@@ -98,9 +93,9 @@ public class Blockchaincom extends io.github.ccxt.exchanges.Blockchaincom {
         // in that window invisible to the consumer forever (same class as
         // issue #26773)
         (this.balance).put("info", message);
-        List<Object> balances = (List<Object>) (Object) (this.safeList(message, "balances", new ArrayList<Object>()));
+        List<Object> balances = this.safeList(message, "balances", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (balances).size()); i++) {
-            Map<String, Object> entry = this.safeDict(balances, i, (Map<String, Object>) null);
+            Map<String, Object> entry = this.safeDict(balances, i, null);
             String currencyId = this.safeString(entry, "currency");
             String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> account = this.account();
@@ -116,24 +111,18 @@ public class Blockchaincom extends io.github.ccxt.exchanges.Blockchaincom {
     }
 
     /**
-     * @method
-     * @name blockchaincom#watchOHLCV
      * @description watches historical candlestick data containing the open, high, low, and close price, and the volume of a market.
      * @see https://exchange.blockchain.com/api/#prices
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents. Allows '1m', '5m', '15m', '1h', '6h' '1d'. Can only watch one timeframe per symbol.
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -146,14 +135,14 @@ public class Blockchaincom extends io.github.ccxt.exchanges.Blockchaincom {
         subscribe.put("channel", "prices");
         subscribe.put("symbol", ((market) == null ? null : (market).get("id")));
         subscribe.put("granularity", this.parseNumber(interval));
-        Map<String, Object> request = this.deepExtend(subscribe, parameters);
+        Map<String, Object> request = this.deepExtend(subscribe, params);
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp ohlcv = (this.<io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp>watch(url, messageHash, request, messageHash, request)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(ohlcv, symbolValue, limit);
         }
-        return this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true);
+        return BaseExchange.toArray(this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true), OHLCV.class, OHLCV::new);
     }
 
     public void handleOHLCV(Client client, Map<String, Object> message) {
@@ -181,12 +170,12 @@ public class Blockchaincom extends io.github.ccxt.exchanges.Blockchaincom {
             throw new ExchangeError(((this.id + " ") + this.json(message)));
         } else if (java.util.Objects.equals(event, "updated")) {
             String marketId = this.safeString(message, "symbol");
-            String symbol = this.safeSymbol(marketId, (Map<String, Object>) null, "-", null);
+            String symbol = this.safeSymbol(marketId, null, "-", null);
             String messageHash = ("ohlcv:" + symbol);
-            Map<String, Object> request = this.safeDict(client.subscriptions, messageHash, (Map<String, Object>) null);
+            Map<String, Object> request = this.safeDict(client.subscriptions, messageHash, null);
             String timeframeId = this.safeString(request, "granularity");
             String timeframe = this.findTimeframe(timeframeId, null);
-            List<Object> ohlcv = (List<Object>) (Object) (this.safeList(message, "price", new ArrayList<Object>()));
+            List<Object> ohlcv = this.safeList(message, "price", new ArrayList<Object>());
             if (((timeframe) == null)) {
                 return;
             }
@@ -206,20 +195,15 @@ public class Blockchaincom extends io.github.ccxt.exchanges.Blockchaincom {
     }
 
     /**
-     * @method
-     * @name blockchaincom#watchTicker
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://exchange.blockchain.com/api/#ticker
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, params));
     }
 
-    private Object watchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker watchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -231,8 +215,8 @@ public class Blockchaincom extends io.github.ccxt.exchanges.Blockchaincom {
         subscribe.put("action", "subscribe");
         subscribe.put("channel", "ticker");
         subscribe.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> request = this.deepExtend(subscribe, parameters);
-        return (this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join();
+        Map<String, Object> request = this.deepExtend(subscribe, params);
+        return new Ticker((this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join());
     }
 
     public void handleTicker(Client client, Map<String, Object> message) {
@@ -274,7 +258,7 @@ public class Blockchaincom extends io.github.ccxt.exchanges.Blockchaincom {
         } else if (java.util.Objects.equals(event, "snapshot")) {
             ticker = this.parseTicker(message, market);
         } else if (java.util.Objects.equals(event, "updated")) {
-            Map<String, Object> lastTicker = this.safeDict(this.tickers, symbol, (Map<String, Object>) null);
+            Map<String, Object> lastTicker = this.safeDict(this.tickers, symbol, null);
             ticker = this.parseWsUpdatedTicker(message, lastTicker, market);
         }
         String messageHash = ("ticker:" + symbol);
@@ -293,7 +277,7 @@ public class Blockchaincom extends io.github.ccxt.exchanges.Blockchaincom {
         //     }
         //
         String marketId = this.safeString(ticker, "symbol");
-        String symbol = this.safeSymbol(marketId, (Map<String, Object>) null, "-", null);
+        String symbol = this.safeSymbol(marketId, null, "-", null);
         String last = this.safeString(ticker, "mark_price");
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("symbol", symbol);
@@ -320,22 +304,16 @@ public class Blockchaincom extends io.github.ccxt.exchanges.Blockchaincom {
     }
 
     /**
-     * @method
-     * @name blockchaincom#watchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://exchange.blockchain.com/api/#trades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
      * @param {int} [limit] the maximum amount of    trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -347,9 +325,9 @@ public class Blockchaincom extends io.github.ccxt.exchanges.Blockchaincom {
         subscribe.put("action", "subscribe");
         subscribe.put("channel", "trades");
         subscribe.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> request = this.deepExtend(subscribe, parameters);
+        Map<String, Object> request = this.deepExtend(subscribe, params);
         List<Object> trades = (this.<List<Object>>watch(url, messageHash, request, messageHash, request)).join();
-        return this.filterBySinceLimit(trades, since, limit, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limit, "timestamp", true), Trade.class, Trade::new);
     }
 
     public void handleTrades(Client client, Map<String, Object> message) {
@@ -426,22 +404,15 @@ public class Blockchaincom extends io.github.ccxt.exchanges.Blockchaincom {
     }
 
     /**
-     * @method
-     * @name blockchaincom#fetchOrders
      * @description watches information on multiple orders made by the user
      * @see https://exchange.blockchain.com/api/#mass-order-status-request-ordermassstatusrequest
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -456,13 +427,13 @@ public class Blockchaincom extends io.github.ccxt.exchanges.Blockchaincom {
         message.put("action", "subscribe");
         message.put("channel", "trading");
         String messageHash = "orders";
-        Map<String, Object> request = this.deepExtend(message, parameters);
+        Map<String, Object> request = this.deepExtend(message, params);
         io.github.ccxt.ws.ArrayCache orders = (this.<io.github.ccxt.ws.ArrayCache>watch(url, messageHash, request, messageHash, null)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, symbolResolved, limit);
         }
-        return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true), Order.class, Order::new);
     }
 
     public void handleOrders(Client client, Map<String, Object> message) {
@@ -551,14 +522,14 @@ public class Blockchaincom extends io.github.ccxt.exchanges.Blockchaincom {
         } else if (java.util.Objects.equals(event, "rejected")) {
             throw new ExchangeError(((this.id + " ") + this.json(message)));
         } else if (java.util.Objects.equals(event, "snapshot")) {
-            List<Object> orders = (List<Object>) (Object) (this.safeList(message, "orders", new ArrayList<Object>()));
+            List<Object> orders = this.safeList(message, "orders", new ArrayList<Object>());
             for (int i = 0; i < (int) ((long) (orders).size()); i++) {
                 Map<String, Object> order = (Map<String, Object>) (((orders) == null || (i) < 0 || (i) >= (orders).size() ? null : (orders).get(i)));
-                Map<String, Object> parsedOrder = this.parseWsOrder(order, (Map<String, Object>) null);
+                Map<String, Object> parsedOrder = this.parseWsOrder(order, null);
                 (cachedOrders).append(parsedOrder);
             }
         } else if (java.util.Objects.equals(event, "updated")) {
-            Map<String, Object> parsedOrder2 = this.parseWsOrder(message, (Map<String, Object>) null);
+            Map<String, Object> parsedOrder2 = this.parseWsOrder(message, null);
             (cachedOrders).append(parsedOrder2);
         }
         this.orders = cachedOrders;
@@ -650,29 +621,23 @@ public class Blockchaincom extends io.github.ccxt.exchanges.Blockchaincom {
     }
 
     /**
-     * @method
-     * @name blockchaincom#watchOrderBook
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://exchange.blockchain.com/api/#l2-order-book
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {objectConstructor} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] accepts l2 or l3 for level 2 or level 3 order book
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
-        String type = this.safeString(parameters, "type", "l2");
-        Map<String, Object> paramsOmitted = this.omit(parameters, "type");
+        String type = this.safeString(params, "type", "l2");
+        Map<String, Object> paramsOmitted = this.omit(params, "type");
         String messageHash = ((("orderbook:" + symbol) + ":") + type);
         Map<String, Object> subscribe = new HashMap<String, Object>();
         subscribe.put("action", "subscribe");
@@ -680,7 +645,7 @@ public class Blockchaincom extends io.github.ccxt.exchanges.Blockchaincom {
         subscribe.put("symbol", ((market) == null ? null : (market).get("id")));
         Map<String, Object> request = this.deepExtend(subscribe, paramsOmitted);
         io.github.ccxt.ws.WsOrderBook orderbook = (this.<io.github.ccxt.ws.WsOrderBook>watch(url, messageHash, request, messageHash, null)).join();
-        return (orderbook).limit();
+        return new OrderBook((orderbook).limit());
     }
 
     public void handleOrderBook(Client client, Map<String, Object> message) {
@@ -736,8 +701,8 @@ public class Blockchaincom extends io.github.ccxt.exchanges.Blockchaincom {
             Map<String, Object> snapshot = this.parseOrderBook(message, symbol, timestamp, "bids", "asks", "px", "qty", "num");
             (((io.github.ccxt.ws.WsOrderBook) (Object) (orderbook))).reset(snapshot);
         } else if (java.util.Objects.equals(event, "updated")) {
-            List<Object> asks = (List<Object>) (Object) (this.safeList(message, "asks", new ArrayList<Object>()));
-            List<Object> bids = (List<Object>) (Object) (this.safeList(message, "bids", new ArrayList<Object>()));
+            List<Object> asks = this.safeList(message, "asks", new ArrayList<Object>());
+            List<Object> bids = this.safeList(message, "bids", new ArrayList<Object>());
             this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("asks"))), asks);
             this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("bids"))), bids);
             (orderbook).put("timestamp", timestamp);
@@ -799,12 +764,12 @@ public class Blockchaincom extends io.github.ccxt.exchanges.Blockchaincom {
         }
     }
 
-    public CompletableFuture<Boolean> authenticate(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters));
+    public CompletableFuture<Boolean> authenticate(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(params));
     }
 
-    private Boolean authenticateCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Boolean authenticateCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         Client client = this.client(url);
         String messageHash = "authenticated";
@@ -816,7 +781,7 @@ public class Blockchaincom extends io.github.ccxt.exchanges.Blockchaincom {
             request.put("action", "subscribe");
             request.put("channel", "auth");
             request.put("token", this.secret);
-            return (this.<Boolean>watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
+            return (this.<Boolean>watch(url, messageHash, this.extend(request, params), messageHash, null)).join();
         }
         return (Boolean) ((future).getFuture().join());
     }

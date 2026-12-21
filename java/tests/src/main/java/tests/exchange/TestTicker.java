@@ -128,7 +128,7 @@ public class TestTicker extends BaseTest {
                 Object baseLow = Precise.stringMul(baseVolume, low);
                 Object baseHigh = Precise.stringMul(baseVolume, high);
                 // to avoid abnormal long precision issues (like https://discord.com/channels/690203284119617602/1338828283902689280/1338846071278927912 )
-                Object mPrecision = exchange.safeDict(market, "precision", (Map<String, Object>) null);
+                Object mPrecision = exchange.safeDict(market, "precision", null);
                 String amountPrecision = exchange.safeString(mPrecision, "amount");
                 String tolerance = "1.0001";
                 if (!Objects.isNull(amountPrecision)) {

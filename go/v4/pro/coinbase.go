@@ -85,7 +85,7 @@ func (this *Coinbase) SubscribeAsync(name string, isPrivate bool, symbol *string
 	go this.subscribeBody(ch, name, isPrivate, symbol, params)
 	return ch
 }
-func (this *Coinbase) subscribeBody(ch chan ccxt.AsyncResult[any], name string, isPrivate bool, symbol *string, params map[string]any) any {
+func (this *Coinbase) subscribeBody(ch chan ccxt.AsyncResult[any], name string, isPrivate bool, symbol *string, params map[string]any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	if params == nil {
@@ -127,7 +127,6 @@ func (this *Coinbase) subscribeBody(ch chan ccxt.AsyncResult[any], name string, 
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[any]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -146,7 +145,7 @@ func (this *Coinbase) UnSubscribeAsync(topic string, name string, isPrivate bool
 	go this.unSubscribeBody(ch, topic, name, isPrivate, symbol)
 	return ch
 }
-func (this *Coinbase) unSubscribeBody(ch chan ccxt.AsyncResult[bool], topic string, name string, isPrivate bool, symbol *string) any {
+func (this *Coinbase) unSubscribeBody(ch chan ccxt.AsyncResult[bool], topic string, name string, isPrivate bool, symbol *string) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	if ccxt.SafeMapIsNil(this.Markets) {
@@ -205,7 +204,6 @@ func (this *Coinbase) unSubscribeBody(ch chan ccxt.AsyncResult[bool], topic stri
 	this.Options.Store("unSubscriptionPending", false)
 	this.Options.Store("unSubscription", nil)
 	ch <- ccxt.AsyncResult[bool]{Value: res}
-	return nil
 }
 
 /**
@@ -224,7 +222,7 @@ func (this *Coinbase) SubscribeMultipleAsync(name string, isPrivate bool, symbol
 	go this.subscribeMultipleBody(ch, name, isPrivate, symbols, params)
 	return ch
 }
-func (this *Coinbase) subscribeMultipleBody(ch chan ccxt.AsyncResult[any], name string, isPrivate bool, symbols any, params map[string]any) any {
+func (this *Coinbase) subscribeMultipleBody(ch chan ccxt.AsyncResult[any], name string, isPrivate bool, symbols any, params map[string]any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	if params == nil {
@@ -263,7 +261,6 @@ func (this *Coinbase) subscribeMultipleBody(ch chan ccxt.AsyncResult[any], name 
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[any]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -283,7 +280,7 @@ func (this *Coinbase) UnSubscribeMultipleAsync(topic string, name string, isPriv
 	go this.unSubscribeMultipleBody(ch, topic, name, isPrivate, symbols, params)
 	return ch
 }
-func (this *Coinbase) unSubscribeMultipleBody(ch chan ccxt.AsyncResult[bool], topic string, name string, isPrivate bool, symbols []string, params map[string]any) any {
+func (this *Coinbase) unSubscribeMultipleBody(ch chan ccxt.AsyncResult[bool], topic string, name string, isPrivate bool, symbols []string, params map[string]any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	if params == nil {
@@ -339,7 +336,6 @@ func (this *Coinbase) unSubscribeMultipleBody(ch chan ccxt.AsyncResult[bool], to
 	this.Options.Store("unSubscriptionPending", false)
 	this.Options.Store("unSubscription", nil)
 	ch <- ccxt.AsyncResult[bool]{Value: res}
-	return nil
 }
 
 func (this *Coinbase) CreateWSAuth(name string, productIdsJoined string) map[string]any {
@@ -351,7 +347,11 @@ func (this *Coinbase) CreateWSAuth(name string, productIdsJoined string) map[str
 	var auth string = *timestamp + name + productIdsJoined
 	if (!(isCloudAPiKey)) && (!(isV2CloudAPiKey)) {
 		subscribe["api_key"] = this.ApiKey
-		subscribe["timestamp"] = timestamp
+		if timestamp != nil {
+			subscribe["timestamp"] = *timestamp
+		} else {
+			subscribe["timestamp"] = nil
+		}
 		subscribe["signature"] = this.Hmac(this.Encode(auth), this.Encode(this.Secret), ccxt.Sha256)
 	} else {
 		if (isCloudAPiKey) && (strings.HasPrefix(this.ApiKey, "-----BEGIN")) {
@@ -386,7 +386,7 @@ func (this *Coinbase) WatchTickerAsync(symbol string, optionalArgs ...any) <-cha
 	go this.watchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Coinbase) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) any {
+func (this *Coinbase) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -403,7 +403,6 @@ func (this *Coinbase) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], sym
 	}
 	v1, _ := r1.Value.(map[string]any)
 	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: ccxt.TickerFromMap(v1)}
-	return nil
 }
 
 /**
@@ -417,10 +416,10 @@ func (this *Coinbase) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], sym
  */
 func (this *Coinbase) UnWatchTickerAsync(symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
 	ch := make(chan ccxt.AsyncResult[bool], 1)
-	go this.unWatchTickerBody(ch, symbol, optionalArgs...)
+	go this.unWatchTickerBody(ch, symbol)
 	return ch
 }
-func (this *Coinbase) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Coinbase) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol string) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	if ccxt.SafeMapIsNil(this.Markets) {
@@ -435,7 +434,6 @@ func (this *Coinbase) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol s
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -452,7 +450,7 @@ func (this *Coinbase) WatchTickersAsync(optionalArgs ...any) <-chan ccxt.AsyncRe
 	go this.watchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Coinbase) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) any {
+func (this *Coinbase) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -479,10 +477,9 @@ func (this *Coinbase) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.
 		var symbol *string = this.SafeString(ticker, "symbol", "")
 		tickers[*symbol] = ticker
 		ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: ccxt.TickerMapFromMap(tickers)}
-		return nil
+		return
 	}
 	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.Tickers.ToMap()}
-	return nil
 }
 
 /**
@@ -499,7 +496,7 @@ func (this *Coinbase) UnWatchTickersAsync(optionalArgs ...any) <-chan ccxt.Async
 	go this.unWatchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Coinbase) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) any {
+func (this *Coinbase) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -515,14 +512,13 @@ func (this *Coinbase) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optiona
 			panic(r1.Err)
 		}
 		ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
-		return nil
+		return
 	}
 	r2 := <-this.UnSubscribeMultipleAsync("ticker", "ticker_batch", false, symbols, map[string]any{})
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r2.Value}
-	return nil
 }
 
 func (this *Coinbase) HandleTickers(client ccxt.ClientInterface, message map[string]any) {
@@ -633,8 +629,16 @@ func (this *Coinbase) HandleTickers(client ccxt.ClientInterface, message map[str
 				continue
 			}
 			var result map[string]any = this.ParseWsTicker(ticker)
-			result["timestamp"] = timestamp
-			result["datetime"] = datetime
+			if timestamp != nil {
+				result["timestamp"] = *timestamp
+			} else {
+				result["timestamp"] = nil
+			}
+			if datetime != nil {
+				result["datetime"] = *datetime
+			} else {
+				result["datetime"] = nil
+			}
 			var symbol *string = this.SafeString(result, "symbol", "")
 			if symbol != nil {
 				this.Tickers.Store(symbol, ccxt.TickerFromMap(result))
@@ -713,7 +717,7 @@ func (this *Coinbase) WatchOHLCVAsync(symbol string, optionalArgs ...any) <-chan
 	go this.watchOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Coinbase) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) any {
+func (this *Coinbase) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "5m")
@@ -742,7 +746,6 @@ func (this *Coinbase) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], sym
 		limitResolved = ohlcv.GetLimit(symbolValue, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.FilterBySinceLimit(ohlcv, since, limitResolved, 0, true))}
-	return nil
 }
 
 func (this *Coinbase) HandleOHLCV(client ccxt.ClientInterface, message map[string]any) {
@@ -769,13 +772,13 @@ func (this *Coinbase) HandleOHLCV(client ccxt.ClientInterface, message map[strin
 	//         ]
 	//     }
 	//
-	var events []map[string]any = this.SafeListMapsTyped(message, "events")
+	events, _ := message["events"].([]any)
 	var timeframe string = "5m"
 	for i := int64(0); i < int64(len(events)); i++ {
-		var event map[string]any = events[i]
-		var candles []map[string]any = this.SafeListMapsTyped(event, "candles")
+		event, _ := events[i].(map[string]any)
+		candles, _ := event["candles"].([]any)
 		for j := int64(0); j < int64(len(candles)); j++ {
-			var candle map[string]any = candles[j]
+			candle, _ := candles[j].(map[string]any)
 			var marketId *string = this.SafeString(candle, "product_id")
 			var market map[string]any = this.SafeMarket(marketId)
 			var symbol string = *this.SafeString(market, "symbol", "")
@@ -822,7 +825,7 @@ func (this *Coinbase) WatchTradesAsync(symbol string, optionalArgs ...any) <-cha
 	go this.watchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Coinbase) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) any {
+func (this *Coinbase) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -847,7 +850,6 @@ func (this *Coinbase) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], sy
 		limitResolved = trades.GetLimit(symbolValue, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
-	return nil
 }
 
 /**
@@ -861,10 +863,10 @@ func (this *Coinbase) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], sy
  */
 func (this *Coinbase) UnWatchTradesAsync(symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
 	ch := make(chan ccxt.AsyncResult[bool], 1)
-	go this.unWatchTradesBody(ch, symbol, optionalArgs...)
+	go this.unWatchTradesBody(ch, symbol)
 	return ch
 }
-func (this *Coinbase) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Coinbase) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol string) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	if ccxt.SafeMapIsNil(this.Markets) {
@@ -879,7 +881,6 @@ func (this *Coinbase) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol s
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -898,7 +899,7 @@ func (this *Coinbase) WatchTradesForSymbolsAsync(symbols []any, optionalArgs ...
 	go this.watchTradesForSymbolsBody(ch, symbols, optionalArgs...)
 	return ch
 }
-func (this *Coinbase) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbols []any, optionalArgs ...any) any {
+func (this *Coinbase) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbols []any, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -925,7 +926,6 @@ func (this *Coinbase) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.
 		limitResolved = trades.GetLimit(tradeSymbol, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
-	return nil
 }
 
 /**
@@ -942,7 +942,7 @@ func (this *Coinbase) UnWatchTradesForSymbolsAsync(symbols []string, optionalArg
 	go this.unWatchTradesForSymbolsBody(ch, symbols, optionalArgs...)
 	return ch
 }
-func (this *Coinbase) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool], symbols []string, optionalArgs ...any) any {
+func (this *Coinbase) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool], symbols []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -958,7 +958,6 @@ func (this *Coinbase) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool]
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -977,7 +976,7 @@ func (this *Coinbase) WatchOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncRes
 	go this.watchOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Coinbase) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) any {
+func (this *Coinbase) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -1002,7 +1001,6 @@ func (this *Coinbase) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], op
 		limitResolved = orders.GetLimit(symbol, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.FilterBySinceLimit(orders, since, limitResolved, "timestamp", true))}
-	return nil
 }
 
 /**
@@ -1019,7 +1017,7 @@ func (this *Coinbase) UnWatchOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncR
 	go this.unWatchOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Coinbase) unWatchOrdersBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) any {
+func (this *Coinbase) unWatchOrdersBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -1036,7 +1034,6 @@ func (this *Coinbase) unWatchOrdersBody(ch chan ccxt.AsyncResult[bool], optional
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -1054,7 +1051,7 @@ func (this *Coinbase) WatchOrderBookAsync(symbol string, optionalArgs ...any) <-
 	go this.watchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Coinbase) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) any {
+func (this *Coinbase) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
@@ -1074,7 +1071,6 @@ func (this *Coinbase) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBook
 	v1, _ := r1.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v1
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 /**
@@ -1088,10 +1084,10 @@ func (this *Coinbase) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBook
  */
 func (this *Coinbase) UnWatchOrderBookAsync(symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
 	ch := make(chan ccxt.AsyncResult[bool], 1)
-	go this.unWatchOrderBookBody(ch, symbol, optionalArgs...)
+	go this.unWatchOrderBookBody(ch, symbol)
 	return ch
 }
-func (this *Coinbase) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Coinbase) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], symbol string) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	if ccxt.SafeMapIsNil(this.Markets) {
@@ -1107,7 +1103,6 @@ func (this *Coinbase) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], symbo
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -1125,7 +1120,7 @@ func (this *Coinbase) WatchOrderBookForSymbolsAsync(symbols []any, optionalArgs 
 	go this.watchOrderBookForSymbolsBody(ch, symbols, optionalArgs...)
 	return ch
 }
-func (this *Coinbase) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbols []any, optionalArgs ...any) any {
+func (this *Coinbase) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbols []any, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
@@ -1143,7 +1138,6 @@ func (this *Coinbase) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt
 	v1, _ := r1.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v1
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 func (this *Coinbase) HandleTrade(client ccxt.ClientInterface, message map[string]any) {

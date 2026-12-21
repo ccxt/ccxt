@@ -802,7 +802,7 @@ func (this *Tokocrypto) FetchTimeAsync(optionalArgs ...any) <-chan AsyncResult[*
 	go this.fetchTimeBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Tokocrypto) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...any) any {
+func (this *Tokocrypto) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -820,7 +820,6 @@ func (this *Tokocrypto) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs 
 	// }
 	//
 	ch <- AsyncResult[*int64]{Value: this.SafeInteger(response, "timestamp")}
-	return nil
 }
 
 /**
@@ -836,7 +835,7 @@ func (this *Tokocrypto) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncResul
 	go this.fetchMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Tokocrypto) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
+func (this *Tokocrypto) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -893,7 +892,6 @@ func (this *Tokocrypto) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface],
 		list = []any{}
 	}
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ParseMarkets(list))}
-	return nil
 }
 
 func (this *Tokocrypto) ParseMarket(market any) map[string]any {
@@ -1047,7 +1045,7 @@ func (this *Tokocrypto) FetchOrderBookAsync(symbol string, optionalArgs ...any) 
 	go this.fetchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Tokocrypto) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) any {
+func (this *Tokocrypto) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -1063,7 +1061,7 @@ func (this *Tokocrypto) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbo
 		"symbol": this.GetMarketIdByType(market),
 	}
 	if limit != nil {
-		request["limit"] = limit // default 100, max 5000, see https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#order-book
+		request["limit"] = *limit // default 100, max 5000, see https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#order-book
 	}
 	var query map[string]any = this.Extend(request, params)
 	var tern1 map[string]any
@@ -1118,7 +1116,6 @@ func (this *Tokocrypto) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbo
 	var orderbook map[string]any = this.ParseOrderBook(data, symbol, timestamp)
 	orderbook["nonce"] = this.SafeInteger(data, "lastUpdateId")
 	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(orderbook)}
-	return nil
 }
 
 func (this *Tokocrypto) ParseTrade(trade any, optionalArgs ...any) Trade {
@@ -1316,7 +1313,7 @@ func (this *Tokocrypto) FetchTradesAsync(symbol string, since *int64, limit *int
 	go this.fetchTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Tokocrypto) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) any {
+func (this *Tokocrypto) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1336,7 +1333,7 @@ func (this *Tokocrypto) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol str
 	request["symbol"] = this.GetMarketIdByType(market)
 	if this.IsNativeMarket(market) {
 		if limit != nil {
-			request["limit"] = limit
+			request["limit"] = *limit
 		}
 		// open/v1/market/trades answers an empty list for every market, the
 		// aggregate endpoint is the one that carries data for these markets
@@ -1368,10 +1365,10 @@ func (this *Tokocrypto) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol str
 		data, _ := responseInner["data"].(map[string]any)
 		list, _ := data["list"].([]any)
 		ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(list, market, since, limit))}
-		return nil
+		return
 	}
 	if limit != nil {
-		request["limit"] = limit // default = 500, maximum = 1000
+		request["limit"] = *limit // default = 500, maximum = 1000
 	}
 	r2 := <-this.FetchBinanceTradesAsync(request, since, params)
 	if r2.Err != nil {
@@ -1418,7 +1415,6 @@ func (this *Tokocrypto) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol str
 	//
 	var responseList []any = response
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(responseList, market, since, limit))}
-	return nil
 }
 
 func (this *Tokocrypto) FetchBinanceTradesAsync(request map[string]any, since *int64, optionalArgs ...any) <-chan AsyncResult[[]any] {
@@ -1426,7 +1422,7 @@ func (this *Tokocrypto) FetchBinanceTradesAsync(request map[string]any, since *i
 	go this.fetchBinanceTradesBody(ch, request, since, optionalArgs...)
 	return ch
 }
-func (this *Tokocrypto) fetchBinanceTradesBody(ch chan AsyncResult[[]any], request map[string]any, since *int64, optionalArgs ...any) any {
+func (this *Tokocrypto) fetchBinanceTradesBody(ch chan AsyncResult[[]any], request map[string]any, since *int64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1444,14 +1440,13 @@ func (this *Tokocrypto) fetchBinanceTradesBody(ch chan AsyncResult[[]any], reque
 			panic(r.Err)
 		}
 		ch <- AsyncResult[[]any]{Value: r.Value}
-		return nil
+		return
 	}
 	r1 := <-this.BinanceGetTrades(this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	ch <- AsyncResult[[]any]{Value: r1.Value}
-	return nil
 }
 
 func (this *Tokocrypto) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
@@ -1554,7 +1549,7 @@ func (this *Tokocrypto) FetchTickersAsync(optionalArgs ...any) <-chan AsyncResul
 	go this.fetchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Tokocrypto) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Tokocrypto) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -1574,7 +1569,6 @@ func (this *Tokocrypto) fetchTickersBody(ch chan AsyncResult[map[string]Ticker],
 	}
 	var response any = r1.Value
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(this.ParseTickerRows(response), symbols))}
-	return nil
 }
 
 func (this *Tokocrypto) ParseTickerRows(response any) []any {
@@ -1641,7 +1635,7 @@ func (this *Tokocrypto) FetchTickerAsync(symbol string, optionalArgs ...any) <-c
 	go this.fetchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Tokocrypto) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) any {
+func (this *Tokocrypto) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1664,7 +1658,6 @@ func (this *Tokocrypto) fetchTickerBody(ch chan AsyncResult[Ticker], symbol stri
 	}
 	var response any = r1.Value
 	ch <- AsyncResult[Ticker]{Value: TickerFromMap(this.ParseTickerResponse(response, market))}
-	return nil
 }
 
 func (this *Tokocrypto) ParseTickerResponse(response any, market map[string]any) map[string]any {
@@ -1691,7 +1684,7 @@ func (this *Tokocrypto) FetchBidsAsksAsync(optionalArgs ...any) <-chan AsyncResu
 	go this.fetchBidsAsksBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Tokocrypto) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Tokocrypto) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -1708,7 +1701,6 @@ func (this *Tokocrypto) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker]
 	}
 	var response []any = r1.Value
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(response, symbols))}
-	return nil
 }
 
 func (this *Tokocrypto) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
@@ -1768,7 +1760,7 @@ func (this *Tokocrypto) FetchOHLCVAsync(symbol string, timeframe *string, since 
 	go this.fetchOHLCVBody(ch, symbol, timeframe, since, limit, params)
 	return ch
 }
-func (this *Tokocrypto) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Tokocrypto) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if timeframe == nil {
@@ -1809,10 +1801,10 @@ func (this *Tokocrypto) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol stri
 	}
 	// const duration = this.parseTimeframe (timeframe);
 	if since != nil {
-		request["startTime"] = since
+		request["startTime"] = *since
 	}
 	if until != nil {
-		request["endTime"] = until
+		request["endTime"] = *until
 	}
 	//
 	// binanceGetKlines
@@ -1854,7 +1846,7 @@ func (this *Tokocrypto) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol stri
 		}
 		var response map[string]any = r1.Value
 		ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(this.ParseMarketKlines(response), market, *timeframe, since, limitValue, false))}
-		return nil
+		return
 	}
 	r2 := <-this.BinanceGetKlines(this.Extend(request, paramsOmitted))
 	if r2.Err != nil {
@@ -1862,7 +1854,6 @@ func (this *Tokocrypto) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol stri
 	}
 	var data []any = r2.Value
 	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(data, market, *timeframe, since, limitValue, false))}
-	return nil
 }
 
 func (this *Tokocrypto) ParseMarketKlines(response map[string]any) []any {
@@ -1894,7 +1885,7 @@ func (this *Tokocrypto) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncResul
 	go this.fetchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Tokocrypto) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) any {
+func (this *Tokocrypto) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1939,7 +1930,6 @@ func (this *Tokocrypto) fetchBalanceBody(ch chan AsyncResult[Balances], optional
 	//     }
 	//
 	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalanceCustom(response, typeVar, marginMode))}
-	return nil
 }
 
 func (this *Tokocrypto) ParseBalanceCustom(response map[string]any, optionalArgs ...any) map[string]any {
@@ -2189,7 +2179,7 @@ func (this *Tokocrypto) CreateOrderAsync(symbol string, typeVar string, side str
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Tokocrypto) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Tokocrypto) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -2274,7 +2264,7 @@ func (this *Tokocrypto) createOrderBody(ch chan AsyncResult[Order], symbol strin
 			}
 		}
 	} else {
-		request["clientId"] = clientOrderId
+		request["clientId"] = *clientOrderId
 	}
 	// additional required fields depending on the order type
 	var priceIsRequired bool = false
@@ -2373,7 +2363,7 @@ func (this *Tokocrypto) createOrderBody(ch chan AsyncResult[Order], symbol strin
 		if timeInForceCode == nil {
 			panic(InvalidOrder(this.Id + " createOrder() does not support the " + timeInForce + " timeInForce, use GTC, IOC, FOK or the postOnly parameter"))
 		}
-		request["timeInForce"] = timeInForceCode
+		request["timeInForce"] = *timeInForceCode
 	} else if timeInForceResolved != nil {
 		// a market order fills immediately or not at all, so an IOC asks for
 		// what the order type already does and gets accepted as a no-op, while
@@ -2421,7 +2411,6 @@ func (this *Tokocrypto) createOrderBody(ch chan AsyncResult[Order], symbol strin
 		rawOrder = map[string]any{}
 	}
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(rawOrder, market)}
-	return nil
 }
 
 /**
@@ -2439,7 +2428,7 @@ func (this *Tokocrypto) FetchOrderAsync(id string, optionalArgs ...any) <-chan A
 	go this.fetchOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Tokocrypto) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Tokocrypto) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -2491,7 +2480,6 @@ func (this *Tokocrypto) fetchOrderBody(ch chan AsyncResult[Order], id string, op
 		rawOrder = map[string]any{}
 	}
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(rawOrder)}
-	return nil
 }
 
 /**
@@ -2510,7 +2498,7 @@ func (this *Tokocrypto) FetchOrdersAsync(symbol *string, since *int64, limit *in
 	go this.fetchOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Tokocrypto) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Tokocrypto) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -2530,10 +2518,10 @@ func (this *Tokocrypto) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *st
 		"symbol": market["id"],
 	}
 	if since != nil {
-		request["startTime"] = since
+		request["startTime"] = *since
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	r1 := <-this.PrivateGetOpenV1Orders(this.Extend(request, params))
 	if r1.Err != nil {
@@ -2576,7 +2564,6 @@ func (this *Tokocrypto) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *st
 	data, _ := response["data"].(map[string]any)
 	orders, _ := data["list"].([]any)
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(orders, market, since, limit))}
-	return nil
 }
 
 /**
@@ -2595,7 +2582,7 @@ func (this *Tokocrypto) FetchOpenOrdersAsync(symbol *string, since *int64, limit
 	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Tokocrypto) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Tokocrypto) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -2609,7 +2596,6 @@ func (this *Tokocrypto) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol
 		panic(r.Err)
 	}
 	ch <- AsyncResult[[]Order]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -2628,7 +2614,7 @@ func (this *Tokocrypto) FetchClosedOrdersAsync(symbol *string, since *int64, lim
 	go this.fetchClosedOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Tokocrypto) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Tokocrypto) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -2642,7 +2628,6 @@ func (this *Tokocrypto) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symb
 		panic(r.Err)
 	}
 	ch <- AsyncResult[[]Order]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -2660,7 +2645,7 @@ func (this *Tokocrypto) CancelOrderAsync(id string, optionalArgs ...any) <-chan 
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Tokocrypto) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Tokocrypto) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -2704,7 +2689,6 @@ func (this *Tokocrypto) cancelOrderBody(ch chan AsyncResult[Order], id string, o
 		rawOrder = map[string]any{}
 	}
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(rawOrder)}
-	return nil
 }
 
 /**
@@ -2723,7 +2707,7 @@ func (this *Tokocrypto) FetchMyTradesAsync(symbol *string, since *int64, limit *
 	go this.fetchMyTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Tokocrypto) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Tokocrypto) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -2744,7 +2728,7 @@ func (this *Tokocrypto) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *
 	}
 	var endTime *int64 = this.SafeInteger2(params, "until", "endTime")
 	if since != nil {
-		request["startTime"] = since
+		request["startTime"] = *since
 	}
 	var tern1 map[string]any
 	if endTime != nil {
@@ -2754,10 +2738,10 @@ func (this *Tokocrypto) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *
 	}
 	var paramsOmitted map[string]any = tern1
 	if endTime != nil {
-		request["endTime"] = endTime
+		request["endTime"] = *endTime
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	r1 := <-this.PrivateGetOpenV1OrdersTrades(this.Extend(request, paramsOmitted))
 	if r1.Err != nil {
@@ -2792,7 +2776,6 @@ func (this *Tokocrypto) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *
 	data, _ := response["data"].(map[string]any)
 	trades, _ := data["list"].([]any)
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(trades, market, since, limit))}
-	return nil
 }
 
 /**
@@ -2809,7 +2792,7 @@ func (this *Tokocrypto) FetchDepositAddressAsync(code string, optionalArgs ...an
 	go this.fetchDepositAddressBody(ch, code, optionalArgs...)
 	return ch
 }
-func (this *Tokocrypto) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], code string, optionalArgs ...any) any {
+func (this *Tokocrypto) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], code string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2835,7 +2818,11 @@ func (this *Tokocrypto) fetchDepositAddressBody(ch chan AsyncResult[DepositAddre
 	}
 	var paramsOmitted map[string]any = tern2
 	if network != nil {
-		request["network"] = network
+		if network != nil {
+			request["network"] = *network
+		} else {
+			request["network"] = nil
+		}
 	}
 	// has support for the 'network' parameter
 	// https://binance-docs.github.io/apidocs/spot/en/#deposit-address-supporting-network-user_data
@@ -2873,7 +2860,6 @@ func (this *Tokocrypto) fetchDepositAddressBody(ch chan AsyncResult[DepositAddre
 		"address":  address,
 		"tag":      tag,
 	})}
-	return nil
 }
 
 /**
@@ -2893,7 +2879,7 @@ func (this *Tokocrypto) FetchDepositsAsync(optionalArgs ...any) <-chan AsyncResu
 	go this.fetchDepositsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Tokocrypto) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *Tokocrypto) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -2914,7 +2900,7 @@ func (this *Tokocrypto) fetchDepositsBody(ch chan AsyncResult[[]Transaction], op
 		request["coin"] = currency["id"]
 	}
 	if since != nil {
-		request["startTime"] = since
+		request["startTime"] = *since
 		// max 3 months range https://github.com/ccxt/ccxt/issues/6495
 		var endTime int64 = (*since + 7776000000)
 		if until != nil {
@@ -2923,7 +2909,7 @@ func (this *Tokocrypto) fetchDepositsBody(ch chan AsyncResult[[]Transaction], op
 		request["endTime"] = endTime
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	r1 := <-this.PrivateGetOpenV1Deposits(this.Extend(request, params))
 	if r1.Err != nil {
@@ -2956,7 +2942,6 @@ func (this *Tokocrypto) fetchDepositsBody(ch chan AsyncResult[[]Transaction], op
 	data, _ := response["data"].(map[string]any)
 	deposits, _ := data["list"].([]any)
 	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(deposits, currency, since, limit))}
-	return nil
 }
 
 /**
@@ -2975,7 +2960,7 @@ func (this *Tokocrypto) FetchWithdrawalsAsync(optionalArgs ...any) <-chan AsyncR
 	go this.fetchWithdrawalsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Tokocrypto) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *Tokocrypto) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -2995,12 +2980,12 @@ func (this *Tokocrypto) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction],
 		request["coin"] = currency["id"]
 	}
 	if since != nil {
-		request["startTime"] = since
+		request["startTime"] = *since
 		// max 3 months range https://github.com/ccxt/ccxt/issues/6495
 		request["endTime"] = (*since + 7776000000)
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	r1 := <-this.PrivateGetOpenV1Withdraws(this.Extend(request, params))
 	if r1.Err != nil {
@@ -3035,7 +3020,6 @@ func (this *Tokocrypto) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction],
 	data, _ := response["data"].(map[string]any)
 	withdrawals, _ := data["list"].([]any)
 	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(withdrawals, currency, since, limit))}
-	return nil
 }
 
 func (this *Tokocrypto) ParseTransactionStatusByType(status *string, optionalArgs ...any) *string {
@@ -3117,8 +3101,9 @@ func (this *Tokocrypto) ParseTransaction(transaction map[string]any, optionalArg
 	}
 	var txid *string = this.SafeString(transaction, "txId")
 	if (txid != nil) && (int64(strings.Index(*txid, "Internal transfer ")) >= 0) {
-		var ptr1 string = (*txid)[18:]
-		txid = &ptr1
+		sliceStr1 := *txid
+		var ptr2 string = sliceStr1[min(18, len(sliceStr1)):]
+		txid = &ptr2
 	}
 	var code *string = this.SafeCurrencyCode(this.SafeString2(transaction, "coin", "fiatCurrency"), currency)
 	var timestamp *int64 = nil
@@ -3127,12 +3112,12 @@ func (this *Tokocrypto) ParseTransaction(transaction map[string]any, optionalArg
 	var typeVar *string = this.SafeString(transaction, "type")
 	if typeVar == nil {
 		if (insertTime != nil) && (createTime == nil) {
-			var ptr2 string = "deposit"
-			typeVar = &ptr2
+			var ptr3 string = "deposit"
+			typeVar = &ptr3
 			timestamp = insertTime
 		} else if (insertTime == nil) && (createTime != nil) {
-			var ptr3 string = "withdrawal"
-			typeVar = &ptr3
+			var ptr4 string = "withdrawal"
+			typeVar = &ptr4
 			timestamp = createTime
 		}
 	}
@@ -3143,8 +3128,16 @@ func (this *Tokocrypto) ParseTransaction(transaction map[string]any, optionalArg
 		"rate":     nil,
 	}
 	if feeCost != nil {
-		fee["currency"] = code
-		fee["cost"] = feeCost
+		if code != nil {
+			fee["currency"] = *code
+		} else {
+			fee["currency"] = nil
+		}
+		if feeCost != nil {
+			fee["cost"] = *feeCost
+		} else {
+			fee["cost"] = nil
+		}
 	}
 	var internalRaw *int64 = this.SafeInteger(transaction, "transferType")
 	var internal bool = false
@@ -3153,13 +3146,13 @@ func (this *Tokocrypto) ParseTransaction(transaction map[string]any, optionalArg
 	}
 	var id *string = this.SafeString(transaction, "id")
 	if id == nil {
-		dict4, _ := transaction["data"].(map[string]any)
-		if dict4 == nil {
-			dict4 = map[string]any{}
+		dict5, _ := transaction["data"].(map[string]any)
+		if dict5 == nil {
+			dict5 = map[string]any{}
 		}
-		id = this.SafeString(dict4, "withdrawId")
-		var ptr5 string = "withdrawal"
-		typeVar = &ptr5
+		id = this.SafeString(dict5, "withdrawId")
+		var ptr6 string = "withdrawal"
+		typeVar = &ptr6
 	}
 	return TransactionFromMap(map[string]any{
 		"info":        transaction,
@@ -3202,7 +3195,7 @@ func (this *Tokocrypto) WithdrawAsync(code string, amount float64, address strin
 	go this.withdrawBody(ch, code, amount, address, optionalArgs...)
 	return ch
 }
-func (this *Tokocrypto) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) any {
+func (this *Tokocrypto) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -3224,7 +3217,11 @@ func (this *Tokocrypto) withdrawBody(ch chan AsyncResult[Transaction], code stri
 		"amount": this.NumberToString(amount),
 	}
 	if tagWithdrawTag != nil {
-		request["addressTag"] = tagWithdrawTag
+		if tagWithdrawTag != nil {
+			request["addressTag"] = *tagWithdrawTag
+		} else {
+			request["addressTag"] = nil
+		}
 	}
 	networkCode, query := this.HandleNetworkCodeAndParams(paramsWithdrawTag)
 	var networkId *string = this.NetworkCodeToId(networkCode, code)
@@ -3247,7 +3244,6 @@ func (this *Tokocrypto) withdrawBody(ch chan AsyncResult[Transaction], code stri
 	//     }
 	//
 	ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(response, currency)}
-	return nil
 }
 
 func (this *Tokocrypto) Sign(path string, optionalArgs ...any) map[string]any {
@@ -3301,11 +3297,11 @@ func (this *Tokocrypto) Sign(path string, optionalArgs ...any) map[string]any {
 			"timestamp": this.Nonce(),
 		}, params)
 		if defaultRecvWindow != nil {
-			extendedParams["recvWindow"] = defaultRecvWindow
+			extendedParams["recvWindow"] = *defaultRecvWindow
 		}
 		var recvWindow *int64 = this.SafeInteger(params, "recvWindow")
 		if recvWindow != nil {
-			extendedParams["recvWindow"] = recvWindow
+			extendedParams["recvWindow"] = *recvWindow
 		}
 		if (apiName == "sapi") && (path == "asset/dust") {
 			query = this.UrlencodeWithArrayRepeat(extendedParams)

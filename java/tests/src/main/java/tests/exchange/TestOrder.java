@@ -66,7 +66,7 @@ public class TestOrder extends BaseTest {
             mapLiteral3.put("datetime", true);
             mapLiteral3.put("side", true);
             Map<String, Object> skippedNew = exchange.deepExtend(skippedProperties, mapLiteral3);
-            Object trades = exchange.safeList(entry, "trades", (List<Object>) null);
+            Object trades = exchange.safeList(entry, "trades", null);
             if (!Objects.isNull(trades)) {
                 for (int i = 0; i < ((List<?>) trades).size(); i += 1) {
                     TestTrade.testTrade(exchange, skippedNew, method, (trades == null || i < 0 || i >= ((List<?>) trades).size() ? null : ((List<?>) trades).get(i)), symbol, now, false);

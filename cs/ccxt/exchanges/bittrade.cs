@@ -1138,9 +1138,7 @@ public partial class bittrade : Exchange
         if ((((type == "market")) && ((side == "buy"))))
         {
             string quoteAmount = null;
-            (bool?, IDictionary<string, object>) _tuple4 = this.handleOptionBoolAndParams(paramsOmitted, "createOrder", "createMarketBuyOrderRequiresPrice", true);
-            bool? createMarketBuyOrderRequiresPrice = _tuple4.Item1;
-            IDictionary<string, object> paramsRequiresPrice = _tuple4.Item2;
+            (bool? createMarketBuyOrderRequiresPrice, IDictionary<string, object> paramsRequiresPrice) = this.handleOptionBoolAndParams(paramsOmitted, "createOrder", "createMarketBuyOrderRequiresPrice", true);
             double? cost = this.safeNumber(paramsRequiresPrice, "cost");
             paramsOrder = this.omit(paramsRequiresPrice, "cost");
             if ((cost != null))
@@ -1544,9 +1542,7 @@ public partial class bittrade : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple5 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple5[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple5[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         if ((this.markets == null))
         {
             await this.loadMarkets();

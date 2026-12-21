@@ -2693,7 +2693,7 @@ class phemex extends Exchange {
         //
         $id = $this->safe_string($order, 'orderID');
         $clientOrderId = $this->safe_string($order, 'clOrdID');
-        if (($clientOrderId !== null) && (strlen($clientOrderId) < 1)) {
+        if (($clientOrderId !== null) && (mb_strlen($clientOrderId) < 1)) {
             $clientOrderId = null;
         }
         $marketId = $this->safe_string($order, 'symbol');
@@ -2857,7 +2857,7 @@ class phemex extends Exchange {
         //
         $id = $this->safe_string_2($order, 'orderID', 'orderId');
         $clientOrderId = $this->safe_string_2($order, 'clOrdID', 'clOrdId');
-        if (($clientOrderId !== null) && (strlen($clientOrderId) < 1)) {
+        if (($clientOrderId !== null) && (mb_strlen($clientOrderId) < 1)) {
             $clientOrderId = null;
         }
         $marketId = $this->safe_string($order, 'symbol');

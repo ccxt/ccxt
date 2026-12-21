@@ -759,9 +759,7 @@ public partial class woofipro : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple2 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
-        bool? paginate = _tuple2.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple2.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallIncremental("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, paramsPaginate, "page", 25);
@@ -778,9 +776,7 @@ public partial class woofipro : Exchange
         {
             request["start_t"] = since;
         }
-        IList<object> _tuple3 = this.handleUntilOption("end_t", request, paramsPaginate, 0.001);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple3[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple3[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end_t", request, paramsPaginate, 0.001);
         Dictionary<string, object> response = await this.v1PublicGetPublicFundingRateHistory(this.extend(requestUntil, paramsUntil));
         //
         // {
@@ -859,9 +855,7 @@ public partial class woofipro : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple4 = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "paginate", false);
-        bool? paginate = _tuple4.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple4.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallIncremental("fetchFundingHistory", this.FetchFundingHistory, symbol, since, limit, paramsPaginate, "page", 500);
@@ -1819,9 +1813,7 @@ public partial class woofipro : Exchange
         }
         bool? isTrigger = this.safeBool2(parameters, "stop", "trigger", false);
         Int64 maxLimit = ((((isTrigger == true))) ? 100L : 500L);
-        (bool?, IDictionary<string, object>) _tuple5 = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
-        bool? paginate = _tuple5.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple5.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallIncremental("fetchOrders", this.FetchOrders, symbol, since, limit, paramsPaginate, "page", maxLimit);
@@ -1850,9 +1842,7 @@ public partial class woofipro : Exchange
         {
             request["algo_type"] = "STOP";
         }
-        IList<object> _tuple6 = this.handleUntilOption("end_t", request, paramsOmitted);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple6[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple6[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end_t", request, paramsOmitted);
         Dictionary<string, object> query = this.extend(requestUntil, paramsUntil);
         Dictionary<string, object> response = ((((isTrigger == true))) ? await this.v1PrivateGetAlgoOrders(query) : await this.v1PrivateGetOrders(query));
         //
@@ -2022,9 +2012,7 @@ public partial class woofipro : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple7 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
-        bool? paginate = _tuple7.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple7.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallIncremental("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate, "page", 500);
@@ -2048,9 +2036,7 @@ public partial class woofipro : Exchange
         {
             request["size"] = 500;
         }
-        IList<object> _tuple8 = this.handleUntilOption("end_t", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple8[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple8[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end_t", request, paramsPaginate);
         Dictionary<string, object> response = await this.v1PrivateGetTrades(this.extend(requestUntil, paramsUntil));
         //
         // {
@@ -2493,7 +2479,7 @@ public partial class woofipro : Exchange
         Dictionary<string, object> market = this.market(symbol);
         string marketSymbol = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         ccxt.MarginModes marginModes = await this.FetchMarginModes(new List<object>() { marketSymbol }, parameters);
-        ccxt.MarginMode marginMode = ((((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))) is string _key10 && (marginModes).marginModes?.TryGetValue(_key10, out var _item9) == true ? _item9 : default(ccxt.MarginMode));
+        ccxt.MarginMode marginMode = ((((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))) is string _key3 && (marginModes).marginModes?.TryGetValue(_key3, out var _item2) == true ? _item2 : default(ccxt.MarginMode));
         if (EqualityComparer<ccxt.MarginMode>.Default.Equals(marginMode, default(ccxt.MarginMode)))
         {
             throw new BadSymbol(((this.id + " fetchMarginMode() did not return a margin mode for ") + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))));

@@ -23,7 +23,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Alpaca extends AlpacaApi {
     public Alpaca() {
@@ -39,19 +38,16 @@ public class Alpaca extends AlpacaApi {
     }
 
     /**
-     * @method
-     * @name alpaca#fetchTime
      * @description fetches the current integer timestamp in milliseconds from the exchange server
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(params));
     }
 
-    private Long fetchTimeCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.traderPrivateGetV2Clock(parameters)).join();
+    private Long fetchTimeCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.traderPrivateGetV2Clock(params)).join();
         //
         //     {
         //         timestamp: '2023-11-22T08:07:57.654738097-05:00',
@@ -68,23 +64,19 @@ public class Alpaca extends AlpacaApi {
     }
 
     /**
-     * @method
-     * @name alpaca#fetchMarkets
      * @description retrieves data on all markets for alpaca
      * @see https://docs.alpaca.markets/reference/get-v2-assets-1
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("asset_class", "crypto");
         request.put("status", "active");
-        List<Object> assets = (this.traderPrivateGetV2Assets(this.extend(request, parameters))).join();
+        List<Object> assets = (this.traderPrivateGetV2Assets(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -213,37 +205,30 @@ public class Alpaca extends AlpacaApi {
     }
 
     /**
-     * @method
-     * @name alpaca#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://docs.alpaca.markets/reference/cryptotrades-1
      * @see https://docs.alpaca.markets/reference/cryptolatesttrades-1
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.loc] crypto location, default: us
      * @param {string} [params.method] method, default: marketPublicGetV1beta3CryptoLocTrades
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         String marketId = (String) (((market) == null ? null : (market).get("id")));
-        String loc = this.safeString(parameters, "loc", "us");
-        String method = this.safeString(parameters, "method", "marketPublicGetV1beta3CryptoLocTrades");
+        String loc = this.safeString(params, "loc", "us");
+        String method = this.safeString(params, "method", "marketPublicGetV1beta3CryptoLocTrades");
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbols", marketId);
         request.put("loc", loc);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("loc", "method")));
-        List<Object> symbolTrades = (List<Object>) null;
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("loc", "method")));
+        List<Object> symbolTrades = null;
         if (java.util.Objects.equals(method, "marketPublicGetV1beta3CryptoLocTrades")) {
             if (((since) != null)) {
                 (request).put("start", this.iso8601(since));
@@ -269,7 +254,7 @@ public class Alpaca extends AlpacaApi {
             //    }
             //
             Map<String, Object> trades = this.safeDict(response, "trades", new HashMap<String, Object>());
-            symbolTrades = (List<Object>) (Object) (this.safeList(trades, marketId, new ArrayList<Object>()));
+            symbolTrades = this.safeList(trades, marketId, new ArrayList<Object>());
         } else if (java.util.Objects.equals(method, "marketPublicGetV1beta3CryptoLocLatestTrades")) {
             Map<String, Object> response2 = (this.marketPublicGetV1beta3CryptoLocLatestTrades(this.extend(request, paramsOmitted))).join();
             //
@@ -295,36 +280,30 @@ public class Alpaca extends AlpacaApi {
         if (((symbolTrades) != null)) {
             symbolTradesList = symbolTrades;
         }
-        return this.parseTrades(symbolTradesList, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(symbolTradesList, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name alpaca#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.alpaca.markets/reference/cryptolatestorderbooks-1
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.loc] crypto location, default: us
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         String id = (String) (((market) == null ? null : (market).get("id")));
-        String loc = this.safeString(parameters, "loc", "us");
+        String loc = this.safeString(params, "loc", "us");
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbols", id);
         request.put("loc", loc);
-        Map<String, Object> response = (this.marketPublicGetV1beta3CryptoLocLatestOrderbooks(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.marketPublicGetV1beta3CryptoLocLatestOrderbooks(this.extend(request, params))).join();
         //
         //   {
         //       "orderbooks":{
@@ -365,42 +344,36 @@ public class Alpaca extends AlpacaApi {
         Map<String, Object> orderbooks = this.safeDict(response, "orderbooks", new HashMap<String, Object>());
         Map<String, Object> rawOrderbook = this.safeDict(orderbooks, id, new HashMap<String, Object>());
         Long timestamp = this.parse8601(this.safeString(rawOrderbook, "t"));
-        return this.parseOrderBook(rawOrderbook, ((market) == null ? null : (market).get("symbol")), timestamp, "b", "a", "p", "s", null);
+        return new OrderBook(this.parseOrderBook(rawOrderbook, ((market) == null ? null : (market).get("symbol")), timestamp, "b", "a", "p", "s", null));
     }
 
     /**
-     * @method
-     * @name alpaca#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://docs.alpaca.markets/reference/cryptobars-1
      * @see https://docs.alpaca.markets/reference/cryptolatestbars-1
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+     * @param {int} [params.until] inclusive timestamp in ms of the latest candle to fetch
+     * @param {string} [params.page_token] Alpaca cursor for the first historical bars request
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @param {int} [params.paginationCalls] the maximum number of requests while following next_page_token, default 10 — when the cap is reached the result is silently truncated to the pages already fetched, so raise it for long ranges, 10 requests cover roughly 30 days of 1h candles
      * @param {string} [params.loc] crypto location, default: us
      * @param {string} [params.method] method, default: marketPublicGetV1beta3CryptoLocBars
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         String marketId = (String) (((market) == null ? null : (market).get("id")));
-        String loc = this.safeString(parameters, "loc", "us");
-        String method = this.safeString(parameters, "method", "marketPublicGetV1beta3CryptoLocBars");
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
+        String loc = this.safeString(params, "loc", "us");
+        String method = this.safeString(params, "method", "marketPublicGetV1beta3CryptoLocBars");
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOHLCV", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         List<?> _arr1 = (List<?>) (this.handleOptionIntegerAndParams(paramsPaginate, "fetchOHLCV", "paginationCalls", 10L));
@@ -410,7 +383,7 @@ public class Alpaca extends AlpacaApi {
         request.put("symbols", marketId);
         request.put("loc", loc);
         Map<String, Object> query = this.omit(queryPagination, new ArrayList<String>(Arrays.asList("loc", "method")));
-        List<Object> ohlcvs = (List<Object>) null;
+        List<Object> ohlcvs = null;
         if (java.util.Objects.equals(method, "marketPublicGetV1beta3CryptoLocBars")) {
             if (((limit) != null)) {
                 (request).put("limit", limit);
@@ -424,7 +397,8 @@ public class Alpaca extends AlpacaApi {
                 (request).put("end", this.iso8601(until));
             }
             (request).put("timeframe", this.safeString(this.timeframes, timeframe, timeframe));
-            Map<String, Object> response = (this.marketPublicGetV1beta3CryptoLocBars(this.extend(request, query))).join();
+            Map<String, Object> barsRequest = this.extend(request, query);
+            Map<String, Object> response = (this.marketPublicGetV1beta3CryptoLocBars(barsRequest)).join();
             //
             //    {
             //        "bars": {
@@ -455,7 +429,7 @@ public class Alpaca extends AlpacaApi {
             //     }
             //
             Map<String, Object> bars = this.safeDict(response, "bars", new HashMap<String, Object>());
-            ohlcvs = (List<Object>) (Object) (this.safeList(bars, marketId, new ArrayList<Object>()));
+            ohlcvs = this.safeList(bars, marketId, new ArrayList<Object>());
             if (Boolean.TRUE.equals(paginate)) {
                 // the endpoint answers with a server-sized page plus a next_page_token regardless of the requested limit
                 String pageToken = this.safeString(response, "next_page_token");
@@ -464,10 +438,10 @@ public class Alpaca extends AlpacaApi {
                     if ((((((pageToken) == null))) || (((((((limit) != null))) && ((((ohlcvsLength) != null && (limit) != null && ((ohlcvsLength).longValue() >= (limit).longValue()))))))))) {
                         break;
                     }
-                    (request).put("page_token", pageToken);
-                    response = (this.marketPublicGetV1beta3CryptoLocBars(this.extend(request, query))).join();
+                    (barsRequest).put("page_token", pageToken);
+                    response = (this.marketPublicGetV1beta3CryptoLocBars(barsRequest)).join();
                     bars = this.safeDict(response, "bars", new HashMap<String, Object>());
-                    List<Object> page = (List<Object>) (Object) (this.safeList(bars, marketId, new ArrayList<Object>()));
+                    List<Object> page = this.safeList(bars, marketId, new ArrayList<Object>());
                     Long pageLength = Long.valueOf((long) (page).size());
                     if (java.util.Objects.equals(pageLength, 0L)) {
                         break;
@@ -500,7 +474,7 @@ public class Alpaca extends AlpacaApi {
         } else {
             throw new NotSupported((((this.id + " fetchOHLCV() does not support ") + method) + ", marketPublicGetV1beta3CryptoLocBars and marketPublicGetV1beta3CryptoLocLatestBars are supported"));
         }
-        return this.parseOHLCVs(ohlcvs, market, timeframe, since, limit, false);
+        return BaseExchange.toArray(this.parseOHLCVs(ohlcvs, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -522,46 +496,37 @@ public class Alpaca extends AlpacaApi {
     }
 
     /**
-     * @method
-     * @name alpaca#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://docs.alpaca.markets/reference/cryptosnapshots-1
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.loc] crypto location, default: us
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         String symbolValue = this.symbol(symbol);
-        Map<String, Object> tickers = (this.fetchTickers(new ArrayList<String>(Arrays.asList(symbolValue)), parameters)).join();
-        Map<String, Object> ticker = this.safeDict(tickers, symbolValue, (Map<String, Object>) null);
-        return ticker;
+        Map<String, Object> tickers = (this.fetchTickers(new ArrayList<String>(Arrays.asList(symbolValue)), params)).join();
+        Map<String, Object> ticker = this.safeDict(tickers, symbolValue, null);
+        return new Ticker(ticker);
     }
 
     /**
-     * @method
-     * @name alpaca#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://docs.alpaca.markets/reference/cryptosnapshots-1
      * @param {string[]} [symbols] unified symbols of the markets to fetch tickers for, defaults to all markets
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.loc] crypto location, default: us
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -569,12 +534,12 @@ public class Alpaca extends AlpacaApi {
         // symbol iteration order differs per language
         List<String> symbolsSorted = (((((symbols) == null))) ? (this.sort(this.symbols)) : (symbols));
         List<String> symbolsNormalized = this.marketSymbols(symbolsSorted, null, true, false, false);
-        String loc = this.safeString(parameters, "loc", "us");
+        String loc = this.safeString(params, "loc", "us");
         List<String> ids = this.marketIds(symbolsNormalized);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbols", String.join(",", ids));
         request.put("loc", loc);
-        Map<String, Object> paramsOmitted = this.omit(parameters, "loc");
+        Map<String, Object> paramsOmitted = this.omit(params, "loc");
         Map<String, Object> response = (this.marketPublicGetV1beta3CryptoLocSnapshots(this.extend(request, paramsOmitted))).join();
         //
         //     {
@@ -634,7 +599,7 @@ public class Alpaca extends AlpacaApi {
         for (int i = 0; i < (int) ((long) (marketIds).size()); i++) {
             String marketId = ((marketIds) == null || (i) < 0 || (i) >= (marketIds).size() ? null : (marketIds).get(i));
             Map<String, Object> market = this.safeMarket(marketId, null, null, null);
-            Map<String, Object> entry = this.safeDict(snapshots, marketId, (Map<String, Object>) null);
+            Map<String, Object> entry = this.safeDict(snapshots, marketId, null);
             Map<String, Object> dailyBar = this.safeDict(entry, "dailyBar", new HashMap<String, Object>());
             Map<String, Object> prevDailyBar = this.safeDict(entry, "prevDailyBar", new HashMap<String, Object>());
             Map<String, Object> latestQuote = this.safeDict(entry, "latestQuote", new HashMap<String, Object>());
@@ -664,10 +629,10 @@ public class Alpaca extends AlpacaApi {
             Map<String, Object> ticker = this.safeTicker(_m0, market);
             (results).add(ticker);
         }
-        return this.filterByArrayTickers(results, "symbol", symbolsNormalized);
+        return new Tickers(this.filterByArrayTickers(results, "symbol", symbolsNormalized));
     }
 
-    public String generateClientOrderId(Map<String, Object> parameters) {
+    public String generateClientOrderId(Map<String, Object> params) {
         String clientOrderIdprefix = this.safeString(this.options, "clientOrderId");
         String uuid = this.uuid();
         List<String> parts = new ArrayList<String>(Arrays.asList((uuid).split(java.util.regex.Pattern.quote("-"), -1)));
@@ -675,104 +640,84 @@ public class Alpaca extends AlpacaApi {
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("id", random_id);
         String defaultClientId = this.implodeParams(clientOrderIdprefix, _m0);
-        return this.safeString(parameters, "clientOrderId", defaultClientId);
+        return this.safeString(params, "clientOrderId", defaultClientId);
     }
 
     /**
-     * @method
-     * @name alpaca#createMarketOrderWithCost
      * @description create a market order by providing the symbol, side and cost
      * @see https://docs.alpaca.markets/reference/postorder
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} side 'buy' or 'sell'
      * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createMarketOrderWithCost(String symbol, String side, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketOrderWithCostCore(symbol, side, cost, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createMarketOrderWithCost(String symbol, String side, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketOrderWithCostCore(symbol, side, cost, params));
     }
 
-    private Object createMarketOrderWithCostCore(String symbol, String side, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createMarketOrderWithCostCore(String symbol, String side, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> req = new HashMap<String, Object>();
         req.put("cost", cost);
-        return (this.createOrder(symbol, "market", side, 0.0, null, this.extend(req, parameters))).join();
+        return new Order((this.createOrder(symbol, "market", side, 0.0, null, this.extend(req, params))).join());
     }
 
     /**
-     * @method
-     * @name alpaca#createMarketBuyOrderWithCost
      * @description create a market buy order by providing the symbol and cost
      * @see https://docs.alpaca.markets/reference/postorder
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createMarketBuyOrderWithCost(String symbol, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(symbol, cost, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createMarketBuyOrderWithCost(String symbol, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(symbol, cost, params));
     }
 
-    private Object createMarketBuyOrderWithCostCore(String symbol, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createMarketBuyOrderWithCostCore(String symbol, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> req = new HashMap<String, Object>();
         req.put("cost", cost);
-        return (this.createOrder(symbol, "market", "buy", 0.0, null, this.extend(req, parameters))).join();
+        return new Order((this.createOrder(symbol, "market", "buy", 0.0, null, this.extend(req, params))).join());
     }
 
     /**
-     * @method
-     * @name alpaca#createMarketSellOrderWithCost
      * @description create a market sell order by providing the symbol and cost
      * @see https://docs.alpaca.markets/reference/postorder
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createMarketSellOrderWithCost(String symbol, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketSellOrderWithCostCore(symbol, cost, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createMarketSellOrderWithCost(String symbol, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketSellOrderWithCostCore(symbol, cost, params));
     }
 
-    private Object createMarketSellOrderWithCostCore(String symbol, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createMarketSellOrderWithCostCore(String symbol, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> req = new HashMap<String, Object>();
         req.put("cost", cost);
-        return (this.createOrder(symbol, "market", "sell", cost, null, this.extend(req, parameters))).join();
+        return new Order((this.createOrder(symbol, "market", "sell", cost, null, this.extend(req, params))).join());
     }
 
     /**
-     * @method
-     * @name alpaca#createOrder
      * @description create a trade order
      * @see https://docs.alpaca.markets/reference/postorder
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market', 'limit' or 'stop_limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.triggerPrice] The price at which a trigger order is triggered at
      * @param {string} [params.timeInForce] 'GTC' or 'IOC', the venue supports only these two for crypto orders, defaults to 'GTC'
      * @param {float} [params.cost] *market orders only* the cost of the order in units of the quote currency
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -782,7 +727,7 @@ public class Alpaca extends AlpacaApi {
         request.put("symbol", id);
         request.put("side", side);
         request.put("type", type);
-        String triggerPrice = this.safeString2(parameters, "triggerPrice", "stop_price");
+        String triggerPrice = this.safeString2(params, "triggerPrice", "stop_price");
         if (((triggerPrice) != null)) {
             String newType = null;
             if ((((long) ((type) == null ? -1 : (type).indexOf("limit"))) >= (0L))) {
@@ -796,13 +741,13 @@ public class Alpaca extends AlpacaApi {
         if ((((long) ((type) == null ? -1 : (type).indexOf("limit"))) >= (0L))) {
             (request).put("limit_price", this.priceToPrecision(symbol, price));
         }
-        String cost = this.safeString(parameters, "cost");
+        String cost = this.safeString(params, "cost");
         if (((cost) != null)) {
             (request).put("notional", this.costToPrecision(symbol, cost));
         } else {
             (request).put("qty", this.amountToPrecision(symbol, amount));
         }
-        Map<String, Object> paramsCost = (((((cost) != null))) ? (this.omit(parameters, "cost")) : (parameters));
+        Map<String, Object> paramsCost = (((((cost) != null))) ? (this.omit(params, "cost")) : (params));
         Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(paramsCost, "createOrder", "timeInForce", null);
         String defaultTIF = _arr0.first();
         Map<String, Object> paramsTimeInForce = _arr0.second();
@@ -851,120 +796,98 @@ public class Alpaca extends AlpacaApi {
         //      "hwm": null
         //   }
         //
-        return this.parseOrder(order, market);
+        return new Order(this.parseOrder(order, market));
     }
 
     /**
-     * @method
-     * @name alpaca#cancelOrder
      * @description cancels an open order
      * @see https://docs.alpaca.markets/reference/deleteorderbyorderid-1
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("order_id", id);
-        Map<String, Object> response = (this.traderPrivateDeleteV2OrdersOrderId(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.traderPrivateDeleteV2OrdersOrderId(this.extend(request, params))).join();
         //
         //   {
         //       "code": 40410000,
         //       "message": "order is not found."
         //   }
         //
-        return this.parseOrder(response, (Map<String, Object>) null);
+        return new Order(this.parseOrder(response, null));
     }
 
     /**
-     * @method
-     * @name alpaca#cancelAllOrders
      * @description cancel all open orders in a market
      * @see https://docs.alpaca.markets/reference/deleteallorders-1
      * @param {string} [symbol] alpaca cancelAllOrders cannot setting symbol, it will cancel all open orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> response = (this.traderPrivateDeleteV2Orders(parameters)).join();
-        return this.parseOrders(response, null, null, null, new HashMap<String, Object>());
+        List<Object> response = (this.traderPrivateDeleteV2Orders(params)).join();
+        return BaseExchange.toArray(this.parseOrders(response, null, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name alpaca#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://docs.alpaca.markets/reference/getorderbyorderid-1
      * @param {string} id the order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("order_id", id);
-        Map<String, Object> order = (this.traderPrivateGetV2OrdersOrderId(this.extend(request, parameters))).join();
+        Map<String, Object> order = (this.traderPrivateGetV2OrdersOrderId(this.extend(request, params))).join();
         String marketId = this.safeString(order, "symbol");
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
-        return this.parseOrder(order, market);
+        return new Order(this.parseOrder(order, market));
     }
 
     /**
-     * @method
-     * @name alpaca#fetchOrders
      * @description fetches information on multiple orders made by the user
      * @see https://docs.alpaca.markets/reference/getallorders-1
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch orders for
      * @param {string} [params.direction] the ordering of the results, 'asc' or 'desc', defaults to 'asc' when since is set
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("status", "all");
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbols", ((market) == null ? null : (market).get("id")));
         }
-        Long until = this.safeInteger(parameters, "until");
+        Long until = this.safeInteger(params, "until");
         if (((until) != null)) {
             (request).put("until", this.iso8601(until));
         }
-        Map<String, Object> paramsOmitted = (((((until) != null))) ? (this.omit(parameters, "until")) : (parameters));
+        Map<String, Object> paramsOmitted = (((((until) != null))) ? (this.omit(params, "until")) : (params));
         if (((since) != null)) {
             (request).put("after", this.iso8601(since));
             String direction = this.safeString(paramsOmitted, "direction");
@@ -1017,97 +940,77 @@ public class Alpaca extends AlpacaApi {
         //         }
         //     ]
         //
-        return this.parseOrders(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(response, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name alpaca#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://docs.alpaca.markets/reference/getallorders-1
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch orders for
      * @param {string} [params.direction] the ordering of the results, 'asc' or 'desc', defaults to 'asc' when since is set
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("status", "open");
-        return (this.fetchOrders(symbol, since, limit, this.extend(request, parameters))).join();
+        return (this.fetchOrders(symbol, since, limit, this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name alpaca#fetchClosedOrders
      * @description fetches information on multiple closed orders made by the user
      * @see https://docs.alpaca.markets/reference/getallorders-1
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch orders for
      * @param {string} [params.direction] the ordering of the results, 'asc' or 'desc', defaults to 'asc' when since is set
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("status", "closed");
-        return (this.fetchOrders(symbol, since, limit, this.extend(request, parameters))).join();
+        return (this.fetchOrders(symbol, since, limit, this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name alpaca#editOrder
      * @description edit a trade order
      * @see https://docs.alpaca.markets/reference/patchorderbyorderid-1
-     * @param {string} id order id
-     * @param {string} [symbol] unified symbol of the market to create an order in
      * @param {string} [type] 'market', 'limit' or 'stop_limit'
      * @param {string} [side] 'buy' or 'sell'
      * @param {float} [amount] how much of the currency you want to trade in units of the base currency
      * @param {float} [price] the price for the order, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.triggerPrice] the price to trigger a stop order
      * @param {string} [params.timeInForce] 'GTC' or 'IOC', the venue supports only these two for crypto orders, defaults to 'GTC'
      * @param {string} [params.clientOrderId] a unique identifier for the order, automatically generated if not sent
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("order_id", id);
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         if (((amount) != null)) {
             (request).put("qty", this.amountToPrecision(symbol, amount));
         }
-        String triggerPrice = this.safeString2(parameters, "triggerPrice", "stop_price");
+        String triggerPrice = this.safeString2(params, "triggerPrice", "stop_price");
         if (((triggerPrice) != null)) {
             (request).put("stop_price", this.priceToPrecision(symbol, triggerPrice));
         }
-        Map<String, Object> paramsTrigger = (((((triggerPrice) != null))) ? (this.omit(parameters, "triggerPrice")) : (parameters));
+        Map<String, Object> paramsTrigger = (((((triggerPrice) != null))) ? (this.omit(params, "triggerPrice")) : (params));
         if (((price) != null)) {
             (request).put("limit_price", this.priceToPrecision(symbol, price));
         }
@@ -1120,7 +1023,7 @@ public class Alpaca extends AlpacaApi {
         }
         (request).put("client_order_id", this.generateClientOrderId(paramsTimeInForce));
         Map<String, Object> response = (this.traderPrivatePatchV2OrdersOrderId(this.extend(request, this.omit(paramsTimeInForce, new ArrayList<String>(Arrays.asList("clientOrderId")))))).join();
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     public Order parseOrder(Map<String, Object> order, Map<String, Object> market) {
@@ -1168,7 +1071,7 @@ public class Alpaca extends AlpacaApi {
         String alpacaStatus = this.safeString(order, "status");
         String status = this.parseOrderStatus(alpacaStatus);
         String feeValue = this.safeString(order, "commission");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((feeValue) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("cost", feeValue);
@@ -1242,38 +1145,31 @@ public class Alpaca extends AlpacaApi {
     }
 
     /**
-     * @method
-     * @name alpaca#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://docs.alpaca.markets/reference/getaccountactivitiesbyactivitytype-1
-     * @param {string} [symbol] unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trade structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch trades for
      * @param {string} [params.page_token] page_token - used for paging
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("activity_type", "FILL");
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Long until = this.safeInteger(parameters, "until");
+        Long until = this.safeInteger(params, "until");
         if (((until) != null)) {
             (request).put("until", this.iso8601(until));
         }
-        Map<String, Object> paramsOmitted = (((((until) != null))) ? (this.omit(parameters, "until")) : (parameters));
+        Map<String, Object> paramsOmitted = (((((until) != null))) ? (this.omit(params, "until")) : (params));
         if (((since) != null)) {
             (request).put("after", this.iso8601(since));
         }
@@ -1303,7 +1199,7 @@ public class Alpaca extends AlpacaApi {
         //         },
         //     ]
         //
-        return this.parseTrades(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(response, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -1368,27 +1264,22 @@ public class Alpaca extends AlpacaApi {
     }
 
     /**
-     * @method
-     * @name alpaca#fetchDepositAddress
      * @description fetch the deposit address for a currency associated with this account
      * @see https://docs.alpaca.markets/reference/listcryptofundingwallets
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("asset", ((currency) == null ? null : (currency).get("id")));
-        Map<String, Object> response = (this.traderPrivateGetV2Wallets(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.traderPrivateGetV2Wallets(this.extend(request, params))).join();
         //
         //     {
         //         "asset_id": "4fa30c85-77b7-4cbc-92dd-7b7513640aad",
@@ -1396,7 +1287,7 @@ public class Alpaca extends AlpacaApi {
         //         "created_at": "2024-11-03T07:30:05.609976344Z"
         //     }
         //
-        return this.parseDepositAddress(response, currency);
+        return new DepositAddress(this.parseDepositAddress(response, currency));
     }
 
     public Map<String, Object> parseDepositAddress(Map<String, Object> depositAddress, Map<String, Object> currency) {
@@ -1421,24 +1312,19 @@ public class Alpaca extends AlpacaApi {
     }
 
     /**
-     * @method
-     * @name alpaca#withdraw
      * @description make a withdrawal
      * @see https://docs.alpaca.markets/reference/createcryptotransferforaccount-1
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "tag", null));
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "tag", null));
         String tagWithdrawTag = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsWithdrawTag = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         this.checkAddress(address, code, tagWithdrawTag);
@@ -1446,7 +1332,7 @@ public class Alpaca extends AlpacaApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
-        String tagSuffix = this.safeString(parameters, "tag", "");
+        String tagSuffix = this.safeString(params, "tag", "");
         String taggedAddress = ((address + ":") + tagSuffix);
         String addressValue = (((!java.util.Objects.equals(tagSuffix, ""))) ? (taggedAddress) : (address));
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1471,7 +1357,7 @@ public class Alpaca extends AlpacaApi {
         //         "fees": "0.1"
         //     }
         //
-        return this.parseTransaction(response, currency);
+        return new Transaction(this.parseTransaction(response, currency));
     }
 
     public void setSandboxMode(Boolean enable) {
@@ -1479,16 +1365,16 @@ public class Alpaca extends AlpacaApi {
         (this.options).put("sandboxMode", enable);
     }
 
-    public CompletableFuture<List<Transaction>> fetchTransactionsHelper(String type, String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransactionsHelperCore(type, code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchTransactionsHelper(String type, String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransactionsHelperCore(type, code, since, limit, params));
     }
 
-    private Object fetchTransactionsHelperCore(String type, String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchTransactionsHelperCore(String type, String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
@@ -1499,7 +1385,7 @@ public class Alpaca extends AlpacaApi {
             // entries, see https://github.com/ccxt/ccxt/issues/24847
             Map<String, Object> request = new HashMap<String, Object>();
             request.put("activity_types", "CSD,CSW,TRANS");
-            List<Object> activities = (this.traderPrivateGetV2AccountActivities(this.extend(request, parameters))).join();
+            List<Object> activities = (this.traderPrivateGetV2AccountActivities(this.extend(request, params))).join();
             //
             //     [
             //         {
@@ -1512,9 +1398,9 @@ public class Alpaca extends AlpacaApi {
             //     ]
             //
             List<Object> filtered = this.filterTransferEntries(activities, type, true);
-            return this.parseTransactions(filtered, currency, since, limit, parameters);
+            return BaseExchange.toArray(this.parseTransactions(filtered, currency, since, limit, params), Transaction.class, Transaction::new);
         }
-        List<Object> response = (this.traderPrivateGetV2WalletsTransfers(parameters)).join();
+        List<Object> response = (this.traderPrivateGetV2WalletsTransfers(params)).join();
         //
         //     {
         //         "id": "e27b70a6-5610-40d7-8468-a516a284b776",
@@ -1533,7 +1419,7 @@ public class Alpaca extends AlpacaApi {
         //     }
         //
         List<Object> results = this.filterTransferEntries(response, type, false);
-        return this.parseTransactions(results, currency, since, limit, parameters);
+        return BaseExchange.toArray(this.parseTransactions(results, currency, since, limit, params), Transaction.class, Transaction::new);
     }
 
     public List<Object> filterTransferEntries(Object response, String type, Boolean fromLedger) {
@@ -1558,66 +1444,50 @@ public class Alpaca extends AlpacaApi {
     }
 
     /**
-     * @method
-     * @name alpaca#fetchDepositsWithdrawals
      * @description fetch history of deposits and withdrawals
      * @see https://docs.alpaca.markets/reference/listcryptofundingtransfers
      * @param {string} [code] unified currency code for the currency of the deposit/withdrawals, default is undefined
      * @param {int} [since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
      * @param {int} [limit] max number of deposit/withdrawals to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> transactions = (List<Object>) (Object) ((this.fetchTransactionsHelper("BOTH", code, since, limit, parameters)).join());
-        return this.toArray(transactions);
+    private List<Transaction> fetchDepositsWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> transactions = (List<Object>) (Object) ((this.fetchTransactionsHelper("BOTH", code, since, limit, params)).join());
+        return BaseExchange.toArray(this.toArray(transactions), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name alpaca#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://docs.alpaca.markets/reference/listcryptofundingtransfers
-     * @param {string} [code] unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
      * @param {int} [limit] the maximum number of deposit structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> transactions = (List<Object>) (Object) ((this.fetchTransactionsHelper("INCOMING", code, since, limit, parameters)).join());
-        return this.toArray(transactions);
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> transactions = (List<Object>) (Object) ((this.fetchTransactionsHelper("INCOMING", code, since, limit, params)).join());
+        return BaseExchange.toArray(this.toArray(transactions), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name alpaca#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://docs.alpaca.markets/reference/listcryptofundingtransfers
-     * @param {string} [code] unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
      * @param {int} [limit] the maximum number of withdrawal structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> transactions = (List<Object>) (Object) ((this.fetchTransactionsHelper("OUTGOING", code, since, limit, parameters)).join());
-        return this.toArray(transactions);
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> transactions = (List<Object>) (Object) ((this.fetchTransactionsHelper("OUTGOING", code, since, limit, params)).join());
+        return BaseExchange.toArray(this.toArray(transactions), Transaction.class, Transaction::new);
     }
 
     public Map<String, Object> parseTransaction(Map<String, Object> transaction, Map<String, Object> currency) {
@@ -1664,7 +1534,7 @@ public class Alpaca extends AlpacaApi {
         String status = null;
         String comment = null;
         Boolean internal = null;
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((activityType) != null)) {
             String netAmount = this.safeString(transaction, "net_amount");
             Boolean isIncoming = (((java.util.Objects.equals(activityType, "CSD"))) || (((((java.util.Objects.equals(activityType, "TRANS"))) && (!(Precise.stringLt(netAmount, "0")))))));
@@ -1751,28 +1621,25 @@ public class Alpaca extends AlpacaApi {
     }
 
     /**
-     * @method
-     * @name alpaca#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://docs.alpaca.markets/reference/getaccount-1
      * @see https://docs.alpaca.markets/reference/getallopenpositions
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}. note that `info` is
      * the composite `{ account, positions }` wrapper of both raw venue payloads, not the bare account payload it was
      * before crypto positions were included — read `info['account']['cash']` where `info['cash']` used to be read
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         // the two calls stay sequential deliberately — the static request harness records one request per case,
         // and concurrent calls make the recorded url nondeterministic per language
-        Map<String, Object> account = (this.traderPrivateGetV2Account(parameters)).join();
+        Map<String, Object> account = (this.traderPrivateGetV2Account(params)).join();
         List<Object> positions = (this.traderPrivateGetV2Positions()).join();
         //
         //     {
@@ -1825,7 +1692,7 @@ public class Alpaca extends AlpacaApi {
         Map<String, Object> response = new HashMap<String, Object>();
         response.put("account", account);
         response.put("positions", positions);
-        return this.parseBalance(response);
+        return new Balances(this.parseBalance(response));
     }
 
     public Balances parseBalance(Map<String, Object> response) {
@@ -1852,7 +1719,7 @@ public class Alpaca extends AlpacaApi {
         //     ]
         //
         Map<String, Object> account = this.safeDict(response, "account", new HashMap<String, Object>());
-        List<Object> positions = (List<Object>) (Object) (this.safeList(response, "positions", new ArrayList<Object>()));
+        List<Object> positions = this.safeList(response, "positions", new ArrayList<Object>());
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
         String currencyId = this.safeString(account, "currency");
@@ -1866,7 +1733,7 @@ public class Alpaca extends AlpacaApi {
             (result).put(code, cashAccount);
         }
         for (int i = 0; i < (int) ((long) (positions).size()); i++) {
-            Map<String, Object> position = this.safeDict(positions, i, (Map<String, Object>) null);
+            Map<String, Object> position = this.safeDict(positions, i, null);
             String positionSymbol = this.safeString(position, "symbol", "");
             if (java.util.Objects.equals(positionSymbol, "")) {
                 continue;
@@ -1905,11 +1772,11 @@ public class Alpaca extends AlpacaApi {
         return this.safeBalance(result);
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String endpoint = ("/" + this.implodeParams(path, parameters));
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String endpoint = ("/" + this.implodeParams(path, params));
         String baseApiUrl = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0)));
         if (((baseApiUrl) == null)) {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
@@ -1920,7 +1787,7 @@ public class Alpaca extends AlpacaApi {
             (headersValue).put("APCA-API-KEY-ID", this.apiKey);
             (headersValue).put("APCA-API-SECRET-KEY", this.secret);
         }
-        Map<String, Object> query = (Map<String, Object>) (this.omit(parameters, this.extractParams(path)));
+        Map<String, Object> query = (Map<String, Object>) (this.omit(params, this.extractParams(path)));
         String bodyJson = null;
         if ((((long) (new ArrayList<String>((query).keySet())).size()) > (0L))) {
             if ((((java.util.Objects.equals(method, "GET"))) || ((java.util.Objects.equals(method, "DELETE"))))) {

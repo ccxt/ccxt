@@ -2,16 +2,29 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
-fn helperStrToBinary(exchange: &ccxt::exchange::Exchange, str: Option<&str>) -> Value {
+fn helperStrToBinary(exchange: &Exchange, str: Option<&str>) -> Value {
     return Value::from(exchange.base64_to_binary(exchange.string_to_base64(str, &[]), &[]));
 }
 pub fn testBinaryToBase64() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
     let binary1 = helperStrToBinary(&*exchange, Some("hello"));
     assert!((exchange.binary_to_base64(binary1, &[]).as_str() == "aGVsbG8="));
     let binary2 = helperStrToBinary(&*exchange, Some("hello world"));
@@ -32,5 +45,5 @@ pub fn testBinaryToBase64() {
     assert!((exchange.binary_to_base64(binary9, &[]).as_str() == "MTIzNDU2"));
     let binary10 = helperStrToBinary(&*exchange, Some("hello+world/test"));
     assert!((exchange.binary_to_base64(binary10, &[]).as_str() == "aGVsbG8rd29ybGQvdGVzdA=="));
-    assert!(exchange.safe_string_opt(&ccxt::value::NULL, "key", &[]).is_none());
+    assert!(exchange.safe_string_opt(&NULL, "key", &[]).is_none());
 }

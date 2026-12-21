@@ -1723,13 +1723,31 @@ class aster extends \ccxt\async\aster {
         $cache = $this->positions;
         if (($fetchPositionsSnapshot === true) && ($awaitPositionsSnapshot === true) && ($cache === null)) {
             $snapshot = Async\await($client->future('fetchPositionsSnapshot'));
+            if ($this->newUpdates) {
+                // the snapshot rows are returned here, so the next call counts later pushes only
+                $snapshot->getLimit(null, null);
+            }
             return $this->filter_by_symbols_since_limit($snapshot, $symbolsNormalized, $since, $limit, true);
         }
         $newPositions = Async\await($this->watch_multiple($url, $messageHashes, null, array($type)));
-        if ($this->newUpdates) {
-            return $newPositions;
+        // one socket read can carry several position pushes, and only the first one
+        // resolves the pending future, so read every row cached since the last call
+        // (as watchOrders does) rather than the rows of the resolving push alone;
+        // the cache is read after the wake because a snapshot load replaces it
+        $positionsCache = $this->positions;
+        if ($this->newUpdates && ($positionsCache !== null)) {
+            if ($this->is_empty($newPositions)) {
+                // a push without position rows (e.g. a balance-only ACCOUNT_UPDATE) appended
+                // nothing, while the cache's update count still holds the last call's rows
+                return $newPositions;
+            }
+            // the update count spans every symbol, so take the new rows before the symbol filter
+            $newRowsCount = $positionsCache->getLimit(null, null);
+            $newRows = $this->filter_by_since_limit($positionsCache, null, $newRowsCount, 'timestamp', true);
+            $symbolRows = $this->filter_by_array($newRows, 'symbol', $symbolsNormalized, false);
+            return $this->filter_by_since_limit($symbolRows, $since, $limit, 'timestamp', true);
         }
-        return $this->filter_by_symbols_since_limit($cache, $symbolsNormalized, $since, $limit, true);
+        return $this->filter_by_symbols_since_limit($positionsCache, $symbolsNormalized, $since, $limit, true);
     }
 
     public function set_positions_cache(Client $client): void {
@@ -2202,7 +2220,7 @@ class aster extends \ccxt\async\aster {
         $rawStatus = $this->safe_string($order, 'X');
         $status = $this->parse_order_status($rawStatus);
         $clientOrderId = $this->safe_string_2($order, 'C', 'caid');
-        if (($clientOrderId === null) || (strlen($clientOrderId) === 0)) {
+        if (($clientOrderId === null) || (mb_strlen($clientOrderId) === 0)) {
             $clientOrderId = $this->safe_string($order, 'c');
         }
         $stopPrice = $this->safe_string_n($order, array('P', 'sp', 'tp'));

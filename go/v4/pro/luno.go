@@ -64,7 +64,7 @@ func (this *Luno) WatchTradesAsync(symbol string, optionalArgs ...any) <-chan cc
 	go this.watchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Luno) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) any {
+func (this *Luno) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -105,7 +105,6 @@ func (this *Luno) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol
 		limitResolved = trades.GetLimit(symbolValue, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
-	return nil
 }
 
 func (this *Luno) HandleTrades(client ccxt.ClientInterface, message map[string]any, subscription map[string]any) {
@@ -124,7 +123,7 @@ func (this *Luno) HandleTrades(client ccxt.ClientInterface, message map[string]a
 	//         "timestamp": 1660598775360
 	//     }
 	//
-	var rawTrades []map[string]any = this.SafeListMapsTyped(message, "trade_updates")
+	rawTrades, _ := message["trade_updates"].([]any)
 	var length int64 = int64(len(rawTrades))
 	if length == 0 {
 		return
@@ -139,7 +138,7 @@ func (this *Luno) HandleTrades(client ccxt.ClientInterface, message map[string]a
 	}
 	var stored ccxt.WsArrayCache = this.Trades.Get(symbolValue)
 	for i := int64(0); i < int64(len(rawTrades)); i++ {
-		var rawTrade map[string]any = rawTrades[i]
+		rawTrade, _ := rawTrades[i].(map[string]any)
 		var trade map[string]any = ccxt.TradeToMap(this.ParseTrade(rawTrade, market))
 		stored.Append(trade)
 	}
@@ -194,7 +193,7 @@ func (this *Luno) WatchOrderBookAsync(symbol string, optionalArgs ...any) <-chan
 	go this.watchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Luno) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) any {
+func (this *Luno) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
@@ -230,7 +229,6 @@ func (this *Luno) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInte
 	v1, _ := r1.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v1
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 func (this *Luno) HandleOrderBook(client ccxt.ClientInterface, message map[string]any, subscription map[string]any) {
@@ -521,12 +519,7 @@ func (this *Luno) HandleOrderBookSequence(client ccxt.ClientInterface, message m
 }
 
 func (this *Luno) HandleMessage(client ccxt.ClientInterface, message map[string]any) {
-	var subscriptionsByHash map[string]any = client.SubscriptionsSnapshot()
-	vals1 := make([]any, 0, len(subscriptionsByHash))
-	for _, v := range subscriptionsByHash {
-		vals1 = append(vals1, v)
-	}
-	var subscriptions []any = vals1
+	var subscriptions []any = client.SubscriptionValues()
 	// After a sequence gap, ignore frames until the stream has a subscription again.
 	for i := int64(0); i < int64(len(subscriptions)); i++ {
 		subscription, _ := subscriptions[i].(map[string]any)

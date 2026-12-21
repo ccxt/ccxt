@@ -15,6 +15,47 @@ function declaration(body: readonly IRStmt[], name: string) {
     return stmt;
 }
 
+test('const primitive shortcuts skip the declaration lookup, but not for logical and/or', t => {
+    const { sourceFile, checker } = createInMemoryIRProgram(`
+        class Exchange {
+            demo(text: string, flag: boolean) {
+                const literal = 'ccxt';
+                const negated = !flag;
+                const upper = text.toUpperCase();
+                const lower = text.toLowerCase();
+                const and = flag && text;
+                const or = flag || text;
+            }
+        }`);
+    const lookup = t.mock.method(checker, 'getTypeAtLocation');
+    const body = lowerSourceFile(sourceFile, checker, { strict: true }).classes[0].methods[0].body;
+    const queried = lookup.mock.calls.map(call => call.arguments[0].getText(sourceFile));
+    for (const [name, kind, type] of [
+        ['literal', 'strLit', 'string'],
+        ['negated', 'logical', 'bool'],
+        ['upper', 'strToUpper', 'string'],
+        ['lower', 'strToLower', 'string'],
+    ]) {
+        const stmt = declaration(body, name);
+        assert.equal(stmt.init!.kind, kind, name);
+        assert.equal(stmt.varType.kind, type, name);
+    }
+    assert.deepEqual(queried.filter(name => ['literal', 'negated', 'upper', 'lower', 'and', 'or'].includes(name)), ['and', 'or']);
+});
+
+test('in-memory programs preserve inferred nullability under strict checking', () => {
+    const { program, sourceFile, checker } = createInMemoryIRProgram(`
+        class Exchange {
+            demo(text?: string) {
+                const copy = text;
+                return copy;
+            }
+        }`);
+    assert.equal(program.getCompilerOptions().strict, true);
+    const body = lowerSourceFile(sourceFile, checker, { strict: true }).classes[0].methods[0].body;
+    assert.deepEqual(declaration(body, 'copy').varType, irNullable({ kind: 'string' }));
+});
+
 test('conditional expressions retain dynamic arms and nullable integers', () => {
     const { sourceFile, checker } = createInMemoryIRProgram(`
         type Int = number | undefined;
@@ -85,6 +126,17 @@ test('direct boolean dictGet on MarketInterface emits fast-path checks in Go and
     const javaOut = new JavaPrinter().printModule(mod);
     assert.match(javaOut, /Boolean\.TRUE\.equals\(.*\.get\("spot"\)/);
     assert.match(javaOut, /Boolean\.TRUE\.equals\(.*\.get\("linear"\)/);
+});
+
+test('Kalshi handleErrors emits one Go nil check for null and undefined responses', () => {
+    const file = 'ts/src/kalshi.ts';
+    const { program, checker } = createIRProgram([file]);
+    const mod = lowerSourceFile(program.getSourceFile(file)!, checker, { strict: true });
+    const cls = mod.classes[0];
+    const methods = cls.methods.filter(m => m.name === 'handleErrors');
+    const out = new GoPrinter().printModule({ ...mod, classes: [{ ...cls, methods }] });
+    assert.equal(out.match(/response [!=]= nil/g)?.length, 1);
+    assert.match(out, /code >= 400/);
 });
 
 test('C# printCompare coerces string/bool dictGet operands against typed or dictGet peers', () => {
@@ -162,4 +214,120 @@ test('Go Solana signing calls use the declared base string parameter', () => {
     const goOut = new GoPrinter().printModule(mod);
     assert.match(goOut, /this\.SignSolanaMessage\(\*message\)/);
     assert.match(goOut, /this\.SignSolanaTransaction\(\*transaction\)/);
+});
+
+test('Exchange base subclasses under base/exchanges/ normalize declaringClass to Exchange for Java and Rust', () => {
+    const files = ['ts/src/paradex.ts', 'ts/src/dydx.ts', 'ts/src/pro/mexc.ts'];
+    const { program, checker } = createIRProgram(files);
+    const paradexMod = lowerSourceFile(program.getSourceFile('ts/src/paradex.ts')!, checker, { strict: true });
+    const paradexJava = new JavaPrinter().printModule(paradexMod);
+    assert.match(paradexJava, /Object account = this\.retrieveStarkAccount\(/);
+    const dydxMod = lowerSourceFile(program.getSourceFile('ts/src/dydx.ts')!, checker, { strict: true });
+    const dydxJava = new JavaPrinter().printModule(dydxMod);
+    assert.match(dydxJava, /List<\?> _arr0 = \(List<\?>\) \(this\.encodeDydxTxForSigning\(/);
+    assert.match(dydxJava, /credentials = \(Map<String, Object>\) \(Object\) \(this\.retrieveDydxCredentials\(/);
+    const mexcWsMod = lowerSourceFile(program.getSourceFile('ts/src/pro/mexc.ts')!, checker, { strict: true, isWs: true });
+    const mexcWsRust = new RustPrinter().printModule(mexcWsMod);
+    assert.match(mexcWsRust, /self\.decode_proto_msg\(&\[/);
+    assert.doesNotMatch(mexcWsRust, /self\.parent\.decode_proto_msg\(/);
+});
+
+test('Rust borrows markets for parser reads and keeps mutable inputs owned', () => {
+    const { sourceFile, checker } = createInMemoryIRProgram(`
+        type Dict = Record<string, any>;
+        interface MarketInterface { symbol: string; spot: boolean; }
+        type Market = MarketInterface | undefined;
+        class demo {
+            parseTrade(trade: Dict, market: Market = undefined): Dict {
+                return { 'spot': market !== undefined && market['spot'], 'id': trade['id'] };
+            }
+            parseOrder(order: Dict, market: Market = undefined): Dict {
+                market = undefined;
+                return order;
+            }
+        }`);
+    const out = new RustPrinter().printModule(lowerSourceFile(sourceFile, checker, { strict: true }));
+    assert.match(out, /pub fn parse_trade\(.*market: Option<&Market>/);
+    assert.match(out, /fn __slot_parse_trade\(.*market: Option<&Market>/);
+    assert.match(out, /pub fn parse_order\(.*market: Option<Market>/);
+    assert.doesNotMatch(out, /trade\.clone\(\)|market\.clone\(\)/);
+});
+
+test('Rust forwards borrowed markets through safeMarket and reads resolved fields in place', () => {
+    const { sourceFile, checker } = createInMemoryIRProgram(`
+        type Dict = Record<string, any>;
+        interface MarketInterface { symbol: string; spot: boolean; }
+        type Market = MarketInterface | undefined;
+        class demo {
+            safeMarket(marketId: string, market: Market = undefined): MarketInterface {
+                if (market !== undefined) return market;
+                return { 'symbol': marketId, 'spot': true };
+            }
+            parseTicker(ticker: Dict, market: Market = undefined): Dict {
+                const resolved = this.safeMarket('BTC', market);
+                return { 'symbol': resolved['symbol'], 'spot': resolved['spot'] };
+            }
+            parseTrade(trade: Dict, market: Market = undefined): Dict {
+                if (market !== undefined) market['spot'] = false;
+                return trade;
+            }
+        }`);
+    const out = new RustPrinter().printModule(lowerSourceFile(sourceFile, checker, { strict: true }));
+    assert.match(out, /self\.safe_market\(.*?, market, None, None\)/);
+    assert.doesNotMatch(out, /resolved\.clone\(\)/);
+    assert.match(out, /pub fn parse_trade\(.*market: Option<Market>/);
+});
+
+function printMarketDefaults(literal: string, update = '') {
+    const { sourceFile, checker } = createInMemoryIRProgram(`
+        type Dict = Record<string, any>;
+        class Exchange {
+            safeMarketStructure(market: Dict = undefined): Dict {
+                const defaults = ${literal};
+                ${update}
+                return this.extend(defaults, market);
+            }
+        }`);
+    return new RustBasePrinter().printModule(lowerSourceFile(sourceFile, checker, { strict: true }));
+}
+
+test('Rust null checks borrow market values without cloning them', () => {
+    const out = printMarketDefaults("{ 'limits': undefined }",
+        "if ((market === undefined) || !('limits' in market)) { defaults['limits'] = {}; }");
+    assert.match(out, /matches!\(&\(market\), Value::Null\)/);
+    assert.doesNotMatch(out, /matches!\(&\(market\.clone\(\)\), Value::Null\)/);
+});
+
+test('Rust derives shared defaults from the TS literal, including renamed locals and new fields', () => {
+    const shared = printMarketDefaults("{ 'spot': false, 'limits': { 'min': undefined } }");
+    assert.match(shared, /static MARKET_DEFAULTS: LazyLock<Dict>/);
+    assert.match(shared, /let defaults = MARKET_DEFAULTS\.clone\(\);/);
+    assert.match(shared, /self\.extend_t\(.*defaults.*market/);
+    const changed = printMarketDefaults("{ 'spot': true, 'limits': { 'step': 42 }, 'category': 'new' }");
+    assert.match(changed, /static MARKET_DEFAULTS: .*"spot".*true.*"step".*42.*"category".*"new"/);
+    assert.doesNotMatch(changed, /"min"\.to_string\(\)/);
+});
+
+test('Rust builds market defaults per call when TS starts reading runtime data or mutating defaults', () => {
+    for (const literal of [
+        "{ 'limits': { 'min': market['min'] } }",
+        "{ 'spot': this.safeBool(market, 'spot') }",
+        "{ ...market, 'spot': false }",
+        "{ [market['id']]: false }",
+    ]) {
+        assert.doesNotMatch(printMarketDefaults(literal), /MARKET_DEFAULTS/);
+    }
+    const updated = printMarketDefaults("{ 'spot': false }", "defaults['spot'] = market['spot'];");
+    assert.doesNotMatch(updated, /MARKET_DEFAULTS/);
+    assert.match(updated, /let mut defaults:/);
+    assert.doesNotMatch(printMarketDefaults("{ 'spot': false }", 'this.log(defaults);'), /MARKET_DEFAULTS/);
+});
+
+test('Rust only shares literal nested defaults on the lazy initialization path', () => {
+    const out = printMarketDefaults("{ 'limits': undefined, 'precision': undefined }",
+        "const result = this.extend(defaults, market); if (!('limits' in market)) { result['limits'] = { 'cost': { 'min': undefined } }; } if (!('precision' in market)) { result['precision'] = { 'amount': market['step'] }; }");
+    assert.match(out, /\(market\)\.as_map\(\).*contains_key\("limits"\)/);
+    assert.equal(out.match(/static DEFAULT:/g)?.length, 1);
+    assert.match(out, /static DEFAULT: .*"cost".*"min"/);
+    assert.match(out, /"precision".*"step"/);
 });

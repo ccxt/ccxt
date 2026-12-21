@@ -9208,7 +9208,7 @@ class binance(Exchange, ImplicitAPI):
         isOptionType = type == 'option'
         isLinearType = self.is_linear(type, subType)
         isInverseType = self.is_inverse(type, subType)
-        isContractConditional = (isLinearType or isInverseType) and (isConditional is True) and (not isPortfolioMargin)
+        isContractConditional = (isLinearType or isInverseType) and (isConditional is True) and not (isInverseType and isPortfolioMargin)
         clientOrderId = self.safe_string_n(paramsPapi, ['origClientOrderId', 'clientOrderId', 'clientAlgoId'])
         if clientOrderId is not None:
             if isOptionType:
@@ -9226,6 +9226,8 @@ class binance(Exchange, ImplicitAPI):
             return await self.eapiPrivateGetOrder(self.extend(request, paramsStock))
         elif isLinearType:
             if isPortfolioMargin:
+                if isContractConditional:
+                    return await self.papiGetUmAlgoAlgoOrder(self.extend(request, paramsStock))
                 return await self.papiGetUmOrder(self.extend(request, paramsStock))
             elif isConditional is True:
                 return await self.fapiPrivateGetAlgoOrder(self.extend(request, paramsStock))
@@ -12523,11 +12525,13 @@ class binance(Exchange, ImplicitAPI):
         notionalString = self.safe_string_2(position, 'notional', 'notionalValue')
         notionalStringAbs = Precise.string_abs(notionalString)
         maintenanceMarginPercentageString = None
+        maintenanceAmountString = '0'
         for i in range(0, len(leverageBracket)):
             bracket = self.safe_list(leverageBracket, i, [])
             if Precise.string_lt(notionalStringAbs, self.safe_string(bracket, 0)):
                 break
             maintenanceMarginPercentageString = self.safe_string(bracket, 1)
+            maintenanceAmountString = self.safe_string(bracket, 2, '0')
         notional = self.parse_number(notionalStringAbs)
         contractsAbs = Precise.string_abs(self.safe_string(position, 'positionAmt'))
         contracts = self.parse_number(contractsAbs)
@@ -12569,7 +12573,7 @@ class binance(Exchange, ImplicitAPI):
                     inner = Precise.string_mul(liquidationPriceString, onePlusMaintenanceMarginPercentageString)
                     leftSide = Precise.string_add(inner, entryPriceSignString)
                     quotePrecision = self.precision_from_string(self.safe_string_2(precision, 'quote', 'price'))
-                    collateralString = Precise.string_div(Precise.string_mul(leftSide, contractsAbs), '1', quotePrecision)
+                    collateralString = Precise.string_div(Precise.string_sub(Precise.string_mul(leftSide, contractsAbs), maintenanceAmountString), '1', quotePrecision)
                 else:
                     # walletBalance = (contracts * contractSize) * (±1/entryPrice - (±1 - mmp) / liquidationPrice)
                     onePlusMaintenanceMarginPercentageString = None
@@ -12582,7 +12586,7 @@ class binance(Exchange, ImplicitAPI):
                     leftSide = Precise.string_mul(contractsAbs, contractSizeString)
                     rightSide = Precise.string_sub(Precise.string_div('1', entryPriceSignString), Precise.string_div(onePlusMaintenanceMarginPercentageString, liquidationPriceString))
                     basePrecision = self.precision_from_string(self.safe_string(precision, 'base'))
-                    collateralString = Precise.string_div(Precise.string_mul(leftSide, rightSide), '1', basePrecision)
+                    collateralString = Precise.string_div(Precise.string_sub(Precise.string_mul(leftSide, rightSide), maintenanceAmountString), '1', basePrecision)
         else:
             collateralString = self.safe_string(position, 'isolatedMargin')
         if collateralString is None:
@@ -12593,7 +12597,7 @@ class binance(Exchange, ImplicitAPI):
         if timestamp == 0:
             timestamp = None
         maintenanceMarginPercentage = self.parse_number(maintenanceMarginPercentageString)
-        maintenanceMarginString = Precise.string_mul(maintenanceMarginPercentageString, notionalStringAbs)
+        maintenanceMarginString = Precise.string_sub(Precise.string_mul(maintenanceMarginPercentageString, notionalStringAbs), maintenanceAmountString)
         if maintenanceMarginString is None:
             # for a while, this new value was a backup to the existing calculations, but in future we might prioritize this
             maintenanceMarginString = self.safe_string(position, 'maintMargin')
@@ -12690,7 +12694,8 @@ class binance(Exchange, ImplicitAPI):
                     bracket = self.safe_dict(brackets, j)
                     floorValue = self.safe_string_2(bracket, 'notionalFloor', 'qtyFloor')
                     maintenanceMarginPercentage = self.safe_string(bracket, 'maintMarginRatio')
-                    result.append([floorValue, maintenanceMarginPercentage])
+                    maintenanceAmount = self.safe_string(bracket, 'cum')
+                    result.append([floorValue, maintenanceMarginPercentage, maintenanceAmount])
                 leverageBracketsDict = self.safe_dict(self.options, 'leverageBrackets', {})
                 leverageBracketsDict[symbol] = result
                 self.options['leverageBrackets'] = leverageBracketsDict

@@ -20,7 +20,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
     public Onetrading() {
@@ -36,20 +35,16 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
     }
 
     /**
-     * @method
-     * @name onetrading#watchBalance
      * @see https://developers.bitpanda.com/exchange/#account-history-channel
      * @description watch balance and get the amount of funds available for trading or funds locked in orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> watchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> watchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(params));
     }
 
-    private Object watchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        (this.authenticate(parameters)).join();
+    private Balances watchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        (this.authenticate(params)).join();
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         String messageHash = "balance";
         String subscribeHash = "ACCOUNT_HISTORY";
@@ -60,8 +55,8 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("name", "ACCOUNT_HISTORY");
         subscribe.put("channels", new ArrayList<Object>(Arrays.asList(_m1)));
-        Map<String, Object> request = this.deepExtend(subscribe, parameters);
-        return (this.<Map<String, Object>>watch(url, messageHash, request, subscribeHash, request)).join();
+        Map<String, Object> request = this.deepExtend(subscribe, params);
+        return new Balances((this.<Map<String, Object>>watch(url, messageHash, request, subscribeHash, request)).join());
     }
 
     public void handleBalanceSnapshot(Client client, Map<String, Object> message) {
@@ -119,20 +114,15 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
     }
 
     /**
-     * @method
-     * @name onetrading#watchTicker
      * @see https://developers.bitpanda.com/exchange/#market-ticker-channel
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, params));
     }
 
-    private Object watchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker watchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -146,24 +136,20 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
         _m0.put("name", "MARKET_TICKER");
         _m0.put("price_points_mode", "INLINE");
         request.put("channels", new ArrayList<Object>(Arrays.asList(_m0)));
-        return (Map<String, Object>) (Object) ((this.watchMany(messageHash, request, subscriptionHash, new ArrayList<String>(Arrays.asList(symbolValue)), parameters)).join());
+        return new Ticker((Map<String, Object>) (Object) ((this.watchMany(messageHash, request, subscriptionHash, new ArrayList<String>(Arrays.asList(symbolValue)), params)).join()));
     }
 
     /**
-     * @method
-     * @name onetrading#watchTickers
      * @see https://developers.bitpanda.com/exchange/#market-ticker-channel
      * @description watches price tickers, a statistical calculation with the information for all markets or those specified.
      * @param {string} symbols unified symbols of the markets to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an array of [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> watchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> watchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickersCore(symbols, params));
     }
 
-    private Object watchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers watchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -177,8 +163,8 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
         _m0.put("name", "MARKET_TICKER");
         _m0.put("price_points_mode", "INLINE");
         request.put("channels", new ArrayList<Object>(Arrays.asList(_m0)));
-        Map<String, Object> tickers = (Map<String, Object>) (Object) ((this.watchMany(messageHash, request, subscriptionHash, symbolsList, parameters)).join());
-        return this.filterByArray(tickers, "symbol", symbolsList, true);
+        Map<String, Object> tickers = (Map<String, Object>) (Object) ((this.watchMany(messageHash, request, subscriptionHash, symbolsList, params)).join());
+        return new Tickers(this.filterByArray(tickers, "symbol", symbolsList, true));
     }
 
     public void handleTicker(Client client, Map<String, Object> message) {
@@ -198,7 +184,7 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
         //         "time": "2022-06-23T16:41:00.004162Z"
         //     }
         //
-        List<Object> tickers = (List<Object>) (Object) (this.safeList(message, "ticker_updates", new ArrayList<Object>()));
+        List<Object> tickers = this.safeList(message, "ticker_updates", new ArrayList<Object>());
         String datetime = this.safeString(message, "time");
         for (int i = 0; i < (int) ((long) (tickers).size()); i++) {
             Map<String, Object> ticker = (Map<String, Object>) (((tickers) == null || (i) < 0 || (i) >= (tickers).size() ? null : (tickers).get(i)));
@@ -206,7 +192,7 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
             String symbol = this.safeSymbol(marketId, null, null, null);
             Long timestamp = this.parse8601(datetime);
             String isoDatetime = this.iso8601(timestamp);
-            Map<String, Object> parsedTicker = this.parseWSTicker(ticker, (Map<String, Object>) null, timestamp, isoDatetime);
+            Map<String, Object> parsedTicker = this.parseWSTicker(ticker, null, timestamp, isoDatetime);
             (this.tickers).put(symbol, parsedTicker);
             (client).resolve(parsedTicker, ("ticker." + symbol));
         }
@@ -251,22 +237,16 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
     }
 
     /**
-     * @method
-     * @name onetrading#watchMyTrades
      * @see https://developers.bitpanda.com/exchange/#account-history-channel
      * @description get the list of trades associated with the user
      * @param {string} symbol unified symbol of the market to fetch trades for. Use 'any' to watch all trades
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -278,7 +258,7 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
             symbolResolved = symbolValue;
             messageHash = ("myTrades:" + symbolValue);
         }
-        (this.authenticate(parameters)).join();
+        (this.authenticate(params)).join();
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         String subscribeHash = "ACCOUNT_HISTORY";
         Long bpRemainingQuota = this.safeInteger(this.options, "bp_remaining_quota", 200L);
@@ -288,7 +268,7 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("name", "ACCOUNT_HISTORY");
         subscribe.put("channels", new ArrayList<Object>(Arrays.asList(_m1)));
-        Map<String, Object> request = this.deepExtend(subscribe, parameters);
+        Map<String, Object> request = this.deepExtend(subscribe, params);
         List<Object> trades = (this.<List<Object>>watch(url, messageHash, request, subscribeHash, request)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
@@ -297,27 +277,21 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
         List<Object> filtered = this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, false);
         Long numTrades = Long.valueOf((long) (filtered).size());
         if (java.util.Objects.equals(numTrades, 0L)) {
-            return (this.watchMyTrades(symbolResolved, since, limitResolved, parameters)).join();
+            return BaseExchange.toArray((this.watchMyTrades(symbolResolved, since, limitResolved, params)).join(), Trade.class, Trade::new);
         }
-        return filtered;
+        return BaseExchange.toArray(filtered, Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name onetrading#watchOrderBook
      * @see https://docs.onetrading.com/websocket/orderbook/introduction
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -335,8 +309,8 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
         _m0.put("name", "ORDER_BOOK");
         _m0.put("depth", depth);
         request.put("channels", new ArrayList<Object>(Arrays.asList(_m0)));
-        Map<String, Object> orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.watchMany(messageHash, request, subscriptionHash, new ArrayList<String>(Arrays.asList(symbolValue)), parameters)).join());
-        return ((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit();
+        Map<String, Object> orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.watchMany(messageHash, request, subscriptionHash, new ArrayList<String>(Arrays.asList(symbolValue)), params)).join());
+        return new OrderBook(((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit());
     }
 
     public void handleOrderBook(Client client, Map<String, Object> message) {
@@ -382,7 +356,7 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
             Map<String, Object> snapshot = this.parseOrderBook(message, symbol, timestamp, "bids", "asks", null, null, null);
             ((io.github.ccxt.ws.WsOrderBook) (orderbook)).reset(snapshot);
         } else if (java.util.Objects.equals(type, "ORDER_BOOK_UPDATE")) {
-            List<Object> changes = (List<Object>) (Object) (this.safeList(message, "changes", new ArrayList<Object>()));
+            List<Object> changes = this.safeList(message, "changes", new ArrayList<Object>());
             this.handleBookDeltas((io.github.ccxt.ws.WsOrderBook) (Object) (orderbook), changes);
         } else {
             throw new NotSupported(((this.id + " watchOrderBook() did not recognize message type ") + type));
@@ -425,23 +399,16 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
     }
 
     /**
-     * @method
-     * @name onetrading#watchOrders
      * @see https://developers.bitpanda.com/exchange/#account-history-channel
      * @description watches information on multiple orders made by the user
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.channel] can listen to orders using ACCOUNT_HISTORY or TRADING
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -453,9 +420,9 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
             symbolResolved = symbolValue;
             messageHash = ("orders:" + symbolValue);
         }
-        (this.authenticate(parameters)).join();
+        (this.authenticate(params)).join();
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
-        String subscribeHash = this.safeString(parameters, "channel", "ACCOUNT_HISTORY");
+        String subscribeHash = this.safeString(params, "channel", "ACCOUNT_HISTORY");
         Long bpRemainingQuota = this.safeInteger(this.options, "bp_remaining_quota", 200L);
         Map<String, Object> subscribe = new HashMap<String, Object>();
         subscribe.put("type", "SUBSCRIBE");
@@ -463,7 +430,7 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("name", subscribeHash);
         subscribe.put("channels", new ArrayList<Object>(Arrays.asList(_m1)));
-        Map<String, Object> request = this.deepExtend(subscribe, parameters);
+        Map<String, Object> request = this.deepExtend(subscribe, params);
         List<Object> orders = (this.<List<Object>>watch(url, messageHash, request, subscribeHash, request)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
@@ -472,9 +439,9 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
         List<Object> filtered = this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, false);
         Long numOrders = Long.valueOf((long) (filtered).size());
         if (java.util.Objects.equals(numOrders, 0L)) {
-            return (this.watchOrders(symbolResolved, since, limitResolved, parameters)).join();
+            return BaseExchange.toArray((this.watchOrders(symbolResolved, since, limitResolved, params)).join(), Order.class, Order::new);
         }
-        return filtered;
+        return BaseExchange.toArray(filtered, Order.class, Order::new);
     }
 
     public void handleTrading(Client client, Map<String, Object> message) {
@@ -526,7 +493,7 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
             Long limit = this.safeInteger(this.options, "ordersLimit", 1000L);
             this.orders = new ArrayCache.ArrayCacheBySymbolById(java.util.Objects.requireNonNullElse(limit, 0L).intValue());
         }
-        Map<String, Object> order = this.parseTradingOrder(message, (Map<String, Object>) null);
+        Map<String, Object> order = this.parseTradingOrder(message, null);
         io.github.ccxt.ws.ArrayCache orders = (io.github.ccxt.ws.ArrayCache) (this.orders);
         (orders).append(order);
         String orderSymbol = this.safeString(order, "symbol", "");
@@ -723,7 +690,7 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
             Long limit2 = this.safeInteger(this.options, "tradesLimit", 1000L);
             this.myTrades = new ArrayCache.ArrayCacheBySymbolById(java.util.Objects.requireNonNullElse(limit2, 0L).intValue());
         }
-        List<Object> rawOrders = (List<Object>) (Object) (this.safeList(message, "orders", new ArrayList<Object>()));
+        List<Object> rawOrders = this.safeList(message, "orders", new ArrayList<Object>());
         Long rawOrdersLength = Long.valueOf((long) (rawOrders).size());
         if (java.util.Objects.equals(rawOrdersLength, 0L)) {
             return;
@@ -734,7 +701,7 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
             String symbol = this.safeString(order, "symbol", "");
             (orders).append(order);
             (client).resolve(this.orders, ("orders:" + symbol));
-            List<Object> rawTrades = (List<Object>) (Object) (this.safeList(((rawOrders) == null || (i) < 0 || (i) >= (rawOrders).size() ? null : (rawOrders).get(i)), "trades", new ArrayList<Object>()));
+            List<Object> rawTrades = this.safeList(((rawOrders) == null || (i) < 0 || (i) >= (rawOrders).size() ? null : (rawOrders).get(i)), "trades", new ArrayList<Object>());
             for (int ii = 0; ii < (int) ((long) (rawTrades).size()); ii++) {
                 Map<String, Object> trade = this.parseTrade(this.safeDict(rawTrades, ii, new HashMap<String, Object>()), null);
                 symbol = this.safeString(trade, "symbol", symbol);
@@ -1010,7 +977,7 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
         // update balance
         List<String> balanceKeys = new ArrayList<String>(Arrays.asList("locked", "unlocked", "spent", "spent_on_fees", "credited", "deducted"));
         for (int i = 0; i < (int) ((long) (balanceKeys).size()); i++) {
-            Map<String, Object> newBalance = this.safeDict(update, ((balanceKeys) == null || (i) < 0 || (i) >= (balanceKeys).size() ? null : (balanceKeys).get(i)), (Map<String, Object>) null);
+            Map<String, Object> newBalance = this.safeDict(update, ((balanceKeys) == null || (i) < 0 || (i) >= (balanceKeys).size() ? null : (balanceKeys).get(i)), null);
             if (((newBalance) != null)) {
                 this.updateBalance(newBalance);
             }
@@ -1061,24 +1028,17 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
     }
 
     /**
-     * @method
-     * @name onetrading#watchOHLCV
      * @see https://developers.bitpanda.com/exchange/#candlesticks-channel
      * @description watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1087,7 +1047,7 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
         String marketId = this.safeString(market, "id", "");
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         Object timeframes = ((this.options) == null ? null : (this.options).get("timeframes"));
-        Map<String, Object> timeframeId = this.safeDict(timeframes, timeframe, (Map<String, Object>) null);
+        Map<String, Object> timeframeId = this.safeDict(timeframes, timeframe, null);
         if (((timeframeId) == null)) {
             throw new NotSupported((this.id + " this interval is not supported, please provide one of the supported timeframes"));
         }
@@ -1097,7 +1057,7 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
         Map<String, Object> subscription = new HashMap<String, Object>();
         if ((((((url) != null))) && ((((this.clients) != null && (this.clients).containsKey(url)))))) {
             Client client = this.client(url);
-            subscription = this.safeDict(client.subscriptions, subscriptionHash, (Map<String, Object>) null);
+            subscription = this.safeDict(client.subscriptions, subscriptionHash, null);
             if (((subscription) != null)) {
                 Map<String, Object> ohlcvMarket = this.safeDict(subscription, marketId, new HashMap<String, Object>());
                 Boolean marketSubscribed = this.safeBool(ohlcvMarket, timeframe, false);
@@ -1120,7 +1080,7 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
             Map<String, Object> marketSubscription = this.safeDict(subscription, ((marketIds) == null || (i) < 0 || (i) >= (marketIds).size() ? null : (marketIds).get(i)), new HashMap<String, Object>());
             List<String> marketIdtimeframes = new ArrayList<String>((marketSubscription).keySet());
             for (int ii = 0; ii < (int) ((long) (marketIdtimeframes).size()); ii++) {
-                Map<String, Object> marketTimeframeId = this.safeDict(timeframes, timeframe, (Map<String, Object>) null);
+                Map<String, Object> marketTimeframeId = this.safeDict(timeframes, timeframe, null);
                 Map<String, Object> property = new HashMap<String, Object>();
                 property.put("instrument_code", ((marketIds) == null || (i) < 0 || (i) >= (marketIds).size() ? null : (marketIds).get(i)));
                 property.put("time_granularity", marketTimeframeId);
@@ -1133,12 +1093,12 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
         _m1.put("name", "CANDLESTICKS");
         _m1.put("properties", properties);
         request.put("channels", new ArrayList<Object>(Arrays.asList(_m1)));
-        io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp ohlcv = (this.<io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp>watch(url, messageHash, this.deepExtend(request, parameters), subscriptionHash, subscription)).join();
+        io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp ohlcv = (this.<io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp>watch(url, messageHash, this.deepExtend(request, params), subscriptionHash, subscription)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(ohlcv, symbolValue, limit);
         }
-        return this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true);
+        return BaseExchange.toArray(this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true), OHLCV.class, OHLCV::new);
     }
 
     public void handleOHLCV(Client client, Map<String, Object> message) {
@@ -1208,7 +1168,7 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
         List<String> keys = new ArrayList<String>((timeframesResolved).keySet());
         for (int i = 0; i < (int) ((long) (keys).size()); i++) {
             String key = ((keys) == null || (i) < 0 || (i) >= (keys).size() ? null : (keys).get(i));
-            Map<String, Object> row = this.safeDict(timeframesResolved, key, (Map<String, Object>) null);
+            Map<String, Object> row = this.safeDict(timeframesResolved, key, null);
             String rowUnit = this.safeString(row, "unit");
             String rowPeriod = this.safeString(row, "period");
             if (((java.util.Objects.equals(rowUnit, unit)) && (java.util.Objects.equals(rowPeriod, period)))) {
@@ -1347,14 +1307,14 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
         return message;
     }
 
-    public CompletableFuture<Object> watchMany(String messageHash, Map<String, Object> request, String subscriptionHash, List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchManyCore(messageHash, request, subscriptionHash, symbols, parameters));
+    public CompletableFuture<Object> watchMany(String messageHash, Map<String, Object> request, String subscriptionHash, List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchManyCore(messageHash, request, subscriptionHash, symbols, params));
     }
 
-    private Object watchManyCore(String messageHash, Map<String, Object> request, String subscriptionHash, List<String> symbols, Map<String, Object> parameters) {
-        if (symbols == null) { symbols = (List<String>) (Object) (new ArrayList<Object>()); }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<String> marketIds = (List<String>) (Object) (new ArrayList<Object>());
+    private Object watchManyCore(String messageHash, Map<String, Object> request, String subscriptionHash, List<String> symbols, Map<String, Object> params) {
+        if (symbols == null) { symbols = new ArrayList<String>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<String> marketIds = new ArrayList<String>();
         Long numSymbols = Long.valueOf((long) (symbols).size());
         if (java.util.Objects.equals(numSymbols, 0L)) {
             Map<String, Object> marketsById = this.markets_by_id;
@@ -1370,7 +1330,7 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
         Map<String, Object> subscription = new HashMap<String, Object>();
         if ((((((url) != null))) && ((((this.clients) != null && (this.clients).containsKey(url)))))) {
             Client client = this.client(url);
-            subscription = this.safeDict(client.subscriptions, subscriptionHash, (Map<String, Object>) null);
+            subscription = this.safeDict(client.subscriptions, subscriptionHash, null);
             if (((subscription) != null)) {
                 for (int i = 0; i < (int) ((long) (marketIds).size()); i++) {
                     String marketId = ((marketIds) == null || (i) < 0 || (i) >= (marketIds).size() ? null : (marketIds).get(i));
@@ -1396,26 +1356,26 @@ public class Onetrading extends io.github.ccxt.exchanges.Onetrading {
         _m1.put("instrument_codes", instrumentCodes);
         Map<String, Object> channel = this.extend(this.safeDict(this.safeList(request, "channels", new ArrayList<Object>()), 0L, new HashMap<String, Object>()), _m1);
         (request).put("channels", new ArrayList<Object>(Arrays.asList(channel)));
-        return (this.<Object>watch(url, messageHash, this.deepExtend(request, parameters), subscriptionHash, subscription)).join();
+        return (this.<Object>watch(url, messageHash, this.deepExtend(request, params), subscriptionHash, subscription)).join();
     }
 
-    public CompletableFuture<Boolean> authenticate(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters));
+    public CompletableFuture<Boolean> authenticate(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(params));
     }
 
-    private Boolean authenticateCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Boolean authenticateCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         Client client = this.client(url);
         String messageHash = "authenticated";
         io.github.ccxt.ws.Future future = (client).reusableFuture("authenticated");
-        Map<String, Object> authenticated = this.safeDict(client.subscriptions, messageHash, (Map<String, Object>) null);
+        Map<String, Object> authenticated = this.safeDict(client.subscriptions, messageHash, null);
         if (((authenticated) == null)) {
             this.checkRequiredCredentials(true);
             Map<String, Object> request = new HashMap<String, Object>();
             request.put("type", "AUTHENTICATE");
             request.put("api_token", this.apiKey);
-            this.<Object>watch(url, messageHash, this.extend(request, parameters), messageHash, null);
+            this.<Object>watch(url, messageHash, this.extend(request, params), messageHash, null);
         }
         return (Boolean) ((future).getFuture().join());
     }

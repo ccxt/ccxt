@@ -22,7 +22,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Bitget extends io.github.ccxt.exchanges.Bitget {
     public Bitget() {
@@ -37,14 +36,14 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("has", new HashMap<String, Object>() {{ put("ws", true); put("createOrderWs", false); put("editOrderWs", false); put("fetchOpenOrdersWs", false); put("fetchOrderWs", false); put("cancelOrderWs", false); put("cancelOrdersWs", false); put("cancelAllOrdersWs", false); put("watchBalance", true); put("watchMyTrades", true); put("watchOHLCV", true); put("unWatchOHLCV", true); put("watchOHLCVForSymbols", false); put("watchOrderBook", true); put("watchOrderBookForSymbols", true); put("watchOrders", true); put("watchTicker", true); put("watchTickers", true); put("watchBidsAsks", true); put("watchTrades", true); put("unWatchTrades", true); put("watchTradesForSymbols", true); put("watchPositions", true); }}); put("urls", new HashMap<String, Object>() {{ put("api", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("public", "wss://ws.bitget.com/v2/ws/public"); put("private", "wss://ws.bitget.com/v2/ws/private"); put("utaPublic", "wss://ws.bitget.com/v3/ws/public"); put("utaPrivate", "wss://ws.bitget.com/v3/ws/private"); }}); put("demo", new HashMap<String, Object>() {{ put("public", "wss://wspap.bitget.com/v2/ws/public"); put("private", "wss://wspap.bitget.com/v2/ws/private"); put("utaPublic", "wss://wspap.bitget.com/v3/ws/public"); put("utaPrivate", "wss://wspap.bitget.com/v3/ws/private"); }}); }}); }}); put("options", new HashMap<String, Object>() {{ put("tradesLimit", 1000L); put("OHLCVLimit", 1000L); put("timeframes", new HashMap<String, Object>() {{ put("1m", "1m"); put("3m", "3m"); put("5m", "5m"); put("15m", "15m"); put("30m", "30m"); put("1h", "1H"); put("4h", "4H"); put("6h", "6H"); put("12h", "12H"); put("1d", "1D"); put("1w", "1W"); }}); put("watchTrades", new HashMap<String, Object>() {{ put("ignoreDuplicates", true); }}); }}); put("streaming", new HashMap<String, Object>() {{ put("ping", "ping"); }}); put("exceptions", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>() {{ put("30001", BadRequest.class); put("30002", AuthenticationError.class); put("30003", BadRequest.class); put("30004", AuthenticationError.class); put("30005", AuthenticationError.class); put("30006", RateLimitExceeded.class); put("30007", RateLimitExceeded.class); put("30011", AuthenticationError.class); put("30012", AuthenticationError.class); put("30013", AuthenticationError.class); put("30014", BadRequest.class); put("30015", AuthenticationError.class); put("30016", BadRequest.class); }}); put("broad", new HashMap<String, Object>()); }}); }}); }});
     }
 
-    public Pair<String, Map<String, Object>> getInstType(String methodName, Map<String, Object> market, Boolean uta, Map<String, Object> parameters) {
+    public Pair<String, Map<String, Object>> getInstType(String methodName, Map<String, Object> market, Boolean uta, Map<String, Object> params) {
         if (uta == null) { uta = false; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         Boolean useProductType = (((((((market) == null))) || ((Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))))) || ((Boolean.TRUE.equals(((market) == null ? null : (market).get("future"))))));
         String instTypeDefault = "SPOT";
-        Map<String, Object> paramsProductType = parameters;
+        Map<String, Object> paramsProductType = params;
         if (Boolean.TRUE.equals(useProductType)) {
-            Pair<String, Map<String, Object>> _arr0 = this.handleProductTypeAndParams(market, parameters);
+            Pair<String, Map<String, Object>> _arr0 = this.handleProductTypeAndParams(market, params);
             instTypeDefault = _arr0.first();
             paramsProductType = _arr0.second();
         }
@@ -59,30 +58,26 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
     }
 
     /**
-     * @method
-     * @name bitget#watchTicker
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://www.bitget.com/api-doc/spot/websocket/public/Tickers-Channel
      * @see https://www.bitget.com/api-doc/contract/websocket/public/Tickers-Channel
      * @see https://www.bitget.com/api-doc/uta/websocket/public/Tickers-Channel
      * @param {string} symbol unified symbol of the market to watch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, params));
     }
 
-    private Object watchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker watchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
         String messageHash = ("ticker:" + symbolValue);
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "watchTicker", "uta", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "watchTicker", "uta", false);
         Boolean uta = _arr0.first();
         Map<String, Object> paramsUta = _arr0.second();
         Pair<String, Map<String, Object>> _arr1 = this.getInstType("watchTicker", market, uta, paramsUta);
@@ -100,60 +95,53 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         }
         (args).put(topicOrChannel, "ticker");
         (args).put(symbolOrInstId, ((market) == null ? null : (market).get("id")));
-        return (Map<String, Object>) (Object) ((this.watchPublic(uta, messageHash, args, paramsValue)).join());
+        return new Ticker((Map<String, Object>) (Object) ((this.watchPublic(uta, messageHash, args, paramsValue)).join()));
     }
 
     /**
-     * @method
-     * @name bitget#unWatchTicker
      * @description unsubscribe from the ticker channel
      * @see https://www.bitget.com/api-doc/spot/websocket/public/Tickers-Channel
      * @see https://www.bitget.com/api-doc/contract/websocket/public/Tickers-Channel
      * @param {string} symbol unified symbol of the market to unwatch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    public CompletableFuture<Object> unWatchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchTickerCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTickerCore(symbol, params));
     }
 
-    private Object unWatchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.unWatchChannel(symbol, "ticker", "ticker", "watchTicker", parameters)).join();
+    private Object unWatchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.unWatchChannel(symbol, "ticker", "ticker", "watchTicker", params)).join();
     }
 
     /**
-     * @method
-     * @name bitget#watchTickers
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
      * @see https://www.bitget.com/api-doc/spot/websocket/public/Tickers-Channel
      * @see https://www.bitget.com/api-doc/contract/websocket/public/Tickers-Channel
      * @see https://www.bitget.com/api-doc/uta/websocket/public/Tickers-Channel
      * @param {string[]} symbols unified symbol of the market to watch the tickers for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> watchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> watchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickersCore(symbols, params));
     }
 
-    private Object watchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers watchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, false, false);
         List<String> symbolsList = symbolsNormalized;
         Map<String, Object> market = this.market(((symbolsList) == null || (0) < 0 || (0) >= (symbolsList).size() ? null : (symbolsList).get(0)));
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "watchTickers", "uta", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "watchTickers", "uta", false);
         Boolean uta = _arr0.first();
         Map<String, Object> paramsUta = _arr0.second();
         Pair<String, Map<String, Object>> _arr1 = this.getInstType("watchTickers", market, uta, paramsUta);
         String instType = _arr1.first();
         Map<String, Object> paramsValue = _arr1.second();
         List<Object> topics = new ArrayList<Object>();
-        List<String> messageHashes = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> messageHashes = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (symbolsList).size()); i++) {
             String symbol = ((symbolsList) == null || (i) < 0 || (i) >= (symbolsList).size() ? null : (symbolsList).get(i));
             Map<String, Object> marketInner = this.market(symbol);
@@ -179,9 +167,9 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
             if (((tickersSymbol) != null)) {
                 (result).put(tickersSymbol, tickers);
             }
-            return result;
+            return new Tickers(result);
         }
-        return this.filterByArray(this.tickers, "symbol", symbolsList, true);
+        return new Tickers(this.filterByArray(this.tickers, "symbol", symbolsList, true));
     }
 
     public void handleTicker(Client client, Map<String, Object> message) {
@@ -241,7 +229,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         //     }
         //
         this.handleBidAsk(client, message);
-        Map<String, Object> ticker = this.parseWsTicker(message, (Map<String, Object>) null);
+        Map<String, Object> ticker = this.parseWsTicker(message, null);
         String symbol = (String) (((ticker) == null ? null : (ticker).get("symbol")));
         if (((symbol) != null)) {
             (this.tickers).put(symbol, ticker);
@@ -345,7 +333,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         //     }
         //
         Map<String, Object> arg = this.safeDict(message, "arg", new HashMap<String, Object>());
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
         Map<String, Object> ticker = this.safeDict(data, 0L, new HashMap<String, Object>());
         Long utaTimestamp = this.safeInteger(message, "ts");
         Long timestamp = this.safeInteger(ticker, "ts", utaTimestamp);
@@ -385,37 +373,33 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
     }
 
     /**
-     * @method
-     * @name bitget#watchBidsAsks
      * @description watches best bid & ask for symbols
      * @see https://www.bitget.com/api-doc/spot/websocket/public/Tickers-Channel
      * @see https://www.bitget.com/api-doc/contract/websocket/public/Tickers-Channel
      * @see https://www.bitget.com/api-doc/uta/websocket/public/Tickers-Channel
      * @param {string[]} symbols unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> watchBidsAsks(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchBidsAsksCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> watchBidsAsks(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchBidsAsksCore(symbols, params));
     }
 
-    private Object watchBidsAsksCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers watchBidsAsksCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, false, false);
         List<String> symbolsList = symbolsNormalized;
         Map<String, Object> market = this.market(((symbolsList) == null || (0) < 0 || (0) >= (symbolsList).size() ? null : (symbolsList).get(0)));
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "watchBidsAsks", "uta", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "watchBidsAsks", "uta", false);
         Boolean uta = _arr0.first();
         Map<String, Object> paramsUta = _arr0.second();
         Pair<String, Map<String, Object>> _arr1 = this.getInstType("watchBidsAsks", market, uta, paramsUta);
         String instType = _arr1.first();
         Map<String, Object> paramsValue = _arr1.second();
         List<Object> topics = new ArrayList<Object>();
-        List<String> messageHashes = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> messageHashes = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (symbolsList).size()); i++) {
             String symbol = ((symbolsList) == null || (i) < 0 || (i) >= (symbolsList).size() ? null : (symbolsList).get(i));
             Map<String, Object> marketInner = this.market(symbol);
@@ -441,13 +425,13 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
             if (((tickersSymbol) != null)) {
                 (result).put(tickersSymbol, tickers);
             }
-            return result;
+            return new Tickers(result);
         }
-        return this.filterByArray(this.bidsasks, "symbol", symbolsList, true);
+        return new Tickers(this.filterByArray(this.bidsasks, "symbol", symbolsList, true));
     }
 
     public void handleBidAsk(Client client, Map<String, Object> message) {
-        Map<String, Object> ticker = this.parseWsBidAsk(message, (Map<String, Object>) null);
+        Map<String, Object> ticker = this.parseWsBidAsk(message, null);
         String symbol = (String) (((ticker) == null ? null : (ticker).get("symbol")));
         if (((symbol) != null)) {
             (this.bidsasks).put(symbol, ticker);
@@ -458,7 +442,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
 
     public Ticker parseWsBidAsk(Map<String, Object> message, Map<String, Object> market) {
         Map<String, Object> arg = this.safeDict(message, "arg", new HashMap<String, Object>());
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
         Map<String, Object> ticker = this.safeDict(data, 0L, new HashMap<String, Object>());
         Long utaTimestamp = this.safeInteger(message, "ts");
         Long timestamp = this.safeInteger(ticker, "ts", utaTimestamp);
@@ -483,27 +467,20 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
     }
 
     /**
-     * @method
-     * @name bitget#watchOHLCV
      * @description watches historical candlestick data containing the open, high, low, close price, and the volume of a market
      * @see https://www.bitget.com/api-doc/spot/websocket/public/Candlesticks-Channel
      * @see https://www.bitget.com/api-doc/contract/websocket/public/Candlesticks-Channel
      * @see https://www.bitget.com/api-doc/uta/websocket/public/Candlesticks-Channel
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -512,7 +489,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         Object timeframes = ((this.options) == null ? null : (this.options).get("timeframes"));
         String interval = this.safeString(timeframes, timeframe);
         String messageHash = null;
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "watchOHLCV", "uta", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "watchOHLCV", "uta", false);
         Boolean uta = _arr0.first();
         Map<String, Object> paramsUta = _arr0.second();
         Boolean isStock = (Boolean) (((market) == null ? null : (market).get("stock")));
@@ -546,29 +523,25 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(ohlcv, symbolValue, limit);
         }
-        return this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true);
+        return BaseExchange.toArray(this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true), OHLCV.class, OHLCV::new);
     }
 
     /**
-     * @method
-     * @name bitget#unWatchOHLCV
      * @description unsubscribe from the ohlcv channel
      * @see https://www.bitget.com/api-doc/spot/websocket/public/Candlesticks-Channel
      * @see https://www.bitget.com/api-doc/contract/websocket/public/Candlesticks-Channel
      * @see https://www.bitget.com/api-doc/uta/websocket/public/Candlesticks-Channel
      * @param {string} symbol unified symbol of the market to unwatch the ohlcv for
      * @param {string} [timeframe] the period for the ratio, default is 1 minute
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
-     * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<Object> unWatchOHLCV(String symbol, String timeframe, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchOHLCVCore(symbol, timeframe, parameters));
+    public CompletableFuture<Object> unWatchOHLCV(String symbol, String timeframe, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOHLCVCore(symbol, timeframe, params));
     }
 
-    private Object unWatchOHLCVCore(String symbol, String timeframe, Map<String, Object> parameters) {
+    private Object unWatchOHLCVCore(String symbol, String timeframe, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -577,10 +550,10 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         String channel = "";
         Map<String, Object> market = this.market(symbol);
         String messageHash = "";
-        Pair<Boolean, Map<String, Object>> values = this.handleOptionBoolAndParams(parameters, "watchOHLCV", "uta", false);
+        Pair<Boolean, Map<String, Object>> values = this.handleOptionBoolAndParams(params, "watchOHLCV", "uta", false);
         Boolean uta = ((values) == null ? null : (values).first());
         Boolean isStock = (Boolean) (((market) == null ? null : (market).get("stock")));
-        Map<String, Object> paramsStock = this.omit(parameters, "stock");
+        Map<String, Object> paramsStock = this.omit(params, "stock");
         Boolean isStockSpot = ((Boolean.TRUE.equals(isStock)) && (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))));
         Boolean isStockOrUta = (((Boolean.TRUE.equals(isStockSpot)) || ((java.util.Objects.equals(uta, true)))));
         Pair<String, Map<String, Object>> _arr0 = this.getInstType("watchOHLCV", market, isStockOrUta, paramsStock);
@@ -676,7 +649,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
             marketType = "spot";
         }
         String marketId = this.safeString2(arg, "instId", "symbol");
-        Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, null, marketType);
+        Map<String, Object> market = this.safeMarket(marketId, null, null, marketType);
         String symbol = this.safeString(market, "symbol", "");
         String channel = this.safeString2(arg, "channel", "topic", "");
         String interval = this.safeString(arg, "interval");
@@ -700,7 +673,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         }
         Map<String, Object> _d0 = ((this.ohlcvs) == null ? null : (this.ohlcvs).get(symbol));
         io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp stored = (io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp) (((_d0) == null ? null : (_d0).get(timeframe)));
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             List<Object> parsed = this.parseWsOHLCV(((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i)), market);
             (stored).append(parsed);
@@ -754,52 +727,41 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
     }
 
     /**
-     * @method
-     * @name bitget#watchOrderBook
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://www.bitget.com/api-doc/spot/websocket/public/Depth-Channel
      * @see https://www.bitget.com/api-doc/contract/websocket/public/Order-Book-Channel
      * @see https://www.bitget.com/api-doc/uta/websocket/public/Order-Book-Channel
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
-     * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.watchOrderBookForSymbols(new ArrayList<String>(Arrays.asList(symbol)), limit, parameters)).join();
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new OrderBook((this.watchOrderBookForSymbols(new ArrayList<String>(Arrays.asList(symbol)), limit, params)).join());
     }
 
     /**
-     * @method
-     * @name bitget#unWatchOrderBook
      * @description unsubscribe from the orderbook channel
      * @see https://www.bitget.com/api-doc/spot/websocket/public/Depth-Channel
      * @see https://www.bitget.com/api-doc/contract/websocket/public/Order-Book-Channel
      * @see https://www.bitget.com/api-doc/uta/websocket/public/Order-Book-Channel
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.limit] orderbook limit, default is undefined
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
-     * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<Object> unWatchOrderBook(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchOrderBookCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchOrderBook(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOrderBookCore(symbol, params));
     }
 
-    private Object unWatchOrderBookCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchOrderBookCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Boolean isStock = (Boolean) (((market) == null ? null : (market).get("stock")));
-        Map<String, Object> paramsStock = this.omit(parameters, "stock");
+        Map<String, Object> paramsStock = this.omit(params, "stock");
         Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(paramsStock, "unWatchOrderBook", "uta", false);
         Boolean uta = _arr0.first();
         Map<String, Object> paramsUta = _arr0.second();
@@ -824,19 +786,19 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         return (this.unWatchChannel(symbol, channel, "orderbook", "watchOrderBook", paramsOmitted)).join();
     }
 
-    public CompletableFuture<Object> unWatchChannel(String symbol, String channel, String messageHashTopic, String methodName, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchChannelCore(symbol, channel, messageHashTopic, methodName, parameters));
+    public CompletableFuture<Object> unWatchChannel(String symbol, String channel, String messageHashTopic, String methodName, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchChannelCore(symbol, channel, messageHashTopic, methodName, params));
     }
 
-    private Object unWatchChannelCore(String symbol, String channel, String messageHashTopic, String methodName, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchChannelCore(String symbol, String channel, String messageHashTopic, String methodName, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         String marketSymbol = (String) (((market) == null ? null : (market).get("symbol")));
         String messageHash = ((("unsubscribe:" + messageHashTopic) + ":") + marketSymbol);
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, methodName, "uta", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, methodName, "uta", false);
         Boolean uta = _arr0.first();
         Map<String, Object> paramsUta = _arr0.second();
         Pair<Boolean, Map<String, Object>> _arr1 = this.handleOptionBoolAndParams(paramsUta, methodName, "privateChannel", false);
@@ -870,24 +832,19 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
     }
 
     /**
-     * @method
-     * @name bitget#watchOrderBookForSymbols
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://www.bitget.com/api-doc/spot/websocket/public/Depth-Channel
      * @see https://www.bitget.com/api-doc/contract/websocket/public/Order-Book-Channel
      * @see https://www.bitget.com/api-doc/uta/websocket/public/Order-Book-Channel
      * @param {string[]} symbols unified array of symbols
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> watchOrderBookForSymbols(List<String> symbols, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookForSymbolsCore(symbols, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBookForSymbols(List<String> symbols, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookForSymbolsCore(symbols, limit, params));
     }
 
-    private Object watchOrderBookForSymbolsCore(List<String> symbols, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookForSymbolsCore(List<String> symbols, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -899,7 +856,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
             Boolean isStock = (Boolean) (((market) == null ? null : (market).get("stock")));
             isStockSpot = ((Boolean.TRUE.equals(isStock)) && ((java.util.Objects.equals(((market) == null ? null : (market).get("spot")), true))));
         }
-        Map<String, Object> paramsStock = this.omit(parameters, "stock");
+        Map<String, Object> paramsStock = this.omit(params, "stock");
         Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(paramsStock, "watchOrderBookForSymbols", "uta", false);
         Boolean uta = _arr0.first();
         Map<String, Object> paramsUta = _arr0.second();
@@ -912,7 +869,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
             incrementalFeed = (java.util.Objects.equals(limit, 50L));
         }
         List<Object> topics = new ArrayList<Object>();
-        List<String> messageHashes = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> messageHashes = new ArrayList<String>();
         Map<String, Object> paramsCursor = paramsUta;
         for (int i = 0; i < java.util.Objects.requireNonNullElse(symbolsLength, 0L).intValue(); i++) {
             String symbol = ((symbolsNormalized) == null || (i) < 0 || (i) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i));
@@ -941,9 +898,9 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         }
         Map<String, Object> orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.watchPublicMultiple(isStockOrUta, messageHashes, topics, paramsCursor)).join());
         if (Boolean.TRUE.equals(incrementalFeed)) {
-            return ((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit();
+            return new OrderBook(((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit());
         } else {
-            return orderbook;
+            return new OrderBook(orderbook);
         }
     }
 
@@ -994,7 +951,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         //     "ts": 1755937421337
         // }
         //
-        Map<String, Object> arg = this.safeDict(message, "arg", (Map<String, Object>) null);
+        Map<String, Object> arg = this.safeDict(message, "arg", null);
         String channel = this.safeString2(arg, "channel", "topic", "");
         String instType = this.safeStringLower(arg, "instType");
         String marketType = "contract";
@@ -1002,12 +959,12 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
             marketType = "spot";
         }
         String marketId = this.safeString2(arg, "instId", "symbol");
-        Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, null, marketType);
+        Map<String, Object> market = this.safeMarket(marketId, null, null, marketType);
         String symbol = this.safeString(market, "symbol", "");
         String messageHash = ("orderbook:" + symbol);
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", (List<Object>) null));
+        List<Object> data = this.safeList(message, "data", null);
         // tokenized stock snapshots arrive as a plain dict instead of a list
-        Map<String, Object> rawOrderBook = this.safeDict(data, 0L, this.safeDict(message, "data", (Map<String, Object>) null));
+        Map<String, Object> rawOrderBook = this.safeDict(data, 0L, this.safeDict(message, "data", null));
         if (((rawOrderBook) == null)) {
             return;
         }
@@ -1030,8 +987,8 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
                 _m1.put("symbol", symbol);
                 ((io.github.ccxt.ws.WsOrderBook) (storedOrderBook)).reset(_m1);
             }
-            List<Object> asks = (List<Object>) (Object) (this.safeList2(rawOrderBook, "asks", "a", new ArrayList<Object>()));
-            List<Object> bids = (List<Object>) (Object) (this.safeList2(rawOrderBook, "bids", "b", new ArrayList<Object>()));
+            List<Object> asks = this.safeList2(rawOrderBook, "asks", "a", new ArrayList<Object>());
+            List<Object> bids = this.safeList2(rawOrderBook, "bids", "b", new ArrayList<Object>());
             this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((storedOrderBook) == null ? null : (storedOrderBook).get("asks"))), asks);
             this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((storedOrderBook) == null ? null : (storedOrderBook).get("bids"))), bids);
             (storedOrderBook).put("timestamp", timestamp);
@@ -1045,17 +1002,17 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
                 List<Object> storedBids = (List<Object>) (((storedOrderBook) == null ? null : (storedOrderBook).get("bids")));
                 Long asksLength = Long.valueOf((long) (storedAsks).size());
                 Long bidsLength = Long.valueOf((long) (storedBids).size());
-                List<String> payloadArray = (List<String>) (Object) (new ArrayList<Object>());
+                List<String> payloadArray = new ArrayList<String>();
                 for (int i = 0; i < 25; i++) {
                     if (((bidsLength) != null && ((i) < (bidsLength).longValue()))) {
-                        List<Object> bidLevel = (List<Object>) (Object) (this.safeList(storedBids, i, (List<Object>) null));
-                        List<Object> bidParts = (List<Object>) (Object) (this.safeList(bidLevel, 2L, (List<Object>) null));
+                        List<Object> bidLevel = this.safeList(storedBids, i, null);
+                        List<Object> bidParts = this.safeList(bidLevel, 2L, null);
                         (payloadArray).add(this.safeString(bidParts, 0L, ""));
                         (payloadArray).add(this.safeString(bidParts, 1L, ""));
                     }
                     if (((asksLength) != null && ((i) < (asksLength).longValue()))) {
-                        List<Object> askLevel = (List<Object>) (Object) (this.safeList(storedAsks, i, (List<Object>) null));
-                        List<Object> askParts = (List<Object>) (Object) (this.safeList(askLevel, 2L, (List<Object>) null));
+                        List<Object> askLevel = this.safeList(storedAsks, i, null);
+                        List<Object> askParts = this.safeList(askLevel, 2L, null);
                         (payloadArray).add(this.safeString(askParts, 0L, ""));
                         (payloadArray).add(this.safeString(askParts, 1L, ""));
                     }
@@ -1121,48 +1078,35 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
     }
 
     /**
-     * @method
-     * @name bitget#watchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://www.bitget.com/api-doc/spot/websocket/public/Trades-Channel
      * @see https://www.bitget.com/api-doc/contract/websocket/public/New-Trades-Channel
      * @see https://www.bitget.com/api-doc/uta/websocket/public/New-Trades-Channel
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, params));
     }
 
-    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.watchTradesForSymbols(new ArrayList<String>(Arrays.asList(symbol)), since, limit, parameters)).join();
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.watchTradesForSymbols(new ArrayList<String>(Arrays.asList(symbol)), since, limit, params)).join();
     }
 
     /**
-     * @method
-     * @name bitget#watchTradesForSymbols
      * @description get the list of most recent trades for a particular symbol
      * @see https://www.bitget.com/api-doc/spot/websocket/public/Trades-Channel
      * @see https://www.bitget.com/api-doc/contract/websocket/public/New-Trades-Channel
      * @see https://www.bitget.com/api-doc/uta/websocket/public/New-Trades-Channel
      * @param {string[]} symbols unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> watchTradesForSymbols(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchTradesForSymbols(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, params));
     }
 
-    private Object watchTradesForSymbolsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchTradesForSymbolsCore(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long symbolsLength = Long.valueOf((long) (symbols).size());
         if (java.util.Objects.equals(symbolsLength, 0L)) {
             throw new ArgumentsRequired((this.id + " watchTradesForSymbols() requires a non-empty array of symbols"));
@@ -1171,12 +1115,12 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "watchTradesForSymbols", "uta", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "watchTradesForSymbols", "uta", false);
         Boolean uta = _arr0.first();
         Map<String, Object> paramsUta = _arr0.second();
         Map<String, Object> paramsCursor = paramsUta;
         List<Object> topics = new ArrayList<Object>();
-        List<String> messageHashes = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> messageHashes = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (symbolsNormalized).size()); i++) {
             String symbol = ((symbolsNormalized) == null || (i) < 0 || (i) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i));
             Map<String, Object> market = this.market(symbol);
@@ -1210,7 +1154,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
             paramsRequest = this.extend(paramsCursor, _m2);
         }
         io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.watchPublicMultiple(uta, messageHashes, topics, paramsRequest)).join());
-        Map<String, Object> first = this.safeDict(trades, 0L, (Map<String, Object>) null);
+        Map<String, Object> first = this.safeDict(trades, 0L, null);
         String tradeSymbol = this.safeString(first, "symbol");
         Long limitResolved = limit;
         if (this.newUpdates) {
@@ -1221,37 +1165,34 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         Boolean ignoreDuplicates = _arr3.first();
         if (Boolean.TRUE.equals(ignoreDuplicates)) {
             List<Object> filtered = (List<Object>) (Object) (this.removeRepeatedTradesFromArray(result));
-            filtered = (List<Object>) (Object) (this.sortBy(filtered, "timestamp"));
-            return filtered;
+            filtered = this.sortBy(filtered, "timestamp");
+            return BaseExchange.toArray(filtered, Trade.class, Trade::new);
         }
-        return result;
+        return BaseExchange.toArray(result, Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name bitget#unWatchTrades
      * @description unsubscribe from the trades channel
      * @see https://www.bitget.com/api-doc/spot/websocket/public/Trades-Channel
      * @see https://www.bitget.com/api-doc/contract/websocket/public/New-Trades-Channel
      * @see https://www.bitget.com/api-doc/uta/websocket/public/New-Trades-Channel
      * @param {string} symbol unified symbol of the market to unwatch the trades for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
      * @returns {any} status of the unwatch request
      */
-    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, params));
     }
 
-    private Object unWatchTradesCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<Boolean, Map<String, Object>> values = this.handleOptionBoolAndParams(parameters, "watchTrades", "uta", false);
+    private Object unWatchTradesCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<Boolean, Map<String, Object>> values = this.handleOptionBoolAndParams(params, "watchTrades", "uta", false);
         Boolean uta = ((values) == null ? null : (values).first());
         String channelTopic = "trade";
         if (Boolean.TRUE.equals(uta)) {
             channelTopic = "publicTrade";
         }
-        return (this.unWatchChannel(symbol, channelTopic, "trade", "watchTrades", parameters)).join();
+        return (this.unWatchChannel(symbol, channelTopic, "trade", "watchTrades", params)).join();
     }
 
     public void handleTrades(Client client, Map<String, Object> message) {
@@ -1296,14 +1237,14 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
             marketType = "spot";
         }
         String marketId = this.safeString2(arg, "instId", "symbol");
-        Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, null, marketType);
+        Map<String, Object> market = this.safeMarket(marketId, null, null, marketType);
         String symbol = this.safeString(market, "symbol", "");
         if (!((((this.trades) != null && (this.trades).containsKey(symbol))))) {
             Long limit = this.safeInteger(this.options, "tradesLimit", 1000L);
             (this.trades).put(symbol, new ArrayCache(java.util.Objects.requireNonNullElse(limit, 0L).intValue()));
         }
         io.github.ccxt.ws.ArrayCache stored = (io.github.ccxt.ws.ArrayCache) (((this.trades) == null ? null : (this.trades).get(symbol)));
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
         Long length = Long.valueOf((long) (data).size());
         // fix chronological order by reversing
         for (int i = 0; i < java.util.Objects.requireNonNullElse(length, 0L).intValue(); i++) {
@@ -1426,9 +1367,9 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         }
         Map<String, Object> marketResolved = this.safeMarket(instIdResolved, market, null, defaultType);
         Long timestamp = this.safeIntegerN(trade, new ArrayList<String>(Arrays.asList("uTime", "cTime", "ts", "T", "execTime")));
-        List<Object> feeDetail = (List<Object>) (Object) (this.safeList(trade, "feeDetail", new ArrayList<Object>()));
-        Map<String, Object> first = this.safeDict(feeDetail, 0L, (Map<String, Object>) null);
-        Map<String, Object> fee = (Map<String, Object>) null;
+        List<Object> feeDetail = this.safeList(trade, "feeDetail", new ArrayList<Object>());
+        Map<String, Object> first = this.safeDict(feeDetail, 0L, null);
+        Map<String, Object> fee = null;
         if (((first) != null)) {
             String feeCurrencyId = this.safeString(first, "feeCoin");
             String feeCurrencyCode = this.safeCurrencyCode(feeCurrencyId, null);
@@ -1456,33 +1397,27 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
     }
 
     /**
-     * @method
-     * @name bitget#watchPositions
      * @description watch all open positions
      * @see https://www.bitget.com/api-doc/contract/websocket/private/Positions-Channel
      * @see https://www.bitget.com/api-doc/uta/websocket/private/Positions-Channel
-     * @param {string[]|undefined} symbols list of unified market symbols
      * @param {int} [since] the earliest time in ms to fetch positions for
-     * @param {int} [limit] the maximum number of positions to retrieve
-     * @param {object} params extra parameters specific to the exchange API endpoint
      * @param {string} [params.instType] one of 'USDT-FUTURES', 'USDC-FUTURES', 'COIN-FUTURES', 'SUSDT-FUTURES', 'SUSDC-FUTURES' or 'SCOIN-FUTURES', default is 'USDT-FUTURES'
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/en/latest/manual.html#position-structure}
      */
-    public CompletableFuture<List<Position>> watchPositions(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> watchPositions(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, params));
     }
 
-    private Object watchPositionsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> watchPositionsCore(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         String messageHash = "";
         String subscriptionHash = "positions";
         String instType = "USDT-FUTURES";
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "watchPositions", "uta", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "watchPositions", "uta", false);
         Boolean uta = _arr0.first();
         Map<String, Object> paramsUta = _arr0.second();
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
@@ -1522,9 +1457,9 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         }
         List<Object> newPositions = (List<Object>) (Object) ((this.watchPrivate(uta, messageHash, subscriptionHash, args, paramsRequest)).join());
         if (this.newUpdates) {
-            return newPositions;
+            return BaseExchange.toArray(newPositions, Position.class, Position::new);
         }
-        return this.filterBySymbolsSinceLimit(newPositions, symbolsNormalized, since, limit, true);
+        return BaseExchange.toArray(this.filterBySymbolsSinceLimit(newPositions, symbolsNormalized, since, limit, true), Position.class, Position::new);
     }
 
     public void handlePositions(Client client, Map<String, Object> message) {
@@ -1611,12 +1546,12 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
             (this.positionsByType).put(instType, new ArrayCache.ArrayCacheBySymbolBySide());
         }
         io.github.ccxt.ws.ArrayCache cache = ((this.positionsByType) == null ? null : (this.positionsByType).get(instType));
-        List<Object> rawPositions = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> rawPositions = this.safeList(message, "data", new ArrayList<Object>());
         List<Object> newPositions = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (rawPositions).size()); i++) {
             Map<String, Object> rawPosition = (Map<String, Object>) (((rawPositions) == null || (i) < 0 || (i) >= (rawPositions).size() ? null : (rawPositions).get(i)));
             String marketId = this.safeString2(rawPosition, "instId", "symbol");
-            Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, null, "contract");
+            Map<String, Object> market = this.safeMarket(marketId, null, null, "contract");
             Map<String, Object> position = this.parseWsPosition(rawPosition, market);
             (newPositions).add(position);
             (cache).append(position);
@@ -1736,8 +1671,6 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
     }
 
     /**
-     * @method
-     * @name bitget#watchOrders
      * @description watches information on multiple orders made by the user
      * @see https://www.bitget.com/api-doc/spot/websocket/private/Order-Channel
      * @see https://www.bitget.com/api-doc/spot/websocket/private/Plan-Order-Channel
@@ -1746,29 +1679,24 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
      * @see https://www.bitget.com/api-doc/margin/cross/websocket/private/Cross-Orders
      * @see https://www.bitget.com/api-doc/margin/isolated/websocket/private/Isolate-Orders
      * @see https://www.bitget.com/api-doc/uta/websocket/private/Order-Channel
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] *contract only* set to true for watching trigger orders
      * @param {string} [params.marginMode] 'isolated' or 'cross' for watching spot margin orders]
      * @param {string} [params.type] 'spot', 'swap'
      * @param {string} [params.subType] 'linear', 'inverse'
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         String marketId = null;
-        List<?> _arr0 = (List<?>) (this.isTriggerOrder(parameters));
+        List<?> _arr0 = (List<?>) (this.isTriggerOrder(params));
         Boolean isTrigger = (Boolean) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsTrigger = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         String messageHash = "order";
@@ -1871,7 +1799,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, symbolResolved, limit);
         }
-        return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true), Order.class, Order::new);
     }
 
     public void handleOrder(Client client, Map<String, Object> message) {
@@ -1968,7 +1896,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         } else {
             marketType = "contract";
         }
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
         Map<String, Object> first = this.safeDict(data, 0L, new HashMap<String, Object>());
         String category = this.safeStringLower(first, "category", instType);
         Boolean isLinearSwap = (java.util.Objects.equals(category, "usdt-futures"));
@@ -2000,7 +1928,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             Map<String, Object> order = (Map<String, Object>) (((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i)));
             String marketId = this.safeString2(order, "instId", "symbol", argInstId);
-            Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, null, marketType);
+            Map<String, Object> market = this.safeMarket(marketId, null, null, marketType);
             Map<String, Object> parsed = this.parseWsOrder(order, market);
             (stored).append(parsed);
             String symbol = (String) (((parsed) == null ? null : (parsed).get("symbol")));
@@ -2200,10 +2128,10 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         Long timestamp = this.safeInteger2(order, "cTime", "createdTime");
         String symbol = this.safeString(marketResolved, "symbol", "");
         String rawStatus = this.safeString2(order, "status", "orderStatus");
-        List<Object> orderFee = (List<Object>) (Object) (this.safeList(order, "feeDetail", new ArrayList<Object>()));
-        Map<String, Object> fee = this.safeDict(orderFee, 0L, (Map<String, Object>) null);
+        List<Object> orderFee = this.safeList(order, "feeDetail", new ArrayList<Object>());
+        Map<String, Object> fee = this.safeDict(orderFee, 0L, null);
         String feeAmount = this.safeString(fee, "fee");
-        Map<String, Object> feeObject = (Map<String, Object>) null;
+        Map<String, Object> feeObject = null;
         if (((feeAmount) != null)) {
             String feeCurrency = this.safeString(fee, "feeCoin");
             Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -2311,28 +2239,21 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
     }
 
     /**
-     * @method
-     * @name bitget#watchMyTrades
      * @description watches trades made by the user
      * @see https://www.bitget.com/api-doc/contract/websocket/private/Fill-Channel
      * @see https://www.bitget.com/api-doc/uta/websocket/private/Fill-Channel
-     * @param {str} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         String messageHash = "myTrades";
         String symbolResolved = symbol;
         if (((symbol) != null)) {
@@ -2341,7 +2262,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
             String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
             messageHash = ((messageHash + ":") + symbolValue);
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchMyTrades", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchMyTrades", market, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<Boolean, Map<String, Object>> _arr1 = this.handleOptionBoolAndParams(paramsMarketType, "watchMyTrades", "uta", false);
@@ -2381,7 +2302,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolResolved, limit);
         }
-        return this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true), Trade.class, Trade::new);
     }
 
     public void handleMyTrades(Client client, Map<String, Object> message) {
@@ -2499,14 +2420,14 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
             this.myTrades = new ArrayCache(java.util.Objects.requireNonNullElse(limit, 0L).intValue());
         }
         io.github.ccxt.ws.ArrayCache stored = (io.github.ccxt.ws.ArrayCache) (this.myTrades);
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
         Long length = Long.valueOf((long) (data).size());
         String messageHash = "myTrades";
         Map<String, Object> arg = this.safeDict(message, "arg", new HashMap<String, Object>());
         String instType = this.safeStringLower(arg, "instType");
         for (int i = 0; i < java.util.Objects.requireNonNullElse(length, 0L).intValue(); i++) {
             Map<String, Object> trade = (Map<String, Object>) (((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i)));
-            Map<String, Object> market = (Map<String, Object>) null;
+            Map<String, Object> market = null;
             if (java.util.Objects.equals(instType, "uta")) {
                 // UTA fills carry the product in 'category'; resolve the matching
                 // market so parseWsTrade yields the correct symbol (a UTA SPOT fill
@@ -2517,7 +2438,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
                     marketType = "spot";
                 }
                 String marketId = this.safeString2(trade, "instId", "symbol");
-                market = this.safeMarket(marketId, (Map<String, Object>) null, null, marketType);
+                market = this.safeMarket(marketId, null, null, marketType);
             }
             Map<String, Object> parsed = this.parseWsTrade(trade, market);
             (stored).append(parsed);
@@ -2529,36 +2450,32 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
     }
 
     /**
-     * @method
-     * @name bitget#watchBalance
      * @description watch balance and get the amount of funds available for trading or funds locked in orders
      * @see https://www.bitget.com/api-doc/spot/websocket/private/Account-Channel
      * @see https://www.bitget.com/api-doc/contract/websocket/private/Account-Channel
      * @see https://www.bitget.com/api-doc/margin/cross/websocket/private/Margin-Cross-Account-Assets
      * @see https://www.bitget.com/api-doc/margin/isolated/websocket/private/Margin-isolated-account-assets
      * @see https://www.bitget.com/api-doc/uta/websocket/private/Account-Channel
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {str} [params.type] spot or contract if not provided this.options['defaultType'] is used
      * @param {string} [params.instType] one of 'SPOT', 'MARGIN', 'USDT-FUTURES', 'USDC-FUTURES', 'COIN-FUTURES', 'SUSDT-FUTURES', 'SUSDC-FUTURES' or 'SCOIN-FUTURES'
      * @param {string} [params.marginMode] 'isolated' or 'cross' for watching spot margin balances
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
      * @param {boolean} [params.stock] set to true for tokenized stock balances, defaults to false
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> watchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> watchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(params));
     }
 
-    private Object watchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "watchBalance", "uta", false);
+    private Balances watchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "watchBalance", "uta", false);
         Boolean uta = _arr0.first();
         Map<String, Object> paramsUta = _arr0.second();
         Pair<Boolean, Map<String, Object>> _arr1 = this.handleOptionBoolAndParams(paramsUta, "watchBalance", "stock", false);
         Boolean stock = _arr1.first();
         Map<String, Object> paramsStock = _arr1.second();
         Boolean isStockOrUta = (((Boolean.TRUE.equals(stock)) || (Boolean.TRUE.equals(uta))));
-        Pair<String, Map<String, Object>> _arr2 = this.handleMarketTypeAndParams("watchBalance", (Map<String, Object>) null, paramsStock, null);
+        Pair<String, Map<String, Object>> _arr2 = this.handleMarketTypeAndParams("watchBalance", null, paramsStock, null);
         String type = _arr2.first();
         Map<String, Object> paramsMarketType = _arr2.second();
         Pair<String, Map<String, Object>> _arr3 = this.handleMarginModeAndParams("watchBalance", paramsMarketType, null);
@@ -2605,7 +2522,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         }
         String instTypeLower = this.safeStringLower(args, "instType", "");
         String messageHash = ("balance:" + instTypeLower);
-        return (Map<String, Object>) (Object) ((this.watchPrivate(isStockOrUta, messageHash, messageHash, args, paramsRequest)).join());
+        return new Balances((Map<String, Object>) (Object) ((this.watchPrivate(isStockOrUta, messageHash, messageHash, args, paramsRequest)).join()));
     }
 
     public void handleBalance(Client client, Map<String, Object> message) {
@@ -2699,13 +2616,13 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         //
         Map<String, Object> arg = this.safeDict(message, "arg", new HashMap<String, Object>());
         String instType = this.safeStringLower(arg, "instType", "");
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             Object rawBalance = ((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i));
             if (java.util.Objects.equals(instType, "uta")) {
-                List<Object> coins = (List<Object>) (Object) (this.safeList(rawBalance, "coin", new ArrayList<Object>()));
+                List<Object> coins = this.safeList(rawBalance, "coin", new ArrayList<Object>());
                 for (int j = 0; j < (int) ((long) (coins).size()); j++) {
-                    Map<String, Object> entry = this.safeDict(coins, j, (Map<String, Object>) null);
+                    Map<String, Object> entry = this.safeDict(coins, j, null);
                     String currencyId = this.safeString(entry, "coin");
                     String code = this.safeCurrencyCode(currencyId, null);
                     Map<String, Object> coinAccount = this.account();
@@ -2756,12 +2673,12 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         (client).resolve(this.balance, messageHash);
     }
 
-    public CompletableFuture<Object> watchPublic(Boolean uta, String messageHash, Map<String, Object> args, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPublicCore(uta, messageHash, args, parameters));
+    public CompletableFuture<Object> watchPublic(Boolean uta, String messageHash, Map<String, Object> args, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchPublicCore(uta, messageHash, args, params));
     }
 
-    private Object watchPublicCore(Boolean uta, String messageHash, Map<String, Object> args, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object watchPublicCore(Boolean uta, String messageHash, Map<String, Object> args, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String urlKey = (((java.util.Objects.equals(uta, true))) ? ("utaPublic") : ("public"));
         String url = this.safeString(((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null), urlKey, "");
         Boolean sandboxMode = this.safeBool2(this.options, "sandboxMode", "sandbox", false);
@@ -2774,16 +2691,16 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("op", "subscribe");
         request.put("args", new ArrayList<Object>(Arrays.asList(args)));
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         return (this.<Object>watch(url, messageHash, message, messageHash, null)).join();
     }
 
-    public CompletableFuture<Object> unWatchPublic(Boolean uta, String messageHash, Map<String, Object> args, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchPublicCore(uta, messageHash, args, parameters));
+    public CompletableFuture<Object> unWatchPublic(Boolean uta, String messageHash, Map<String, Object> args, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchPublicCore(uta, messageHash, args, params));
     }
 
-    private Object unWatchPublicCore(Boolean uta, String messageHash, Map<String, Object> args, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchPublicCore(Boolean uta, String messageHash, Map<String, Object> args, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Object url = (((java.util.Objects.equals(uta, true))) ? (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("utaPublic") : null)) : (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map2 ? _map2.get("ws") : null)) instanceof Map<?, ?> _map3 ? _map3.get("public") : null)));
         Boolean sandboxMode = this.safeBool2(this.options, "sandboxMode", "sandbox", false);
         if (Boolean.TRUE.equals(sandboxMode)) {
@@ -2799,16 +2716,16 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("op", "unsubscribe");
         request.put("args", new ArrayList<Object>(Arrays.asList(args)));
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         return (this.<Object>watch(url, messageHash, message, messageHash, null)).join();
     }
 
-    public CompletableFuture<Object> unWatchPrivate(Boolean uta, String messageHash, Map<String, Object> args, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchPrivateCore(uta, messageHash, args, parameters));
+    public CompletableFuture<Object> unWatchPrivate(Boolean uta, String messageHash, Map<String, Object> args, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchPrivateCore(uta, messageHash, args, params));
     }
 
-    private Object unWatchPrivateCore(Boolean uta, String messageHash, Map<String, Object> args, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchPrivateCore(Boolean uta, String messageHash, Map<String, Object> args, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Boolean isUta = (java.util.Objects.equals(uta, true));
         Object url = ((Boolean.TRUE.equals(isUta)) ? (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("utaPrivate") : null)) : (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map2 ? _map2.get("ws") : null)) instanceof Map<?, ?> _map3 ? _map3.get("private") : null)));
         Boolean sandboxMode = this.safeBool2(this.options, "sandboxMode", "sandbox", false);
@@ -2828,16 +2745,16 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("op", "unsubscribe");
         request.put("args", new ArrayList<Object>(Arrays.asList(args)));
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         return (this.<Object>watch(url, messageHash, message, messageHash, null)).join();
     }
 
-    public CompletableFuture<Object> watchPublicMultiple(Boolean uta, List<String> messageHashes, List<Object> argsArray, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPublicMultipleCore(uta, messageHashes, argsArray, parameters));
+    public CompletableFuture<Object> watchPublicMultiple(Boolean uta, List<String> messageHashes, List<Object> argsArray, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchPublicMultipleCore(uta, messageHashes, argsArray, params));
     }
 
-    private Object watchPublicMultipleCore(Boolean uta, List<String> messageHashes, List<Object> argsArray, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object watchPublicMultipleCore(Boolean uta, List<String> messageHashes, List<Object> argsArray, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Object url = (((java.util.Objects.equals(uta, true))) ? (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("utaPublic") : null)) : (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map2 ? _map2.get("ws") : null)) instanceof Map<?, ?> _map3 ? _map3.get("public") : null)));
         Boolean sandboxMode = this.safeBool2(this.options, "sandboxMode", "sandbox", false);
         if (Boolean.TRUE.equals(sandboxMode)) {
@@ -2850,18 +2767,18 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("op", "subscribe");
         request.put("args", argsArray);
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         return (this.<Object>watchMultiple(url, messageHashes, message, messageHashes, null)).join();
     }
 
-    public CompletableFuture<Boolean> authenticate(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters));
+    public CompletableFuture<Boolean> authenticate(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(params));
     }
 
-    private Boolean authenticateCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Boolean authenticateCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
-        String url = this.safeString(parameters, "url", "");
+        String url = this.safeString(params, "url", "");
         Client client = this.client(url);
         String messageHash = "authenticated";
         io.github.ccxt.ws.Future future = (client).reusableFuture(messageHash);
@@ -2878,18 +2795,18 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
             _m0.put("timestamp", timestamp);
             _m0.put("sign", signature);
             request.put("args", new ArrayList<Object>(Arrays.asList(_m0)));
-            Map<String, Object> message = this.extend(request, parameters);
+            Map<String, Object> message = this.extend(request, params);
             this.<Object>watch(url, messageHash, message, messageHash, null);
         }
         return (Boolean) ((future).getFuture().join());
     }
 
-    public CompletableFuture<Object> watchPrivate(Boolean uta, String messageHash, String subscriptionHash, Map<String, Object> args, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPrivateCore(uta, messageHash, subscriptionHash, args, parameters));
+    public CompletableFuture<Object> watchPrivate(Boolean uta, String messageHash, String subscriptionHash, Map<String, Object> args, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchPrivateCore(uta, messageHash, subscriptionHash, args, params));
     }
 
-    private Object watchPrivateCore(Boolean uta, String messageHash, String subscriptionHash, Map<String, Object> args, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object watchPrivateCore(Boolean uta, String messageHash, String subscriptionHash, Map<String, Object> args, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Object url = (((java.util.Objects.equals(uta, true))) ? (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("utaPrivate") : null)) : (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map2 ? _map2.get("ws") : null)) instanceof Map<?, ?> _map3 ? _map3.get("private") : null)));
         Boolean sandboxMode = this.safeBool2(this.options, "sandboxMode", "sandbox", false);
         if (Boolean.TRUE.equals(sandboxMode)) {
@@ -2908,7 +2825,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("op", "subscribe");
         request.put("args", new ArrayList<Object>(Arrays.asList(args)));
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         return (this.<Object>watch(url, messageHash, message, subscriptionHash, null)).join();
     }
 
@@ -3135,7 +3052,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
             type = "spot";
         }
         String instId = this.safeString2(arg, "instId", "symbol");
-        Map<String, Object> market = this.safeMarket(instId, (Map<String, Object>) null, null, type);
+        Map<String, Object> market = this.safeMarket(instId, null, null, type);
         String symbol = this.safeString(market, "symbol", "");
         String messageHash = ("unsubscribe:orderbook:" + this.safeString(market, "symbol", ""));
         String subMessageHash = ("orderbook:" + symbol);
@@ -3169,7 +3086,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
             type = "spot";
         }
         String instId = this.safeString2(arg, "instId", "symbol");
-        Map<String, Object> market = this.safeMarket(instId, (Map<String, Object>) null, null, type);
+        Map<String, Object> market = this.safeMarket(instId, null, null, type);
         String symbol = this.safeString(market, "symbol", "");
         String messageHash = ("unsubscribe:trade:" + this.safeString(market, "symbol", ""));
         String subMessageHash = ("trade:" + symbol);
@@ -3203,7 +3120,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
             type = "spot";
         }
         String instId = this.safeString2(arg, "instId", "symbol");
-        Map<String, Object> market = this.safeMarket(instId, (Map<String, Object>) null, null, type);
+        Map<String, Object> market = this.safeMarket(instId, null, null, type);
         String symbol = this.safeString(market, "symbol", "");
         String messageHash = ("unsubscribe:ticker:" + this.safeString(market, "symbol", ""));
         String subMessageHash = ("ticker:" + symbol);
@@ -3252,7 +3169,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         }
         Object timeframes = ((this.options) == null ? null : (this.options).get("timeframes"));
         String timeframe = this.findTimeframe(interval, timeframes);
-        Map<String, Object> market = this.safeMarket(instId, (Map<String, Object>) null, null, type);
+        Map<String, Object> market = this.safeMarket(instId, null, null, type);
         String symbol = this.safeString(market, "symbol", "");
         String messageHash = null;
         String subMessageHash = null;
@@ -3291,13 +3208,13 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         //  or
         // {"event":"unsubscribe","arg":{"instType":"SPOT","channel":"books","instId":"BTCUSDT"}}
         //
-        List<Object> argsList = (List<Object>) (Object) (this.safeList(message, "args", (List<Object>) null));
+        List<Object> argsList = this.safeList(message, "args", null);
         if (((argsList) == null)) {
             Map<String, Object> arg = this.safeDict(message, "arg", new HashMap<String, Object>());
             argsList = new ArrayList<Object>(Arrays.asList(arg));
         }
         for (int i = 0; i < (int) ((long) (argsList).size()); i++) {
-            Map<String, Object> arg2 = this.safeDict(argsList, i, (Map<String, Object>) null);
+            Map<String, Object> arg2 = this.safeDict(argsList, i, null);
             String channel = this.safeString2(arg2, "channel", "topic", "");
             if ((((long) ((channel) == null ? -1 : (channel).indexOf("books"))) >= (0L))) {
                 // for now only unWatchOrderBook is supported

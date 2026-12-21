@@ -8,22 +8,23 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::poloniex::Poloniex;
 use crate::exchange::ExchangeRuntime;
 
 impl Poloniex {
     /// Auto-generated wrapper for the `publicGetMarkets` implicit endpoint.
-    pub async fn public_get_markets(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_markets(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_markets", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetMarketsSymbol` implicit endpoint.
-    pub async fn public_get_markets_symbol(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_markets_symbol(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_markets_symbol", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetCurrencies` implicit endpoint.
-    pub async fn public_get_currencies(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_currencies(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_currencies", optional_args).await
     }
 
@@ -33,7 +34,7 @@ impl Poloniex {
     }
 
     /// Auto-generated wrapper for the `publicGetV2Currencies` implicit endpoint.
-    pub async fn public_get_v2_currencies(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_v2_currencies(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_v2_currencies", optional_args).await
     }
 
@@ -48,7 +49,7 @@ impl Poloniex {
     }
 
     /// Auto-generated wrapper for the `publicGetMarketsPrice` implicit endpoint.
-    pub async fn public_get_markets_price(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_markets_price(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_markets_price", optional_args).await
     }
 
@@ -58,7 +59,7 @@ impl Poloniex {
     }
 
     /// Auto-generated wrapper for the `publicGetMarketsMarkPrice` implicit endpoint.
-    pub async fn public_get_markets_mark_price(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_markets_mark_price(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_markets_mark_price", optional_args).await
     }
 
@@ -78,17 +79,17 @@ impl Poloniex {
     }
 
     /// Auto-generated wrapper for the `publicGetMarketsSymbolCandles` implicit endpoint.
-    pub async fn public_get_markets_symbol_candles(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_markets_symbol_candles(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_markets_symbol_candles", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetMarketsSymbolTrades` implicit endpoint.
-    pub async fn public_get_markets_symbol_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_markets_symbol_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_markets_symbol_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetMarketsTicker24h` implicit endpoint.
-    pub async fn public_get_markets_ticker24h(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_markets_ticker24h(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_markets_ticker24h", optional_args).await
     }
 
@@ -98,7 +99,7 @@ impl Poloniex {
     }
 
     /// Auto-generated wrapper for the `publicGetMarketsCollateralInfo` implicit endpoint.
-    pub async fn public_get_markets_collateral_info(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_markets_collateral_info(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_markets_collateral_info", optional_args).await
     }
 
@@ -108,7 +109,7 @@ impl Poloniex {
     }
 
     /// Auto-generated wrapper for the `publicGetMarketsBorrowRatesInfo` implicit endpoint.
-    pub async fn public_get_markets_borrow_rates_info(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_markets_borrow_rates_info(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_markets_borrow_rates_info", optional_args).await
     }
 
@@ -123,17 +124,17 @@ impl Poloniex {
     }
 
     /// Auto-generated wrapper for the `privateGetAccountsIdBalances` implicit endpoint.
-    pub async fn private_get_accounts_id_balances(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_accounts_id_balances(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_accounts_id_balances", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetAccountsActivity` implicit endpoint.
-    pub async fn private_get_accounts_activity(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_accounts_activity(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_accounts_activity", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetAccountsTransfer` implicit endpoint.
-    pub async fn private_get_accounts_transfer(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_accounts_transfer(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_accounts_transfer", optional_args).await
     }
 
@@ -148,7 +149,7 @@ impl Poloniex {
     }
 
     /// Auto-generated wrapper for the `privateGetAccountsInterestHistory` implicit endpoint.
-    pub async fn private_get_accounts_interest_history(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_accounts_interest_history(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_accounts_interest_history", optional_args).await
     }
 
@@ -158,17 +159,17 @@ impl Poloniex {
     }
 
     /// Auto-generated wrapper for the `privateGetSubaccountsBalances` implicit endpoint.
-    pub async fn private_get_subaccounts_balances(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_subaccounts_balances(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_subaccounts_balances", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetSubaccountsIdBalances` implicit endpoint.
-    pub async fn private_get_subaccounts_id_balances(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_subaccounts_id_balances(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_subaccounts_id_balances", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetSubaccountsTransfer` implicit endpoint.
-    pub async fn private_get_subaccounts_transfer(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_subaccounts_transfer(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_subaccounts_transfer", optional_args).await
     }
 
@@ -198,7 +199,7 @@ impl Poloniex {
     }
 
     /// Auto-generated wrapper for the `privateGetMarginBorrowStatus` implicit endpoint.
-    pub async fn private_get_margin_borrow_status(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_margin_borrow_status(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_margin_borrow_status", optional_args).await
     }
 
@@ -208,12 +209,12 @@ impl Poloniex {
     }
 
     /// Auto-generated wrapper for the `privateGetOrders` implicit endpoint.
-    pub async fn private_get_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetOrdersId` implicit endpoint.
-    pub async fn private_get_orders_id(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_orders_id(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_orders_id", optional_args).await
     }
 
@@ -223,12 +224,12 @@ impl Poloniex {
     }
 
     /// Auto-generated wrapper for the `privateGetSmartorders` implicit endpoint.
-    pub async fn private_get_smartorders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_smartorders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_smartorders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetSmartordersId` implicit endpoint.
-    pub async fn private_get_smartorders_id(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_smartorders_id(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_smartorders_id", optional_args).await
     }
 
@@ -238,17 +239,17 @@ impl Poloniex {
     }
 
     /// Auto-generated wrapper for the `privateGetSmartordersHistory` implicit endpoint.
-    pub async fn private_get_smartorders_history(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_smartorders_history(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_smartorders_history", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetTrades` implicit endpoint.
-    pub async fn private_get_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetOrdersIdTrades` implicit endpoint.
-    pub async fn private_get_orders_id_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_orders_id_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_orders_id_trades", optional_args).await
     }
 
@@ -283,7 +284,7 @@ impl Poloniex {
     }
 
     /// Auto-generated wrapper for the `privatePostOrdersBatch` implicit endpoint.
-    pub async fn private_post_orders_batch(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_post_orders_batch(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_post_orders_batch", optional_args).await
     }
 
@@ -303,12 +304,12 @@ impl Poloniex {
     }
 
     /// Auto-generated wrapper for the `privateDeleteOrdersCancelByIds` implicit endpoint.
-    pub async fn private_delete_orders_cancel_by_ids(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_delete_orders_cancel_by_ids(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_delete_orders_cancel_by_ids", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateDeleteOrders` implicit endpoint.
-    pub async fn private_delete_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_delete_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_delete_orders", optional_args).await
     }
 
@@ -318,12 +319,12 @@ impl Poloniex {
     }
 
     /// Auto-generated wrapper for the `privateDeleteSmartordersCancelByIds` implicit endpoint.
-    pub async fn private_delete_smartorders_cancel_by_ids(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_delete_smartorders_cancel_by_ids(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_delete_smartorders_cancel_by_ids", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateDeleteSmartorders` implicit endpoint.
-    pub async fn private_delete_smartorders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_delete_smartorders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_delete_smartorders", optional_args).await
     }
 

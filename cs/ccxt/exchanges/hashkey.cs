@@ -666,9 +666,7 @@ public partial class hashkey : Exchange
         {
             market = this.market(symbol);
         }
-        IList<object> _tuple1 = this.handleMarketTypeAndParams(methodName, market, parameters);
-        string marketType = ((string)_tuple1[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple1[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams(methodName, market, parameters);
         if ((since != null))
         {
             request["startTime"] = since;
@@ -677,16 +675,12 @@ public partial class hashkey : Exchange
         {
             request["limit"] = limit;
         }
-        IList<object> _tuple2 = this.handleOptionAndParams(paramsMarketType, methodName, "until");
-        object until = _tuple2[0];
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple2[1]);
+        (object until, IDictionary<string, object> paramsUntil) = this.handleOptionAndParams(paramsMarketType, methodName, "until");
         if ((until != null))
         {
             request["endTime"] = until;
         }
-        (string?, IDictionary<string, object>) _tuple3 = this.handleOptionStringAndParams(paramsUntil, methodName, "accountId");
-        string accountId = _tuple3.Item1;
-        IDictionary<string, object> paramsAccountId = _tuple3.Item2;
+        (string accountId, IDictionary<string, object> paramsAccountId) = this.handleOptionStringAndParams(paramsUntil, methodName, "accountId");
         if ((marketType == "spot"))
         {
             if ((market != null))
@@ -893,9 +887,7 @@ public partial class hashkey : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple4 = this.handleOptionBoolAndParams(parameters, methodName, "paginate", false);
-        bool? paginate = _tuple4.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple4.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, methodName, "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 1000);
@@ -911,9 +903,7 @@ public partial class hashkey : Exchange
         {
             request["limit"] = limit;
         }
-        IList<object> _tuple5 = this.handleOptionAndParams(paramsPaginate, methodName, "until");
-        object until = _tuple5[0];
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple5[1]);
+        (object until, IDictionary<string, object> paramsUntil) = this.handleOptionAndParams(paramsPaginate, methodName, "until");
         if ((until != null))
         {
             request["endTime"] = until;
@@ -1107,9 +1097,7 @@ public partial class hashkey : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         string methodName = "fetchBalance";
         string marketType = "spot";
-        IList<object> _tuple6 = this.handleMarketTypeAndParams(methodName, null, parameters, marketType);
-        string marketTypeOption = ((string)_tuple6[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple6[1]);
+        (string marketTypeOption, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams(methodName, null, parameters, marketType);
         if ((marketTypeOption == "swap"))
         {
             List<object> response = await this.privateGetApiV1FuturesBalance(paramsMarketType);
@@ -1237,9 +1225,7 @@ public partial class hashkey : Exchange
         }
         Dictionary<string, object> currency = this.currency(code);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "coin", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) } };
-        (string?, IDictionary<string, object>) _tuple7 = this.handleNetworkCodeAndParams(parameters);
-        string networkCodeInParams = _tuple7.Item1;
-        IDictionary<string, object> paramsNetworkCode = _tuple7.Item2;
+        (string networkCodeInParams, IDictionary<string, object> paramsNetworkCode) = this.handleNetworkCodeAndParams(parameters);
         string networkCode = networkCodeInParams;
         if ((networkCode == null))
         {
@@ -1324,9 +1310,7 @@ public partial class hashkey : Exchange
         {
             request["limit"] = limit;
         }
-        (Int64?, object) _tuple8 = this.handleOptionIntegerAndParams(parameters, methodName, "until");
-        Int64? until = _tuple8.Item1;
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple8.Item2);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleOptionIntegerAndParams(parameters, methodName, "until");
         if ((until != null))
         {
             request["endTime"] = until;
@@ -1384,9 +1368,7 @@ public partial class hashkey : Exchange
         {
             request["limit"] = limit;
         }
-        (Int64?, object) _tuple9 = this.handleOptionIntegerAndParams(parameters, methodName, "until");
-        Int64? until = _tuple9.Item1;
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple9.Item2);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleOptionIntegerAndParams(parameters, methodName, "until");
         if ((until != null))
         {
             request["endTime"] = until;
@@ -1434,9 +1416,7 @@ public partial class hashkey : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple10 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple10[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple10[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         this.checkAddress(address, code, tagWithdrawTag);
         if ((this.markets == null))
         {
@@ -1448,9 +1428,7 @@ public partial class hashkey : Exchange
         {
             request["addressExt"] = tagWithdrawTag;
         }
-        (string?, IDictionary<string, object>) _tuple11 = this.handleNetworkCodeAndParams(paramsWithdrawTag);
-        string networkCode = _tuple11.Item1;
-        IDictionary<string, object> paramsNetworkCode = _tuple11.Item2;
+        (string networkCode, IDictionary<string, object> paramsNetworkCode) = this.handleNetworkCodeAndParams(paramsWithdrawTag);
         if ((networkCode != null))
         {
             request["chainType"] = this.networkCodeToId(networkCode, (currency != null && currency.ContainsKey("code") ? currency["code"] : null));
@@ -1693,9 +1671,7 @@ public partial class hashkey : Exchange
         {
             throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a since argument"));
         }
-        (Int64?, object) _tuple12 = this.handleOptionIntegerAndParams(parameters, methodName, "until");
-        Int64? until = _tuple12.Item1;
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple12.Item2);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleOptionIntegerAndParams(parameters, methodName, "until");
         if ((until == null))
         {
             throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires an until argument"));
@@ -1712,16 +1688,12 @@ public partial class hashkey : Exchange
             request["limit"] = limit;
         }
         request["endTime"] = until;
-        (string?, IDictionary<string, object>) _tuple13 = this.handleOptionStringAndParams(paramsUntil, methodName, "flowType");
-        string flowType = _tuple13.Item1;
-        IDictionary<string, object> paramsFlowType = _tuple13.Item2;
+        (string flowType, IDictionary<string, object> paramsFlowType) = this.handleOptionStringAndParams(paramsUntil, methodName, "flowType");
         if ((flowType != null))
         {
             request["flowType"] = this.encodeFlowType(flowType);
         }
-        (string?, IDictionary<string, object>) _tuple14 = this.handleOptionStringAndParams(paramsFlowType, methodName, "accountType");
-        string accountType = _tuple14.Item1;
-        IDictionary<string, object> paramsAccountType = _tuple14.Item2;
+        (string accountType, IDictionary<string, object> paramsAccountType) = this.handleOptionStringAndParams(paramsFlowType, methodName, "accountType");
         if ((accountType != null))
         {
             request["accountType"] = this.encodeAccountType(accountType);
@@ -2056,9 +2028,7 @@ public partial class hashkey : Exchange
         {
             request["quantity"] = this.amountToPrecision(symbol, amount);
         }
-        IList<object> _tuple15 = this.handleParamString(parameters, "cost");
-        string cost = ((string)_tuple15[0]);
-        IDictionary<string, object> paramsCost = ((IDictionary<string, object>)_tuple15[1]);
+        (string cost, IDictionary<string, object> paramsCost) = this.handleParamString(parameters, "cost");
         if ((cost != null))
         {
             request["quantity"] = this.costToPrecision(symbol, cost);
@@ -2068,18 +2038,14 @@ public partial class hashkey : Exchange
             request["price"] = this.priceToPrecision(symbol, price);
         }
         bool isMarketOrder = (typeValue == "MARKET");
-        IList<object> _tuple16 = this.handlePostOnly(isMarketOrder, (typeValue == "LIMIT_MAKER"), paramsCost);
-        bool? postOnly = ((bool?)_tuple16[0]);
-        IDictionary<string, object> paramsPostOnly = ((IDictionary<string, object>)_tuple16[1]);
+        (bool? postOnly, IDictionary<string, object> paramsPostOnly) = this.handlePostOnly(isMarketOrder, (typeValue == "LIMIT_MAKER"), paramsCost);
         if (((postOnly == true) && ((typeValue == "LIMIT"))))
         {
             request["type"] = "LIMIT_MAKER";
         }
         string clientOrderId = null;
         IDictionary<string, object> paramsClientOrderId = new Dictionary<string, object>() {};
-        IList<object> _tuple17 = this.handleParamString(paramsPostOnly, "clientOrderId");
-        clientOrderId = ((string)_tuple17[0]);
-        paramsClientOrderId = ((IDictionary<string, object>)_tuple17[1]);
+        (clientOrderId, paramsClientOrderId) = this.handleParamString(paramsPostOnly, "clientOrderId");
         if ((clientOrderId != null))
         {
             paramsClientOrderId["newClientOrderId"] = clientOrderId;
@@ -2120,21 +2086,15 @@ public partial class hashkey : Exchange
             request["price"] = this.priceToPrecision(symbol, price);
             request["priceType"] = "INPUT";
         }
-        IList<object> _tuple18 = this.handleParamBool(parameters, "reduceOnly", false);
-        bool? reduceOnly = ((bool?)_tuple18[0]);
-        IDictionary<string, object> paramsReduceOnly = ((IDictionary<string, object>)_tuple18[1]);
+        (bool? reduceOnly, IDictionary<string, object> paramsReduceOnly) = this.handleParamBool(parameters, "reduceOnly", false);
         string suffix = "_OPEN";
         if ((reduceOnly == true))
         {
             suffix = "_CLOSE";
         }
         request["side"] = (((side)).ToUpper() + suffix);
-        IList<object> _tuple19 = this.handleParamString(paramsReduceOnly, "timeInForce");
-        string timeInForceParam = ((string)_tuple19[0]);
-        IDictionary<string, object> paramsTimeInForce = ((IDictionary<string, object>)_tuple19[1]);
-        IList<object> _tuple20 = this.handlePostOnly(isMarketOrder, (timeInForceParam == "LIMIT_MAKER"), paramsTimeInForce);
-        bool? postOnly = ((bool?)_tuple20[0]);
-        IDictionary<string, object> paramsPostOnly = ((IDictionary<string, object>)_tuple20[1]);
+        (string timeInForceParam, IDictionary<string, object> paramsTimeInForce) = this.handleParamString(paramsReduceOnly, "timeInForce");
+        (bool? postOnly, IDictionary<string, object> paramsPostOnly) = this.handlePostOnly(isMarketOrder, (timeInForceParam == "LIMIT_MAKER"), paramsTimeInForce);
         string timeInForce = timeInForceParam;
         if ((postOnly == true))
         {
@@ -2376,9 +2336,7 @@ public partial class hashkey : Exchange
         {
             market = this.market(symbol);
         }
-        IList<object> _tuple21 = this.handleMarketTypeAndParams(methodName, market, parameters, "spot");
-        string marketType = ((string)_tuple21[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple21[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams(methodName, market, parameters, "spot");
         if ((marketType == "spot"))
         {
             Dictionary<string, object> response = await this.privateDeleteApiV1SpotOrder(this.extend(request, paramsMarketType));
@@ -2402,9 +2360,7 @@ public partial class hashkey : Exchange
         }
         else if ((marketType == "swap"))
         {
-            (bool?, IDictionary<string, object>) _tuple22 = this.handleOptionBoolAndParams2(paramsMarketType, methodName, "stop", "trigger", false);
-            bool? isTrigger = _tuple22.Item1;
-            IDictionary<string, object> paramsTrigger = _tuple22.Item2;
+            (bool? isTrigger, IDictionary<string, object> paramsTrigger) = this.handleOptionBoolAndParams2(paramsMarketType, methodName, "stop", "trigger", false);
             if ((isTrigger == true))
             {
                 request["type"] = "STOP";
@@ -2539,8 +2495,7 @@ public partial class hashkey : Exchange
             market = this.market(symbol);
         }
         string marketType = "spot";
-        IList<object> _tuple23 = this.handleMarketTypeAndParams(methodName, market, parameters, marketType);
-        string marketTypeOption = ((string)_tuple23[0]);
+        (string marketTypeOption, _) = this.handleMarketTypeAndParams(methodName, market, parameters, marketType);
         if ((marketTypeOption == "spot"))
         {
             Dictionary<string, object> response = await this.privateDeleteApiV1SpotCancelOrderByIds(request);
@@ -2589,9 +2544,7 @@ public partial class hashkey : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
-        IList<object> _tuple24 = this.handleParamString(parameters, "clientOrderId");
-        string clientOrderId = ((string)_tuple24[0]);
-        IDictionary<string, object> paramsClientOrderId = ((IDictionary<string, object>)_tuple24[1]);
+        (string clientOrderId, IDictionary<string, object> paramsClientOrderId) = this.handleParamString(parameters, "clientOrderId");
         if ((clientOrderId == null))
         {
             request["orderId"] = id;
@@ -2601,9 +2554,7 @@ public partial class hashkey : Exchange
         {
             market = this.market(symbol);
         }
-        IList<object> _tuple25 = this.handleMarketTypeAndParams(methodName, market, paramsClientOrderId, "spot");
-        string marketType = ((string)_tuple25[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple25[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams(methodName, market, paramsClientOrderId, "spot");
         if ((marketType == "spot"))
         {
             if ((clientOrderId != null))
@@ -2644,9 +2595,7 @@ public partial class hashkey : Exchange
         }
         else if ((marketType == "swap"))
         {
-            (bool?, IDictionary<string, object>) _tuple26 = this.handleOptionBoolAndParams2(paramsMarketType, methodName, "stop", "trigger", false);
-            bool? isTrigger = _tuple26.Item1;
-            IDictionary<string, object> paramsTrigger = _tuple26.Item2;
+            (bool? isTrigger, IDictionary<string, object> paramsTrigger) = this.handleOptionBoolAndParams2(paramsMarketType, methodName, "stop", "trigger", false);
             if ((isTrigger == true))
             {
                 request["type"] = "STOP";
@@ -2719,9 +2668,7 @@ public partial class hashkey : Exchange
             market = this.market(symbol);
         }
         string marketType = "spot";
-        IList<object> _tuple27 = this.handleMarketTypeAndParams(methodName, market, parameters, marketType);
-        string marketTypeOption = ((string)_tuple27[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple27[1]);
+        (string marketTypeOption, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams(methodName, market, parameters, marketType);
         Dictionary<string, object> paramsExtended = this.extend(new Dictionary<string, object>() { { "methodName", methodName } }, paramsMarketType);
         if ((marketTypeOption == "spot"))
         {
@@ -2765,9 +2712,7 @@ public partial class hashkey : Exchange
         Dictionary<string, object> paramsMethodName = this.omit(parameters, "methodName");
         IDictionary<string, object> market = null;
         Dictionary<string, object> request = new Dictionary<string, object>() {};
-        (string?, IDictionary<string, object>) _tuple28 = this.handleOptionStringAndParams(paramsMethodName, methodNameOption, "accountId");
-        string accountId = _tuple28.Item1;
-        IDictionary<string, object> paramsAccountId = _tuple28.Item2;
+        (string accountId, IDictionary<string, object> paramsAccountId) = this.handleOptionStringAndParams(paramsMethodName, methodNameOption, "accountId");
         if ((accountId != null))
         {
             request["subAccountId"] = accountId;
@@ -2848,9 +2793,7 @@ public partial class hashkey : Exchange
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         bool? isTrigger = false;
-        (bool?, IDictionary<string, object>) _tuple29 = this.handleOptionBoolAndParams2(paramsMethodName, methodNameOption, "stop", "trigger", isTrigger);
-        bool? isTriggerTrigger = _tuple29.Item1;
-        IDictionary<string, object> paramsTrigger = _tuple29.Item2;
+        (bool? isTriggerTrigger, IDictionary<string, object> paramsTrigger) = this.handleOptionBoolAndParams2(paramsMethodName, methodNameOption, "stop", "trigger", isTrigger);
         if ((isTriggerTrigger == true))
         {
             request["type"] = "STOP";
@@ -2863,9 +2806,7 @@ public partial class hashkey : Exchange
         {
             request["limit"] = limit;
         }
-        (string?, IDictionary<string, object>) _tuple30 = this.handleOptionStringAndParams(paramsTrigger, methodNameOption, "accountId");
-        string accountId = _tuple30.Item1;
-        IDictionary<string, object> paramsAccountId = _tuple30.Item2;
+        (string accountId, IDictionary<string, object> paramsAccountId) = this.handleOptionStringAndParams(paramsTrigger, methodNameOption, "accountId");
         if ((accountId != null))
         {
             request["subAccountId"] = accountId;
@@ -2961,24 +2902,18 @@ public partial class hashkey : Exchange
         {
             request["startTime"] = since;
         }
-        (Int64?, object) _tuple31 = this.handleOptionIntegerAndParams(parameters, methodName, "until");
-        Int64? until = _tuple31.Item1;
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple31.Item2);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleOptionIntegerAndParams(parameters, methodName, "until");
         if ((until != null))
         {
             request["endTime"] = until;
         }
-        (string?, IDictionary<string, object>) _tuple32 = this.handleOptionStringAndParams(paramsUntil, methodName, "accountId");
-        string accountId = _tuple32.Item1;
-        IDictionary<string, object> paramsAccountId = _tuple32.Item2;
+        (string accountId, IDictionary<string, object> paramsAccountId) = this.handleOptionStringAndParams(paramsUntil, methodName, "accountId");
         IDictionary<string, object> market = null;
         if ((symbol != null))
         {
             market = this.market(symbol);
         }
-        IList<object> _tuple33 = this.handleMarketTypeAndParams(methodName, market, paramsAccountId, "spot");
-        string marketType = ((string)_tuple33[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple33[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams(methodName, market, paramsAccountId, "spot");
         if ((marketType == "spot"))
         {
             if ((market != null))
@@ -3028,9 +2963,7 @@ public partial class hashkey : Exchange
                 throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a symbol argument for swap markets"));
             }
             request["symbol"] = this.safeString(market, "id");
-            (bool?, IDictionary<string, object>) _tuple34 = this.handleOptionBoolAndParams2(paramsMarketType, methodName, "stop", "trigger", false);
-            bool? isTrigger = _tuple34.Item1;
-            IDictionary<string, object> paramsTrigger = _tuple34.Item2;
+            (bool? isTrigger, IDictionary<string, object> paramsTrigger) = this.handleOptionBoolAndParams2(paramsMarketType, methodName, "stop", "trigger", false);
             if ((isTrigger == true))
             {
                 request["type"] = "STOP";
@@ -3094,12 +3027,10 @@ public partial class hashkey : Exchange
         }
     }
 
-    public virtual List<object> handleTriggerOptionAndParams(IDictionary<string, object> parameters, string methodName, bool? defaultValue = null)
+    public virtual (bool?, IDictionary<string, object>) handleTriggerOptionAndParams(IDictionary<string, object> parameters, string methodName, bool? defaultValue = null)
     {
-        (bool?, IDictionary<string, object>) _tuple35 = this.handleOptionBoolAndParams2(parameters, methodName, "stop", "trigger", defaultValue);
-        bool? isTriggerStop = _tuple35.Item1;
-        IDictionary<string, object> paramsStop = _tuple35.Item2;
-        return new List<object>() { isTriggerStop, paramsStop };
+        (bool? isTriggerStop, IDictionary<string, object> paramsStop) = this.handleOptionBoolAndParams2(parameters, methodName, "stop", "trigger", defaultValue);
+        return (isTriggerStop, paramsStop);
     }
 
     public override ccxt.Order parseOrder(IDictionary<string, object> order, IDictionary<string, object> market = null)
@@ -3866,7 +3797,7 @@ public partial class hashkey : Exchange
         if (((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true))
         {
             ccxt.TradingFees fees = await this.FetchTradingFees(parameters);
-            ccxt.TradingFeeInterface fee = ((symbol) is string _key37 && (fees).tradingFees?.TryGetValue(_key37, out var _item36) == true ? _item36 : default(ccxt.TradingFeeInterface));
+            ccxt.TradingFeeInterface fee = ((symbol) is string _key2 && (fees).tradingFees?.TryGetValue(_key2, out var _item1) == true ? _item1 : default(ccxt.TradingFeeInterface));
             return fee;
         }
         else if (((market != null && market.ContainsKey("swap") ? market["swap"] : null) is true))

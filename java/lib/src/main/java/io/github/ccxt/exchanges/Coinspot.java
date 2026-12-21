@@ -18,7 +18,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Coinspot extends CoinspotApi {
     public Coinspot() {
@@ -44,7 +43,7 @@ public class Coinspot extends CoinspotApi {
                 List<String> currencyIdsList = new ArrayList<String>((currencies).keySet());
                 for (int j = 0; j < (int) ((long) (currencyIdsList).size()); j++) {
                     String currencyId = ((currencyIdsList) == null || (j) < 0 || (j) >= (currencyIdsList).size() ? null : (currencyIdsList).get(j));
-                    Map<String, Object> balance = this.safeDict(currencies, currencyId, (Map<String, Object>) null);
+                    Map<String, Object> balance = this.safeDict(currencies, currencyId, null);
                     String code = this.safeCurrencyCode(currencyId, null);
                     Map<String, Object> account = this.account();
                     (account).put("total", this.safeString(balance, "balance"));
@@ -70,19 +69,15 @@ public class Coinspot extends CoinspotApi {
     }
 
     /**
-     * @method
-     * @name coinspot#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://www.coinspot.com.au/api#listmybalance
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -104,37 +99,31 @@ public class Coinspot extends CoinspotApi {
         //     }
         //
         if ((((java.util.Objects.equals(method, "private_post_ro_my_balances"))) || ((java.util.Objects.equals(method, "privatePostRoMyBalances"))))) {
-            Map<String, Object> readOnly = (this.privatePostRoMyBalances(parameters)).join();
-            return this.parseBalance(readOnly);
+            Map<String, Object> readOnly = (this.privatePostRoMyBalances(params)).join();
+            return new Balances(this.parseBalance(readOnly));
         }
-        Map<String, Object> response = (this.privatePostMyBalances(parameters)).join();
-        return this.parseBalance(response);
+        Map<String, Object> response = (this.privatePostMyBalances(params)).join();
+        return new Balances(this.parseBalance(response));
     }
 
     /**
-     * @method
-     * @name coinspot#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://www.coinspot.com.au/api#listopenorders
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("cointype", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> orderbook = (this.privatePostOrders(this.extend(request, parameters))).join();
-        return this.parseOrderBook(orderbook, ((market) == null ? null : (market).get("symbol")), null, "buyorders", "sellorders", "rate", "amount", null);
+        Map<String, Object> orderbook = (this.privatePostOrders(this.extend(request, params))).join();
+        return new OrderBook(this.parseOrderBook(orderbook, ((market) == null ? null : (market).get("symbol")), null, "buyorders", "sellorders", "rate", "amount", null));
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -174,25 +163,20 @@ public class Coinspot extends CoinspotApi {
     }
 
     /**
-     * @method
-     * @name coinspot#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://www.coinspot.com.au/api#latestprices
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> response = (this.publicGetLatest(parameters)).join();
+        Map<String, Object> response = (this.publicGetLatest(params)).join();
         String id = this.safeString(market, "id", "");
         id = (id).toLowerCase();
         Map<String, Object> prices = this.safeDict(response, "prices", new HashMap<String, Object>());
@@ -209,28 +193,24 @@ public class Coinspot extends CoinspotApi {
         //     }
         //
         Map<String, Object> ticker = this.safeDict(prices, id, new HashMap<String, Object>());
-        return this.parseTicker(ticker, market);
+        return new Ticker(this.parseTicker(ticker, market));
     }
 
     /**
-     * @method
-     * @name coinspot#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://www.coinspot.com.au/api#latestprices
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.publicGetLatest(parameters)).join();
+        Map<String, Object> response = (this.publicGetLatest(params)).join();
         //
         //    {
         //        "status": "ok",
@@ -259,33 +239,26 @@ public class Coinspot extends CoinspotApi {
                 (result).put(symbol, this.parseTicker(this.safeDict(prices, id, new HashMap<String, Object>()), market));
             }
         }
-        return this.filterByArrayTickers(result, "symbol", symbols);
+        return new Tickers(this.filterByArrayTickers(result, "symbol", symbols));
     }
 
     /**
-     * @method
-     * @name coinspot#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://www.coinspot.com.au/api#orderhistory
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("cointype", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.privatePostOrdersHistory(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostOrdersHistory(this.extend(request, params))).join();
         //
         //     {
         //         "status":"ok",
@@ -294,39 +267,32 @@ public class Coinspot extends CoinspotApi {
         //         ],
         //     }
         //
-        List<Object> trades = (List<Object>) (Object) (this.safeList(response, "orders", new ArrayList<Object>()));
-        return this.parseTrades(trades, market, since, limit, new HashMap<String, Object>());
+        List<Object> trades = this.safeList(response, "orders", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name coinspot#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://www.coinspot.com.au/api#rotransaction
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         if (((since) != null)) {
             (request).put("startdate", this.yyyymmdd(since));
         }
-        Map<String, Object> response = (this.privatePostRoMyTransactions(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostRoMyTransactions(this.extend(request, params))).join();
         //  {
         //      "status": "ok",
         //      "buyorders": [
@@ -353,20 +319,20 @@ public class Coinspot extends CoinspotApi {
         //          },
         //      ]
         // }
-        List<Object> buyTrades = (List<Object>) (Object) (this.safeList(response, "buyorders", new ArrayList<Object>()));
+        List<Object> buyTrades = this.safeList(response, "buyorders", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (buyTrades).size()); i++) {
             Map<String, Object> buyTrade = (Map<String, Object>) (((buyTrades) == null || (i) < 0 || (i) >= (buyTrades).size() ? null : (buyTrades).get(i)));
             (buyTrade).put("side", "buy");
             (buyTrades).set(i, buyTrade);
         }
-        List<Object> sellTrades = (List<Object>) (Object) (this.safeList(response, "sellorders", new ArrayList<Object>()));
+        List<Object> sellTrades = this.safeList(response, "sellorders", new ArrayList<Object>());
         for (int i2 = 0; i2 < (int) ((long) (sellTrades).size()); i2++) {
             Map<String, Object> sellTrade = (Map<String, Object>) (((sellTrades) == null || (i2) < 0 || (i2) >= (sellTrades).size() ? null : (sellTrades).get(i2)));
             (sellTrade).put("side", "sell");
             (sellTrades).set(i2, sellTrade);
         }
         List<Object> trades = this.arrayConcat(buyTrades, sellTrades);
-        return this.parseTrades(trades, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -397,7 +363,7 @@ public class Coinspot extends CoinspotApi {
         //     }
         Long timestamp = null;
         String priceString = null;
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String audTotal = this.safeString(trade, "audtotal");
         String costString = this.safeString(trade, "total", audTotal);
         String side = this.safeString(trade, "side");
@@ -440,24 +406,19 @@ public class Coinspot extends CoinspotApi {
     }
 
     /**
-     * @method
-     * @name coinspot#createOrder
      * @description create a trade order
      * @see https://www.coinspot.com.au/api#placebuyorder
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type must be 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -475,41 +436,36 @@ public class Coinspot extends CoinspotApi {
         // status - ok, error
         //
         if (java.util.Objects.equals(sideUpper, "BUY")) {
-            Map<String, Object> buyResponse = (this.privatePostMyBuy(this.extend(request, parameters))).join();
+            Map<String, Object> buyResponse = (this.privatePostMyBuy(this.extend(request, params))).join();
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("info", buyResponse);
-            return this.safeOrder(_m0, null);
+            return new Order(this.safeOrder(_m0, null));
         } else if (java.util.Objects.equals(sideUpper, "SELL")) {
-            Map<String, Object> sellResponse = (this.privatePostMySell(this.extend(request, parameters))).join();
+            Map<String, Object> sellResponse = (this.privatePostMySell(this.extend(request, params))).join();
             Map<String, Object> _m1 = new HashMap<String, Object>();
             _m1.put("info", sellResponse);
-            return this.safeOrder(_m1, null);
+            return new Order(this.safeOrder(_m1, null));
         }
         throw new NotSupported((this.id + " createOrder only support buy/sell side"));
     }
 
     /**
-     * @method
-     * @name coinspot#cancelOrder
      * @description cancels an open order
      * @see https://www.coinspot.com.au/api#cancelbuyorder
      * @see https://www.coinspot.com.au/api#cancelsellorder
-     * @param {string} id order id
      * @param {string} symbol not used by cancelOrder ()
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String side = this.safeString(parameters, "side");
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String side = this.safeString(params, "side");
         if (((!java.util.Objects.equals(side, "buy")) && (!java.util.Objects.equals(side, "sell")))) {
             throw new ArgumentsRequired((this.id + " cancelOrder() requires a side parameter, \"buy\" or \"sell\""));
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, "side");
+        Map<String, Object> paramsOmitted = this.omit(params, "side");
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("id", id);
         //
@@ -519,12 +475,12 @@ public class Coinspot extends CoinspotApi {
             Map<String, Object> buyResponse = (this.privatePostMyBuyCancel(this.extend(request, paramsOmitted))).join();
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("info", buyResponse);
-            return this.safeOrder(_m0, null);
+            return new Order(this.safeOrder(_m0, null));
         }
         Map<String, Object> sellResponse = (this.privatePostMySellCancel(this.extend(request, paramsOmitted))).join();
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("info", sellResponse);
-        return this.safeOrder(_m1, null);
+        return new Order(this.safeOrder(_m1, null));
     }
 
     public Boolean handleErrors(Long code, String reason, String url, String method, Map<String, Object> headers, String body, Object response, Map<String, Object> requestHeaders, String requestBody) {
@@ -544,11 +500,11 @@ public class Coinspot extends CoinspotApi {
         return this.milliseconds();
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> requestHeaders = (Map<String, Object>) null;
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> requestHeaders = null;
         String requestBody = null;
         Long apiLength = Long.valueOf((long) (api).size());
         Boolean isVersionedApi = ((apiLength) != null && ((apiLength).longValue() > (1L)));
@@ -556,7 +512,7 @@ public class Coinspot extends CoinspotApi {
         if (Boolean.TRUE.equals(isVersionedApi)) {
             accessType = ((api) == null || (1) < 0 || (1) >= (api).size() ? null : (api).get(1));
         }
-        String endpoint = ("/" + this.implodeParams(path, parameters));
+        String endpoint = ("/" + this.implodeParams(path, params));
         String fullPath = endpoint;
         if (Boolean.TRUE.equals(isVersionedApi)) {
             fullPath = (("/" + ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0))) + endpoint);
@@ -572,7 +528,7 @@ public class Coinspot extends CoinspotApi {
             Long nonce = this.incrementingNonce();
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("nonce", nonce);
-            requestBody = this.json(this.extend(_m0, parameters));
+            requestBody = this.json(this.extend(_m0, params));
             Map<String, Object> _m1 = new HashMap<String, Object>();
             _m1.put("Content-Type", "application/json");
             _m1.put("key", this.apiKey);

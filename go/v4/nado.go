@@ -496,7 +496,7 @@ func (this *Nado) CreateOrderAsync(symbol string, typeVar string, side string, a
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Nado) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Nado) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -537,7 +537,6 @@ func (this *Nado) createOrderBody(ch chan AsyncResult[Order], symbol string, typ
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{
 		"place_order": placeOrder,
 	}, response), market)}
-	return nil
 }
 
 func (this *Nado) ExecuteOrderRequestAsync(request map[string]any, trigger bool) <-chan AsyncResult[map[string]any] {
@@ -545,7 +544,7 @@ func (this *Nado) ExecuteOrderRequestAsync(request map[string]any, trigger bool)
 	go this.executeOrderRequestBody(ch, request, trigger)
 	return ch
 }
-func (this *Nado) executeOrderRequestBody(ch chan AsyncResult[map[string]any], request map[string]any, trigger bool) any {
+func (this *Nado) executeOrderRequestBody(ch chan AsyncResult[map[string]any], request map[string]any, trigger bool) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if trigger {
@@ -554,14 +553,13 @@ func (this *Nado) executeOrderRequestBody(ch chan AsyncResult[map[string]any], r
 			panic(r.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r.Value}
-		return nil
+		return
 	}
 	r1 := <-this.GatewayPrivatePostExecute(request)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	ch <- AsyncResult[map[string]any]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -582,7 +580,7 @@ func (this *Nado) CreateOrderRequestAsync(symbol string, typeVar string, side st
 	go this.createOrderRequestBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Nado) createOrderRequestBody(ch chan AsyncResult[map[string]any], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Nado) createOrderRequestBody(ch chan AsyncResult[map[string]any], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -621,10 +619,10 @@ func (this *Nado) createOrderRequestBody(ch chan AsyncResult[map[string]any], sy
 		"product_id": productId,
 	}
 	if requestId != nil {
-		placeOrder["id"] = requestId
+		placeOrder["id"] = *requestId
 	}
 	if spotLeverage != nil {
-		placeOrder["spot_leverage"] = spotLeverage
+		placeOrder["spot_leverage"] = *spotLeverage
 	}
 	var isBuy bool = (side == "buy")
 	var triggerPrice *string = this.SafeString2(paramsRecvWindow, "triggerPrice", "stopPrice")
@@ -646,7 +644,11 @@ func (this *Nado) createOrderRequestBody(ch chan AsyncResult[map[string]any], sy
 		var triggerPriceX18 *string = this.ConvertToX18(triggerPrice)
 		var priceRequirement map[string]any = map[string]any{}
 		var oracleKey string = "oracle_price_" + *directionSuffix
-		priceRequirement[oracleKey] = triggerPriceX18
+		if triggerPriceX18 != nil {
+			priceRequirement[oracleKey] = *triggerPriceX18
+		} else {
+			priceRequirement[oracleKey] = nil
+		}
 		var trigger map[string]any = map[string]any{
 			"price_trigger": map[string]any{
 				"price_requirement": priceRequirement,
@@ -680,7 +682,11 @@ func (this *Nado) createOrderRequestBody(ch chan AsyncResult[map[string]any], sy
 		var triggerPriceX18 *string = this.ConvertToX18(triggerPrice)
 		var priceRequirement map[string]any = map[string]any{}
 		var oracleKey string = "oracle_price_" + oracleSide
-		priceRequirement[oracleKey] = triggerPriceX18
+		if triggerPriceX18 != nil {
+			priceRequirement[oracleKey] = *triggerPriceX18
+		} else {
+			priceRequirement[oracleKey] = nil
+		}
 		var trigger map[string]any = map[string]any{
 			"price_trigger": map[string]any{
 				"price_requirement": priceRequirement,
@@ -693,7 +699,11 @@ func (this *Nado) createOrderRequestBody(ch chan AsyncResult[map[string]any], sy
 	if rawAppendix == nil {
 		appendix = this.CreateOrderAppendix(isTriggerOrder, paramsRecvWindow)
 	}
-	order["appendix"] = appendix
+	if appendix != nil {
+		order["appendix"] = *appendix
+	} else {
+		order["appendix"] = nil
+	}
 	r := <-this.QueryContractsAsync()
 	if r.Err != nil {
 		panic(r.Err)
@@ -708,7 +718,6 @@ func (this *Nado) createOrderRequestBody(ch chan AsyncResult[map[string]any], sy
 		"place_order": placeOrder,
 	}
 	ch <- AsyncResult[map[string]any]{Value: this.Extend(request, paramsOmitted)}
-	return nil
 }
 
 /**
@@ -740,7 +749,7 @@ func (this *Nado) EditOrderAsync(id string, symbol string, typeVar string, side 
 	go this.editOrderBody(ch, id, symbol, typeVar, side, optionalArgs...)
 	return ch
 }
-func (this *Nado) editOrderBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) any {
+func (this *Nado) editOrderBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var amount *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -780,7 +789,6 @@ func (this *Nado) editOrderBody(ch chan AsyncResult[Order], id string, symbol st
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{
 		"place_order": placeOrder,
 	}, response), market)}
-	return nil
 }
 
 /**
@@ -802,7 +810,7 @@ func (this *Nado) EditOrderRequestAsync(id string, symbol string, typeVar string
 	go this.editOrderRequestBody(ch, id, symbol, typeVar, side, optionalArgs...)
 	return ch
 }
-func (this *Nado) editOrderRequestBody(ch chan AsyncResult[map[string]any], id string, symbol string, typeVar string, side string, optionalArgs ...any) any {
+func (this *Nado) editOrderRequestBody(ch chan AsyncResult[map[string]any], id string, symbol string, typeVar string, side string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var amount *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -880,10 +888,10 @@ func (this *Nado) editOrderRequestBody(ch chan AsyncResult[map[string]any], id s
 		"signature":  orderSignature,
 	}
 	if requestId != nil {
-		placeOrder["id"] = requestId
+		placeOrder["id"] = *requestId
 	}
 	if spotLeverage != nil {
-		placeOrder["spot_leverage"] = spotLeverage
+		placeOrder["spot_leverage"] = *spotLeverage
 	}
 	var cancelAndPlace map[string]any = map[string]any{
 		"cancel_tx":               cancelTx,
@@ -895,7 +903,6 @@ func (this *Nado) editOrderRequestBody(ch chan AsyncResult[map[string]any], id s
 		"cancel_and_place": cancelAndPlace,
 	}
 	ch <- AsyncResult[map[string]any]{Value: this.Extend(request, paramsOmitted)}
-	return nil
 }
 
 /**
@@ -916,7 +923,7 @@ func (this *Nado) CancelOrderAsync(id string, optionalArgs ...any) <-chan AsyncR
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Nado) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Nado) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -932,7 +939,6 @@ func (this *Nado) cancelOrderBody(ch chan AsyncResult[Order], id string, optiona
 	}
 	var canceled Order = row1
 	ch <- AsyncResult[Order]{Value: canceled}
-	return nil
 }
 
 /**
@@ -952,7 +958,7 @@ func (this *Nado) CancelAllOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[
 	go this.cancelAllOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Nado) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -988,7 +994,6 @@ func (this *Nado) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs
 		}, cancelledOrders[i]), market)))
 	}
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(result)}
-	return nil
 }
 
 /**
@@ -1005,7 +1010,7 @@ func (this *Nado) CancelAllOrdersRequestAsync(optionalArgs ...any) <-chan AsyncR
 	go this.cancelAllOrdersRequestBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) cancelAllOrdersRequestBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *Nado) cancelAllOrdersRequestBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -1043,13 +1048,12 @@ func (this *Nado) cancelAllOrdersRequestBody(ch chan AsyncResult[map[string]any]
 		"signature": signature,
 	}
 	if requestId != nil {
-		cancelProductOrders["id"] = requestId
+		cancelProductOrders["id"] = *requestId
 	}
 	var request map[string]any = map[string]any{
 		"cancel_product_orders": cancelProductOrders,
 	}
 	ch <- AsyncResult[map[string]any]{Value: this.Extend(request, paramsOmitted)}
-	return nil
 }
 
 /**
@@ -1071,7 +1075,7 @@ func (this *Nado) CancelOrdersAsync(ids []string, optionalArgs ...any) <-chan As
 	go this.cancelOrdersBody(ch, ids, optionalArgs...)
 	return ch
 }
-func (this *Nado) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, optionalArgs ...any) any {
+func (this *Nado) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -1137,7 +1141,6 @@ func (this *Nado) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, o
 		}, cancelledOrders[i]), market)))
 	}
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(result)}
-	return nil
 }
 
 /**
@@ -1155,7 +1158,7 @@ func (this *Nado) CancelOrdersRequestAsync(ids []string, optionalArgs ...any) <-
 	go this.cancelOrdersRequestBody(ch, ids, optionalArgs...)
 	return ch
 }
-func (this *Nado) cancelOrdersRequestBody(ch chan AsyncResult[map[string]any], ids []string, optionalArgs ...any) any {
+func (this *Nado) cancelOrdersRequestBody(ch chan AsyncResult[map[string]any], ids []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -1197,18 +1200,17 @@ func (this *Nado) cancelOrdersRequestBody(ch chan AsyncResult[map[string]any], i
 		"signature": signature,
 	}
 	if requiredUnfilledAmountRaw != nil {
-		cancelOrders["required_unfilled_amount"] = requiredUnfilledAmountRaw
+		cancelOrders["required_unfilled_amount"] = *requiredUnfilledAmountRaw
 	} else if requiredUnfilledAmount != nil {
 		cancelOrders["required_unfilled_amount"] = this.ConvertToX18(requiredUnfilledAmount)
 	}
 	if requestId != nil {
-		cancelOrders["id"] = requestId
+		cancelOrders["id"] = *requestId
 	}
 	var request map[string]any = map[string]any{
 		"cancel_orders": cancelOrders,
 	}
 	ch <- AsyncResult[map[string]any]{Value: this.Extend(request, paramsOmitted)}
-	return nil
 }
 
 /**
@@ -1226,7 +1228,7 @@ func (this *Nado) FetchOrderAsync(id string, optionalArgs ...any) <-chan AsyncRe
 	go this.fetchOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Nado) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -1273,7 +1275,6 @@ func (this *Nado) fetchOrderBody(ch chan AsyncResult[Order], id string, optional
 		data = map[string]any{}
 	}
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(data, market)}
-	return nil
 }
 
 /**
@@ -1294,7 +1295,7 @@ func (this *Nado) FetchOrdersAsync(symbol *string, since *int64, limit *int64, p
 	go this.fetchOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Nado) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Nado) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1377,7 +1378,6 @@ func (this *Nado) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, 
 	data, _ := response["data"].(map[string]any)
 	orders, _ := data["orders"].([]any)
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(orders, market, since, limit))}
-	return nil
 }
 
 /**
@@ -1399,7 +1399,7 @@ func (this *Nado) FetchOpenOrdersAsync(symbol *string, since *int64, limit *int6
 	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Nado) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Nado) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1424,7 +1424,7 @@ func (this *Nado) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *stri
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]Order]{Value: r1.Value}
-		return nil
+		return
 	}
 	if symbol == nil {
 		panic(ArgumentsRequired(this.Id + " fetchOpenOrders() requires a symbol argument"))
@@ -1472,7 +1472,6 @@ func (this *Nado) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *stri
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(orders, market, since, limit, map[string]any{
 		"status": "open",
 	}))}
-	return nil
 }
 
 /**
@@ -1495,7 +1494,7 @@ func (this *Nado) FetchClosedOrdersAsync(symbol *string, since *int64, limit *in
 	go this.fetchClosedOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Nado) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Nado) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1524,7 +1523,7 @@ func (this *Nado) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *st
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]Order]{Value: r1.Value}
-		return nil
+		return
 	}
 	var ordersRequest map[string]any = map[string]any{
 		"subaccounts": []any{sender},
@@ -1574,7 +1573,6 @@ func (this *Nado) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *st
 		}
 	}
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(closedOrders, market, since, limit))}
-	return nil
 }
 
 /**
@@ -1593,7 +1591,7 @@ func (this *Nado) FetchCanceledOrdersAsync(optionalArgs ...any) <-chan AsyncResu
 	go this.fetchCanceledOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Nado) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -1608,7 +1606,6 @@ func (this *Nado) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], optional
 		panic(r.Err)
 	}
 	ch <- AsyncResult[[]Order]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -1627,7 +1624,7 @@ func (this *Nado) FetchCanceledAndClosedOrdersAsync(optionalArgs ...any) <-chan 
 	go this.fetchCanceledAndClosedOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Nado) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -1642,7 +1639,6 @@ func (this *Nado) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Order],
 		panic(r.Err)
 	}
 	ch <- AsyncResult[[]Order]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -1663,7 +1659,7 @@ func (this *Nado) FetchMyTradesAsync(symbol *string, since *int64, limit *int64,
 	go this.fetchMyTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Nado) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Nado) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1748,7 +1744,6 @@ func (this *Nado) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string
 		trades = append(trades, this.Extend(tx, match))
 	}
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(trades, market, since, limit))}
-	return nil
 }
 
 /**
@@ -1765,7 +1760,7 @@ func (this *Nado) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncResult[Bala
 	go this.fetchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) any {
+func (this *Nado) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1811,7 +1806,6 @@ func (this *Nado) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs .
 		data = map[string]any{}
 	}
 	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalance(data))}
-	return nil
 }
 
 /**
@@ -1832,7 +1826,7 @@ func (this *Nado) FetchDepositsAsync(optionalArgs ...any) <-chan AsyncResult[[]T
 	go this.fetchDepositsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *Nado) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -1844,7 +1838,6 @@ func (this *Nado) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optional
 		panic(r.Err)
 	}
 	ch <- AsyncResult[[]Transaction]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -1865,7 +1858,7 @@ func (this *Nado) FetchWithdrawalsAsync(optionalArgs ...any) <-chan AsyncResult[
 	go this.fetchWithdrawalsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *Nado) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -1877,7 +1870,6 @@ func (this *Nado) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], optio
 		panic(r.Err)
 	}
 	ch <- AsyncResult[[]Transaction]{Value: r.Value}
-	return nil
 }
 
 func (this *Nado) QueryTransactionsByEventTypeAsync(eventType string, transactionType string, methodName string, optionalArgs ...any) <-chan AsyncResult[[]Transaction] {
@@ -1885,7 +1877,7 @@ func (this *Nado) QueryTransactionsByEventTypeAsync(eventType string, transactio
 	go this.queryTransactionsByEventTypeBody(ch, eventType, transactionType, methodName, optionalArgs...)
 	return ch
 }
-func (this *Nado) queryTransactionsByEventTypeBody(ch chan AsyncResult[[]Transaction], eventType string, transactionType string, methodName string, optionalArgs ...any) any {
+func (this *Nado) queryTransactionsByEventTypeBody(ch chan AsyncResult[[]Transaction], eventType string, transactionType string, methodName string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -1981,7 +1973,6 @@ func (this *Nado) queryTransactionsByEventTypeBody(ch chan AsyncResult[[]Transac
 		transactions = append(transactions, TransactionToMap(this.ParseTransaction(transaction, currency)))
 	}
 	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.FilterByCurrencySinceLimit(transactions, code, since, limit, false))}
-	return nil
 }
 
 /**
@@ -1999,7 +1990,7 @@ func (this *Nado) FetchPositionsAsync(optionalArgs ...any) <-chan AsyncResult[[]
 	go this.fetchPositionsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) any {
+func (this *Nado) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -2076,7 +2067,6 @@ func (this *Nado) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalAr
 		}, position))))
 	}
 	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.FilterByArrayPositions(result, "symbol", symbolsNormalized))}
-	return nil
 }
 
 /**
@@ -2092,7 +2082,7 @@ func (this *Nado) FetchTimeAsync(optionalArgs ...any) <-chan AsyncResult[*int64]
 	go this.fetchTimeBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...any) any {
+func (this *Nado) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2113,7 +2103,6 @@ func (this *Nado) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...any
 	//     }
 	//
 	ch <- AsyncResult[*int64]{Value: this.SafeInteger(response, "server_time")}
-	return nil
 }
 
 /**
@@ -2129,7 +2118,7 @@ func (this *Nado) FetchStatusAsync(optionalArgs ...any) <-chan AsyncResult[Statu
 	go this.fetchStatusBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ...any) any {
+func (this *Nado) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2163,7 +2152,6 @@ func (this *Nado) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ...a
 		"url":     nil,
 		"info":    response,
 	})}
-	return nil
 }
 
 /**
@@ -2181,7 +2169,7 @@ func (this *Nado) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncResult[[]Ma
 	go this.fetchMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
+func (this *Nado) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2394,7 +2382,6 @@ func (this *Nado) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optio
 		markets = append(markets, this.SafeMarketStructure(marketEntry))
 	}
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(markets)}
-	return nil
 }
 
 /**
@@ -2410,7 +2397,7 @@ func (this *Nado) FetchCurrenciesAsync(optionalArgs ...any) <-chan AsyncResult[m
 	go this.fetchCurrenciesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *Nado) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2458,7 +2445,6 @@ func (this *Nado) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optio
 		}
 	}
 	ch <- AsyncResult[map[string]any]{Value: result}
-	return nil
 }
 
 /**
@@ -2475,7 +2461,7 @@ func (this *Nado) FetchTickersAsync(optionalArgs ...any) <-chan AsyncResult[map[
 	go this.fetchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Nado) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -2506,7 +2492,6 @@ func (this *Nado) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optio
 	//
 	var tickers []any = this.ToArray(response)
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(tickers, symbolsNormalized))}
-	return nil
 }
 
 /**
@@ -2523,7 +2508,7 @@ func (this *Nado) FetchTickerAsync(symbol string, optionalArgs ...any) <-chan As
 	go this.fetchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) any {
+func (this *Nado) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2547,7 +2532,6 @@ func (this *Nado) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, op
 		panic(BadSymbol(this.Id + " fetchTicker() ticker not found for " + symbolValue))
 	}
 	ch <- AsyncResult[Ticker]{Value: *ticker}
-	return nil
 }
 
 /**
@@ -2565,7 +2549,7 @@ func (this *Nado) FetchFundingRateAsync(symbol string, optionalArgs ...any) <-ch
 	go this.fetchFundingRateBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbol string, optionalArgs ...any) any {
+func (this *Nado) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2614,7 +2598,6 @@ func (this *Nado) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbol 
 		data = map[string]any{}
 	}
 	ch <- AsyncResult[FundingRate]{Value: this.ParseFundingRate(data, market)}
-	return nil
 }
 
 /**
@@ -2634,7 +2617,7 @@ func (this *Nado) FetchFundingHistoryAsync(optionalArgs ...any) <-chan AsyncResu
 	go this.fetchFundingHistoryBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory], optionalArgs ...any) any {
+func (this *Nado) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -2698,7 +2681,6 @@ func (this *Nado) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory],
 	}
 	var sorted []any = this.SortBy(result, "timestamp")
 	ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(this.FilterBySymbolSinceLimit(sorted, symbol, since, limit, false))}
-	return nil
 }
 
 /**
@@ -2716,7 +2698,7 @@ func (this *Nado) FetchFundingRatesAsync(optionalArgs ...any) <-chan AsyncResult
 	go this.fetchFundingRatesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchFundingRatesBody(ch chan AsyncResult[map[string]FundingRate], optionalArgs ...any) any {
+func (this *Nado) fetchFundingRatesBody(ch chan AsyncResult[map[string]FundingRate], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -2769,7 +2751,6 @@ func (this *Nado) fetchFundingRatesBody(ch chan AsyncResult[map[string]FundingRa
 		rates = append(rates, dict2)
 	}
 	ch <- AsyncResult[map[string]FundingRate]{Value: FundingRateMapFromMap(this.ParseFundingRates(rates, symbolsNormalized))}
-	return nil
 }
 
 /**
@@ -2787,7 +2768,7 @@ func (this *Nado) FetchOpenInterestAsync(symbol string, optionalArgs ...any) <-c
 	go this.fetchOpenInterestBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchOpenInterestBody(ch chan AsyncResult[OpenInterest], symbol string, optionalArgs ...any) any {
+func (this *Nado) fetchOpenInterestBody(ch chan AsyncResult[OpenInterest], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2836,7 +2817,6 @@ func (this *Nado) fetchOpenInterestBody(ch chan AsyncResult[OpenInterest], symbo
 		data = map[string]any{}
 	}
 	ch <- AsyncResult[OpenInterest]{Value: this.ParseOpenInterest(data, market)}
-	return nil
 }
 
 /**
@@ -2854,7 +2834,7 @@ func (this *Nado) FetchOpenInterestsAsync(optionalArgs ...any) <-chan AsyncResul
 	go this.fetchOpenInterestsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchOpenInterestsBody(ch chan AsyncResult[map[string]OpenInterest], optionalArgs ...any) any {
+func (this *Nado) fetchOpenInterestsBody(ch chan AsyncResult[map[string]OpenInterest], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -2907,7 +2887,6 @@ func (this *Nado) fetchOpenInterestsBody(ch chan AsyncResult[map[string]OpenInte
 		interests = append(interests, dict2)
 	}
 	ch <- AsyncResult[map[string]OpenInterest]{Value: OpenInterestMapFromMap(this.ParseOpenInterests(interests, symbolsNormalized))}
-	return nil
 }
 
 /**
@@ -2925,7 +2904,7 @@ func (this *Nado) FetchOrderBookAsync(symbol string, optionalArgs ...any) <-chan
 	go this.fetchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) any {
+func (this *Nado) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -2969,7 +2948,6 @@ func (this *Nado) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol stri
 	//
 	var timestamp *int64 = this.SafeInteger(response, "timestamp")
 	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(this.ParseOrderBook(response, market["symbol"], timestamp))}
-	return nil
 }
 
 /**
@@ -2989,7 +2967,7 @@ func (this *Nado) FetchTradesAsync(symbol string, since *int64, limit *int64, pa
 	go this.fetchTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Nado) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) any {
+func (this *Nado) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -3027,7 +3005,6 @@ func (this *Nado) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, s
 	//     ]
 	//
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(response, market, since, limit))}
-	return nil
 }
 
 /**
@@ -3048,7 +3025,7 @@ func (this *Nado) FetchOHLCVAsync(symbol string, timeframe *string, since *int64
 	go this.fetchOHLCVBody(ch, symbol, timeframe, since, limit, params)
 	return ch
 }
-func (this *Nado) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Nado) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if timeframe == nil {
@@ -3105,7 +3082,6 @@ func (this *Nado) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, ti
 		data = []any{}
 	}
 	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(data, market, *timeframe, since, limit, false))}
-	return nil
 }
 
 func (this *Nado) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
@@ -3457,9 +3433,17 @@ func (this *Nado) ParseBalance(response map[string]any) map[string]any {
 		balance, _ := rawBalance["balance"].(map[string]any)
 		var amount *string = Precise.StringDiv(this.SafeString(balance, "amount"), "1000000000000000000")
 		var account map[string]any = this.Account()
-		account["total"] = amount
+		if amount != nil {
+			account["total"] = *amount
+		} else {
+			account["total"] = nil
+		}
 		// the subaccount balance carries no locked/reserved breakdown, the whole amount is spendable
-		account["free"] = amount
+		if amount != nil {
+			account["free"] = *amount
+		} else {
+			account["free"] = nil
+		}
 		if code != nil {
 			result[*code] = account
 		}
@@ -3951,7 +3935,7 @@ func (this *Nado) QueryContractsAsync(optionalArgs ...any) <-chan AsyncResult[ma
 	go this.queryContractsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) queryContractsBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *Nado) queryContractsBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -3976,7 +3960,6 @@ func (this *Nado) queryContractsBody(ch chan AsyncResult[map[string]any], option
 		dict2 = map[string]any{}
 	}
 	ch <- AsyncResult[map[string]any]{Value: dict2}
-	return nil
 }
 
 func (this *Nado) OrderVerifyingContract(productId *int64) string {

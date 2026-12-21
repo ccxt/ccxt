@@ -19,7 +19,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Mercado extends MercadoApi {
     public Mercado() {
@@ -34,20 +33,14 @@ public class Mercado extends MercadoApi {
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("id", "mercado"); put("name", "Mercado Bitcoin"); put("countries", new ArrayList<String>(Arrays.asList("BR"))); put("rateLimit", 1000L); put("version", "v3"); put("has", new HashMap<String, Object>() {{ put("CORS", true); put("spot", true); put("margin", false); put("swap", false); put("future", false); put("option", false); put("addMargin", false); put("borrowCrossMargin", false); put("borrowIsolatedMargin", false); put("borrowMargin", false); put("cancelOrder", true); put("closeAllPositions", false); put("closePosition", false); put("createMarketOrder", true); put("createOrder", true); put("createReduceOnlyOrder", false); put("createStopLimitOrder", false); put("createStopMarketOrder", false); put("createStopOrder", false); put("fetchAllGreeks", false); put("fetchBalance", true); put("fetchBorrowInterest", false); put("fetchBorrowRate", false); put("fetchBorrowRateHistories", false); put("fetchBorrowRateHistory", false); put("fetchBorrowRates", false); put("fetchBorrowRatesPerSymbol", false); put("fetchCrossBorrowRate", false); put("fetchCrossBorrowRates", false); put("fetchCurrencies", false); put("fetchDepositAddress", false); put("fetchDepositAddresses", false); put("fetchDepositAddressesByNetwork", false); put("fetchFundingHistory", false); put("fetchFundingInterval", false); put("fetchFundingIntervals", false); put("fetchFundingRate", false); put("fetchFundingRateHistory", false); put("fetchFundingRates", false); put("fetchGreeks", false); put("fetchIndexOHLCV", false); put("fetchIsolatedBorrowRate", false); put("fetchIsolatedBorrowRates", false); put("fetchIsolatedPositions", false); put("fetchLeverage", false); put("fetchLeverages", false); put("fetchLeverageTiers", false); put("fetchLiquidations", false); put("fetchLongShortRatio", false); put("fetchLongShortRatioHistory", false); put("fetchMarginAdjustmentHistory", false); put("fetchMarginMode", false); put("fetchMarginModes", false); put("fetchMarketLeverageTiers", false); put("fetchMarkets", true); put("fetchMarkOHLCV", false); put("fetchMarkPrice", false); put("fetchMarkPrices", false); put("fetchMyLiquidations", false); put("fetchMySettlementHistory", false); put("fetchMyTrades", "emulated"); put("fetchOHLCV", true); put("fetchOpenInterest", false); put("fetchOpenInterestHistory", false); put("fetchOpenInterests", false); put("fetchOpenOrders", true); put("fetchOption", false); put("fetchOptionChain", false); put("fetchOrder", true); put("fetchOrderBook", true); put("fetchOrders", true); put("fetchPosition", false); put("fetchPositionHistory", false); put("fetchPositionMode", false); put("fetchPositions", false); put("fetchPositionsForSymbol", false); put("fetchPositionsHistory", false); put("fetchPositionsRisk", false); put("fetchPremiumIndexOHLCV", false); put("fetchSettlementHistory", false); put("fetchTicker", true); put("fetchTickers", false); put("fetchTrades", true); put("fetchTradingFee", false); put("fetchTradingFees", false); put("fetchUnderlyingAssets", false); put("fetchVolatilityHistory", false); put("reduceMargin", false); put("repayCrossMargin", false); put("repayIsolatedMargin", false); put("setLeverage", false); put("setMargin", false); put("setMarginMode", false); put("setPositionMode", false); put("withdraw", true); }}); put("timeframes", new HashMap<String, Object>() {{ put("15m", "15m"); put("1h", "1h"); put("3h", "3h"); put("1d", "1d"); put("1w", "1w"); put("1M", "1M"); }}); put("urls", new HashMap<String, Object>() {{ put("logo", "https://user-images.githubusercontent.com/1294454/27837060-e7c58714-60ea-11e7-9192-f05e86adb83f.jpg"); put("api", new HashMap<String, Object>() {{ put("public", "https://www.mercadobitcoin.net/api"); put("private", "https://www.mercadobitcoin.net/tapi"); put("v4Public", "https://www.mercadobitcoin.com.br/v4"); put("v4PublicNet", "https://api.mercadobitcoin.net/api/v4"); put("v4Private", "https://api.mercadobitcoin.net/api/v4"); }}); put("www", "https://www.mercadobitcoin.com.br"); put("doc", new ArrayList<String>(Arrays.asList("https://www.mercadobitcoin.com.br/api-doc", "https://www.mercadobitcoin.com.br/trade-api"))); }}); put("api", new HashMap<String, Object>() {{ put("public", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("coins", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("{coin}/orderbook/", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("{coin}/ticker/", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("{coin}/trades/", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("{coin}/trades/{from}/", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("{coin}/trades/{from}/{to}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("{coin}/day-summary/{year}/{month}/{day}/", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); put("private", new HashMap<String, Object>() {{ put("post", new HashMap<String, Object>() {{ put("cancel_order", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("get_account_info", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("get_order", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("get_withdrawal", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("list_system_messages", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("list_orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("list_orderbook", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("place_buy_order", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("place_sell_order", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("place_market_buy_order", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("place_market_sell_order", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("withdraw_coin", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); put("v4Public", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("{coin}/candle/", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); put("v4PublicNet", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("candles", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); put("v4Private", new HashMap<String, Object>() {{ put("post", new HashMap<String, Object>() {{ put("accounts", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("accounts/{accountId}/{symbol}/transfers/internal", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("oauth2/token", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); put("patch", new HashMap<String, Object>() {{ put("accounts/{accountId}/wallet/{symbol}/deposits/{depositId}", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); }}); put("fees", new HashMap<String, Object>() {{ put("trading", new HashMap<String, Object>() {{ put("maker", 0.003); put("taker", 0.007); }}); }}); put("options", new HashMap<String, Object>() {{ put("limits", new HashMap<String, Object>() {{ put("BTC", 0.001); put("BCH", 0.001); put("ETH", 0.01); put("LTC", 0.01); put("XRP", 0.1); }}); }}); put("features", new HashMap<String, Object>() {{ put("spot", new HashMap<String, Object>() {{ put("sandbox", false); put("createOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("triggerPrice", false); put("triggerPriceType", null); put("triggerDirection", false); put("stopLossPrice", false); put("takeProfitPrice", false); put("attachedStopLossTakeProfit", null); put("timeInForce", new HashMap<String, Object>() {{ put("IOC", false); put("FOK", false); put("PO", true); put("GTD", false); }}); put("hedged", false); put("trailing", false); put("leverage", false); put("marketBuyByCost", true); put("marketBuyRequiresPrice", true); put("selfTradePrevention", false); put("iceberg", false); }}); put("createOrders", null); put("fetchMyTrades", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", null); put("daysBack", 100000L); put("untilDays", 100000L); put("symbolRequired", true); }}); put("fetchOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("trigger", false); put("trailing", false); put("symbolRequired", true); }}); put("fetchOpenOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", null); put("trigger", false); put("trailing", false); put("symbolRequired", true); }}); put("fetchOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 500L); put("daysBack", 100000L); put("untilDays", 100000L); put("trigger", false); put("trailing", false); put("symbolRequired", true); }}); put("fetchClosedOrders", null); put("fetchOHLCV", new HashMap<String, Object>() {{ put("limit", 1000L); }}); }}); put("swap", new HashMap<String, Object>() {{ put("linear", null); put("inverse", null); }}); put("future", new HashMap<String, Object>() {{ put("linear", null); put("inverse", null); }}); }}); put("precisionMode", TICK_SIZE); }});
     }
 
-    /**
-     * @method
-     * @name mercado#fetchMarkets
-     * @description retrieves data on all markets for mercado
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
-     */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    /** @description retrieves data on all markets for mercado */
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> response = (this.publicGetCoins(parameters)).join();
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> response = (this.publicGetCoins(params)).join();
         //
         //     [
         //         "BCH",
@@ -71,7 +64,7 @@ public class Mercado extends MercadoApi {
         //
         List<Object> result = new ArrayList<Object>();
         Object amountLimits = ((this.options) == null ? null : (this.options).get("limits"));
-        List<Object> coins = (List<Object>) (Object) (this.toArray(response));
+        List<Object> coins = this.toArray(response);
         for (int i = 0; i < (int) ((long) (coins).size()); i++) {
             String coin = this.safeString(coins, i, "");
             String baseId = coin;
@@ -135,29 +128,21 @@ public class Mercado extends MercadoApi {
         return result;
     }
 
-    /**
-     * @method
-     * @name mercado#fetchOrderBook
-     * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
-     */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    /** @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data */
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("coin", ((market) == null ? null : (market).get("base")));
-        Map<String, Object> response = (this.publicGetCoinOrderbook(this.extend(request, parameters))).join();
-        return this.parseOrderBook(response, ((market) == null ? null : (market).get("symbol")), null, null, null, null, null, null);
+        Map<String, Object> response = (this.publicGetCoinOrderbook(this.extend(request, params))).join();
+        return new OrderBook(this.parseOrderBook(response, ((market) == null ? null : (market).get("symbol")), null, null, null, null, null, null));
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -200,27 +185,20 @@ public class Mercado extends MercadoApi {
         return this.safeTicker(_m0, market);
     }
 
-    /**
-     * @method
-     * @name mercado#fetchTicker
-     * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
-     */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    /** @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market */
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("coin", ((market) == null ? null : (market).get("base")));
-        Map<String, Object> response = (this.publicGetCoinTicker(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetCoinTicker(this.extend(request, params))).join();
         Map<String, Object> ticker = this.safeDict(response, "ticker", new HashMap<String, Object>());
         //
         //     {
@@ -236,7 +214,7 @@ public class Mercado extends MercadoApi {
         //         }
         //     }
         //
-        return this.parseTicker(ticker, market);
+        return new Ticker(this.parseTicker(ticker, market));
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -248,7 +226,7 @@ public class Mercado extends MercadoApi {
         String amount = this.safeString2(trade, "amount", "quantity");
         // fee_rate is a percentage ("0.70" means 0.7%), charged in the base currency on buys and in the quote currency on sells
         String feeRate = this.safeString(trade, "fee_rate");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if ((((((feeRate) != null))) && ((((side) != null))))) {
             String rate = Precise.stringDiv(feeRate, "100");
             Boolean isBuy = (java.util.Objects.equals(side, "buy"));
@@ -280,22 +258,13 @@ public class Mercado extends MercadoApi {
         return this.safeTrade(_m1, marketResolved);
     }
 
-    /**
-     * @method
-     * @name mercado#fetchTrades
-     * @description get the list of most recent trades for a particular symbol
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
-     */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    /** @description get the list of most recent trades for a particular symbol */
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -305,16 +274,16 @@ public class Mercado extends MercadoApi {
         if (((since) != null)) {
             (request).put("from", this.parseToInt((java.util.Objects.requireNonNullElse(since, 0L).doubleValue() / 1000.0)));
         }
-        Long to = this.safeInteger(parameters, "to");
+        Long to = this.safeInteger(params, "to");
         if ((((((since) != null))) && ((((to) != null))))) {
-            List<Object> response = (this.publicGetCoinTradesFromTo(this.extend(request, parameters))).join();
-            return this.parseTrades(response, market, since, limit, new HashMap<String, Object>());
+            List<Object> response = (this.publicGetCoinTradesFromTo(this.extend(request, params))).join();
+            return BaseExchange.toArray(this.parseTrades(response, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
         } else if (((since) != null)) {
-            List<Object> response2 = (this.publicGetCoinTradesFrom(this.extend(request, parameters))).join();
-            return this.parseTrades(response2, market, since, limit, new HashMap<String, Object>());
+            List<Object> response2 = (this.publicGetCoinTradesFrom(this.extend(request, params))).join();
+            return BaseExchange.toArray(this.parseTrades(response2, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
         } else {
-            List<Object> response3 = (this.publicGetCoinTrades(this.extend(request, parameters))).join();
-            return this.parseTrades(response3, market, since, limit, new HashMap<String, Object>());
+            List<Object> response3 = (this.publicGetCoinTrades(this.extend(request, params))).join();
+            return BaseExchange.toArray(this.parseTrades(response3, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
         }
     }
 
@@ -340,44 +309,33 @@ public class Mercado extends MercadoApi {
         return this.safeBalance(result);
     }
 
-    /**
-     * @method
-     * @name mercado#fetchBalance
-     * @description query for balance and get the amount of funds available for trading or funds locked in orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
-     */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    /** @description query for balance and get the amount of funds available for trading or funds locked in orders */
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.privatePostGetAccountInfo(parameters)).join();
-        return this.parseBalance(response);
+        Map<String, Object> response = (this.privatePostGetAccountInfo(params)).join();
+        return new Balances(this.parseBalance(response));
     }
 
     /**
-     * @method
-     * @name mercado#createOrder
      * @description create a trade order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -385,27 +343,27 @@ public class Mercado extends MercadoApi {
         String precisionSymbol = (String) (((market) == null ? null : (market).get("symbol")));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("coin_pair", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.submitOrder(request, precisionSymbol, type, side, amount, price, parameters)).join();
+        Map<String, Object> response = (this.submitOrder(request, precisionSymbol, type, side, amount, price, params)).join();
         // TODO: replace this with a call to parseOrder for unification
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
-        _m0.put("id", this.safeString(this.safeDict(this.safeDict(response, "response_data", (Map<String, Object>) null), "order", (Map<String, Object>) null), "order_id"));
-        return this.safeOrder(_m0, market);
+        _m0.put("id", this.safeString(this.safeDict(this.safeDict(response, "response_data", null), "order", null), "order_id"));
+        return new Order(this.safeOrder(_m0, market));
     }
 
-    public CompletableFuture<Map<String, Object>> submitOrder(Map<String, Object> request, String precisionSymbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.submitOrderCore(request, precisionSymbol, type, side, amount, price, parameters));
+    public CompletableFuture<Map<String, Object>> submitOrder(Map<String, Object> request, String precisionSymbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.submitOrderCore(request, precisionSymbol, type, side, amount, price, params));
     }
 
-    private Map<String, Object> submitOrderCore(Map<String, Object> request, String precisionSymbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> submitOrderCore(Map<String, Object> request, String precisionSymbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (java.util.Objects.equals(type, "limit")) {
             (request).put("limit_price", this.priceToPrecision(precisionSymbol, price));
             (request).put("quantity", this.amountToPrecision(precisionSymbol, amount));
             if (java.util.Objects.equals(side, "buy")) {
-                return (this.privatePostPlaceBuyOrder(this.extend(request, parameters))).join();
+                return (this.privatePostPlaceBuyOrder(this.extend(request, params))).join();
             } else {
-                return (this.privatePostPlaceSellOrder(this.extend(request, parameters))).join();
+                return (this.privatePostPlaceSellOrder(this.extend(request, params))).join();
             }
         } else if (java.util.Objects.equals(side, "buy")) {
             if (((price) == null)) {
@@ -414,28 +372,20 @@ public class Mercado extends MercadoApi {
             String amountString = this.numberToString(amount);
             String priceString = this.numberToString(price);
             (request).put("cost", this.priceToPrecision(precisionSymbol, this.parseToNumeric(Precise.stringMul(amountString, priceString))));
-            return (this.privatePostPlaceMarketBuyOrder(this.extend(request, parameters))).join();
+            return (this.privatePostPlaceMarketBuyOrder(this.extend(request, params))).join();
         } else {
             (request).put("quantity", this.amountToPrecision(precisionSymbol, amount));
-            return (this.privatePostPlaceMarketSellOrder(this.extend(request, parameters))).join();
+            return (this.privatePostPlaceMarketSellOrder(this.extend(request, params))).join();
         }
     }
 
-    /**
-     * @method
-     * @name mercado#cancelOrder
-     * @description cancels an open order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    /** @description cancels an open order */
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " cancelOrder() requires a symbol argument"));
         }
@@ -446,7 +396,7 @@ public class Mercado extends MercadoApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("coin_pair", ((market) == null ? null : (market).get("id")));
         request.put("order_id", id);
-        Map<String, Object> response = (this.privatePostCancelOrder(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostCancelOrder(this.extend(request, params))).join();
         //
         //     {
         //         "response_data": {
@@ -472,7 +422,7 @@ public class Mercado extends MercadoApi {
         //
         Map<String, Object> responseData = this.safeDict(response, "response_data", new HashMap<String, Object>());
         Map<String, Object> order = this.safeDict(responseData, "order", new HashMap<String, Object>());
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), order), market);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), order), market));
     }
 
     public String parseOrderStatus(String status) {
@@ -533,7 +483,7 @@ public class Mercado extends MercadoApi {
         String amount = this.safeString(order, "quantity");
         String filled = this.safeString(order, "executed_quantity");
         Long lastTradeTimestamp = this.safeTimestamp(order, "updated_timestamp");
-        List<Object> operations = (List<Object>) (Object) (this.safeList(order, "operations", new ArrayList<Object>()));
+        List<Object> operations = this.safeList(order, "operations", new ArrayList<Object>());
         List<Object> rawTrades = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (operations).size()); i++) {
             // operations carry no side, parseTrade reads it from 'type' like in public trades
@@ -567,21 +517,13 @@ public class Mercado extends MercadoApi {
         return this.safeOrder(_m1, marketResolved);
     }
 
-    /**
-     * @method
-     * @name mercado#fetchOrder
-     * @description fetches information on an order made by the user
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    /** @description fetches information on an order made by the user */
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOrder() requires a symbol argument"));
         }
@@ -592,30 +534,25 @@ public class Mercado extends MercadoApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("coin_pair", ((market) == null ? null : (market).get("id")));
         request.put("order_id", this.parseToInt(id));
-        Map<String, Object> response = (this.privatePostGetOrder(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostGetOrder(this.extend(request, params))).join();
         Map<String, Object> responseData = this.safeDict(response, "response_data", new HashMap<String, Object>());
-        Map<String, Object> order = this.safeDict(responseData, "order", (Map<String, Object>) null);
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), order), market);
+        Map<String, Object> order = this.safeDict(responseData, "order", null);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), order), market));
     }
 
     /**
-     * @method
-     * @name mercado#withdraw
      * @description make a withdrawal
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "tag", null));
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "tag", null));
         String tagWithdrawTag = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsWithdrawTag = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         this.checkAddress(address, code, tagWithdrawTag);
@@ -668,8 +605,8 @@ public class Mercado extends MercadoApi {
         //     }
         //
         Map<String, Object> responseData = this.safeDict(response, "response_data", new HashMap<String, Object>());
-        Map<String, Object> withdrawal = this.safeDict(responseData, "withdrawal", (Map<String, Object>) null);
-        return this.parseTransaction(withdrawal, currency);
+        Map<String, Object> withdrawal = this.safeDict(responseData, "withdrawal", null);
+        return new Transaction(this.parseTransaction(withdrawal, currency));
     }
 
     public Map<String, Object> parseTransaction(Map<String, Object> transaction, Map<String, Object> currency) {
@@ -716,23 +653,16 @@ public class Mercado extends MercadoApi {
     }
 
     /**
-     * @method
-     * @name mercado#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "15m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -750,28 +680,19 @@ public class Mercado extends MercadoApi {
             (request).put("to", to);
             (request).put("from", (java.util.Objects.requireNonNullElse(to, 0L).longValue() - ((java.util.Objects.requireNonNullElse(limitResolved, 0L).longValue() * (long) (this.parseTimeframe(timeframe))))));
         }
-        Map<String, Object> response = (this.v4PublicNetGetCandles(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v4PublicNetGetCandles(this.extend(request, params))).join();
         // parseTradingViewOHLCV applies the same default 't','o','h','l','c','v' column names and
         // then parseOHLCVs, and takes the raw response without narrowing it to a candle matrix
-        return this.parseTradingViewOHLCV(response, market, timeframe, since, limitResolved);
+        return BaseExchange.toArray(this.parseTradingViewOHLCV(response, market, timeframe, since, limitResolved), OHLCV.class, OHLCV::new);
     }
 
-    /**
-     * @method
-     * @name mercado#fetchOrders
-     * @description fetches information on multiple orders made by the user
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    /** @description fetches information on multiple orders made by the user */
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOrders() requires a symbol argument"));
         }
@@ -781,28 +702,22 @@ public class Mercado extends MercadoApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("coin_pair", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.privatePostListOrders(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostListOrders(this.extend(request, params))).join();
         Map<String, Object> responseData = this.safeDict(response, "response_data", new HashMap<String, Object>());
-        List<Object> orders = (List<Object>) (Object) (this.safeList(responseData, "orders", new ArrayList<Object>()));
-        return this.parseOrders(orders, market, since, limit, new HashMap<String, Object>());
+        List<Object> orders = this.safeList(responseData, "orders", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(orders, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name mercado#fetchOpenOrders
      * @description fetch all unfilled currently open orders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of open order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOpenOrders() requires a symbol argument"));
         }
@@ -813,28 +728,19 @@ public class Mercado extends MercadoApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("coin_pair", ((market) == null ? null : (market).get("id")));
         request.put("status_list", "[2]");
-        Map<String, Object> response = (this.privatePostListOrders(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostListOrders(this.extend(request, params))).join();
         Map<String, Object> responseData = this.safeDict(response, "response_data", new HashMap<String, Object>());
-        List<Object> orders = (List<Object>) (Object) (this.safeList(responseData, "orders", new ArrayList<Object>()));
-        return this.parseOrders(orders, market, since, limit, new HashMap<String, Object>());
+        List<Object> orders = this.safeList(responseData, "orders", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(orders, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
-    /**
-     * @method
-     * @name mercado#fetchMyTrades
-     * @description fetch all trades made by the user
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
-     */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    /** @description fetch all trades made by the user */
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchMyTrades() requires a symbol argument"));
         }
@@ -845,18 +751,18 @@ public class Mercado extends MercadoApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("coin_pair", ((market) == null ? null : (market).get("id")));
         request.put("has_fills", true);
-        Map<String, Object> response = (this.privatePostListOrders(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostListOrders(this.extend(request, params))).join();
         Map<String, Object> responseData = this.safeDict(response, "response_data", new HashMap<String, Object>());
-        List<Object> ordersRaw = (List<Object>) (Object) (this.safeList(responseData, "orders", new ArrayList<Object>()));
+        List<Object> ordersRaw = this.safeList(responseData, "orders", new ArrayList<Object>());
         List<Object> orders = this.parseOrders(ordersRaw, market, since, limit, new HashMap<String, Object>());
         List<Object> trades = this.ordersToTrades(orders);
-        return this.filterBySymbolSinceLimit(trades, (String) (((market) == null ? null : (market).get("symbol"))), since, limit, false);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(trades, (String) (((market) == null ? null : (market).get("symbol"))), since, limit, false), Trade.class, Trade::new);
     }
 
     public List<Object> ordersToTrades(List<Object> orders) {
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (orders).size()); i++) {
-            List<Object> trades = (List<Object>) (Object) (this.safeList(this.safeDict(orders, i, (Map<String, Object>) null), "trades", new ArrayList<Object>()));
+            List<Object> trades = this.safeList(this.safeDict(orders, i, null), "trades", new ArrayList<Object>());
             for (int y = 0; y < (int) ((long) (trades).size()); y++) {
                 (result).add(((trades) == null || (y) < 0 || (y) >= (trades).size() ? null : (trades).get(y)));
             }
@@ -869,22 +775,22 @@ public class Mercado extends MercadoApi {
         return this.milliseconds();
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String apiUrl = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), apiName);
         if (((apiUrl) == null)) {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
         }
         String url = (apiUrl + "/");
-        Map<String, Object> query = (Map<String, Object>) (this.omit(parameters, this.extractParams(path)));
+        Map<String, Object> query = (Map<String, Object>) (this.omit(params, this.extractParams(path)));
         Boolean isPublic = (((((java.util.Objects.equals(apiName, "public"))) || ((java.util.Objects.equals(apiName, "v4Public"))))) || ((java.util.Objects.equals(apiName, "v4PublicNet"))));
         String privateBody = "";
-        Map<String, Object> privateHeaders = (Map<String, Object>) null;
+        Map<String, Object> privateHeaders = null;
         if (Boolean.TRUE.equals(isPublic)) {
-            url = (url + this.implodeParams(path, parameters));
+            url = (url + this.implodeParams(path, params));
             if ((((long) (new ArrayList<String>((query).keySet())).size()) > (0L))) {
                 url = (url + ("?" + this.urlencode(query)));
             }
@@ -896,7 +802,7 @@ public class Mercado extends MercadoApi {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("tapi_method", path);
             _m0.put("tapi_nonce", nonce);
-            privateBody = this.urlencode(this.extend(_m0, parameters));
+            privateBody = this.urlencode(this.extend(_m0, params));
             String auth = (((("/tapi/" + this.version) + "/") + "?") + privateBody);
             Map<String, Object> _m1 = new HashMap<String, Object>();
             _m1.put("Content-Type", "application/x-www-form-urlencoded");
@@ -910,7 +816,7 @@ public class Mercado extends MercadoApi {
         }
         Map<String, Object> requestHeaders = privateHeaders;
         if (Boolean.TRUE.equals(isPublic)) {
-            requestHeaders = (Map<String, Object>) null;
+            requestHeaders = null;
         }
         Map<String, Object> _m2 = new HashMap<String, Object>();
         _m2.put("url", url);

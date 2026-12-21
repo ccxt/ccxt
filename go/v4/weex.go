@@ -866,7 +866,7 @@ func (this *Weex) FetchStatusAsync(optionalArgs ...any) <-chan AsyncResult[Statu
 	go this.fetchStatusBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ...any) any {
+func (this *Weex) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -883,7 +883,6 @@ func (this *Weex) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ...a
 		"url":     nil,
 		"info":    response,
 	})}
-	return nil
 }
 
 /**
@@ -901,7 +900,7 @@ func (this *Weex) FetchTimeAsync(optionalArgs ...any) <-chan AsyncResult[*int64]
 	go this.fetchTimeBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...any) any {
+func (this *Weex) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -917,14 +916,13 @@ func (this *Weex) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...any
 			panic(r.Err)
 		}
 		ch <- AsyncResult[*int64]{Value: this.SafeInteger(r.Value, "serverTime")}
-		return nil
+		return
 	}
 	r1 := <-this.PublicGetApiV3Time(paramsMarketType)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	ch <- AsyncResult[*int64]{Value: this.SafeInteger(r1.Value, "serverTime")}
-	return nil
 }
 
 /**
@@ -940,7 +938,7 @@ func (this *Weex) FetchCurrenciesAsync(optionalArgs ...any) <-chan AsyncResult[m
 	go this.fetchCurrenciesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *Weex) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1060,7 +1058,6 @@ func (this *Weex) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optio
 	//     ]
 	//
 	ch <- AsyncResult[map[string]any]{Value: this.ParseCurrencies(response)}
-	return nil
 }
 
 func (this *Weex) ParseCurrency(rawCurrency any) map[string]any {
@@ -1159,7 +1156,7 @@ func (this *Weex) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncResult[[]Ma
 	go this.fetchMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
+func (this *Weex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1186,7 +1183,6 @@ func (this *Weex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optio
 	}
 	var result []any = this.ArrayConcat(spotArray, contractArray)
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ParseMarkets(result))}
-	return nil
 }
 
 func (this *Weex) ParseMarket(market any) map[string]any {
@@ -1379,7 +1375,7 @@ func (this *Weex) FetchTickersAsync(optionalArgs ...any) <-chan AsyncResult[map[
 	go this.fetchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Weex) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -1463,10 +1459,9 @@ func (this *Weex) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optio
 	rows1, _ := (response).([]any)
 	if rows1 != nil {
 		ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(response, symbolsNormalized))}
-		return nil
+		return
 	}
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers([]any{response}, symbolsNormalized))}
-	return nil
 }
 
 /**
@@ -1485,7 +1480,7 @@ func (this *Weex) FetchBidsAsksAsync(optionalArgs ...any) <-chan AsyncResult[map
 	go this.fetchBidsAsksBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Weex) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -1532,7 +1527,6 @@ func (this *Weex) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], opti
 		results = append(results, TickerToMap(this.ParseTicker(rawTicker, tickerMarket)))
 	}
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.FilterByArrayTickers(results, "symbol", symbolsNormalized))}
-	return nil
 }
 
 func (this *Weex) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
@@ -1647,7 +1641,7 @@ func (this *Weex) FetchLastPricesAsync(optionalArgs ...any) <-chan AsyncResult[m
 	go this.fetchLastPricesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchLastPricesBody(ch chan AsyncResult[map[string]LastPrice], optionalArgs ...any) any {
+func (this *Weex) fetchLastPricesBody(ch chan AsyncResult[map[string]LastPrice], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -1678,7 +1672,6 @@ func (this *Weex) fetchLastPricesBody(ch chan AsyncResult[map[string]LastPrice],
 	//     ]
 	//
 	ch <- AsyncResult[map[string]LastPrice]{Value: LastPriceMapFromMap(this.ParseLastPrices(response, symbolsNormalized))}
-	return nil
 }
 
 func (this *Weex) ParseLastPrice(entry map[string]any, optionalArgs ...any) map[string]any {
@@ -1716,7 +1709,7 @@ func (this *Weex) FetchMarkPriceAsync(symbol string, optionalArgs ...any) <-chan
 	go this.fetchMarkPriceBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchMarkPriceBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) any {
+func (this *Weex) fetchMarkPriceBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1755,7 +1748,6 @@ func (this *Weex) fetchMarkPriceBody(ch chan AsyncResult[Ticker], symbol string,
 		ticker["markPrice"] = this.SafeString(ticker, "price")
 	}
 	ch <- AsyncResult[Ticker]{Value: this.ParseTicker(ticker, market)}
-	return nil
 }
 
 /**
@@ -1772,7 +1764,7 @@ func (this *Weex) FetchMarkPricesAsync(optionalArgs ...any) <-chan AsyncResult[m
 	go this.fetchMarkPricesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchMarkPricesBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Weex) fetchMarkPricesBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -1805,7 +1797,6 @@ func (this *Weex) fetchMarkPricesBody(ch chan AsyncResult[map[string]Ticker], op
 	//     ]
 	//
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(response, symbolsNormalized))}
-	return nil
 }
 
 /**
@@ -1824,7 +1815,7 @@ func (this *Weex) FetchOrderBookAsync(symbol string, optionalArgs ...any) <-chan
 	go this.fetchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) any {
+func (this *Weex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -1867,7 +1858,6 @@ func (this *Weex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol stri
 	var orderbook map[string]any = this.ParseOrderBook(response, symbol)
 	orderbook["nonce"] = this.SafeInteger(response, "lastUpdateId")
 	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(orderbook)}
-	return nil
 }
 
 func (this *Weex) RequestDepthAsync(market map[string]any, request map[string]any) <-chan AsyncResult[map[string]any] {
@@ -1875,7 +1865,7 @@ func (this *Weex) RequestDepthAsync(market map[string]any, request map[string]an
 	go this.requestDepthBody(ch, market, request)
 	return ch
 }
-func (this *Weex) requestDepthBody(ch chan AsyncResult[map[string]any], market map[string]any, request map[string]any) any {
+func (this *Weex) requestDepthBody(ch chan AsyncResult[map[string]any], market map[string]any, request map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if *this.SafeBool(market, "spot", false) {
@@ -1884,14 +1874,13 @@ func (this *Weex) requestDepthBody(ch chan AsyncResult[map[string]any], market m
 			panic(r.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r.Value}
-		return nil
+		return
 	}
 	r1 := <-this.ContractGetCapiV3MarketDepth(request)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	ch <- AsyncResult[map[string]any]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -1916,7 +1905,7 @@ func (this *Weex) FetchOHLCVAsync(symbol string, timeframe *string, since *int64
 	go this.fetchOHLCVBody(ch, symbol, timeframe, since, limit, params)
 	return ch
 }
-func (this *Weex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Weex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if timeframe == nil {
@@ -1939,14 +1928,14 @@ func (this *Weex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, ti
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]OHLCV]{Value: r1.Value}
-		return nil
+		return
 	} else {
 		r2 := <-this.FetchContractOHLCVAsync(symbol, timeframe, since, limit, params)
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
 		ch <- AsyncResult[[]OHLCV]{Value: r2.Value}
-		return nil
+		return
 	}
 }
 
@@ -1968,7 +1957,7 @@ func (this *Weex) FetchSpotOHLCVAsync(symbol string, optionalArgs ...any) <-chan
 	go this.fetchSpotOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchSpotOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, optionalArgs ...any) any {
+func (this *Weex) fetchSpotOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var timeframe string = GetArgString(optionalArgs, 0, "1m")
@@ -1992,7 +1981,6 @@ func (this *Weex) fetchSpotOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 	}
 	var response []any = r1.Value
 	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(response, market, timeframe, since, limit, false))}
-	return nil
 }
 
 /**
@@ -2019,7 +2007,7 @@ func (this *Weex) FetchContractOHLCVAsync(symbol string, optionalArgs ...any) <-
 	go this.fetchContractOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchContractOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, optionalArgs ...any) any {
+func (this *Weex) fetchContractOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var timeframe string = GetArgString(optionalArgs, 0, "1m")
@@ -2043,7 +2031,7 @@ func (this *Weex) fetchContractOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol st
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(r1.Value)}
-		return nil
+		return
 	}
 	var until *int64 = this.SafeInteger(paramsPaginate, "until")
 	historical, paramsHistorical := this.HandleOptionBoolAndParams(paramsPaginate, "fetchOHLCV", "historical", false)
@@ -2072,7 +2060,7 @@ func (this *Weex) fetchContractOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol st
 	var useHistory bool = ((historical) || (since != nil)) || (until != nil)
 	if useHistory {
 		if priceType != nil {
-			request["priceType"] = priceType
+			request["priceType"] = *priceType
 		}
 		var now int64 = this.Milliseconds()
 		var startTime *int64 = since
@@ -2109,7 +2097,11 @@ func (this *Weex) fetchContractOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol st
 		if endTime > now {
 			endTime = now
 		}
-		request["startTime"] = startTime
+		if startTime != nil {
+			request["startTime"] = *startTime
+		} else {
+			request["startTime"] = nil
+		}
 		request["endTime"] = endTime
 		r2 := <-this.ContractGetCapiV3MarketHistoryKlines(this.Extend(request, paramsOmitted))
 		if r2.Err != nil {
@@ -2117,10 +2109,10 @@ func (this *Weex) fetchContractOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol st
 		}
 		var history []any = r2.Value
 		ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(history, market, timeframe, since, limitResolved, false))}
-		return nil
+		return
 	}
 	if limitResolved != nil {
-		request["limit"] = limitResolved
+		request["limit"] = *limitResolved
 	}
 	if priceType != nil && *priceType == "MARK" {
 		r3 := <-this.ContractGetCapiV3MarketMarkPriceKlines(this.Extend(request, paramsOmitted))
@@ -2129,7 +2121,7 @@ func (this *Weex) fetchContractOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol st
 		}
 		var markKlines []any = r3.Value
 		ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(markKlines, market, timeframe, since, limitResolved, false))}
-		return nil
+		return
 	}
 	if priceType != nil && *priceType == "INDEX" {
 		r4 := <-this.ContractGetCapiV3MarketIndexPriceKlines(this.Extend(request, paramsOmitted))
@@ -2138,7 +2130,7 @@ func (this *Weex) fetchContractOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol st
 		}
 		var indexKlines []any = r4.Value
 		ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(indexKlines, market, timeframe, since, limitResolved, false))}
-		return nil
+		return
 	}
 	r5 := <-this.ContractGetCapiV3MarketKlines(this.Extend(request, paramsOmitted))
 	if r5.Err != nil {
@@ -2146,7 +2138,6 @@ func (this *Weex) fetchContractOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol st
 	}
 	var klines []any = r5.Value
 	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(klines, market, timeframe, since, limitResolved, false))}
-	return nil
 }
 
 func (this *Weex) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
@@ -2170,7 +2161,7 @@ func (this *Weex) FetchTradesAsync(symbol string, since *int64, limit *int64, pa
 	go this.fetchTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Weex) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) any {
+func (this *Weex) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -2226,7 +2217,6 @@ func (this *Weex) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, s
 	}
 	var trades []any = tern2
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(trades, market, since, limit))}
-	return nil
 }
 
 func (this *Weex) ParseTrade(trade any, optionalArgs ...any) Trade {
@@ -2379,7 +2369,7 @@ func (this *Weex) FetchOpenInterestAsync(symbol string, optionalArgs ...any) <-c
 	go this.fetchOpenInterestBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchOpenInterestBody(ch chan AsyncResult[OpenInterest], symbol string, optionalArgs ...any) any {
+func (this *Weex) fetchOpenInterestBody(ch chan AsyncResult[OpenInterest], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2399,7 +2389,6 @@ func (this *Weex) fetchOpenInterestBody(ch chan AsyncResult[OpenInterest], symbo
 	}
 	var response map[string]any = r1.Value
 	ch <- AsyncResult[OpenInterest]{Value: this.ParseOpenInterest(response, market)}
-	return nil
 }
 
 func (this *Weex) ParseOpenInterest(interest any, optionalArgs ...any) OpenInterest {
@@ -2439,7 +2428,7 @@ func (this *Weex) FetchFundingRatesAsync(optionalArgs ...any) <-chan AsyncResult
 	go this.fetchFundingRatesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchFundingRatesBody(ch chan AsyncResult[map[string]FundingRate], optionalArgs ...any) any {
+func (this *Weex) fetchFundingRatesBody(ch chan AsyncResult[map[string]FundingRate], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -2481,7 +2470,6 @@ func (this *Weex) fetchFundingRatesBody(ch chan AsyncResult[map[string]FundingRa
 	//     ]
 	//
 	ch <- AsyncResult[map[string]FundingRate]{Value: FundingRateMapFromMap(this.ParseFundingRates(response, symbolsNormalized))}
-	return nil
 }
 
 func (this *Weex) ParseFundingRate(contract map[string]any, optionalArgs ...any) FundingRate {
@@ -2538,7 +2526,7 @@ func (this *Weex) FetchFundingRateHistoryAsync(optionalArgs ...any) <-chan Async
 	go this.fetchFundingRateHistoryBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateHistory], optionalArgs ...any) any {
+func (this *Weex) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateHistory], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -2559,10 +2547,10 @@ func (this *Weex) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateH
 		"symbol": market["id"],
 	}
 	if since != nil {
-		request["startTime"] = since
+		request["startTime"] = *since
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	requestUntil, paramsUntil := this.HandleUntilOption("endTime", request, params)
 	r1 := <-this.ContractGetCapiV3MarketFundingRate(this.Extend(requestUntil, paramsUntil))
@@ -2571,7 +2559,6 @@ func (this *Weex) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateH
 	}
 	var response []any = r1.Value
 	ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(this.ParseFundingRateHistories(response, market, since, limit))}
-	return nil
 }
 
 func (this *Weex) ParseFundingRateHistory(contract any, optionalArgs ...any) FundingRateHistory {
@@ -2612,7 +2599,7 @@ func (this *Weex) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncResult[Bala
 	go this.fetchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) any {
+func (this *Weex) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2660,7 +2647,7 @@ func (this *Weex) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs .
 			panic(r.Err)
 		}
 		ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalanceList(r.Value))}
-		return nil
+		return
 	} else {
 		//
 		//     [
@@ -2679,14 +2666,14 @@ func (this *Weex) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs .
 				panic(r1.Err)
 			}
 			ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalanceList(r1.Value))}
-			return nil
+			return
 		}
 		r2 := <-this.ContractPrivateGetCapiV3AccountBalance(paramsMarketType)
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
 		ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalanceList(r2.Value))}
-		return nil
+		return
 	}
 }
 
@@ -2747,7 +2734,7 @@ func (this *Weex) FetchTransfersAsync(optionalArgs ...any) <-chan AsyncResult[[]
 	go this.fetchTransfersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], optionalArgs ...any) any {
+func (this *Weex) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -2773,13 +2760,13 @@ func (this *Weex) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], optio
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]TransferEntry]{Value: TransferEntriesFromList(r1.Value)}
-		return nil
+		return
 	}
 	if since != nil {
-		request["after"] = since
+		request["after"] = *since
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	requestUntil, paramsUntil := this.HandleUntilOption("before", request, paramsPaginate)
 	r2 := <-this.PrivateGetApiV3AccountTransferRecords(this.Extend(requestUntil, paramsUntil))
@@ -2802,7 +2789,6 @@ func (this *Weex) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], optio
 	//     ]
 	//
 	ch <- AsyncResult[[]TransferEntry]{Value: TransferEntriesFromList(this.ParseTransfers(response, currency, since, limit))}
-	return nil
 }
 
 func (this *Weex) ParseTransfer(transfer map[string]any, optionalArgs ...any) TransferEntry {
@@ -2854,7 +2840,7 @@ func (this *Weex) CreateOrderAsync(symbol string, typeVar string, side string, a
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Weex) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Weex) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -2872,7 +2858,7 @@ func (this *Weex) createOrderBody(ch chan AsyncResult[Order], symbol string, typ
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[Order]{Value: r1.Value}
-		return nil
+		return
 	} else {
 		var sandboxMode *bool = this.SafeBool(this.Options, "sandboxMode", false)
 		if sandboxMode != nil && *sandboxMode {
@@ -2883,7 +2869,7 @@ func (this *Weex) createOrderBody(ch chan AsyncResult[Order], symbol string, typ
 			panic(r2.Err)
 		}
 		ch <- AsyncResult[Order]{Value: r2.Value}
-		return nil
+		return
 	}
 }
 
@@ -2907,7 +2893,7 @@ func (this *Weex) CreateSpotOrderAsync(symbol string, typeVar string, side strin
 	go this.createSpotOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Weex) createSpotOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Weex) createSpotOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -2937,7 +2923,6 @@ func (this *Weex) createSpotOrderBody(ch chan AsyncResult[Order], symbol string,
 		panic(NullResponse(this.Id + " parseOrder() returned empty response"))
 	}
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(response, market)}
-	return nil
 }
 
 func (this *Weex) CreateSpotOrderRequest(symbol *string, typeVar *string, side *string, amount *float64, optionalArgs ...any) map[string]any {
@@ -2969,7 +2954,11 @@ func (this *Weex) CreateSpotOrderRequest(symbol *string, typeVar *string, side *
 		var ptr1 string = *partner + "-" + this.Uuid22()
 		clientOrderId = &ptr1
 	}
-	request["newClientOrderId"] = clientOrderId
+	if clientOrderId != nil {
+		request["newClientOrderId"] = *clientOrderId
+	} else {
+		request["newClientOrderId"] = nil
+	}
 	// timeInForce is passed directly from params
 	return this.Extend(request, paramsOmitted)
 }
@@ -3010,7 +2999,7 @@ func (this *Weex) CreateContractOrderAsync(symbol string, typeVar string, side s
 	go this.createContractOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Weex) createContractOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Weex) createContractOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -3038,7 +3027,7 @@ func (this *Weex) createContractOrderBody(ch chan AsyncResult[Order], symbol str
 			panic(NullResponse(this.Id + " createOrder() returned empty response"))
 		}
 		ch <- AsyncResult[Order]{Value: this.ParseOrder(algoOrder, market)}
-		return nil
+		return
 	}
 	if sandboxMode != nil && *sandboxMode {
 		r2 := <-this.ContractPrivatePostCapiV3SimOrder(request)
@@ -3050,7 +3039,7 @@ func (this *Weex) createContractOrderBody(ch chan AsyncResult[Order], symbol str
 			panic(NullResponse(this.Id + " createOrder() returned empty response"))
 		}
 		ch <- AsyncResult[Order]{Value: this.ParseOrder(simulationOrder, market)}
-		return nil
+		return
 	}
 	r3 := <-this.ContractPrivatePostCapiV3Order(request)
 	if r3.Err != nil {
@@ -3061,7 +3050,6 @@ func (this *Weex) createContractOrderBody(ch chan AsyncResult[Order], symbol str
 		panic(NullResponse(this.Id + " createOrder() returned empty response"))
 	}
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(response, market)}
-	return nil
 }
 
 func (this *Weex) CreateContractOrderRequest(symbol *string, typeVar *string, side *string, amount *float64, optionalArgs ...any) map[string]any {
@@ -3132,7 +3120,11 @@ func (this *Weex) CreateContractOrderRequest(symbol *string, typeVar *string, si
 		if timeInForce != nil {
 			panic(BadRequest(this.Id + " createOrder() cannot use the timeInForce parameter with trigger orders"))
 		}
-		request["clientAlgoId"] = clientOrderId
+		if clientOrderId != nil {
+			request["clientAlgoId"] = *clientOrderId
+		} else {
+			request["clientAlgoId"] = nil
+		}
 		params["triggerPrice"] = this.PriceToPrecision(symbol, triggerPrice)
 		if isMarketOrder {
 			params["type"] = "STOP_MARKET"
@@ -3169,7 +3161,11 @@ func (this *Weex) CreateContractOrderRequest(symbol *string, typeVar *string, si
 		if (isStopLoss) && (isTakeProfit) {
 			panic(BadRequest(this.Id + " createOrder() cannot use both stopLossPrice and takeProfitPrice parameters at the same time"))
 		}
-		request["clientAlgoId"] = clientOrderId
+		if clientOrderId != nil {
+			request["clientAlgoId"] = *clientOrderId
+		} else {
+			request["clientAlgoId"] = nil
+		}
 		if isStopLoss {
 			var stopLossPriceType *string = this.SafeString2(params, "stopLossPriceType", "triggerPriceType")
 			if stopLossPriceType != nil {
@@ -3197,7 +3193,11 @@ func (this *Weex) CreateContractOrderRequest(symbol *string, typeVar *string, si
 		if (!(isMarketOrder)) && (timeInForce == nil) {
 			request["timeInForce"] = "GTC"
 		}
-		request["newClientOrderId"] = clientOrderId
+		if clientOrderId != nil {
+			request["newClientOrderId"] = *clientOrderId
+		} else {
+			request["newClientOrderId"] = nil
+		}
 		if hasStopLoss {
 			var stopLossTriggerPrice *float64 = this.SafeNumber2(stopLoss, "triggerPrice", "stopPrice")
 			request["slTriggerPrice"] = this.PriceToPrecision(symbol, stopLossTriggerPrice)
@@ -3246,7 +3246,7 @@ func (this *Weex) CancelOrderAsync(id string, optionalArgs ...any) <-chan AsyncR
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Weex) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Weex) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3271,7 +3271,7 @@ func (this *Weex) cancelOrderBody(ch chan AsyncResult[Order], id string, optiona
 	var clientOrderId *string = this.SafeString(paramsMarketType, "clientOrderId")
 	var paramsOmitted map[string]any = this.OmitDict(paramsMarketType, []string{"clientOrderId", "trigger"})
 	if clientOrderId != nil {
-		request["origClientOrderId"] = clientOrderId
+		request["origClientOrderId"] = *clientOrderId
 	} else if id == "" {
 		panic(ArgumentsRequired(this.Id + " cancelOrder() requires an id argument or clientOrderId parameter"))
 	} else {
@@ -3302,7 +3302,7 @@ func (this *Weex) cancelOrderBody(ch chan AsyncResult[Order], id string, optiona
 			panic(NullResponse(this.Id + " parseOrder() returned empty response"))
 		}
 		ch <- AsyncResult[Order]{Value: OrderFromMap(this.Extend(OrderToMap(this.ParseOrder(spotResponse, market)), extendedParams))}
-		return nil
+		return
 	}
 	if trigger != nil && *trigger {
 		r2 := <-this.ContractPrivateDeleteCapiV3AlgoOrder(this.Extend(request, paramsOmitted))
@@ -3314,7 +3314,7 @@ func (this *Weex) cancelOrderBody(ch chan AsyncResult[Order], id string, optiona
 			panic(NullResponse(this.Id + " parseOrder() returned empty response"))
 		}
 		ch <- AsyncResult[Order]{Value: OrderFromMap(this.Extend(OrderToMap(this.ParseOrder(algoResponse, market)), extendedParams))}
-		return nil
+		return
 	}
 	r3 := <-this.ContractPrivateDeleteCapiV3Order(this.Extend(request, paramsOmitted))
 	if r3.Err != nil {
@@ -3325,7 +3325,6 @@ func (this *Weex) cancelOrderBody(ch chan AsyncResult[Order], id string, optiona
 		panic(NullResponse(this.Id + " parseOrder() returned empty response"))
 	}
 	ch <- AsyncResult[Order]{Value: OrderFromMap(this.Extend(OrderToMap(this.ParseOrder(response, market)), extendedParams))}
-	return nil
 }
 
 /**
@@ -3346,7 +3345,7 @@ func (this *Weex) CancelAllOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[
 	go this.cancelAllOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Weex) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Weex) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3378,7 +3377,7 @@ func (this *Weex) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r1.Value, market, nil, nil, extendedParams))}
-		return nil
+		return
 	}
 	if trigger != nil && *trigger {
 		r2 := <-this.ContractPrivateDeleteCapiV3AlgoOpenOrders(this.Extend(request, paramsOmitted))
@@ -3386,14 +3385,13 @@ func (this *Weex) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs
 			panic(r2.Err)
 		}
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r2.Value, market, nil, nil, extendedParams))}
-		return nil
+		return
 	}
 	r3 := <-this.ContractPrivateDeleteCapiV3AllOpenOrders(this.Extend(request, paramsOmitted))
 	if r3.Err != nil {
 		panic(r3.Err)
 	}
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r3.Value, market, nil, nil, extendedParams))}
-	return nil
 }
 
 /**
@@ -3414,7 +3412,7 @@ func (this *Weex) CancelOrdersAsync(ids []string, optionalArgs ...any) <-chan As
 	go this.cancelOrdersBody(ch, ids, optionalArgs...)
 	return ch
 }
-func (this *Weex) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, optionalArgs ...any) any {
+func (this *Weex) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3460,7 +3458,7 @@ func (this *Weex) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, o
 		var spotResponse map[string]any = r1.Value
 		spotOrders, _ := spotResponse["orderList"].([]any)
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(spotOrders, market, nil, nil, extendedParams))}
-		return nil
+		return
 	}
 	r2 := <-this.ContractPrivateDeleteCapiV3BatchOrders(this.Extend(request, paramsOmitted))
 	if r2.Err != nil {
@@ -3469,7 +3467,6 @@ func (this *Weex) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, o
 	var contractResponse map[string]any = r2.Value
 	contractOrders, _ := contractResponse["orderList"].([]any)
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(contractOrders, market, nil, nil, extendedParams))}
-	return nil
 }
 
 /**
@@ -3490,7 +3487,7 @@ func (this *Weex) FetchOrderAsync(id string, optionalArgs ...any) <-chan AsyncRe
 	go this.fetchOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Weex) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3514,7 +3511,7 @@ func (this *Weex) fetchOrderBody(ch chan AsyncResult[Order], id string, optional
 	var clientOrderId *string = this.SafeString(paramsMarketType, "clientOrderId")
 	var paramsOmitted map[string]any = this.OmitDict(paramsMarketType, "clientOrderId")
 	if clientOrderId != nil {
-		request["origClientOrderId"] = clientOrderId
+		request["origClientOrderId"] = *clientOrderId
 	} else if id == "" {
 		panic(ArgumentsRequired(this.Id + " fetchOrder() requires an id argument or clientOrderId parameter for spot markets"))
 	} else {
@@ -3548,7 +3545,7 @@ func (this *Weex) fetchOrderBody(ch chan AsyncResult[Order], id string, optional
 			panic(NullResponse(this.Id + " parseOrder() returned empty response"))
 		}
 		ch <- AsyncResult[Order]{Value: this.ParseOrder(spotOrder, market)}
-		return nil
+		return
 	}
 	r2 := <-this.ContractPrivateGetCapiV3Order(this.Extend(request, paramsOmitted))
 	if r2.Err != nil {
@@ -3559,7 +3556,6 @@ func (this *Weex) fetchOrderBody(ch chan AsyncResult[Order], id string, optional
 		panic(NullResponse(this.Id + " parseOrder() returned empty response"))
 	}
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(contractOrder, market)}
-	return nil
 }
 
 /**
@@ -3582,7 +3578,7 @@ func (this *Weex) FetchOpenOrdersAsync(symbol *string, since *int64, limit *int6
 	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Weex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Weex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -3611,7 +3607,7 @@ func (this *Weex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *stri
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(r1.Value)}
-		return nil
+		return
 	}
 	var request map[string]any = map[string]any{}
 	if symbol != nil {
@@ -3646,13 +3642,13 @@ func (this *Weex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *stri
 			panic(r2.Err)
 		}
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r2.Value, market, since, limit, extendedParams))}
-		return nil
+		return
 	} else {
 		if since != nil {
-			request["startTime"] = since
+			request["startTime"] = *since
 		}
 		if limit != nil {
-			request["limit"] = limit
+			request["limit"] = *limit
 		}
 		requestUntil, paramsUntil := this.HandleUntilOption("endTime", request, paramsPaginate)
 		var trigger *bool = this.SafeBool(paramsUntil, "trigger", false)
@@ -3694,7 +3690,7 @@ func (this *Weex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *stri
 				panic(r3.Err)
 			}
 			ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r3.Value, market, since, limit, extendedParams))}
-			return nil
+			return
 		} else {
 			//
 			//     [
@@ -3725,7 +3721,7 @@ func (this *Weex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *stri
 				panic(r4.Err)
 			}
 			ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r4.Value, market, since, limit, extendedParams))}
-			return nil
+			return
 		}
 	}
 }
@@ -3750,7 +3746,7 @@ func (this *Weex) FetchClosedOrdersAsync(symbol *string, since *int64, limit *in
 	go this.fetchClosedOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Weex) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Weex) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -3777,7 +3773,7 @@ func (this *Weex) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *st
 		}
 		var spotOrders []Order = r1.Value
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBy(OrdersToList(spotOrders), "status", "closed"))}
-		return nil
+		return
 	}
 	r2 := <-this.FetchCanceledAndClosedOrdersAsync(symbol, since, limit, paramsMarketType)
 	if r2.Err != nil {
@@ -3785,7 +3781,6 @@ func (this *Weex) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *st
 	}
 	var contractOrders []Order = r2.Value
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBy(OrdersToList(contractOrders), "status", "closed"))}
-	return nil
 }
 
 /**
@@ -3808,7 +3803,7 @@ func (this *Weex) FetchCanceledOrdersAsync(optionalArgs ...any) <-chan AsyncResu
 	go this.fetchCanceledOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Weex) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3836,7 +3831,7 @@ func (this *Weex) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], optional
 		}
 		var spotOrders []Order = r1.Value
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBy(OrdersToList(spotOrders), "status", "canceled"))}
-		return nil
+		return
 	}
 	r2 := <-this.FetchCanceledAndClosedOrdersAsync(symbol, since, limit, paramsMarketType)
 	if r2.Err != nil {
@@ -3844,7 +3839,6 @@ func (this *Weex) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], optional
 	}
 	var contractOrders []Order = r2.Value
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBy(OrdersToList(contractOrders), "status", "canceled"))}
-	return nil
 }
 
 /**
@@ -3865,7 +3859,7 @@ func (this *Weex) FetchOrdersAsync(symbol *string, since *int64, limit *int64, p
 	go this.fetchOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Weex) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Weex) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -3892,13 +3886,13 @@ func (this *Weex) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, 
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(r1.Value)}
-		return nil
+		return
 	}
 	var request map[string]any = map[string]any{
 		"symbol": market["id"],
 	}
 	if since != nil {
-		request["startTime"] = since
+		request["startTime"] = *since
 	}
 	if limit != nil {
 		request["limit"] = min(*limit, maxLimit)
@@ -3930,7 +3924,6 @@ func (this *Weex) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, 
 	//     ]
 	//
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(response, market, since, limit))}
-	return nil
 }
 
 /**
@@ -3953,7 +3946,7 @@ func (this *Weex) FetchCanceledAndClosedOrdersAsync(optionalArgs ...any) <-chan 
 	go this.fetchCanceledAndClosedOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Weex) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3982,17 +3975,17 @@ func (this *Weex) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Order],
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(r1.Value)}
-		return nil
+		return
 	}
 	var request map[string]any = map[string]any{}
 	if symbol != nil {
 		request["symbol"] = this.ToSandboxMarketId(market)
 	}
 	if since != nil {
-		request["startTime"] = since
+		request["startTime"] = *since
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	requestUntil, paramsUntil := this.HandleUntilOption("endTime", request, paramsPaginate)
 	var sandboxMode *bool = this.SafeBool(this.Options, "sandboxMode", false)
@@ -4026,14 +4019,13 @@ func (this *Weex) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Order],
 			panic(r2.Err)
 		}
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r2.Value, market, since, limit))}
-		return nil
+		return
 	}
 	r3 := <-this.ContractPrivateGetCapiV3OrderHistory(this.Extend(requestUntil, paramsUntil))
 	if r3.Err != nil {
 		panic(r3.Err)
 	}
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r3.Value, market, since, limit))}
-	return nil
 }
 
 func (this *Weex) ParseOrder(order map[string]any, optionalArgs ...any) Order {
@@ -4280,7 +4272,7 @@ func (this *Weex) FetchOrderTradesAsync(id string, optionalArgs ...any) <-chan A
 	go this.fetchOrderTradesBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id string, optionalArgs ...any) any {
+func (this *Weex) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4301,7 +4293,6 @@ func (this *Weex) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id string, 
 		panic(r1.Err)
 	}
 	ch <- AsyncResult[[]Trade]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -4323,7 +4314,7 @@ func (this *Weex) FetchMyTradesAsync(symbol *string, since *int64, limit *int64,
 	go this.fetchMyTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Weex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Weex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -4352,17 +4343,17 @@ func (this *Weex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]Trade]{Value: TradesFromList(r1.Value)}
-		return nil
+		return
 	}
 	var request map[string]any = map[string]any{}
 	if symbol != nil {
 		request["symbol"] = this.SafeString(market, "id")
 	}
 	if since != nil {
-		request["startTime"] = since
+		request["startTime"] = *since
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	requestUntil, paramsUntil := this.HandleUntilOption("endTime", request, paramsPaginate)
 	if isSpot {
@@ -4394,7 +4385,7 @@ func (this *Weex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string
 		}
 		var trades []any = tern1
 		ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(trades, market, since, limit))}
-		return nil
+		return
 	} else {
 		//
 		//     [
@@ -4429,7 +4420,7 @@ func (this *Weex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string
 		}
 		var trades []any = tern2
 		ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(trades, market, since, limit))}
-		return nil
+		return
 	}
 }
 
@@ -4454,7 +4445,7 @@ func (this *Weex) FetchLedgerAsync(optionalArgs ...any) <-chan AsyncResult[[]Led
 	go this.fetchLedgerBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalArgs ...any) any {
+func (this *Weex) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4475,7 +4466,7 @@ func (this *Weex) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalAr
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(r1.Value)}
-		return nil
+		return
 	}
 	marketType, paramsMarketType := this.HandleMarketTypeAndParams("fetchLedger", nil, paramsPaginate)
 	v1, _ := SafeMapGet(this.Options, "accountsByType").(map[string]any)
@@ -4491,10 +4482,10 @@ func (this *Weex) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalAr
 			request["currency"] = currency["id"]
 		}
 		if since != nil {
-			request["startTime"] = since
+			request["startTime"] = *since
 		}
 		if limit != nil {
-			request["limit"] = limit
+			request["limit"] = *limit
 		}
 		requestUntil, paramsUntil := this.HandleUntilOption("endTime", request, paramsMarketType)
 		r2 := <-this.ContractPrivatePostCapiV3AccountIncome(this.Extend(requestUntil, paramsUntil))
@@ -4507,13 +4498,13 @@ func (this *Weex) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalAr
 			contractItems = []any{}
 		}
 		ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(this.ParseLedger(contractItems, currency, since, limit))}
-		return nil
+		return
 	} else if accountType != nil && *accountType == "funding" {
 		if since != nil {
-			request["startTime"] = since
+			request["startTime"] = *since
 		}
 		if limit != nil {
-			request["pageSize"] = limit
+			request["pageSize"] = *limit
 		}
 		requestUntil, paramsUntil := this.HandleUntilOption("endTime", request, paramsMarketType)
 		r3 := <-this.PrivatePostApiV3AccountFundingBills(this.Extend(requestUntil, paramsUntil))
@@ -4526,13 +4517,13 @@ func (this *Weex) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalAr
 			fundingItems = []any{}
 		}
 		ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(this.ParseLedger(fundingItems, currency, since, limit))}
-		return nil
+		return
 	} else {
 		if since != nil {
-			request["after"] = since
+			request["after"] = *since
 		}
 		if limit != nil {
-			request["limit"] = limit
+			request["limit"] = *limit
 		}
 		requestUntil, paramsUntil := this.HandleUntilOption("before", request, paramsMarketType)
 		r4 := <-this.PrivatePostApiV3AccountBills(this.Extend(requestUntil, paramsUntil))
@@ -4542,7 +4533,7 @@ func (this *Weex) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalAr
 		var billsResponse []any = r4.Value
 		var billsItems []any = billsResponse
 		ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(this.ParseLedger(billsItems, currency, since, limit))}
-		return nil
+		return
 	}
 }
 
@@ -4670,7 +4661,7 @@ func (this *Weex) FetchFundingHistoryAsync(optionalArgs ...any) <-chan AsyncResu
 	go this.fetchFundingHistoryBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory], optionalArgs ...any) any {
+func (this *Weex) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4690,7 +4681,7 @@ func (this *Weex) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory],
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(r1.Value)}
-		return nil
+		return
 	}
 	var market map[string]any = nil
 	var request map[string]any = map[string]any{
@@ -4704,10 +4695,10 @@ func (this *Weex) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory],
 		request["symbol"] = market["id"]
 	}
 	if since != nil {
-		request["startTime"] = since
+		request["startTime"] = *since
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	requestUntil, paramsUntil := this.HandleUntilOption("endTime", request, paramsPaginate)
 	// the exchange rejects startTime and endTime when either is sent alone, they only work as a pair
@@ -4748,7 +4739,6 @@ func (this *Weex) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory],
 		items = []any{}
 	}
 	ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(this.ParseIncomes(items, market, since, limit))}
-	return nil
 }
 
 func (this *Weex) ParseIncome(income map[string]any, optionalArgs ...any) map[string]any {
@@ -4795,7 +4785,7 @@ func (this *Weex) FetchPositionsAsync(optionalArgs ...any) <-chan AsyncResult[[]
 	go this.fetchPositionsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) any {
+func (this *Weex) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -4814,14 +4804,13 @@ func (this *Weex) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalAr
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.ParsePositions(r1.Value, symbolsNormalized))}
-		return nil
+		return
 	}
 	r2 := <-this.ContractPrivateGetCapiV3AccountPositionAllPosition(params)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
 	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.ParsePositions(r2.Value, symbolsNormalized))}
-	return nil
 }
 
 /**
@@ -4838,7 +4827,7 @@ func (this *Weex) FetchPositionAsync(symbol string, optionalArgs ...any) <-chan 
 	go this.fetchPositionBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchPositionBody(ch chan AsyncResult[Position], symbol string, optionalArgs ...any) any {
+func (this *Weex) fetchPositionBody(ch chan AsyncResult[Position], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4852,7 +4841,6 @@ func (this *Weex) fetchPositionBody(ch chan AsyncResult[Position], symbol string
 		row1 = positions[0]
 	}
 	ch <- AsyncResult[Position]{Value: row1}
-	return nil
 }
 
 /**
@@ -4870,7 +4858,7 @@ func (this *Weex) FetchPositionsForSymbolAsync(symbol string, optionalArgs ...an
 	go this.fetchPositionsForSymbolBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchPositionsForSymbolBody(ch chan AsyncResult[[]Position], symbol string, optionalArgs ...any) any {
+func (this *Weex) fetchPositionsForSymbolBody(ch chan AsyncResult[[]Position], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4890,7 +4878,7 @@ func (this *Weex) fetchPositionsForSymbolBody(ch chan AsyncResult[[]Position], s
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]Position]{Value: r1.Value}
-		return nil
+		return
 	}
 	var request map[string]any = map[string]any{
 		"symbol": market["id"],
@@ -4901,7 +4889,6 @@ func (this *Weex) fetchPositionsForSymbolBody(ch chan AsyncResult[[]Position], s
 	}
 	var response []any = r2.Value
 	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.ParsePositions(response, []string{marketSymbol}))}
-	return nil
 }
 
 func (this *Weex) ParsePosition(position map[string]any, optionalArgs ...any) Position {
@@ -5057,7 +5044,7 @@ func (this *Weex) CloseAllPositionsAsync(optionalArgs ...any) <-chan AsyncResult
 	go this.closeAllPositionsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Weex) closeAllPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) any {
+func (this *Weex) closeAllPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5083,7 +5070,6 @@ func (this *Weex) closeAllPositionsBody(ch chan AsyncResult[[]Position], optiona
 	//     ]
 	//
 	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.ParsePositions(response))}
-	return nil
 }
 
 /**
@@ -5101,7 +5087,7 @@ func (this *Weex) ClosePositionAsync(symbol string, optionalArgs ...any) <-chan 
 	go this.closePositionBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Weex) closePositionBody(ch chan AsyncResult[Order], symbol string, optionalArgs ...any) any {
+func (this *Weex) closePositionBody(ch chan AsyncResult[Order], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -5128,7 +5114,6 @@ func (this *Weex) closePositionBody(ch chan AsyncResult[Order], symbol string, o
 		order = map[string]any{}
 	}
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(order, market)}
-	return nil
 }
 
 /**
@@ -5145,7 +5130,7 @@ func (this *Weex) FetchTradingFeeAsync(symbol string, optionalArgs ...any) <-cha
 	go this.fetchTradingFeeBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface], symbol string, optionalArgs ...any) any {
+func (this *Weex) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5176,7 +5161,6 @@ func (this *Weex) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface], 
 	//     }
 	//
 	ch <- AsyncResult[TradingFeeInterface]{Value: this.ParseTradingFee(response, market)}
-	return nil
 }
 
 func (this *Weex) ParseTradingFee(fee map[string]any, optionalArgs ...any) TradingFeeInterface {
@@ -5214,7 +5198,7 @@ func (this *Weex) FetchMarginModeAsync(symbol string, optionalArgs ...any) <-cha
 	go this.fetchMarginModeBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchMarginModeBody(ch chan AsyncResult[MarginMode], symbol string, optionalArgs ...any) any {
+func (this *Weex) fetchMarginModeBody(ch chan AsyncResult[MarginMode], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5253,7 +5237,6 @@ func (this *Weex) fetchMarginModeBody(ch chan AsyncResult[MarginMode], symbol st
 		marginMode = map[string]any{}
 	}
 	ch <- AsyncResult[MarginMode]{Value: this.ParseMarginMode(marginMode, market)}
-	return nil
 }
 
 /**
@@ -5270,7 +5253,7 @@ func (this *Weex) FetchMarginModesAsync(optionalArgs ...any) <-chan AsyncResult[
 	go this.fetchMarginModesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchMarginModesBody(ch chan AsyncResult[map[string]MarginMode], optionalArgs ...any) any {
+func (this *Weex) fetchMarginModesBody(ch chan AsyncResult[map[string]MarginMode], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -5288,7 +5271,6 @@ func (this *Weex) fetchMarginModesBody(ch chan AsyncResult[map[string]MarginMode
 	}
 	var response []any = r1.Value
 	ch <- AsyncResult[map[string]MarginMode]{Value: MarginModeMapFromMap(this.ParseMarginModes(response, symbolsNormalized, "symbol", "swap"))}
-	return nil
 }
 
 func (this *Weex) ParseMarginMode(marginMode map[string]any, optionalArgs ...any) MarginMode {
@@ -5325,7 +5307,7 @@ func (this *Weex) SetMarginModeAsync(marginMode string, optionalArgs ...any) <-c
 	go this.setMarginModeBody(ch, marginMode, optionalArgs...)
 	return ch
 }
-func (this *Weex) setMarginModeBody(ch chan AsyncResult[map[string]any], marginMode string, optionalArgs ...any) any {
+func (this *Weex) setMarginModeBody(ch chan AsyncResult[map[string]any], marginMode string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -5349,7 +5331,6 @@ func (this *Weex) setMarginModeBody(ch chan AsyncResult[map[string]any], marginM
 		panic(r1.Err)
 	}
 	ch <- AsyncResult[map[string]any]{Value: r1.Value}
-	return nil
 }
 
 func (this *Weex) EncodeMarginMode(marginMode *string) string {
@@ -5378,7 +5359,7 @@ func (this *Weex) FetchLeverageAsync(symbol string, optionalArgs ...any) <-chan 
 	go this.fetchLeverageBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol string, optionalArgs ...any) any {
+func (this *Weex) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5405,7 +5386,6 @@ func (this *Weex) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol string
 		marginMode = map[string]any{}
 	}
 	ch <- AsyncResult[Leverage]{Value: this.ParseLeverage(marginMode, market)}
-	return nil
 }
 
 /**
@@ -5422,7 +5402,7 @@ func (this *Weex) FetchLeveragesAsync(optionalArgs ...any) <-chan AsyncResult[ma
 	go this.fetchLeveragesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchLeveragesBody(ch chan AsyncResult[map[string]Leverage], optionalArgs ...any) any {
+func (this *Weex) fetchLeveragesBody(ch chan AsyncResult[map[string]Leverage], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -5440,7 +5420,6 @@ func (this *Weex) fetchLeveragesBody(ch chan AsyncResult[map[string]Leverage], o
 	}
 	var response []any = r1.Value
 	ch <- AsyncResult[map[string]Leverage]{Value: LeverageMapFromMap(this.ParseLeverages(response, symbolsNormalized, "symbol", "swap"))}
-	return nil
 }
 
 func (this *Weex) ParseLeverage(leverage map[string]any, optionalArgs ...any) Leverage {
@@ -5488,7 +5467,7 @@ func (this *Weex) SetLeverageAsync(leverage int64, optionalArgs ...any) <-chan A
 	go this.setLeverageBody(ch, leverage, optionalArgs...)
 	return ch
 }
-func (this *Weex) setLeverageBody(ch chan AsyncResult[map[string]any], leverage int64, optionalArgs ...any) any {
+func (this *Weex) setLeverageBody(ch chan AsyncResult[map[string]any], leverage int64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -5526,7 +5505,6 @@ func (this *Weex) setLeverageBody(ch chan AsyncResult[map[string]any], leverage 
 		panic(r1.Err)
 	}
 	ch <- AsyncResult[map[string]any]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -5543,7 +5521,7 @@ func (this *Weex) FetchPositionModeAsync(optionalArgs ...any) <-chan AsyncResult
 	go this.fetchPositionModeBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Weex) fetchPositionModeBody(ch chan AsyncResult[PositionModeInfo], optionalArgs ...any) any {
+func (this *Weex) fetchPositionModeBody(ch chan AsyncResult[PositionModeInfo], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -5572,7 +5550,6 @@ func (this *Weex) fetchPositionModeBody(ch chan AsyncResult[PositionModeInfo], o
 		"info":   response,
 		"hedged": (separatedType != nil && *separatedType == "SEPARATED"),
 	})}
-	return nil
 }
 
 /**
@@ -5591,7 +5568,7 @@ func (this *Weex) SetPositionModeAsync(hedged bool, optionalArgs ...any) <-chan 
 	go this.setPositionModeBody(ch, hedged, optionalArgs...)
 	return ch
 }
-func (this *Weex) setPositionModeBody(ch chan AsyncResult[map[string]any], hedged bool, optionalArgs ...any) any {
+func (this *Weex) setPositionModeBody(ch chan AsyncResult[map[string]any], hedged bool, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -5626,7 +5603,6 @@ func (this *Weex) setPositionModeBody(ch chan AsyncResult[map[string]any], hedge
 		panic(r1.Err)
 	}
 	ch <- AsyncResult[map[string]any]{Value: r1.Value}
-	return nil
 }
 
 func (this *Weex) ModifyMarginHelperAsync(symbol string, amount *float64, typeVar int64, optionalArgs ...any) <-chan AsyncResult[MarginModification] {
@@ -5634,7 +5610,7 @@ func (this *Weex) ModifyMarginHelperAsync(symbol string, amount *float64, typeVa
 	go this.modifyMarginHelperBody(ch, symbol, amount, typeVar, optionalArgs...)
 	return ch
 }
-func (this *Weex) modifyMarginHelperBody(ch chan AsyncResult[MarginModification], symbol string, amount *float64, typeVar int64, optionalArgs ...any) any {
+func (this *Weex) modifyMarginHelperBody(ch chan AsyncResult[MarginModification], symbol string, amount *float64, typeVar int64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5670,7 +5646,6 @@ func (this *Weex) modifyMarginHelperBody(ch chan AsyncResult[MarginModification]
 		"amount": this.ParseNumber(amount),
 		"type":   parsedType,
 	}))}
-	return nil
 }
 
 func (this *Weex) ParseMarginModification(data map[string]any, optionalArgs ...any) map[string]any {
@@ -5720,7 +5695,7 @@ func (this *Weex) ReduceMarginAsync(symbol string, amount float64, optionalArgs 
 	go this.reduceMarginBody(ch, symbol, amount, optionalArgs...)
 	return ch
 }
-func (this *Weex) reduceMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) any {
+func (this *Weex) reduceMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5729,7 +5704,6 @@ func (this *Weex) reduceMarginBody(ch chan AsyncResult[MarginModification], symb
 		panic(r.Err)
 	}
 	ch <- AsyncResult[MarginModification]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -5748,7 +5722,7 @@ func (this *Weex) AddMarginAsync(symbol string, amount float64, optionalArgs ...
 	go this.addMarginBody(ch, symbol, amount, optionalArgs...)
 	return ch
 }
-func (this *Weex) addMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) any {
+func (this *Weex) addMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5757,7 +5731,6 @@ func (this *Weex) addMarginBody(ch chan AsyncResult[MarginModification], symbol 
 		panic(r.Err)
 	}
 	ch <- AsyncResult[MarginModification]{Value: r.Value}
-	return nil
 }
 
 /**

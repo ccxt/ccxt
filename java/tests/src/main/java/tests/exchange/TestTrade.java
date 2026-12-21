@@ -57,7 +57,7 @@ public class TestTrade extends BaseTest {
         TestSharedMethods.AssertFeeStructure(exchange, skippedProperties, method, entry, "fee");
         if (!((skippedProperties != null && skippedProperties.containsKey("fees")))) {
             // todo: remove undefined check and probably non-empty array check later
-            Object fees = exchange.safeList(entry, "fees", (List<Object>) null);
+            Object fees = exchange.safeList(entry, "fees", null);
             if (!Objects.isNull(fees)) {
                 for (int i = 0; i < ((List<?>) fees).size(); i += 1) {
                     TestSharedMethods.AssertFeeStructure(exchange, skippedProperties, method, fees, i);

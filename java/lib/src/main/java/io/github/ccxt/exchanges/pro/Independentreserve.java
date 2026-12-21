@@ -15,7 +15,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Independentreserve extends io.github.ccxt.exchanges.Independentreserve {
     public Independentreserve() {
@@ -30,22 +29,13 @@ public class Independentreserve extends io.github.ccxt.exchanges.Independentrese
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("has", new HashMap<String, Object>() {{ put("ws", true); put("watchBalance", false); put("watchTicker", false); put("watchTickers", false); put("watchTrades", true); put("watchTradesForSymbols", false); put("watchMyTrades", false); put("watchOrders", false); put("watchOrderBook", true); put("watchOHLCV", false); }}); put("urls", new HashMap<String, Object>() {{ put("api", new HashMap<String, Object>() {{ put("ws", "wss://websockets.independentreserve.com"); }}); }}); put("options", new HashMap<String, Object>() {{ put("watchOrderBook", new HashMap<String, Object>() {{ put("checksum", true); }}); }}); put("streaming", new HashMap<String, Object>()); put("exceptions", new HashMap<String, Object>()); }});
     }
 
-    /**
-     * @method
-     * @name independentreserve#watchTrades
-     * @description get the list of most recent trades for a particular symbol
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
-     */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    /** @description get the list of most recent trades for a particular symbol */
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -60,7 +50,7 @@ public class Independentreserve extends io.github.ccxt.exchanges.Independentrese
         String url = ((((wsUrl + "?subscribe=ticker-") + baseId) + "-") + quoteId);
         String messageHash = ("trades:" + symbolValue);
         List<Object> trades = (this.<List<Object>>watch(url, messageHash, null, messageHash, null)).join();
-        return this.filterBySinceLimit(trades, since, limit, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limit, "timestamp", true), Trade.class, Trade::new);
     }
 
     public void handleTrades(Client client, Map<String, Object> message) {
@@ -84,14 +74,14 @@ public class Independentreserve extends io.github.ccxt.exchanges.Independentrese
         //
         Map<String, Object> data = this.safeDict(message, "Data", new HashMap<String, Object>());
         String marketId = this.safeString(data, "Pair");
-        String symbol = this.safeSymbol(marketId, (Map<String, Object>) null, "-", null);
+        String symbol = this.safeSymbol(marketId, null, "-", null);
         String messageHash = ("trades:" + symbol);
         if (!((((this.trades) != null && (this.trades).containsKey(symbol))))) {
             Long limit = this.safeInteger(this.options, "tradesLimit", 1000L);
             (this.trades).put(symbol, new ArrayCache(java.util.Objects.requireNonNullElse(limit, 0L).intValue()));
         }
         io.github.ccxt.ws.ArrayCache stored = (io.github.ccxt.ws.ArrayCache) (((this.trades) == null ? null : (this.trades).get(symbol)));
-        Map<String, Object> trade = this.parseWsTrade(data, (Map<String, Object>) null);
+        Map<String, Object> trade = this.parseWsTrade(data, null);
         (stored).append(trade);
         (client).resolve(stored, messageHash);
     }
@@ -128,21 +118,13 @@ public class Independentreserve extends io.github.ccxt.exchanges.Independentrese
         return this.safeTrade(_m0, market);
     }
 
-    /**
-     * @method
-     * @name independentreserve#watchOrderBook
-     * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
-     */
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    /** @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data */
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -161,7 +143,7 @@ public class Independentreserve extends io.github.ccxt.exchanges.Independentrese
         Map<String, Object> subscription = new HashMap<String, Object>();
         subscription.put("receivedSnapshot", false);
         io.github.ccxt.ws.WsOrderBook orderbook = (this.<io.github.ccxt.ws.WsOrderBook>watch(url, messageHash, null, messageHash, subscription)).join();
-        return (orderbook).limit();
+        return new OrderBook((orderbook).limit());
     }
 
     public void handleOrderBook(Client client, Map<String, Object> message) {
@@ -220,8 +202,8 @@ public class Independentreserve extends io.github.ccxt.exchanges.Independentrese
             _m0.put("receivedSnapshot", true);
             (client.subscriptions).put(messageHash, this.extend(subscription, _m0));
         } else {
-            List<Object> asks = (List<Object>) (Object) (this.safeList(orderBook, "Offers", new ArrayList<Object>()));
-            List<Object> bids = (List<Object>) (Object) (this.safeList(orderBook, "Bids", new ArrayList<Object>()));
+            List<Object> asks = this.safeList(orderBook, "Offers", new ArrayList<Object>());
+            List<Object> bids = this.safeList(orderBook, "Bids", new ArrayList<Object>());
             this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("asks"))), asks);
             this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("bids"))), bids);
             (orderbook).put("timestamp", timestamp);

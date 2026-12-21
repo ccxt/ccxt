@@ -29,7 +29,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Apex extends ApexApi {
     public Apex() {
@@ -45,20 +44,17 @@ public class Apex extends ApexApi {
     }
 
     /**
-     * @method
-     * @name apex#fetchTime
      * @description fetches the current integer timestamp in milliseconds from the exchange server
      * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-system-time-v3
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(params));
     }
 
-    private Long fetchTimeCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetV3Time(parameters)).join();
+    private Long fetchTimeCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetV3Time(params)).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
         //
         // {
@@ -97,25 +93,21 @@ public class Apex extends ApexApi {
     }
 
     /**
-     * @method
-     * @name apex#fetchBalance
      * @description query for account info
      * @see https://api-docs.omni.apex.exchange/#privateapi-v3-for-omni-get-retrieve-user-account-balance
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.privateGetV3AccountBalance(parameters)).join();
+        Map<String, Object> response = (this.privateGetV3AccountBalance(params)).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseBalance(data);
+        return new Balances(this.parseBalance(data));
     }
 
     public Map<String, Object> parseAccount(Map<String, Object> account) {
@@ -129,42 +121,35 @@ public class Apex extends ApexApi {
     }
 
     /**
-     * @method
-     * @name apex#fetchAccount
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://api-docs.omni.apex.exchange/#privateapi-v3-for-omni-get-retrieve-user-account-data
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Account> fetchAccount(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchAccountCore(parameters)).thenApply(Account::new);
+    public CompletableFuture<Account> fetchAccount(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchAccountCore(params));
     }
 
-    private Object fetchAccountCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Account fetchAccountCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.privateGetV3Account(parameters)).join();
+        Map<String, Object> response = (this.privateGetV3Account(params)).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseAccount(data);
+        return new Account(this.parseAccount(data));
     }
 
     /**
-     * @method
-     * @name apex#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-all-config-data-v3
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetV3Symbols(parameters)).join();
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetV3Symbols(params)).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
         Map<String, Object> spotConfig = this.safeDict(data, "spotConfig", new HashMap<String, Object>());
         Map<String, Object> multiChain = this.safeDict(spotConfig, "multiChain", new HashMap<String, Object>());
@@ -257,8 +242,8 @@ public class Apex extends ApexApi {
         //        }
         //     ]
         // }
-        List<Object> rows = (List<Object>) (Object) (this.safeList(spotConfig, "assets", new ArrayList<Object>()));
-        List<Object> chains = (List<Object>) (Object) (this.safeList(multiChain, "chains", new ArrayList<Object>()));
+        List<Object> rows = this.safeList(spotConfig, "assets", new ArrayList<Object>());
+        List<Object> chains = this.safeList(multiChain, "chains", new ArrayList<Object>());
         (this.options).put("_temp_currencies_chains", chains);
         Map<String, Object> result = this.parseCurrencies(rows);
         (this.options).remove("_temp_currencies_chains");
@@ -270,12 +255,12 @@ public class Apex extends ApexApi {
         String code = this.safeCurrencyCode(currencyId, null);
         String name = this.safeString(currency, "displayName");
         Map<String, Object> networks = new HashMap<String, Object>();
-        List<Object> chains = (List<Object>) (Object) (this.safeList(this.options, "_temp_currencies_chains", new ArrayList<Object>()));
+        List<Object> chains = this.safeList(this.options, "_temp_currencies_chains", new ArrayList<Object>());
         for (int j = 0; j < (int) ((long) (chains).size()); j++) {
             Map<String, Object> chain = this.safeDict(chains, j, new HashMap<String, Object>());
-            List<Object> tokens = (List<Object>) (Object) (this.safeList(chain, "tokens", new ArrayList<Object>()));
+            List<Object> tokens = this.safeList(chain, "tokens", new ArrayList<Object>());
             for (int f = 0; f < (int) ((long) (tokens).size()); f++) {
-                Map<String, Object> token = this.safeDict(tokens, f, (Map<String, Object>) null);
+                Map<String, Object> token = this.safeDict(tokens, f, null);
                 String tokenName = this.safeString(token, "token");
                 if (java.util.Objects.equals(tokenName, currencyId)) {
                     String networkId = this.safeString(chain, "chainId");
@@ -339,23 +324,21 @@ public class Apex extends ApexApi {
     }
 
     /**
-     * @method
-     * @name apex#fetchMarkets
-     * @description retrieves data on all markets for apex
+     * @description retrieves crypto and stock perpetual markets for apex (stock contracts are supported for public market data only)
      * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-all-config-data-v3
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
+     * @see https://api-docs.omni.apex.exchange/#rwa-real-world-assets-post-create-rwa-order
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetV3Symbols(parameters)).join();
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetV3Symbols(params)).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
         Map<String, Object> contractConfig = this.safeDict(data, "contractConfig", new HashMap<String, Object>());
-        List<Object> perpetualContract = (List<Object>) (Object) (this.safeList(contractConfig, "perpetualContract", new ArrayList<Object>()));
+        List<Object> perpetualContract = this.safeList(contractConfig, "perpetualContract", new ArrayList<Object>());
+        List<Object> stockContract = this.safeList(contractConfig, "stockContract", new ArrayList<Object>());
         // {
         //     "perpetualContract":[
         //         {
@@ -410,7 +393,7 @@ public class Apex extends ApexApi {
         //         }
         //     ]
         // }
-        return this.parseMarkets(perpetualContract);
+        return this.parseMarkets(this.arrayConcat(perpetualContract, stockContract));
     }
 
     public MarketInterface parseMarket(Object market) {
@@ -542,75 +525,59 @@ public class Apex extends ApexApi {
     }
 
     /**
-     * @method
-     * @name apex#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-ticker-data-v3
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", this.safeString(market, "id2"));
-        Map<String, Object> response = (this.publicGetV3Ticker(this.extend(request, parameters))).join();
-        List<Object> tickers = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        Map<String, Object> response = (this.publicGetV3Ticker(this.extend(request, params))).join();
+        List<Object> tickers = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> rawTicker = this.safeDict(tickers, 0L, new HashMap<String, Object>());
-        return this.parseTicker(rawTicker, market);
+        return new Ticker(this.parseTicker(rawTicker, market));
     }
 
     /**
-     * @method
-     * @name apex#fetchTickers
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-ticker-data-v3
      * @param {string} symbols unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.publicGetV3DataAllTickerInfo(parameters)).join();
-        List<Object> tickers = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseTickers(tickers, symbols, new HashMap<String, Object>());
+        Map<String, Object> response = (this.publicGetV3DataAllTickerInfo(params)).join();
+        List<Object> tickers = this.safeList(response, "data", new ArrayList<Object>());
+        return new Tickers(this.parseTickers(tickers, symbols, new HashMap<String, Object>()));
     }
 
     /**
-     * @method
-     * @name apex#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-candlestick-chart-data-v3
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest candle to fetch
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -621,7 +588,7 @@ public class Apex extends ApexApi {
         // default is 200 when requested with `since`, max 200
         Long limitResolved = (((((((limit) == null)) || (((limit) != null && ((limit).longValue() > (200L))))))) ? (Long.valueOf(200L)) : (limit));
         (request).put("limit", limitResolved);
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("end", request, parameters, 0.001);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("end", request, params, 0.001);
         Map<String, Object> requestUntil = _arr0.first();
         Map<String, Object> paramsUntil = _arr0.second();
         if (((since) != null)) {
@@ -629,8 +596,8 @@ public class Apex extends ApexApi {
         }
         Map<String, Object> response = (this.publicGetV3Klines(this.extend(requestUntil, paramsUntil))).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> OHLCVs = (List<Object>) (Object) (this.safeList(data, this.safeString(market, "id2"), new ArrayList<Object>()));
-        return this.parseOHLCVs(OHLCVs, market, timeframe, since, limitResolved, false);
+        List<Object> OHLCVs = this.safeList(data, this.safeString(market, "id2"), new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOHLCVs(OHLCVs, market, timeframe, since, limitResolved, false), OHLCV.class, OHLCV::new);
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -651,21 +618,15 @@ public class Apex extends ApexApi {
     }
 
     /**
-     * @method
-     * @name apex#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-market-depth-v3
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -676,7 +637,7 @@ public class Apex extends ApexApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.publicGetV3Depth(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetV3Depth(this.extend(request, params))).join();
         //
         // {
         //     "a": [
@@ -707,28 +668,21 @@ public class Apex extends ApexApi {
         Long timestamp = this.milliseconds();
         Map<String, Object> orderbook = this.parseOrderBook(data, ((market) == null ? null : (market).get("symbol")), timestamp, "b", "a", null, null, null);
         (orderbook).put("nonce", this.safeInteger(data, "u"));
-        return orderbook;
+        return new OrderBook(orderbook);
     }
 
     /**
-     * @method
-     * @name apex#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-newest-trading-data-v3
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch trades for
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -737,7 +691,7 @@ public class Apex extends ApexApi {
         request.put("symbol", this.safeString(market, "id2"));
         Long limitResolved = (((((limit) == null))) ? (Long.valueOf(500L)) : (limit));
         (request).put("limit", limitResolved);
-        Map<String, Object> response = (this.publicGetV3Trades(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetV3Trades(this.extend(request, params))).join();
         //
         // [
         //  {
@@ -758,8 +712,8 @@ public class Apex extends ApexApi {
         //  }
         //  ]
         //
-        List<Object> trades = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseTrades(trades, market, since, limitResolved, new HashMap<String, Object>());
+        List<Object> trades = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limitResolved, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -802,30 +756,28 @@ public class Apex extends ApexApi {
     }
 
     /**
-     * @method
-     * @name apex#fetchOpenInterest
      * @description retrieves the open interest of a contract trading pair
      * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-ticker-data-v3
      * @param {string} symbol unified CCXT market symbol
      * @param {object} [params] exchange specific parameters
      * @returns {object} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, parameters)).thenApply(OpenInterest::new);
+    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, params));
     }
 
-    private Object fetchOpenInterestCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OpenInterest fetchOpenInterestCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", this.safeString(market, "id2"));
-        Map<String, Object> response = (this.publicGetV3Ticker(this.extend(request, parameters))).join();
-        List<Object> tickers = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        Map<String, Object> response = (this.publicGetV3Ticker(this.extend(request, params))).join();
+        List<Object> tickers = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> rawTicker = this.safeDict(tickers, 0L, new HashMap<String, Object>());
-        return this.parseOpenInterest(rawTicker, market);
+        return new OpenInterest(this.parseOpenInterest(rawTicker, market));
     }
 
     public Map<String, Object> parseOpenInterest(Object interest, Map<String, Object> market) {
@@ -861,27 +813,23 @@ public class Apex extends ApexApi {
     }
 
     /**
-     * @method
-     * @name apex#fetchFundingRate
      * @description fetches the current funding rate for a market
      * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-ticker-data-v3
      * @param {string} symbol unified symbol of the market to fetch the funding rate for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, params));
     }
 
-    private Object fetchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", this.safeString(market, "id2"));
-        Map<String, Object> response = (this.publicGetV3Ticker(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetV3Ticker(this.extend(request, params))).join();
         //
         //     {
         //         "data": [
@@ -917,7 +865,7 @@ public class Apex extends ApexApi {
         //         ]
         //     }
         //
-        List<Object> tickers = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> tickers = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> rawTicker = this.safeDict(tickers, 0L, new HashMap<String, Object>());
         Long numTickers = Long.valueOf((long) (tickers).size());
         if (java.util.Objects.equals(numTickers, 0L)) {
@@ -927,7 +875,7 @@ public class Apex extends ApexApi {
         if (!java.util.Objects.equals(responseMarketId, this.safeString(market, "id2"))) {
             throw new BadResponse((((((this.id + " fetchFundingRate() returned a ticker for ") + responseMarketId) + " while ") + symbol) + " was requested"));
         }
-        return this.parseFundingRate(rawTicker, market);
+        return new FundingRate(this.parseFundingRate(rawTicker, market));
     }
 
     public Map<String, Object> parseFundingRate(Map<String, Object> contract, Map<String, Object> market) {
@@ -969,24 +917,20 @@ public class Apex extends ApexApi {
     }
 
     /**
-     * @method
-     * @name apex#fetchFundingRateHistory
      * @description fetches historical funding rate prices
      * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-funding-rate-history-v3
      * @param {string} symbol unified symbol of the market to fetch the funding rate history for
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest funding rate
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
-    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingRateHistory ? (FundingRateHistory) _el : new FundingRateHistory(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingRateHistory> fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchFundingRateHistory() requires a symbol argument"));
         }
@@ -1002,15 +946,15 @@ public class Apex extends ApexApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Long page = this.safeInteger(parameters, "page");
+        Long page = this.safeInteger(params, "page");
         if (((page) != null)) {
             (request).put("page", page);
         }
-        Long endTimeExclusive = this.safeIntegerN(parameters, new ArrayList<String>(Arrays.asList("endTime", "endTimeExclusive", "until")));
+        Long endTimeExclusive = this.safeIntegerN(params, new ArrayList<String>(Arrays.asList("endTime", "endTimeExclusive", "until")));
         if (((endTimeExclusive) != null)) {
             (request).put("endTimeExclusive", endTimeExclusive);
         }
-        Map<String, Object> response = (this.publicGetV3HistoryFunding(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetV3HistoryFunding(this.extend(request, params))).join();
         //
         // {
         //     "historyFunds": [
@@ -1027,7 +971,7 @@ public class Apex extends ApexApi {
         //
         List<Object> rates = new ArrayList<Object>();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> resultList = (List<Object>) (Object) (this.safeList(data, "historyFunds", new ArrayList<Object>()));
+        List<Object> resultList = this.safeList(data, "historyFunds", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (resultList).size()); i++) {
             Object entry = ((resultList) == null || (i) < 0 || (i) >= (resultList).size() ? null : (resultList).get(i));
             Long timestamp = this.safeInteger(entry, "fundingTimestamp");
@@ -1040,32 +984,29 @@ public class Apex extends ApexApi {
             _m0.put("datetime", this.iso8601(timestamp));
             (rates).add(_m0);
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(rates, "timestamp"));
-        return this.filterBySymbolSinceLimit(sorted, symbol, since, limit, false);
+        List<Object> sorted = this.sortBy(rates, "timestamp");
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(sorted, symbol, since, limit, false), FundingRateHistory.class, FundingRateHistory::new);
     }
 
     /**
-     * @method
-     * @name apex#fetchFundingRates
      * @description fetches the current funding rates for multiple markets
      * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-ticker-data-v3
      * @param {string[]} [symbols] unified symbols of the markets to fetch the funding rates for, all markets are returned when not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a dictionary of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-structure}, indexed by market symbol
      */
-    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, parameters)).thenApply(FundingRates::new);
+    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, params));
     }
 
-    private Object fetchFundingRatesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRates fetchFundingRatesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> unifiedSymbols = this.marketSymbols(symbols, null, true, false, false);
-        Map<String, Object> response = (this.publicGetV3DataAllTickerInfo(parameters)).join();
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseFundingRates(data, unifiedSymbols);
+        Map<String, Object> response = (this.publicGetV3DataAllTickerInfo(params)).join();
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return new FundingRates(this.parseFundingRates(data, unifiedSymbols));
     }
 
     public Order parseOrder(Map<String, Object> order, Map<String, Object> market) {
@@ -1207,13 +1148,13 @@ public class Apex extends ApexApi {
         Map<String, Object> marketResolved = market;
         if (((((market) == null)) && (((marketId) != null)))) {
             if ((((((this.markets) != null))) && ((((this.markets) != null && (this.markets).containsKey(marketId)))))) {
-                marketResolved = this.safeDict(this.markets, marketId, (Map<String, Object>) null);
+                marketResolved = this.safeDict(this.markets, marketId, null);
             } else if ((((((this.markets_by_id) != null))) && ((((this.markets_by_id) != null && (this.markets_by_id).containsKey(marketId)))))) {
-                marketResolved = this.safeDict(this.safeList(this.markets_by_id, marketId, (List<Object>) null), 0L, (Map<String, Object>) null);
+                marketResolved = this.safeDict(this.safeList(this.markets_by_id, marketId, null), 0L, null);
             } else {
                 String newMarketId = this.addHyphenBeforeUsdt(marketId);
                 if ((((((this.markets_by_id) != null))) && ((((this.markets_by_id) != null && (this.markets_by_id).containsKey(newMarketId)))))) {
-                    List<Object> markets = (List<Object>) (Object) (this.safeList(this.markets_by_id, newMarketId, new ArrayList<Object>()));
+                    List<Object> markets = this.safeList(this.markets_by_id, newMarketId, new ArrayList<Object>());
                     Long numMarkets = Long.valueOf((long) (markets).size());
                     for (int i = 0; i < java.util.Objects.requireNonNullElse(numMarkets, 0L).intValue(); i++) {
                         String secondId = this.safeString(((markets) == null || (i) < 0 || (i) >= (markets).size() ? null : (markets).get(i)), "id2");
@@ -1284,16 +1225,12 @@ public class Apex extends ApexApi {
     }
 
     /**
-     * @method
-     * @name apex#createOrder
      * @description create a trade order
      * @see https://api-docs.omni.apex.exchange/#privateapi-v3-for-omni-post-creating-orders
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.triggerPrice] The price a trigger order is triggered at
      * @param {float} [params.stopLossPrice] The price a stop loss order is triggered at
      * @param {float} [params.takeProfitPrice] The price a take profit order is triggered at
@@ -1301,14 +1238,13 @@ public class Apex extends ApexApi {
      * @param {bool} [params.postOnly] true or false
      * @param {bool} [params.reduceOnly] Ensures that the executed order does not flip the opened position.
      * @param {string} [params.clientOrderId] a unique id for the order
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1327,9 +1263,9 @@ public class Apex extends ApexApi {
         Double pricePrecision = this.safeNumber(((market) == null ? null : (market).get("precision")), "price", null);
         String limitFee = this.decimalToPrecision(Precise.stringAdd(Precise.stringMul(Precise.stringMul(orderPrice, orderSize), taker), this.numberToString(pricePrecision)), TRUNCATE, pricePrecision, this.precisionMode, this.paddingMode);
         Long timeNow = this.milliseconds();
-        String triggerPrice = this.safeString(parameters, "triggerPrice");
-        String stopLossPrice = this.safeString(parameters, "stopLossPrice");
-        String takeProfitPrice = this.safeString(parameters, "takeProfitPrice");
+        String triggerPrice = this.safeString(params, "triggerPrice");
+        String stopLossPrice = this.safeString(params, "stopLossPrice");
+        String takeProfitPrice = this.safeString(params, "takeProfitPrice");
         if (((stopLossPrice) != null)) {
             orderType = (((java.util.Objects.equals(orderType, "MARKET"))) ? ("STOP_MARKET") : ("STOP_LIMIT"));
             triggerPrice = stopLossPrice;
@@ -1341,8 +1277,8 @@ public class Apex extends ApexApi {
         if (((Boolean.TRUE.equals(isMarket)) && ((((price) == null))))) {
             throw new ArgumentsRequired((this.id + " createOrder() requires a price argument for market orders"));
         }
-        String timeInForce = this.safeStringUpper(parameters, "timeInForce");
-        Boolean postOnly = this.isPostOnly(isMarket, false, parameters);
+        String timeInForce = this.safeStringUpper(params, "timeInForce");
+        Boolean postOnly = this.isPostOnly(isMarket, false, params);
         if (((timeInForce) == null)) {
             timeInForce = "GOOD_TIL_CANCEL";
         }
@@ -1353,7 +1289,7 @@ public class Apex extends ApexApi {
                 timeInForce = "IMMEDIATE_OR_CANCEL";
             }
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, "timeInForce");
+        Map<String, Object> paramsOmitted = this.omit(params, "timeInForce");
         Map<String, Object> paramsOmitted2 = this.omit(paramsOmitted, "postOnly");
         String clientOrderId = this.safeStringN(paramsOmitted2, new ArrayList<String>(Arrays.asList("clientId", "clientOrderId", "client_order_id")));
         String accountId = (this.getAccountId()).join();
@@ -1391,31 +1327,26 @@ public class Apex extends ApexApi {
         (request).put("signature", signature);
         Map<String, Object> response = (this.privatePostV3Order(this.extend(request, paramsOmitted3))).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseOrder(data, market);
+        return new Order(this.parseOrder(data, market));
     }
 
     /**
-     * @method
-     * @name apex#transfer
      * @description transfer currency internally between wallets on the same account
-     * @param {string} code unified currency code
      * @param {float} amount amount to transfer
      * @param {string} fromAccount account to transfer from
      * @param {string} toAccount account to transfer to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.transferId] UUID, which is unique across the platform
-     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, parameters)).thenApply(TransferEntry::new);
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, params));
     }
 
-    private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TransferEntry transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> configResponse = (this.publicGetV3Symbols(parameters)).join();
+        Map<String, Object> configResponse = (this.publicGetV3Symbols(params)).join();
         Map<String, Object> configData = this.safeDict(configResponse, "data", new HashMap<String, Object>());
         Map<String, Object> contractConfig = this.safeDict(configData, "contractConfig", new HashMap<String, Object>());
         Map<String, Object> spotConfig = this.safeDict(configData, "spotConfig", new HashMap<String, Object>());
@@ -1424,12 +1355,12 @@ public class Apex extends ApexApi {
         String receiverZkAccountId = this.safeString(globalConfig, "contractAssetPoolZkAccountId", "");
         String receiverSubAccountId = this.safeString(globalConfig, "contractAssetPoolSubAccount", "");
         String receiverAccountId = this.safeString(globalConfig, "contractAssetPoolAccountId", "");
-        Map<String, Object> accountResponse = (this.privateGetV3Account(parameters)).join();
+        Map<String, Object> accountResponse = (this.privateGetV3Account(params)).join();
         Map<String, Object> accountData = this.safeDict(accountResponse, "data", new HashMap<String, Object>());
         Map<String, Object> spotAccount = this.safeDict(accountData, "spotAccount", new HashMap<String, Object>());
         String zkAccountId = this.safeString(spotAccount, "zkAccountId", "");
         String subAccountId = this.safeString(spotAccount, "defaultSubAccountId", "0");
-        List<Object> subAccounts = (List<Object>) (Object) (this.safeList(spotAccount, "subAccounts", new ArrayList<Object>()));
+        List<Object> subAccounts = this.safeList(spotAccount, "subAccounts", new ArrayList<Object>());
         String nonce = "0";
         Long subAccountsLength = Long.valueOf((long) (subAccounts).size());
         if (((subAccountsLength) != null && ((subAccountsLength).longValue() > (0L)))) {
@@ -1440,9 +1371,9 @@ public class Apex extends ApexApi {
         String accountId = this.safeString(accountData, "id", "");
         Map<String, Object> currency = new HashMap<String, Object>();
         Boolean isContract = java.util.Objects.equals((fromAccount).toLowerCase(), "contract");
-        List<Object> assets = (List<Object>) (Object) (this.safeList(spotConfig, "assets", new ArrayList<Object>()));
+        List<Object> assets = this.safeList(spotConfig, "assets", new ArrayList<Object>());
         if (Boolean.TRUE.equals(isContract)) {
-            assets = (List<Object>) (Object) (this.safeList(contractConfig, "assets", new ArrayList<Object>()));
+            assets = this.safeList(contractConfig, "assets", new ArrayList<Object>());
         }
         Long numAssets = Long.valueOf((long) (assets).size());
         for (int i = 0; i < java.util.Objects.requireNonNullElse(numAssets, 0L).intValue(); i++) {
@@ -1459,9 +1390,9 @@ public class Apex extends ApexApi {
         Double amountValue = (((((amountNum) == null))) ? (Double.valueOf(0L)) : (amountNum));
         Long amountNumber = this.parseToInt((java.util.Objects.requireNonNullElse(amountValue, 0.0).doubleValue() * java.util.Objects.requireNonNullElse(mathPowResult, 0.0).doubleValue()));
         Long timestampSeconds = this.parseToInt((java.util.Objects.requireNonNullElse(this.milliseconds(), 0L).doubleValue() / 1000.0));
-        String clientOrderId = this.safeStringN(parameters, new ArrayList<String>(Arrays.asList("clientId", "clientOrderId", "client_order_id")));
+        String clientOrderId = this.safeStringN(params, new ArrayList<String>(Arrays.asList("clientId", "clientOrderId", "client_order_id")));
         String finalClientOrderId = (((((clientOrderId) != null))) ? (clientOrderId) : (this.generateRandomClientIdOmni(this.safeString(this.options, "accountId"))));
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("clientId", "clientOrderId", "client_order_id")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("clientId", "clientOrderId", "client_order_id")));
         if (Boolean.TRUE.equals(isContract)) {
             String formattedUint32 = "4294967295";
             String zkSignAccountId = Precise.stringMod(accountId, formattedUint32);
@@ -1495,7 +1426,7 @@ public class Apex extends ApexApi {
             _m0.put("amount", parsedAmount);
             _m0.put("fromAccount", "contract");
             _m0.put("toAccount", "spot");
-            return this.extend(this.parseTransfer(data, this.currency(code)), _m0);
+            return new TransferEntry(this.extend(this.parseTransfer(data, this.currency(code)), _m0));
         } else {
             Map<String, Object> orderToSign2 = new HashMap<String, Object>();
             orderToSign2.put("zkAccountId", zkAccountId);
@@ -1533,7 +1464,7 @@ public class Apex extends ApexApi {
             _m1.put("amount", this.parseNumber(amount));
             _m1.put("fromAccount", "spot");
             _m1.put("toAccount", "contract");
-            return this.extend(this.parseTransfer(data2, this.currency(code)), _m1);
+            return new TransferEntry(this.extend(this.parseTransfer(data2, this.currency(code)), _m1));
         }
     }
 
@@ -1556,152 +1487,124 @@ public class Apex extends ApexApi {
     }
 
     /**
-     * @method
-     * @name apex#cancelAllOrders
      * @description cancel all open orders in a market
      * @see https://api-docs.omni.apex.exchange/#privateapi-v3-for-omni-post-cancel-all-open-orders
      * @param {string} [symbol] unified market symbol of the market to cancel orders in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
         }
-        Map<String, Object> response = (this.privatePostV3DeleteOpenOrders(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostV3DeleteOpenOrders(this.extend(request, params))).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
         return new ArrayList<Order>(Arrays.asList(this.parseOrder(data, market)));
     }
 
     /**
-     * @method
-     * @name apex#cancelOrder
      * @description cancels an open order
      * @see https://api-docs.omni.apex.exchange/#privateapi-v3-for-omni-post-cancel-order
-     * @param {string} id order id
-     * @param {string} [symbol] unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
-        String clientOrderId = this.safeStringN(parameters, new ArrayList<String>(Arrays.asList("clientId", "clientOrderId", "client_order_id")));
+        String clientOrderId = this.safeStringN(params, new ArrayList<String>(Arrays.asList("clientId", "clientOrderId", "client_order_id")));
         if (((clientOrderId) != null)) {
             (request).put("id", clientOrderId);
         } else {
             (request).put("id", id);
         }
-        Map<String, Object> query = (((((clientOrderId) != null))) ? (this.omit(parameters, new ArrayList<String>(Arrays.asList("clientId", "clientOrderId", "client_order_id")))) : (parameters));
+        Map<String, Object> query = (((((clientOrderId) != null))) ? (this.omit(params, new ArrayList<String>(Arrays.asList("clientId", "clientOrderId", "client_order_id")))) : (params));
         Map<String, Object> requestParams = this.extend(request, query);
         Map<String, Object> response = (((((clientOrderId) != null))) ? ((this.privatePostV3DeleteClientOrderId(requestParams)).join()) : ((this.privatePostV3DeleteOrder(requestParams)).join()));
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.safeOrder(data, null);
+        return new Order(this.safeOrder(data, null));
     }
 
     /**
-     * @method
-     * @name apex#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://api-docs.omni.apex.exchange/#privateapi-v3-for-omni-get-order-id
      * @see https://api-docs.omni.apex.exchange/#privateapi-v3-for-omni-get-order-by-clientorderid
      * @param {string} id the order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.clientOrderId] a unique id for the order
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        String clientOrderId = this.safeStringN(parameters, new ArrayList<String>(Arrays.asList("clientId", "clientOrderId", "client_order_id")));
+        String clientOrderId = this.safeStringN(params, new ArrayList<String>(Arrays.asList("clientId", "clientOrderId", "client_order_id")));
         if (((clientOrderId) != null)) {
             (request).put("id", clientOrderId);
         } else {
             (request).put("id", id);
         }
-        Map<String, Object> query = (((((clientOrderId) != null))) ? (this.omit(parameters, new ArrayList<String>(Arrays.asList("clientId", "clientOrderId", "client_order_id")))) : (parameters));
+        Map<String, Object> query = (((((clientOrderId) != null))) ? (this.omit(params, new ArrayList<String>(Arrays.asList("clientId", "clientOrderId", "client_order_id")))) : (params));
         Map<String, Object> requestParams = this.extend(request, query);
         Map<String, Object> response = (((((clientOrderId) != null))) ? ((this.privateGetV3OrderByClientOrderId(requestParams)).join()) : ((this.privateGetV3Order(requestParams)).join()));
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseOrder(data, (Map<String, Object>) null);
+        return new Order(this.parseOrder(data, null));
     }
 
     /**
-     * @method
-     * @name apex#fetchOpenOrders
      * @description fetches information on multiple orders made by the user
      * @see https://api-docs.omni.apex.exchange/#privateapi-v3-for-omni-get-open-orders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.privateGetV3OpenOrders(parameters)).join();
-        List<Object> orders = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOrders(orders, (Map<String, Object>) null, since, limit, new HashMap<String, Object>());
+        Map<String, Object> response = (this.privateGetV3OpenOrders(params)).join();
+        List<Object> orders = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(orders, null, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name apex#fetchOrders
      * @description fetches information on multiple orders made by the user *classic accounts only*
      * @see https://api-docs.omni.apex.exchange/#privateapi-v3-for-omni-get-all-order-history
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve, default 100
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {object} [params.until] end time, ms
      * @param {boolean} [params.status] "PENDING", "OPEN", "FILLED", "CANCELED", "EXPIRED", "UNTRIGGERED"
      * @param {boolean} [params.side] BUY or SELL
      * @param {string} [params.type] "LIMIT", "MARKET","STOP_LIMIT", "STOP_MARKET", "TAKE_PROFIT_LIMIT","TAKE_PROFIT_MARKET"
      * @param {string} [params.orderType] "ACTIVE","CONDITION","HISTORY"
      * @param {boolean} [params.page] Page numbers start from 0
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
@@ -1712,81 +1615,67 @@ public class Apex extends ApexApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Long endTimeExclusive = this.safeIntegerN(parameters, new ArrayList<String>(Arrays.asList("endTime", "endTimeExclusive", "until")));
+        Long endTimeExclusive = this.safeIntegerN(params, new ArrayList<String>(Arrays.asList("endTime", "endTimeExclusive", "until")));
         if (((endTimeExclusive) != null)) {
             (request).put("endTimeExclusive", endTimeExclusive);
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<Object>());
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<Object>());
         if (((endTimeExclusive) != null)) {
-            paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("endTime", "endTimeExclusive", "until")));
+            paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("endTime", "endTimeExclusive", "until")));
         }
         Map<String, Object> response = (this.privateGetV3HistoryOrders(this.extend(request, paramsOmitted))).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> orders = (List<Object>) (Object) (this.safeList(data, "orders", new ArrayList<Object>()));
-        return this.parseOrders(orders, market, since, limit, new HashMap<String, Object>());
+        List<Object> orders = this.safeList(data, "orders", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(orders, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name apex#fetchOrderTrades
      * @description fetch all the trades made from a single order
      * @see https://api-docs.omni.apex.exchange/#privateapi-v3-for-omni-get-trade-history
-     * @param {string} id order id
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, params));
     }
 
-    private Object fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        String clientOrderId = this.safeString2(parameters, "clientOrderId", "clientId");
+        String clientOrderId = this.safeString2(params, "clientOrderId", "clientId");
         if (((clientOrderId) != null)) {
             (request).put("clientOrderId", clientOrderId);
         } else {
             (request).put("orderId", id);
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("clientOrderId", "clientId")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("clientOrderId", "clientId")));
         Map<String, Object> response = (this.privateGetV3OrderFills(this.extend(request, paramsOmitted))).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> orders = (List<Object>) (Object) (this.safeList(data, "orders", new ArrayList<Object>()));
-        return this.parseTrades(orders, (Map<String, Object>) null, since, limit, new HashMap<String, Object>());
+        List<Object> orders = this.safeList(data, "orders", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(orders, null, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name apex#fetchMyTrades
      * @description fetches information on multiple orders made by the user *classic accounts only*
      * @see https://api-docs.omni.apex.exchange/#privateapi-v3-for-omni-get-trade-history
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve, default 100
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {object} [params.until] end time
      * @param {boolean} [params.side] BUY or SELL
      * @param {string} [params.orderType] "LIMIT", "MARKET","STOP_LIMIT", "STOP_MARKET", "TAKE_PROFIT_LIMIT","TAKE_PROFIT_MARKET"
      * @param {boolean} [params.page] Page numbers start from 0
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
@@ -1797,45 +1686,39 @@ public class Apex extends ApexApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Long endTimeExclusive = this.safeIntegerN(parameters, new ArrayList<String>(Arrays.asList("endTime", "endTimeExclusive", "until")));
+        Long endTimeExclusive = this.safeIntegerN(params, new ArrayList<String>(Arrays.asList("endTime", "endTimeExclusive", "until")));
         if (((endTimeExclusive) != null)) {
             (request).put("endTimeExclusive", endTimeExclusive);
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<Object>());
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<Object>());
         if (((endTimeExclusive) != null)) {
-            paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("endTime", "endTimeExclusive", "until")));
+            paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("endTime", "endTimeExclusive", "until")));
         }
         Map<String, Object> response = (this.privateGetV3Fills(this.extend(request, paramsOmitted))).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> orders = (List<Object>) (Object) (this.safeList(data, "orders", new ArrayList<Object>()));
-        return this.parseTrades(orders, market, since, limit, new HashMap<String, Object>());
+        List<Object> orders = this.safeList(data, "orders", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(orders, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name apex#fetchFundingHistory
      * @description fetches information on multiple orders made by the user *classic accounts only*
      * @see https://api-docs.omni.apex.exchange/#privateapi-v3-for-omni-get-funding-rate
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve, default 100
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {object} [params.until] end time, ms
      * @param {boolean} [params.side] BUY or SELL
      * @param {boolean} [params.page] Page numbers start from 0
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
-    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingHistory ? (FundingHistory) _el : new FundingHistory(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingHistory> fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
@@ -1846,18 +1729,18 @@ public class Apex extends ApexApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Long endTimeExclusive = this.safeIntegerN(parameters, new ArrayList<String>(Arrays.asList("endTime", "endTimeExclusive", "until")));
+        Long endTimeExclusive = this.safeIntegerN(params, new ArrayList<String>(Arrays.asList("endTime", "endTimeExclusive", "until")));
         if (((endTimeExclusive) != null)) {
             (request).put("endTimeExclusive", endTimeExclusive);
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<Object>());
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<Object>());
         if (((endTimeExclusive) != null)) {
-            paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("endTime", "endTimeExclusive", "until")));
+            paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("endTime", "endTimeExclusive", "until")));
         }
         Map<String, Object> response = (this.privateGetV3Funding(this.extend(request, paramsOmitted))).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> fundingValues = (List<Object>) (Object) (this.safeList(data, "fundingValues", new ArrayList<Object>()));
-        return this.parseIncomes(fundingValues, market, since, limit);
+        List<Object> fundingValues = this.safeList(data, "fundingValues", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseIncomes(fundingValues, market, since, limit), FundingHistory.class, FundingHistory::new);
     }
 
     public Map<String, Object> parseIncome(Map<String, Object> income, Map<String, Object> market) {
@@ -1892,21 +1775,16 @@ public class Apex extends ApexApi {
     }
 
     /**
-     * @method
-     * @name apex#setLeverage
      * @description set the level of leverage for a market
      * @see https://api-docs.omni.apex.exchange/#privateapi-v3-for-omni-post-sets-the-initial-margin-rate-of-a-contract
      * @param {float} leverage the rate of leverage
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters));
+    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, params));
     }
 
-    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument"));
         }
@@ -1919,33 +1797,28 @@ public class Apex extends ApexApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("initialMarginRate", initialMarginRate);
-        Map<String, Object> response = (this.privatePostV3SetInitialMarginRate(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostV3SetInitialMarginRate(this.extend(request, params))).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
         return data;
     }
 
     /**
-     * @method
-     * @name apex#fetchPositions
      * @description fetch all open positions
      * @see https://api-docs.omni.apex.exchange/#privateapi-v3-for-omni-get-retrieve-user-account-data
-     * @param {string[]} [symbols] list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.privateGetV3Account(parameters)).join();
+        Map<String, Object> response = (this.privateGetV3Account(params)).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> positions = (List<Object>) (Object) (this.safeList(data, "positions", new ArrayList<Object>()));
-        return this.parsePositions(positions, symbols, new HashMap<String, Object>());
+        List<Object> positions = this.safeList(data, "positions", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parsePositions(positions, symbols, new HashMap<String, Object>()), Position.class, Position::new);
     }
 
     public Map<String, Object> parsePosition(Map<String, Object> position, Map<String, Object> market) {
@@ -2002,10 +1875,10 @@ public class Apex extends ApexApi {
         return this.safePosition(_m0);
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String baseApiUrl = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), apiName);
         if (((baseApiUrl) == null)) {
@@ -2019,12 +1892,12 @@ public class Apex extends ApexApi {
         String signPath = ("/api/" + path);
         String signBody = null;
         if (!java.util.Objects.equals((method).toUpperCase(), "POST")) {
-            if ((((long) (new ArrayList<String>(((Map<String, ?>) (parameters)).keySet())).size()) > (0L))) {
-                signPath = (signPath + ("?" + this.rawencode(parameters)));
-                url = (url + ("?" + this.rawencode(parameters)));
+            if ((((long) (new ArrayList<String>(((Map<String, ?>) (params)).keySet())).size()) > (0L))) {
+                signPath = (signPath + ("?" + this.rawencode(params)));
+                url = (url + ("?" + this.rawencode(params)));
             }
         } else {
-            Map<String, Object> sortedQuery = this.keysort(parameters);
+            Map<String, Object> sortedQuery = this.keysort(params);
             signBody = this.rawencode(sortedQuery);
         }
         if (java.util.Objects.equals(apiName, "private")) {

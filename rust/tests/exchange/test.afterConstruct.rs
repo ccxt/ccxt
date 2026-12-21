@@ -2,8 +2,20 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
@@ -13,49 +25,49 @@ pub async fn testAfterConstruct(mut exchange: Value, skippedProperties: Value) -
     if !(skippedProperties.is_some_and(|d| d.contains_key("networks"))) {
         testOptionsNetworks(&exchange, skippedProperties);
     }
-    let allowedModes = std::sync::Arc::new(vec![Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS), Value::Int(ccxt::runtime::TICK_SIZE)]);
-    assert!({ let __n = &exchange.key_read("precisionMode"); ccxt::exchange_stubs::ContainerArg::any_item(&(&allowedModes), &mut |__x| ccxt::exchange_stubs::InArrayNeedle::needle_eq(&__n, __x)) });
+    let allowedModes = Arc::new(vec![Value::Int(SIGNIFICANT_DIGITS), Value::Int(TICK_SIZE)]);
+    assert!({ let __n = &exchange.key_read("precisionMode"); ContainerArg::any_item(&(&allowedModes), &mut |__x| InArrayNeedle::needle_eq(&__n, __x)) });
     return Value::Bool(true);
 }
-pub fn testOptionsNetworks(exchange: &Value, skippedProperties: Option<&ccxt::value::Dict>) {
+pub fn testOptionsNetworks(exchange: &Value, skippedProperties: Option<&Dict>) {
     if !(skippedProperties.is_some_and(|d| d.contains_key("networks"))) {
-        let allowedUnifiedAliases = std::sync::Arc::new(vec![Value::Str("BTC".into()), Value::Str("ERC20".into()), Value::Str("ETH".into()), Value::Str("TRX".into()), Value::Str("TRC20".into()), Value::Str("BRC20".into()), Value::Str("CRONOS".into()), Value::Str("CRC20".into()), Value::Str("CRO".into()), Value::Str("BEP20".into()), Value::Str("BSC".into()), Value::Str("HECO".into()), Value::Str("HRC20".into()), Value::Str("HT".into()), Value::Str("OP".into()), Value::Str("OPTIMISM".into()), Value::Str("SOL".into()), Value::Str("POLYGON".into()), Value::Str("MATIC".into()), Value::Str("CARDANO".into()), Value::Str("ADA".into()), Value::Str("ATOM".into()), Value::Str("COSMOS".into())]);
+        let allowedUnifiedAliases = Arc::new(vec![Value::Str("BTC".into()), Value::Str("ERC20".into()), Value::Str("ETH".into()), Value::Str("TRX".into()), Value::Str("TRC20".into()), Value::Str("BRC20".into()), Value::Str("CRONOS".into()), Value::Str("CRC20".into()), Value::Str("CRO".into()), Value::Str("BEP20".into()), Value::Str("BSC".into()), Value::Str("HECO".into()), Value::Str("HRC20".into()), Value::Str("HT".into()), Value::Str("OP".into()), Value::Str("OPTIMISM".into()), Value::Str("SOL".into()), Value::Str("POLYGON".into()), Value::Str("MATIC".into()), Value::Str("CARDANO".into()), Value::Str("ADA".into()), Value::Str("ATOM".into()), Value::Str("COSMOS".into())]);
         let networks = exchange.safe_dict(&exchange.options(), Value::Str("networks".into()), &[]);
         if matches!(&networks, Value::Null) {
             return;
         }
         assert!(matches!(&networks, Value::Dict(_)));
-        if ((Value::Arr(std::sync::Arc::new(networks.as_map().into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>())).len() as i64) == 0i64) {
+        if ((Value::Arr(Arc::new(networks.as_map().into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>())).len() as i64) == 0i64) {
             return;
         }
         assert!(exchange.options().as_map().is_some_and(|d| d.contains_key("networksById")));
         assert!(matches!(&exchange.options().key_read("networksById"), Value::Dict(_)));
-        let networkCodes = std::sync::Arc::new(networks.as_map().into_iter().flat_map(indexmap::IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
-        let mut collectedNetworkIds = ccxt::value::List::default();
+        let networkCodes = Arc::new(networks.as_map().into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+        let mut collectedNetworkIds = List::default();
         for i in 0i64..(networkCodes.len() as i64) {
             let networkCode = networkCodes.get(i as usize).and_then(Value::as_str);
             let networkId = networks.read(&Value::from(networkCode));
-            if !({ let __n = Value::from(networkCode); ccxt::exchange_stubs::ContainerArg::any_item(&(&allowedUnifiedAliases), &mut |__x| ccxt::exchange_stubs::InArrayNeedle::needle_eq(&__n, __x)) }) {
-                assert!(!({ let __n = &networkId; ccxt::exchange_stubs::ContainerArg::any_item(&(&collectedNetworkIds), &mut |__x| ccxt::exchange_stubs::InArrayNeedle::needle_eq(&__n, __x)) }));
+            if !({ let __n = Value::from(networkCode); ContainerArg::any_item(&(&allowedUnifiedAliases), &mut |__x| InArrayNeedle::needle_eq(&__n, __x)) }) {
+                assert!(!({ let __n = &networkId; ContainerArg::any_item(&(&collectedNetworkIds), &mut |__x| InArrayNeedle::needle_eq(&__n, __x)) }));
             }
-            { let item = networkId; std::sync::Arc::make_mut(&mut collectedNetworkIds).push(item); };
+            { let item = networkId; Arc::make_mut(&mut collectedNetworkIds).push(item); };
         }
-        let mut collectedNetworkCodes = ccxt::value::List::default();
+        let mut collectedNetworkCodes = List::default();
         for i in 0i64..(networkCodes.len() as i64) {
             let networkCodeLower = networkCodes.get(i as usize).and_then(Value::as_str).map(|s| s.to_lowercase());
-            assert!(!({ let __n = &networkCodeLower; ccxt::exchange_stubs::ContainerArg::any_item(&(&collectedNetworkCodes), &mut |__x| ccxt::exchange_stubs::InArrayNeedle::needle_eq(&__n, __x)) }));
-            { let item = Value::from(networkCodeLower); std::sync::Arc::make_mut(&mut collectedNetworkCodes).push(item); };
+            assert!(!({ let __n = &networkCodeLower; ContainerArg::any_item(&(&collectedNetworkCodes), &mut |__x| InArrayNeedle::needle_eq(&__n, __x)) }));
+            { let item = Value::from(networkCodeLower); Arc::make_mut(&mut collectedNetworkCodes).push(item); };
         }
         for i in 0i64..(networkCodes.len() as i64) {
             let networkCode = networkCodes.get(i as usize).and_then(Value::as_str);
             let networkId = networks.read(&Value::from(networkCode));
-            let networkIdConverted = Value::from(crate::live_dispatch::dispatch_network_code_to_id(exchange, networkCode, None));
+            let networkIdConverted = Value::from(live_dispatch::dispatch_network_code_to_id(exchange, networkCode, None));
             assert!((&networkId == &networkIdConverted));
-            let networksById = if let Value::Dict(__d) = exchange.safe_dict(&exchange.options(), Value::Str("networksById".into()), &[Value::Map(indexmap::IndexMap::new())]) { __d } else { Default::default() };
+            let networksById = if let Value::Dict(__d) = exchange.safe_dict(&exchange.options(), Value::Str("networksById".into()), &[Value::Map(IndexMap::new())]) { __d } else { Default::default() };
             assert!(networksById.contains_key(&networkId.to_string()));
-            if !({ let __n = Value::from(networkCode); ccxt::exchange_stubs::ContainerArg::any_item(&(&allowedUnifiedAliases), &mut |__x| ccxt::exchange_stubs::InArrayNeedle::needle_eq(&__n, __x)) }) {
+            if !({ let __n = Value::from(networkCode); ContainerArg::any_item(&(&allowedUnifiedAliases), &mut |__x| InArrayNeedle::needle_eq(&__n, __x)) }) {
                 assert!((&(&networksById).read(&networkId) == &Value::from(networkCode)));
-                let networkCodeConverted = Value::from(crate::live_dispatch::dispatch_network_id_to_code(exchange, networkIdConverted.as_str(), None));
+                let networkCodeConverted = Value::from(live_dispatch::dispatch_network_id_to_code(exchange, networkIdConverted.as_str(), None));
                 assert!((&Value::from(networkCode) == &networkCodeConverted));
             }
         }

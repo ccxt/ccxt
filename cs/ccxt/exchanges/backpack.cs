@@ -22,9 +22,7 @@ public partial class backpack : Exchange
     public async override Task<IDictionary<string, object>> fetchCurrencies(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (bool?, IDictionary<string, object>) _tuple1 = this.handleOptionBoolAndParams(parameters, "fetchCurrencies", "stock", false);
-        bool? stock = _tuple1.Item1;
-        IDictionary<string, object> query = _tuple1.Item2;
+        (bool? stock, IDictionary<string, object> query) = this.handleOptionBoolAndParams(parameters, "fetchCurrencies", "stock", false);
         List<object> response = await this.publicGetApiV1Assets(query);
         //
         //     [
@@ -115,9 +113,7 @@ public partial class backpack : Exchange
         {
             await this.loadTimeDifference();
         }
-        (bool?, IDictionary<string, object>) _tuple2 = this.handleOptionBoolAndParams(parameters, "fetchMarkets", "stock", false);
-        bool? stock = _tuple2.Item1;
-        IDictionary<string, object> query = _tuple2.Item2;
+        (bool? stock, IDictionary<string, object> query) = this.handleOptionBoolAndParams(parameters, "fetchMarkets", "stock", false);
         string marketType = this.safeString(query, "marketType");
         List<object> defaultTypes = new List<object>();
         if ((marketType != null))
@@ -441,21 +437,19 @@ public partial class backpack : Exchange
     * @param {object} [market] resolved market
     * @returns {Array} stock flag and remaining parameters
     */
-    public virtual List<object> handleStockParams(string methodName, IDictionary<string, object> parameters, IDictionary<string, object> market = null)
+    public virtual (bool?, IDictionary<string, object>) handleStockParams(string methodName, IDictionary<string, object> parameters, IDictionary<string, object> market = null)
     {
         bool? defaultStock = this.safeBool(market, "stock", false);
-        (bool?, IDictionary<string, object>) _tuple3 = this.handleOptionBoolAndParams(parameters, methodName, "stock", defaultStock);
-        bool? stock = _tuple3.Item1;
-        IDictionary<string, object> query = _tuple3.Item2;
+        (bool? stock, IDictionary<string, object> query) = this.handleOptionBoolAndParams(parameters, methodName, "stock", defaultStock);
         if (((((market != null)) && (stock == true)) && !((this.safeBool(market, "stock", false) == true))))
         {
             throw new BadSymbol((((this.id + " ") + methodName) + "() requires a stock market"));
         }
         if ((stock == true))
         {
-            return new List<object>() { true, query };
+            return (true, query);
         }
-        return new List<object>() { false, query };
+        return (false, query);
     }
 
     public async virtual Task<List<object>> requestMarketSecurities(bool includeRfq)
@@ -502,8 +496,7 @@ public partial class backpack : Exchange
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> _tuple4 = this.handleStockParams("fetchStockIndicativeQuote", parameters, market);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple4[1]);
+        (_, IDictionary<string, object> query) = this.handleStockParams("fetchStockIndicativeQuote", parameters, market);
         if (((market != null && market.ContainsKey("stock") ? market["stock"] : null) is not true))
         {
             throw new BadSymbol((this.id + " fetchStockIndicativeQuote() requires a stock market"));
@@ -698,8 +691,7 @@ public partial class backpack : Exchange
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
         IDictionary<string, object> market = this.rfqConversionMarket(fromCode, toCode);
-        IList<object> _tuple5 = this.handleStockParams("createConvertTrade", parameters, market);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple5[1]);
+        (_, IDictionary<string, object> query) = this.handleStockParams("createConvertTrade", parameters, market);
         string quoteId = this.safeString(query, "quoteId");
         if ((quoteId != null))
         {
@@ -807,9 +799,7 @@ public partial class backpack : Exchange
     */
     public virtual Dictionary<string, object> stockDataRequest(string methodName, IDictionary<string, object> parameters, IDictionary<string, object> market = null)
     {
-        IList<object> _tuple6 = this.handleStockParams(methodName, parameters, market);
-        bool? stockValue = ((bool?)_tuple6[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple6[1]);
+        (bool? stockValue, IDictionary<string, object> query) = this.handleStockParams(methodName, parameters, market);
         bool stock = ((stockValue == true));
         Dictionary<string, object> request = this.extend(new Dictionary<string, object>() {}, query);
         string source = this.safeString(query, "source");
@@ -916,9 +906,7 @@ public partial class backpack : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple7 = this.handleOptionBoolAndParams(parameters, "fetchTickers", "stock", false);
-        bool? stockOnly = _tuple7.Item1;
-        IDictionary<string, object> query = _tuple7.Item2;
+        (bool? stockOnly, IDictionary<string, object> query) = this.handleOptionBoolAndParams(parameters, "fetchTickers", "stock", false);
         string source = this.safeString(query, "source", "Venue");
         Int64? symbolsLength = 0L;
         if ((symbols != null))
@@ -979,7 +967,7 @@ public partial class backpack : Exchange
                 continue;
             }
             bool marketIsRfq = (this.safeString((market != null && market.ContainsKey("info") ? market["info"] : null), "marketType") == "RFQ");
-            ccxt.Ticker ticker = (marketSymbol != null && tickers?.TryGetValue(marketSymbol, out var _item8) == true ? _item8 : default(ccxt.Ticker));
+            ccxt.Ticker ticker = (marketSymbol != null && tickers?.TryGetValue(marketSymbol, out var _item1) == true ? _item1 : default(ccxt.Ticker));
             if (((!EqualityComparer<ccxt.Ticker>.Default.Equals(ticker, default(ccxt.Ticker))) && ((((source != "External")) || (((market != null && market.ContainsKey("stock") ? market["stock"] : null) is true))))))
             {
                 result[marketSymbol] = ccxt.BaseExchange.FromTicker(ticker);
@@ -1082,8 +1070,7 @@ public partial class backpack : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> _tuple9 = this.handleStockParams("fetchOrderBook", parameters, market);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple9[1]);
+        (_, IDictionary<string, object> query) = this.handleStockParams("fetchOrderBook", parameters, market);
         string source = this.safeString(query, "source", "Venue");
         if ((((source != "Venue")) || ((this.safeString((market != null && market.ContainsKey("info") ? market["info"] : null), "marketType") == "RFQ"))))
         {
@@ -1153,9 +1140,7 @@ public partial class backpack : Exchange
         Int64 duration = (this.parseTimeframe(timeframe) * 1000L);
         Dictionary<string, object> dataRequest = this.stockDataRequest("fetchOHLCV", parameters, market);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", this.safeString(dataRequest, "symbol") }, { "interval", interval } };
-        (Int64?, object) _tuple10 = this.handleOptionIntegerAndParams(this.omit(dataRequest, "symbol"), "fetchOHLCV", "until");
-        Int64? until = _tuple10.Item1;
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple10.Item2);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleOptionIntegerAndParams(this.omit(dataRequest, "symbol"), "fetchOHLCV", "until");
         Int64? windowLimit = 100L;
         if ((limit != null))
         {
@@ -1377,8 +1362,7 @@ public partial class backpack : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> _tuple11 = this.handleStockParams("fetchTrades", parameters, market);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple11[1]);
+        (_, IDictionary<string, object> query) = this.handleStockParams("fetchTrades", parameters, market);
         if ((((this.safeString(query, "source", "Venue") != "Venue")) || ((this.safeString((market != null && market.ContainsKey("info") ? market["info"] : null), "marketType") == "RFQ"))))
         {
             throw new NotSupported((this.id + " fetchTrades() only supports venue order-book trades; use fetchMyTrades() for RFQ fills"));
@@ -1431,9 +1415,7 @@ public partial class backpack : Exchange
             market = this.market(symbol);
             request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         }
-        IList<object> _tuple12 = this.handleStockParams("fetchMyTrades", parameters, market);
-        bool? stockValue = ((bool?)_tuple12[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple12[1]);
+        (bool? stockValue, IDictionary<string, object> query) = this.handleStockParams("fetchMyTrades", parameters, market);
         bool stock = ((stockValue == true));
         bool rfq = ((this.safeBool(query, "rfq", false) == true) || ((this.safeString(this.safeDict(market, "info"), "marketType") == "RFQ")));
         bool aggregate = ((stock && ((market == null))) && !(rfq));
@@ -1636,9 +1618,7 @@ public partial class backpack : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple13 = this.handleOptionBoolAndParams(parameters, "fetchBalance", "stock", false);
-        bool? stock = _tuple13.Item1;
-        IDictionary<string, object> query = _tuple13.Item2;
+        (bool? stock, IDictionary<string, object> query) = this.handleOptionBoolAndParams(parameters, "fetchBalance", "stock", false);
         Dictionary<string, object> response = await this.privateGetApiV1Capital(query);
         if ((stock == true))
         {
@@ -1728,9 +1708,7 @@ public partial class backpack : Exchange
         {
             request["limit"] = limit;
         }
-        (Int64?, object) _tuple14 = this.handleOptionIntegerAndParams(parameters, "fetchDeposits", "until");
-        Int64? until = _tuple14.Item1;
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple14.Item2);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleOptionIntegerAndParams(parameters, "fetchDeposits", "until");
         if ((until != null))
         {
             request["endTime"] = until;
@@ -1772,9 +1750,7 @@ public partial class backpack : Exchange
         {
             request["limit"] = limit;
         }
-        (Int64?, object) _tuple15 = this.handleOptionIntegerAndParams(parameters, "fetchWithdrawals", "until");
-        Int64? until = _tuple15.Item1;
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple15.Item2);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleOptionIntegerAndParams(parameters, "fetchWithdrawals", "until");
         if ((until != null))
         {
             request["to"] = until;
@@ -1799,9 +1775,7 @@ public partial class backpack : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple16 = this.handleParamString(parameters, "tag");
-        string tag = ((string)_tuple16[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple16[1]);
+        (string tag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         if ((this.markets == null))
         {
             await this.loadMarkets();
@@ -1812,9 +1786,7 @@ public partial class backpack : Exchange
         {
             request["clientId"] = tag;
         }
-        (string?, IDictionary<string, object>) _tuple17 = this.handleNetworkCodeAndParams(paramsWithdrawTag);
-        string networkCode = _tuple17.Item1;
-        IDictionary<string, object> query = _tuple17.Item2;
+        (string networkCode, IDictionary<string, object> query) = this.handleNetworkCodeAndParams(paramsWithdrawTag);
         string networkId = this.networkCodeToId(networkCode, (currency != null && currency.ContainsKey("code") ? currency["code"] : null));
         if ((networkId == null))
         {
@@ -1944,9 +1916,7 @@ public partial class backpack : Exchange
         {
             await this.loadMarkets();
         }
-        (string?, IDictionary<string, object>) _tuple18 = this.handleNetworkCodeAndParams(parameters);
-        string networkCode = _tuple18.Item1;
-        IDictionary<string, object> paramsNetworkCode = _tuple18.Item2;
+        (string networkCode, IDictionary<string, object> paramsNetworkCode) = this.handleNetworkCodeAndParams(parameters);
         if ((networkCode == null))
         {
             throw new ArgumentsRequired((this.id + " fetchDepositAddress() requires a network parameter, see https://docs.ccxt.com/?id=network-codes"));
@@ -2012,9 +1982,7 @@ public partial class backpack : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> _tuple19 = this.handleStockParams("createOrder", parameters, market);
-        bool? stock = ((bool?)_tuple19[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple19[1]);
+        (bool? stock, IDictionary<string, object> query) = this.handleStockParams("createOrder", parameters, market);
         Dictionary<string, object> orderParams = this.extend(query, new Dictionary<string, object>() { { "stock", stock } });
         if ((this.safeString((market != null && market.ContainsKey("info") ? market["info"] : null), "marketType") == "RFQ"))
         {
@@ -2048,8 +2016,7 @@ public partial class backpack : Exchange
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> _tuple20 = this.handleStockParams("createRfqOrder", parameters, market);
-        IDictionary<string, object> rfqParams = ((IDictionary<string, object>)_tuple20[1]);
+        (_, IDictionary<string, object> rfqParams) = this.handleStockParams("createRfqOrder", parameters, market);
         IDictionary<string, object> paramsResolved = rfqParams;
         if ((this.safeString((market != null && market.ContainsKey("info") ? market["info"] : null), "marketType") != "RFQ"))
         {
@@ -2167,8 +2134,7 @@ public partial class backpack : Exchange
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> _tuple21 = this.handleStockParams("acceptRfqQuote", parameters, market);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple21[1]);
+        (_, IDictionary<string, object> query) = this.handleStockParams("acceptRfqQuote", parameters, market);
         if ((this.safeString((market != null && market.ContainsKey("info") ? market["info"] : null), "marketType") != "RFQ"))
         {
             throw new BadSymbol((this.id + " acceptRfqQuote() requires an RFQ market"));
@@ -2191,9 +2157,7 @@ public partial class backpack : Exchange
     public async override Task<List<ccxt.Order>> CreateOrders(IList<object> orders, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (bool?, IDictionary<string, object>) _tuple22 = this.handleOptionBoolAndParams(parameters, "createOrders", "stock", false);
-        bool? stock = _tuple22.Item1;
-        IDictionary<string, object> query = _tuple22.Item2;
+        (bool? stock, IDictionary<string, object> query) = this.handleOptionBoolAndParams(parameters, "createOrders", "stock", false);
         if ((this.markets == null))
         {
             await this.loadMarkets();
@@ -2247,8 +2211,7 @@ public partial class backpack : Exchange
             throw new ArgumentsRequired((this.id + " requires a side argument"));
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> _tuple23 = this.handleStockParams("createOrder", parameters, market);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple23[1]);
+        (_, IDictionary<string, object> query) = this.handleStockParams("createOrder", parameters, market);
         if ((this.safeString((market != null && market.ContainsKey("info") ? market["info"] : null), "marketType") == "RFQ"))
         {
             throw new NotSupported((this.id + " createOrders() does not support RFQ batches; use createOrder()"));
@@ -2292,9 +2255,7 @@ public partial class backpack : Exchange
             request["clientId"] = clientOrderId;
             omitKeys.Add("clientOrderId");
         }
-        IList<object> _tuple24 = this.handlePostOnly((type == "market"), false, this.omit(query, omitKeys));
-        bool? postOnly = ((bool?)_tuple24[0]);
-        IDictionary<string, object> paramsPostOnly = ((IDictionary<string, object>)_tuple24[1]);
+        (bool? postOnly, IDictionary<string, object> paramsPostOnly) = this.handlePostOnly((type == "market"), false, this.omit(query, omitKeys));
         if ((postOnly == true))
         {
             paramsPostOnly["postOnly"] = true;
@@ -2330,9 +2291,7 @@ public partial class backpack : Exchange
             }
             bracketKeys.Add("stopLoss");
         }
-        (string?, IDictionary<string, object>) _tuple25 = this.handleOptionStringAndParams(this.omit(paramsPostOnly, bracketKeys), "createOrder", "selfTradePrevention");
-        string selfTradePrevention = _tuple25.Item1;
-        IDictionary<string, object> paramsSelfTradePrevention = _tuple25.Item2;
+        (string selfTradePrevention, IDictionary<string, object> paramsSelfTradePrevention) = this.handleOptionStringAndParams(this.omit(paramsPostOnly, bracketKeys), "createOrder", "selfTradePrevention");
         if ((selfTradePrevention != null))
         {
             if ((selfTradePrevention == "EXPIRE_MAKER"))
@@ -2386,9 +2345,7 @@ public partial class backpack : Exchange
             market = this.market(symbol);
             request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         }
-        IList<object> _tuple26 = this.handleStockParams("fetchOpenOrders", parameters, market);
-        bool? stockValue = ((bool?)_tuple26[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple26[1]);
+        (bool? stockValue, IDictionary<string, object> query) = this.handleStockParams("fetchOpenOrders", parameters, market);
         bool stock = ((stockValue == true));
         bool rfq = ((this.safeBool(query, "rfq", false) == true) || ((this.safeString(this.safeDict(market, "info"), "marketType") == "RFQ")));
         if (((rfq && ((market != null))) && ((this.safeString((market != null && market.ContainsKey("info") ? market["info"] : null), "marketType") != "RFQ"))))
@@ -2446,8 +2403,7 @@ public partial class backpack : Exchange
             throw new ArgumentsRequired((this.id + " fetchOpenOrder() requires a symbol argument"));
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> _tuple27 = this.handleStockParams("fetchOpenOrder", parameters, market);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple27[1]);
+        (_, IDictionary<string, object> query) = this.handleStockParams("fetchOpenOrder", parameters, market);
         if ((this.safeString((market != null && market.ContainsKey("info") ? market["info"] : null), "marketType") == "RFQ"))
         {
             List<object> rfqResponse = await this.privateGetApiV1Rfqs(this.extend(query, new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "rfqId", id } }));
@@ -2488,9 +2444,7 @@ public partial class backpack : Exchange
         }
         await this.loadMarkets();
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> _tuple28 = this.handleStockParams("fetchOrder", parameters, market);
-        bool? stockSelected = ((bool?)_tuple28[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple28[1]);
+        (bool? stockSelected, IDictionary<string, object> query) = this.handleStockParams("fetchOrder", parameters, market);
         bool rfq = (this.safeString((market != null && market.ContainsKey("info") ? market["info"] : null), "marketType") == "RFQ");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         if (rfq)
@@ -2550,8 +2504,7 @@ public partial class backpack : Exchange
             throw new ArgumentsRequired((this.id + " cancelOrder() requires a symbol argument"));
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> _tuple29 = this.handleStockParams("cancelOrder", parameters, market);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple29[1]);
+        (_, IDictionary<string, object> query) = this.handleStockParams("cancelOrder", parameters, market);
         if ((this.safeString((market != null && market.ContainsKey("info") ? market["info"] : null), "marketType") == "RFQ"))
         {
             Int64? clientOrderId = this.safeInteger(query, "clientOrderId");
@@ -2595,8 +2548,7 @@ public partial class backpack : Exchange
             throw new ArgumentsRequired((this.id + " cancelAllOrders() requires a symbol argument"));
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> _tuple30 = this.handleStockParams("cancelAllOrders", parameters, market);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple30[1]);
+        (_, IDictionary<string, object> query) = this.handleStockParams("cancelAllOrders", parameters, market);
         if ((this.safeString((market != null && market.ContainsKey("info") ? market["info"] : null), "marketType") == "RFQ"))
         {
             throw new NotSupported((this.id + " cancelAllOrders() does not support RFQs; cancel each RFQ explicitly with cancelOrder()"));
@@ -2641,9 +2593,7 @@ public partial class backpack : Exchange
         {
             request["limit"] = limit;
         }
-        IList<object> _tuple31 = this.handleStockParams("fetchOrders", parameters, market);
-        bool? stockValue = ((bool?)_tuple31[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple31[1]);
+        (bool? stockValue, IDictionary<string, object> query) = this.handleStockParams("fetchOrders", parameters, market);
         bool stock = ((stockValue == true));
         bool rfq = ((this.safeBool(query, "rfq", false) == true) || ((this.safeString(this.safeDict(market, "info"), "marketType") == "RFQ")));
         if (((rfq && ((market != null))) && ((this.safeString((market != null && market.ContainsKey("info") ? market["info"] : null), "marketType") != "RFQ"))))

@@ -2,8 +2,20 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
@@ -17,14 +29,14 @@ pub async fn testWatchOrders(mut exchange: Value, skippedProperties: Value, symb
     while (now < ends) {
         let mut response = Value::Null;
         let mut success = true;
-        let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            response = crate::live_dispatch::dispatch(&mut exchange, "watch_orders", vec![Value::from(symbol)]).await;
+        let __result = FutureExt::catch_unwind(AssertUnwindSafe(async {
+            response = live_dispatch::dispatch(&mut exchange, "watch_orders", vec![Value::from(symbol)]).await;
             if matches!(&response, Value::Null) {
                 panic!("{}", Value::from(format!("{}{}", exchange.id(), " watch returned undefined response")));
             }
         })).await;
         if let Err(__panic) = __result {
-            let e = ccxt::error::CaughtError::from_panic(__panic);
+            let e = CaughtError::from_panic(__panic);
             if !((e.is_instance_of("OperationFailed") && !e.is_instance_of("OnMaintenance"))) {
                 panic!("{}", e);
             }
@@ -35,12 +47,12 @@ pub async fn testWatchOrders(mut exchange: Value, skippedProperties: Value, symb
             if matches!(&response, Value::Null) {
                 panic!("{}", Value::from(format!("{}{}", exchange.id(), " watch returned undefined response")));
             }
-            crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), response.clone(), Value::from(symbol)]);
+            shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), response.clone(), Value::from(symbol)]);
             now = exchange.milliseconds();
             for i in 0i64..(response.len() as i64) {
                 { let __v0 = exchange.safe_value(&response, i, &[]); testOrder(&exchange, skippedProperties, method, match &__v0 { Value::Dict(d) => Some(d), _ => None }, symbol, now) };
             }
-            crate::tests_support::shared::assert_timestamp_order(&exchange, &[Value::from(method), Value::from(symbol), response]);
+            shared::assert_timestamp_order(&exchange, &[Value::from(method), Value::from(symbol), response]);
         }
     }
     return Value::Bool(true);

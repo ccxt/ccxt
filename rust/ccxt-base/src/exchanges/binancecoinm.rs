@@ -2,25 +2,39 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, clippy::all)]
-use crate::Value;
-use crate::runtime::*;
+use std::borrow::Cow;
+use std::future::Future;
+use std::ops::{Deref, DerefMut};
+use std::panic::AssertUnwindSafe;
+use std::pin::Pin;
+use std::sync::{Arc, LazyLock};
+use futures::FutureExt;
+use indexmap::IndexMap;
+use crate::{Config, ExchangeError, Params, Result};
+use crate::error::CaughtError;
+use crate::exchange::{CallDynamicChecked, Exchange, ExchangeRuntime};
 use crate::exchange_generated::ExchangeBase;
-use crate::exchange::ExchangeRuntime;
-use crate::exchange::CallDynamicChecked;
+use crate::exchange_stubs::enqueue_spawn_refs;
+use crate::pro::cache::{ArrayCache, Cache, CacheKey};
+use crate::pro::order_book::{Book, Side};
+use crate::pro::ws_client::{ClientHandle, Flight, ws_await_flight};
+use crate::runtime::*;
+use crate::types::*;
+use crate::value::*;
 
 pub struct Binancecoinm {
     pub parent: crate::exchanges::binance::Binance,
 }
 
 impl Binancecoinm {
-    pub fn new(config: impl Into<crate::Config>) -> Self {
-        let config: crate::Config = config.into();
+    pub fn new(config: impl Into<Config>) -> Self {
+        let config: Config = config.into();
         let mut s = Self { parent: crate::exchanges::binance::Binance::new(config) };
         s.init();
         s
     }
 
-    pub fn with_config(config: crate::Config) -> Self {
+    pub fn with_config(config: Config) -> Self {
         Self::new(config)
     }
 
@@ -28,7 +42,7 @@ impl Binancecoinm {
         let described = Binancecoinm::describe(self);
         self.initialize_properties(described);
         let user_config = [std::mem::take(&mut self.userConfig)];
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        <Self as ExchangeBase>::after_construct(self, &user_config);
         let [user_config] = user_config;
         self.userConfig = user_config;
     }
@@ -38,47 +52,47 @@ impl Binancecoinm {
 }
 
 impl crate::exchange::DerivedExchange for Binancecoinm {
-    fn derived_parent(&self) -> Option<&impl crate::exchange_generated::ExchangeBase> { Some(&self.parent) }
-    fn derived_parent_mut(&mut self) -> Option<&mut impl crate::exchange_generated::ExchangeBase> { Some(&mut self.parent) }
+    fn derived_parent(&self) -> Option<&impl ExchangeBase> { Some(&self.parent) }
+    fn derived_parent_mut(&mut self) -> Option<&mut impl ExchangeBase> { Some(&mut self.parent) }
 }
 
-impl crate::exchange_generated::ExchangeBase for Binancecoinm {
-    fn call_dynamic<'a>(&'a mut self, method: &'a str, args: &'a [crate::Value])
-        -> std::pin::Pin<Box<dyn std::future::Future<Output = crate::Value> + Send + 'a>>
+impl ExchangeBase for Binancecoinm {
+    fn call_dynamic<'a>(&'a mut self, method: &'a str, args: &'a [Value])
+        -> Pin<Box<dyn Future<Output = Value> + Send + 'a>>
     {
         match method {
-            "transfer_in" => return Box::pin(async move { { let __da0 = crate::value::arg_ref(args, 0).as_text(); Value::Dict(self.transfer_in(__da0.as_deref().unwrap_or(""), crate::value::arg_ref(args, 1).as_f64().unwrap_or(0.0), crate::value::arg_dict_borrow(args, 2)).await) } }),
-            "transfer_out" => return Box::pin(async move { { let __da0 = crate::value::arg_ref(args, 0).as_text(); Value::Dict(self.transfer_out(__da0.as_deref().unwrap_or(""), crate::value::arg_ref(args, 1).as_f64().unwrap_or(0.0), crate::value::arg_dict_borrow(args, 2)).await) } }),
+            "transfer_in" => return Box::pin(async move { { let __da0 = arg_ref(args, 0).as_text(); Value::Dict(self.transfer_in(__da0.as_deref().unwrap_or(""), arg_ref(args, 1).as_f64().unwrap_or(0.0), arg_dict_borrow(args, 2)).await) } }),
+            "transfer_out" => return Box::pin(async move { { let __da0 = arg_ref(args, 0).as_text(); Value::Dict(self.transfer_out(__da0.as_deref().unwrap_or(""), arg_ref(args, 1).as_f64().unwrap_or(0.0), arg_dict_borrow(args, 2)).await) } }),
             _ => {}
         }
         Box::pin(async move {
             match method {
-                _ => crate::exchange_generated::ExchangeBase::call_dynamic(&mut self.parent, method, args).await,
+                _ => ExchangeBase::call_dynamic(&mut self.parent, method, args).await,
             }
         })
     }
 }
 
-impl std::ops::Deref for Binancecoinm {
-    type Target = crate::exchange::Exchange;
-    fn deref(&self) -> &Self::Target { std::ops::Deref::deref(&self.parent) }
+impl Deref for Binancecoinm {
+    type Target = Exchange;
+    fn deref(&self) -> &Self::Target { Deref::deref(&self.parent) }
 }
 
-impl std::ops::DerefMut for Binancecoinm {
-    fn deref_mut(&mut self) -> &mut Self::Target { std::ops::DerefMut::deref_mut(&mut self.parent) }
+impl DerefMut for Binancecoinm {
+    fn deref_mut(&mut self) -> &mut Self::Target { DerefMut::deref_mut(&mut self.parent) }
 }
 
 impl Binancecoinm {
-    pub fn describe(&self) -> crate::value::Dict {
-        return self.deep_extend_t(self.parent.describe(), &[&({ let mut __m = indexmap::IndexMap::with_capacity(5); __m.insert("id".to_string(), Value::from("binancecoinm")); __m.insert("name".to_string(), Value::from("Binance COIN-M")); __m.insert("urls".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("logo".to_string(), Value::from("https://github.com/user-attachments/assets/387cfc4e-5f33-48cd-8f5c-cd4854dabf0c")); __m.insert("doc".to_string(), Value::Arr(std::sync::Arc::new(vec![Value::from("https://binance-docs.github.io/apidocs/delivery/en/"), Value::from("https://binance-docs.github.io/apidocs/spot/en"), Value::from("https://developers.binance.com/en")]))); std::sync::Arc::new(__m) })); __m.insert("has".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::with_capacity(7); __m.insert("CORS".to_string(), Value::Null); __m.insert("spot".to_string(), Value::from(false)); __m.insert("margin".to_string(), Value::from(false)); __m.insert("swap".to_string(), Value::from(true)); __m.insert("future".to_string(), Value::from(true)); __m.insert("option".to_string(), Value::Null); __m.insert("createStopMarketOrder".to_string(), Value::from(true)); std::sync::Arc::new(__m) })); __m.insert("options".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("fetchMarkets".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("types".to_string(), Value::Arr(std::sync::Arc::new(vec![Value::from("inverse")]))); std::sync::Arc::new(__m) })); __m.insert("defaultSubType".to_string(), Value::from("inverse")); __m.insert("leverageBrackets".to_string(), Value::Null); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })]);
+    pub fn describe(&self) -> Dict {
+        return self.deep_extend_t(self.parent.describe(), &[&({ let mut __m = IndexMap::with_capacity(5); __m.insert("id".to_string(), Value::from("binancecoinm")); __m.insert("name".to_string(), Value::from("Binance COIN-M")); __m.insert("urls".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("logo".to_string(), Value::from("https://github.com/user-attachments/assets/387cfc4e-5f33-48cd-8f5c-cd4854dabf0c")); __m.insert("doc".to_string(), Value::Arr(Arc::new(vec![Value::from("https://binance-docs.github.io/apidocs/delivery/en/"), Value::from("https://binance-docs.github.io/apidocs/spot/en"), Value::from("https://developers.binance.com/en")]))); Arc::new(__m) })); __m.insert("has".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(7); __m.insert("CORS".to_string(), Value::Null); __m.insert("spot".to_string(), Value::from(false)); __m.insert("margin".to_string(), Value::from(false)); __m.insert("swap".to_string(), Value::from(true)); __m.insert("future".to_string(), Value::from(true)); __m.insert("option".to_string(), Value::Null); __m.insert("createStopMarketOrder".to_string(), Value::from(true)); Arc::new(__m) })); __m.insert("options".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("fetchMarkets".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("types".to_string(), Value::Arr(Arc::new(vec![Value::from("inverse")]))); Arc::new(__m) })); __m.insert("defaultSubType".to_string(), Value::from("inverse")); __m.insert("leverageBrackets".to_string(), Value::Null); Arc::new(__m) })); Arc::new(__m) })]);
     }
 
-    pub async fn transfer_in(&mut self, code: &str, mut amount: f64, params: &crate::value::Dict) -> crate::value::Dict {
+    pub async fn transfer_in(&mut self, code: &str, mut amount: f64, params: &Dict) -> Dict {
         // transfer from spot wallet to coinm futures wallet
         return self.parent.futures_transfer(code, amount, Some(3i64), params).await;
     }
 
-    pub async fn transfer_out(&mut self, code: &str, mut amount: f64, params: &crate::value::Dict) -> crate::value::Dict {
+    pub async fn transfer_out(&mut self, code: &str, mut amount: f64, params: &Dict) -> Dict {
         // transfer from coinm futures wallet to spot wallet
         return self.parent.futures_transfer(code, amount, Some(4i64), params).await;
     }

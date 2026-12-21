@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::bitget::Bitget;
 use crate::exchange::ExchangeRuntime;
 
@@ -188,7 +189,7 @@ impl Bitget {
     }
 
     /// Auto-generated wrapper for the `publicMixGetMixV1MarketCandles` implicit endpoint.
-    pub async fn public_mix_get_mix_v1_market_candles(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_mix_get_mix_v1_market_candles(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_mix_get_mix_v1_market_candles", optional_args).await
     }
 
@@ -238,17 +239,17 @@ impl Bitget {
     }
 
     /// Auto-generated wrapper for the `publicMixGetMixV1MarketHistoryCandles` implicit endpoint.
-    pub async fn public_mix_get_mix_v1_market_history_candles(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_mix_get_mix_v1_market_history_candles(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_mix_get_mix_v1_market_history_candles", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicMixGetMixV1MarketHistoryIndexCandles` implicit endpoint.
-    pub async fn public_mix_get_mix_v1_market_history_index_candles(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_mix_get_mix_v1_market_history_index_candles(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_mix_get_mix_v1_market_history_index_candles", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicMixGetMixV1MarketHistoryMarkCandles` implicit endpoint.
-    pub async fn public_mix_get_mix_v1_market_history_mark_candles(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_mix_get_mix_v1_market_history_mark_candles(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_mix_get_mix_v1_market_history_mark_candles", optional_args).await
     }
 

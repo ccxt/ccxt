@@ -796,9 +796,7 @@ public partial class paradex : ccxt.paradex
         {
             throw new ArgumentsRequired((this.id + " watchOrderBookForSymbols() requires a non-empty array of symbols"));
         }
-        (bool?, IDictionary<string, object>) _tuple3 = this.handleOptionBoolAndParams(parameters, "watchOrderBook", "deltas", false);
-        bool? deltasOption = _tuple3.Item1;
-        IDictionary<string, object> paramsDeltas = _tuple3.Item2;
+        (bool? deltasOption, IDictionary<string, object> paramsDeltas) = this.handleOptionBoolAndParams(parameters, "watchOrderBook", "deltas", false);
         bool deltas = (((deltasOption == true)) || ((((limit != null)) && ((limit > 15L)))));
         string url = this.getWsUrl();
         // an unwatch in flight decides which feed each market is on once acknowledged
@@ -878,9 +876,7 @@ public partial class paradex : ccxt.paradex
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
-        (bool?, IDictionary<string, object>) _tuple4 = this.handleOptionBoolAndParams(parameters, "watchOrderBook", "deltas", false);
-        bool? deltasOption = _tuple4.Item1;
-        IDictionary<string, object> paramsDeltas = _tuple4.Item2;
+        (bool? deltasOption, IDictionary<string, object> paramsDeltas) = this.handleOptionBoolAndParams(parameters, "watchOrderBook", "deltas", false);
         string url = this.getWsUrl();
         WebSocketClient client = this.client(url);
         List<object> channels = new List<object>();
@@ -1910,12 +1906,12 @@ public partial class paradex : ccxt.paradex
         string symbol = this.safeString(market, "symbol", "");
         string channel = this.safeString(parameters, "channel");
         ccxt.Ticker ticker = this.parseTicker(data, market);
-        Dictionary<string, object> _payload5 = ccxt.BaseExchange.FromTicker(ticker);
-        this.tickers[symbol] = _payload5;
-        client.resolve(_payload5, channel);
+        Dictionary<string, object> _payload3 = ccxt.BaseExchange.FromTicker(ticker);
+        this.tickers[symbol] = _payload3;
+        client.resolve(_payload3, channel);
         // watchTicker waits on the symbol whichever channel, per-market or all, carried it
         string messageHash = ("markets_summary." + symbol);
-        client.resolve(_payload5, messageHash);
+        client.resolve(_payload3, messageHash);
         return message;
     }
 

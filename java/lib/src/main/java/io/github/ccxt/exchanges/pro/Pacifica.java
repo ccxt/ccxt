@@ -20,7 +20,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
     public Pacifica() {
@@ -50,17 +49,13 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
     }
 
     /**
-     * @method
-     * @name pacifica#createOrderWs
      * @description create a trade order
      * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/create-market-order
      * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/create-limit-order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.triggerPrice] The price a trigger order is triggered at
      * @param {float|undefined} [params.stopLossPrice] the price that a stop loss order is triggered at (optional provide stopLossCloid)
      * @param {float|undefined} [params.takeProfitPrice] the price that a take profit order is triggered at (optional provide takeProfitCloid)
@@ -70,18 +65,17 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
      * @param {int|undefined} [params.expiryWindow] time to live in milliseconds
      * @param {string|undefined} [params.agentAddress] only if agent wallet in use.
      * @param {string|undefined} [params.originAddress] only if agent in use. Agent's owner address ( default = credentials walletAddress )
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrderWs(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderWsCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrderWs(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderWsCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderWsCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderWsCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Map<String, Object>, String> _arr0 = this.createOrderRequest(symbol, type, side, amount, price, parameters);
+        Pair<Map<String, Object>, String> _arr0 = this.createOrderRequest(symbol, type, side, amount, price, params);
         Map<String, Object> request = _arr0.first();
         String operationType = _arr0.second();
         Boolean isTestnet = this.isSandboxModeEnabled;
@@ -150,12 +144,10 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         _m1.put("status", status);
         _m1.put("info", response);
         _m1.put("symbol", symbol);
-        return this.safeOrder(_m1, null);
+        return new Order(this.safeOrder(_m1, null));
     }
 
     /**
-     * @method
-     * @name pacifica#editOrderWs
      * @description edit a trade order
      * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/edit-order
      * @param {string} id edit order id
@@ -164,25 +156,23 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} price the price at which the order is to be fulfilled, in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.clientOrderId] client order id, (optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
      * @param {int|undefined} [params.expiryWindow] time to live in milliseconds
      * @param {string|undefined} [params.agentAddress] only if agent wallet in use
      * @param {string|undefined} [params.originAddress] only if agent in use. Agent's owner address ( default = credentials walletAddress )
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> editOrderWs(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderWsCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrderWs(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderWsCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderWsCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderWsCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String batchOperationType = "edit_order";
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> request = this.editOrderRequest(id, symbol, type, side, amount, price, market, parameters);
+        Map<String, Object> request = this.editOrderRequest(id, symbol, type, side, amount, price, market, params);
         Boolean isTestnet = this.isSandboxModeEnabled;
         String urlKey = "api";
         if (Boolean.TRUE.equals(isTestnet)) {
@@ -228,30 +218,25 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         _m0.put("status", status);
         _m0.put("info", response);
         _m0.put("symbol", symbol);
-        return this.safeOrder(_m0, null);
+        return new Order(this.safeOrder(_m0, null));
     }
 
     /**
-     * @method
-     * @name pacifica#cancelOrdersWs
      * @description cancel multiple orders
      * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/batch-order
      * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/cancel-order
      * @param {string[]} ids order ids
-     * @param {string} [symbol] unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string|string[]} [params.clientOrderId] client order ids, (optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
      * @param {int|undefined} [params.expiryWindow] time to live in milliseconds
      * @param {string|undefined} [params.agentAddress] only if agent wallet in use
      * @param {string|undefined} [params.originAddress] only if agent in use. Agent's owner address ( default = credentials walletAddress )
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrdersWs(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersWsCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelOrdersWs(List<String> ids, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersWsCore(ids, symbol, params));
     }
 
-    private Object cancelOrdersWsCore(List<String> ids, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersWsCore(List<String> ids, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String batchOperationType = "batch_orders";
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -259,7 +244,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + "cancelOrders() requires a \"symbol\" argument!"));
         }
-        Map<String, Object> request = this.cancelOrdersRequest(ids, symbol, parameters);
+        Map<String, Object> request = this.cancelOrdersRequest(ids, symbol, params);
         Boolean isTestnet = this.isSandboxModeEnabled;
         String urlKey = "api";
         if (Boolean.TRUE.equals(isTestnet)) {
@@ -298,7 +283,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> results = (List<Object>) (Object) (this.safeList(data, "results", new ArrayList<Object>()));
+        List<Object> results = this.safeList(data, "results", new ArrayList<Object>());
         List<Object> ordersToReturn = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (results).size()); i++) {
             Map<String, Object> order = this.safeDict(results, i, new HashMap<String, Object>());
@@ -322,30 +307,24 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
             _m0.put("symbol", ((market) == null ? null : (market).get("symbol")));
             (ordersToReturn).add(this.safeOrder(_m0, null));
         }
-        return ordersToReturn;
+        return BaseExchange.toArray(ordersToReturn, Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name pacifica#cancelOrderWs
      * @description cancels an open order
      * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/cancel-order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool|undefined} [params.stop] necessary if this is to cancel a stop order.
      * @param {string|undefined} [params.clientOrderId] client order id, (optional uuid v4 e.g.: f47ac10b-58cc-4372-a567-0e02b2c3d479)
      * @param {int|undefined} [params.expiryWindow] time to live in milliseconds
      * @param {string|undefined} [params.agentAddress] only if agent wallet in use
      * @param {string|undefined} [params.originAddress] only if agent in use. Agent's owner address ( default = credentials walletAddress )
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrderWs(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderWsCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrderWs(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderWsCore(id, symbol, params));
     }
 
-    private Object cancelOrderWsCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderWsCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String operationType = "cancel_order";
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -353,7 +332,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " cancelOrderWs() requires a symbol argument"));
         }
-        Map<String, Object> request = this.cancelOrderRequest(id, symbol, parameters);
+        Map<String, Object> request = this.cancelOrderRequest(id, symbol, params);
         Boolean isTestnet = this.isSandboxModeEnabled;
         String urlKey = "api";
         if (Boolean.TRUE.equals(isTestnet)) {
@@ -401,33 +380,29 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         _m0.put("status", status);
         _m0.put("info", response);
         _m0.put("symbol", symbol);
-        return this.safeOrder(_m0, null);
+        return new Order(this.safeOrder(_m0, null));
     }
 
     /**
-     * @method
-     * @name pacifica#cancelAllOrdersWs
      * @description cancel all open orders in a market
      * @see https://docs.pacifica.fi/api-documentation/api/websocket/trading-operations/cancel-all-orders
      * @param {string} symbol (optional) unified market symbol of the market to cancel orders in.
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean|undefined} [params.excludeReduceOnly] whether to exclude reduce-only orders
      * @param {int|undefined} [params.expiryWindow] time to live in milliseconds
      * @param {string|undefined} [params.agentAddress] only if agent wallet in use
      * @param {string|undefined} [params.originAddress] only if agent in use. Agent's owner address ( default = credentials walletAddress )
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrdersWs(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersWsCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelAllOrdersWs(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersWsCore(symbol, params));
     }
 
-    private Object cancelAllOrdersWsCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersWsCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         String operationType = "cancel_all_orders";
-        Map<String, Object> request = this.cancelAllOrdersRequest(symbol, parameters);
+        Map<String, Object> request = this.cancelAllOrdersRequest(symbol, params);
         Boolean isTestnet = this.isSandboxModeEnabled;
         String urlKey = "api";
         if (Boolean.TRUE.equals(isTestnet)) {
@@ -454,32 +429,26 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         //
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
-        return new ArrayList<Object>(Arrays.asList(this.safeOrder(_m0, null)));
+        return BaseExchange.toArray(new ArrayList<Object>(Arrays.asList(this.safeOrder(_m0, null))), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name pacifica#watchOrderBook
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/orderbook
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int|undefined} [params.aggLevel] aggregation level for price grouping. Defaults to 1. Can be 1, 10, 100, 1000, 10000
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.setupApiKeyHeaders(null);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "watchOrderBook", "aggLevel", 1L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "watchOrderBook", "aggLevel", 1L));
         Long aggLevel = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsAggLevel = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         String messageHash = ("orderbook:" + symbol);
@@ -503,30 +472,25 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         request.put("params", _m2);
         Map<String, Object> message = this.extend(request, paramsAggLevel);
         io.github.ccxt.ws.WsOrderBook orderbook = (this.<io.github.ccxt.ws.WsOrderBook>watch(url, messageHash, message, messageHash, null)).join();
-        return (orderbook).limit();
+        return new OrderBook((orderbook).limit());
     }
 
     /**
-     * @method
-     * @name pacifica#unWatchOrderBook
      * @description unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/orderbook
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int|undefined} [params.aggLevel] aggregation level for price grouping. Defaults to 1. Can be 1, 10, 100, 1000, 10000
-     * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<Object> unWatchOrderBook(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchOrderBookCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchOrderBook(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOrderBookCore(symbol, params));
     }
 
-    private Object unWatchOrderBookCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchOrderBookCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "watchOrderBook", "aggLevel", 1L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "watchOrderBook", "aggLevel", 1L));
         Long aggLevel = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsAggLevel = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         String subMessageHash = ("orderbook:" + symbol);
@@ -591,7 +555,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         String marketId = this.safeString(entry, "s");
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String symbol = this.safeString(market, "symbol", "");
-        List<Object> levels = (List<Object>) (Object) (this.safeList(entry, "l", new ArrayList<Object>()));
+        List<Object> levels = this.safeList(entry, "l", new ArrayList<Object>());
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("bids", this.safeList(levels, 0L, new ArrayList<Object>()));
         result.put("asks", this.safeList(levels, 1L, new ArrayList<Object>()));
@@ -612,39 +576,30 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
     }
 
     /**
-     * @method
-     * @name pacifica#watchTicker
      * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/prices
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, params));
     }
 
-    private Object watchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> tickers = (this.watchTickers(new ArrayList<String>(Arrays.asList(symbol)), parameters)).join();
-        return ((tickers) == null ? null : (tickers).get(symbol));
+    private Ticker watchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> tickers = (this.watchTickers(new ArrayList<String>(Arrays.asList(symbol)), params)).join();
+        return new Ticker(((tickers) == null ? null : (tickers).get(symbol)));
     }
 
     /**
-     * @method
-     * @name pacifica#watchTickers
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
      * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/prices
      * @param {string[]} symbols unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> watchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> watchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickersCore(symbols, params));
     }
 
-    private Object watchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers watchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.setupApiKeyHeaders(null);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -667,28 +622,24 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("source", "prices");
         request.put("params", _m0);
-        Object tickers = (this.<Object>watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
+        Object tickers = (this.<Object>watch(url, messageHash, this.extend(request, params), messageHash, null)).join();
         if (this.newUpdates) {
-            return this.filterByArrayTickers(tickers, "symbol", symbolsNormalized);
+            return new Tickers(this.filterByArrayTickers(tickers, "symbol", symbolsNormalized));
         }
-        return this.tickers;
+        return new Tickers(this.tickers);
     }
 
     /**
-     * @method
-     * @name pacifica#unWatchTickers
      * @description unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
      * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/prices
      * @param {string[]} symbols unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Object> unWatchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchTickersCore(symbols, parameters));
+    public CompletableFuture<Object> unWatchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTickersCore(symbols, params));
     }
 
-    private Object unWatchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -711,28 +662,21 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("source", "prices");
         request.put("params", _m0);
-        return (this.<Object>watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
+        return (this.<Object>watch(url, messageHash, this.extend(request, params), messageHash, null)).join();
     }
 
     /**
-     * @method
-     * @name pacifica#watchMyTrades
      * @description watches information on multiple trades made by the user
      * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/account-trades
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string|undefined} [params.account] will default to options' walletAddress if not provided
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handleOriginAndSingleAddress("watchMyTrades", parameters);
+    private List<Trade> watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<String, Map<String, Object>> _arr0 = this.handleOriginAndSingleAddress("watchMyTrades", params);
         String userAddress = _arr0.first();
         Map<String, Object> paramsOriginAndSingleAddress = _arr0.second();
         if (((this.markets) == null)) {
@@ -767,32 +711,27 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolResolved, limit);
         }
-        return this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name pacifica#unWatchMyTrades
      * @description unWatches information on multiple trades made by the user
      * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/account-trades
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string|undefined} [params.account] will default to options' walletAddress if not provided
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Object> unWatchMyTrades(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchMyTradesCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchMyTrades(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchMyTradesCore(symbol, params));
     }
 
-    private Object unWatchMyTradesCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchMyTradesCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         if (((symbol) != null)) {
             throw new NotSupported((this.id + " unWatchMyTrades does not support a symbol argument, unWatch from all markets only"));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleOriginAndSingleAddress("unWatchMyTrades", parameters);
+        Pair<String, Map<String, Object>> _arr0 = this.handleOriginAndSingleAddress("unWatchMyTrades", params);
         String userAddress = _arr0.first();
         Map<String, Object> paramsOriginAndSingleAddress = _arr0.second();
         String messageHash = "unsubscribe:myTrades";
@@ -839,7 +778,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         // }
         //
         List<Object> parsedTickers = new ArrayList<Object>();
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             String marketId = this.safeString(((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i)), "symbol");
             Map<String, Object> market = this.safeMarket(marketId, null, null, null);
@@ -884,14 +823,14 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         }
         io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) (this.myTrades);
         Map<String, Object> symbols = new HashMap<String, Object>();
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
         Long dataLength = Long.valueOf((long) (data).size());
         if (java.util.Objects.equals(dataLength, 0L)) {
             return;
         }
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             Map<String, Object> rawTrade = (Map<String, Object>) (((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i)));
-            Map<String, Object> parsed = this.parseWsTrade(rawTrade, (Map<String, Object>) null);
+            Map<String, Object> parsed = this.parseWsTrade(rawTrade, null);
             String symbol = (String) (((parsed) == null ? null : (parsed).get("symbol")));
             if (((symbol) != null)) {
                 (symbols).put(symbol, true);
@@ -909,22 +848,16 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
     }
 
     /**
-     * @method
-     * @name pacifica#watchTrades
      * @description watches information on multiple trades made in a market
      * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/trades
      * @param {string} symbol unified market symbol of the market trades were made in
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trade structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -948,30 +881,26 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         _m0.put("source", "trades");
         _m0.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("params", _m0);
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         io.github.ccxt.ws.ArrayCache trades = (this.<io.github.ccxt.ws.ArrayCache>watch(url, messageHash, message, messageHash, null)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolValue, limit);
         }
-        return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name pacifica#unWatchTrades
      * @description unWatches information on multiple trades made in a market
      * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/trades
      * @param {string} symbol unified market symbol of the market trades were made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, params));
     }
 
-    private Object unWatchTradesCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchTradesCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -996,7 +925,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         _m0.put("source", "trades");
         _m0.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("params", _m0);
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         return (this.<Object>watch(url, messageHash, message, messageHash, null)).join();
     }
 
@@ -1018,7 +947,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         //   ]
         // }
         //
-        List<Object> entry = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> entry = this.safeList(message, "data", new ArrayList<Object>());
         Map<String, Object> first = this.safeDict(entry, 0L, new HashMap<String, Object>());
         String marketId = this.safeString(first, "s");
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
@@ -1032,7 +961,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) (((this.trades) == null ? null : (this.trades).get(symbol)));
         for (int i = 0; i < (int) ((long) (entry).size()); i++) {
             Map<String, Object> data = this.safeDict(entry, i, new HashMap<String, Object>());
-            Map<String, Object> trade = this.parseWsTrade(data, (Map<String, Object>) null);
+            Map<String, Object> trade = this.parseWsTrade(data, null);
             (trades).append(trade);
         }
         (client).resolve(trades, messageHash);
@@ -1122,24 +1051,17 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
     }
 
     /**
-     * @method
-     * @name pacifica#watchOHLCV
      * @description watches historical candlestick data containing the open, high, low, close price, and the volume of a market
      * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/candle
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1165,32 +1087,27 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         _m0.put("interval", parsedTf);
         request.put("params", _m0);
         String messageHash = ((("candles:" + parsedTf) + ":") + symbolValue);
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp ohlcv = (this.<io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp>watch(url, messageHash, message, messageHash, null)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(ohlcv, symbolValue, limit);
         }
-        return this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true);
+        return BaseExchange.toArray(this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true), OHLCV.class, OHLCV::new);
     }
 
     /**
-     * @method
-     * @name pacifica#unWatchOHLCV
      * @description watches historical candlestick data containing the open, high, low, close price, and the volume of a market
      * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/candle
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<Object> unWatchOHLCV(String symbol, String timeframe, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchOHLCVCore(symbol, timeframe, parameters));
+    public CompletableFuture<Object> unWatchOHLCV(String symbol, String timeframe, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOHLCVCore(symbol, timeframe, params));
     }
 
-    private Object unWatchOHLCVCore(String symbol, String timeframe, Map<String, Object> parameters) {
+    private Object unWatchOHLCVCore(String symbol, String timeframe, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1216,7 +1133,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         request.put("params", _m0);
         String subMessageHash = ((("candles:" + timeframe) + ":") + symbolValue);
         String messagehash = ("unsubscribe:" + subMessageHash);
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         return (this.<Object>watch(url, messagehash, message, messagehash, null)).join();
     }
 
@@ -1261,30 +1178,23 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
     }
 
     /**
-     * @method
-     * @name pacifica#watchOrders
      * @description watches information on multiple orders made by the user
      * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/account-order-updates
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string|undefined} [params.account] will default to options' walletAddress if not provided
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleOriginAndSingleAddress("watchOrders", parameters);
+        Pair<String, Map<String, Object>> _arr0 = this.handleOriginAndSingleAddress("watchOrders", params);
         String userAddress = _arr0.first();
         Map<String, Object> paramsOriginAndSingleAddress = _arr0.second();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         String messageHash = "order";
         String symbolResolved = null;
         if (((symbol) != null)) {
@@ -1315,25 +1225,20 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, symbolResolved, limit);
         }
-        return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name pacifica#unWatchOrders
      * @description unWatches information on multiple orders made by the user
      * @see https://docs.pacifica.fi/api-documentation/api/websocket/subscriptions/account-order-updates
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string|undefined} [params.account] will default to options' walletAddress if not provided
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Object> unWatchOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchOrdersCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOrdersCore(symbol, params));
     }
 
-    private Object unWatchOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1352,7 +1257,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         if (((url) == null)) {
             throw new ExchangeError((this.id + " has no websocket url for this endpoint"));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleOriginAndSingleAddress("unWatchOrders", parameters);
+        Pair<String, Map<String, Object>> _arr0 = this.handleOriginAndSingleAddress("unWatchOrders", params);
         String userAddress = _arr0.first();
         Map<String, Object> paramsOriginAndSingleAddress = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1393,7 +1298,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         //     }
         //   ]
         // }
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
         if (((this.orders) == null)) {
             Long limit = this.safeInteger(this.options, "ordersLimit", 1000L);
             this.orders = new ArrayCache.ArrayCacheBySymbolById(java.util.Objects.requireNonNullElse(limit, 0L).intValue());

@@ -18,7 +18,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Alpaca extends io.github.ccxt.exchanges.Alpaca {
     public Alpaca() {
@@ -34,20 +33,15 @@ public class Alpaca extends io.github.ccxt.exchanges.Alpaca {
     }
 
     /**
-     * @method
-     * @name alpaca#watchTicker
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://docs.alpaca.markets/docs/real-time-crypto-pricing-data#quotes
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, params));
     }
 
-    private Object watchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker watchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("crypto") : null));
         (this.authenticate(url, new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
@@ -58,7 +52,7 @@ public class Alpaca extends io.github.ccxt.exchanges.Alpaca {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("action", "subscribe");
         request.put("quotes", new ArrayList<Object>(Arrays.asList(((market) == null ? null : (market).get("id")))));
-        return (this.<Map<String, Object>>watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
+        return new Ticker((this.<Map<String, Object>>watch(url, messageHash, this.extend(request, params), messageHash, null)).join());
     }
 
     public void handleTicker(Client client, Map<String, Object> message) {
@@ -73,7 +67,7 @@ public class Alpaca extends io.github.ccxt.exchanges.Alpaca {
         //         "t": "2022-12-16T06:07:56.611063286Z"
         //    ]
         //
-        Map<String, Object> ticker = this.parseTicker(message, (Map<String, Object>) null);
+        Map<String, Object> ticker = this.parseTicker(message, null);
         String symbol = (String) (((ticker) == null ? null : (ticker).get("symbol")));
         String tickerSymbol = this.safeString(ticker, "symbol", "");
         String messageHash = ("ticker:" + tickerSymbol);
@@ -122,24 +116,17 @@ public class Alpaca extends io.github.ccxt.exchanges.Alpaca {
     }
 
     /**
-     * @method
-     * @name alpaca#watchOHLCV
      * @description watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://docs.alpaca.markets/docs/real-time-crypto-pricing-data#bars
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("crypto") : null));
         (this.authenticate(url, new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
@@ -151,12 +138,12 @@ public class Alpaca extends io.github.ccxt.exchanges.Alpaca {
         request.put("action", "subscribe");
         request.put("bars", new ArrayList<Object>(Arrays.asList(((market) == null ? null : (market).get("id")))));
         String messageHash = ("ohlcv:" + symbolValue);
-        io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp ohlcv = (this.<io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp>watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
+        io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp ohlcv = (this.<io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp>watch(url, messageHash, this.extend(request, params), messageHash, null)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(ohlcv, symbolValue, limit);
         }
-        return this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true);
+        return BaseExchange.toArray(this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true), OHLCV.class, OHLCV::new);
     }
 
     public void handleOHLCV(Client client, Map<String, Object> message) {
@@ -191,21 +178,15 @@ public class Alpaca extends io.github.ccxt.exchanges.Alpaca {
     }
 
     /**
-     * @method
-     * @name alpaca#watchOrderBook
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.alpaca.markets/docs/real-time-crypto-pricing-data#orderbooks
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return.
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("crypto") : null));
         (this.authenticate(url, new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
@@ -217,8 +198,8 @@ public class Alpaca extends io.github.ccxt.exchanges.Alpaca {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("action", "subscribe");
         request.put("orderbooks", new ArrayList<Object>(Arrays.asList(((market) == null ? null : (market).get("id")))));
-        io.github.ccxt.ws.WsOrderBook orderbook = (this.<io.github.ccxt.ws.WsOrderBook>watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
-        return (orderbook).limit();
+        io.github.ccxt.ws.WsOrderBook orderbook = (this.<io.github.ccxt.ws.WsOrderBook>watch(url, messageHash, this.extend(request, params), messageHash, null)).join();
+        return new OrderBook((orderbook).limit());
     }
 
     public void handleOrderBook(Client client, Map<String, Object> message) {
@@ -256,8 +237,8 @@ public class Alpaca extends io.github.ccxt.exchanges.Alpaca {
             Map<String, Object> snapshot = this.parseOrderBook(message, symbol, timestamp, "b", "a", "p", "s", null);
             (((io.github.ccxt.ws.WsOrderBook) (Object) (orderbook))).reset(snapshot);
         } else {
-            List<Object> asks = (List<Object>) (Object) (this.safeList(message, "a", new ArrayList<Object>()));
-            List<Object> bids = (List<Object>) (Object) (this.safeList(message, "b", new ArrayList<Object>()));
+            List<Object> asks = this.safeList(message, "a", new ArrayList<Object>());
+            List<Object> bids = this.safeList(message, "b", new ArrayList<Object>());
             this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("asks"))), asks);
             this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("bids"))), bids);
             (orderbook).put("timestamp", timestamp);
@@ -273,22 +254,16 @@ public class Alpaca extends io.github.ccxt.exchanges.Alpaca {
     }
 
     /**
-     * @method
-     * @name alpaca#watchTrades
      * @description watches information on multiple trades made in a market
      * @see https://docs.alpaca.markets/docs/real-time-crypto-pricing-data#trades
      * @param {string} symbol unified market symbol of the market trades were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of trade structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("crypto") : null));
         (this.authenticate(url, new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
@@ -300,12 +275,12 @@ public class Alpaca extends io.github.ccxt.exchanges.Alpaca {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("action", "subscribe");
         request.put("trades", new ArrayList<Object>(Arrays.asList(((market) == null ? null : (market).get("id")))));
-        io.github.ccxt.ws.ArrayCache trades = (this.<io.github.ccxt.ws.ArrayCache>watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
+        io.github.ccxt.ws.ArrayCache trades = (this.<io.github.ccxt.ws.ArrayCache>watch(url, messageHash, this.extend(request, params), messageHash, null)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolValue, limit);
         }
-        return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
     }
 
     public void handleTrades(Client client, Map<String, Object> message) {
@@ -334,23 +309,17 @@ public class Alpaca extends io.github.ccxt.exchanges.Alpaca {
     }
 
     /**
-     * @method
-     * @name alpaca#watchMyTrades
      * @description watches information on multiple trades made by the user
      * @see https://docs.alpaca.markets/docs/websocket-streaming#trade-updates
      * @param {string} symbol unified market symbol of the market trades were made in
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trade structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.unifiedMargin] use unified margin account
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("trading") : null));
         (this.authenticate(url, new HashMap<String, Object>())).join();
         String messageHash = "myTrades";
@@ -369,30 +338,21 @@ public class Alpaca extends io.github.ccxt.exchanges.Alpaca {
         Map<String, Object> _m2 = new HashMap<String, Object>();
         _m2.put("streams", new ArrayList<String>(Arrays.asList("trade_updates")));
         request.put("data", _m2);
-        io.github.ccxt.ws.ArrayCache trades = (this.<io.github.ccxt.ws.ArrayCache>watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
+        io.github.ccxt.ws.ArrayCache trades = (this.<io.github.ccxt.ws.ArrayCache>watch(url, messageHash, this.extend(request, params), messageHash, null)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolResolved, limit);
         }
-        return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
     }
 
-    /**
-     * @method
-     * @name alpaca#watchOrders
-     * @description watches information on multiple orders made by the user
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
-    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    /** @description watches information on multiple orders made by the user */
+    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("trading") : null));
         (this.authenticate(url, new HashMap<String, Object>())).join();
         if (((this.markets) == null)) {
@@ -411,12 +371,12 @@ public class Alpaca extends io.github.ccxt.exchanges.Alpaca {
         Map<String, Object> _m2 = new HashMap<String, Object>();
         _m2.put("streams", new ArrayList<String>(Arrays.asList("trade_updates")));
         request.put("data", _m2);
-        io.github.ccxt.ws.ArrayCache orders = (this.<io.github.ccxt.ws.ArrayCache>watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
+        io.github.ccxt.ws.ArrayCache orders = (this.<io.github.ccxt.ws.ArrayCache>watch(url, messageHash, this.extend(request, params), messageHash, null)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, symbolResolved, limit);
         }
-        return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true), Order.class, Order::new);
     }
 
     public void handleTradeUpdate(Client client, Map<String, Object> message) {
@@ -543,7 +503,7 @@ public class Alpaca extends io.github.ccxt.exchanges.Alpaca {
             Long limit = this.safeInteger(this.options, "tradesLimit", 1000L);
             myTrades = new ArrayCache.ArrayCacheBySymbolById(java.util.Objects.requireNonNullElse(limit, 0L).intValue());
         }
-        Map<String, Object> trade = this.parseMyTrade(rawOrder, (Map<String, Object>) null);
+        Map<String, Object> trade = this.parseMyTrade(rawOrder, null);
         if (((trade) == null)) {
             return;
         }
@@ -597,7 +557,7 @@ public class Alpaca extends io.github.ccxt.exchanges.Alpaca {
         String datetime = this.safeString(trade, "filled_at");
         String type = this.safeString(trade, "type");
         if (((type) == null)) {
-            return (Map<String, Object>) null;
+            return null;
         }
         if ((((long) ((type) == null ? -1 : (type).indexOf("limit"))) >= (0L))) {
             // might be limit or stop-limit
@@ -609,7 +569,7 @@ public class Alpaca extends io.github.ccxt.exchanges.Alpaca {
         _m0.put("info", trade);
         _m0.put("timestamp", this.parse8601(datetime));
         _m0.put("datetime", datetime);
-        _m0.put("symbol", this.safeSymbol(marketId, (Map<String, Object>) null, "/", null));
+        _m0.put("symbol", this.safeSymbol(marketId, null, "/", null));
         _m0.put("order", this.safeString(trade, "id"));
         _m0.put("type", type);
         _m0.put("side", this.safeString(trade, "side"));
@@ -621,12 +581,12 @@ public class Alpaca extends io.github.ccxt.exchanges.Alpaca {
         return this.safeTrade(_m0, market);
     }
 
-    public CompletableFuture<Map<String, Object>> authenticate(String url, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.authenticateCore(url, parameters));
+    public CompletableFuture<Map<String, Object>> authenticate(String url, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(url, params));
     }
 
-    private Map<String, Object> authenticateCore(String url, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> authenticateCore(String url, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         String messageHash = "authenticated";
         Client client = this.client(url);

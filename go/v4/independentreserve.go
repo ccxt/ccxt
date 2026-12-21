@@ -427,7 +427,7 @@ func (this *Independentreserve) FetchMarketsAsync(optionalArgs ...any) <-chan As
 	go this.fetchMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Independentreserve) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
+func (this *Independentreserve) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -541,7 +541,6 @@ func (this *Independentreserve) fetchMarketsBody(ch chan AsyncResult[[]MarketInt
 		}
 	}
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(result)}
-	return nil
 }
 
 func (this *Independentreserve) ParseBalanceList(response []any) map[string]any {
@@ -576,7 +575,7 @@ func (this *Independentreserve) FetchBalanceAsync(optionalArgs ...any) <-chan As
 	go this.fetchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Independentreserve) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) any {
+func (this *Independentreserve) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -592,7 +591,6 @@ func (this *Independentreserve) fetchBalanceBody(ch chan AsyncResult[Balances], 
 	}
 	var response []any = r1.Value
 	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalanceList(response))}
-	return nil
 }
 
 /**
@@ -609,7 +607,7 @@ func (this *Independentreserve) FetchOrderBookAsync(symbol string, optionalArgs 
 	go this.fetchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Independentreserve) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) any {
+func (this *Independentreserve) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -631,7 +629,6 @@ func (this *Independentreserve) fetchOrderBookBody(ch chan AsyncResult[OrderBook
 	var response map[string]any = r1.Value
 	var timestamp *int64 = this.Parse8601(this.SafeString(response, "CreatedTimestampUtc"))
 	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(this.ParseOrderBook(response, market["symbol"], timestamp, "BuyOrders", "SellOrders", "Price", "Volume"))}
-	return nil
 }
 
 func (this *Independentreserve) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
@@ -697,7 +694,7 @@ func (this *Independentreserve) FetchTickerAsync(symbol string, optionalArgs ...
 	go this.fetchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Independentreserve) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) any {
+func (this *Independentreserve) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -731,7 +728,6 @@ func (this *Independentreserve) fetchTickerBody(ch chan AsyncResult[Ticker], sym
 	//     "CreatedTimestampUtc":"2022-01-14T22:52:29.5029223Z"
 	// }
 	ch <- AsyncResult[Ticker]{Value: this.ParseTicker(response, market)}
-	return nil
 }
 
 func (this *Independentreserve) ParseOrder(order map[string]any, optionalArgs ...any) Order {
@@ -894,7 +890,7 @@ func (this *Independentreserve) FetchOrderAsync(id string, optionalArgs ...any) 
 	go this.fetchOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Independentreserve) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Independentreserve) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -917,7 +913,6 @@ func (this *Independentreserve) fetchOrderBody(ch chan AsyncResult[Order], id st
 		market = this.Market(symbol)
 	}
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(response, market)}
-	return nil
 }
 
 /**
@@ -935,7 +930,7 @@ func (this *Independentreserve) FetchOpenOrdersAsync(symbol *string, since *int6
 	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Independentreserve) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Independentreserve) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -970,7 +965,6 @@ func (this *Independentreserve) fetchOpenOrdersBody(ch chan AsyncResult[[]Order]
 	var response map[string]any = r1.Value
 	data, _ := response["Data"].([]any)
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(data, market, since, limitResolved))}
-	return nil
 }
 
 /**
@@ -988,7 +982,7 @@ func (this *Independentreserve) FetchClosedOrdersAsync(symbol *string, since *in
 	go this.fetchClosedOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Independentreserve) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Independentreserve) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1023,7 +1017,6 @@ func (this *Independentreserve) fetchClosedOrdersBody(ch chan AsyncResult[[]Orde
 	var response map[string]any = r1.Value
 	data, _ := response["Data"].([]any)
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(data, market, since, limitResolved))}
-	return nil
 }
 
 /**
@@ -1041,7 +1034,7 @@ func (this *Independentreserve) FetchMyTradesAsync(symbol *string, since *int64,
 	go this.fetchMyTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Independentreserve) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Independentreserve) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1076,7 +1069,6 @@ func (this *Independentreserve) fetchMyTradesBody(ch chan AsyncResult[[]Trade], 
 	}
 	data, _ := response["Data"].([]any)
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(data, market, since, limitResolved))}
-	return nil
 }
 
 func (this *Independentreserve) ParseTrade(trade any, optionalArgs ...any) Trade {
@@ -1139,7 +1131,7 @@ func (this *Independentreserve) FetchTradesAsync(symbol string, since *int64, li
 	go this.fetchTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Independentreserve) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) any {
+func (this *Independentreserve) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1164,7 +1156,6 @@ func (this *Independentreserve) fetchTradesBody(ch chan AsyncResult[[]Trade], sy
 	var response map[string]any = r1.Value
 	trades, _ := response["Trades"].([]any)
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(trades, market, since, limit))}
-	return nil
 }
 
 /**
@@ -1179,7 +1170,7 @@ func (this *Independentreserve) FetchTradingFeesAsync(optionalArgs ...any) <-cha
 	go this.fetchTradingFeesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Independentreserve) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingFeeInterface], optionalArgs ...any) any {
+func (this *Independentreserve) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingFeeInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1237,7 +1228,6 @@ func (this *Independentreserve) fetchTradingFeesBody(ch chan AsyncResult[map[str
 		}
 	}
 	ch <- AsyncResult[map[string]TradingFeeInterface]{Value: TradingFeeInterfaceMapFromMap(result)}
-	return nil
 }
 
 /**
@@ -1257,7 +1247,7 @@ func (this *Independentreserve) CreateOrderAsync(symbol string, typeVar string, 
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Independentreserve) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Independentreserve) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -1284,7 +1274,11 @@ func (this *Independentreserve) createOrderBody(ch chan AsyncResult[Order], symb
 	}
 	request["volume"] = amount
 	if typeVar == "limit" {
-		request["price"] = price
+		if price != nil {
+			request["price"] = *price
+		} else {
+			request["price"] = nil
+		}
 	}
 	var requestParams map[string]any = this.Extend(request, params)
 	var tern2 map[string]any
@@ -1306,7 +1300,6 @@ func (this *Independentreserve) createOrderBody(ch chan AsyncResult[Order], symb
 		"info": response,
 		"id":   this.SafeString(response, "OrderGuid"),
 	}, market)}
-	return nil
 }
 
 /**
@@ -1324,7 +1317,7 @@ func (this *Independentreserve) CancelOrderAsync(id string, optionalArgs ...any)
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Independentreserve) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Independentreserve) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -1358,7 +1351,6 @@ func (this *Independentreserve) cancelOrderBody(ch chan AsyncResult[Order], id s
 	//    }
 	//
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(response)}
-	return nil
 }
 
 /**
@@ -1375,7 +1367,7 @@ func (this *Independentreserve) FetchDepositAddressAsync(code string, optionalAr
 	go this.fetchDepositAddressBody(ch, code, optionalArgs...)
 	return ch
 }
-func (this *Independentreserve) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], code string, optionalArgs ...any) any {
+func (this *Independentreserve) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], code string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1403,7 +1395,6 @@ func (this *Independentreserve) fetchDepositAddressBody(ch chan AsyncResult[Depo
 	//    }
 	//
 	ch <- AsyncResult[DepositAddress]{Value: this.ParseDepositAddress(response)}
-	return nil
 }
 
 func (this *Independentreserve) ParseDepositAddress(depositAddress map[string]any, optionalArgs ...any) DepositAddress {
@@ -1447,7 +1438,7 @@ func (this *Independentreserve) WithdrawAsync(code string, amount float64, addre
 	go this.withdrawBody(ch, code, amount, address, optionalArgs...)
 	return ch
 }
-func (this *Independentreserve) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) any {
+func (this *Independentreserve) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1466,7 +1457,11 @@ func (this *Independentreserve) withdrawBody(ch chan AsyncResult[Transaction], c
 		"amount":              this.CurrencyToPrecision(&code, amount),
 	}
 	if tagWithdrawTag != nil {
-		request["destinationTag"] = tagWithdrawTag
+		if tagWithdrawTag != nil {
+			request["destinationTag"] = *tagWithdrawTag
+		} else {
+			request["destinationTag"] = nil
+		}
 	}
 	networkCode, paramsNetworkCode := this.HandleNetworkCodeAndParams(paramsWithdrawTag)
 	if networkCode != nil {
@@ -1495,7 +1490,6 @@ func (this *Independentreserve) withdrawBody(ch chan AsyncResult[Transaction], c
 	//    }
 	//
 	ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(response, currency)}
-	return nil
 }
 
 func (this *Independentreserve) ParseTransaction(transaction map[string]any, optionalArgs ...any) Transaction {

@@ -33,6 +33,7 @@ func (this *BaseExchange) Describe() map[string]any {
 			"spot":                                   nil,
 			"margin":                                 nil,
 			"swap":                                   nil,
+			"cfd":                                    nil,
 			"future":                                 nil,
 			"option":                                 nil,
 			"index":                                  nil,
@@ -948,10 +949,10 @@ func (this *BaseExchange) Sign(path string, optionalArgs ...any) map[string]any 
 
 func (this *BaseExchange) FetchAccountsAsync(optionalArgs ...any) <-chan AsyncResult[[]Account] {
 	ch := make(chan AsyncResult[[]Account], 1)
-	go this.fetchAccountsBody(ch, optionalArgs...)
+	go this.fetchAccountsBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchAccountsBody(ch chan AsyncResult[[]Account], optionalArgs ...any) any {
+func (this *BaseExchange) fetchAccountsBody(ch chan AsyncResult[[]Account]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchAccounts() is not supported yet"))
@@ -962,7 +963,7 @@ func (this *BaseExchange) WatchLiquidationsAsync(symbol string, optionalArgs ...
 	go this.watchLiquidationsBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) watchLiquidationsBody(ch chan AsyncResult[[]Liquidation], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) watchLiquidationsBody(ch chan AsyncResult[[]Liquidation], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var since *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -974,17 +975,17 @@ func (this *BaseExchange) watchLiquidationsBody(ch chan AsyncResult[[]Liquidatio
 			panic(r.Err)
 		}
 		ch <- AsyncResult[[]Liquidation]{Value: r.Value}
-		return nil
+		return
 	}
 	panic(NotSupported(this.Id + " watchLiquidations() is not supported yet"))
 }
 
 func (this *BaseExchange) WatchLiquidationsForSymbolsAsync(symbols []string, optionalArgs ...any) <-chan AsyncResult[[]Liquidation] {
 	ch := make(chan AsyncResult[[]Liquidation], 1)
-	go this.watchLiquidationsForSymbolsBody(ch, symbols, optionalArgs...)
+	go this.watchLiquidationsForSymbolsBody(ch, symbols)
 	return ch
 }
-func (this *BaseExchange) watchLiquidationsForSymbolsBody(ch chan AsyncResult[[]Liquidation], symbols []string, optionalArgs ...any) any {
+func (this *BaseExchange) watchLiquidationsForSymbolsBody(ch chan AsyncResult[[]Liquidation], symbols []string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " watchLiquidationsForSymbols() is not supported yet"))
@@ -995,7 +996,7 @@ func (this *BaseExchange) WatchMyLiquidationsAsync(symbol string, optionalArgs .
 	go this.watchMyLiquidationsBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) watchMyLiquidationsBody(ch chan AsyncResult[[]Liquidation], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) watchMyLiquidationsBody(ch chan AsyncResult[[]Liquidation], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var since *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -1007,17 +1008,17 @@ func (this *BaseExchange) watchMyLiquidationsBody(ch chan AsyncResult[[]Liquidat
 			panic(r.Err)
 		}
 		ch <- AsyncResult[[]Liquidation]{Value: r.Value}
-		return nil
+		return
 	}
 	panic(NotSupported(this.Id + " watchMyLiquidations() is not supported yet"))
 }
 
 func (this *BaseExchange) WatchMyLiquidationsForSymbolsAsync(symbols []string, optionalArgs ...any) <-chan AsyncResult[[]Liquidation] {
 	ch := make(chan AsyncResult[[]Liquidation], 1)
-	go this.watchMyLiquidationsForSymbolsBody(ch, symbols, optionalArgs...)
+	go this.watchMyLiquidationsForSymbolsBody(ch, symbols)
 	return ch
 }
-func (this *BaseExchange) watchMyLiquidationsForSymbolsBody(ch chan AsyncResult[[]Liquidation], symbols []string, optionalArgs ...any) any {
+func (this *BaseExchange) watchMyLiquidationsForSymbolsBody(ch chan AsyncResult[[]Liquidation], symbols []string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " watchMyLiquidationsForSymbols() is not supported yet"))
@@ -1025,10 +1026,10 @@ func (this *BaseExchange) watchMyLiquidationsForSymbolsBody(ch chan AsyncResult[
 
 func (this *BaseExchange) UnWatchOrdersAsync(optionalArgs ...any) <-chan AsyncResult[bool] {
 	ch := make(chan AsyncResult[bool], 1)
-	go this.unWatchOrdersBody(ch, optionalArgs...)
+	go this.unWatchOrdersBody(ch)
 	return ch
 }
-func (this *BaseExchange) unWatchOrdersBody(ch chan AsyncResult[bool], optionalArgs ...any) any {
+func (this *BaseExchange) unWatchOrdersBody(ch chan AsyncResult[bool]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " unWatchOrders() is not supported yet"))
@@ -1036,10 +1037,10 @@ func (this *BaseExchange) unWatchOrdersBody(ch chan AsyncResult[bool], optionalA
 
 func (this *BaseExchange) UnWatchTradesAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[bool] {
 	ch := make(chan AsyncResult[bool], 1)
-	go this.unWatchTradesBody(ch, symbol, optionalArgs...)
+	go this.unWatchTradesBody(ch, symbol)
 	return ch
 }
-func (this *BaseExchange) unWatchTradesBody(ch chan AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) unWatchTradesBody(ch chan AsyncResult[bool], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " unWatchTrades() is not supported yet"))
@@ -1047,10 +1048,10 @@ func (this *BaseExchange) unWatchTradesBody(ch chan AsyncResult[bool], symbol st
 
 func (this *BaseExchange) UnWatchTradesForSymbolsAsync(symbols []string, optionalArgs ...any) <-chan AsyncResult[bool] {
 	ch := make(chan AsyncResult[bool], 1)
-	go this.unWatchTradesForSymbolsBody(ch, symbols, optionalArgs...)
+	go this.unWatchTradesForSymbolsBody(ch, symbols)
 	return ch
 }
-func (this *BaseExchange) unWatchTradesForSymbolsBody(ch chan AsyncResult[bool], symbols []string, optionalArgs ...any) any {
+func (this *BaseExchange) unWatchTradesForSymbolsBody(ch chan AsyncResult[bool], symbols []string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " unWatchTradesForSymbols() is not supported yet"))
@@ -1058,10 +1059,10 @@ func (this *BaseExchange) unWatchTradesForSymbolsBody(ch chan AsyncResult[bool],
 
 func (this *BaseExchange) WatchOHLCVForSymbolsAsync(symbolsAndTimeframes [][]any, optionalArgs ...any) <-chan AsyncResult[map[string]map[string][]OHLCV] {
 	ch := make(chan AsyncResult[map[string]map[string][]OHLCV], 1)
-	go this.watchOHLCVForSymbolsBody(ch, symbolsAndTimeframes, optionalArgs...)
+	go this.watchOHLCVForSymbolsBody(ch, symbolsAndTimeframes)
 	return ch
 }
-func (this *BaseExchange) watchOHLCVForSymbolsBody(ch chan AsyncResult[map[string]map[string][]OHLCV], symbolsAndTimeframes [][]any, optionalArgs ...any) any {
+func (this *BaseExchange) watchOHLCVForSymbolsBody(ch chan AsyncResult[map[string]map[string][]OHLCV], symbolsAndTimeframes [][]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " watchOHLCVForSymbols() is not supported yet"))
@@ -1069,10 +1070,10 @@ func (this *BaseExchange) watchOHLCVForSymbolsBody(ch chan AsyncResult[map[strin
 
 func (this *BaseExchange) UnWatchOHLCVForSymbolsAsync(symbolsAndTimeframes [][]any, optionalArgs ...any) <-chan AsyncResult[bool] {
 	ch := make(chan AsyncResult[bool], 1)
-	go this.unWatchOHLCVForSymbolsBody(ch, symbolsAndTimeframes, optionalArgs...)
+	go this.unWatchOHLCVForSymbolsBody(ch, symbolsAndTimeframes)
 	return ch
 }
-func (this *BaseExchange) unWatchOHLCVForSymbolsBody(ch chan AsyncResult[bool], symbolsAndTimeframes [][]any, optionalArgs ...any) any {
+func (this *BaseExchange) unWatchOHLCVForSymbolsBody(ch chan AsyncResult[bool], symbolsAndTimeframes [][]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " unWatchOHLCVForSymbols() is not supported yet"))
@@ -1080,10 +1081,10 @@ func (this *BaseExchange) unWatchOHLCVForSymbolsBody(ch chan AsyncResult[bool], 
 
 func (this *BaseExchange) UnWatchOrderBookForSymbolsAsync(symbols []string, optionalArgs ...any) <-chan AsyncResult[bool] {
 	ch := make(chan AsyncResult[bool], 1)
-	go this.unWatchOrderBookForSymbolsBody(ch, symbols, optionalArgs...)
+	go this.unWatchOrderBookForSymbolsBody(ch, symbols)
 	return ch
 }
-func (this *BaseExchange) unWatchOrderBookForSymbolsBody(ch chan AsyncResult[bool], symbols []string, optionalArgs ...any) any {
+func (this *BaseExchange) unWatchOrderBookForSymbolsBody(ch chan AsyncResult[bool], symbols []string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " unWatchOrderBookForSymbols() is not supported yet"))
@@ -1091,10 +1092,10 @@ func (this *BaseExchange) unWatchOrderBookForSymbolsBody(ch chan AsyncResult[boo
 
 func (this *BaseExchange) UnWatchPositionsAsync(optionalArgs ...any) <-chan AsyncResult[bool] {
 	ch := make(chan AsyncResult[bool], 1)
-	go this.unWatchPositionsBody(ch, optionalArgs...)
+	go this.unWatchPositionsBody(ch)
 	return ch
 }
-func (this *BaseExchange) unWatchPositionsBody(ch chan AsyncResult[bool], optionalArgs ...any) any {
+func (this *BaseExchange) unWatchPositionsBody(ch chan AsyncResult[bool]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " unWatchPositions() is not supported yet"))
@@ -1102,10 +1103,10 @@ func (this *BaseExchange) unWatchPositionsBody(ch chan AsyncResult[bool], option
 
 func (this *BaseExchange) UnWatchTickerAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[bool] {
 	ch := make(chan AsyncResult[bool], 1)
-	go this.unWatchTickerBody(ch, symbol, optionalArgs...)
+	go this.unWatchTickerBody(ch, symbol)
 	return ch
 }
-func (this *BaseExchange) unWatchTickerBody(ch chan AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) unWatchTickerBody(ch chan AsyncResult[bool], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " unWatchTicker() is not supported yet"))
@@ -1113,10 +1114,10 @@ func (this *BaseExchange) unWatchTickerBody(ch chan AsyncResult[bool], symbol st
 
 func (this *BaseExchange) UnWatchMarkPriceAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[bool] {
 	ch := make(chan AsyncResult[bool], 1)
-	go this.unWatchMarkPriceBody(ch, symbol, optionalArgs...)
+	go this.unWatchMarkPriceBody(ch, symbol)
 	return ch
 }
-func (this *BaseExchange) unWatchMarkPriceBody(ch chan AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) unWatchMarkPriceBody(ch chan AsyncResult[bool], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " unWatchMarkPrice() is not supported yet"))
@@ -1124,10 +1125,10 @@ func (this *BaseExchange) unWatchMarkPriceBody(ch chan AsyncResult[bool], symbol
 
 func (this *BaseExchange) UnWatchMarkPricesAsync(optionalArgs ...any) <-chan AsyncResult[bool] {
 	ch := make(chan AsyncResult[bool], 1)
-	go this.unWatchMarkPricesBody(ch, optionalArgs...)
+	go this.unWatchMarkPricesBody(ch)
 	return ch
 }
-func (this *BaseExchange) unWatchMarkPricesBody(ch chan AsyncResult[bool], optionalArgs ...any) any {
+func (this *BaseExchange) unWatchMarkPricesBody(ch chan AsyncResult[bool]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " unWatchMarkPrices() is not supported yet"))
@@ -1135,10 +1136,10 @@ func (this *BaseExchange) unWatchMarkPricesBody(ch chan AsyncResult[bool], optio
 
 func (this *BaseExchange) FetchDepositAddressesAsync(optionalArgs ...any) <-chan AsyncResult[[]DepositAddress] {
 	ch := make(chan AsyncResult[[]DepositAddress], 1)
-	go this.fetchDepositAddressesBody(ch, optionalArgs...)
+	go this.fetchDepositAddressesBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchDepositAddressesBody(ch chan AsyncResult[[]DepositAddress], optionalArgs ...any) any {
+func (this *BaseExchange) fetchDepositAddressesBody(ch chan AsyncResult[[]DepositAddress]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchDepositAddresses() is not supported yet"))
@@ -1149,7 +1150,7 @@ func (this *BaseExchange) FetchMarginModeAsync(symbol string, optionalArgs ...an
 	go this.fetchMarginModeBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) fetchMarginModeBody(ch chan AsyncResult[MarginMode], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchMarginModeBody(ch chan AsyncResult[MarginMode], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1161,7 +1162,7 @@ func (this *BaseExchange) fetchMarginModeBody(ch chan AsyncResult[MarginMode], s
 		var marginModes map[string]MarginMode = r.Value
 		var marginMode MarginMode = marginModes[symbol]
 		ch <- AsyncResult[MarginMode]{Value: marginMode}
-		return nil
+		return
 	} else {
 		panic(NotSupported(this.Id + " fetchMarginMode() is not supported yet"))
 	}
@@ -1169,10 +1170,10 @@ func (this *BaseExchange) fetchMarginModeBody(ch chan AsyncResult[MarginMode], s
 
 func (this *BaseExchange) FetchMarginModesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]MarginMode] {
 	ch := make(chan AsyncResult[map[string]MarginMode], 1)
-	go this.fetchMarginModesBody(ch, optionalArgs...)
+	go this.fetchMarginModesBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchMarginModesBody(ch chan AsyncResult[map[string]MarginMode], optionalArgs ...any) any {
+func (this *BaseExchange) fetchMarginModesBody(ch chan AsyncResult[map[string]MarginMode]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchMarginModes () is not supported yet"))
@@ -1180,10 +1181,10 @@ func (this *BaseExchange) fetchMarginModesBody(ch chan AsyncResult[map[string]Ma
 
 func (this *BaseExchange) UnWatchOrderBookAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[bool] {
 	ch := make(chan AsyncResult[bool], 1)
-	go this.unWatchOrderBookBody(ch, symbol, optionalArgs...)
+	go this.unWatchOrderBookBody(ch, symbol)
 	return ch
 }
-func (this *BaseExchange) unWatchOrderBookBody(ch chan AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) unWatchOrderBookBody(ch chan AsyncResult[bool], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " unWatchOrderBook() is not supported yet"))
@@ -1191,10 +1192,10 @@ func (this *BaseExchange) unWatchOrderBookBody(ch chan AsyncResult[bool], symbol
 
 func (this *BaseExchange) FetchTimeAsync(optionalArgs ...any) <-chan AsyncResult[*int64] {
 	ch := make(chan AsyncResult[*int64], 1)
-	go this.fetchTimeBody(ch, optionalArgs...)
+	go this.fetchTimeBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...any) any {
+func (this *BaseExchange) fetchTimeBody(ch chan AsyncResult[*int64]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchTime() is not supported yet"))
@@ -1202,10 +1203,10 @@ func (this *BaseExchange) fetchTimeBody(ch chan AsyncResult[*int64], optionalArg
 
 func (this *BaseExchange) FetchTradingLimitsAsync(optionalArgs ...any) <-chan AsyncResult[map[string]any] {
 	ch := make(chan AsyncResult[map[string]any], 1)
-	go this.fetchTradingLimitsBody(ch, optionalArgs...)
+	go this.fetchTradingLimitsBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchTradingLimitsBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *BaseExchange) fetchTradingLimitsBody(ch chan AsyncResult[map[string]any]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchTradingLimits() is not supported yet"))
@@ -1281,10 +1282,10 @@ func (this *BaseExchange) ParseOrder(order map[string]any, optionalArgs ...any) 
 
 func (this *BaseExchange) FetchCrossBorrowRatesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]CrossBorrowRate] {
 	ch := make(chan AsyncResult[map[string]CrossBorrowRate], 1)
-	go this.fetchCrossBorrowRatesBody(ch, optionalArgs...)
+	go this.fetchCrossBorrowRatesBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchCrossBorrowRatesBody(ch chan AsyncResult[map[string]CrossBorrowRate], optionalArgs ...any) any {
+func (this *BaseExchange) fetchCrossBorrowRatesBody(ch chan AsyncResult[map[string]CrossBorrowRate]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchCrossBorrowRates() is not supported yet"))
@@ -1292,10 +1293,10 @@ func (this *BaseExchange) fetchCrossBorrowRatesBody(ch chan AsyncResult[map[stri
 
 func (this *BaseExchange) FetchIsolatedBorrowRatesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]IsolatedBorrowRate] {
 	ch := make(chan AsyncResult[map[string]IsolatedBorrowRate], 1)
-	go this.fetchIsolatedBorrowRatesBody(ch, optionalArgs...)
+	go this.fetchIsolatedBorrowRatesBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchIsolatedBorrowRatesBody(ch chan AsyncResult[map[string]IsolatedBorrowRate], optionalArgs ...any) any {
+func (this *BaseExchange) fetchIsolatedBorrowRatesBody(ch chan AsyncResult[map[string]IsolatedBorrowRate]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchIsolatedBorrowRates() is not supported yet"))
@@ -1307,10 +1308,10 @@ func (this *BaseExchange) ParseMarketLeverageTiers(info any, optionalArgs ...any
 
 func (this *BaseExchange) FetchLeverageTiersAsync(optionalArgs ...any) <-chan AsyncResult[LeverageTiers] {
 	ch := make(chan AsyncResult[LeverageTiers], 1)
-	go this.fetchLeverageTiersBody(ch, optionalArgs...)
+	go this.fetchLeverageTiersBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchLeverageTiersBody(ch chan AsyncResult[LeverageTiers], optionalArgs ...any) any {
+func (this *BaseExchange) fetchLeverageTiersBody(ch chan AsyncResult[LeverageTiers]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchLeverageTiers() is not supported yet"))
@@ -1344,17 +1345,17 @@ func (this *BaseExchange) ParseWsOrderTrade(trade any, optionalArgs ...any) map[
 	panic(NotSupported(this.Id + " parseWsOrderTrade() is not supported yet"))
 }
 
-func (this *BaseExchange) ParseWsOHLCV(ohlcv map[string]any, optionalArgs ...any) OHLCV {
+func (this *BaseExchange) ParseWsOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	return this.DerivedExchange.ParseOHLCV(ohlcv, market)
 }
 
 func (this *BaseExchange) FetchFundingRatesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]FundingRate] {
 	ch := make(chan AsyncResult[map[string]FundingRate], 1)
-	go this.fetchFundingRatesBody(ch, optionalArgs...)
+	go this.fetchFundingRatesBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchFundingRatesBody(ch chan AsyncResult[map[string]FundingRate], optionalArgs ...any) any {
+func (this *BaseExchange) fetchFundingRatesBody(ch chan AsyncResult[map[string]FundingRate]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchFundingRates() is not supported yet"))
@@ -1362,10 +1363,10 @@ func (this *BaseExchange) fetchFundingRatesBody(ch chan AsyncResult[map[string]F
 
 func (this *BaseExchange) FetchFundingIntervalsAsync(optionalArgs ...any) <-chan AsyncResult[map[string]FundingRate] {
 	ch := make(chan AsyncResult[map[string]FundingRate], 1)
-	go this.fetchFundingIntervalsBody(ch, optionalArgs...)
+	go this.fetchFundingIntervalsBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchFundingIntervalsBody(ch chan AsyncResult[map[string]FundingRate], optionalArgs ...any) any {
+func (this *BaseExchange) fetchFundingIntervalsBody(ch chan AsyncResult[map[string]FundingRate]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchFundingIntervals() is not supported yet"))
@@ -1373,10 +1374,10 @@ func (this *BaseExchange) fetchFundingIntervalsBody(ch chan AsyncResult[map[stri
 
 func (this *BaseExchange) WatchFundingRateAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[FundingRate] {
 	ch := make(chan AsyncResult[FundingRate], 1)
-	go this.watchFundingRateBody(ch, symbol, optionalArgs...)
+	go this.watchFundingRateBody(ch, symbol)
 	return ch
 }
-func (this *BaseExchange) watchFundingRateBody(ch chan AsyncResult[FundingRate], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) watchFundingRateBody(ch chan AsyncResult[FundingRate], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " watchFundingRate() is not supported yet"))
@@ -1384,10 +1385,10 @@ func (this *BaseExchange) watchFundingRateBody(ch chan AsyncResult[FundingRate],
 
 func (this *BaseExchange) WatchFundingRatesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]FundingRate] {
 	ch := make(chan AsyncResult[map[string]FundingRate], 1)
-	go this.watchFundingRatesBody(ch, optionalArgs...)
+	go this.watchFundingRatesBody(ch)
 	return ch
 }
-func (this *BaseExchange) watchFundingRatesBody(ch chan AsyncResult[map[string]FundingRate], optionalArgs ...any) any {
+func (this *BaseExchange) watchFundingRatesBody(ch chan AsyncResult[map[string]FundingRate]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " watchFundingRates() is not supported yet"))
@@ -1395,10 +1396,10 @@ func (this *BaseExchange) watchFundingRatesBody(ch chan AsyncResult[map[string]F
 
 func (this *BaseExchange) UnWatchFundingRatesAsync(optionalArgs ...any) <-chan AsyncResult[bool] {
 	ch := make(chan AsyncResult[bool], 1)
-	go this.unWatchFundingRatesBody(ch, optionalArgs...)
+	go this.unWatchFundingRatesBody(ch)
 	return ch
 }
-func (this *BaseExchange) unWatchFundingRatesBody(ch chan AsyncResult[bool], optionalArgs ...any) any {
+func (this *BaseExchange) unWatchFundingRatesBody(ch chan AsyncResult[bool]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " unWatchFundingRates() is not supported yet"))
@@ -1409,7 +1410,7 @@ func (this *BaseExchange) WatchFundingRatesForSymbolsAsync(symbols []string, opt
 	go this.watchFundingRatesForSymbolsBody(ch, symbols, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) watchFundingRatesForSymbolsBody(ch chan AsyncResult[map[string]FundingRate], symbols []string, optionalArgs ...any) any {
+func (this *BaseExchange) watchFundingRatesForSymbolsBody(ch chan AsyncResult[map[string]FundingRate], symbols []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1418,15 +1419,14 @@ func (this *BaseExchange) watchFundingRatesForSymbolsBody(ch chan AsyncResult[ma
 		panic(r.Err)
 	}
 	ch <- AsyncResult[map[string]FundingRate]{Value: r.Value}
-	return nil
 }
 
 func (this *BaseExchange) TransferAsync(code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) <-chan AsyncResult[TransferEntry] {
 	ch := make(chan AsyncResult[TransferEntry], 1)
-	go this.transferBody(ch, code, amount, fromAccount, toAccount, optionalArgs...)
+	go this.transferBody(ch, code, amount, fromAccount, toAccount)
 	return ch
 }
-func (this *BaseExchange) transferBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) any {
+func (this *BaseExchange) transferBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " transfer() is not supported yet"))
@@ -1434,10 +1434,10 @@ func (this *BaseExchange) transferBody(ch chan AsyncResult[TransferEntry], code 
 
 func (this *BaseExchange) WithdrawAsync(code string, amount float64, address string, optionalArgs ...any) <-chan AsyncResult[Transaction] {
 	ch := make(chan AsyncResult[Transaction], 1)
-	go this.withdrawBody(ch, code, amount, address, optionalArgs...)
+	go this.withdrawBody(ch, code, amount, address)
 	return ch
 }
-func (this *BaseExchange) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) any {
+func (this *BaseExchange) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " withdraw() is not supported yet"))
@@ -1445,10 +1445,10 @@ func (this *BaseExchange) withdrawBody(ch chan AsyncResult[Transaction], code st
 
 func (this *BaseExchange) CreateDepositAddressAsync(code string, optionalArgs ...any) <-chan AsyncResult[DepositAddress] {
 	ch := make(chan AsyncResult[DepositAddress], 1)
-	go this.createDepositAddressBody(ch, code, optionalArgs...)
+	go this.createDepositAddressBody(ch, code)
 	return ch
 }
-func (this *BaseExchange) createDepositAddressBody(ch chan AsyncResult[DepositAddress], code string, optionalArgs ...any) any {
+func (this *BaseExchange) createDepositAddressBody(ch chan AsyncResult[DepositAddress], code string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " createDepositAddress() is not supported yet"))
@@ -1456,10 +1456,10 @@ func (this *BaseExchange) createDepositAddressBody(ch chan AsyncResult[DepositAd
 
 func (this *BaseExchange) SetLeverageAsync(leverage int64, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
 	ch := make(chan AsyncResult[map[string]any], 1)
-	go this.setLeverageBody(ch, leverage, optionalArgs...)
+	go this.setLeverageBody(ch, leverage)
 	return ch
 }
-func (this *BaseExchange) setLeverageBody(ch chan AsyncResult[map[string]any], leverage int64, optionalArgs ...any) any {
+func (this *BaseExchange) setLeverageBody(ch chan AsyncResult[map[string]any], leverage int64) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " setLeverage() is not supported yet"))
@@ -1470,7 +1470,7 @@ func (this *BaseExchange) FetchLeverageAsync(symbol string, optionalArgs ...any)
 	go this.fetchLeverageBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1482,7 +1482,7 @@ func (this *BaseExchange) fetchLeverageBody(ch chan AsyncResult[Leverage], symbo
 		var leverages map[string]Leverage = r.Value
 		var leverage Leverage = leverages[symbol]
 		ch <- AsyncResult[Leverage]{Value: leverage}
-		return nil
+		return
 	} else {
 		panic(NotSupported(this.Id + " fetchLeverage() is not supported yet"))
 	}
@@ -1490,10 +1490,10 @@ func (this *BaseExchange) fetchLeverageBody(ch chan AsyncResult[Leverage], symbo
 
 func (this *BaseExchange) FetchLeveragesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]Leverage] {
 	ch := make(chan AsyncResult[map[string]Leverage], 1)
-	go this.fetchLeveragesBody(ch, optionalArgs...)
+	go this.fetchLeveragesBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchLeveragesBody(ch chan AsyncResult[map[string]Leverage], optionalArgs ...any) any {
+func (this *BaseExchange) fetchLeveragesBody(ch chan AsyncResult[map[string]Leverage]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchLeverages() is not supported yet"))
@@ -1501,10 +1501,10 @@ func (this *BaseExchange) fetchLeveragesBody(ch chan AsyncResult[map[string]Leve
 
 func (this *BaseExchange) SetPositionModeAsync(hedged bool, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
 	ch := make(chan AsyncResult[map[string]any], 1)
-	go this.setPositionModeBody(ch, hedged, optionalArgs...)
+	go this.setPositionModeBody(ch, hedged)
 	return ch
 }
-func (this *BaseExchange) setPositionModeBody(ch chan AsyncResult[map[string]any], hedged bool, optionalArgs ...any) any {
+func (this *BaseExchange) setPositionModeBody(ch chan AsyncResult[map[string]any], hedged bool) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " setPositionMode() is not supported yet"))
@@ -1512,10 +1512,10 @@ func (this *BaseExchange) setPositionModeBody(ch chan AsyncResult[map[string]any
 
 func (this *BaseExchange) AddMarginAsync(symbol string, amount float64, optionalArgs ...any) <-chan AsyncResult[MarginModification] {
 	ch := make(chan AsyncResult[MarginModification], 1)
-	go this.addMarginBody(ch, symbol, amount, optionalArgs...)
+	go this.addMarginBody(ch, symbol, amount)
 	return ch
 }
-func (this *BaseExchange) addMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) any {
+func (this *BaseExchange) addMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " addMargin() is not supported yet"))
@@ -1523,10 +1523,10 @@ func (this *BaseExchange) addMarginBody(ch chan AsyncResult[MarginModification],
 
 func (this *BaseExchange) ReduceMarginAsync(symbol string, amount float64, optionalArgs ...any) <-chan AsyncResult[MarginModification] {
 	ch := make(chan AsyncResult[MarginModification], 1)
-	go this.reduceMarginBody(ch, symbol, amount, optionalArgs...)
+	go this.reduceMarginBody(ch, symbol, amount)
 	return ch
 }
-func (this *BaseExchange) reduceMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) any {
+func (this *BaseExchange) reduceMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " reduceMargin() is not supported yet"))
@@ -1534,10 +1534,10 @@ func (this *BaseExchange) reduceMarginBody(ch chan AsyncResult[MarginModificatio
 
 func (this *BaseExchange) SetMarginAsync(symbol string, amount float64, optionalArgs ...any) <-chan AsyncResult[MarginModification] {
 	ch := make(chan AsyncResult[MarginModification], 1)
-	go this.setMarginBody(ch, symbol, amount, optionalArgs...)
+	go this.setMarginBody(ch, symbol, amount)
 	return ch
 }
-func (this *BaseExchange) setMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) any {
+func (this *BaseExchange) setMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " setMargin() is not supported yet"))
@@ -1545,10 +1545,10 @@ func (this *BaseExchange) setMarginBody(ch chan AsyncResult[MarginModification],
 
 func (this *BaseExchange) FetchLongShortRatioAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[LongShortRatio] {
 	ch := make(chan AsyncResult[LongShortRatio], 1)
-	go this.fetchLongShortRatioBody(ch, symbol, optionalArgs...)
+	go this.fetchLongShortRatioBody(ch, symbol)
 	return ch
 }
-func (this *BaseExchange) fetchLongShortRatioBody(ch chan AsyncResult[LongShortRatio], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchLongShortRatioBody(ch chan AsyncResult[LongShortRatio], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchLongShortRatio() is not supported yet"))
@@ -1556,10 +1556,10 @@ func (this *BaseExchange) fetchLongShortRatioBody(ch chan AsyncResult[LongShortR
 
 func (this *BaseExchange) FetchLongShortRatioHistoryAsync(optionalArgs ...any) <-chan AsyncResult[[]LongShortRatio] {
 	ch := make(chan AsyncResult[[]LongShortRatio], 1)
-	go this.fetchLongShortRatioHistoryBody(ch, optionalArgs...)
+	go this.fetchLongShortRatioHistoryBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchLongShortRatioHistoryBody(ch chan AsyncResult[[]LongShortRatio], optionalArgs ...any) any {
+func (this *BaseExchange) fetchLongShortRatioHistoryBody(ch chan AsyncResult[[]LongShortRatio]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchLongShortRatioHistory() is not supported yet"))
@@ -1567,10 +1567,10 @@ func (this *BaseExchange) fetchLongShortRatioHistoryBody(ch chan AsyncResult[[]L
 
 func (this *BaseExchange) FetchMarginAdjustmentHistoryAsync(optionalArgs ...any) <-chan AsyncResult[[]MarginModification] {
 	ch := make(chan AsyncResult[[]MarginModification], 1)
-	go this.fetchMarginAdjustmentHistoryBody(ch, optionalArgs...)
+	go this.fetchMarginAdjustmentHistoryBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchMarginAdjustmentHistoryBody(ch chan AsyncResult[[]MarginModification], optionalArgs ...any) any {
+func (this *BaseExchange) fetchMarginAdjustmentHistoryBody(ch chan AsyncResult[[]MarginModification]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	/**
@@ -1589,10 +1589,10 @@ func (this *BaseExchange) fetchMarginAdjustmentHistoryBody(ch chan AsyncResult[[
 
 func (this *BaseExchange) SetMarginModeAsync(marginMode string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
 	ch := make(chan AsyncResult[map[string]any], 1)
-	go this.setMarginModeBody(ch, marginMode, optionalArgs...)
+	go this.setMarginModeBody(ch, marginMode)
 	return ch
 }
-func (this *BaseExchange) setMarginModeBody(ch chan AsyncResult[map[string]any], marginMode string, optionalArgs ...any) any {
+func (this *BaseExchange) setMarginModeBody(ch chan AsyncResult[map[string]any], marginMode string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " setMarginMode() is not supported yet"))
@@ -1600,10 +1600,10 @@ func (this *BaseExchange) setMarginModeBody(ch chan AsyncResult[map[string]any],
 
 func (this *BaseExchange) FetchDepositAddressesByNetworkAsync(code string, optionalArgs ...any) <-chan AsyncResult[map[string]DepositAddress] {
 	ch := make(chan AsyncResult[map[string]DepositAddress], 1)
-	go this.fetchDepositAddressesByNetworkBody(ch, code, optionalArgs...)
+	go this.fetchDepositAddressesByNetworkBody(ch, code)
 	return ch
 }
-func (this *BaseExchange) fetchDepositAddressesByNetworkBody(ch chan AsyncResult[map[string]DepositAddress], code string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchDepositAddressesByNetworkBody(ch chan AsyncResult[map[string]DepositAddress], code string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchDepositAddressesByNetwork() is not supported yet"))
@@ -1611,10 +1611,10 @@ func (this *BaseExchange) fetchDepositAddressesByNetworkBody(ch chan AsyncResult
 
 func (this *BaseExchange) FetchOpenInterestHistoryAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[[]OpenInterest] {
 	ch := make(chan AsyncResult[[]OpenInterest], 1)
-	go this.fetchOpenInterestHistoryBody(ch, symbol, optionalArgs...)
+	go this.fetchOpenInterestHistoryBody(ch, symbol)
 	return ch
 }
-func (this *BaseExchange) fetchOpenInterestHistoryBody(ch chan AsyncResult[[]OpenInterest], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchOpenInterestHistoryBody(ch chan AsyncResult[[]OpenInterest], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchOpenInterestHistory() is not supported yet"))
@@ -1622,10 +1622,10 @@ func (this *BaseExchange) fetchOpenInterestHistoryBody(ch chan AsyncResult[[]Ope
 
 func (this *BaseExchange) FetchOpenInterestsAsync(optionalArgs ...any) <-chan AsyncResult[map[string]OpenInterest] {
 	ch := make(chan AsyncResult[map[string]OpenInterest], 1)
-	go this.fetchOpenInterestsBody(ch, optionalArgs...)
+	go this.fetchOpenInterestsBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchOpenInterestsBody(ch chan AsyncResult[map[string]OpenInterest], optionalArgs ...any) any {
+func (this *BaseExchange) fetchOpenInterestsBody(ch chan AsyncResult[map[string]OpenInterest]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchOpenInterests() is not supported yet"))
@@ -1633,10 +1633,10 @@ func (this *BaseExchange) fetchOpenInterestsBody(ch chan AsyncResult[map[string]
 
 func (this *BaseExchange) SignInAsync(optionalArgs ...any) <-chan AsyncResult[any] {
 	ch := make(chan AsyncResult[any], 1)
-	go this.signInBody(ch, optionalArgs...)
+	go this.signInBody(ch)
 	return ch
 }
-func (this *BaseExchange) signInBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *BaseExchange) signInBody(ch chan AsyncResult[any]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " signIn() is not supported yet"))
@@ -1644,10 +1644,10 @@ func (this *BaseExchange) signInBody(ch chan AsyncResult[any], optionalArgs ...a
 
 func (this *BaseExchange) FetchPaymentMethodsAsync(optionalArgs ...any) <-chan AsyncResult[[]map[string]any] {
 	ch := make(chan AsyncResult[[]map[string]any], 1)
-	go this.fetchPaymentMethodsBody(ch, optionalArgs...)
+	go this.fetchPaymentMethodsBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchPaymentMethodsBody(ch chan AsyncResult[[]map[string]any], optionalArgs ...any) any {
+func (this *BaseExchange) fetchPaymentMethodsBody(ch chan AsyncResult[[]map[string]any]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchPaymentMethods() is not supported yet"))
@@ -1727,13 +1727,7 @@ func (this *BaseExchange) AfterConstruct(optionalArgs ...any) {
 		this.DerivedExchange.SetSandboxMode(true)
 	}
 	// compatibility for sandbox/testnet options in userConfig
-	b2 := (this.SafeBool(userConfig, "sandbox", false))
-	cond4 := b2 != nil && *b2
-	if !cond4 {
-		b3 := (this.SafeBool(userConfig, "testnet", false))
-		cond4 = b3 != nil && *b3
-	}
-	if cond4 {
+	if (*this.SafeBool(userConfig, "sandbox", false)) || (*this.SafeBool(userConfig, "testnet", false)) {
 		this.DerivedExchange.SetSandboxMode(true)
 	}
 }
@@ -1821,7 +1815,7 @@ func (this *BaseExchange) FeaturesGenerator() {
 	// reconstruct
 	var initialFeatures map[string]any = this.Features
 	this.Features = map[string]any{}
-	var unifiedMarketTypes []string = []string{"spot", "swap", "future", "option"}
+	var unifiedMarketTypes []string = []string{"spot", "swap", "cfd", "future", "option"}
 	var subTypes []string = []string{"linear", "inverse"}
 	// atm only support basic methods, eg: 'createOrder', 'fetchOrder', 'fetchOrders', 'fetchMyTrades'
 	for i := int64(0); i < int64(len(unifiedMarketTypes)); i++ {
@@ -2138,12 +2132,20 @@ func (this *BaseExchange) SafeCurrencyStructure(currency map[string]any) map[str
 			var deposit *bool = this.SafeBool(network, "deposit")
 			var currencyDeposit *bool = this.SafeBool(currency, "deposit")
 			if (currencyDeposit == nil) || (deposit != nil && *deposit) {
-				currency["deposit"] = deposit
+				if deposit != nil {
+					currency["deposit"] = *deposit
+				} else {
+					currency["deposit"] = nil
+				}
 			}
 			var withdraw *bool = this.SafeBool(network, "withdraw")
 			var currencyWithdraw *bool = this.SafeBool(currency, "withdraw")
 			if (currencyWithdraw == nil) || (withdraw != nil && *withdraw) {
-				currency["withdraw"] = withdraw
+				if withdraw != nil {
+					currency["withdraw"] = *withdraw
+				} else {
+					currency["withdraw"] = nil
+				}
 			}
 			// find lowest fee (which is more desired)
 			var fee *string = this.SafeString(network, "fee")
@@ -2271,14 +2273,41 @@ func (this *BaseExchange) SafeMarketStructure(optionalArgs ...any) map[string]an
 		"expiryDatetime": nil,
 		"strike":         nil,
 		"optionType":     nil,
-		"precision": map[string]any{
+		"precision":      nil,
+		"limits":         nil,
+		"marginModes":    nil,
+		"created":        nil,
+		"info":           nil,
+	}
+	// Keep field order but allocate nested defaults only when the exchange omitted them.
+	var tern1 map[string]any
+	if market == nil {
+		tern1 = this.Extend(cleanStructure)
+	} else {
+		tern1 = this.Extend(cleanStructure, market)
+	}
+	var result map[string]any = tern1
+	cond3 := (market == nil)
+	if !cond3 {
+		_, ok2 := market["precision"]
+		cond3 = !(ok2)
+	}
+	if cond3 {
+		result["precision"] = map[string]any{
 			"amount": nil,
 			"price":  nil,
 			"cost":   nil,
 			"base":   nil,
 			"quote":  nil,
-		},
-		"limits": map[string]any{
+		}
+	}
+	cond5 := (market == nil)
+	if !cond5 {
+		_, ok4 := market["limits"]
+		cond5 = !(ok4)
+	}
+	if cond5 {
+		result["limits"] = map[string]any{
 			"leverage": map[string]any{
 				"min": nil,
 				"max": nil,
@@ -2295,37 +2324,53 @@ func (this *BaseExchange) SafeMarketStructure(optionalArgs ...any) map[string]an
 				"min": nil,
 				"max": nil,
 			},
-		},
-		"marginModes": map[string]any{
+		}
+	}
+	cond7 := (market == nil)
+	if !cond7 {
+		_, ok6 := market["marginModes"]
+		cond7 = !(ok6)
+	}
+	if cond7 {
+		result["marginModes"] = map[string]any{
 			"cross":    nil,
 			"isolated": nil,
-		},
-		"created": nil,
-		"info":    nil,
-	}
-	if market != nil {
-		var result map[string]any = this.Extend(cleanStructure, market)
-		// set undefined swap/future/etc
-		if *this.SafeBool(result, "spot", false) {
-			if this.SafeBool(result, "contract") == nil {
-				result["contract"] = false
-			}
-			if this.SafeBool(result, "swap") == nil {
-				result["swap"] = false
-			}
-			if this.SafeBool(result, "future") == nil {
-				result["future"] = false
-			}
-			if this.SafeBool(result, "option") == nil {
-				result["option"] = false
-			}
-			if this.SafeBool(result, "index") == nil {
-				result["index"] = false
-			}
 		}
-		return result
 	}
-	return this.Extend(cleanStructure)
+	if *this.SafeBool(result, "spot", false) {
+		// The merged structure already contains these keys, so check their types directly.
+		value8 := (result["contract"])
+		_, isScalar9 := value8.(bool)
+		ptr10, _ := value8.(*bool)
+		if !(isScalar9 || ptr10 != nil) {
+			result["contract"] = false
+		}
+		value11 := (result["swap"])
+		_, isScalar12 := value11.(bool)
+		ptr13, _ := value11.(*bool)
+		if !(isScalar12 || ptr13 != nil) {
+			result["swap"] = false
+		}
+		value14 := (result["future"])
+		_, isScalar15 := value14.(bool)
+		ptr16, _ := value14.(*bool)
+		if !(isScalar15 || ptr16 != nil) {
+			result["future"] = false
+		}
+		value17 := (result["option"])
+		_, isScalar18 := value17.(bool)
+		ptr19, _ := value17.(*bool)
+		if !(isScalar18 || ptr19 != nil) {
+			result["option"] = false
+		}
+		value20 := (result["index"])
+		_, isScalar21 := value20.(bool)
+		ptr22, _ := value20.(*bool)
+		if !(isScalar21 || ptr22 != nil) {
+			result["index"] = false
+		}
+	}
+	return result
 }
 
 func (this *BaseExchange) SetMarkets(markets any, optionalArgs ...any) map[string]any {
@@ -3354,7 +3399,7 @@ func (this *BaseExchange) ReduceFeesByCurrency(fees []any) []any {
 					"cost":     Precise.StringAdd(previousCost, cost),
 				}
 				if rate != nil {
-					summedRateFee["rate"] = rate
+					summedRateFee["rate"] = *rate
 				}
 				rates[rateKey] = summedRateFee
 			} else {
@@ -3363,7 +3408,7 @@ func (this *BaseExchange) ReduceFeesByCurrency(fees []any) []any {
 					"cost":     cost,
 				}
 				if rate != nil {
-					newRateFee["rate"] = rate
+					newRateFee["rate"] = *rate
 				}
 				rates[rateKey] = newRateFee
 			}
@@ -3493,10 +3538,10 @@ func (this *BaseExchange) SafeTicker(ticker map[string]any, optionalArgs ...any)
 
 func (this *BaseExchange) FetchBorrowRateAsync(code string, amount any, optionalArgs ...any) <-chan AsyncResult[CrossBorrowRate] {
 	ch := make(chan AsyncResult[CrossBorrowRate], 1)
-	go this.fetchBorrowRateBody(ch, code, amount, optionalArgs...)
+	go this.fetchBorrowRateBody(ch, code, amount)
 	return ch
 }
-func (this *BaseExchange) fetchBorrowRateBody(ch chan AsyncResult[CrossBorrowRate], code string, amount any, optionalArgs ...any) any {
+func (this *BaseExchange) fetchBorrowRateBody(ch chan AsyncResult[CrossBorrowRate], code string, amount any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchBorrowRate is deprecated, please use fetchCrossBorrowRate or fetchIsolatedBorrowRate instead"))
@@ -3504,10 +3549,10 @@ func (this *BaseExchange) fetchBorrowRateBody(ch chan AsyncResult[CrossBorrowRat
 
 func (this *BaseExchange) RepayCrossMarginAsync(code string, amount float64, optionalArgs ...any) <-chan AsyncResult[MarginLoan] {
 	ch := make(chan AsyncResult[MarginLoan], 1)
-	go this.repayCrossMarginBody(ch, code, amount, optionalArgs...)
+	go this.repayCrossMarginBody(ch, code, amount)
 	return ch
 }
-func (this *BaseExchange) repayCrossMarginBody(ch chan AsyncResult[MarginLoan], code string, amount float64, optionalArgs ...any) any {
+func (this *BaseExchange) repayCrossMarginBody(ch chan AsyncResult[MarginLoan], code string, amount float64) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " repayCrossMargin is not support yet"))
@@ -3515,10 +3560,10 @@ func (this *BaseExchange) repayCrossMarginBody(ch chan AsyncResult[MarginLoan], 
 
 func (this *BaseExchange) RepayIsolatedMarginAsync(symbol string, code string, amount float64, optionalArgs ...any) <-chan AsyncResult[MarginLoan] {
 	ch := make(chan AsyncResult[MarginLoan], 1)
-	go this.repayIsolatedMarginBody(ch, symbol, code, amount, optionalArgs...)
+	go this.repayIsolatedMarginBody(ch, symbol, code, amount)
 	return ch
 }
-func (this *BaseExchange) repayIsolatedMarginBody(ch chan AsyncResult[MarginLoan], symbol string, code string, amount float64, optionalArgs ...any) any {
+func (this *BaseExchange) repayIsolatedMarginBody(ch chan AsyncResult[MarginLoan], symbol string, code string, amount float64) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " repayIsolatedMargin is not support yet"))
@@ -3526,10 +3571,10 @@ func (this *BaseExchange) repayIsolatedMarginBody(ch chan AsyncResult[MarginLoan
 
 func (this *BaseExchange) BorrowCrossMarginAsync(code string, amount float64, optionalArgs ...any) <-chan AsyncResult[MarginLoan] {
 	ch := make(chan AsyncResult[MarginLoan], 1)
-	go this.borrowCrossMarginBody(ch, code, amount, optionalArgs...)
+	go this.borrowCrossMarginBody(ch, code, amount)
 	return ch
 }
-func (this *BaseExchange) borrowCrossMarginBody(ch chan AsyncResult[MarginLoan], code string, amount float64, optionalArgs ...any) any {
+func (this *BaseExchange) borrowCrossMarginBody(ch chan AsyncResult[MarginLoan], code string, amount float64) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " borrowCrossMargin is not support yet"))
@@ -3537,10 +3582,10 @@ func (this *BaseExchange) borrowCrossMarginBody(ch chan AsyncResult[MarginLoan],
 
 func (this *BaseExchange) BorrowIsolatedMarginAsync(symbol string, code string, amount float64, optionalArgs ...any) <-chan AsyncResult[MarginLoan] {
 	ch := make(chan AsyncResult[MarginLoan], 1)
-	go this.borrowIsolatedMarginBody(ch, symbol, code, amount, optionalArgs...)
+	go this.borrowIsolatedMarginBody(ch, symbol, code, amount)
 	return ch
 }
-func (this *BaseExchange) borrowIsolatedMarginBody(ch chan AsyncResult[MarginLoan], symbol string, code string, amount float64, optionalArgs ...any) any {
+func (this *BaseExchange) borrowIsolatedMarginBody(ch chan AsyncResult[MarginLoan], symbol string, code string, amount float64) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " borrowIsolatedMargin is not support yet"))
@@ -3548,10 +3593,10 @@ func (this *BaseExchange) borrowIsolatedMarginBody(ch chan AsyncResult[MarginLoa
 
 func (this *BaseExchange) BorrowMarginAsync(code string, amount any, optionalArgs ...any) <-chan AsyncResult[MarginLoan] {
 	ch := make(chan AsyncResult[MarginLoan], 1)
-	go this.borrowMarginBody(ch, code, amount, optionalArgs...)
+	go this.borrowMarginBody(ch, code, amount)
 	return ch
 }
-func (this *BaseExchange) borrowMarginBody(ch chan AsyncResult[MarginLoan], code string, amount any, optionalArgs ...any) any {
+func (this *BaseExchange) borrowMarginBody(ch chan AsyncResult[MarginLoan], code string, amount any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " borrowMargin is deprecated, please use borrowCrossMargin or borrowIsolatedMargin instead"))
@@ -3559,10 +3604,10 @@ func (this *BaseExchange) borrowMarginBody(ch chan AsyncResult[MarginLoan], code
 
 func (this *BaseExchange) RepayMarginAsync(code string, amount float64, optionalArgs ...any) <-chan AsyncResult[MarginLoan] {
 	ch := make(chan AsyncResult[MarginLoan], 1)
-	go this.repayMarginBody(ch, code, amount, optionalArgs...)
+	go this.repayMarginBody(ch, code, amount)
 	return ch
 }
-func (this *BaseExchange) repayMarginBody(ch chan AsyncResult[MarginLoan], code string, amount float64, optionalArgs ...any) any {
+func (this *BaseExchange) repayMarginBody(ch chan AsyncResult[MarginLoan], code string, amount float64) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " repayMargin is deprecated, please use repayCrossMargin or repayIsolatedMargin instead"))
@@ -3573,7 +3618,7 @@ func (this *BaseExchange) FetchOHLCVAsync(symbol string, timeframe *string, sinc
 	go this.fetchOHLCVBody(ch, symbol, timeframe, since, limit, params)
 	return ch
 }
-func (this *BaseExchange) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) any {
+func (this *BaseExchange) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if timeframe == nil {
@@ -3592,10 +3637,10 @@ func (this *BaseExchange) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol st
 
 func (this *BaseExchange) FetchSpotOHLCVAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[[]OHLCV] {
 	ch := make(chan AsyncResult[[]OHLCV], 1)
-	go this.fetchSpotOHLCVBody(ch, symbol, optionalArgs...)
+	go this.fetchSpotOHLCVBody(ch, symbol)
 	return ch
 }
-func (this *BaseExchange) fetchSpotOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchSpotOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchSpotOHLCV() is not supported yet"))
@@ -3603,10 +3648,10 @@ func (this *BaseExchange) fetchSpotOHLCVBody(ch chan AsyncResult[[]OHLCV], symbo
 
 func (this *BaseExchange) FetchContractOHLCVAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[[]OHLCV] {
 	ch := make(chan AsyncResult[[]OHLCV], 1)
-	go this.fetchContractOHLCVBody(ch, symbol, optionalArgs...)
+	go this.fetchContractOHLCVBody(ch, symbol)
 	return ch
 }
-func (this *BaseExchange) fetchContractOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchContractOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchContractOHLCV() is not supported yet"))
@@ -3614,10 +3659,10 @@ func (this *BaseExchange) fetchContractOHLCVBody(ch chan AsyncResult[[]OHLCV], s
 
 func (this *BaseExchange) FetchOHLCVWsAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[[]OHLCV] {
 	ch := make(chan AsyncResult[[]OHLCV], 1)
-	go this.fetchOHLCVWsBody(ch, symbol, optionalArgs...)
+	go this.fetchOHLCVWsBody(ch, symbol)
 	return ch
 }
-func (this *BaseExchange) fetchOHLCVWsBody(ch chan AsyncResult[[]OHLCV], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchOHLCVWsBody(ch chan AsyncResult[[]OHLCV], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var message string = ""
@@ -3629,10 +3674,10 @@ func (this *BaseExchange) fetchOHLCVWsBody(ch chan AsyncResult[[]OHLCV], symbol 
 
 func (this *BaseExchange) WatchOHLCVAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[[]OHLCV] {
 	ch := make(chan AsyncResult[[]OHLCV], 1)
-	go this.watchOHLCVBody(ch, symbol, optionalArgs...)
+	go this.watchOHLCVBody(ch, symbol)
 	return ch
 }
-func (this *BaseExchange) watchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) watchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " watchOHLCV() is not supported yet"))
@@ -3702,7 +3747,7 @@ func (this *BaseExchange) FetchWebEndpointAsync(method string, endpointMethod st
 	go this.fetchWebEndpointBody(ch, method, endpointMethod, returnAsJson, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) fetchWebEndpointBody(ch chan AsyncResult[any], method string, endpointMethod string, returnAsJson any, optionalArgs ...any) any {
+func (this *BaseExchange) fetchWebEndpointBody(ch chan AsyncResult[any], method string, endpointMethod string, returnAsJson any, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var startRegex *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3807,10 +3852,9 @@ func (this *BaseExchange) fetchWebEndpointBody(ch chan AsyncResult[any], method 
 		}
 	}
 	if tryReturned2 {
-		return nil
+		return
 	}
 	ch <- AsyncResult[any]{Value: nil}
-	return nil
 }
 
 func (this *BaseExchange) MarketsForSymbols(optionalArgs ...any) any {
@@ -4165,7 +4209,7 @@ func (this *BaseExchange) LoadTradingLimitsAsync(symbols []string, reload bool, 
 	go this.loadTradingLimitsBody(ch, symbols, reload, params)
 	return ch
 }
-func (this *BaseExchange) loadTradingLimitsBody(ch chan AsyncResult[map[string]any], symbols []string, reload bool, params map[string]any) any {
+func (this *BaseExchange) loadTradingLimitsBody(ch chan AsyncResult[map[string]any], symbols []string, reload bool, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -4198,7 +4242,6 @@ func (this *BaseExchange) loadTradingLimitsBody(ch chan AsyncResult[map[string]a
 		}
 	}
 	ch <- AsyncResult[map[string]any]{Value: SafeMapView(this.Markets)}
-	return nil
 }
 
 func (this *BaseExchange) SafePosition(position map[string]any) Position {
@@ -4216,7 +4259,11 @@ func (this *BaseExchange) SafePosition(position map[string]any) Position {
 	var market map[string]any = tern2
 	if (contractSize == nil) && (market != nil) {
 		contractSize = this.SafeNumber(market, "contractSize")
-		position["contractSize"] = contractSize
+		if contractSize != nil {
+			position["contractSize"] = *contractSize
+		} else {
+			position["contractSize"] = nil
+		}
 	}
 	var isInverse bool = (market != nil) && (*this.SafeBool(market, "inverse", false))
 	var side *string = this.SafeString(position, "side")
@@ -4859,7 +4906,7 @@ func (this *BaseExchange) Fetch2Async(path string, optionalArgs ...any) <-chan A
 	go this.fetch2Body(ch, path, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) fetch2Body(ch chan AsyncResult[any], path string, optionalArgs ...any) any {
+func (this *BaseExchange) fetch2Body(ch chan AsyncResult[any], path string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var api []string = GetArgStringSlice(optionalArgs, 0, []string{"public"})
@@ -4882,7 +4929,7 @@ func (this *BaseExchange) fetch2Body(ch chan AsyncResult[any], path string, opti
 	paramsMaxRetriesOnFailureDelay := option2[1]
 	var fetchDataCacheEnabled bool = int64(this.FetchHistoryCacheSize) > 0
 	if retriesMaxRetriesOnFailure == nil {
-		return nil
+		return
 	}
 	for i := int64(0); i <= *retriesMaxRetriesOnFailure; i++ {
 		var fetchData map[string]any = nil
@@ -4949,11 +4996,10 @@ func (this *BaseExchange) fetch2Body(ch chan AsyncResult[any], path string, opti
 			}
 		}
 		if tryReturned4 {
-			return nil
+			return
 		}
 	}
 	ch <- AsyncResult[any]{Value: nil}
-	return nil
 }
 
 func (this *BaseExchange) RequestAsync(path string, optionalArgs ...any) <-chan AsyncResult[any] {
@@ -4961,7 +5007,7 @@ func (this *BaseExchange) RequestAsync(path string, optionalArgs ...any) <-chan 
 	go this.requestBody(ch, path, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) requestBody(ch chan AsyncResult[any], path string, optionalArgs ...any) any {
+func (this *BaseExchange) requestBody(ch chan AsyncResult[any], path string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var api []string = GetArgStringSlice(optionalArgs, 0, []string{"public"})
@@ -4973,7 +5019,6 @@ func (this *BaseExchange) requestBody(ch chan AsyncResult[any], path string, opt
 		panic(r.Err)
 	}
 	ch <- AsyncResult[any]{Value: r.Value}
-	return nil
 }
 
 func (this *BaseExchange) LoadAccountsAsync(reload bool, params map[string]any) <-chan AsyncResult[[]Account] {
@@ -4981,7 +5026,7 @@ func (this *BaseExchange) LoadAccountsAsync(reload bool, params map[string]any) 
 	go this.loadAccountsBody(ch, reload, params)
 	return ch
 }
-func (this *BaseExchange) loadAccountsBody(ch chan AsyncResult[[]Account], reload bool, params map[string]any) any {
+func (this *BaseExchange) loadAccountsBody(ch chan AsyncResult[[]Account], reload bool, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -4995,7 +5040,7 @@ func (this *BaseExchange) loadAccountsBody(ch chan AsyncResult[[]Account], reloa
 		this.Accounts = AccountsToList(r.Value)
 	} else if this.Accounts != nil {
 		ch <- AsyncResult[[]Account]{Value: AccountsFromList(this.Accounts)}
-		return nil
+		return
 	} else {
 		r1 := <-this.DerivedExchange.FetchAccountsAsync(params)
 		if r1.Err != nil {
@@ -5005,7 +5050,6 @@ func (this *BaseExchange) loadAccountsBody(ch chan AsyncResult[[]Account], reloa
 	}
 	this.AccountsById = this.IndexBy(this.Accounts, "id")
 	ch <- AsyncResult[[]Account]{Value: AccountsFromList(this.Accounts)}
-	return nil
 }
 
 func (this *BaseExchange) BuildOHLCVC(trades []any, timeframe string, since int64, limit int64) [][]any {
@@ -5114,7 +5158,7 @@ func (this *BaseExchange) BuildOHLCVC(trades []any, timeframe string, since int6
 			prevCandle[i_high] = high
 			prevCandle[i_low] = low
 			prevCandle[i_close] = price
-			prevCandle[i_volume] = this.Sum(this.SafeFloat(prevCandle, i_volume), trade["amount"])
+			prevCandle[i_volume] = this.Sum(prevCandle[5], trade["amount"])
 			prevCandle[i_count] = this.Sum(this.SafeInteger(prevCandle, i_count), 1)
 			ohlcvs[candle] = prevCandle
 		}
@@ -5133,10 +5177,10 @@ func (this *BaseExchange) ParseTradingViewOHLCV(ohlcvs map[string]any, optionalA
 
 func (this *BaseExchange) FetchBorrowInterestAsync(optionalArgs ...any) <-chan AsyncResult[[]BorrowInterest] {
 	ch := make(chan AsyncResult[[]BorrowInterest], 1)
-	go this.fetchBorrowInterestBody(ch, optionalArgs...)
+	go this.fetchBorrowInterestBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchBorrowInterestBody(ch chan AsyncResult[[]BorrowInterest], optionalArgs ...any) any {
+func (this *BaseExchange) fetchBorrowInterestBody(ch chan AsyncResult[[]BorrowInterest]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchBorrowInterest() is not supported yet"))
@@ -5144,10 +5188,10 @@ func (this *BaseExchange) fetchBorrowInterestBody(ch chan AsyncResult[[]BorrowIn
 
 func (this *BaseExchange) FetchLedgerAsync(optionalArgs ...any) <-chan AsyncResult[[]LedgerEntry] {
 	ch := make(chan AsyncResult[[]LedgerEntry], 1)
-	go this.fetchLedgerBody(ch, optionalArgs...)
+	go this.fetchLedgerBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalArgs ...any) any {
+func (this *BaseExchange) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchLedger() is not supported yet"))
@@ -5155,10 +5199,10 @@ func (this *BaseExchange) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], op
 
 func (this *BaseExchange) FetchLedgerEntryAsync(id string, optionalArgs ...any) <-chan AsyncResult[LedgerEntry] {
 	ch := make(chan AsyncResult[LedgerEntry], 1)
-	go this.fetchLedgerEntryBody(ch, id, optionalArgs...)
+	go this.fetchLedgerEntryBody(ch, id)
 	return ch
 }
-func (this *BaseExchange) fetchLedgerEntryBody(ch chan AsyncResult[LedgerEntry], id string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchLedgerEntryBody(ch chan AsyncResult[LedgerEntry], id string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchLedgerEntry() is not supported yet"))
@@ -5225,33 +5269,48 @@ func (this *BaseExchange) SafeMarket(optionalArgs ...any) map[string]any {
 	var market map[string]any = GetArgMap(optionalArgs, 1, nil)
 	var delimiter *string = GetArgStringPtr(optionalArgs, 2, nil)
 	var marketType *string = GetArgStringPtr(optionalArgs, 3, nil)
+	if (marketId == nil) && (market != nil) {
+		return market
+	}
 	if marketId != nil {
-		var ok1 bool
-		if this.Markets_by_id != nil && marketId != nil {
-			_, ok1 = this.Markets_by_id.Load(*marketId)
+		// Look up known ids once, retaining the ambiguity checks for malformed entries.
+		var rows1 []any
+		if marketId != nil {
+			rows1, _ = SafeMapView(this.Markets_by_id)[*marketId].([]any)
 		}
-		if ok1 {
-			markets, _ := SafeMapGet(this.Markets_by_id, marketId).([]any)
+		var markets []any = rows1
+		cond3 := false
+		if (markets == nil) && (!SafeMapIsNil(this.Markets_by_id)) {
+			var ok2 bool
+			if this.Markets_by_id != nil && marketId != nil {
+				_, ok2 = this.Markets_by_id.Load(*marketId)
+			}
+			cond3 = (ok2)
+		}
+		if cond3 {
+			markets = []any{}
+		}
+		if markets != nil {
 			var numMarkets int64 = int64(len(markets))
 			if numMarkets == 1 {
-				v2, _ := markets[0].(map[string]any)
-				return v2
+				v4, _ := markets[0].(map[string]any)
+				return v4
 			} else {
 				if (marketType == nil) && (market == nil) {
 					panic(ArgumentsRequired(this.Id + " safeMarket() requires a fourth argument for " + *marketId + " to disambiguate between different markets with the same market id"))
 				}
-				var tern3 string
+				var tern5 string
 				if marketType == nil {
-					tern3 = *this.SafeString(market, "type", "")
+					tern5 = *this.SafeString(market, "type", "")
 				} else {
-					tern3 = *marketType
+					tern5 = *marketType
 				}
-				var marketTypeResolved string = tern3
+				var marketTypeResolved string = tern5
 				for i := int64(0); i < int64(len(markets)); i++ {
 					var currentMarket any = markets[i]
 					if *this.SafeBool(currentMarket, marketTypeResolved, false) {
-						v4, _ := currentMarket.(map[string]any)
-						return v4
+						v6, _ := currentMarket.(map[string]any)
+						return v6
 					}
 				}
 			}
@@ -5270,13 +5329,21 @@ func (this *BaseExchange) SafeMarket(optionalArgs ...any) map[string]any {
 				var quoteId *string = this.SafeString(parts, 1)
 				var base *string = this.DerivedExchange.SafeCurrencyCode(baseId)
 				var quote *string = this.DerivedExchange.SafeCurrencyCode(quoteId)
-				result["baseId"] = baseId
-				result["quoteId"] = quoteId
+				if baseId != nil {
+					result["baseId"] = *baseId
+				} else {
+					result["baseId"] = nil
+				}
+				if quoteId != nil {
+					result["quoteId"] = *quoteId
+				} else {
+					result["quoteId"] = nil
+				}
 				if base != nil {
-					result["base"] = base
+					result["base"] = *base
 				}
 				if quote != nil {
-					result["quote"] = quote
+					result["quote"] = *quote
 				}
 				if (base != nil) && (quote != nil) {
 					result["symbol"] = *base + "/" + *quote
@@ -5316,10 +5383,10 @@ func (this *BaseExchange) Oath() any {
 
 func (this *BaseExchange) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncResult[Balances] {
 	ch := make(chan AsyncResult[Balances], 1)
-	go this.fetchBalanceBody(ch, optionalArgs...)
+	go this.fetchBalanceBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) any {
+func (this *BaseExchange) fetchBalanceBody(ch chan AsyncResult[Balances]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchBalance() is not supported yet"))
@@ -5327,10 +5394,10 @@ func (this *BaseExchange) fetchBalanceBody(ch chan AsyncResult[Balances], option
 
 func (this *BaseExchange) FetchBalanceWsAsync(optionalArgs ...any) <-chan AsyncResult[Balances] {
 	ch := make(chan AsyncResult[Balances], 1)
-	go this.fetchBalanceWsBody(ch, optionalArgs...)
+	go this.fetchBalanceWsBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchBalanceWsBody(ch chan AsyncResult[Balances], optionalArgs ...any) any {
+func (this *BaseExchange) fetchBalanceWsBody(ch chan AsyncResult[Balances]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchBalanceWs() is not supported yet"))
@@ -5342,10 +5409,10 @@ func (this *BaseExchange) ParseBalance(response map[string]any) map[string]any {
 
 func (this *BaseExchange) WatchBalanceAsync(optionalArgs ...any) <-chan AsyncResult[Balances] {
 	ch := make(chan AsyncResult[Balances], 1)
-	go this.watchBalanceBody(ch, optionalArgs...)
+	go this.watchBalanceBody(ch)
 	return ch
 }
-func (this *BaseExchange) watchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) any {
+func (this *BaseExchange) watchBalanceBody(ch chan AsyncResult[Balances]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " watchBalance() is not supported yet"))
@@ -5356,7 +5423,7 @@ func (this *BaseExchange) FetchPartialBalanceAsync(part string, optionalArgs ...
 	go this.fetchPartialBalanceBody(ch, part, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) fetchPartialBalanceBody(ch chan AsyncResult[Balance], part string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchPartialBalanceBody(ch chan AsyncResult[Balance], part string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5366,7 +5433,6 @@ func (this *BaseExchange) fetchPartialBalanceBody(ch chan AsyncResult[Balance], 
 	}
 	var balance map[string]any = StructResultMap(r.Value, BalancesToMap)
 	ch <- AsyncResult[Balance]{Value: BalanceFromMap(balance[part])}
-	return nil
 }
 
 func (this *BaseExchange) FetchFreeBalanceAsync(optionalArgs ...any) <-chan AsyncResult[Balance] {
@@ -5374,7 +5440,7 @@ func (this *BaseExchange) FetchFreeBalanceAsync(optionalArgs ...any) <-chan Asyn
 	go this.fetchFreeBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) fetchFreeBalanceBody(ch chan AsyncResult[Balance], optionalArgs ...any) any {
+func (this *BaseExchange) fetchFreeBalanceBody(ch chan AsyncResult[Balance], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5383,7 +5449,6 @@ func (this *BaseExchange) fetchFreeBalanceBody(ch chan AsyncResult[Balance], opt
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Balance]{Value: r.Value}
-	return nil
 }
 
 func (this *BaseExchange) FetchUsedBalanceAsync(optionalArgs ...any) <-chan AsyncResult[Balance] {
@@ -5391,7 +5456,7 @@ func (this *BaseExchange) FetchUsedBalanceAsync(optionalArgs ...any) <-chan Asyn
 	go this.fetchUsedBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) fetchUsedBalanceBody(ch chan AsyncResult[Balance], optionalArgs ...any) any {
+func (this *BaseExchange) fetchUsedBalanceBody(ch chan AsyncResult[Balance], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5400,7 +5465,6 @@ func (this *BaseExchange) fetchUsedBalanceBody(ch chan AsyncResult[Balance], opt
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Balance]{Value: r.Value}
-	return nil
 }
 
 func (this *BaseExchange) FetchTotalBalanceAsync(optionalArgs ...any) <-chan AsyncResult[Balance] {
@@ -5408,7 +5472,7 @@ func (this *BaseExchange) FetchTotalBalanceAsync(optionalArgs ...any) <-chan Asy
 	go this.fetchTotalBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) fetchTotalBalanceBody(ch chan AsyncResult[Balance], optionalArgs ...any) any {
+func (this *BaseExchange) fetchTotalBalanceBody(ch chan AsyncResult[Balance], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5417,15 +5481,14 @@ func (this *BaseExchange) fetchTotalBalanceBody(ch chan AsyncResult[Balance], op
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Balance]{Value: r.Value}
-	return nil
 }
 
 func (this *BaseExchange) FetchStatusAsync(optionalArgs ...any) <-chan AsyncResult[Status] {
 	ch := make(chan AsyncResult[Status], 1)
-	go this.fetchStatusBody(ch, optionalArgs...)
+	go this.fetchStatusBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ...any) any {
+func (this *BaseExchange) fetchStatusBody(ch chan AsyncResult[Status]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchStatus() is not supported yet"))
@@ -5436,7 +5499,7 @@ func (this *BaseExchange) FetchTransactionFeeAsync(code string, optionalArgs ...
 	go this.fetchTransactionFeeBody(ch, code, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) fetchTransactionFeeBody(ch chan AsyncResult[map[string]any], code string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchTransactionFeeBody(ch chan AsyncResult[map[string]any], code string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5448,15 +5511,14 @@ func (this *BaseExchange) fetchTransactionFeeBody(ch chan AsyncResult[map[string
 		panic(r.Err)
 	}
 	ch <- AsyncResult[map[string]any]{Value: r.Value}
-	return nil
 }
 
 func (this *BaseExchange) FetchTransactionFeesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]any] {
 	ch := make(chan AsyncResult[map[string]any], 1)
-	go this.fetchTransactionFeesBody(ch, optionalArgs...)
+	go this.fetchTransactionFeesBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchTransactionFeesBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *BaseExchange) fetchTransactionFeesBody(ch chan AsyncResult[map[string]any]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchTransactionFees() is not supported yet"))
@@ -5464,10 +5526,10 @@ func (this *BaseExchange) fetchTransactionFeesBody(ch chan AsyncResult[map[strin
 
 func (this *BaseExchange) FetchDepositWithdrawFeesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]DepositWithdrawFee] {
 	ch := make(chan AsyncResult[map[string]DepositWithdrawFee], 1)
-	go this.fetchDepositWithdrawFeesBody(ch, optionalArgs...)
+	go this.fetchDepositWithdrawFeesBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchDepositWithdrawFeesBody(ch chan AsyncResult[map[string]DepositWithdrawFee], optionalArgs ...any) any {
+func (this *BaseExchange) fetchDepositWithdrawFeesBody(ch chan AsyncResult[map[string]DepositWithdrawFee]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchDepositWithdrawFees() is not supported yet"))
@@ -5478,7 +5540,7 @@ func (this *BaseExchange) FetchDepositWithdrawFeeAsync(code string, optionalArgs
 	go this.fetchDepositWithdrawFeeBody(ch, code, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) fetchDepositWithdrawFeeBody(ch chan AsyncResult[DepositWithdrawFee], code string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchDepositWithdrawFeeBody(ch chan AsyncResult[DepositWithdrawFee], code string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5491,7 +5553,6 @@ func (this *BaseExchange) fetchDepositWithdrawFeeBody(ch chan AsyncResult[Deposi
 	}
 	var fees map[string]DepositWithdrawFee = r.Value
 	ch <- AsyncResult[DepositWithdrawFee]{Value: fees[code]}
-	return nil
 }
 
 func (this *BaseExchange) GetSupportedMapping(key *string, optionalArgs ...any) string {
@@ -5520,7 +5581,7 @@ func (this *BaseExchange) FetchCrossBorrowRateAsync(code string, optionalArgs ..
 	go this.fetchCrossBorrowRateBody(ch, code, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) fetchCrossBorrowRateBody(ch chan AsyncResult[CrossBorrowRate], code string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchCrossBorrowRateBody(ch chan AsyncResult[CrossBorrowRate], code string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5541,7 +5602,6 @@ func (this *BaseExchange) fetchCrossBorrowRateBody(ch chan AsyncResult[CrossBorr
 		panic(ExchangeError(this.Id + " fetchCrossBorrowRate() could not find the borrow rate for currency code " + code))
 	}
 	ch <- AsyncResult[CrossBorrowRate]{Value: rate}
-	return nil
 }
 
 func (this *BaseExchange) FetchIsolatedBorrowRateAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[IsolatedBorrowRate] {
@@ -5549,7 +5609,7 @@ func (this *BaseExchange) FetchIsolatedBorrowRateAsync(symbol string, optionalAr
 	go this.fetchIsolatedBorrowRateBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) fetchIsolatedBorrowRateBody(ch chan AsyncResult[IsolatedBorrowRate], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchIsolatedBorrowRateBody(ch chan AsyncResult[IsolatedBorrowRate], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5570,7 +5630,6 @@ func (this *BaseExchange) fetchIsolatedBorrowRateBody(ch chan AsyncResult[Isolat
 		panic(ExchangeError(this.Id + " fetchIsolatedBorrowRate() could not find the borrow rate for market symbol " + symbol))
 	}
 	ch <- AsyncResult[IsolatedBorrowRate]{Value: rate}
-	return nil
 }
 
 /* eslint-enable no-unused-vars */
@@ -5650,10 +5709,10 @@ func (this *BaseExchange) CalculateRateLimiterCost(api []string, method string, 
 
 func (this *BaseExchange) FetchSpotTickersAsync(optionalArgs ...any) <-chan AsyncResult[map[string]Ticker] {
 	ch := make(chan AsyncResult[map[string]Ticker], 1)
-	go this.fetchSpotTickersBody(ch, optionalArgs...)
+	go this.fetchSpotTickersBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchSpotTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *BaseExchange) fetchSpotTickersBody(ch chan AsyncResult[map[string]Ticker]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchSpotTickers() is not supported yet"))
@@ -5661,10 +5720,10 @@ func (this *BaseExchange) fetchSpotTickersBody(ch chan AsyncResult[map[string]Ti
 
 func (this *BaseExchange) FetchContractTickersAsync(optionalArgs ...any) <-chan AsyncResult[map[string]Ticker] {
 	ch := make(chan AsyncResult[map[string]Ticker], 1)
-	go this.fetchContractTickersBody(ch, optionalArgs...)
+	go this.fetchContractTickersBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchContractTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *BaseExchange) fetchContractTickersBody(ch chan AsyncResult[map[string]Ticker]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchContractTickers() is not supported yet"))
@@ -5672,10 +5731,10 @@ func (this *BaseExchange) fetchContractTickersBody(ch chan AsyncResult[map[strin
 
 func (this *BaseExchange) FetchOrderBooksAsync(optionalArgs ...any) <-chan AsyncResult[map[string]OrderBook] {
 	ch := make(chan AsyncResult[map[string]OrderBook], 1)
-	go this.fetchOrderBooksBody(ch, optionalArgs...)
+	go this.fetchOrderBooksBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchOrderBooksBody(ch chan AsyncResult[map[string]OrderBook], optionalArgs ...any) any {
+func (this *BaseExchange) fetchOrderBooksBody(ch chan AsyncResult[map[string]OrderBook]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchOrderBooks() is not supported yet"))
@@ -5683,10 +5742,10 @@ func (this *BaseExchange) fetchOrderBooksBody(ch chan AsyncResult[map[string]Ord
 
 func (this *BaseExchange) UnWatchTickersAsync(optionalArgs ...any) <-chan AsyncResult[bool] {
 	ch := make(chan AsyncResult[bool], 1)
-	go this.unWatchTickersBody(ch, optionalArgs...)
+	go this.unWatchTickersBody(ch)
 	return ch
 }
-func (this *BaseExchange) unWatchTickersBody(ch chan AsyncResult[bool], optionalArgs ...any) any {
+func (this *BaseExchange) unWatchTickersBody(ch chan AsyncResult[bool]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " unWatchTickers() is not supported yet"))
@@ -5694,10 +5753,10 @@ func (this *BaseExchange) unWatchTickersBody(ch chan AsyncResult[bool], optional
 
 func (this *BaseExchange) UnWatchFundingRateAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[bool] {
 	ch := make(chan AsyncResult[bool], 1)
-	go this.unWatchFundingRateBody(ch, symbol, optionalArgs...)
+	go this.unWatchFundingRateBody(ch, symbol)
 	return ch
 }
-func (this *BaseExchange) unWatchFundingRateBody(ch chan AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) unWatchFundingRateBody(ch chan AsyncResult[bool], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " unWatchFundingRate() is not supported yet"))
@@ -5705,10 +5764,10 @@ func (this *BaseExchange) unWatchFundingRateBody(ch chan AsyncResult[bool], symb
 
 func (this *BaseExchange) CreateTwapOrderAsync(symbol string, side string, amount float64, duration float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
-	go this.createTwapOrderBody(ch, symbol, side, amount, duration, optionalArgs...)
+	go this.createTwapOrderBody(ch, symbol, side, amount, duration)
 	return ch
 }
-func (this *BaseExchange) createTwapOrderBody(ch chan AsyncResult[Order], symbol string, side string, amount float64, duration float64, optionalArgs ...any) any {
+func (this *BaseExchange) createTwapOrderBody(ch chan AsyncResult[Order], symbol string, side string, amount float64, duration float64) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " createTwapOrder() is not supported yet"))
@@ -5716,10 +5775,10 @@ func (this *BaseExchange) createTwapOrderBody(ch chan AsyncResult[Order], symbol
 
 func (this *BaseExchange) CreateConvertTradeAsync(id string, fromCode string, toCode string, optionalArgs ...any) <-chan AsyncResult[Conversion] {
 	ch := make(chan AsyncResult[Conversion], 1)
-	go this.createConvertTradeBody(ch, id, fromCode, toCode, optionalArgs...)
+	go this.createConvertTradeBody(ch, id, fromCode, toCode)
 	return ch
 }
-func (this *BaseExchange) createConvertTradeBody(ch chan AsyncResult[Conversion], id string, fromCode string, toCode string, optionalArgs ...any) any {
+func (this *BaseExchange) createConvertTradeBody(ch chan AsyncResult[Conversion], id string, fromCode string, toCode string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " createConvertTrade() is not supported yet"))
@@ -5727,10 +5786,10 @@ func (this *BaseExchange) createConvertTradeBody(ch chan AsyncResult[Conversion]
 
 func (this *BaseExchange) FetchConvertTradeAsync(id string, optionalArgs ...any) <-chan AsyncResult[Conversion] {
 	ch := make(chan AsyncResult[Conversion], 1)
-	go this.fetchConvertTradeBody(ch, id, optionalArgs...)
+	go this.fetchConvertTradeBody(ch, id)
 	return ch
 }
-func (this *BaseExchange) fetchConvertTradeBody(ch chan AsyncResult[Conversion], id string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchConvertTradeBody(ch chan AsyncResult[Conversion], id string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchConvertTrade() is not supported yet"))
@@ -5738,10 +5797,10 @@ func (this *BaseExchange) fetchConvertTradeBody(ch chan AsyncResult[Conversion],
 
 func (this *BaseExchange) FetchConvertTradeHistoryAsync(optionalArgs ...any) <-chan AsyncResult[[]Conversion] {
 	ch := make(chan AsyncResult[[]Conversion], 1)
-	go this.fetchConvertTradeHistoryBody(ch, optionalArgs...)
+	go this.fetchConvertTradeHistoryBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchConvertTradeHistoryBody(ch chan AsyncResult[[]Conversion], optionalArgs ...any) any {
+func (this *BaseExchange) fetchConvertTradeHistoryBody(ch chan AsyncResult[[]Conversion]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchConvertTradeHistory() is not supported yet"))
@@ -5749,10 +5808,10 @@ func (this *BaseExchange) fetchConvertTradeHistoryBody(ch chan AsyncResult[[]Con
 
 func (this *BaseExchange) FetchPositionModeAsync(optionalArgs ...any) <-chan AsyncResult[PositionModeInfo] {
 	ch := make(chan AsyncResult[PositionModeInfo], 1)
-	go this.fetchPositionModeBody(ch, optionalArgs...)
+	go this.fetchPositionModeBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchPositionModeBody(ch chan AsyncResult[PositionModeInfo], optionalArgs ...any) any {
+func (this *BaseExchange) fetchPositionModeBody(ch chan AsyncResult[PositionModeInfo]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchPositionMode() is not supported yet"))
@@ -5760,10 +5819,10 @@ func (this *BaseExchange) fetchPositionModeBody(ch chan AsyncResult[PositionMode
 
 func (this *BaseExchange) FetchADLRankAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[ADL] {
 	ch := make(chan AsyncResult[ADL], 1)
-	go this.fetchADLRankBody(ch, symbol, optionalArgs...)
+	go this.fetchADLRankBody(ch, symbol)
 	return ch
 }
-func (this *BaseExchange) fetchADLRankBody(ch chan AsyncResult[ADL], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchADLRankBody(ch chan AsyncResult[ADL], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchADLRank() is not supported yet"))
@@ -5771,10 +5830,10 @@ func (this *BaseExchange) fetchADLRankBody(ch chan AsyncResult[ADL], symbol stri
 
 func (this *BaseExchange) FetchPositionsADLRankAsync(optionalArgs ...any) <-chan AsyncResult[[]ADL] {
 	ch := make(chan AsyncResult[[]ADL], 1)
-	go this.fetchPositionsADLRankBody(ch, optionalArgs...)
+	go this.fetchPositionsADLRankBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchPositionsADLRankBody(ch chan AsyncResult[[]ADL], optionalArgs ...any) any {
+func (this *BaseExchange) fetchPositionsADLRankBody(ch chan AsyncResult[[]ADL]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchPositionsADLRank() is not supported yet"))
@@ -5785,7 +5844,7 @@ func (this *BaseExchange) FetchPositionADLRankAsync(symbol string, optionalArgs 
 	go this.fetchPositionADLRankBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) fetchPositionADLRankBody(ch chan AsyncResult[ADL], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchPositionADLRankBody(ch chan AsyncResult[ADL], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5810,7 +5869,7 @@ func (this *BaseExchange) fetchPositionADLRankBody(ch chan AsyncResult[ADL], sym
 			panic(NullResponse(this.Id + " fetchPositionsADLRank() could not find a rank for " + symbolResolved))
 		} else {
 			ch <- AsyncResult[ADL]{Value: rank}
-			return nil
+			return
 		}
 	} else {
 		panic(NotSupported(this.Id + " fetchPositionsADLRank() is not supported yet"))
@@ -5837,10 +5896,10 @@ func (this *BaseExchange) SetTakeProfitAndStopLossParams(symbol any, typeVar str
 			"triggerPrice": takeProfit,
 		}
 		if takeProfitType != nil {
-			takeProfitRequest["type"] = takeProfitType
+			takeProfitRequest["type"] = *takeProfitType
 		}
 		if takeProfitPriceType != nil {
-			takeProfitRequest["priceType"] = takeProfitPriceType
+			takeProfitRequest["priceType"] = *takeProfitPriceType
 		}
 		if takeProfitLimitPrice != nil {
 			takeProfitRequest["price"] = this.ParseToNumeric(takeProfitLimitPrice)
@@ -5855,10 +5914,10 @@ func (this *BaseExchange) SetTakeProfitAndStopLossParams(symbol any, typeVar str
 			"triggerPrice": stopLoss,
 		}
 		if stopLossType != nil {
-			stopLossRequest["type"] = stopLossType
+			stopLossRequest["type"] = *stopLossType
 		}
 		if stopLossPriceType != nil {
-			stopLossRequest["priceType"] = stopLossPriceType
+			stopLossRequest["priceType"] = *stopLossPriceType
 		}
 		if stopLossLimitPrice != nil {
 			stopLossRequest["price"] = this.ParseToNumeric(stopLossLimitPrice)
@@ -5874,10 +5933,10 @@ func (this *BaseExchange) SetTakeProfitAndStopLossParams(symbol any, typeVar str
 
 func (this *BaseExchange) CreateSpotOrdersAsync(orders []map[string]any, optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.createSpotOrdersBody(ch, orders, optionalArgs...)
+	go this.createSpotOrdersBody(ch, orders)
 	return ch
 }
-func (this *BaseExchange) createSpotOrdersBody(ch chan AsyncResult[[]Order], orders []map[string]any, optionalArgs ...any) any {
+func (this *BaseExchange) createSpotOrdersBody(ch chan AsyncResult[[]Order], orders []map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " createSpotOrders() is not supported yet"))
@@ -5885,10 +5944,10 @@ func (this *BaseExchange) createSpotOrdersBody(ch chan AsyncResult[[]Order], ord
 
 func (this *BaseExchange) CreateContractOrdersAsync(orders []map[string]any, optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.createContractOrdersBody(ch, orders, optionalArgs...)
+	go this.createContractOrdersBody(ch, orders)
 	return ch
 }
-func (this *BaseExchange) createContractOrdersBody(ch chan AsyncResult[[]Order], orders []map[string]any, optionalArgs ...any) any {
+func (this *BaseExchange) createContractOrdersBody(ch chan AsyncResult[[]Order], orders []map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " createContractOrders() is not supported yet"))
@@ -5896,10 +5955,10 @@ func (this *BaseExchange) createContractOrdersBody(ch chan AsyncResult[[]Order],
 
 func (this *BaseExchange) CancelSpotOrderAsync(id string, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
-	go this.cancelSpotOrderBody(ch, id, optionalArgs...)
+	go this.cancelSpotOrderBody(ch, id)
 	return ch
 }
-func (this *BaseExchange) cancelSpotOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *BaseExchange) cancelSpotOrderBody(ch chan AsyncResult[Order], id string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " cancelSpotOrder() is not supported yet"))
@@ -5907,10 +5966,10 @@ func (this *BaseExchange) cancelSpotOrderBody(ch chan AsyncResult[Order], id str
 
 func (this *BaseExchange) CancelContractOrderAsync(id string, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
-	go this.cancelContractOrderBody(ch, id, optionalArgs...)
+	go this.cancelContractOrderBody(ch, id)
 	return ch
 }
-func (this *BaseExchange) cancelContractOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *BaseExchange) cancelContractOrderBody(ch chan AsyncResult[Order], id string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " cancelContractOrder() is not supported yet"))
@@ -5918,10 +5977,10 @@ func (this *BaseExchange) cancelContractOrderBody(ch chan AsyncResult[Order], id
 
 func (this *BaseExchange) CancelAllSpotOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.cancelAllSpotOrdersBody(ch, optionalArgs...)
+	go this.cancelAllSpotOrdersBody(ch)
 	return ch
 }
-func (this *BaseExchange) cancelAllSpotOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *BaseExchange) cancelAllSpotOrdersBody(ch chan AsyncResult[[]Order]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " cancelAllSpotOrders() is not supported yet"))
@@ -5929,10 +5988,10 @@ func (this *BaseExchange) cancelAllSpotOrdersBody(ch chan AsyncResult[[]Order], 
 
 func (this *BaseExchange) CancelAllContractOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.cancelAllContractOrdersBody(ch, optionalArgs...)
+	go this.cancelAllContractOrdersBody(ch)
 	return ch
 }
-func (this *BaseExchange) cancelAllContractOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *BaseExchange) cancelAllContractOrdersBody(ch chan AsyncResult[[]Order]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " cancelAllContractOrders() is not supported yet"))
@@ -5940,10 +5999,10 @@ func (this *BaseExchange) cancelAllContractOrdersBody(ch chan AsyncResult[[]Orde
 
 func (this *BaseExchange) CancelAllOrdersAfterAsync(timeout int64, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
 	ch := make(chan AsyncResult[map[string]any], 1)
-	go this.cancelAllOrdersAfterBody(ch, timeout, optionalArgs...)
+	go this.cancelAllOrdersAfterBody(ch, timeout)
 	return ch
 }
-func (this *BaseExchange) cancelAllOrdersAfterBody(ch chan AsyncResult[map[string]any], timeout int64, optionalArgs ...any) any {
+func (this *BaseExchange) cancelAllOrdersAfterBody(ch chan AsyncResult[map[string]any], timeout int64) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " cancelAllOrdersAfter() is not supported yet"))
@@ -5951,10 +6010,10 @@ func (this *BaseExchange) cancelAllOrdersAfterBody(ch chan AsyncResult[map[strin
 
 func (this *BaseExchange) CancelOrdersForSymbolsAsync(orders []map[string]any, optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.cancelOrdersForSymbolsBody(ch, orders, optionalArgs...)
+	go this.cancelOrdersForSymbolsBody(ch, orders)
 	return ch
 }
-func (this *BaseExchange) cancelOrdersForSymbolsBody(ch chan AsyncResult[[]Order], orders []map[string]any, optionalArgs ...any) any {
+func (this *BaseExchange) cancelOrdersForSymbolsBody(ch chan AsyncResult[[]Order], orders []map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " cancelOrdersForSymbols() is not supported yet"))
@@ -5962,10 +6021,10 @@ func (this *BaseExchange) cancelOrdersForSymbolsBody(ch chan AsyncResult[[]Order
 
 func (this *BaseExchange) FetchMyLiquidationsAsync(optionalArgs ...any) <-chan AsyncResult[[]Liquidation] {
 	ch := make(chan AsyncResult[[]Liquidation], 1)
-	go this.fetchMyLiquidationsBody(ch, optionalArgs...)
+	go this.fetchMyLiquidationsBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchMyLiquidationsBody(ch chan AsyncResult[[]Liquidation], optionalArgs ...any) any {
+func (this *BaseExchange) fetchMyLiquidationsBody(ch chan AsyncResult[[]Liquidation]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchMyLiquidations() is not supported yet"))
@@ -5973,10 +6032,10 @@ func (this *BaseExchange) fetchMyLiquidationsBody(ch chan AsyncResult[[]Liquidat
 
 func (this *BaseExchange) FetchLiquidationsAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[[]Liquidation] {
 	ch := make(chan AsyncResult[[]Liquidation], 1)
-	go this.fetchLiquidationsBody(ch, symbol, optionalArgs...)
+	go this.fetchLiquidationsBody(ch, symbol)
 	return ch
 }
-func (this *BaseExchange) fetchLiquidationsBody(ch chan AsyncResult[[]Liquidation], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchLiquidationsBody(ch chan AsyncResult[[]Liquidation], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchLiquidations() is not supported yet"))
@@ -5984,10 +6043,10 @@ func (this *BaseExchange) fetchLiquidationsBody(ch chan AsyncResult[[]Liquidatio
 
 func (this *BaseExchange) FetchGreeksAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[Greeks] {
 	ch := make(chan AsyncResult[Greeks], 1)
-	go this.fetchGreeksBody(ch, symbol, optionalArgs...)
+	go this.fetchGreeksBody(ch, symbol)
 	return ch
 }
-func (this *BaseExchange) fetchGreeksBody(ch chan AsyncResult[Greeks], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchGreeksBody(ch chan AsyncResult[Greeks], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchGreeks() is not supported yet"))
@@ -5995,10 +6054,10 @@ func (this *BaseExchange) fetchGreeksBody(ch chan AsyncResult[Greeks], symbol st
 
 func (this *BaseExchange) FetchAllGreeksAsync(optionalArgs ...any) <-chan AsyncResult[map[string]Greeks] {
 	ch := make(chan AsyncResult[map[string]Greeks], 1)
-	go this.fetchAllGreeksBody(ch, optionalArgs...)
+	go this.fetchAllGreeksBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchAllGreeksBody(ch chan AsyncResult[map[string]Greeks], optionalArgs ...any) any {
+func (this *BaseExchange) fetchAllGreeksBody(ch chan AsyncResult[map[string]Greeks]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchAllGreeks() is not supported yet"))
@@ -6006,10 +6065,10 @@ func (this *BaseExchange) fetchAllGreeksBody(ch chan AsyncResult[map[string]Gree
 
 func (this *BaseExchange) FetchOptionChainAsync(code string, optionalArgs ...any) <-chan AsyncResult[map[string]Option] {
 	ch := make(chan AsyncResult[map[string]Option], 1)
-	go this.fetchOptionChainBody(ch, code, optionalArgs...)
+	go this.fetchOptionChainBody(ch, code)
 	return ch
 }
-func (this *BaseExchange) fetchOptionChainBody(ch chan AsyncResult[map[string]Option], code string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchOptionChainBody(ch chan AsyncResult[map[string]Option], code string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchOptionChain() is not supported yet"))
@@ -6017,10 +6076,10 @@ func (this *BaseExchange) fetchOptionChainBody(ch chan AsyncResult[map[string]Op
 
 func (this *BaseExchange) FetchOptionAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[Option] {
 	ch := make(chan AsyncResult[Option], 1)
-	go this.fetchOptionBody(ch, symbol, optionalArgs...)
+	go this.fetchOptionBody(ch, symbol)
 	return ch
 }
-func (this *BaseExchange) fetchOptionBody(ch chan AsyncResult[Option], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchOptionBody(ch chan AsyncResult[Option], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchOption() is not supported yet"))
@@ -6028,10 +6087,10 @@ func (this *BaseExchange) fetchOptionBody(ch chan AsyncResult[Option], symbol st
 
 func (this *BaseExchange) FetchConvertQuoteAsync(fromCode string, toCode string, optionalArgs ...any) <-chan AsyncResult[Conversion] {
 	ch := make(chan AsyncResult[Conversion], 1)
-	go this.fetchConvertQuoteBody(ch, fromCode, toCode, optionalArgs...)
+	go this.fetchConvertQuoteBody(ch, fromCode, toCode)
 	return ch
 }
-func (this *BaseExchange) fetchConvertQuoteBody(ch chan AsyncResult[Conversion], fromCode string, toCode string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchConvertQuoteBody(ch chan AsyncResult[Conversion], fromCode string, toCode string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchConvertQuote() is not supported yet"))
@@ -6039,10 +6098,10 @@ func (this *BaseExchange) fetchConvertQuoteBody(ch chan AsyncResult[Conversion],
 
 func (this *BaseExchange) FetchDepositsWithdrawalsAsync(optionalArgs ...any) <-chan AsyncResult[[]Transaction] {
 	ch := make(chan AsyncResult[[]Transaction], 1)
-	go this.fetchDepositsWithdrawalsBody(ch, optionalArgs...)
+	go this.fetchDepositsWithdrawalsBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *BaseExchange) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Transaction]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	/**
@@ -6060,10 +6119,10 @@ func (this *BaseExchange) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Tra
 
 func (this *BaseExchange) FetchDepositsAsync(optionalArgs ...any) <-chan AsyncResult[[]Transaction] {
 	ch := make(chan AsyncResult[[]Transaction], 1)
-	go this.fetchDepositsBody(ch, optionalArgs...)
+	go this.fetchDepositsBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *BaseExchange) fetchDepositsBody(ch chan AsyncResult[[]Transaction]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchDeposits() is not supported yet"))
@@ -6071,10 +6130,10 @@ func (this *BaseExchange) fetchDepositsBody(ch chan AsyncResult[[]Transaction], 
 
 func (this *BaseExchange) FetchWithdrawalsAsync(optionalArgs ...any) <-chan AsyncResult[[]Transaction] {
 	ch := make(chan AsyncResult[[]Transaction], 1)
-	go this.fetchWithdrawalsBody(ch, optionalArgs...)
+	go this.fetchWithdrawalsBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *BaseExchange) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchWithdrawals() is not supported yet"))
@@ -6082,10 +6141,10 @@ func (this *BaseExchange) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction
 
 func (this *BaseExchange) FetchDepositsWsAsync(optionalArgs ...any) <-chan AsyncResult[[]Transaction] {
 	ch := make(chan AsyncResult[[]Transaction], 1)
-	go this.fetchDepositsWsBody(ch, optionalArgs...)
+	go this.fetchDepositsWsBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchDepositsWsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *BaseExchange) fetchDepositsWsBody(ch chan AsyncResult[[]Transaction]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchDepositsWs() is not supported yet"))
@@ -6093,10 +6152,10 @@ func (this *BaseExchange) fetchDepositsWsBody(ch chan AsyncResult[[]Transaction]
 
 func (this *BaseExchange) FetchWithdrawalsWsAsync(optionalArgs ...any) <-chan AsyncResult[[]Transaction] {
 	ch := make(chan AsyncResult[[]Transaction], 1)
-	go this.fetchWithdrawalsWsBody(ch, optionalArgs...)
+	go this.fetchWithdrawalsWsBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchWithdrawalsWsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *BaseExchange) fetchWithdrawalsWsBody(ch chan AsyncResult[[]Transaction]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchWithdrawalsWs() is not supported yet"))
@@ -6104,10 +6163,10 @@ func (this *BaseExchange) fetchWithdrawalsWsBody(ch chan AsyncResult[[]Transacti
 
 func (this *BaseExchange) FetchFundingRateHistoryAsync(optionalArgs ...any) <-chan AsyncResult[[]FundingRateHistory] {
 	ch := make(chan AsyncResult[[]FundingRateHistory], 1)
-	go this.fetchFundingRateHistoryBody(ch, optionalArgs...)
+	go this.fetchFundingRateHistoryBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateHistory], optionalArgs ...any) any {
+func (this *BaseExchange) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateHistory]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchFundingRateHistory() is not supported yet"))
@@ -6115,10 +6174,10 @@ func (this *BaseExchange) fetchFundingRateHistoryBody(ch chan AsyncResult[[]Fund
 
 func (this *BaseExchange) FetchFundingHistoryAsync(optionalArgs ...any) <-chan AsyncResult[[]FundingHistory] {
 	ch := make(chan AsyncResult[[]FundingHistory], 1)
-	go this.fetchFundingHistoryBody(ch, optionalArgs...)
+	go this.fetchFundingHistoryBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory], optionalArgs ...any) any {
+func (this *BaseExchange) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchFundingHistory() is not supported yet"))
@@ -6133,7 +6192,7 @@ func (this *BaseExchange) FetchDepositAddressAsync(code string, optionalArgs ...
 	go this.fetchDepositAddressBody(ch, code, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], code string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], code string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -6149,7 +6208,7 @@ func (this *BaseExchange) fetchDepositAddressBody(ch chan AsyncResult[DepositAdd
 		}
 		dict1, _ := depositAddresses[code].(map[string]any)
 		ch <- AsyncResult[DepositAddress]{Value: DepositAddressFromMap(dict1)}
-		return nil
+		return
 	} else if (this.Has["fetchDepositAddressesByNetwork"] != nil) && (this.Has["fetchDepositAddressesByNetwork"] != false) {
 		var network *string = this.SafeString(params, "network")
 		var paramsOmitted map[string]any = this.OmitDict(params, "network")
@@ -6164,7 +6223,7 @@ func (this *BaseExchange) fetchDepositAddressBody(ch chan AsyncResult[DepositAdd
 				row2 = addressStructures[*network]
 			}
 			ch <- AsyncResult[DepositAddress]{Value: row2}
-			return nil
+			return
 		} else {
 			keys3 := make([]string, 0, len(addressStructures))
 			for k := range addressStructures {
@@ -6173,7 +6232,7 @@ func (this *BaseExchange) fetchDepositAddressBody(ch chan AsyncResult[DepositAdd
 			var keys []string = keys3
 			var key string = keys[0]
 			ch <- AsyncResult[DepositAddress]{Value: addressStructures[key]}
-			return nil
+			return
 		}
 	} else {
 		panic(NotSupported(this.Id + " fetchDepositAddress() is not supported yet"))
@@ -6182,10 +6241,10 @@ func (this *BaseExchange) fetchDepositAddressBody(ch chan AsyncResult[DepositAdd
 
 func (this *BaseExchange) FetchContractDepositAddressAsync(code string, optionalArgs ...any) <-chan AsyncResult[DepositAddress] {
 	ch := make(chan AsyncResult[DepositAddress], 1)
-	go this.fetchContractDepositAddressBody(ch, code, optionalArgs...)
+	go this.fetchContractDepositAddressBody(ch, code)
 	return ch
 }
-func (this *BaseExchange) fetchContractDepositAddressBody(ch chan AsyncResult[DepositAddress], code string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchContractDepositAddressBody(ch chan AsyncResult[DepositAddress], code string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchContractDepositAddress() is not supported yet"))
@@ -6221,7 +6280,11 @@ func (this *BaseExchange) MergeBalanceAccount(result map[string]any, code string
 		var current *string = this.SafeString(result[code], field)
 		var incoming *string = this.SafeString(account, field)
 		if current == nil {
-			merged[field] = incoming
+			if incoming != nil {
+				merged[field] = *incoming
+			} else {
+				merged[field] = nil
+			}
 		} else if incoming != nil {
 			merged[field] = Precise.StringAdd(current, incoming)
 		}
@@ -6522,7 +6585,7 @@ func (this *BaseExchange) LoadTimeDifferenceAsync(optionalArgs ...any) <-chan As
 	go this.loadTimeDifferenceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) loadTimeDifferenceBody(ch chan AsyncResult[int64], optionalArgs ...any) any {
+func (this *BaseExchange) loadTimeDifferenceBody(ch chan AsyncResult[int64], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -6537,15 +6600,14 @@ func (this *BaseExchange) loadTimeDifferenceBody(ch chan AsyncResult[int64], opt
 	}
 	this.Options.Store("timeDifference", after-*serverTime)
 	ch <- AsyncResult[int64]{Value: this.ParseToInt(SafeMapGet(this.Options, "timeDifference"))}
-	return nil
 }
 
 func (this *BaseExchange) FetchMarketLeverageTiersAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[[]LeverageTier] {
 	ch := make(chan AsyncResult[[]LeverageTier], 1)
-	go this.fetchMarketLeverageTiersBody(ch, symbol, optionalArgs...)
+	go this.fetchMarketLeverageTiersBody(ch, symbol)
 	return ch
 }
-func (this *BaseExchange) fetchMarketLeverageTiersBody(ch chan AsyncResult[[]LeverageTier], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchMarketLeverageTiersBody(ch chan AsyncResult[[]LeverageTier], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if (this.Has["fetchLeverageTiers"] != nil) && (this.Has["fetchLeverageTiers"] != false) {
@@ -6560,7 +6622,7 @@ func (this *BaseExchange) fetchMarketLeverageTiersBody(ch chan AsyncResult[[]Lev
 		var tiers map[string]any = StructResultMap(r.Value, LeverageTiersToMap)
 		marketTiers, _ := tiers[symbol].([]any)
 		ch <- AsyncResult[[]LeverageTier]{Value: LeverageTiersFromList(marketTiers)}
-		return nil
+		return
 	} else {
 		panic(NotSupported(this.Id + " fetchMarketLeverageTiers() is not supported yet"))
 	}
@@ -6568,10 +6630,10 @@ func (this *BaseExchange) fetchMarketLeverageTiersBody(ch chan AsyncResult[[]Lev
 
 func (this *BaseExchange) CreateSubAccountAsync(name string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
 	ch := make(chan AsyncResult[map[string]any], 1)
-	go this.createSubAccountBody(ch, name, optionalArgs...)
+	go this.createSubAccountBody(ch, name)
 	return ch
 }
-func (this *BaseExchange) createSubAccountBody(ch chan AsyncResult[map[string]any], name string, optionalArgs ...any) any {
+func (this *BaseExchange) createSubAccountBody(ch chan AsyncResult[map[string]any], name string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " createSubAccount() is not supported yet"))
@@ -6989,10 +7051,10 @@ func (this *BaseExchange) HandlePostOnly(isMarketOrder bool, exchangeSpecificPos
 
 func (this *BaseExchange) FetchLastPricesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]LastPrice] {
 	ch := make(chan AsyncResult[map[string]LastPrice], 1)
-	go this.fetchLastPricesBody(ch, optionalArgs...)
+	go this.fetchLastPricesBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchLastPricesBody(ch chan AsyncResult[map[string]LastPrice], optionalArgs ...any) any {
+func (this *BaseExchange) fetchLastPricesBody(ch chan AsyncResult[map[string]LastPrice]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchLastPrices() is not supported yet"))
@@ -7000,10 +7062,10 @@ func (this *BaseExchange) fetchLastPricesBody(ch chan AsyncResult[map[string]Las
 
 func (this *BaseExchange) FetchTradingFeesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]TradingFeeInterface] {
 	ch := make(chan AsyncResult[map[string]TradingFeeInterface], 1)
-	go this.fetchTradingFeesBody(ch, optionalArgs...)
+	go this.fetchTradingFeesBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingFeeInterface], optionalArgs ...any) any {
+func (this *BaseExchange) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingFeeInterface]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchTradingFees() is not supported yet"))
@@ -7011,10 +7073,10 @@ func (this *BaseExchange) fetchTradingFeesBody(ch chan AsyncResult[map[string]Tr
 
 func (this *BaseExchange) FetchTradingFeesWsAsync(optionalArgs ...any) <-chan AsyncResult[map[string]TradingFeeInterface] {
 	ch := make(chan AsyncResult[map[string]TradingFeeInterface], 1)
-	go this.fetchTradingFeesWsBody(ch, optionalArgs...)
+	go this.fetchTradingFeesWsBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchTradingFeesWsBody(ch chan AsyncResult[map[string]TradingFeeInterface], optionalArgs ...any) any {
+func (this *BaseExchange) fetchTradingFeesWsBody(ch chan AsyncResult[map[string]TradingFeeInterface]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchTradingFeesWs() is not supported yet"))
@@ -7022,10 +7084,10 @@ func (this *BaseExchange) fetchTradingFeesWsBody(ch chan AsyncResult[map[string]
 
 func (this *BaseExchange) FetchConvertCurrenciesAsync(optionalArgs ...any) <-chan AsyncResult[Currencies] {
 	ch := make(chan AsyncResult[Currencies], 1)
-	go this.fetchConvertCurrenciesBody(ch, optionalArgs...)
+	go this.fetchConvertCurrenciesBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchConvertCurrenciesBody(ch chan AsyncResult[Currencies], optionalArgs ...any) any {
+func (this *BaseExchange) fetchConvertCurrenciesBody(ch chan AsyncResult[Currencies]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchConvertCurrencies() is not supported yet"))
@@ -7066,7 +7128,7 @@ func (this *BaseExchange) FetchFundingRateAsync(symbol string, optionalArgs ...a
 	go this.fetchFundingRateBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -7090,7 +7152,7 @@ func (this *BaseExchange) fetchFundingRateBody(ch chan AsyncResult[FundingRate],
 			panic(NullResponse(this.Id + " fetchFundingRate () returned no data for " + symbolResolved))
 		} else {
 			ch <- AsyncResult[FundingRate]{Value: rate}
-			return nil
+			return
 		}
 	} else {
 		panic(NotSupported(this.Id + " fetchFundingRate () is not supported yet"))
@@ -7102,7 +7164,7 @@ func (this *BaseExchange) FetchFundingIntervalAsync(symbol string, optionalArgs 
 	go this.fetchFundingIntervalBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) fetchFundingIntervalBody(ch chan AsyncResult[FundingRate], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchFundingIntervalBody(ch chan AsyncResult[FundingRate], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -7126,7 +7188,7 @@ func (this *BaseExchange) fetchFundingIntervalBody(ch chan AsyncResult[FundingRa
 			panic(NullResponse(this.Id + " fetchFundingInterval() returned no data for " + symbolResolved))
 		} else {
 			ch <- AsyncResult[FundingRate]{Value: rate}
-			return nil
+			return
 		}
 	} else {
 		panic(NotSupported(this.Id + " fetchFundingInterval() is not supported yet"))
@@ -7138,7 +7200,7 @@ func (this *BaseExchange) FetchMarkOHLCVAsync(symbol string, optionalArgs ...any
 	go this.fetchMarkOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) fetchMarkOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchMarkOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var timeframe string = GetArgString(optionalArgs, 0, "1m")
@@ -7165,7 +7227,7 @@ func (this *BaseExchange) fetchMarkOHLCVBody(ch chan AsyncResult[[]OHLCV], symbo
 			panic(r.Err)
 		}
 		ch <- AsyncResult[[]OHLCV]{Value: r.Value}
-		return nil
+		return
 	} else {
 		panic(NotSupported(this.Id + " fetchMarkOHLCV () is not supported yet"))
 	}
@@ -7176,7 +7238,7 @@ func (this *BaseExchange) FetchIndexOHLCVAsync(symbol string, optionalArgs ...an
 	go this.fetchIndexOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) fetchIndexOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchIndexOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var timeframe string = GetArgString(optionalArgs, 0, "1m")
@@ -7203,7 +7265,7 @@ func (this *BaseExchange) fetchIndexOHLCVBody(ch chan AsyncResult[[]OHLCV], symb
 			panic(r.Err)
 		}
 		ch <- AsyncResult[[]OHLCV]{Value: r.Value}
-		return nil
+		return
 	} else {
 		panic(NotSupported(this.Id + " fetchIndexOHLCV () is not supported yet"))
 	}
@@ -7214,7 +7276,7 @@ func (this *BaseExchange) FetchPremiumIndexOHLCVAsync(symbol string, optionalArg
 	go this.fetchPremiumIndexOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) fetchPremiumIndexOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchPremiumIndexOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var timeframe string = GetArgString(optionalArgs, 0, "1m")
@@ -7241,7 +7303,7 @@ func (this *BaseExchange) fetchPremiumIndexOHLCVBody(ch chan AsyncResult[[]OHLCV
 			panic(r.Err)
 		}
 		ch <- AsyncResult[[]OHLCV]{Value: r.Value}
-		return nil
+		return
 	} else {
 		panic(NotSupported(this.Id + " fetchPremiumIndexOHLCV () is not supported yet"))
 	}
@@ -7490,8 +7552,7 @@ func (this *BaseExchange) ParseWsOHLCVs(ohlcvs []any, optionalArgs ...any) any {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	var results []any = []any{}
 	for i := int64(0); i < int64(len(ohlcvs)); i++ {
-		v1, _ := ohlcvs[i].(map[string]any)
-		results = append(results, OHLCVToList(this.ParseWsOHLCV(v1, market)))
+		results = append(results, OHLCVToList(this.ParseWsOHLCV(ohlcvs[i], market)))
 	}
 	return results
 }
@@ -7501,7 +7562,7 @@ func (this *BaseExchange) FetchTransactionsAsync(optionalArgs ...any) <-chan Asy
 	go this.fetchTransactionsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) fetchTransactionsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *BaseExchange) fetchTransactionsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -7525,7 +7586,7 @@ func (this *BaseExchange) fetchTransactionsBody(ch chan AsyncResult[[]Transactio
 			panic(r.Err)
 		}
 		ch <- AsyncResult[[]Transaction]{Value: r.Value}
-		return nil
+		return
 	} else {
 		panic(NotSupported(this.Id + " fetchTransactions () is not supported yet"))
 	}
@@ -7566,7 +7627,7 @@ func (this *BaseExchange) FetchPaginatedCallDynamicAsync(method string, symbol a
 	go this.fetchPaginatedCallDynamicBody(ch, method, symbol, since, limit, params, maxEntriesPerRequest, removeRepeated)
 	return ch
 }
-func (this *BaseExchange) fetchPaginatedCallDynamicBody(ch chan AsyncResult[[]any], method string, symbol any, since *int64, limit *int64, params map[string]any, maxEntriesPerRequest any, removeRepeated bool) any {
+func (this *BaseExchange) fetchPaginatedCallDynamicBody(ch chan AsyncResult[[]any], method string, symbol any, since *int64, limit *int64, params map[string]any, maxEntriesPerRequest any, removeRepeated bool) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -7697,7 +7758,6 @@ func (this *BaseExchange) fetchPaginatedCallDynamicBody(ch chan AsyncResult[[]an
 	}
 	var sortedRes []any = this.SortBy(uniqueResults, key)
 	ch <- AsyncResult[[]any]{Value: this.FilterBySinceLimit(sortedRes, since, limit, key, false)}
-	return nil
 }
 
 func (this *BaseExchange) SafeDeterministicCallAsync(method string, optionalArgs ...any) <-chan AsyncResult[any] {
@@ -7705,7 +7765,7 @@ func (this *BaseExchange) SafeDeterministicCallAsync(method string, optionalArgs
 	go this.safeDeterministicCallBody(ch, method, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) safeDeterministicCallBody(ch chan AsyncResult[any], method string, optionalArgs ...any) any {
+func (this *BaseExchange) safeDeterministicCallBody(ch chan AsyncResult[any], method string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	symbol := GetArg(optionalArgs, 0, nil)
@@ -7755,11 +7815,10 @@ func (this *BaseExchange) safeDeterministicCallBody(ch chan AsyncResult[any], me
 			}
 		}
 		if tryReturned2 {
-			return nil
+			return
 		}
 	}
 	ch <- AsyncResult[any]{Value: []any{}}
-	return nil
 }
 
 func (this *BaseExchange) FetchPaginatedCallDeterministicAsync(method string, optionalArgs ...any) <-chan AsyncResult[[]any] {
@@ -7767,7 +7826,7 @@ func (this *BaseExchange) FetchPaginatedCallDeterministicAsync(method string, op
 	go this.fetchPaginatedCallDeterministicBody(ch, method, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) fetchPaginatedCallDeterministicBody(ch chan AsyncResult[[]any], method string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchPaginatedCallDeterministicBody(ch chan AsyncResult[[]any], method string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -7853,7 +7912,6 @@ func (this *BaseExchange) fetchPaginatedCallDeterministicBody(ch chan AsyncResul
 		key = "timestamp"
 	}
 	ch <- AsyncResult[[]any]{Value: this.FilterBySinceLimit(uniqueResults, since, limit, key, false)}
-	return nil
 }
 
 // the 'symbol' slot is forwarded to `this[method]` untouched and is only compared against
@@ -7863,7 +7921,7 @@ func (this *BaseExchange) FetchPaginatedCallCursorAsync(method string, optionalA
 	go this.fetchPaginatedCallCursorBody(ch, method, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) fetchPaginatedCallCursorBody(ch chan AsyncResult[[]any], method string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchPaginatedCallCursorBody(ch chan AsyncResult[[]any], method string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	symbol := GetArg(optionalArgs, 0, nil)
@@ -8005,7 +8063,6 @@ func (this *BaseExchange) fetchPaginatedCallCursorBody(ch chan AsyncResult[[]any
 		key = "timestamp"
 	}
 	ch <- AsyncResult[[]any]{Value: this.FilterBySinceLimit(sorted, since, limit, key, false)}
-	return nil
 }
 
 func (this *BaseExchange) FetchPaginatedCallIncrementalAsync(method string, optionalArgs ...any) <-chan AsyncResult[[]any] {
@@ -8013,7 +8070,7 @@ func (this *BaseExchange) FetchPaginatedCallIncrementalAsync(method string, opti
 	go this.fetchPaginatedCallIncrementalBody(ch, method, optionalArgs...)
 	return ch
 }
-func (this *BaseExchange) fetchPaginatedCallIncrementalBody(ch chan AsyncResult[[]any], method string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchPaginatedCallIncrementalBody(ch chan AsyncResult[[]any], method string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	symbol := GetArg(optionalArgs, 0, nil)
@@ -8077,7 +8134,6 @@ func (this *BaseExchange) fetchPaginatedCallIncrementalBody(ch chan AsyncResult[
 		key = "timestamp"
 	}
 	ch <- AsyncResult[[]any]{Value: this.FilterBySinceLimit(this.SortCursorPaginatedResult(result), since, limit, key, false)}
-	return nil
 }
 
 func (this *BaseExchange) SortCursorPaginatedResult(result []any) any {
@@ -8439,9 +8495,12 @@ func (this *BaseExchange) ConvertExpireDate(date *string) *string {
 		return nil
 	}
 	// parse YYMMDD to datetime string
-	var year string = (*date)[:2]
-	var month string = (*date)[2:4]
-	var day string = (*date)[4:6]
+	sliceStr1 := *date
+	var year string = sliceStr1[:min(2, len(sliceStr1))]
+	sliceStr2 := *date
+	var month string = sliceStr2[min(2, len(sliceStr2)):min(4, len(sliceStr2))]
+	sliceStr3 := *date
+	var day string = sliceStr3[min(4, len(sliceStr3)):min(6, len(sliceStr3))]
 	// the milliseconds are spelled out because every caller writes the result into
 	// expiryDatetime, which types.ts documents in the ISO 8601 form with them
 	var reconstructedDate string = "20" + year + "-" + month + "-" + day + "T00:00:00.000Z"
@@ -8453,46 +8512,49 @@ func (this *BaseExchange) ConvertExpireDateToMarketIdDate(date *string) *string 
 		return nil
 	}
 	// parse 240119 to 19JAN24
-	var year string = (*date)[:2]
-	var monthRaw string = (*date)[2:4]
+	sliceStr1 := *date
+	var year string = sliceStr1[:min(2, len(sliceStr1))]
+	sliceStr2 := *date
+	var monthRaw string = sliceStr2[min(2, len(sliceStr2)):min(4, len(sliceStr2))]
 	var month *string = nil
-	var day string = (*date)[4:6]
+	sliceStr3 := *date
+	var day string = sliceStr3[min(4, len(sliceStr3)):min(6, len(sliceStr3))]
 	if monthRaw == "01" {
-		var ptr1 string = "JAN"
-		month = &ptr1
-	} else if monthRaw == "02" {
-		var ptr2 string = "FEB"
-		month = &ptr2
-	} else if monthRaw == "03" {
-		var ptr3 string = "MAR"
-		month = &ptr3
-	} else if monthRaw == "04" {
-		var ptr4 string = "APR"
+		var ptr4 string = "JAN"
 		month = &ptr4
-	} else if monthRaw == "05" {
-		var ptr5 string = "MAY"
+	} else if monthRaw == "02" {
+		var ptr5 string = "FEB"
 		month = &ptr5
-	} else if monthRaw == "06" {
-		var ptr6 string = "JUN"
+	} else if monthRaw == "03" {
+		var ptr6 string = "MAR"
 		month = &ptr6
-	} else if monthRaw == "07" {
-		var ptr7 string = "JUL"
+	} else if monthRaw == "04" {
+		var ptr7 string = "APR"
 		month = &ptr7
-	} else if monthRaw == "08" {
-		var ptr8 string = "AUG"
+	} else if monthRaw == "05" {
+		var ptr8 string = "MAY"
 		month = &ptr8
-	} else if monthRaw == "09" {
-		var ptr9 string = "SEP"
+	} else if monthRaw == "06" {
+		var ptr9 string = "JUN"
 		month = &ptr9
-	} else if monthRaw == "10" {
-		var ptr10 string = "OCT"
+	} else if monthRaw == "07" {
+		var ptr10 string = "JUL"
 		month = &ptr10
-	} else if monthRaw == "11" {
-		var ptr11 string = "NOV"
+	} else if monthRaw == "08" {
+		var ptr11 string = "AUG"
 		month = &ptr11
-	} else if monthRaw == "12" {
-		var ptr12 string = "DEC"
+	} else if monthRaw == "09" {
+		var ptr12 string = "SEP"
 		month = &ptr12
+	} else if monthRaw == "10" {
+		var ptr13 string = "OCT"
+		month = &ptr13
+	} else if monthRaw == "11" {
+		var ptr14 string = "NOV"
+		month = &ptr14
+	} else if monthRaw == "12" {
+		var ptr15 string = "DEC"
+		month = &ptr15
 	}
 	if month == nil {
 		panic(BadSymbol(this.Id + " invalid expiry date " + *date))
@@ -8525,10 +8587,10 @@ func (this *BaseExchange) ConvertMarketIdExpireDate(date *string) *string {
 	if int64(len(*date)) == 6 {
 		datePadded = "0" + *date
 	}
-	var year string = datePadded[:2]
-	var monthName string = datePadded[2:5]
+	var year string = datePadded[:min(2, len(datePadded))]
+	var monthName string = datePadded[min(2, len(datePadded)):min(5, len(datePadded))]
 	var month *string = this.SafeString(monthMappping, monthName)
-	var day string = datePadded[5:7]
+	var day string = datePadded[min(5, len(datePadded)):min(7, len(datePadded))]
 	if month == nil {
 		panic(BadSymbol(this.Id + " invalid expiry date " + *date))
 	}
@@ -8541,7 +8603,7 @@ func (this *BaseExchange) LoadMarketsAndSignInAsync() <-chan AsyncResult[bool] {
 	go this.loadMarketsAndSignInBody(ch)
 	return ch
 }
-func (this *BaseExchange) loadMarketsAndSignInBody(ch chan AsyncResult[bool]) any {
+func (this *BaseExchange) loadMarketsAndSignInBody(ch chan AsyncResult[bool]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var task1 <-chan AsyncResult[map[string]any] = this.LoadMarketsAsync(false, map[string]any{})
@@ -8555,7 +8617,6 @@ func (this *BaseExchange) loadMarketsAndSignInBody(ch chan AsyncResult[bool]) an
 		panic(r1.Err)
 	}
 	ch <- AsyncResult[bool]{Value: false}
-	return nil
 }
 
 func (this *BaseExchange) ParseMarginModification(data map[string]any, optionalArgs ...any) map[string]any {
@@ -8595,10 +8656,10 @@ func (this *BaseExchange) ParseMarginModifications(response []any, optionalArgs 
 
 func (this *BaseExchange) FetchTransferAsync(id string, optionalArgs ...any) <-chan AsyncResult[TransferEntry] {
 	ch := make(chan AsyncResult[TransferEntry], 1)
-	go this.fetchTransferBody(ch, id, optionalArgs...)
+	go this.fetchTransferBody(ch, id)
 	return ch
 }
-func (this *BaseExchange) fetchTransferBody(ch chan AsyncResult[TransferEntry], id string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchTransferBody(ch chan AsyncResult[TransferEntry], id string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	/**
@@ -8615,10 +8676,10 @@ func (this *BaseExchange) fetchTransferBody(ch chan AsyncResult[TransferEntry], 
 
 func (this *BaseExchange) FetchTransfersAsync(optionalArgs ...any) <-chan AsyncResult[[]TransferEntry] {
 	ch := make(chan AsyncResult[[]TransferEntry], 1)
-	go this.fetchTransfersBody(ch, optionalArgs...)
+	go this.fetchTransfersBody(ch)
 	return ch
 }
-func (this *BaseExchange) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], optionalArgs ...any) any {
+func (this *BaseExchange) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	/**
@@ -8636,10 +8697,10 @@ func (this *BaseExchange) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry
 
 func (this *BaseExchange) UnWatchOHLCVAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[bool] {
 	ch := make(chan AsyncResult[bool], 1)
-	go this.unWatchOHLCVBody(ch, symbol, optionalArgs...)
+	go this.unWatchOHLCVBody(ch, symbol)
 	return ch
 }
-func (this *BaseExchange) unWatchOHLCVBody(ch chan AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *BaseExchange) unWatchOHLCVBody(ch chan AsyncResult[bool], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	/**
@@ -8656,10 +8717,10 @@ func (this *BaseExchange) unWatchOHLCVBody(ch chan AsyncResult[bool], symbol str
 
 func (this *BaseExchange) WithdrawWsAsync(code string, amount float64, address string, optionalArgs ...any) <-chan AsyncResult[Transaction] {
 	ch := make(chan AsyncResult[Transaction], 1)
-	go this.withdrawWsBody(ch, code, amount, address, optionalArgs...)
+	go this.withdrawWsBody(ch, code, amount, address)
 	return ch
 }
-func (this *BaseExchange) withdrawWsBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) any {
+func (this *BaseExchange) withdrawWsBody(ch chan AsyncResult[Transaction], code string, amount float64, address string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	/**
@@ -8678,10 +8739,10 @@ func (this *BaseExchange) withdrawWsBody(ch chan AsyncResult[Transaction], code 
 
 func (this *BaseExchange) UnWatchMyTradesAsync(optionalArgs ...any) <-chan AsyncResult[bool] {
 	ch := make(chan AsyncResult[bool], 1)
-	go this.unWatchMyTradesBody(ch, optionalArgs...)
+	go this.unWatchMyTradesBody(ch)
 	return ch
 }
-func (this *BaseExchange) unWatchMyTradesBody(ch chan AsyncResult[bool], optionalArgs ...any) any {
+func (this *BaseExchange) unWatchMyTradesBody(ch chan AsyncResult[bool]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	/**
@@ -8697,10 +8758,10 @@ func (this *BaseExchange) unWatchMyTradesBody(ch chan AsyncResult[bool], optiona
 
 func (this *BaseExchange) FetchOrdersByStatusWsAsync(status string, optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.fetchOrdersByStatusWsBody(ch, status, optionalArgs...)
+	go this.fetchOrdersByStatusWsBody(ch, status)
 	return ch
 }
-func (this *BaseExchange) fetchOrdersByStatusWsBody(ch chan AsyncResult[[]Order], status string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchOrdersByStatusWsBody(ch chan AsyncResult[[]Order], status string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	/**
@@ -8717,10 +8778,10 @@ func (this *BaseExchange) fetchOrdersByStatusWsBody(ch chan AsyncResult[[]Order]
 
 func (this *BaseExchange) UnWatchBidsAsksAsync(optionalArgs ...any) <-chan AsyncResult[bool] {
 	ch := make(chan AsyncResult[bool], 1)
-	go this.unWatchBidsAsksBody(ch, optionalArgs...)
+	go this.unWatchBidsAsksBody(ch)
 	return ch
 }
-func (this *BaseExchange) unWatchBidsAsksBody(ch chan AsyncResult[bool], optionalArgs ...any) any {
+func (this *BaseExchange) unWatchBidsAsksBody(ch chan AsyncResult[bool]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	/**
@@ -8860,9 +8921,9 @@ func (this *BaseExchange) CleanCache(subscription any) {
 			}
 		}
 	} else if (topic != nil && *topic == "bidsasks") && (!this.Bidsasks.IsNil()) {
-		var bidsasksSnapshot map[string]any = this.Extend(map[string]any{}, TickerMapToMap(this.Bidsasks.ToMap()))
-		keys12 := make([]string, 0, len(bidsasksSnapshot))
-		for k := range bidsasksSnapshot {
+		var bidsasks map[string]Ticker = this.Bidsasks.ToMap()
+		keys12 := make([]string, 0, len(bidsasks))
+		for k := range bidsasks {
 			keys12 = append(keys12, k)
 		}
 		var bidsaskSymbols []string = keys12
@@ -8906,22 +8967,21 @@ func (this *BaseExchange) TimeframeFromMilliseconds(ms any) any {
 
 func (this *BaseExchange) IsUTAEnabledAsync(optionalArgs ...any) <-chan AsyncResult[bool] {
 	ch := make(chan AsyncResult[bool], 1)
-	go this.isUTAEnabledBody(ch, optionalArgs...)
+	go this.isUTAEnabledBody(ch)
 	return ch
 }
-func (this *BaseExchange) isUTAEnabledBody(ch chan AsyncResult[bool], optionalArgs ...any) any {
+func (this *BaseExchange) isUTAEnabledBody(ch chan AsyncResult[bool]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	ch <- AsyncResult[bool]{Value: false}
-	return nil
 }
 
 func (this *Exchange) ClosePositionAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
-	go this.closePositionBody(ch, symbol, optionalArgs...)
+	go this.closePositionBody(ch, symbol)
 	return ch
 }
-func (this *Exchange) closePositionBody(ch chan AsyncResult[Order], symbol string, optionalArgs ...any) any {
+func (this *Exchange) closePositionBody(ch chan AsyncResult[Order], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " closePosition() is not supported yet"))
@@ -8929,10 +8989,10 @@ func (this *Exchange) closePositionBody(ch chan AsyncResult[Order], symbol strin
 
 func (this *Exchange) CloseAllPositionsAsync(optionalArgs ...any) <-chan AsyncResult[[]Position] {
 	ch := make(chan AsyncResult[[]Position], 1)
-	go this.closeAllPositionsBody(ch, optionalArgs...)
+	go this.closeAllPositionsBody(ch)
 	return ch
 }
-func (this *Exchange) closeAllPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) any {
+func (this *Exchange) closeAllPositionsBody(ch chan AsyncResult[[]Position]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " closeAllPositions() is not supported yet"))
@@ -8940,10 +9000,10 @@ func (this *Exchange) closeAllPositionsBody(ch chan AsyncResult[[]Position], opt
 
 func (this *Exchange) EditOrdersAsync(orders []map[string]any, optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.editOrdersBody(ch, orders, optionalArgs...)
+	go this.editOrdersBody(ch, orders)
 	return ch
 }
-func (this *Exchange) editOrdersBody(ch chan AsyncResult[[]Order], orders []map[string]any, optionalArgs ...any) any {
+func (this *Exchange) editOrdersBody(ch chan AsyncResult[[]Order], orders []map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " editOrders() is not supported yet"))
@@ -8951,10 +9011,10 @@ func (this *Exchange) editOrdersBody(ch chan AsyncResult[[]Order], orders []map[
 
 func (this *Exchange) FetchCanceledAndClosedOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.fetchCanceledAndClosedOrdersBody(ch, optionalArgs...)
+	go this.fetchCanceledAndClosedOrdersBody(ch)
 	return ch
 }
-func (this *Exchange) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Exchange) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Order]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchCanceledAndClosedOrders() is not supported yet"))
@@ -8965,7 +9025,7 @@ func (this *Exchange) FetchPositionHistoryAsync(symbol string, optionalArgs ...a
 	go this.fetchPositionHistoryBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Exchange) fetchPositionHistoryBody(ch chan AsyncResult[[]Position], symbol string, optionalArgs ...any) any {
+func (this *Exchange) fetchPositionHistoryBody(ch chan AsyncResult[[]Position], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var since *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -8987,7 +9047,7 @@ func (this *Exchange) fetchPositionHistoryBody(ch chan AsyncResult[[]Position], 
 			panic(r.Err)
 		}
 		ch <- AsyncResult[[]Position]{Value: r.Value}
-		return nil
+		return
 	} else {
 		panic(NotSupported(this.Id + " fetchPositionHistory () is not supported yet"))
 	}
@@ -8995,10 +9055,10 @@ func (this *Exchange) fetchPositionHistoryBody(ch chan AsyncResult[[]Position], 
 
 func (this *Exchange) FetchPositionsHistoryAsync(optionalArgs ...any) <-chan AsyncResult[[]Position] {
 	ch := make(chan AsyncResult[[]Position], 1)
-	go this.fetchPositionsHistoryBody(ch, optionalArgs...)
+	go this.fetchPositionsHistoryBody(ch)
 	return ch
 }
-func (this *Exchange) fetchPositionsHistoryBody(ch chan AsyncResult[[]Position], optionalArgs ...any) any {
+func (this *Exchange) fetchPositionsHistoryBody(ch chan AsyncResult[[]Position]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	/**
@@ -9016,10 +9076,10 @@ func (this *Exchange) fetchPositionsHistoryBody(ch chan AsyncResult[[]Position],
 
 func (this *Exchange) FetchPositionsRiskAsync(optionalArgs ...any) <-chan AsyncResult[[]Position] {
 	ch := make(chan AsyncResult[[]Position], 1)
-	go this.fetchPositionsRiskBody(ch, optionalArgs...)
+	go this.fetchPositionsRiskBody(ch)
 	return ch
 }
-func (this *Exchange) fetchPositionsRiskBody(ch chan AsyncResult[[]Position], optionalArgs ...any) any {
+func (this *Exchange) fetchPositionsRiskBody(ch chan AsyncResult[[]Position]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchPositionsRisk() is not supported yet"))
@@ -9027,10 +9087,10 @@ func (this *Exchange) fetchPositionsRiskBody(ch chan AsyncResult[[]Position], op
 
 func (this *Exchange) FetchPositionsForSymbolAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[[]Position] {
 	ch := make(chan AsyncResult[[]Position], 1)
-	go this.fetchPositionsForSymbolBody(ch, symbol, optionalArgs...)
+	go this.fetchPositionsForSymbolBody(ch, symbol)
 	return ch
 }
-func (this *Exchange) fetchPositionsForSymbolBody(ch chan AsyncResult[[]Position], symbol string, optionalArgs ...any) any {
+func (this *Exchange) fetchPositionsForSymbolBody(ch chan AsyncResult[[]Position], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	/**
@@ -9046,10 +9106,10 @@ func (this *Exchange) fetchPositionsForSymbolBody(ch chan AsyncResult[[]Position
 
 func (this *Exchange) FetchPositionsForSymbolWsAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[[]Position] {
 	ch := make(chan AsyncResult[[]Position], 1)
-	go this.fetchPositionsForSymbolWsBody(ch, symbol, optionalArgs...)
+	go this.fetchPositionsForSymbolWsBody(ch, symbol)
 	return ch
 }
-func (this *Exchange) fetchPositionsForSymbolWsBody(ch chan AsyncResult[[]Position], symbol string, optionalArgs ...any) any {
+func (this *Exchange) fetchPositionsForSymbolWsBody(ch chan AsyncResult[[]Position], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	/**
@@ -9065,10 +9125,10 @@ func (this *Exchange) fetchPositionsForSymbolWsBody(ch chan AsyncResult[[]Positi
 
 func (this *Exchange) WatchPositionAsync(optionalArgs ...any) <-chan AsyncResult[Position] {
 	ch := make(chan AsyncResult[Position], 1)
-	go this.watchPositionBody(ch, optionalArgs...)
+	go this.watchPositionBody(ch)
 	return ch
 }
-func (this *Exchange) watchPositionBody(ch chan AsyncResult[Position], optionalArgs ...any) any {
+func (this *Exchange) watchPositionBody(ch chan AsyncResult[Position]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " watchPosition() is not supported yet"))
@@ -9076,10 +9136,10 @@ func (this *Exchange) watchPositionBody(ch chan AsyncResult[Position], optionalA
 
 func (this *Exchange) WatchMyTradesForSymbolsAsync(symbols []string, optionalArgs ...any) <-chan AsyncResult[[]Trade] {
 	ch := make(chan AsyncResult[[]Trade], 1)
-	go this.watchMyTradesForSymbolsBody(ch, symbols, optionalArgs...)
+	go this.watchMyTradesForSymbolsBody(ch, symbols)
 	return ch
 }
-func (this *Exchange) watchMyTradesForSymbolsBody(ch chan AsyncResult[[]Trade], symbols []string, optionalArgs ...any) any {
+func (this *Exchange) watchMyTradesForSymbolsBody(ch chan AsyncResult[[]Trade], symbols []string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " watchMyTradesForSymbols() is not supported yet"))
@@ -9087,10 +9147,10 @@ func (this *Exchange) watchMyTradesForSymbolsBody(ch chan AsyncResult[[]Trade], 
 
 func (this *Exchange) WatchTradesForSymbolsAsync(symbols []any, optionalArgs ...any) <-chan AsyncResult[[]Trade] {
 	ch := make(chan AsyncResult[[]Trade], 1)
-	go this.watchTradesForSymbolsBody(ch, symbols, optionalArgs...)
+	go this.watchTradesForSymbolsBody(ch, symbols)
 	return ch
 }
-func (this *Exchange) watchTradesForSymbolsBody(ch chan AsyncResult[[]Trade], symbols []any, optionalArgs ...any) any {
+func (this *Exchange) watchTradesForSymbolsBody(ch chan AsyncResult[[]Trade], symbols []any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " watchTradesForSymbols() is not supported yet"))
@@ -9098,10 +9158,10 @@ func (this *Exchange) watchTradesForSymbolsBody(ch chan AsyncResult[[]Trade], sy
 
 func (this *Exchange) FetchBidsAsksAsync(optionalArgs ...any) <-chan AsyncResult[map[string]Ticker] {
 	ch := make(chan AsyncResult[map[string]Ticker], 1)
-	go this.fetchBidsAsksBody(ch, optionalArgs...)
+	go this.fetchBidsAsksBody(ch)
 	return ch
 }
-func (this *Exchange) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Exchange) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchBidsAsks() is not supported yet"))
@@ -9112,7 +9172,7 @@ func (this *Exchange) FetchMarkPriceAsync(symbol string, optionalArgs ...any) <-
 	go this.fetchMarkPriceBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Exchange) fetchMarkPriceBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) any {
+func (this *Exchange) fetchMarkPriceBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -9133,7 +9193,7 @@ func (this *Exchange) fetchMarkPriceBody(ch chan AsyncResult[Ticker], symbol str
 			panic(NullResponse(this.Id + " fetchMarkPrices() could not find a ticker for " + symbolResolved))
 		} else {
 			ch <- AsyncResult[Ticker]{Value: ticker}
-			return nil
+			return
 		}
 	} else {
 		panic(NotSupported(this.Id + " fetchMarkPrices() is not supported yet"))
@@ -9142,10 +9202,10 @@ func (this *Exchange) fetchMarkPriceBody(ch chan AsyncResult[Ticker], symbol str
 
 func (this *Exchange) FetchMarkPricesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]Ticker] {
 	ch := make(chan AsyncResult[map[string]Ticker], 1)
-	go this.fetchMarkPricesBody(ch, optionalArgs...)
+	go this.fetchMarkPricesBody(ch)
 	return ch
 }
-func (this *Exchange) fetchMarkPricesBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Exchange) fetchMarkPricesBody(ch chan AsyncResult[map[string]Ticker]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchMarkPrices() is not supported yet"))
@@ -9153,10 +9213,10 @@ func (this *Exchange) fetchMarkPricesBody(ch chan AsyncResult[map[string]Ticker]
 
 func (this *Exchange) WatchBidsAsksAsync(optionalArgs ...any) <-chan AsyncResult[map[string]Ticker] {
 	ch := make(chan AsyncResult[map[string]Ticker], 1)
-	go this.watchBidsAsksBody(ch, optionalArgs...)
+	go this.watchBidsAsksBody(ch)
 	return ch
 }
-func (this *Exchange) watchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Exchange) watchBidsAsksBody(ch chan AsyncResult[map[string]Ticker]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " watchBidsAsks() is not supported yet"))
@@ -9164,10 +9224,10 @@ func (this *Exchange) watchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], 
 
 func (this *Exchange) WatchMarkPriceAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[Ticker] {
 	ch := make(chan AsyncResult[Ticker], 1)
-	go this.watchMarkPriceBody(ch, symbol, optionalArgs...)
+	go this.watchMarkPriceBody(ch, symbol)
 	return ch
 }
-func (this *Exchange) watchMarkPriceBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) any {
+func (this *Exchange) watchMarkPriceBody(ch chan AsyncResult[Ticker], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	/**
@@ -9183,10 +9243,10 @@ func (this *Exchange) watchMarkPriceBody(ch chan AsyncResult[Ticker], symbol str
 
 func (this *Exchange) WatchMarkPricesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]Ticker] {
 	ch := make(chan AsyncResult[map[string]Ticker], 1)
-	go this.watchMarkPricesBody(ch, optionalArgs...)
+	go this.watchMarkPricesBody(ch)
 	return ch
 }
-func (this *Exchange) watchMarkPricesBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Exchange) watchMarkPricesBody(ch chan AsyncResult[map[string]Ticker]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	/**
@@ -9202,10 +9262,10 @@ func (this *Exchange) watchMarkPricesBody(ch chan AsyncResult[map[string]Ticker]
 
 func (this *Exchange) FetchL3OrderBookAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[OrderBookL3] {
 	ch := make(chan AsyncResult[OrderBookL3], 1)
-	go this.fetchL3OrderBookBody(ch, symbol, optionalArgs...)
+	go this.fetchL3OrderBookBody(ch, symbol)
 	return ch
 }
-func (this *Exchange) fetchL3OrderBookBody(ch chan AsyncResult[OrderBookL3], symbol string, optionalArgs ...any) any {
+func (this *Exchange) fetchL3OrderBookBody(ch chan AsyncResult[OrderBookL3], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(BadRequest(this.Id + " fetchL3OrderBook() is not supported yet"))
@@ -9213,10 +9273,10 @@ func (this *Exchange) fetchL3OrderBookBody(ch chan AsyncResult[OrderBookL3], sym
 
 func (this *Exchange) WatchOrderBookForSymbolsAsync(symbols []any, optionalArgs ...any) <-chan AsyncResult[OrderBookInterface] {
 	ch := make(chan AsyncResult[OrderBookInterface], 1)
-	go this.watchOrderBookForSymbolsBody(ch, symbols, optionalArgs...)
+	go this.watchOrderBookForSymbolsBody(ch, symbols)
 	return ch
 }
-func (this *Exchange) watchOrderBookForSymbolsBody(ch chan AsyncResult[OrderBookInterface], symbols []any, optionalArgs ...any) any {
+func (this *Exchange) watchOrderBookForSymbolsBody(ch chan AsyncResult[OrderBookInterface], symbols []any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " watchOrderBookForSymbols() is not supported yet"))
@@ -9224,10 +9284,10 @@ func (this *Exchange) watchOrderBookForSymbolsBody(ch chan AsyncResult[OrderBook
 
 func (this *Exchange) WatchOrdersForSymbolsAsync(symbols []string, optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.watchOrdersForSymbolsBody(ch, symbols, optionalArgs...)
+	go this.watchOrdersForSymbolsBody(ch, symbols)
 	return ch
 }
-func (this *Exchange) watchOrdersForSymbolsBody(ch chan AsyncResult[[]Order], symbols []string, optionalArgs ...any) any {
+func (this *Exchange) watchOrdersForSymbolsBody(ch chan AsyncResult[[]Order], symbols []string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " watchOrdersForSymbols() is not supported yet"))
@@ -9235,10 +9295,10 @@ func (this *Exchange) watchOrdersForSymbolsBody(ch chan AsyncResult[[]Order], sy
 
 func (this *Exchange) CancelAllOrdersWsAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.cancelAllOrdersWsBody(ch, optionalArgs...)
+	go this.cancelAllOrdersWsBody(ch)
 	return ch
 }
-func (this *Exchange) cancelAllOrdersWsBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Exchange) cancelAllOrdersWsBody(ch chan AsyncResult[[]Order]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " cancelAllOrdersWs() is not supported yet"))
@@ -9246,10 +9306,10 @@ func (this *Exchange) cancelAllOrdersWsBody(ch chan AsyncResult[[]Order], option
 
 func (this *Exchange) CancelOrderWsAsync(id string, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
-	go this.cancelOrderWsBody(ch, id, optionalArgs...)
+	go this.cancelOrderWsBody(ch, id)
 	return ch
 }
-func (this *Exchange) cancelOrderWsBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Exchange) cancelOrderWsBody(ch chan AsyncResult[Order], id string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " cancelOrderWs() is not supported yet"))
@@ -9257,10 +9317,10 @@ func (this *Exchange) cancelOrderWsBody(ch chan AsyncResult[Order], id string, o
 
 func (this *Exchange) CancelOrdersWsAsync(ids []string, optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.cancelOrdersWsBody(ch, ids, optionalArgs...)
+	go this.cancelOrdersWsBody(ch, ids)
 	return ch
 }
-func (this *Exchange) cancelOrdersWsBody(ch chan AsyncResult[[]Order], ids []string, optionalArgs ...any) any {
+func (this *Exchange) cancelOrdersWsBody(ch chan AsyncResult[[]Order], ids []string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " cancelOrdersWs() is not supported yet"))
@@ -9271,7 +9331,7 @@ func (this *Exchange) CreateLimitBuyOrderWsAsync(symbol string, amount float64, 
 	go this.createLimitBuyOrderWsBody(ch, symbol, amount, price, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createLimitBuyOrderWsBody(ch chan AsyncResult[Order], symbol string, amount float64, price any, optionalArgs ...any) any {
+func (this *Exchange) createLimitBuyOrderWsBody(ch chan AsyncResult[Order], symbol string, amount float64, price any, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -9280,7 +9340,6 @@ func (this *Exchange) createLimitBuyOrderWsBody(ch chan AsyncResult[Order], symb
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) CreateLimitOrderWsAsync(symbol string, side string, amount float64, price any, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -9288,7 +9347,7 @@ func (this *Exchange) CreateLimitOrderWsAsync(symbol string, side string, amount
 	go this.createLimitOrderWsBody(ch, symbol, side, amount, price, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createLimitOrderWsBody(ch chan AsyncResult[Order], symbol string, side string, amount float64, price any, optionalArgs ...any) any {
+func (this *Exchange) createLimitOrderWsBody(ch chan AsyncResult[Order], symbol string, side string, amount float64, price any, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -9297,7 +9356,6 @@ func (this *Exchange) createLimitOrderWsBody(ch chan AsyncResult[Order], symbol 
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) CreateLimitSellOrderWsAsync(symbol string, amount float64, price any, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -9305,7 +9363,7 @@ func (this *Exchange) CreateLimitSellOrderWsAsync(symbol string, amount float64,
 	go this.createLimitSellOrderWsBody(ch, symbol, amount, price, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createLimitSellOrderWsBody(ch chan AsyncResult[Order], symbol string, amount float64, price any, optionalArgs ...any) any {
+func (this *Exchange) createLimitSellOrderWsBody(ch chan AsyncResult[Order], symbol string, amount float64, price any, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -9314,7 +9372,6 @@ func (this *Exchange) createLimitSellOrderWsBody(ch chan AsyncResult[Order], sym
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) CreateMarketBuyOrderWsAsync(symbol string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -9322,7 +9379,7 @@ func (this *Exchange) CreateMarketBuyOrderWsAsync(symbol string, amount float64,
 	go this.createMarketBuyOrderWsBody(ch, symbol, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createMarketBuyOrderWsBody(ch chan AsyncResult[Order], symbol string, amount float64, optionalArgs ...any) any {
+func (this *Exchange) createMarketBuyOrderWsBody(ch chan AsyncResult[Order], symbol string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -9331,7 +9388,6 @@ func (this *Exchange) createMarketBuyOrderWsBody(ch chan AsyncResult[Order], sym
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) CreateMarketOrderWithCostWsAsync(symbol string, side string, cost float64, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -9339,7 +9395,7 @@ func (this *Exchange) CreateMarketOrderWithCostWsAsync(symbol string, side strin
 	go this.createMarketOrderWithCostWsBody(ch, symbol, side, cost, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createMarketOrderWithCostWsBody(ch chan AsyncResult[Order], symbol string, side string, cost float64, optionalArgs ...any) any {
+func (this *Exchange) createMarketOrderWithCostWsBody(ch chan AsyncResult[Order], symbol string, side string, cost float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -9359,7 +9415,7 @@ func (this *Exchange) createMarketOrderWithCostWsBody(ch chan AsyncResult[Order]
 			panic(r.Err)
 		}
 		ch <- AsyncResult[Order]{Value: r.Value}
-		return nil
+		return
 	}
 	panic(NotSupported(this.Id + " createMarketOrderWithCostWs() is not supported yet"))
 }
@@ -9369,7 +9425,7 @@ func (this *Exchange) CreateMarketOrderWsAsync(symbol string, side string, amoun
 	go this.createMarketOrderWsBody(ch, symbol, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createMarketOrderWsBody(ch chan AsyncResult[Order], symbol string, side string, amount float64, optionalArgs ...any) any {
+func (this *Exchange) createMarketOrderWsBody(ch chan AsyncResult[Order], symbol string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -9379,7 +9435,6 @@ func (this *Exchange) createMarketOrderWsBody(ch chan AsyncResult[Order], symbol
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) CreateMarketSellOrderWsAsync(symbol string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -9387,7 +9442,7 @@ func (this *Exchange) CreateMarketSellOrderWsAsync(symbol string, amount float64
 	go this.createMarketSellOrderWsBody(ch, symbol, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createMarketSellOrderWsBody(ch chan AsyncResult[Order], symbol string, amount float64, optionalArgs ...any) any {
+func (this *Exchange) createMarketSellOrderWsBody(ch chan AsyncResult[Order], symbol string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -9396,7 +9451,6 @@ func (this *Exchange) createMarketSellOrderWsBody(ch chan AsyncResult[Order], sy
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) CreateOrderWithTakeProfitAndStopLossWsAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -9404,7 +9458,7 @@ func (this *Exchange) CreateOrderWithTakeProfitAndStopLossWsAsync(symbol string,
 	go this.createOrderWithTakeProfitAndStopLossWsBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createOrderWithTakeProfitAndStopLossWsBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Exchange) createOrderWithTakeProfitAndStopLossWsBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -9440,17 +9494,17 @@ func (this *Exchange) createOrderWithTakeProfitAndStopLossWsBody(ch chan AsyncRe
 			panic(r.Err)
 		}
 		ch <- AsyncResult[Order]{Value: r.Value}
-		return nil
+		return
 	}
 	panic(NotSupported(this.Id + " createOrderWithTakeProfitAndStopLossWs() is not supported yet"))
 }
 
 func (this *Exchange) CreateOrderWsAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
-	go this.createOrderWsBody(ch, symbol, typeVar, side, amount, optionalArgs...)
+	go this.createOrderWsBody(ch, symbol, typeVar, side, amount)
 	return ch
 }
-func (this *Exchange) createOrderWsBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Exchange) createOrderWsBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " createOrderWs() is not supported yet"))
@@ -9458,10 +9512,10 @@ func (this *Exchange) createOrderWsBody(ch chan AsyncResult[Order], symbol strin
 
 func (this *Exchange) CreateOrdersWsAsync(orders []map[string]any, optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.createOrdersWsBody(ch, orders, optionalArgs...)
+	go this.createOrdersWsBody(ch, orders)
 	return ch
 }
-func (this *Exchange) createOrdersWsBody(ch chan AsyncResult[[]Order], orders []map[string]any, optionalArgs ...any) any {
+func (this *Exchange) createOrdersWsBody(ch chan AsyncResult[[]Order], orders []map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	/**
@@ -9480,7 +9534,7 @@ func (this *Exchange) CreatePostOnlyOrderWsAsync(symbol string, typeVar string, 
 	go this.createPostOnlyOrderWsBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createPostOnlyOrderWsBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Exchange) createPostOnlyOrderWsBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -9496,7 +9550,6 @@ func (this *Exchange) createPostOnlyOrderWsBody(ch chan AsyncResult[Order], symb
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) CreateReduceOnlyOrderWsAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -9504,7 +9557,7 @@ func (this *Exchange) CreateReduceOnlyOrderWsAsync(symbol string, typeVar string
 	go this.createReduceOnlyOrderWsBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createReduceOnlyOrderWsBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Exchange) createReduceOnlyOrderWsBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -9520,7 +9573,6 @@ func (this *Exchange) createReduceOnlyOrderWsBody(ch chan AsyncResult[Order], sy
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) CreateStopLimitOrderWsAsync(symbol string, side string, amount float64, price any, triggerPrice any, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -9528,7 +9580,7 @@ func (this *Exchange) CreateStopLimitOrderWsAsync(symbol string, side string, am
 	go this.createStopLimitOrderWsBody(ch, symbol, side, amount, price, triggerPrice, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createStopLimitOrderWsBody(ch chan AsyncResult[Order], symbol string, side string, amount float64, price any, triggerPrice any, optionalArgs ...any) any {
+func (this *Exchange) createStopLimitOrderWsBody(ch chan AsyncResult[Order], symbol string, side string, amount float64, price any, triggerPrice any, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -9543,7 +9595,6 @@ func (this *Exchange) createStopLimitOrderWsBody(ch chan AsyncResult[Order], sym
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) CreateStopLossOrderWsAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -9551,7 +9602,7 @@ func (this *Exchange) CreateStopLossOrderWsAsync(symbol string, typeVar string, 
 	go this.createStopLossOrderWsBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createStopLossOrderWsBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Exchange) createStopLossOrderWsBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -9582,7 +9633,7 @@ func (this *Exchange) createStopLossOrderWsBody(ch chan AsyncResult[Order], symb
 			panic(r.Err)
 		}
 		ch <- AsyncResult[Order]{Value: r.Value}
-		return nil
+		return
 	}
 	panic(NotSupported(this.Id + " createStopLossOrderWs() is not supported yet"))
 }
@@ -9592,7 +9643,7 @@ func (this *Exchange) CreateStopMarketOrderWsAsync(symbol string, side string, a
 	go this.createStopMarketOrderWsBody(ch, symbol, side, amount, triggerPrice, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createStopMarketOrderWsBody(ch chan AsyncResult[Order], symbol string, side string, amount float64, triggerPrice any, optionalArgs ...any) any {
+func (this *Exchange) createStopMarketOrderWsBody(ch chan AsyncResult[Order], symbol string, side string, amount float64, triggerPrice any, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -9607,7 +9658,6 @@ func (this *Exchange) createStopMarketOrderWsBody(ch chan AsyncResult[Order], sy
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) CreateStopOrderWsAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -9615,7 +9665,7 @@ func (this *Exchange) CreateStopOrderWsAsync(symbol string, typeVar string, side
 	go this.createStopOrderWsBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createStopOrderWsBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Exchange) createStopOrderWsBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -9635,7 +9685,6 @@ func (this *Exchange) createStopOrderWsBody(ch chan AsyncResult[Order], symbol s
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) CreateTakeProfitOrderWsAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -9643,7 +9692,7 @@ func (this *Exchange) CreateTakeProfitOrderWsAsync(symbol string, typeVar string
 	go this.createTakeProfitOrderWsBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createTakeProfitOrderWsBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Exchange) createTakeProfitOrderWsBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -9674,7 +9723,7 @@ func (this *Exchange) createTakeProfitOrderWsBody(ch chan AsyncResult[Order], sy
 			panic(r.Err)
 		}
 		ch <- AsyncResult[Order]{Value: r.Value}
-		return nil
+		return
 	}
 	panic(NotSupported(this.Id + " createTakeProfitOrderWs() is not supported yet"))
 }
@@ -9684,7 +9733,7 @@ func (this *Exchange) CreateTrailingAmountOrderWsAsync(symbol string, typeVar st
 	go this.createTrailingAmountOrderWsBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createTrailingAmountOrderWsBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Exchange) createTrailingAmountOrderWsBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -9708,9 +9757,9 @@ func (this *Exchange) createTrailingAmountOrderWsBody(ch chan AsyncResult[Order]
 	if trailingAmount == nil {
 		panic(ArgumentsRequired(this.Id + " createTrailingAmountOrderWs() requires a trailingAmount argument"))
 	}
-	params["trailingAmount"] = trailingAmount
+	params["trailingAmount"] = *trailingAmount
 	if trailingTriggerPrice != nil {
-		params["trailingTriggerPrice"] = trailingTriggerPrice
+		params["trailingTriggerPrice"] = *trailingTriggerPrice
 	}
 	if (this.Has["createTrailingAmountOrderWs"] != nil) && (this.Has["createTrailingAmountOrderWs"] != false) {
 		r := <-this.DerivedExchange.(ICreateOrderWs).CreateOrderWsAsync(symbol, typeVar, side, amount, price, params)
@@ -9718,7 +9767,7 @@ func (this *Exchange) createTrailingAmountOrderWsBody(ch chan AsyncResult[Order]
 			panic(r.Err)
 		}
 		ch <- AsyncResult[Order]{Value: r.Value}
-		return nil
+		return
 	}
 	panic(NotSupported(this.Id + " createTrailingAmountOrderWs() is not supported yet"))
 }
@@ -9728,7 +9777,7 @@ func (this *Exchange) CreateTrailingPercentOrderWsAsync(symbol string, typeVar s
 	go this.createTrailingPercentOrderWsBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createTrailingPercentOrderWsBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Exchange) createTrailingPercentOrderWsBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -9752,9 +9801,9 @@ func (this *Exchange) createTrailingPercentOrderWsBody(ch chan AsyncResult[Order
 	if trailingPercent == nil {
 		panic(ArgumentsRequired(this.Id + " createTrailingPercentOrderWs() requires a trailingPercent argument"))
 	}
-	params["trailingPercent"] = trailingPercent
+	params["trailingPercent"] = *trailingPercent
 	if trailingTriggerPrice != nil {
-		params["trailingTriggerPrice"] = trailingTriggerPrice
+		params["trailingTriggerPrice"] = *trailingTriggerPrice
 	}
 	if (this.Has["createTrailingPercentOrderWs"] != nil) && (this.Has["createTrailingPercentOrderWs"] != false) {
 		r := <-this.DerivedExchange.(ICreateOrderWs).CreateOrderWsAsync(symbol, typeVar, side, amount, price, params)
@@ -9762,7 +9811,7 @@ func (this *Exchange) createTrailingPercentOrderWsBody(ch chan AsyncResult[Order
 			panic(r.Err)
 		}
 		ch <- AsyncResult[Order]{Value: r.Value}
-		return nil
+		return
 	}
 	panic(NotSupported(this.Id + " createTrailingPercentOrderWs() is not supported yet"))
 }
@@ -9772,7 +9821,7 @@ func (this *Exchange) CreateTriggerOrderWsAsync(symbol string, typeVar string, s
 	go this.createTriggerOrderWsBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createTriggerOrderWsBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Exchange) createTriggerOrderWsBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -9803,7 +9852,7 @@ func (this *Exchange) createTriggerOrderWsBody(ch chan AsyncResult[Order], symbo
 			panic(r.Err)
 		}
 		ch <- AsyncResult[Order]{Value: r.Value}
-		return nil
+		return
 	}
 	panic(NotSupported(this.Id + " createTriggerOrderWs() is not supported yet"))
 }
@@ -9813,7 +9862,7 @@ func (this *Exchange) EditOrderWsAsync(id string, symbol string, typeVar string,
 	go this.editOrderWsBody(ch, id, symbol, typeVar, side, optionalArgs...)
 	return ch
 }
-func (this *Exchange) editOrderWsBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) any {
+func (this *Exchange) editOrderWsBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var amount *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -9831,7 +9880,6 @@ func (this *Exchange) editOrderWsBody(ch chan AsyncResult[Order], id string, sym
 		panic(r1.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r1.Value}
-	return nil
 }
 
 func (this *Exchange) FetchClosedOrdersWsAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
@@ -9839,7 +9887,7 @@ func (this *Exchange) FetchClosedOrdersWsAsync(optionalArgs ...any) <-chan Async
 	go this.fetchClosedOrdersWsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Exchange) fetchClosedOrdersWsBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Exchange) fetchClosedOrdersWsBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -9853,17 +9901,17 @@ func (this *Exchange) fetchClosedOrdersWsBody(ch chan AsyncResult[[]Order], opti
 		}
 		var orders []Order = r.Value
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBy(OrdersToList(orders), "status", "closed"))}
-		return nil
+		return
 	}
 	panic(NotSupported(this.Id + " fetchClosedOrdersWs() is not supported yet"))
 }
 
 func (this *Exchange) FetchMyTradesWsAsync(optionalArgs ...any) <-chan AsyncResult[[]Trade] {
 	ch := make(chan AsyncResult[[]Trade], 1)
-	go this.fetchMyTradesWsBody(ch, optionalArgs...)
+	go this.fetchMyTradesWsBody(ch)
 	return ch
 }
-func (this *Exchange) fetchMyTradesWsBody(ch chan AsyncResult[[]Trade], optionalArgs ...any) any {
+func (this *Exchange) fetchMyTradesWsBody(ch chan AsyncResult[[]Trade]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchMyTradesWs() is not supported yet"))
@@ -9874,7 +9922,7 @@ func (this *Exchange) FetchOpenOrdersWsAsync(optionalArgs ...any) <-chan AsyncRe
 	go this.fetchOpenOrdersWsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Exchange) fetchOpenOrdersWsBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Exchange) fetchOpenOrdersWsBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -9888,17 +9936,17 @@ func (this *Exchange) fetchOpenOrdersWsBody(ch chan AsyncResult[[]Order], option
 		}
 		var orders []Order = r.Value
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBy(OrdersToList(orders), "status", "open"))}
-		return nil
+		return
 	}
 	panic(NotSupported(this.Id + " fetchOpenOrdersWs() is not supported yet"))
 }
 
 func (this *Exchange) FetchOrderBookWsAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[OrderBookInterface] {
 	ch := make(chan AsyncResult[OrderBookInterface], 1)
-	go this.fetchOrderBookWsBody(ch, symbol, optionalArgs...)
+	go this.fetchOrderBookWsBody(ch, symbol)
 	return ch
 }
-func (this *Exchange) fetchOrderBookWsBody(ch chan AsyncResult[OrderBookInterface], symbol string, optionalArgs ...any) any {
+func (this *Exchange) fetchOrderBookWsBody(ch chan AsyncResult[OrderBookInterface], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchOrderBookWs() is not supported yet"))
@@ -9906,10 +9954,10 @@ func (this *Exchange) fetchOrderBookWsBody(ch chan AsyncResult[OrderBookInterfac
 
 func (this *Exchange) FetchOrderWsAsync(id string, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
-	go this.fetchOrderWsBody(ch, id, optionalArgs...)
+	go this.fetchOrderWsBody(ch, id)
 	return ch
 }
-func (this *Exchange) fetchOrderWsBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Exchange) fetchOrderWsBody(ch chan AsyncResult[Order], id string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchOrderWs() is not supported yet"))
@@ -9917,10 +9965,10 @@ func (this *Exchange) fetchOrderWsBody(ch chan AsyncResult[Order], id string, op
 
 func (this *Exchange) FetchOrdersWsAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.fetchOrdersWsBody(ch, optionalArgs...)
+	go this.fetchOrdersWsBody(ch)
 	return ch
 }
-func (this *Exchange) fetchOrdersWsBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Exchange) fetchOrdersWsBody(ch chan AsyncResult[[]Order]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchOrdersWs() is not supported yet"))
@@ -9928,10 +9976,10 @@ func (this *Exchange) fetchOrdersWsBody(ch chan AsyncResult[[]Order], optionalAr
 
 func (this *Exchange) FetchPositionWsAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[[]Position] {
 	ch := make(chan AsyncResult[[]Position], 1)
-	go this.fetchPositionWsBody(ch, symbol, optionalArgs...)
+	go this.fetchPositionWsBody(ch, symbol)
 	return ch
 }
-func (this *Exchange) fetchPositionWsBody(ch chan AsyncResult[[]Position], symbol string, optionalArgs ...any) any {
+func (this *Exchange) fetchPositionWsBody(ch chan AsyncResult[[]Position], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchPositionWs() is not supported yet"))
@@ -9939,10 +9987,10 @@ func (this *Exchange) fetchPositionWsBody(ch chan AsyncResult[[]Position], symbo
 
 func (this *Exchange) FetchPositionsWsAsync(optionalArgs ...any) <-chan AsyncResult[[]Position] {
 	ch := make(chan AsyncResult[[]Position], 1)
-	go this.fetchPositionsWsBody(ch, optionalArgs...)
+	go this.fetchPositionsWsBody(ch)
 	return ch
 }
-func (this *Exchange) fetchPositionsWsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) any {
+func (this *Exchange) fetchPositionsWsBody(ch chan AsyncResult[[]Position]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchPositions() is not supported yet"))
@@ -9953,7 +10001,7 @@ func (this *Exchange) FetchTickerWsAsync(symbol string, optionalArgs ...any) <-c
 	go this.fetchTickerWsBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Exchange) fetchTickerWsBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) any {
+func (this *Exchange) fetchTickerWsBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -9974,7 +10022,7 @@ func (this *Exchange) fetchTickerWsBody(ch chan AsyncResult[Ticker], symbol stri
 			panic(NullResponse(this.Id + " fetchTickerWs() could not find a ticker for " + symbolResolved))
 		} else {
 			ch <- AsyncResult[Ticker]{Value: ticker}
-			return nil
+			return
 		}
 	} else {
 		panic(NotSupported(this.Id + " fetchTickerWs() is not supported yet"))
@@ -9983,10 +10031,10 @@ func (this *Exchange) fetchTickerWsBody(ch chan AsyncResult[Ticker], symbol stri
 
 func (this *Exchange) FetchTickersWsAsync(optionalArgs ...any) <-chan AsyncResult[map[string]Ticker] {
 	ch := make(chan AsyncResult[map[string]Ticker], 1)
-	go this.fetchTickersWsBody(ch, optionalArgs...)
+	go this.fetchTickersWsBody(ch)
 	return ch
 }
-func (this *Exchange) fetchTickersWsBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Exchange) fetchTickersWsBody(ch chan AsyncResult[map[string]Ticker]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchTickersWs() is not supported yet"))
@@ -9994,10 +10042,10 @@ func (this *Exchange) fetchTickersWsBody(ch chan AsyncResult[map[string]Ticker],
 
 func (this *Exchange) FetchTradesWsAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[[]Trade] {
 	ch := make(chan AsyncResult[[]Trade], 1)
-	go this.fetchTradesWsBody(ch, symbol, optionalArgs...)
+	go this.fetchTradesWsBody(ch, symbol)
 	return ch
 }
-func (this *Exchange) fetchTradesWsBody(ch chan AsyncResult[[]Trade], symbol string, optionalArgs ...any) any {
+func (this *Exchange) fetchTradesWsBody(ch chan AsyncResult[[]Trade], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchTradesWs() is not supported yet"))
@@ -10008,7 +10056,7 @@ func (this *Exchange) FetchTradesAsync(symbol string, since *int64, limit *int64
 	go this.fetchTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Exchange) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) any {
+func (this *Exchange) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -10019,10 +10067,10 @@ func (this *Exchange) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol strin
 
 func (this *Exchange) WatchTradesAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[[]Trade] {
 	ch := make(chan AsyncResult[[]Trade], 1)
-	go this.watchTradesBody(ch, symbol, optionalArgs...)
+	go this.watchTradesBody(ch, symbol)
 	return ch
 }
-func (this *Exchange) watchTradesBody(ch chan AsyncResult[[]Trade], symbol string, optionalArgs ...any) any {
+func (this *Exchange) watchTradesBody(ch chan AsyncResult[[]Trade], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " watchTrades() is not supported yet"))
@@ -10030,10 +10078,10 @@ func (this *Exchange) watchTradesBody(ch chan AsyncResult[[]Trade], symbol strin
 
 func (this *Exchange) FetchOrderBookAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[OrderBook] {
 	ch := make(chan AsyncResult[OrderBook], 1)
-	go this.fetchOrderBookBody(ch, symbol, optionalArgs...)
+	go this.fetchOrderBookBody(ch, symbol)
 	return ch
 }
-func (this *Exchange) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) any {
+func (this *Exchange) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchOrderBook() is not supported yet"))
@@ -10044,7 +10092,7 @@ func (this *Exchange) FetchRestOrderBookSafeAsync(symbol string, optionalArgs ..
 	go this.fetchRestOrderBookSafeBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Exchange) fetchRestOrderBookSafeBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) any {
+func (this *Exchange) fetchRestOrderBookSafeBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -10075,19 +10123,18 @@ func (this *Exchange) fetchRestOrderBookSafeBody(ch chan AsyncResult[OrderBook],
 			}
 		}
 		if tryReturned2 {
-			return nil
+			return
 		}
 	}
 	ch <- AsyncResult[OrderBook]{Value: OrderBook{}}
-	return nil
 }
 
 func (this *Exchange) WatchOrderBookAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[OrderBookInterface] {
 	ch := make(chan AsyncResult[OrderBookInterface], 1)
-	go this.watchOrderBookBody(ch, symbol, optionalArgs...)
+	go this.watchOrderBookBody(ch, symbol)
 	return ch
 }
-func (this *Exchange) watchOrderBookBody(ch chan AsyncResult[OrderBookInterface], symbol string, optionalArgs ...any) any {
+func (this *Exchange) watchOrderBookBody(ch chan AsyncResult[OrderBookInterface], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " watchOrderBook() is not supported yet"))
@@ -10098,7 +10145,7 @@ func (this *Exchange) FetchOpenInterestAsync(symbol string, optionalArgs ...any)
 	go this.fetchOpenInterestBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Exchange) fetchOpenInterestBody(ch chan AsyncResult[OpenInterest], symbol string, optionalArgs ...any) any {
+func (this *Exchange) fetchOpenInterestBody(ch chan AsyncResult[OpenInterest], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -10110,7 +10157,7 @@ func (this *Exchange) fetchOpenInterestBody(ch chan AsyncResult[OpenInterest], s
 		var openInterests map[string]OpenInterest = r.Value
 		var openInterest OpenInterest = openInterests[symbol]
 		ch <- AsyncResult[OpenInterest]{Value: openInterest}
-		return nil
+		return
 	} else {
 		panic(NotSupported(this.Id + " fetchOpenInterest() is not supported yet"))
 	}
@@ -10121,7 +10168,7 @@ func (this *Exchange) FetchL2OrderBookAsync(symbol string, optionalArgs ...any) 
 	go this.fetchL2OrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Exchange) fetchL2OrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) any {
+func (this *Exchange) fetchL2OrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -10135,7 +10182,6 @@ func (this *Exchange) fetchL2OrderBookBody(ch chan AsyncResult[OrderBook], symbo
 		"asks": this.SortBy(this.Aggregate(orderbook["asks"]), 0),
 		"bids": this.SortBy(this.Aggregate(orderbook["bids"]), 0, true),
 	}))}
-	return nil
 }
 
 func (this *Exchange) EditLimitBuyOrderAsync(id string, symbol string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -10143,7 +10189,7 @@ func (this *Exchange) EditLimitBuyOrderAsync(id string, symbol string, amount an
 	go this.editLimitBuyOrderBody(ch, id, symbol, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) editLimitBuyOrderBody(ch chan AsyncResult[Order], id string, symbol string, amount any, optionalArgs ...any) any {
+func (this *Exchange) editLimitBuyOrderBody(ch chan AsyncResult[Order], id string, symbol string, amount any, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -10153,7 +10199,6 @@ func (this *Exchange) editLimitBuyOrderBody(ch chan AsyncResult[Order], id strin
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) EditLimitSellOrderAsync(id string, symbol string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -10161,7 +10206,7 @@ func (this *Exchange) EditLimitSellOrderAsync(id string, symbol string, amount a
 	go this.editLimitSellOrderBody(ch, id, symbol, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) editLimitSellOrderBody(ch chan AsyncResult[Order], id string, symbol string, amount any, optionalArgs ...any) any {
+func (this *Exchange) editLimitSellOrderBody(ch chan AsyncResult[Order], id string, symbol string, amount any, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -10171,7 +10216,6 @@ func (this *Exchange) editLimitSellOrderBody(ch chan AsyncResult[Order], id stri
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) EditLimitOrderAsync(id string, symbol string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -10179,7 +10223,7 @@ func (this *Exchange) EditLimitOrderAsync(id string, symbol string, side string,
 	go this.editLimitOrderBody(ch, id, symbol, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) editLimitOrderBody(ch chan AsyncResult[Order], id string, symbol string, side string, amount any, optionalArgs ...any) any {
+func (this *Exchange) editLimitOrderBody(ch chan AsyncResult[Order], id string, symbol string, side string, amount any, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -10189,7 +10233,6 @@ func (this *Exchange) editLimitOrderBody(ch chan AsyncResult[Order], id string, 
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) EditOrderAsync(id string, symbol string, typeVar string, side string, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -10197,7 +10240,7 @@ func (this *Exchange) EditOrderAsync(id string, symbol string, typeVar string, s
 	go this.editOrderBody(ch, id, symbol, typeVar, side, optionalArgs...)
 	return ch
 }
-func (this *Exchange) editOrderBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) any {
+func (this *Exchange) editOrderBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var amount *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -10215,7 +10258,6 @@ func (this *Exchange) editOrderBody(ch chan AsyncResult[Order], id string, symbo
 		panic(r1.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r1.Value}
-	return nil
 }
 
 func (this *Exchange) EditOrderWithClientOrderIdAsync(clientOrderId string, symbol string, typeVar string, side string, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -10223,7 +10265,7 @@ func (this *Exchange) EditOrderWithClientOrderIdAsync(clientOrderId string, symb
 	go this.editOrderWithClientOrderIdBody(ch, clientOrderId, symbol, typeVar, side, optionalArgs...)
 	return ch
 }
-func (this *Exchange) editOrderWithClientOrderIdBody(ch chan AsyncResult[Order], clientOrderId string, symbol string, typeVar string, side string, optionalArgs ...any) any {
+func (this *Exchange) editOrderWithClientOrderIdBody(ch chan AsyncResult[Order], clientOrderId string, symbol string, typeVar string, side string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var amount *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -10237,15 +10279,14 @@ func (this *Exchange) editOrderWithClientOrderIdBody(ch chan AsyncResult[Order],
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) FetchPositionAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[Position] {
 	ch := make(chan AsyncResult[Position], 1)
-	go this.fetchPositionBody(ch, symbol, optionalArgs...)
+	go this.fetchPositionBody(ch, symbol)
 	return ch
 }
-func (this *Exchange) fetchPositionBody(ch chan AsyncResult[Position], symbol string, optionalArgs ...any) any {
+func (this *Exchange) fetchPositionBody(ch chan AsyncResult[Position], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchPosition() is not supported yet"))
@@ -10253,10 +10294,10 @@ func (this *Exchange) fetchPositionBody(ch chan AsyncResult[Position], symbol st
 
 func (this *Exchange) WatchPositionsAsync(optionalArgs ...any) <-chan AsyncResult[[]Position] {
 	ch := make(chan AsyncResult[[]Position], 1)
-	go this.watchPositionsBody(ch, optionalArgs...)
+	go this.watchPositionsBody(ch)
 	return ch
 }
-func (this *Exchange) watchPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) any {
+func (this *Exchange) watchPositionsBody(ch chan AsyncResult[[]Position]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " watchPositions() is not supported yet"))
@@ -10267,7 +10308,7 @@ func (this *Exchange) WatchPositionForSymbolsAsync(optionalArgs ...any) <-chan A
 	go this.watchPositionForSymbolsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Exchange) watchPositionForSymbolsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) any {
+func (this *Exchange) watchPositionForSymbolsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -10279,15 +10320,14 @@ func (this *Exchange) watchPositionForSymbolsBody(ch chan AsyncResult[[]Position
 		panic(r.Err)
 	}
 	ch <- AsyncResult[[]Position]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) FetchPositionsAsync(optionalArgs ...any) <-chan AsyncResult[[]Position] {
 	ch := make(chan AsyncResult[[]Position], 1)
-	go this.fetchPositionsBody(ch, optionalArgs...)
+	go this.fetchPositionsBody(ch)
 	return ch
 }
-func (this *Exchange) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) any {
+func (this *Exchange) fetchPositionsBody(ch chan AsyncResult[[]Position]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchPositions() is not supported yet"))
@@ -10298,7 +10338,7 @@ func (this *Exchange) FetchTickerAsync(symbol string, optionalArgs ...any) <-cha
 	go this.fetchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Exchange) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) any {
+func (this *Exchange) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -10319,7 +10359,7 @@ func (this *Exchange) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string
 			panic(NullResponse(this.Id + " fetchTickers() could not find a ticker for " + symbolResolved))
 		} else {
 			ch <- AsyncResult[Ticker]{Value: ticker}
-			return nil
+			return
 		}
 	} else {
 		panic(NotSupported(this.Id + " fetchTicker() is not supported yet"))
@@ -10328,10 +10368,10 @@ func (this *Exchange) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string
 
 func (this *Exchange) WatchTickerAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[Ticker] {
 	ch := make(chan AsyncResult[Ticker], 1)
-	go this.watchTickerBody(ch, symbol, optionalArgs...)
+	go this.watchTickerBody(ch, symbol)
 	return ch
 }
-func (this *Exchange) watchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) any {
+func (this *Exchange) watchTickerBody(ch chan AsyncResult[Ticker], symbol string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " watchTicker() is not supported yet"))
@@ -10339,10 +10379,10 @@ func (this *Exchange) watchTickerBody(ch chan AsyncResult[Ticker], symbol string
 
 func (this *Exchange) FetchTickersAsync(optionalArgs ...any) <-chan AsyncResult[map[string]Ticker] {
 	ch := make(chan AsyncResult[map[string]Ticker], 1)
-	go this.fetchTickersBody(ch, optionalArgs...)
+	go this.fetchTickersBody(ch)
 	return ch
 }
-func (this *Exchange) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Exchange) fetchTickersBody(ch chan AsyncResult[map[string]Ticker]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchTickers() is not supported yet"))
@@ -10350,10 +10390,10 @@ func (this *Exchange) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], o
 
 func (this *Exchange) WatchTickersAsync(optionalArgs ...any) <-chan AsyncResult[map[string]Ticker] {
 	ch := make(chan AsyncResult[map[string]Ticker], 1)
-	go this.watchTickersBody(ch, optionalArgs...)
+	go this.watchTickersBody(ch)
 	return ch
 }
-func (this *Exchange) watchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Exchange) watchTickersBody(ch chan AsyncResult[map[string]Ticker]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " watchTickers() is not supported yet"))
@@ -10361,10 +10401,10 @@ func (this *Exchange) watchTickersBody(ch chan AsyncResult[map[string]Ticker], o
 
 func (this *Exchange) FetchOrderAsync(id string, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
-	go this.fetchOrderBody(ch, id, optionalArgs...)
+	go this.fetchOrderBody(ch, id)
 	return ch
 }
-func (this *Exchange) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Exchange) fetchOrderBody(ch chan AsyncResult[Order], id string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchOrder() is not supported yet"))
@@ -10384,7 +10424,7 @@ func (this *Exchange) FetchOrderWithClientOrderIdAsync(clientOrderId string, opt
 	go this.fetchOrderWithClientOrderIdBody(ch, clientOrderId, optionalArgs...)
 	return ch
 }
-func (this *Exchange) fetchOrderWithClientOrderIdBody(ch chan AsyncResult[Order], clientOrderId string, optionalArgs ...any) any {
+func (this *Exchange) fetchOrderWithClientOrderIdBody(ch chan AsyncResult[Order], clientOrderId string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -10397,7 +10437,6 @@ func (this *Exchange) fetchOrderWithClientOrderIdBody(ch chan AsyncResult[Order]
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) FetchOrderStatusAsync(id string, optionalArgs ...any) <-chan AsyncResult[*string] {
@@ -10405,7 +10444,7 @@ func (this *Exchange) FetchOrderStatusAsync(id string, optionalArgs ...any) <-ch
 	go this.fetchOrderStatusBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Exchange) fetchOrderStatusBody(ch chan AsyncResult[*string], id string, optionalArgs ...any) any {
+func (this *Exchange) fetchOrderStatusBody(ch chan AsyncResult[*string], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -10418,7 +10457,6 @@ func (this *Exchange) fetchOrderStatusBody(ch chan AsyncResult[*string], id stri
 	}
 	var order map[string]any = StructResultMap(r.Value, OrderToMap)
 	ch <- AsyncResult[*string]{Value: this.SafeString(order, "status")}
-	return nil
 }
 
 func (this *Exchange) FetchUnifiedOrderAsync(order map[string]any, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -10426,7 +10464,7 @@ func (this *Exchange) FetchUnifiedOrderAsync(order map[string]any, optionalArgs 
 	go this.fetchUnifiedOrderBody(ch, order, optionalArgs...)
 	return ch
 }
-func (this *Exchange) fetchUnifiedOrderBody(ch chan AsyncResult[Order], order map[string]any, optionalArgs ...any) any {
+func (this *Exchange) fetchUnifiedOrderBody(ch chan AsyncResult[Order], order map[string]any, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -10435,15 +10473,14 @@ func (this *Exchange) fetchUnifiedOrderBody(ch chan AsyncResult[Order], order ma
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
-	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
+	go this.createOrderBody(ch, symbol, typeVar, side, amount)
 	return ch
 }
-func (this *Exchange) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Exchange) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " createOrder() is not supported yet"))
@@ -10454,7 +10491,7 @@ func (this *Exchange) CreateTrailingAmountOrderAsync(symbol string, typeVar stri
 	go this.createTrailingAmountOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createTrailingAmountOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Exchange) createTrailingAmountOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -10478,9 +10515,9 @@ func (this *Exchange) createTrailingAmountOrderBody(ch chan AsyncResult[Order], 
 	if trailingAmount == nil {
 		panic(ArgumentsRequired(this.Id + " createTrailingAmountOrder() requires a trailingAmount argument"))
 	}
-	params["trailingAmount"] = trailingAmount
+	params["trailingAmount"] = *trailingAmount
 	if trailingTriggerPrice != nil {
-		params["trailingTriggerPrice"] = trailingTriggerPrice
+		params["trailingTriggerPrice"] = *trailingTriggerPrice
 	}
 	if (this.Has["createTrailingAmountOrder"] != nil) && (this.Has["createTrailingAmountOrder"] != false) {
 		r := <-this.DerivedExchange.(ICreateOrder).CreateOrderAsync(symbol, typeVar, side, amount, price, params)
@@ -10488,7 +10525,7 @@ func (this *Exchange) createTrailingAmountOrderBody(ch chan AsyncResult[Order], 
 			panic(r.Err)
 		}
 		ch <- AsyncResult[Order]{Value: r.Value}
-		return nil
+		return
 	}
 	panic(NotSupported(this.Id + " createTrailingAmountOrder() is not supported yet"))
 }
@@ -10498,7 +10535,7 @@ func (this *Exchange) CreateTrailingPercentOrderAsync(symbol string, typeVar str
 	go this.createTrailingPercentOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createTrailingPercentOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Exchange) createTrailingPercentOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -10522,9 +10559,9 @@ func (this *Exchange) createTrailingPercentOrderBody(ch chan AsyncResult[Order],
 	if trailingPercent == nil {
 		panic(ArgumentsRequired(this.Id + " createTrailingPercentOrder() requires a trailingPercent argument"))
 	}
-	params["trailingPercent"] = trailingPercent
+	params["trailingPercent"] = *trailingPercent
 	if trailingTriggerPrice != nil {
-		params["trailingTriggerPrice"] = trailingTriggerPrice
+		params["trailingTriggerPrice"] = *trailingTriggerPrice
 	}
 	if (this.Has["createTrailingPercentOrder"] != nil) && (this.Has["createTrailingPercentOrder"] != false) {
 		r := <-this.DerivedExchange.(ICreateOrder).CreateOrderAsync(symbol, typeVar, side, amount, price, params)
@@ -10532,7 +10569,7 @@ func (this *Exchange) createTrailingPercentOrderBody(ch chan AsyncResult[Order],
 			panic(r.Err)
 		}
 		ch <- AsyncResult[Order]{Value: r.Value}
-		return nil
+		return
 	}
 	panic(NotSupported(this.Id + " createTrailingPercentOrder() is not supported yet"))
 }
@@ -10542,7 +10579,7 @@ func (this *Exchange) CreateMarketOrderWithCostAsync(symbol string, side string,
 	go this.createMarketOrderWithCostBody(ch, symbol, side, cost, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createMarketOrderWithCostBody(ch chan AsyncResult[Order], symbol string, side string, cost float64, optionalArgs ...any) any {
+func (this *Exchange) createMarketOrderWithCostBody(ch chan AsyncResult[Order], symbol string, side string, cost float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -10562,7 +10599,7 @@ func (this *Exchange) createMarketOrderWithCostBody(ch chan AsyncResult[Order], 
 			panic(r.Err)
 		}
 		ch <- AsyncResult[Order]{Value: r.Value}
-		return nil
+		return
 	}
 	panic(NotSupported(this.Id + " createMarketOrderWithCost() is not supported yet"))
 }
@@ -10572,7 +10609,7 @@ func (this *Exchange) CreateMarketBuyOrderWithCostAsync(symbol string, cost floa
 	go this.createMarketBuyOrderWithCostBody(ch, symbol, cost, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Order], symbol string, cost float64, optionalArgs ...any) any {
+func (this *Exchange) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Order], symbol string, cost float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -10591,7 +10628,7 @@ func (this *Exchange) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Order
 			panic(r.Err)
 		}
 		ch <- AsyncResult[Order]{Value: r.Value}
-		return nil
+		return
 	}
 	panic(NotSupported(this.Id + " createMarketBuyOrderWithCost() is not supported yet"))
 }
@@ -10601,7 +10638,7 @@ func (this *Exchange) CreateMarketSellOrderWithCostAsync(symbol string, cost flo
 	go this.createMarketSellOrderWithCostBody(ch, symbol, cost, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createMarketSellOrderWithCostBody(ch chan AsyncResult[Order], symbol string, cost float64, optionalArgs ...any) any {
+func (this *Exchange) createMarketSellOrderWithCostBody(ch chan AsyncResult[Order], symbol string, cost float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -10620,7 +10657,7 @@ func (this *Exchange) createMarketSellOrderWithCostBody(ch chan AsyncResult[Orde
 			panic(r.Err)
 		}
 		ch <- AsyncResult[Order]{Value: r.Value}
-		return nil
+		return
 	}
 	panic(NotSupported(this.Id + " createMarketSellOrderWithCost() is not supported yet"))
 }
@@ -10630,7 +10667,7 @@ func (this *Exchange) CreateTriggerOrderAsync(symbol string, typeVar string, sid
 	go this.createTriggerOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createTriggerOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Exchange) createTriggerOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -10661,7 +10698,7 @@ func (this *Exchange) createTriggerOrderBody(ch chan AsyncResult[Order], symbol 
 			panic(r.Err)
 		}
 		ch <- AsyncResult[Order]{Value: r.Value}
-		return nil
+		return
 	}
 	panic(NotSupported(this.Id + " createTriggerOrder() is not supported yet"))
 }
@@ -10671,7 +10708,7 @@ func (this *Exchange) CreateStopLossOrderAsync(symbol string, typeVar string, si
 	go this.createStopLossOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createStopLossOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Exchange) createStopLossOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -10702,7 +10739,7 @@ func (this *Exchange) createStopLossOrderBody(ch chan AsyncResult[Order], symbol
 			panic(r.Err)
 		}
 		ch <- AsyncResult[Order]{Value: r.Value}
-		return nil
+		return
 	}
 	panic(NotSupported(this.Id + " createStopLossOrder() is not supported yet"))
 }
@@ -10712,7 +10749,7 @@ func (this *Exchange) CreateTakeProfitOrderAsync(symbol string, typeVar string, 
 	go this.createTakeProfitOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createTakeProfitOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Exchange) createTakeProfitOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -10743,7 +10780,7 @@ func (this *Exchange) createTakeProfitOrderBody(ch chan AsyncResult[Order], symb
 			panic(r.Err)
 		}
 		ch <- AsyncResult[Order]{Value: r.Value}
-		return nil
+		return
 	}
 	panic(NotSupported(this.Id + " createTakeProfitOrder() is not supported yet"))
 }
@@ -10753,7 +10790,7 @@ func (this *Exchange) CreateOrderWithTakeProfitAndStopLossAsync(symbol string, t
 	go this.createOrderWithTakeProfitAndStopLossBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createOrderWithTakeProfitAndStopLossBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Exchange) createOrderWithTakeProfitAndStopLossBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -10789,17 +10826,17 @@ func (this *Exchange) createOrderWithTakeProfitAndStopLossBody(ch chan AsyncResu
 			panic(r.Err)
 		}
 		ch <- AsyncResult[Order]{Value: r.Value}
-		return nil
+		return
 	}
 	panic(NotSupported(this.Id + " createOrderWithTakeProfitAndStopLoss() is not supported yet"))
 }
 
 func (this *Exchange) CreateOrdersAsync(orders []map[string]any, optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.createOrdersBody(ch, orders, optionalArgs...)
+	go this.createOrdersBody(ch, orders)
 	return ch
 }
-func (this *Exchange) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[string]any, optionalArgs ...any) any {
+func (this *Exchange) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " createOrders() is not supported yet"))
@@ -10807,10 +10844,10 @@ func (this *Exchange) createOrdersBody(ch chan AsyncResult[[]Order], orders []ma
 
 func (this *Exchange) CancelOrderAsync(id string, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
-	go this.cancelOrderBody(ch, id, optionalArgs...)
+	go this.cancelOrderBody(ch, id)
 	return ch
 }
-func (this *Exchange) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Exchange) cancelOrderBody(ch chan AsyncResult[Order], id string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " cancelOrder() is not supported yet"))
@@ -10830,7 +10867,7 @@ func (this *Exchange) CancelOrderWithClientOrderIdAsync(clientOrderId string, op
 	go this.cancelOrderWithClientOrderIdBody(ch, clientOrderId, optionalArgs...)
 	return ch
 }
-func (this *Exchange) cancelOrderWithClientOrderIdBody(ch chan AsyncResult[Order], clientOrderId string, optionalArgs ...any) any {
+func (this *Exchange) cancelOrderWithClientOrderIdBody(ch chan AsyncResult[Order], clientOrderId string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -10843,15 +10880,14 @@ func (this *Exchange) cancelOrderWithClientOrderIdBody(ch chan AsyncResult[Order
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) CancelOrdersAsync(ids []string, optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.cancelOrdersBody(ch, ids, optionalArgs...)
+	go this.cancelOrdersBody(ch, ids)
 	return ch
 }
-func (this *Exchange) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, optionalArgs ...any) any {
+func (this *Exchange) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " cancelOrders() is not supported yet"))
@@ -10871,7 +10907,7 @@ func (this *Exchange) CancelOrdersWithClientOrderIdsAsync(clientOrderIds any, op
 	go this.cancelOrdersWithClientOrderIdsBody(ch, clientOrderIds, optionalArgs...)
 	return ch
 }
-func (this *Exchange) cancelOrdersWithClientOrderIdsBody(ch chan AsyncResult[[]Order], clientOrderIds any, optionalArgs ...any) any {
+func (this *Exchange) cancelOrdersWithClientOrderIdsBody(ch chan AsyncResult[[]Order], clientOrderIds any, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -10884,15 +10920,14 @@ func (this *Exchange) cancelOrdersWithClientOrderIdsBody(ch chan AsyncResult[[]O
 		panic(r.Err)
 	}
 	ch <- AsyncResult[[]Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) CancelAllOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.cancelAllOrdersBody(ch, optionalArgs...)
+	go this.cancelAllOrdersBody(ch)
 	return ch
 }
-func (this *Exchange) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Exchange) cancelAllOrdersBody(ch chan AsyncResult[[]Order]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " cancelAllOrders() is not supported yet"))
@@ -10903,7 +10938,7 @@ func (this *Exchange) CancelUnifiedOrderAsync(order map[string]any, optionalArgs
 	go this.cancelUnifiedOrderBody(ch, order, optionalArgs...)
 	return ch
 }
-func (this *Exchange) cancelUnifiedOrderBody(ch chan AsyncResult[Order], order map[string]any, optionalArgs ...any) any {
+func (this *Exchange) cancelUnifiedOrderBody(ch chan AsyncResult[Order], order map[string]any, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -10912,7 +10947,6 @@ func (this *Exchange) cancelUnifiedOrderBody(ch chan AsyncResult[Order], order m
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) FetchOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
@@ -10920,7 +10954,7 @@ func (this *Exchange) FetchOrdersAsync(symbol *string, since *int64, limit *int6
 	go this.fetchOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Exchange) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Exchange) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -10934,10 +10968,10 @@ func (this *Exchange) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *stri
 
 func (this *Exchange) FetchOrderTradesAsync(id string, optionalArgs ...any) <-chan AsyncResult[[]Trade] {
 	ch := make(chan AsyncResult[[]Trade], 1)
-	go this.fetchOrderTradesBody(ch, id, optionalArgs...)
+	go this.fetchOrderTradesBody(ch, id)
 	return ch
 }
-func (this *Exchange) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id string, optionalArgs ...any) any {
+func (this *Exchange) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchOrderTrades() is not supported yet"))
@@ -10945,10 +10979,10 @@ func (this *Exchange) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id stri
 
 func (this *Exchange) WatchOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.watchOrdersBody(ch, optionalArgs...)
+	go this.watchOrdersBody(ch)
 	return ch
 }
-func (this *Exchange) watchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Exchange) watchOrdersBody(ch chan AsyncResult[[]Order]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " watchOrders() is not supported yet"))
@@ -10959,7 +10993,7 @@ func (this *Exchange) FetchOpenOrdersAsync(symbol *string, since *int64, limit *
 	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Exchange) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Exchange) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -10972,7 +11006,7 @@ func (this *Exchange) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *
 		}
 		var orders []Order = r.Value
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBy(OrdersToList(orders), "status", "open"))}
-		return nil
+		return
 	}
 	panic(NotSupported(this.Id + " fetchOpenOrders() is not supported yet"))
 }
@@ -10982,7 +11016,7 @@ func (this *Exchange) FetchClosedOrdersAsync(symbol *string, since *int64, limit
 	go this.fetchClosedOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Exchange) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Exchange) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -10995,17 +11029,17 @@ func (this *Exchange) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol
 		}
 		var orders []Order = r.Value
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBy(OrdersToList(orders), "status", "closed"))}
-		return nil
+		return
 	}
 	panic(NotSupported(this.Id + " fetchClosedOrders() is not supported yet"))
 }
 
 func (this *Exchange) FetchCanceledOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.fetchCanceledOrdersBody(ch, optionalArgs...)
+	go this.fetchCanceledOrdersBody(ch)
 	return ch
 }
-func (this *Exchange) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Exchange) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " fetchCanceledOrders() is not supported yet"))
@@ -11016,7 +11050,7 @@ func (this *Exchange) FetchMyTradesAsync(symbol *string, since *int64, limit *in
 	go this.fetchMyTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Exchange) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Exchange) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -11027,10 +11061,10 @@ func (this *Exchange) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *st
 
 func (this *Exchange) WatchMyTradesAsync(optionalArgs ...any) <-chan AsyncResult[[]Trade] {
 	ch := make(chan AsyncResult[[]Trade], 1)
-	go this.watchMyTradesBody(ch, optionalArgs...)
+	go this.watchMyTradesBody(ch)
 	return ch
 }
-func (this *Exchange) watchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArgs ...any) any {
+func (this *Exchange) watchMyTradesBody(ch chan AsyncResult[[]Trade]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	panic(NotSupported(this.Id + " watchMyTrades() is not supported yet"))
@@ -11041,7 +11075,7 @@ func (this *Exchange) CreateLimitOrderAsync(symbol string, side string, amount f
 	go this.createLimitOrderBody(ch, symbol, side, amount, price, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createLimitOrderBody(ch chan AsyncResult[Order], symbol string, side string, amount float64, price any, optionalArgs ...any) any {
+func (this *Exchange) createLimitOrderBody(ch chan AsyncResult[Order], symbol string, side string, amount float64, price any, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -11050,7 +11084,6 @@ func (this *Exchange) createLimitOrderBody(ch chan AsyncResult[Order], symbol st
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) CreateMarketOrderAsync(symbol string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -11058,7 +11091,7 @@ func (this *Exchange) CreateMarketOrderAsync(symbol string, side string, amount 
 	go this.createMarketOrderBody(ch, symbol, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createMarketOrderBody(ch chan AsyncResult[Order], symbol string, side string, amount float64, optionalArgs ...any) any {
+func (this *Exchange) createMarketOrderBody(ch chan AsyncResult[Order], symbol string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -11068,7 +11101,6 @@ func (this *Exchange) createMarketOrderBody(ch chan AsyncResult[Order], symbol s
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) CreateLimitBuyOrderAsync(symbol string, amount float64, price any, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -11076,7 +11108,7 @@ func (this *Exchange) CreateLimitBuyOrderAsync(symbol string, amount float64, pr
 	go this.createLimitBuyOrderBody(ch, symbol, amount, price, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createLimitBuyOrderBody(ch chan AsyncResult[Order], symbol string, amount float64, price any, optionalArgs ...any) any {
+func (this *Exchange) createLimitBuyOrderBody(ch chan AsyncResult[Order], symbol string, amount float64, price any, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -11085,7 +11117,6 @@ func (this *Exchange) createLimitBuyOrderBody(ch chan AsyncResult[Order], symbol
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) CreateLimitSellOrderAsync(symbol string, amount float64, price any, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -11093,7 +11124,7 @@ func (this *Exchange) CreateLimitSellOrderAsync(symbol string, amount float64, p
 	go this.createLimitSellOrderBody(ch, symbol, amount, price, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createLimitSellOrderBody(ch chan AsyncResult[Order], symbol string, amount float64, price any, optionalArgs ...any) any {
+func (this *Exchange) createLimitSellOrderBody(ch chan AsyncResult[Order], symbol string, amount float64, price any, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -11102,7 +11133,6 @@ func (this *Exchange) createLimitSellOrderBody(ch chan AsyncResult[Order], symbo
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) CreateMarketBuyOrderAsync(symbol string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -11110,7 +11140,7 @@ func (this *Exchange) CreateMarketBuyOrderAsync(symbol string, amount float64, o
 	go this.createMarketBuyOrderBody(ch, symbol, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createMarketBuyOrderBody(ch chan AsyncResult[Order], symbol string, amount float64, optionalArgs ...any) any {
+func (this *Exchange) createMarketBuyOrderBody(ch chan AsyncResult[Order], symbol string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -11119,7 +11149,6 @@ func (this *Exchange) createMarketBuyOrderBody(ch chan AsyncResult[Order], symbo
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) CreateMarketSellOrderAsync(symbol string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -11127,7 +11156,7 @@ func (this *Exchange) CreateMarketSellOrderAsync(symbol string, amount float64, 
 	go this.createMarketSellOrderBody(ch, symbol, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createMarketSellOrderBody(ch chan AsyncResult[Order], symbol string, amount float64, optionalArgs ...any) any {
+func (this *Exchange) createMarketSellOrderBody(ch chan AsyncResult[Order], symbol string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -11136,7 +11165,6 @@ func (this *Exchange) createMarketSellOrderBody(ch chan AsyncResult[Order], symb
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) CreatePostOnlyOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -11144,7 +11172,7 @@ func (this *Exchange) CreatePostOnlyOrderAsync(symbol string, typeVar string, si
 	go this.createPostOnlyOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createPostOnlyOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Exchange) createPostOnlyOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -11160,7 +11188,6 @@ func (this *Exchange) createPostOnlyOrderBody(ch chan AsyncResult[Order], symbol
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) CreateReduceOnlyOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -11168,7 +11195,7 @@ func (this *Exchange) CreateReduceOnlyOrderAsync(symbol string, typeVar string, 
 	go this.createReduceOnlyOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createReduceOnlyOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Exchange) createReduceOnlyOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -11184,7 +11211,6 @@ func (this *Exchange) createReduceOnlyOrderBody(ch chan AsyncResult[Order], symb
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) CreateStopOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -11192,7 +11218,7 @@ func (this *Exchange) CreateStopOrderAsync(symbol string, typeVar string, side s
 	go this.createStopOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createStopOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Exchange) createStopOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -11212,7 +11238,6 @@ func (this *Exchange) createStopOrderBody(ch chan AsyncResult[Order], symbol str
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) CreateStopLimitOrderAsync(symbol string, side string, amount float64, price any, triggerPrice any, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -11220,7 +11245,7 @@ func (this *Exchange) CreateStopLimitOrderAsync(symbol string, side string, amou
 	go this.createStopLimitOrderBody(ch, symbol, side, amount, price, triggerPrice, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createStopLimitOrderBody(ch chan AsyncResult[Order], symbol string, side string, amount float64, price any, triggerPrice any, optionalArgs ...any) any {
+func (this *Exchange) createStopLimitOrderBody(ch chan AsyncResult[Order], symbol string, side string, amount float64, price any, triggerPrice any, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -11235,7 +11260,6 @@ func (this *Exchange) createStopLimitOrderBody(ch chan AsyncResult[Order], symbo
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) CreateStopMarketOrderAsync(symbol string, side string, amount float64, triggerPrice any, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -11243,7 +11267,7 @@ func (this *Exchange) CreateStopMarketOrderAsync(symbol string, side string, amo
 	go this.createStopMarketOrderBody(ch, symbol, side, amount, triggerPrice, optionalArgs...)
 	return ch
 }
-func (this *Exchange) createStopMarketOrderBody(ch chan AsyncResult[Order], symbol string, side string, amount float64, triggerPrice any, optionalArgs ...any) any {
+func (this *Exchange) createStopMarketOrderBody(ch chan AsyncResult[Order], symbol string, side string, amount float64, triggerPrice any, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -11258,7 +11282,6 @@ func (this *Exchange) createStopMarketOrderBody(ch chan AsyncResult[Order], symb
 		panic(r.Err)
 	}
 	ch <- AsyncResult[Order]{Value: r.Value}
-	return nil
 }
 
 func (this *Exchange) FetchTradingFeeAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[TradingFeeInterface] {
@@ -11266,7 +11289,7 @@ func (this *Exchange) FetchTradingFeeAsync(symbol string, optionalArgs ...any) <
 	go this.fetchTradingFeeBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Exchange) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface], symbol string, optionalArgs ...any) any {
+func (this *Exchange) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -11280,5 +11303,4 @@ func (this *Exchange) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterfac
 	var fees map[string]TradingFeeInterface = r.Value
 	var fee TradingFeeInterface = fees[symbol]
 	ch <- AsyncResult[TradingFeeInterface]{Value: fee}
-	return nil
 }

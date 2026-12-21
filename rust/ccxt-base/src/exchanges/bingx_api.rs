@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::bingx::Bingx;
 use crate::exchange::ExchangeRuntime;
 
@@ -213,12 +214,12 @@ impl Bingx {
     }
 
     /// Auto-generated wrapper for the `spotV3PrivateGetCapitalDepositHisrec` implicit endpoint.
-    pub async fn spot_v3_private_get_capital_deposit_hisrec(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_v3_private_get_capital_deposit_hisrec(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_v3_private_get_capital_deposit_hisrec", optional_args).await
     }
 
     /// Auto-generated wrapper for the `spotV3PrivateGetCapitalWithdrawHistory` implicit endpoint.
-    pub async fn spot_v3_private_get_capital_withdraw_history(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn spot_v3_private_get_capital_withdraw_history(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("spot_v3_private_get_capital_withdraw_history", optional_args).await
     }
 

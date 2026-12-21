@@ -2,25 +2,39 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, clippy::all)]
-use crate::Value;
-use crate::runtime::*;
+use std::borrow::Cow;
+use std::future::Future;
+use std::ops::{Deref, DerefMut};
+use std::panic::AssertUnwindSafe;
+use std::pin::Pin;
+use std::sync::{Arc, LazyLock};
+use futures::FutureExt;
+use indexmap::IndexMap;
+use crate::{Config, ExchangeError, Params, Result};
+use crate::error::CaughtError;
+use crate::exchange::{CallDynamicChecked, Exchange, ExchangeRuntime};
 use crate::exchange_generated::ExchangeBase;
-use crate::exchange::ExchangeRuntime;
-use crate::exchange::CallDynamicChecked;
+use crate::exchange_stubs::enqueue_spawn_refs;
+use crate::pro::cache::{ArrayCache, Cache, CacheKey};
+use crate::pro::order_book::{Book, Side};
+use crate::pro::ws_client::{ClientHandle, Flight, ws_await_flight};
+use crate::runtime::*;
+use crate::types::*;
+use crate::value::*;
 
 pub struct Bybitid {
     pub parent: crate::exchanges::bybit::Bybit,
 }
 
 impl Bybitid {
-    pub fn new(config: impl Into<crate::Config>) -> Self {
-        let config: crate::Config = config.into();
+    pub fn new(config: impl Into<Config>) -> Self {
+        let config: Config = config.into();
         let mut s = Self { parent: crate::exchanges::bybit::Bybit::new(config) };
         s.init();
         s
     }
 
-    pub fn with_config(config: crate::Config) -> Self {
+    pub fn with_config(config: Config) -> Self {
         Self::new(config)
     }
 
@@ -28,7 +42,7 @@ impl Bybitid {
         let described = Bybitid::describe(self);
         self.initialize_properties(described);
         let user_config = [std::mem::take(&mut self.userConfig)];
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        <Self as ExchangeBase>::after_construct(self, &user_config);
         let [user_config] = user_config;
         self.userConfig = user_config;
     }
@@ -38,37 +52,37 @@ impl Bybitid {
 }
 
 impl crate::exchange::DerivedExchange for Bybitid {
-    fn derived_parent(&self) -> Option<&impl crate::exchange_generated::ExchangeBase> { Some(&self.parent) }
-    fn derived_parent_mut(&mut self) -> Option<&mut impl crate::exchange_generated::ExchangeBase> { Some(&mut self.parent) }
+    fn derived_parent(&self) -> Option<&impl ExchangeBase> { Some(&self.parent) }
+    fn derived_parent_mut(&mut self) -> Option<&mut impl ExchangeBase> { Some(&mut self.parent) }
 }
 
-impl crate::exchange_generated::ExchangeBase for Bybitid {
-    fn call_dynamic<'a>(&'a mut self, method: &'a str, args: &'a [crate::Value])
-        -> std::pin::Pin<Box<dyn std::future::Future<Output = crate::Value> + Send + 'a>>
+impl ExchangeBase for Bybitid {
+    fn call_dynamic<'a>(&'a mut self, method: &'a str, args: &'a [Value])
+        -> Pin<Box<dyn Future<Output = Value> + Send + 'a>>
     {
         Box::pin(async move {
             match method {
-                _ => crate::exchange_generated::ExchangeBase::call_dynamic(&mut self.parent, method, args).await,
+                _ => ExchangeBase::call_dynamic(&mut self.parent, method, args).await,
             }
         })
     }
 }
 
-impl std::ops::Deref for Bybitid {
-    type Target = crate::exchange::Exchange;
-    fn deref(&self) -> &Self::Target { std::ops::Deref::deref(&self.parent) }
+impl Deref for Bybitid {
+    type Target = Exchange;
+    fn deref(&self) -> &Self::Target { Deref::deref(&self.parent) }
 }
 
-impl std::ops::DerefMut for Bybitid {
-    fn deref_mut(&mut self) -> &mut Self::Target { std::ops::DerefMut::deref_mut(&mut self.parent) }
+impl DerefMut for Bybitid {
+    fn deref_mut(&mut self) -> &mut Self::Target { DerefMut::deref_mut(&mut self.parent) }
 }
 
 impl Bybitid {
-    pub fn describe(&self) -> crate::value::Dict {
+    pub fn describe(&self) -> Dict {
         // Bybit Indonesia serves the same v5 API as the global exchange, with the
         // same product categories (spot, linear, inverse, option) but its own
         // listings and accounts, so only the identity and hostname differ here.
-        return self.deep_extend_t(self.parent.describe(), &[&({ let mut __m = indexmap::IndexMap::with_capacity(7); __m.insert("id".to_string(), Value::from("bybitid")); __m.insert("name".to_string(), Value::from("Bybit Indonesia")); __m.insert("countries".to_string(), Value::Arr(std::sync::Arc::new(vec![Value::from("ID")]))); __m.insert("hostname".to_string(), Value::from("bybit.id")); __m.insert("certified".to_string(), Value::from(false)); __m.insert("urls".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::with_capacity(5); __m.insert("logo".to_string(), Value::from("https://github.com/user-attachments/assets/97a5d0b3-de10-423d-90e1-6620960025ed")); __m.insert("www".to_string(), Value::from("https://www.bybit.id")); __m.insert("doc".to_string(), Value::Arr(std::sync::Arc::new(vec![Value::from("https://bybit-exchange.github.io/docs/v5/intro"), Value::from("https://github.com/bybit-exchange")]))); __m.insert("fees".to_string(), Value::from("https://help.bybit.com/hc/en-us/articles/360039261154")); __m.insert("referral".to_string(), Value::Null); std::sync::Arc::new(__m) })); __m.insert("httpExceptions".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("403".to_string(), Value::from("PermissionDenied")); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })]);
+        return self.deep_extend_t(self.parent.describe(), &[&({ let mut __m = IndexMap::with_capacity(7); __m.insert("id".to_string(), Value::from("bybitid")); __m.insert("name".to_string(), Value::from("Bybit Indonesia")); __m.insert("countries".to_string(), Value::Arr(Arc::new(vec![Value::from("ID")]))); __m.insert("hostname".to_string(), Value::from("bybit.id")); __m.insert("certified".to_string(), Value::from(false)); __m.insert("urls".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(5); __m.insert("logo".to_string(), Value::from("https://github.com/user-attachments/assets/97a5d0b3-de10-423d-90e1-6620960025ed")); __m.insert("www".to_string(), Value::from("https://www.bybit.id")); __m.insert("doc".to_string(), Value::Arr(Arc::new(vec![Value::from("https://bybit-exchange.github.io/docs/v5/intro"), Value::from("https://github.com/bybit-exchange")]))); __m.insert("fees".to_string(), Value::from("https://help.bybit.com/hc/en-us/articles/360039261154")); __m.insert("referral".to_string(), Value::Null); Arc::new(__m) })); __m.insert("httpExceptions".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("403".to_string(), Value::from("PermissionDenied")); Arc::new(__m) })); Arc::new(__m) })]);
     }
 
 }

@@ -2,13 +2,26 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 fn equals(a: &Value, b: &Value) -> Value {
-    for prop in a.as_map().into_iter().flat_map(indexmap::IndexMap::keys).map(String::as_str) {
+    for prop in a.as_map().into_iter().flat_map(IndexMap::keys).map(String::as_str) {
         if (a.read(&Value::from(prop)) != b.read(&Value::from(prop))) {
             return Value::Bool(false);
         }
@@ -16,12 +29,12 @@ fn equals(a: &Value, b: &Value) -> Value {
     return Value::Bool(true);
 }
 fn helperDefaultInputDict() -> Value {
-    return Value::Map(indexmap::IndexMap::from([("i".to_string(), Value::Int(1i64)), ("f".to_string(), Value::Float(0.123f64)), ("bool".to_string(), Value::Bool(true)), ("list".to_string(), Value::Array(vec![Value::Int(1i64), Value::Int(2i64), Value::Int(3i64)])), ("dict".to_string(), Value::Map(indexmap::IndexMap::from([("a".to_string(), Value::Int(1i64))]))), ("listOfDicts".to_string(), Value::Array(vec![Value::Map(indexmap::IndexMap::from([("a".to_string(), Value::Int(1i64))]))])), ("str".to_string(), Value::Str("heLlo".into())), ("strNumber".to_string(), Value::Str("3".into())), ("zeroNumeric".to_string(), Value::Int(0i64)), ("zeroString".to_string(), Value::Str("0".into())), ("undefined".to_string(), Value::Null), ("emptyString".to_string(), Value::Str("".into())), ("randomList".to_string(), Value::Array(vec![Value::Str("Hi".into()), Value::Int(4i64)])), ("floatNumeric".to_string(), Value::Float(0.123f64)), ("floatString".to_string(), Value::Str("0.123".into())), ("longInt".to_string(), Value::Int(123456789012345i64)), ("tiny".to_string(), Value::Float(0.5f64)), ("largeInt".to_string(), Value::Int(1000000000000000i64))]));
+    return Value::Map(IndexMap::from([("i".to_string(), Value::Int(1i64)), ("f".to_string(), Value::Float(0.123f64)), ("bool".to_string(), Value::Bool(true)), ("list".to_string(), Value::Array(vec![Value::Int(1i64), Value::Int(2i64), Value::Int(3i64)])), ("dict".to_string(), Value::Map(IndexMap::from([("a".to_string(), Value::Int(1i64))]))), ("listOfDicts".to_string(), Value::Array(vec![Value::Map(IndexMap::from([("a".to_string(), Value::Int(1i64))]))])), ("str".to_string(), Value::Str("heLlo".into())), ("strNumber".to_string(), Value::Str("3".into())), ("zeroNumeric".to_string(), Value::Int(0i64)), ("zeroString".to_string(), Value::Str("0".into())), ("undefined".to_string(), Value::Null), ("emptyString".to_string(), Value::Str("".into())), ("randomList".to_string(), Value::Array(vec![Value::Str("Hi".into()), Value::Int(4i64)])), ("floatNumeric".to_string(), Value::Float(0.123f64)), ("floatString".to_string(), Value::Str("0.123".into())), ("longInt".to_string(), Value::Int(123456789012345i64)), ("tiny".to_string(), Value::Float(0.5f64)), ("largeInt".to_string(), Value::Int(1000000000000000i64))]));
 }
 pub fn testSafeString() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
     let inputDict = helperDefaultInputDict();
-    let inputList = std::sync::Arc::new(vec![Value::Str("Hi".into()), Value::Int(2i64)]);
+    let inputList = Arc::new(vec![Value::Str("Hi".into()), Value::Int(2i64)]);
     assert!((exchange.safe_string_opt(&inputDict, "i", &[]).as_deref() == Some("1")));
     assert!((exchange.safe_string_opt(&inputDict, "f", &[]).as_deref() == Some("0.123")));
     assert!(exchange.safe_string_opt(&inputDict, "bool", &[]).is_none());
@@ -37,7 +50,7 @@ pub fn testSafeString() {
     assert!((exchange.safe_string_opt(&inputDict, "floatNumeric", &[]).as_deref() == Some("0.123")));
     assert!((exchange.safe_string_opt(&inputDict, "floatString", &[]).as_deref() == Some("0.123")));
     assert!((exchange.safe_string_opt(&inputDict, "longInt", &[]).as_deref() == Some("123456789012345")));
-    assert!((exchange.safe_string_opt(&inputDict, "nonexistent", &[&"MiXed_Case" as &dyn ccxt::value::ScalarArg]).as_deref() == Some("MiXed_Case")));
+    assert!((exchange.safe_string_opt(&inputDict, "nonexistent", &[&"MiXed_Case" as &dyn ScalarArg]).as_deref() == Some("MiXed_Case")));
     assert!((exchange.safe_string2(&inputDict, Value::Str("a".into()), Value::Str("i".into()), &[]) == Value::Str("1".into())));
     assert!((exchange.safe_string2(&inputDict, Value::Str("a".into()), Value::Str("f".into()), &[]) == Value::Str("0.123".into())));
     assert!((exchange.safe_string2(&inputDict, Value::Str("a".into()), Value::Str("str".into()), &[]) == Value::Str("heLlo".into())));
@@ -95,77 +108,77 @@ pub fn testSafeString() {
     assert!((exchange.safe_string_upper_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("nonexistent".into())]), &[Value::Str("MiXed_Case".into())]) == Value::Str("MiXed_Case".into())));
 }
 pub fn testSafeValue() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
     let inputDict = helperDefaultInputDict();
-    let inputList = std::sync::Arc::new(vec![Value::Str("Hi".into()), Value::Int(2i64)]);
-    let compareDict = std::sync::Arc::new(indexmap::IndexMap::from([("a".to_string(), Value::Int(1i64))]));
-    let compareList = std::sync::Arc::new(vec![Value::Int(1i64), Value::Int(2i64), Value::Int(3i64)]);
+    let inputList = Arc::new(vec![Value::Str("Hi".into()), Value::Int(2i64)]);
+    let compareDict = Arc::new(IndexMap::from([("a".to_string(), Value::Int(1i64))]));
+    let compareList = Arc::new(vec![Value::Int(1i64), Value::Int(2i64), Value::Int(3i64)]);
     assert!((exchange.safe_value(&inputDict, "i", &[]) == Value::Int(1i64)));
     assert!((exchange.safe_value(&inputDict, "f", &[]) == Value::Float(0.123f64)));
     assert!((exchange.safe_value(&inputDict, "bool", &[]) == Value::Bool(true)));
-    assert!(crate::test_helpers::Truthy::truthy(&equals(&exchange.safe_value(&inputDict, "list", &[]), &Value::from(&compareList))));
+    assert!(Truthy::truthy(&equals(&exchange.safe_value(&inputDict, "list", &[]), &Value::from(&compareList))));
     let mut dictObject = exchange.safe_value(&inputDict, "dict", &[]);
-    assert!(crate::test_helpers::Truthy::truthy(&equals(&dictObject, &Value::from(&compareDict))));
+    assert!(Truthy::truthy(&equals(&dictObject, &Value::from(&compareDict))));
     assert!((exchange.safe_value(&inputDict, "str", &[]) == Value::Str("heLlo".into())));
     assert!((exchange.safe_value(&inputDict, "strNumber", &[]) == Value::Str("3".into())));
     assert!((exchange.safe_value(&inputList, 0i64, &[]) == Value::Str("Hi".into())));
     assert!((exchange.safe_value2(&inputDict, "a", Value::Str("i".into()), &[]) == Value::Int(1i64)));
     assert!((exchange.safe_value2(&inputDict, "a", Value::Str("f".into()), &[]) == Value::Float(0.123f64)));
     assert!((exchange.safe_value2(&inputDict, "a", Value::Str("bool".into()), &[]) == Value::Bool(true)));
-    assert!(crate::test_helpers::Truthy::truthy(&equals(&exchange.safe_value2(&inputDict, "a", Value::Str("list".into()), &[]), &Value::from(&compareList))));
+    assert!(Truthy::truthy(&equals(&exchange.safe_value2(&inputDict, "a", Value::Str("list".into()), &[]), &Value::from(&compareList))));
     dictObject = exchange.safe_value2(&inputDict, "a", Value::Str("dict".into()), &[]);
-    assert!(crate::test_helpers::Truthy::truthy(&equals(&dictObject, &Value::from(&compareDict))));
+    assert!(Truthy::truthy(&equals(&dictObject, &Value::from(&compareDict))));
     assert!((exchange.safe_value2(&inputDict, "a", Value::Str("str".into()), &[]) == Value::Str("heLlo".into())));
     assert!((exchange.safe_value2(&inputDict, "a", Value::Str("strNumber".into()), &[]) == Value::Str("3".into())));
     assert!((exchange.safe_value2(&inputList, 2i64, Value::Int(0i64), &[]) == Value::Str("Hi".into())));
     assert!((exchange.safe_value_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), &[]) == Value::Int(1i64)));
     assert!((exchange.safe_value_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("f".into())]), &[]) == Value::Float(0.123f64)));
     assert!((exchange.safe_value_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("bool".into())]), &[]) == Value::Bool(true)));
-    assert!(crate::test_helpers::Truthy::truthy(&equals(&exchange.safe_value_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("list".into())]), &[]), &Value::Arr(compareList))));
+    assert!(Truthy::truthy(&equals(&exchange.safe_value_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("list".into())]), &[]), &Value::Arr(compareList))));
     dictObject = exchange.safe_value_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("dict".into())]), &[]);
-    assert!(crate::test_helpers::Truthy::truthy(&equals(&dictObject, &Value::Dict(compareDict))));
+    assert!(Truthy::truthy(&equals(&dictObject, &Value::Dict(compareDict))));
     assert!((exchange.safe_value_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("str".into())]), &[]) == Value::Str("heLlo".into())));
     assert!((exchange.safe_value_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("strNumber".into())]), &[]) == Value::Str("3".into())));
     assert!((exchange.safe_value_n(&inputList, Value::Array(vec![Value::Int(3i64), Value::Int(2i64), Value::Int(0i64)]), &[]) == Value::Str("Hi".into())));
 }
 pub fn testSafeDict() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
     let inputDict = helperDefaultInputDict();
-    let inputList = std::sync::Arc::new(vec![Value::Str("Hi".into()), Value::Int(2i64)]);
-    let compareDict = std::sync::Arc::new(indexmap::IndexMap::from([("a".to_string(), Value::Int(1i64))]));
+    let inputList = Arc::new(vec![Value::Str("Hi".into()), Value::Int(2i64)]);
+    let compareDict = Arc::new(IndexMap::from([("a".to_string(), Value::Int(1i64))]));
     let mut dictObject = exchange.safe_dict(&inputDict, "dict", &[]);
-    assert!(crate::test_helpers::Truthy::truthy(&equals(&dictObject, &Value::from(&compareDict))));
+    assert!(Truthy::truthy(&equals(&dictObject, &Value::from(&compareDict))));
     let mut listObject = exchange.safe_dict(&inputDict, "list", &[]);
     assert!(matches!(&listObject, Value::Null));
     assert!(matches!(&exchange.safe_dict(&inputList, 1i64, &[]), Value::Null));
     dictObject = exchange.safe_dict2(&inputDict, Value::Str("a".into()), Value::Str("dict".into()), &[]);
-    assert!(crate::test_helpers::Truthy::truthy(&equals(&dictObject, &Value::from(&compareDict))));
+    assert!(Truthy::truthy(&equals(&dictObject, &Value::from(&compareDict))));
     listObject = exchange.safe_dict2(&inputDict, Value::Str("a".into()), Value::Str("list".into()), &[]);
     assert!(matches!(&listObject, Value::Null));
     assert!(matches!(&exchange.safe_dict2(&inputList, Value::Int(2i64), Value::Int(1i64), &[]), Value::Null));
     dictObject = exchange.safe_dict_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("dict".into())]), &[]).map_or(Value::Null, Value::Dict);
-    assert!(crate::test_helpers::Truthy::truthy(&equals(&dictObject, &Value::Dict(compareDict))));
+    assert!(Truthy::truthy(&equals(&dictObject, &Value::Dict(compareDict))));
     listObject = exchange.safe_dict_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("list".into())]), &[]).map_or(Value::Null, Value::Dict);
     assert!(matches!(&listObject, Value::Null));
     assert!(matches!(&exchange.safe_dict_n(&inputList, Value::Array(vec![Value::Int(3i64), Value::Int(2i64), Value::Int(1i64)]), &[]).map_or(Value::Null, Value::Dict), Value::Null));
 }
 pub fn testSafeList() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
     let inputDict = helperDefaultInputDict();
-    let inputList = std::sync::Arc::new(vec![Value::Str("Hi".into()), Value::Int(2i64)]);
+    let inputList = Arc::new(vec![Value::Str("Hi".into()), Value::Int(2i64)]);
     assert!(matches!(&exchange.safe_list(&inputDict, Value::Str("dict".into()), &[]), Value::Null));
     assert!(matches!(&exchange.safe_list(&inputList, Value::Int(1i64), &[]), Value::Null));
     let arrayOfDicts = exchange.safe_list(&inputDict, Value::Str("listOfDicts".into()), &[]);
-    assert!(crate::test_helpers::Truthy::truthy(&equals(&arrayOfDicts.read(&Value::Int(0i64)), &Value::Map(indexmap::IndexMap::from([("a".to_string(), Value::Int(1i64))])))));
+    assert!(Truthy::truthy(&equals(&arrayOfDicts.read(&Value::Int(0i64)), &Value::Map(IndexMap::from([("a".to_string(), Value::Int(1i64))])))));
     assert!(matches!(&exchange.safe_list2(&inputDict, Value::Str("a".into()), Value::Str("dict".into()), &[]), Value::Null));
     assert!(matches!(&exchange.safe_list2(&inputList, Value::Int(2i64), Value::Int(1i64), &[]), Value::Null));
     assert!(matches!(&exchange.safe_list_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("dict".into())]), &[]).map_or(Value::Null, Value::Arr), Value::Null));
     assert!(matches!(&exchange.safe_list_n(&inputList, Value::Array(vec![Value::Int(3i64), Value::Int(2i64), Value::Int(1i64)]), &[]).map_or(Value::Null, Value::Arr), Value::Null));
 }
 pub fn testSafeInteger() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
     let inputDict = helperDefaultInputDict();
-    let inputList = std::sync::Arc::new(vec![Value::Str("Hi".into()), Value::Int(2i64)]);
+    let inputList = Arc::new(vec![Value::Str("Hi".into()), Value::Int(2i64)]);
     let factor = 10i64;
     assert!((exchange.safe_integer(&inputDict, "i", &[]) == Value::Int(1i64)));
     assert!((exchange.safe_integer(&inputDict, "f", &[]) == Value::Int(0i64)));
@@ -205,9 +218,9 @@ pub fn testSafeInteger() {
     assert!((exchange.safe_integer_product_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("largeInt".into())]), Value::Int(1000i64), &[]) == Value::Int(1000000000000000000i64)));
 }
 pub fn testSafeTimestamp() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
     let inputDict = helperDefaultInputDict();
-    let inputList = std::sync::Arc::new(vec![Value::Str("Hi".into()), Value::Int(2i64)]);
+    let inputList = Arc::new(vec![Value::Str("Hi".into()), Value::Int(2i64)]);
     assert!((exchange.safe_timestamp(&inputDict, Value::Str("i".into()), &[]) == Value::Int(1000i64)));
     assert!((exchange.safe_timestamp(&inputDict, Value::Str("f".into()), &[]) == Value::Int(123i64)));
     assert!((exchange.safe_timestamp(&inputDict, Value::Str("strNumber".into()), &[]) == Value::Int(3000i64)));
@@ -225,9 +238,9 @@ pub fn testSafeTimestamp() {
     assert!((exchange.safe_timestamp_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("largeInt".into())]), &[]) == Value::Int(1000000000000000000i64)));
 }
 pub fn testSafeFloat() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
     let inputDict = helperDefaultInputDict();
-    let inputList = std::sync::Arc::new(vec![Value::Str("Hi".into()), Value::Int(2i64)]);
+    let inputList = Arc::new(vec![Value::Str("Hi".into()), Value::Int(2i64)]);
     assert!((exchange.safe_float(&inputDict, Value::Str("i".into()), &[]) == Value::Float(1i64.to_string().parse::<f64>().unwrap_or(f64::NAN))));
     assert!((exchange.safe_float(&inputDict, Value::Str("f".into()), &[]) == Value::Float(0.123f64)));
     assert!((exchange.safe_float(&inputDict, Value::Str("strNumber".into()), &[]) == Value::Float(3i64.to_string().parse::<f64>().unwrap_or(f64::NAN))));
@@ -245,25 +258,25 @@ pub fn testSafeFloat() {
     assert!(matches!(&exchange.safe_float(&inputDict, Value::Str("emptyString".into()), &[]), Value::Null));
     assert!(matches!(&exchange.safe_float(&inputDict, Value::Str("str".into()), &[]), Value::Null));
     assert!(matches!(&exchange.safe_float(&inputDict, Value::Str("undefined".into()), &[]), Value::Null));
-    assert!(matches!(&exchange.safe_float(&ccxt::value::NULL, Value::Str("i".into()), &[]), Value::Null));
-    assert!((exchange.safe_float(&ccxt::value::NULL, Value::Str("i".into()), &[Value::Int(7i64)]) == Value::Int(7i64)));
+    assert!(matches!(&exchange.safe_float(&NULL, Value::Str("i".into()), &[]), Value::Null));
+    assert!((exchange.safe_float(&NULL, Value::Str("i".into()), &[Value::Int(7i64)]) == Value::Int(7i64)));
     assert!(matches!(&exchange.safe_float(&inputList, Value::Int(5i64), &[]), Value::Null));
     assert!(matches!(&exchange.safe_float2(&inputDict, Value::Str("nonexistent".into()), Value::Str("nonexistent2".into()), &[]), Value::Null));
     assert!(matches!(&exchange.safe_float2(&inputDict, Value::Str("nonexistent".into()), Value::Str("str".into()), &[]), Value::Null));
     assert!(matches!(&exchange.safe_float2(&inputDict, Value::Str("nonexistent".into()), Value::Str("emptyString".into()), &[]), Value::Null));
     assert!((exchange.safe_float2(&inputDict, Value::Str("nonexistent".into()), Value::Str("nonexistent2".into()), &[Value::Int(9i64)]) == Value::Int(9i64)));
-    assert!(matches!(&exchange.safe_float2(&ccxt::value::NULL, Value::Str("i".into()), Value::Str("f".into()), &[]), Value::Null));
+    assert!(matches!(&exchange.safe_float2(&NULL, Value::Str("i".into()), Value::Str("f".into()), &[]), Value::Null));
     assert!(matches!(&exchange.safe_float_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("nonexistent".into())]), &[]), Value::Null));
     assert!(matches!(&exchange.safe_float_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("emptyString".into())]), &[]), Value::Null));
     assert!(matches!(&exchange.safe_float_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("str".into())]), &[]), Value::Null));
     assert!((exchange.safe_float_n(&inputDict, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("nonexistent".into())]), &[Value::Int(11i64)]) == Value::Int(11i64)));
-    assert!(matches!(&exchange.safe_float_n(&ccxt::value::NULL, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), &[]), Value::Null));
+    assert!(matches!(&exchange.safe_float_n(&NULL, Value::Array(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), &[]), Value::Null));
     assert!(matches!(&exchange.safe_float_n(&inputList, Value::Array(vec![Value::Int(5i64), Value::Int(6i64)]), &[]), Value::Null));
 }
 pub fn testSafeNumber() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
     let inputDict = helperDefaultInputDict();
-    let inputList = std::sync::Arc::new(vec![Value::Str("Hi".into()), Value::Int(2i64)]);
+    let inputList = Arc::new(vec![Value::Str("Hi".into()), Value::Int(2i64)]);
     assert!((exchange.safe_number(&inputDict, Value::Str("i".into()), &[]) == exchange.parse_number(1i64, &[])));
     assert!((exchange.safe_number(&inputDict, Value::Str("f".into()), &[]) == exchange.parse_number(0.123f64, &[])));
     assert!((exchange.safe_number(&inputDict, Value::Str("strNumber".into()), &[]) == exchange.parse_number(3i64, &[])));
@@ -288,9 +301,9 @@ pub fn testSafeNumber() {
     assert!(!matches!(&exchange.safe_number_omit_zero(&inputDict, Value::Str("floatString".into()), &[]), Value::Null));
 }
 pub fn testSafeBool() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
     let inputDict = helperDefaultInputDict();
-    let inputList = std::sync::Arc::new(vec![Value::Str("Hi".into()), Value::Int(2i64)]);
+    let inputList = Arc::new(vec![Value::Str("Hi".into()), Value::Int(2i64)]);
     assert!((exchange.safe_bool(&inputDict, Value::Str("bool".into()), &[]) == Value::Bool(true)));
     assert!(matches!(&exchange.safe_bool(&inputList, Value::Int(1i64), &[]), Value::Null));
     assert!((exchange.safe_bool2(&inputDict, Value::Str("a".into()), Value::Str("bool".into()), &[]) == Value::Bool(true)));
@@ -299,8 +312,8 @@ pub fn testSafeBool() {
     assert!(matches!(&exchange.safe_bool_n(&inputList, Value::Array(vec![Value::Int(3i64), Value::Int(2i64), Value::Int(1i64)]), &[]), Value::Null));
 }
 pub fn testNormalizationShortcuts() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    let tradeInput = std::sync::Arc::new(indexmap::IndexMap::from([("price".to_string(), Value::Str("2.5".into())), ("amount".to_string(), Value::Str("4.1".into()))]));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let tradeInput = Arc::new(IndexMap::from([("price".to_string(), Value::Str("2.5".into())), ("amount".to_string(), Value::Str("4.1".into()))]));
     let trade = exchange.safe_trade(tradeInput, None);
     assert!((exchange.safe_number(&trade, Value::Str("cost".into()), &[]) == Value::Float(10.25f64)));
     let fee = exchange.safe_dict(&trade, "fee", &[]);
@@ -308,14 +321,14 @@ pub fn testNormalizationShortcuts() {
     assert!(exchange.safe_string_opt(&fee, "currency", &[]).is_none());
     let tradeFees = exchange.safe_list(&trade, Value::Str("fees".into()), &[]);
     assert!(!matches!(&tradeFees, Value::Null));
-    assert!(crate::test_helpers::Truthy::truthy(&exchange.is_empty(tradeFees)));
-    let withFeeInput = std::sync::Arc::new(indexmap::IndexMap::from([("cost".to_string(), Value::Str("7.5".into())), ("fee".to_string(), Value::Map(indexmap::IndexMap::from([("cost".to_string(), Value::Str("0.5".into())), ("currency".to_string(), Value::Str("USD".into()))])))]));
+    assert!(Truthy::truthy(&exchange.is_empty(tradeFees)));
+    let withFeeInput = Arc::new(IndexMap::from([("cost".to_string(), Value::Str("7.5".into())), ("fee".to_string(), Value::Map(IndexMap::from([("cost".to_string(), Value::Str("0.5".into())), ("currency".to_string(), Value::Str("USD".into()))])))]));
     let withFee = exchange.safe_trade(withFeeInput, None);
     assert!((exchange.safe_number(&withFee, Value::Str("cost".into()), &[]) == Value::Float(7.5f64)));
     let fees = exchange.safe_list(&withFee, Value::Str("fees".into()), &[]);
     let singleFee = exchange.safe_dict(&fees, 0i64, &[]);
     assert!((exchange.safe_number(&singleFee, Value::Str("cost".into()), &[]) == Value::Float(0.5f64)));
-    let orderInput = std::sync::Arc::new(indexmap::IndexMap::from([("type".to_string(), Value::Str("market".into())), ("filled".to_string(), Value::Str("2".into())), ("average".to_string(), Value::Str("3.25".into())), ("trades".to_string(), Value::Array(Vec::<Value>::new()))]));
+    let orderInput = Arc::new(IndexMap::from([("type".to_string(), Value::Str("market".into())), ("filled".to_string(), Value::Str("2".into())), ("average".to_string(), Value::Str("3.25".into())), ("trades".to_string(), Value::Array(Vec::<Value>::new()))]));
     let order = exchange.safe_order(orderInput, None);
     assert!((exchange.safe_number(&order, Value::Str("cost".into()), &[]) == Value::Float(6.5f64)));
     assert!((exchange.safe_string_opt(&order, "timeInForce", &[]).as_deref() == Some("IOC")));
@@ -323,25 +336,25 @@ pub fn testNormalizationShortcuts() {
     let orderFees = exchange.safe_list(&order, Value::Str("fees".into()), &[]);
     assert!(!matches!(&orderTrades, Value::Null));
     assert!(!matches!(&orderFees, Value::Null));
-    assert!(crate::test_helpers::Truthy::truthy(&exchange.is_empty(orderTrades)));
-    assert!(crate::test_helpers::Truthy::truthy(&exchange.is_empty(orderFees)));
-    let triggeredInput = std::sync::Arc::new(indexmap::IndexMap::from([("type".to_string(), Value::Str("market".into())), ("triggerPrice".to_string(), Value::Str("25.5".into())), ("fee".to_string(), Value::Map(indexmap::IndexMap::from([("cost".to_string(), Value::Str("1.5".into()))])))]));
+    assert!(Truthy::truthy(&exchange.is_empty(orderTrades)));
+    assert!(Truthy::truthy(&exchange.is_empty(orderFees)));
+    let triggeredInput = Arc::new(IndexMap::from([("type".to_string(), Value::Str("market".into())), ("triggerPrice".to_string(), Value::Str("25.5".into())), ("fee".to_string(), Value::Map(IndexMap::from([("cost".to_string(), Value::Str("1.5".into()))])))]));
     let triggered = exchange.safe_order(triggeredInput, None);
     assert!(exchange.safe_string_opt(&triggered, "timeInForce", &[]).is_none());
     assert!((exchange.safe_number(&triggered, Value::Str("triggerPrice".into()), &[]) == Value::Float(25.5f64)));
     let triggeredFees = exchange.safe_list(&triggered, Value::Str("fees".into()), &[]);
     let triggeredFee = exchange.safe_dict(&triggeredFees, 0i64, &[]);
     assert!((exchange.safe_number(&triggeredFee, Value::Str("cost".into()), &[]) == Value::Float(1.5f64)));
-    let tickerInput = std::sync::Arc::new(indexmap::IndexMap::from([("last".to_string(), Value::Str("12.5".into())), ("baseVolume".to_string(), Value::Str("10".into())), ("symbol".to_string(), Value::Str("BTC/USD".into()))]));
+    let tickerInput = Arc::new(IndexMap::from([("last".to_string(), Value::Str("12.5".into())), ("baseVolume".to_string(), Value::Str("10".into())), ("symbol".to_string(), Value::Str("BTC/USD".into()))]));
     let ticker = exchange.safe_ticker(Value::Dict(tickerInput), None);
     assert!(matches!(&exchange.safe_number(&ticker, Value::Str("vwap".into()), &[]), Value::Null));
     assert!((exchange.safe_number(&ticker, Value::Str("last".into()), &[]) == Value::Float(12.5f64)));
     assert!((exchange.safe_string_opt(&ticker, "symbol", &[]).as_deref() == Some("BTC/USD")));
 }
 pub fn testCacheSafeCalls() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleex".into()))])));
     let mut arrayCache = ArrayCache::new(100i64);
-    arrayCache.append(Value::Map(indexmap::IndexMap::from([("symbol".to_string(), Value::Str("BTC/USDT".into())), ("id".to_string(), Value::Str("order1".into())), ("price".to_string(), Value::Int(50000i64))])));
+    arrayCache.append(Value::Map(IndexMap::from([("symbol".to_string(), Value::Str("BTC/USDT".into())), ("id".to_string(), Value::Str("order1".into())), ("price".to_string(), Value::Int(50000i64))])));
     assert!((arrayCache.size() > 0i64));
     let mut arrayCacheByTimestamp = ArrayCacheByTimestamp::new(100i64);
     arrayCacheByTimestamp.append(Value::Array(vec![Value::Int(1000i64), Value::Int(50000i64), Value::Int(1i64), Value::Int(2i64), Value::Int(3i64)]));
@@ -349,7 +362,7 @@ pub fn testCacheSafeCalls() {
     let cacheByTimestampData = (if !matches!(&arrayCacheByTimestampData, Value::Null) { arrayCacheByTimestampData } else { Value::from(&arrayCacheByTimestamp) });
     assert!(((cacheByTimestampData.len() as i64) > 0i64));
     let mut arrayCacheBySymbolById = ArrayCacheBySymbolById::new(100i64);
-    arrayCacheBySymbolById.append(Value::Map(indexmap::IndexMap::from([("symbol".to_string(), Value::Str("ETH/USDT".into())), ("id".to_string(), Value::Str("order2".into())), ("price".to_string(), Value::Int(3000i64))])));
+    arrayCacheBySymbolById.append(Value::Map(IndexMap::from([("symbol".to_string(), Value::Str("ETH/USDT".into())), ("id".to_string(), Value::Str("order2".into())), ("price".to_string(), Value::Int(3000i64))])));
     let arrayCacheBySymbolByIdHashmap = arrayCacheBySymbolById.hashmap();
     let ethOrderBucket = exchange.safe_dict(&arrayCacheBySymbolByIdHashmap, "ETH/USDT", &[]);
     assert!(!matches!(&ethOrderBucket, Value::Null));
@@ -358,16 +371,16 @@ pub fn testCacheSafeCalls() {
     let cacheBySymbolByIdData = (if !matches!(&arrayCacheBySymbolByIdData, Value::Null) { arrayCacheBySymbolByIdData } else { Value::from(&arrayCacheBySymbolById) });
     assert!(((cacheBySymbolByIdData.len() as i64) > 0i64));
     let mut arrayCacheBySymbolBySide = ArrayCacheBySymbolBySide::new(Value::Null);
-    arrayCacheBySymbolBySide.append(Value::Map(indexmap::IndexMap::from([("symbol".to_string(), Value::Str("BNB/USDT".into())), ("side".to_string(), Value::Str("buy".into())), ("price".to_string(), Value::Int(400i64))])));
+    arrayCacheBySymbolBySide.append(Value::Map(IndexMap::from([("symbol".to_string(), Value::Str("BNB/USDT".into())), ("side".to_string(), Value::Str("buy".into())), ("price".to_string(), Value::Int(400i64))])));
     let arrayCacheBySymbolBySideHashmap = arrayCacheBySymbolBySide.hashmap();
-    assert!(!matches!(arrayCacheBySymbolBySideHashmap.get("BNB/USDT").unwrap_or(&ccxt::value::NULL), Value::Null));
+    assert!(!matches!(arrayCacheBySymbolBySideHashmap.get("BNB/USDT").unwrap_or(&NULL), Value::Null));
     let arrayCacheBySymbolBySideData = exchange.safe_list(&Value::from(&arrayCacheBySymbolBySide), Value::Str("Data".into()), &[]);
     let cacheBySymbolBySideData = (if !matches!(&arrayCacheBySymbolBySideData, Value::Null) { arrayCacheBySymbolBySideData } else { Value::from(&arrayCacheBySymbolBySide) });
     assert!(((cacheBySymbolBySideData.len() as i64) > 0i64));
     let arrayCacheHashmapDirect = arrayCache.hashmap();
     let nestedMap = arrayCacheHashmapDirect;
     assert!(matches!(&exchange.safe_value(&nestedMap, "NONEXISTENT", &[]), Value::Null));
-    let tradesMap = std::sync::Arc::new(indexmap::IndexMap::from([("BTC/USDT".to_string(), Value::from(&arrayCache)), ("ETH/USDT".to_string(), Value::from(&arrayCacheBySymbolById))]));
+    let tradesMap = Arc::new(IndexMap::from([("BTC/USDT".to_string(), Value::from(&arrayCache)), ("ETH/USDT".to_string(), Value::from(&arrayCacheBySymbolById))]));
     let stored = exchange.safe_value(&tradesMap, "BTC/USDT", &[]);
     assert!(!matches!(&stored, Value::Null));
     let retrievedArrayCacheHashmap = stored.key_read("hashmap");
@@ -377,14 +390,14 @@ pub fn testCacheSafeCalls() {
     let retrievedArrayCacheBySymbolByIdHashmap = retrievedArrayCacheBySymbolById.key_read("hashmap");
     assert!(!matches!(&retrievedArrayCacheBySymbolByIdHashmap, Value::Null));
     assert!(matches!(&exchange.safe_value(&tradesMap, "NONEXISTENT", &[]), Value::Null));
-    let ohlcvInnerMap = std::sync::Arc::new(indexmap::IndexMap::from([("1m".to_string(), Value::from(&arrayCacheByTimestamp)), ("5m".to_string(), Value::from(ArrayCacheByTimestamp::new(100i64)))]));
+    let ohlcvInnerMap = Arc::new(IndexMap::from([("1m".to_string(), Value::from(&arrayCacheByTimestamp)), ("5m".to_string(), Value::from(ArrayCacheByTimestamp::new(100i64)))]));
     let retrievedArrayCacheByTimestamp = exchange.safe_value(&ohlcvInnerMap, "1m", &[]);
     assert!(!matches!(&retrievedArrayCacheByTimestamp, Value::Null));
     let retrievedArrayCacheByTimestampHashmap = retrievedArrayCacheByTimestamp.key_read("hashmap");
     assert!(!matches!(&retrievedArrayCacheByTimestampHashmap, Value::Null));
     assert!(!matches!(&exchange.safe_value(&ohlcvInnerMap, "5m", &[]), Value::Null));
     assert!(matches!(&exchange.safe_value(&ohlcvInnerMap, "NONEXISTENT", &[]), Value::Null));
-    let cacheBySideMap = std::sync::Arc::new(indexmap::IndexMap::from([("BTC/USDT".to_string(), Value::from(&arrayCacheBySymbolBySide))]));
+    let cacheBySideMap = Arc::new(IndexMap::from([("BTC/USDT".to_string(), Value::from(&arrayCacheBySymbolBySide))]));
     let retrievedArrayCacheBySymbolBySide = exchange.safe_value(&cacheBySideMap, "BTC/USDT", &[]);
     assert!(!matches!(&retrievedArrayCacheBySymbolBySide, Value::Null));
     let retrievedArrayCacheBySymbolBySideHashmap = retrievedArrayCacheBySymbolBySide.key_read("hashmap");

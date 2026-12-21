@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::bitvavo::Bitvavo;
 use crate::exchange::ExchangeRuntime;
 
@@ -23,27 +24,27 @@ impl Bitvavo {
     }
 
     /// Auto-generated wrapper for the `publicGetMarketTrades` implicit endpoint.
-    pub async fn public_get_market_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_market_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_market_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetReportMarketTrades` implicit endpoint.
-    pub async fn public_get_report_market_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_report_market_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_report_market_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetTickerPrice` implicit endpoint.
-    pub async fn public_get_ticker_price(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_ticker_price(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_ticker_price", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetTickerBook` implicit endpoint.
-    pub async fn public_get_ticker_book(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_ticker_book(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_ticker_book", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetMarketCandles` implicit endpoint.
-    pub async fn public_get_market_candles(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_market_candles(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_market_candles", optional_args).await
     }
 
@@ -58,12 +59,12 @@ impl Bitvavo {
     }
 
     /// Auto-generated wrapper for the `publicGetMarkets` implicit endpoint.
-    pub async fn public_get_markets(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_markets(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_markets", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetAssets` implicit endpoint.
-    pub async fn public_get_assets(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_assets(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_assets", optional_args).await
     }
 
@@ -73,17 +74,17 @@ impl Bitvavo {
     }
 
     /// Auto-generated wrapper for the `privateGetOrdersOpen` implicit endpoint.
-    pub async fn private_get_orders_open(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_orders_open(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_orders_open", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetTrades` implicit endpoint.
-    pub async fn private_get_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetOrders` implicit endpoint.
-    pub async fn private_get_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_orders", optional_args).await
     }
 
@@ -93,27 +94,27 @@ impl Bitvavo {
     }
 
     /// Auto-generated wrapper for the `privateGetDepositHistory` implicit endpoint.
-    pub async fn private_get_deposit_history(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_deposit_history(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_deposit_history", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetWithdrawalHistory` implicit endpoint.
-    pub async fn private_get_withdrawal_history(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_withdrawal_history(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_withdrawal_history", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetAccount` implicit endpoint.
-    pub async fn private_get_account(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_account(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_account", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetBalance` implicit endpoint.
-    pub async fn private_get_balance(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_balance(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_balance", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetStakingBalance` implicit endpoint.
-    pub async fn private_get_staking_balance(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_staking_balance(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_staking_balance", optional_args).await
     }
 
@@ -153,7 +154,7 @@ impl Bitvavo {
     }
 
     /// Auto-generated wrapper for the `privateGetInstitutionalSubaccountsOrdersOpen` implicit endpoint.
-    pub async fn private_get_institutional_subaccounts_orders_open(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_institutional_subaccounts_orders_open(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_institutional_subaccounts_orders_open", optional_args).await
     }
 
@@ -198,12 +199,12 @@ impl Bitvavo {
     }
 
     /// Auto-generated wrapper for the `privateDeleteOrders` implicit endpoint.
-    pub async fn private_delete_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_delete_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_delete_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateDeleteAtomicOrders` implicit endpoint.
-    pub async fn private_delete_atomic_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_delete_atomic_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_delete_atomic_orders", optional_args).await
     }
 

@@ -60,7 +60,7 @@ func (this *Kucoinfutures) FetchBidsAsksAsync(optionalArgs ...any) <-chan ccxt.A
 	go this.fetchBidsAsksBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Kucoinfutures) fetchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) any {
+func (this *Kucoinfutures) fetchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -73,7 +73,6 @@ func (this *Kucoinfutures) fetchBidsAsksBody(ch chan ccxt.AsyncResult[map[string
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -92,7 +91,7 @@ func (this *Kucoinfutures) TransferAsync(code string, amount float64, fromAccoun
 	go this.transferBody(ch, code, amount, fromAccount, toAccount, optionalArgs...)
 	return ch
 }
-func (this *Kucoinfutures) transferBody(ch chan ccxt.AsyncResult[ccxt.TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) any {
+func (this *Kucoinfutures) transferBody(ch chan ccxt.AsyncResult[ccxt.TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -111,7 +110,11 @@ func (this *Kucoinfutures) transferBody(ch chan ccxt.AsyncResult[ccxt.TransferEn
 	var toAccountString *string = this.ParseTransferType(&toAccount)
 	var data map[string]any
 	if (toAccountString != nil && *toAccountString == "TRADE") || (toAccountString != nil && *toAccountString == "MAIN") {
-		request["recAccountType"] = toAccountString
+		if toAccountString != nil {
+			request["recAccountType"] = *toAccountString
+		} else {
+			request["recAccountType"] = nil
+		}
 		r1 := <-this.FuturesPrivatePostTransferOut(this.Extend(request, params))
 		if r1.Err != nil {
 			panic(r1.Err)
@@ -174,7 +177,6 @@ func (this *Kucoinfutures) transferBody(ch chan ccxt.AsyncResult[ccxt.TransferEn
 		"fromAccount": fromAccount,
 		"toAccount":   toAccount,
 	}))}
-	return nil
 }
 
 func (this *Kucoinfutures) ParseTransferType(transferType *string) *string {

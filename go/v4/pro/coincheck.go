@@ -69,7 +69,7 @@ func (this *Coincheck) WatchOrderBookAsync(symbol string, optionalArgs ...any) <
 	go this.watchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Coincheck) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) any {
+func (this *Coincheck) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
@@ -96,7 +96,6 @@ func (this *Coincheck) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBoo
 	v3, _ := r1.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v3
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 func (this *Coincheck) HandleOrderBook(client ccxt.ClientInterface, message []any) {
@@ -152,7 +151,7 @@ func (this *Coincheck) WatchTradesAsync(symbol string, optionalArgs ...any) <-ch
 	go this.watchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Coincheck) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) any {
+func (this *Coincheck) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -184,7 +183,6 @@ func (this *Coincheck) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], s
 		limitResolved = trades.GetLimit(market["symbol"], limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
-	return nil
 }
 
 func (this *Coincheck) HandleTrades(client ccxt.ClientInterface, message []any) {
@@ -207,9 +205,7 @@ func (this *Coincheck) HandleTrades(client ccxt.ClientInterface, message []any) 
 		first, _ = message[0].([]any)
 	}
 	var symbol *string = this.SafeString(this.Market(this.SafeString(first, 2)), "symbol", "")
-	var tradesBySymbol map[string]any = this.Extend(map[string]any{}, this.Trades.ToMap())
-	_, ok1 := tradesBySymbol[*symbol]
-	if !(ok1) {
+	if !(this.Trades.Get(symbol) != nil) {
 		var limit int64 = *this.SafeInteger(this.Options, "tradesLimit", 1000)
 		this.Trades.Store(symbol, ccxt.NewArrayCache(limit))
 	}

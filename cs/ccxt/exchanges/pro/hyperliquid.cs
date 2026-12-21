@@ -71,9 +71,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         {
             await this.loadMarkets();
         }
-        (Dictionary<string, object>, IDictionary<string, object>) _tuple3 = this.parseCreateEditOrderArgs(null, symbol, type, side, amount, price, parameters);
-        IDictionary<string, object> order = _tuple3.Item1;
-        IDictionary<string, object> globalParams = _tuple3.Item2;
+        (IDictionary<string, object> order, IDictionary<string, object> globalParams) = this.parseCreateEditOrderArgs(null, symbol, type, side, amount, price, parameters);
         List<ccxt.Order> orders = await this.CreateOrdersWs(new List<object>() { order }, globalParams);
         Int64 ordersLength = ((orders)?.Count ?? 0);
         if ((ordersLength == 0L))
@@ -113,10 +111,8 @@ public partial class hyperliquid : ccxt.hyperliquid
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item4) == true ? _item4 : null)?.TryGetValue("public", out var _item5) == true ? _item5 : null));
-        (Dictionary<string, object>, IDictionary<string, object>) _tuple6 = this.parseCreateEditOrderArgs(id, symbol, type, side, ((amount ?? 0.0)), price, parameters);
-        IDictionary<string, object> order = _tuple6.Item1;
-        IDictionary<string, object> globalParams = _tuple6.Item2;
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item3) == true ? _item3 : null)?.TryGetValue("public", out var _item4) == true ? _item4 : null));
+        (IDictionary<string, object> order, IDictionary<string, object> globalParams) = this.parseCreateEditOrderArgs(id, symbol, type, side, ((amount ?? 0.0)), price, parameters);
         Dictionary<string, object> postRequest = this.editOrdersRequest(new List<object>() { order }, globalParams);
         Dictionary<string, object> wrapped = this.wrapAsPostAction(postRequest);
         IDictionary<string, object> request = this.safeDict(wrapped, "request", new Dictionary<string, object>() {});
@@ -157,7 +153,7 @@ public partial class hyperliquid : ccxt.hyperliquid
             await this.loadMarkets();
         }
         Dictionary<string, object> request = this.cancelOrdersRequest(ids, symbol, parameters);
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item7) == true ? _item7 : null)?.TryGetValue("public", out var _item8) == true ? _item8 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item5) == true ? _item5 : null)?.TryGetValue("public", out var _item6) == true ? _item6 : null));
         Dictionary<string, object> wrapped = this.wrapAsPostAction(request);
         IDictionary<string, object> wsRequest = this.safeDict(wrapped, "request", new Dictionary<string, object>() {});
         string requestId = this.safeString(wrapped, "requestId");
@@ -226,7 +222,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         Dictionary<string, object> market = this.market(symbol);
         string symbolValue = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         string messageHash = ("orderbook:" + symbolValue);
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item9) == true ? _item9 : null)?.TryGetValue("public", out var _item10) == true ? _item10 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item7) == true ? _item7 : null)?.TryGetValue("public", out var _item8) == true ? _item8 : null));
         string wireCoin = this.safeString(market, "id", "");
         if (((market != null && market.ContainsKey("swap") ? market["swap"] : null) is true))
         {
@@ -259,7 +255,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         string symbolValue = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         string subMessageHash = ("orderbook:" + symbolValue);
         string messageHash = ("unsubscribe:" + subMessageHash);
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item11) == true ? _item11 : null)?.TryGetValue("public", out var _item12) == true ? _item12 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item9) == true ? _item9 : null)?.TryGetValue("public", out var _item10) == true ? _item10 : null));
         Int64? nonce = this.incrementingNonce();
         string id = this.numberToString(nonce);
         string wireCoin = this.safeString(market, "id", "");
@@ -339,7 +335,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         Dictionary<string, object> market = this.market(bidAskSymbol);
         string symbol = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         string messageHash = ("bidask:" + symbol);
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item13) == true ? _item13 : null)?.TryGetValue("public", out var _item14) == true ? _item14 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item11) == true ? _item11 : null)?.TryGetValue("public", out var _item12) == true ? _item12 : null));
         string coin = (((((market != null && market.ContainsKey("swap") ? market["swap"] : null) is true))) ? ((string)(market != null && market.ContainsKey("baseName") ? market["baseName"] : null)) : ((string)(market != null && market.ContainsKey("id") ? market["id"] : null)));
         Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "subscribe" }, { "subscription", new Dictionary<string, object>() { { "type", "bbo" }, { "coin", coin } } } };
         Dictionary<string, object> message = this.extend(request, parameters);
@@ -375,7 +371,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         string symbol = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         string subMessageHash = ("bidask:" + symbol);
         string messageHash = ("unsubscribe:" + subMessageHash);
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item15) == true ? _item15 : null)?.TryGetValue("public", out var _item16) == true ? _item16 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item13) == true ? _item13 : null)?.TryGetValue("public", out var _item14) == true ? _item14 : null));
         Int64? nonce = this.incrementingNonce();
         string id = this.numberToString(nonce);
         string coin = (((((market != null && market.ContainsKey("swap") ? market["swap"] : null) is true))) ? ((string)(market != null && market.ContainsKey("baseName") ? market["baseName"] : null)) : ((string)(market != null && market.ContainsKey("id") ? market["id"] : null)));
@@ -424,11 +420,11 @@ public partial class hyperliquid : ccxt.hyperliquid
         //
         IDictionary<string, object> entry = this.safeDict(message, "data", new Dictionary<string, object>() {});
         ccxt.Ticker ticker = this.parseWsBidAsk(entry);
-        Dictionary<string, object> _payload17 = ccxt.BaseExchange.FromTicker(ticker);
-        string symbol = (ticker.symbol is { Length: > 0 } _text18 ? _text18 : "");
-        this.bidsasks[symbol] = _payload17;
+        Dictionary<string, object> _payload15 = ccxt.BaseExchange.FromTicker(ticker);
+        string symbol = (ticker.symbol is { Length: > 0 } _text16 ? _text16 : "");
+        this.bidsasks[symbol] = _payload15;
         string messageHash = ("bidask:" + symbol);
-        client.resolve(_payload17, messageHash);
+        client.resolve(_payload15, messageHash);
     }
 
     public virtual ccxt.Ticker parseWsBidAsk(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
@@ -467,7 +463,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         // instead of the aggregate allMids broadcast that only carries mids and arrives at the
         // server's own batch cadence, see https://github.com/ccxt/ccxt/issues/27475
         string messageHash = ("ticker:" + symbolValue);
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item19) == true ? _item19 : null)?.TryGetValue("public", out var _item20) == true ? _item20 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item17) == true ? _item17 : null)?.TryGetValue("public", out var _item18) == true ? _item18 : null));
         string wireCoin = this.safeString(market, "id", "");
         if (((market != null && market.ContainsKey("swap") ? market["swap"] : null) is true))
         {
@@ -498,7 +494,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         string symbolValue = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         string subMessageHash = ("ticker:" + symbolValue);
         string messageHash = ("unsubscribe:" + subMessageHash);
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item21) == true ? _item21 : null)?.TryGetValue("public", out var _item22) == true ? _item22 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item19) == true ? _item19 : null)?.TryGetValue("public", out var _item20) == true ? _item20 : null));
         string wireCoin = this.safeString(market, "id", "");
         if (((market != null && market.ContainsKey("swap") ? market["swap"] : null) is true))
         {
@@ -527,7 +523,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, true);
         string messageHash = "tickers";
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item23) == true ? _item23 : null)?.TryGetValue("public", out var _item24) == true ? _item24 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item21) == true ? _item21 : null)?.TryGetValue("public", out var _item22) == true ? _item22 : null));
         Dictionary<string, object> subscription = new Dictionary<string, object>() { { "type", "allMids" } };
         string defaultDex = this.safeString(parameters, "dex");
         string firstSymbol = this.safeString(symbolsNormalized, 0);
@@ -577,7 +573,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         this.marketSymbols(symbols, null, true);
         string subMessageHash = "tickers";
         string messageHash = ("unsubscribe:" + subMessageHash);
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item25) == true ? _item25 : null)?.TryGetValue("public", out var _item26) == true ? _item26 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item23) == true ? _item23 : null)?.TryGetValue("public", out var _item24) == true ? _item24 : null));
         Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "unsubscribe" }, { "subscription", new Dictionary<string, object>() { { "type", "allMids" } } } };
         return await this.watch<object>(url, messageHash, this.extend(request, parameters), messageHash);
     }
@@ -597,9 +593,7 @@ public partial class hyperliquid : ccxt.hyperliquid
     public async override Task<List<ccxt.Trade>> WatchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple27 = this.handlePublicAddress("watchMyTrades", parameters);
-        string userAddress = _tuple27.Item1;
-        IDictionary<string, object> paramsValue = _tuple27.Item2;
+        (string userAddress, IDictionary<string, object> paramsValue) = this.handlePublicAddress("watchMyTrades", parameters);
         if ((this.markets == null))
         {
             await this.loadMarkets();
@@ -610,7 +604,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         {
             messageHash = ("myTrades:" + symbolResolved);
         }
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item28) == true ? _item28 : null)?.TryGetValue("public", out var _item29) == true ? _item29 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item25) == true ? _item25 : null)?.TryGetValue("public", out var _item26) == true ? _item26 : null));
         Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "subscribe" }, { "subscription", new Dictionary<string, object>() { { "type", "userFills" }, { "user", userAddress } } } };
         Dictionary<string, object> message = this.extend(request, paramsValue);
         if ((userAddress == null))
@@ -662,9 +656,7 @@ public partial class hyperliquid : ccxt.hyperliquid
     public async override Task<List<ccxt.Liquidation>> WatchMyLiquidationsForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple30 = this.handlePublicAddress("watchMyLiquidationsForSymbols", parameters);
-        string userAddress = _tuple30.Item1;
-        IDictionary<string, object> paramsValue = _tuple30.Item2;
+        (string userAddress, IDictionary<string, object> paramsValue) = this.handlePublicAddress("watchMyLiquidationsForSymbols", parameters);
         if ((this.markets == null))
         {
             await this.loadMarkets();
@@ -682,7 +674,7 @@ public partial class hyperliquid : ccxt.hyperliquid
                 messageHashes.Add(("myLiquidations::" + ((string)symbolsNormalized[i])));
             }
         }
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item31) == true ? _item31 : null)?.TryGetValue("public", out var _item32) == true ? _item32 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item27) == true ? _item27 : null)?.TryGetValue("public", out var _item28) == true ? _item28 : null));
         Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "subscribe" }, { "subscription", new Dictionary<string, object>() { { "type", "userFills" }, { "user", userAddress } } } };
         Dictionary<string, object> message = this.extend(request, paramsValue);
         if ((userAddress == null))
@@ -721,11 +713,9 @@ public partial class hyperliquid : ccxt.hyperliquid
         {
             throw new NotSupported((this.id + " unWatchMyTrades does not support a symbol argument, unWatch from all markets only"));
         }
-        (string?, IDictionary<string, object>) _tuple33 = this.handlePublicAddress("unWatchMyTrades", parameters);
-        string userAddress = _tuple33.Item1;
-        IDictionary<string, object> paramsValue = _tuple33.Item2;
+        (string userAddress, IDictionary<string, object> paramsValue) = this.handlePublicAddress("unWatchMyTrades", parameters);
         string messageHash = "unsubscribe:myTrades";
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item34) == true ? _item34 : null)?.TryGetValue("public", out var _item35) == true ? _item35 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item29) == true ? _item29 : null)?.TryGetValue("public", out var _item30) == true ? _item30 : null));
         Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "unsubscribe" }, { "subscription", new Dictionary<string, object>() { { "type", "userFills" }, { "user", userAddress } } } };
         Dictionary<string, object> message = this.extend(request, paramsValue);
         return await this.watch<object>(url, messageHash, message, messageHash);
@@ -804,10 +794,10 @@ public partial class hyperliquid : ccxt.hyperliquid
         string symbol = this.safeString(market, "symbol", "");
         IDictionary<string, object> ctx = this.safeDict(data, "ctx", new Dictionary<string, object>() {});
         ccxt.Ticker ticker = this.parseWsTicker(ctx, market);
-        Dictionary<string, object> _payload36 = ccxt.BaseExchange.FromTicker(ticker);
-        this.tickers[symbol] = _payload36;
+        Dictionary<string, object> _payload31 = ccxt.BaseExchange.FromTicker(ticker);
+        this.tickers[symbol] = _payload31;
         string messageHash = ("ticker:" + symbol);
-        client.resolve(_payload36, messageHash);
+        client.resolve(_payload31, messageHash);
         return true;
     }
 
@@ -866,7 +856,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         {
             IDictionary<string, object> rawTrade = ((IDictionary<string, object>)data[i]);
             ccxt.Trade parsed = this.parseWsTrade(rawTrade);
-            string symbol = (parsed.symbol is { Length: > 0 } _text37 ? _text37 : "");
+            string symbol = (parsed.symbol is { Length: > 0 } _text32 ? _text32 : "");
             symbols[(symbol)] = true;
             trades.append(ccxt.BaseExchange.FromTrade(parsed));
         }
@@ -922,7 +912,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         for (int i = 0; i < ((int)newLiquidationsLength); i++)
         {
             cache.append(newLiquidations[i]);
-            string liquidationSymbol = ((newLiquidations[i]).symbol is { Length: > 0 } _text38 ? _text38 : "");
+            string liquidationSymbol = ((newLiquidations[i]).symbol is { Length: > 0 } _text33 ? _text33 : "");
             symbols[liquidationSymbol] = true;
         }
         List<object> keys = new List<object>(symbols.Keys);
@@ -956,7 +946,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         Dictionary<string, object> market = this.market(symbol);
         string symbolValue = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         string messageHash = ("trade:" + symbolValue);
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item39) == true ? _item39 : null)?.TryGetValue("public", out var _item40) == true ? _item40 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item34) == true ? _item34 : null)?.TryGetValue("public", out var _item35) == true ? _item35 : null));
         string wireCoin = this.safeString(market, "id", "");
         if (((market != null && market.ContainsKey("swap") ? market["swap"] : null) is true))
         {
@@ -994,7 +984,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         string symbolValue = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         string subMessageHash = ("trade:" + symbolValue);
         string messageHash = ("unsubscribe:" + subMessageHash);
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item41) == true ? _item41 : null)?.TryGetValue("public", out var _item42) == true ? _item42 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item36) == true ? _item36 : null)?.TryGetValue("public", out var _item37) == true ? _item37 : null));
         string wireCoin = this.safeString(market, "id", "");
         if (((market != null && market.ContainsKey("swap") ? market["swap"] : null) is true))
         {
@@ -1125,7 +1115,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         }
         Dictionary<string, object> market = this.market(symbol);
         string symbolValue = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item43) == true ? _item43 : null)?.TryGetValue("public", out var _item44) == true ? _item44 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item38) == true ? _item38 : null)?.TryGetValue("public", out var _item39) == true ? _item39 : null));
         string wireCoin = this.safeString(market, "id", "");
         if (((market != null && market.ContainsKey("swap") ? market["swap"] : null) is true))
         {
@@ -1164,7 +1154,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         }
         Dictionary<string, object> market = this.market(symbol);
         string symbolValue = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item45) == true ? _item45 : null)?.TryGetValue("public", out var _item46) == true ? _item46 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item40) == true ? _item40 : null)?.TryGetValue("public", out var _item41) == true ? _item41 : null));
         string wireCoin = this.safeString(market, "id", "");
         if (((market != null && market.ContainsKey("swap") ? market["swap"] : null) is true))
         {
@@ -1205,13 +1195,13 @@ public partial class hyperliquid : ccxt.hyperliquid
         {
             this.ohlcvs[symbol] = new Dictionary<string, object>() {};
         }
-        if (!(((((symbol) is string _key48 && this.ohlcvs?.TryGetValue(_key48, out var _item47) == true ? _item47 : null) is { } _map49 && ((timeframe)) is string _key50 && _map49.ContainsKey(_key50)))))
+        if (!(((((symbol) is string _key43 && this.ohlcvs?.TryGetValue(_key43, out var _item42) == true ? _item42 : null) is { } _map44 && ((timeframe)) is string _key45 && _map44.ContainsKey(_key45)))))
         {
             Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
             ccxt.pro.ArrayCacheByTimestamp stored = new ccxt.pro.ArrayCacheByTimestamp(limit);
-            ((symbol) is string _key52 && this.ohlcvs?.TryGetValue(_key52, out var _item51) == true ? _item51 : null)[(timeframe)] = stored;
+            ((symbol) is string _key47 && this.ohlcvs?.TryGetValue(_key47, out var _item46) == true ? _item46 : null)[(timeframe)] = stored;
         }
-        ccxt.pro.ArrayCacheByTimestamp ohlcv = (((timeframe)) is string _key56 && ((symbol) is string _key54 && this.ohlcvs?.TryGetValue(_key54, out var _item53) == true ? _item53 : null)?.TryGetValue(_key56, out var _item55) == true && _item55 is ccxt.pro.ArrayCacheByTimestamp _found57 ? _found57 : null);
+        ccxt.pro.ArrayCacheByTimestamp ohlcv = (((timeframe)) is string _key51 && ((symbol) is string _key49 && this.ohlcvs?.TryGetValue(_key49, out var _item48) == true ? _item48 : null)?.TryGetValue(_key51, out var _item50) == true && _item50 is ccxt.pro.ArrayCacheByTimestamp _found52 ? _found52 : null);
         IList<object> parsed = this.parseOHLCV(data);
         ohlcv.append(parsed);
         string messageHash = ((("candles:" + timeframe) + ":") + symbol);
@@ -1255,12 +1245,8 @@ public partial class hyperliquid : ccxt.hyperliquid
         {
             await this.loadMarkets();
         }
-        (string?, IDictionary<string, object>) _tuple58 = this.handlePublicAddress("watchBalance", parameters);
-        string userAddress = _tuple58.Item1;
-        IDictionary<string, object> paramsValue = _tuple58.Item2;
-        IList<object> _tuple59 = this.handleMarketTypeAndParams("watchBalance", null, paramsValue);
-        string type = ((string)_tuple59[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple59[1]);
+        (string userAddress, IDictionary<string, object> paramsValue) = this.handlePublicAddress("watchBalance", parameters);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchBalance", null, paramsValue);
         (bool?, IDictionary<string, object>) unifiedResult = await this.isUnifiedEnabled("watchBalance", userAddress, false, paramsMarketType);
         bool? isUnifiedEnabled = (unifiedResult.Item1 ?? false);
         IDictionary<string, object> paramsValue2 = (unifiedResult.Item2 ?? paramsMarketType);
@@ -1272,7 +1258,7 @@ public partial class hyperliquid : ccxt.hyperliquid
             topic = "spotState";
         }
         string messageHash = (topic + "::balance");
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item60) == true ? _item60 : null)?.TryGetValue("public", out var _item61) == true ? _item61 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item53) == true ? _item53 : null)?.TryGetValue("public", out var _item54) == true ? _item54 : null));
         Dictionary<string, object> subscription = new Dictionary<string, object>() { { "type", topic }, { "user", userAddress } };
         if (isSpot)
         {
@@ -1309,13 +1295,9 @@ public partial class hyperliquid : ccxt.hyperliquid
         {
             await this.loadMarkets();
         }
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item62) == true ? _item62 : null)?.TryGetValue("public", out var _item63) == true ? _item63 : null));
-        (string?, IDictionary<string, object>) _tuple64 = this.handlePublicAddress("unWatchBalance", parameters);
-        string userAddress = _tuple64.Item1;
-        IDictionary<string, object> paramsValue = _tuple64.Item2;
-        IList<object> _tuple65 = this.handleMarketTypeAndParams("unWatchBalance", null, paramsValue);
-        string type = ((string)_tuple65[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple65[1]);
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item55) == true ? _item55 : null)?.TryGetValue("public", out var _item56) == true ? _item56 : null));
+        (string userAddress, IDictionary<string, object> paramsValue) = this.handlePublicAddress("unWatchBalance", parameters);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("unWatchBalance", null, paramsValue);
         (bool?, IDictionary<string, object>) unifiedResult = await this.isUnifiedEnabled("unWatchBalance", userAddress, false, paramsMarketType);
         bool? isUnifiedEnabled = (unifiedResult.Item1 ?? false);
         IDictionary<string, object> paramsValue2 = (unifiedResult.Item2 ?? paramsMarketType);
@@ -1523,9 +1505,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         {
             await this.loadMarkets();
         }
-        (string?, IDictionary<string, object>) _tuple66 = this.handlePublicAddress("watchPositions", parameters);
-        string userAddress = _tuple66.Item1;
-        IDictionary<string, object> paramsValue = _tuple66.Item2;
+        (string userAddress, IDictionary<string, object> paramsValue) = this.handlePublicAddress("watchPositions", parameters);
         string topic = "clearinghouseState";
         string messageHash = (topic + "::positions");
         bool hasSymbols = (((symbols != null)) && !(this.isEmpty(symbols)));
@@ -1540,7 +1520,7 @@ public partial class hyperliquid : ccxt.hyperliquid
             }
             messageHash += ("::" + String.Join(",", joinParts));
         }
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item67) == true ? _item67 : null)?.TryGetValue("public", out var _item68) == true ? _item68 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item57) == true ? _item57 : null)?.TryGetValue("public", out var _item58) == true ? _item58 : null));
         Dictionary<string, object> subscription = new Dictionary<string, object>() { { "type", topic }, { "user", userAddress } };
         string dexName = this.getDexFromSymbols("watchPositions", symbolsNormalized);
         if ((dexName != null))
@@ -1603,10 +1583,10 @@ public partial class hyperliquid : ccxt.hyperliquid
                 continue;
             }
             List<object> symbols = new List<object>((symbolsString).Split(new string[] { "," }, StringSplitOptions.None));
-            IList<object> positions = ((IList<object>)this.filterByArray(newPositions, "symbol", symbols, false));
+            List<ccxt.Position> positions = ccxt.BaseExchange.ToPositionList(this.filterByArray(newPositions, "symbol", symbols, false));
             if (!(this.isEmpty(positions)))
             {
-                client.resolve(positions, messageHash);
+                client.resolve(ccxt.BaseExchange.FromPositionList(positions), messageHash);
             }
         }
         client.resolve(newPositions, baseMessageHash);
@@ -1633,10 +1613,8 @@ public partial class hyperliquid : ccxt.hyperliquid
             throw new NotSupported((this.id + " unWatchPositions() does not support a symbol parameter, you must unwatch all orders"));
         }
         string messageHash = "unsubscribe:clearinghouseState";
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item69) == true ? _item69 : null)?.TryGetValue("public", out var _item70) == true ? _item70 : null));
-        (string?, IDictionary<string, object>) _tuple71 = this.handlePublicAddress("unWatchPositions", parameters);
-        string userAddress = _tuple71.Item1;
-        IDictionary<string, object> paramsValue = _tuple71.Item2;
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item59) == true ? _item59 : null)?.TryGetValue("public", out var _item60) == true ? _item60 : null));
+        (string userAddress, IDictionary<string, object> paramsValue) = this.handlePublicAddress("unWatchPositions", parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "unsubscribe" }, { "subscription", new Dictionary<string, object>() { { "type", "clearinghouseState" }, { "user", userAddress } } } };
         Dictionary<string, object> message = this.extend(request, paramsValue);
         return await this.watch<object>(url, messageHash, message, messageHash);
@@ -1661,9 +1639,7 @@ public partial class hyperliquid : ccxt.hyperliquid
         {
             await this.loadMarkets();
         }
-        (string?, IDictionary<string, object>) _tuple72 = this.handlePublicAddress("watchOrders", parameters);
-        string userAddress = _tuple72.Item1;
-        IDictionary<string, object> paramsValue = _tuple72.Item2;
+        (string userAddress, IDictionary<string, object> paramsValue) = this.handlePublicAddress("watchOrders", parameters);
         IDictionary<string, object> market = null;
         string messageHash = "order";
         if ((symbol != null))
@@ -1672,7 +1648,7 @@ public partial class hyperliquid : ccxt.hyperliquid
             messageHash = ("order:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null)));
         }
         string symbolResolved = ((((market != null))) ? ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null)) : symbol);
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item73) == true ? _item73 : null)?.TryGetValue("public", out var _item74) == true ? _item74 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item61) == true ? _item61 : null)?.TryGetValue("public", out var _item62) == true ? _item62 : null));
         Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "subscribe" }, { "subscription", new Dictionary<string, object>() { { "type", "orderUpdates" }, { "user", userAddress } } } };
         Dictionary<string, object> message = this.extend(request, paramsValue);
         // dedup by (channel, user), not by messageHash: the server subscription is per-user,
@@ -1719,10 +1695,8 @@ public partial class hyperliquid : ccxt.hyperliquid
             throw new NotSupported((this.id + " unWatchOrders() does not support a symbol argument, unWatch from all markets only"));
         }
         string messageHash = "unsubscribe:order";
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item75) == true ? _item75 : null)?.TryGetValue("public", out var _item76) == true ? _item76 : null));
-        (string?, IDictionary<string, object>) _tuple77 = this.handlePublicAddress("unWatchOrders", parameters);
-        string userAddress = _tuple77.Item1;
-        IDictionary<string, object> paramsValue = _tuple77.Item2;
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item63) == true ? _item63 : null)?.TryGetValue("public", out var _item64) == true ? _item64 : null));
+        (string userAddress, IDictionary<string, object> paramsValue) = this.handlePublicAddress("unWatchOrders", parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "unsubscribe" }, { "subscription", new Dictionary<string, object>() { { "type", "orderUpdates" }, { "user", userAddress } } } };
         Dictionary<string, object> message = this.extend(request, paramsValue);
         return await this.watch<object>(url, messageHash, message, messageHash);
@@ -2037,9 +2011,9 @@ public partial class hyperliquid : ccxt.hyperliquid
         this.cleanUnsubscription(client, subMessageHash, messageHash);
         if ((this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol)))
         {
-            if ((((symbol) is string _key79 && this.ohlcvs?.TryGetValue(_key79, out var _item78) == true ? _item78 : null) is { } _map80 && ((timeframe)) is string _key81 && _map80.ContainsKey(_key81)))
+            if ((((symbol) is string _key66 && this.ohlcvs?.TryGetValue(_key66, out var _item65) == true ? _item65 : null) is { } _map67 && ((timeframe)) is string _key68 && _map67.ContainsKey(_key68)))
             {
-                ((symbol) is string _key83 && this.ohlcvs?.TryGetValue(_key83, out var _item82) == true ? _item82 : null).Remove((timeframe));
+                ((symbol) is string _key70 && this.ohlcvs?.TryGetValue(_key70, out var _item69) == true ? _item69 : null).Remove((timeframe));
             }
         }
     }

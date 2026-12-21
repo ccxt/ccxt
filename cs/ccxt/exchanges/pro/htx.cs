@@ -899,15 +899,15 @@ public partial class htx : ccxt.htx
         else if (isV5Linear)
         {
             (string?, string?, IDictionary<string, object>) channelAndMessageHashAndParams = this.getV5LinearChannelAndMessageHash("trade", market, paramsRequest);
-            channel = (channelAndMessageHashAndParams.Item1 is { Length: > 0 } _text9 ? _text9 : null);
-            messageHash = (channelAndMessageHashAndParams.Item2 is { Length: > 0 } _text10 ? _text10 : null);
+            channel = ccxt.BaseExchange.SafeStringValue(channelAndMessageHashAndParams.Item1);
+            messageHash = ccxt.BaseExchange.SafeStringValue(channelAndMessageHashAndParams.Item2);
             paramsRequest = (channelAndMessageHashAndParams.Item3 ?? new Dictionary<string, object>() {});
         }
         else
         {
-            List<object> channelAndMessageHash = this.getOrderChannelAndMessageHash(type, subType, market, paramsRequest);
-            channel = this.safeString(channelAndMessageHash, 0);
-            string orderMessageHash = this.safeString(channelAndMessageHash, 1);
+            (string?, string?) channelAndMessageHash = this.getOrderChannelAndMessageHash(type, subType, market, paramsRequest);
+            channel = ccxt.BaseExchange.SafeStringValue(channelAndMessageHash.Item1);
+            string orderMessageHash = ccxt.BaseExchange.SafeStringValue(channelAndMessageHash.Item2);
             // we will take advantage of the order messageHash because already handles stuff
             // like symbol/margin/subtype/type variations
             if ((orderMessageHash != null))
@@ -929,7 +929,7 @@ public partial class htx : ccxt.htx
         return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true));
     }
 
-    public virtual List<object> getOrderChannelAndMessageHash(string type, string subType, IDictionary<string, object> market = null, IDictionary<string, object> parameters = null)
+    public virtual (string?, string?) getOrderChannelAndMessageHash(string type, string subType, IDictionary<string, object> market = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         string defaultOrderType = this.safeString(this.options, "orderType", "orders");
@@ -998,7 +998,7 @@ public partial class htx : ccxt.htx
                 channel = ((prefix + ".") + "*");
             }
         }
-        return new List<object>() { channel, messageHash };
+        return (channel, messageHash);
     }
 
     public virtual (string?, string?, IDictionary<string, object>) getV5LinearChannelAndMessageHash(string topic, IDictionary<string, object> market = null, IDictionary<string, object> parameters = null)
@@ -1075,15 +1075,15 @@ public partial class htx : ccxt.htx
         else if (isV5Linear)
         {
             (string?, string?, IDictionary<string, object>) channelAndMessageHashAndParams = this.getV5LinearChannelAndMessageHash("orders", market, paramsRequest);
-            channel = (channelAndMessageHashAndParams.Item1 is { Length: > 0 } _text11 ? _text11 : null);
-            messageHash = (channelAndMessageHashAndParams.Item2 is { Length: > 0 } _text12 ? _text12 : null);
+            channel = ccxt.BaseExchange.SafeStringValue(channelAndMessageHashAndParams.Item1);
+            messageHash = ccxt.BaseExchange.SafeStringValue(channelAndMessageHashAndParams.Item2);
             paramsRequest = (channelAndMessageHashAndParams.Item3 ?? new Dictionary<string, object>() {});
         }
         else
         {
-            List<object> channelAndMessageHash = this.getOrderChannelAndMessageHash(type, subType, market, paramsRequest);
-            channel = this.safeString(channelAndMessageHash, 0);
-            messageHash = this.safeString(channelAndMessageHash, 1);
+            (string?, string?) channelAndMessageHash = this.getOrderChannelAndMessageHash(type, subType, market, paramsRequest);
+            channel = ccxt.BaseExchange.SafeStringValue(channelAndMessageHash.Item1);
+            messageHash = ccxt.BaseExchange.SafeStringValue(channelAndMessageHash.Item2);
         }
         Dictionary<string, object> subscriptionParams = new Dictionary<string, object>() { { "isV5", isV5Linear } };
         ccxt.pro.ArrayCacheBySymbolById orders = await this.subscribePrivate<ccxt.pro.ArrayCacheBySymbolById>(channel, messageHash, type, subType, paramsRequest, subscriptionParams);
@@ -1285,7 +1285,7 @@ public partial class htx : ccxt.htx
                 // with the trade info
                 ccxt.Trade parsedTrade = this.parseOrderTrade(data, market);
                 // inject trade in existing order by faking an order object
-                string orderId = (parsedTrade.order is { Length: > 0 } _text13 ? _text13 : null);
+                string orderId = (parsedTrade.order is { Length: > 0 } _text9 ? _text9 : null);
                 List<object> trades = new List<object>() { ccxt.BaseExchange.FromTrade(parsedTrade) };
                 string status = this.parseOrderStatus(this.safeString2(data, "orderStatus", "status", "closed"));
                 string filled = this.safeString(data, "execAmt");
@@ -1624,12 +1624,8 @@ public partial class htx : ccxt.htx
             market = this.getMarketFromSymbols(symbols);
             messageHash = ("::" + String.Join(",", symbols));
         }
-        IList<object> _tuple14 = this.handleMarketTypeAndParams("watchPositions", market, parameters);
-        string marketType = ((string)_tuple14[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple14[1]);
-        (string?, IDictionary<string, object>) _tuple15 = this.handleOptionStringAndParams(paramsMarketType, "watchPositions", "subType");
-        string subTypeOption = _tuple15.Item1;
-        IDictionary<string, object> paramsSubType = _tuple15.Item2;
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchPositions", market, parameters);
+        (string subTypeOption, IDictionary<string, object> paramsSubType) = this.handleOptionStringAndParams(paramsMarketType, "watchPositions", "subType");
         string type = marketType;
         string subType = subTypeOption;
         if (hasMarket)
@@ -1654,9 +1650,7 @@ public partial class htx : ccxt.htx
         {
             paramsPositions = paramsSubType;
         }
-        (string?, IDictionary<string, object>) _tuple16 = this.handleMarginModeAndParams("watchPositions", paramsPositions, "cross");
-        string marginMode = _tuple16.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple16.Item2;
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("watchPositions", paramsPositions, "cross");
         IDictionary<string, object> paramsRequest = paramsMarginMode;
         bool linear = ((subType == "linear"));
         bool swap = ((type == "swap"));
@@ -1683,7 +1677,7 @@ public partial class htx : ccxt.htx
                 }
             }
             (string?, string?, IDictionary<string, object>) channelAndMessageHashAndParams = this.getV5LinearChannelAndMessageHash("positions", v5Market, paramsRequest);
-            channel = (channelAndMessageHashAndParams.Item1 is { Length: > 0 } _text17 ? _text17 : null);
+            channel = ccxt.BaseExchange.SafeStringValue(channelAndMessageHashAndParams.Item1);
             paramsRequest = (channelAndMessageHashAndParams.Item3 ?? new Dictionary<string, object>() {});
         }
         Dictionary<string, object> subscriptionParams = new Dictionary<string, object>() { { "isV5", isV5Linear }, { "margin", marginMode } };
@@ -1849,10 +1843,10 @@ public partial class htx : ccxt.htx
             List<object> parts = new List<object>((messageHash).Split(new string[] { "::" }, StringSplitOptions.None));
             string symbolsString = ((string)parts[1]);
             List<object> symbols = new List<object>((symbolsString).Split(new string[] { "," }, StringSplitOptions.None));
-            IList<object> positions = ((IList<object>)this.filterByArray(ccxt.BaseExchange.FromPositionList(marginModePositions), "symbol", symbols, false));
+            List<ccxt.Position> positions = ccxt.BaseExchange.ToPositionList(this.filterByArray(ccxt.BaseExchange.FromPositionList(marginModePositions), "symbol", symbols, false));
             if (!(this.isEmpty(positions)))
             {
-                client.resolve(positions, messageHash);
+                client.resolve(ccxt.BaseExchange.FromPositionList(positions), messageHash);
             }
         }
         client.resolve(ccxt.BaseExchange.FromPositionList(marginModePositions), (marginMode + ":positions"));
@@ -1871,12 +1865,8 @@ public partial class htx : ccxt.htx
     public async override Task<ccxt.Balances> WatchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple18 = this.handleMarketTypeAndParams("watchBalance", null, parameters);
-        string type = ((string)_tuple18[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple18[1]);
-        IList<object> _tuple19 = this.handleSubTypeAndParams("watchBalance", null, paramsMarketType, "linear");
-        string subType = ((string)_tuple19[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple19[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchBalance", null, parameters);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("watchBalance", null, paramsMarketType, "linear");
         bool? isUnifiedAccount = this.safeBool2(paramsSubType, "isUnifiedAccount", "unified", false);
         Dictionary<string, object> paramsOmitted = this.omit(paramsSubType, new List<object>() { "isUnifiedAccount", "unified" });
         Dictionary<string, object> paramsRequest = ((((type != "spot"))) ? this.omit(paramsOmitted, new List<object>() { "currency", "symbol", "margin" }) : paramsOmitted);
@@ -3030,7 +3020,7 @@ public partial class htx : ccxt.htx
         isV5 ??= false;
         string api = this.safeString(this.options, "api", "api");
         Dictionary<string, object> hostname = new Dictionary<string, object>() { { "hostname", this.hostname } };
-        IDictionary<string, object> typeUrlsByApi = this.safeDict((this.urlsApi?.TryGetValue("ws", out var _item20) == true ? _item20 : null), api, new Dictionary<string, object>() {});
+        IDictionary<string, object> typeUrlsByApi = this.safeDict((this.urlsApi?.TryGetValue("ws", out var _item10) == true ? _item10 : null), api, new Dictionary<string, object>() {});
         string hostnameURL = null;
         string url = null;
         if ((type == "spot"))

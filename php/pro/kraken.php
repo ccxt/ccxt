@@ -129,7 +129,7 @@ class kraken extends \ccxt\async\kraken {
         ));
     }
 
-    public function order_request_ws(string $method, string $symbol, string $type, array $request, array $orderParams, ?float $amount, ?float $price = null, $params = array()): array {
+    public function build_order_params_ws(string $method, string $symbol, string $type, array $orderParams, ?float $price, array $params): array {
         $isLimitOrder = str_ends_with($type, 'limit'); // supporting limit, stop-loss-limit, take-profit-limit, etc
         if ($isLimitOrder) {
             if ($price === null) {
@@ -288,28 +288,24 @@ class kraken extends \ccxt\async\kraken {
                 }
             }
         }
-        $isCreateOrder = ($method === 'createOrderWs');
-        $paramsCreate = $paramsPostOnly;
-        if ($isCreateOrder) {
-            $paramsCreate = $this->omit($paramsPostOnly, array('reduceOnly', 'timeInForce'));
-        }
-        $paramsPreset = $paramsCreate;
-        if ($isCreateOrder && ($isPresetStopLoss || $isPresetTakeProfit)) {
-            $paramsPreset = $this->omit($paramsCreate, array('stopLoss', 'takeProfit'));
-        }
-        $paramsOmitted = $this->omit($paramsPreset, array(
+        $exchangeParams = $this->omit($paramsPostOnly, array(
             'clientOrderId',
             'cost',
-            'offset',
+            'postOnly',
+            'reduceOnly',
+            'timeInForce',
             'stopLossPrice',
             'takeProfitPrice',
+            'offset',
             'trailingAmount',
             'trailingPercent',
             'trailingLimitAmount',
             'trailingLimitPercent',
         ));
-        $request['params'] = $orderParams;
-        return array($request, $paramsOmitted);
+        if ($isPresetStopLoss || $isPresetTakeProfit) {
+            $exchangeParams = $this->omit($exchangeParams, array('stopLoss', 'takeProfit'));
+        }
+        return $this->deep_extend($orderParams, $exchangeParams);
     }
 
     public function create_order_ws(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): PromiseInterface {
@@ -345,11 +341,10 @@ class kraken extends \ccxt\async\kraken {
         );
         $request = array(
             'method' => 'add_order',
-            'params' => $orderParams,
+            'params' => $this->build_order_params_ws('createOrderWs', $symbol, $type, $orderParams, $price, $params),
             'req_id' => $requestId,
         );
-        list($requestValue, $paramsValue) = $this->order_request_ws('createOrderWs', $symbol, $type, $request, $orderParams, $amount, $price, $params);
-        return Async\await($this->watch($url, $messageHash, $this->extend($requestValue, $paramsValue), $messageHash));
+        return Async\await($this->watch($url, $messageHash, $request, $messageHash));
     }
 
     public function handle_create_edit_order(Client $client, array $message): void {
@@ -416,11 +411,10 @@ class kraken extends \ccxt\async\kraken {
         );
         $request = array(
             'method' => 'amend_order',
-            'params' => $orderParams,
+            'params' => $this->build_order_params_ws('editOrderWs', $symbol, $type, $orderParams, $price, $params),
             'req_id' => $requestId,
         );
-        list($requestValue, $paramsValue) = $this->order_request_ws('editOrderWs', $symbol, $type, $request, $orderParams, $amount, $price, $params);
-        return Async\await($this->watch($url, $messageHash, $this->extend($requestValue, $paramsValue), $messageHash));
+        return Async\await($this->watch($url, $messageHash, $request, $messageHash));
     }
 
     public function cancel_orders_ws(array $ids, ?string $symbol = null, $params = array()): PromiseInterface {

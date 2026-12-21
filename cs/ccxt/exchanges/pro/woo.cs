@@ -79,9 +79,7 @@ public partial class woo : ccxt.woo
         {
             await this.loadMarkets();
         }
-        (string?, IDictionary<string, object>) _tuple5 = this.handleOptionStringAndParams(parameters, "watchOrderBook", "method", "orderbook");
-        string method = _tuple5.Item1;
-        IDictionary<string, object> paramsMethod = _tuple5.Item2;
+        (string method, IDictionary<string, object> paramsMethod) = this.handleOptionStringAndParams(parameters, "watchOrderBook", "method", "orderbook");
         Dictionary<string, object> market = this.market(symbol);
         string marketId = this.safeString(market, "id", "");
         string topic = ((marketId + "@") + method);
@@ -90,7 +88,7 @@ public partial class woo : ccxt.woo
         {
             urlUid = ("/" + this.uid);
         }
-        string apiUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item6) == true ? _item6 : null)?.TryGetValue("public", out var _item7) == true ? _item7 : null));
+        string apiUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item5) == true ? _item5 : null)?.TryGetValue("public", out var _item6) == true ? _item6 : null));
         string url = (apiUrl + urlUid);
         Int64 requestId = this.requestId(url);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "event", "subscribe" }, { "topic", topic }, { "id", requestId } };
@@ -120,9 +118,7 @@ public partial class woo : ccxt.woo
         {
             await this.loadMarkets();
         }
-        (string?, IDictionary<string, object>) _tuple8 = this.handleOptionStringAndParams(parameters, "watchOrderBook", "method", "orderbook");
-        string method = _tuple8.Item1;
-        IDictionary<string, object> paramsMethod = _tuple8.Item2;
+        (string method, IDictionary<string, object> paramsMethod) = this.handleOptionStringAndParams(parameters, "watchOrderBook", "method", "orderbook");
         Dictionary<string, object> market = this.market(symbol);
         string marketId = this.safeString(market, "id", "");
         string subHash = ((marketId + "@") + method);
@@ -357,9 +353,7 @@ public partial class woo : ccxt.woo
         {
             await this.loadMarkets();
         }
-        (string?, IDictionary<string, object>) _tuple9 = this.handleOptionStringAndParams(parameters, "watchTicker", "method", "ticker");
-        string method = _tuple9.Item1;
-        IDictionary<string, object> paramsMethod = _tuple9.Item2;
+        (string method, IDictionary<string, object> paramsMethod) = this.handleOptionStringAndParams(parameters, "watchTicker", "method", "ticker");
         Dictionary<string, object> market = this.market(symbol);
         string marketId = this.safeString(market, "id", "");
         string subHash = ((marketId + "@") + method);
@@ -717,14 +711,14 @@ public partial class woo : ccxt.woo
             return;
         }
         List<object> parsed = new List<object>() { this.safeInteger(data, "startTime"), this.safeFloat(data, "open"), this.safeFloat(data, "high"), this.safeFloat(data, "low"), this.safeFloat(data, "close"), this.safeFloat(data, "volume") };
-        IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key11 && this.ohlcvs?.TryGetValue(_key11, out var _item10) == true ? _item10 : new Dictionary<string, object>() {});
+        IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key8 && this.ohlcvs?.TryGetValue(_key8, out var _item7) == true ? _item7 : new Dictionary<string, object>() {});
         if (!(((symbolOhlcvs != null && timeframe != null && symbolOhlcvs.ContainsKey(timeframe)))))
         {
             Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
-            this.ohlcvs[symbol] = ((symbol) is string _key13 && this.ohlcvs?.TryGetValue(_key13, out var _item12) == true ? _item12 : new Dictionary<string, object>() {});
-            ((symbol) is string _key15 && this.ohlcvs?.TryGetValue(_key15, out var _item14) == true ? _item14 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
+            this.ohlcvs[symbol] = ((symbol) is string _key10 && this.ohlcvs?.TryGetValue(_key10, out var _item9) == true ? _item9 : new Dictionary<string, object>() {});
+            ((symbol) is string _key12 && this.ohlcvs?.TryGetValue(_key12, out var _item11) == true ? _item11 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
         }
-        ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key19 && ((symbol) is string _key17 && this.ohlcvs?.TryGetValue(_key17, out var _item16) == true ? _item16 : null)?.TryGetValue(_key19, out var _item18) == true && _item18 is ccxt.pro.ArrayCacheByTimestamp _found20 ? _found20 : null);
+        ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key16 && ((symbol) is string _key14 && this.ohlcvs?.TryGetValue(_key14, out var _item13) == true ? _item13 : null)?.TryGetValue(_key16, out var _item15) == true && _item15 is ccxt.pro.ArrayCacheByTimestamp _found17 ? _found17 : null);
         stored.append(parsed);
         client.resolve(stored, topic);
     }
@@ -903,7 +897,7 @@ public partial class woo : ccxt.woo
     {
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
-        string apiUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item21) == true ? _item21 : null)?.TryGetValue("private", out var _item22) == true ? _item22 : null));
+        string apiUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item18) == true ? _item18 : null)?.TryGetValue("private", out var _item19) == true ? _item19 : null));
         string url = ((apiUrl + "/") + this.uid);
         WebSocketClient client = this.client(url);
         string messageHash = "authenticated";
@@ -926,7 +920,7 @@ public partial class woo : ccxt.woo
     {
         parameters ??= new Dictionary<string, object>();
         await this.authenticate(parameters);
-        string apiUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item23) == true ? _item23 : null)?.TryGetValue("private", out var _item24) == true ? _item24 : null));
+        string apiUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item20) == true ? _item20 : null)?.TryGetValue("private", out var _item21) == true ? _item21 : null));
         string url = ((apiUrl + "/") + this.uid);
         Int64 requestId = this.requestId(url);
         Dictionary<string, object> subscribe = new Dictionary<string, object>() { { "id", requestId } };
@@ -938,7 +932,7 @@ public partial class woo : ccxt.woo
     {
         parameters ??= new Dictionary<string, object>();
         await this.authenticate(parameters);
-        string apiUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item25) == true ? _item25 : null)?.TryGetValue("private", out var _item26) == true ? _item26 : null));
+        string apiUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item22) == true ? _item22 : null)?.TryGetValue("private", out var _item23) == true ? _item23 : null));
         string url = ((apiUrl + "/") + this.uid);
         Int64 requestId = this.requestId(url);
         Dictionary<string, object> subscribe = new Dictionary<string, object>() { { "id", requestId } };
@@ -1266,7 +1260,7 @@ public partial class woo : ccxt.woo
         }
         ccxt.Trade trade = this.parseWsTrade(message);
         myTrades.append(ccxt.BaseExchange.FromTrade(trade));
-        string tradeSymbol = (trade.symbol is { Length: > 0 } _text27 ? _text27 : "");
+        string tradeSymbol = (trade.symbol is { Length: > 0 } _text24 ? _text24 : "");
         string messageHash = ("myTrades:" + tradeSymbol);
         client.resolve(myTrades, messageHash);
         messageHash = "myTrades";
@@ -1313,7 +1307,7 @@ public partial class woo : ccxt.woo
         {
             messageHashes.Add("positions");
         }
-        string apiUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item28) == true ? _item28 : null)?.TryGetValue("private", out var _item29) == true ? _item29 : null));
+        string apiUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item25) == true ? _item25 : null)?.TryGetValue("private", out var _item26) == true ? _item26 : null));
         string url = ((apiUrl + "/") + this.uid);
         WebSocketClient client = this.client(url);
         this.setPositionsCache(client, symbolsNormalized);

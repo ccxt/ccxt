@@ -67,22 +67,19 @@ public class Aster extends AsterApi {
     }
 
     /**
-     * @method
-     * @name aster#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#trading-specification-information
      * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#exchange-information
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> sapiResult = (this.sapiPublicGetV3ExchangeInfo(parameters)).join();
-        List<Object> sapiRows = (List<Object>) (Object) (this.safeList(sapiResult, "assets", new ArrayList<Object>()));
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> sapiResult = (this.sapiPublicGetV3ExchangeInfo(params)).join();
+        List<Object> sapiRows = this.safeList(sapiResult, "assets", new ArrayList<Object>());
         //
         //     [
         //         {
@@ -129,27 +126,23 @@ public class Aster extends AsterApi {
     }
 
     /**
-     * @method
-     * @name aster#fetchMarkets
      * @description retrieves data on all markets for bigone
      * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#trading-specification-information
      * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#exchange-information
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.sapiPublicGetV3ExchangeInfo(parameters), this.fapiPublicGetV3ExchangeInfo(parameters)));
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.sapiPublicGetV3ExchangeInfo(params), this.fapiPublicGetV3ExchangeInfo(params)));
         (promises).add(this.signIn(new HashMap<String, Object>()));
         List<Object> results = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         Map<String, Object> sapiResult = this.safeDict(results, 0L, new HashMap<String, Object>());
-        List<Object> sapiRows = (List<Object>) (Object) (this.safeList(sapiResult, "symbols", new ArrayList<Object>()));
+        List<Object> sapiRows = this.safeList(sapiResult, "symbols", new ArrayList<Object>());
         Map<String, Object> fapiResult = this.safeDict(results, 1L, new HashMap<String, Object>());
-        List<Object> fapiRows = (List<Object>) (Object) (this.safeList(fapiResult, "symbols", new ArrayList<Object>()));
+        List<Object> fapiRows = this.safeList(fapiResult, "symbols", new ArrayList<Object>());
         //
         // example:
         //
@@ -297,11 +290,11 @@ public class Aster extends AsterApi {
             symbol = ((base + "/") + quote);
         }
         // filters
-        List<Object> filters = (List<Object>) (Object) (this.safeList(market, "filters", new ArrayList<Object>()));
+        List<Object> filters = this.safeList(market, "filters", new ArrayList<Object>());
         Map<String, Object> filtersByType = this.indexBy(filters, "filterType");
-        Map<String, Object> filterNotional = this.safeDict2(filtersByType, "MIN_NOTIONAL", "NOTIONAL", (Map<String, Object>) null);
-        Map<String, Object> filterPrice = this.safeDict(filtersByType, "PRICE_FILTER", (Map<String, Object>) null);
-        Map<String, Object> filterLotSize = this.safeDict(filtersByType, "LOT_SIZE", (Map<String, Object>) null);
+        Map<String, Object> filterNotional = this.safeDict2(filtersByType, "MIN_NOTIONAL", "NOTIONAL", null);
+        Map<String, Object> filterPrice = this.safeDict(filtersByType, "PRICE_FILTER", null);
+        Map<String, Object> filterLotSize = this.safeDict(filtersByType, "LOT_SIZE", null);
         Map<String, Object> filterMarketLotSize = this.safeDict(filtersByType, "MARKET_LOT_SIZE", new HashMap<String, Object>());
         Double pricePrecision = this.safeNumber(filterPrice, "tickSize", null);
         if (((pricePrecision) == null)) {
@@ -369,21 +362,18 @@ public class Aster extends AsterApi {
     }
 
     /**
-     * @method
-     * @name aster#fetchTime
      * @description fetches the current integer timestamp in milliseconds from the exchange server
      * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#get-server-time
      * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#check-server-time
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(params));
     }
 
-    private Long fetchTimeCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTime", (Map<String, Object>) null, parameters, null);
+    private Long fetchTimeCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTime", null, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Map<String, Object> response = (((java.util.Objects.equals(marketType, "swap"))) ? ((this.fapiPublicGetV3Time(paramsMarketType)).join()) : ((this.sapiPublicGetV3Time(paramsMarketType)).join()));
@@ -420,29 +410,22 @@ public class Aster extends AsterApi {
     }
 
     /**
-     * @method
-     * @name aster#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#k-line-data
      * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#klinecandlestick-data
      * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#index-price-klinecandlestick-data
      * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#mark-price-klinecandlestick-data
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.price] "mark" or "index" for mark price and index price candles
      * @param {int} [params.until] the latest time in ms to fetch orders for
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -454,7 +437,7 @@ public class Aster extends AsterApi {
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 1500L));
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, parameters, 1.0);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, params, 1.0);
         Map<String, Object> requestUntil = _arr0.first();
         Map<String, Object> paramsUntil = _arr0.second();
         (requestUntil).put("interval", this.safeString(this.timeframes, timeframe, timeframe));
@@ -463,7 +446,7 @@ public class Aster extends AsterApi {
         (requestUntil).put(symbolKey, ((market) == null ? null : (market).get("id")));
         Map<String, Object> paramsOmitted = this.omit(paramsUntil, "price");
         List<Object> response = (this.fetchKlinesByPrice(market, price, this.extend(requestUntil, paramsOmitted))).join();
-        return this.parseOHLCVs(this.toArray(response), market, timeframe, since, limit, false);
+        return BaseExchange.toArray(this.parseOHLCVs(this.toArray(response), market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
     }
 
     public CompletableFuture<List<Object>> fetchKlinesByPrice(Map<String, Object> market, String price, Map<String, Object> request) {
@@ -603,25 +586,18 @@ public class Aster extends AsterApi {
     }
 
     /**
-     * @method
-     * @name aster#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#recent-trades-list
      * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#recent-trades-aggregated
      * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#recent-trades-list
      * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#compressedaggregate-trades-list
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -632,13 +608,13 @@ public class Aster extends AsterApi {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 1000L));
         }
         Boolean sinceDefined = ((since) != null);
-        Boolean untilDefined = (((parameters) != null && (parameters).containsKey("until")));
+        Boolean untilDefined = (((params) != null && (params).containsKey("until")));
         if (Boolean.TRUE.equals(sinceDefined)) {
             (request).put("startTime", since);
         }
-        Map<String, Object> paramsUntil = parameters;
+        Map<String, Object> paramsUntil = params;
         if (Boolean.TRUE.equals(untilDefined)) {
-            Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, parameters, 1.0);
+            Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, params, 1.0);
             request = _arr0.first();
             paramsUntil = _arr0.second();
         }
@@ -662,7 +638,7 @@ public class Aster extends AsterApi {
             //     }
             // ]
             //
-            return this.parseTrades(trades, market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
         } else {
             List<Object> trades2 = (((Boolean.TRUE.equals(swap))) ? ((this.fapiPublicGetV3Trades(query)).join()) : ((this.sapiPublicGetV3Trades(query)).join()));
             //
@@ -679,37 +655,30 @@ public class Aster extends AsterApi {
             //            "isBuyerMaker": false
             //        }, ...
             //
-            return this.parseTrades(trades2, market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseTrades(trades2, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
         }
     }
 
     /**
-     * @method
-     * @name aster#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://asterdex.github.io/aster-api-website/spot-v3/account%26trades/#account-trade-history-user_data
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#account-trade-list-user_data
-     * @param {string} [symbol] unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms for the ending date filter, default is undefined
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarketsAndSignIn()).join();
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchMyTrades", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchMyTrades", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if (((since) != null)) {
@@ -746,26 +715,20 @@ public class Aster extends AsterApi {
         //     "positionSide": "BOTH",      // only in SPOT
         // }
         //
-        return this.parseTrades(response, market, since, limit, paramsUntil);
+        return BaseExchange.toArray(this.parseTrades(response, market, since, limit, paramsUntil), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name aster#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#depth-information
      * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#order-book
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -775,7 +738,7 @@ public class Aster extends AsterApi {
         if (((limit) != null)) {
             (request).put("limit", this.findNearestCeiling(new ArrayList<Object>(Arrays.asList(5L, 10L, 20L, 50L, 100L, 500L, 1000L)), limit));
         }
-        Map<String, Object> query = this.extend(request, parameters);
+        Map<String, Object> query = this.extend(request, params);
         Map<String, Object> response = (((Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) ? ((this.fapiPublicGetV3Depth(query)).join()) : ((this.sapiPublicGetV3Depth(query)).join()));
         //
         // both SPOT & PERP has same format
@@ -799,7 +762,7 @@ public class Aster extends AsterApi {
         //     }
         //
         Long timestamp = this.safeInteger(response, "T");
-        return this.parseOrderBook(response, symbol, timestamp, "bids", "asks", null, null, null);
+        return new OrderBook(this.parseOrderBook(response, symbol, timestamp, "bids", "asks", null, null, null));
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -889,28 +852,23 @@ public class Aster extends AsterApi {
     }
 
     /**
-     * @method
-     * @name aster#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#24h-price-change
      * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#24hr-ticker-price-change-statistics
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> query = this.extend(request, parameters);
+        Map<String, Object> query = this.extend(request, params);
         Map<String, Object> response = (Map<String, Object>) (Object) ((((Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) ? ((this.fapiPublicGetV3Ticker24hr(query)).join()) : ((this.sapiPublicGetV3Ticker24hr(query)).join())));
         //
         // both SPOT & PERP has same format
@@ -940,33 +898,29 @@ public class Aster extends AsterApi {
         //        "askQty": "0.32399"            // only in SPOT
         //    }
         //
-        return this.parseTicker(this.extend(new HashMap<String, Object>(), response), market);
+        return new Ticker(this.parseTicker(this.extend(new HashMap<String, Object>(), response), market));
     }
 
     /**
-     * @method
-     * @name aster#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#24h-price-change
      * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#24hr-ticker-price-change-statistics
      * @param {string[]} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subType] "linear" or "inverse"
      * @param {string} [params.type] 'spot', 'option', use params["subType"] for swap and future markets
-     * @returns {object} an array of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
         Map<String, Object> market = this.getMarketFromSymbols(symbolsNormalized);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTickers", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTickers", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         //
@@ -998,36 +952,33 @@ public class Aster extends AsterApi {
         //     ]
         //
         if (java.util.Objects.equals(marketType, "swap")) {
-            return this.parseTickers((this.fapiPublicGetV3Ticker24hr(paramsMarketType)).join(), symbolsNormalized, new HashMap<String, Object>());
+            return new Tickers(this.parseTickers((this.fapiPublicGetV3Ticker24hr(paramsMarketType)).join(), symbolsNormalized, new HashMap<String, Object>()));
         } else if (java.util.Objects.equals(marketType, "spot")) {
-            return this.parseTickers((this.sapiPublicGetV3Ticker24hr(paramsMarketType)).join(), symbolsNormalized, new HashMap<String, Object>());
+            return new Tickers(this.parseTickers((this.sapiPublicGetV3Ticker24hr(paramsMarketType)).join(), symbolsNormalized, new HashMap<String, Object>()));
         }
-        return this.parseTickers(null, symbolsNormalized, new HashMap<String, Object>());
+        return new Tickers(this.parseTickers(null, symbolsNormalized, new HashMap<String, Object>()));
     }
 
     /**
-     * @method
-     * @name aster#fetchLastPrices
      * @description fetches the last price for multiple markets
      * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#latest-price
      * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#symbol-price-ticker
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the last prices
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subType] "linear" or "inverse"
      * @returns {object} a dictionary of lastprices structures
      */
-    public CompletableFuture<LastPrices> fetchLastPrices(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLastPricesCore(symbols, parameters)).thenApply(LastPrices::new);
+    public CompletableFuture<LastPrices> fetchLastPrices(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLastPricesCore(symbols, params));
     }
 
-    private Object fetchLastPricesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private LastPrices fetchLastPricesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
         Map<String, Object> market = this.getMarketFromSymbols(symbolsNormalized);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchLastPrices", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchLastPrices", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if ((((!java.util.Objects.equals(marketType, "swap"))) && ((!java.util.Objects.equals(marketType, "spot"))))) {
@@ -1049,16 +1000,16 @@ public class Aster extends AsterApi {
         if (((response) == null)) {
             throw new NullResponse((this.id + " fetchLastPrices() returned empty response"));
         }
-        List<Object> rows = (List<Object>) (Object) (this.toArray(response));
+        List<Object> rows = this.toArray(response);
         List<Object> results = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (rows).size()); i++) {
             String marketId = this.safeString(((rows) == null || (i) < 0 || (i) >= (rows).size() ? null : (rows).get(i)), "symbol");
-            Map<String, Object> safeMarket = this.safeMarket(marketId, (Map<String, Object>) null, null, marketType);
+            Map<String, Object> safeMarket = this.safeMarket(marketId, null, null, marketType);
             Map<String, Object> priceData = this.extend(this.parseLastPrice(this.extend(new HashMap<String, Object>(), ((rows) == null || (i) < 0 || (i) >= (rows).size() ? null : (rows).get(i))), safeMarket), paramsMarketType);
             (results).add(priceData);
         }
         List<String> symbolsNormalized2 = this.marketSymbols(symbolsNormalized, null, true, false, false);
-        return this.indexBy(this.filterByArray(results, "symbol", symbolsNormalized2, false), "symbol");
+        return new LastPrices(this.indexBy(this.filterByArray(results, "symbol", symbolsNormalized2, false), "symbol"));
     }
 
     public Map<String, Object> parseLastPrice(Map<String, Object> entry, Map<String, Object> market) {
@@ -1083,32 +1034,28 @@ public class Aster extends AsterApi {
     }
 
     /**
-     * @method
-     * @name aster#fetchBidsAsks
      * @description fetches the bid and ask price and volume for multiple markets
      * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#current-best-order
      * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#symbol-order-book-ticker
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subType] "linear" or "inverse"
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchBidsAsks(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBidsAsksCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchBidsAsks(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBidsAsksCore(symbols, params));
     }
 
-    private Object fetchBidsAsksCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchBidsAsksCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
         Map<String, Object> market = this.getMarketFromSymbols(symbolsNormalized);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBidsAsks", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBidsAsks", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if ((((!java.util.Objects.equals(marketType, "swap"))) && ((!java.util.Objects.equals(marketType, "spot"))))) {
-            return this.parseTickers(null, symbolsNormalized, new HashMap<String, Object>());
+            return new Tickers(this.parseTickers(null, symbolsNormalized, new HashMap<String, Object>()));
         }
         List<Object> response = (((java.util.Objects.equals(marketType, "swap"))) ? ((this.fapiPublicGetV3TickerBookTicker(paramsMarketType)).join()) : ((this.sapiPublicGetV3TickerBookTicker(paramsMarketType)).join()));
         //
@@ -1125,7 +1072,7 @@ public class Aster extends AsterApi {
         //            "lastUpdateId": "453174307613"   // only in PERP
         //        }, ...
         //
-        return this.parseTickers(response, symbolsNormalized, new HashMap<String, Object>());
+        return new Tickers(this.parseTickers(response, symbolsNormalized, new HashMap<String, Object>()));
     }
 
     public Map<String, Object> parseFundingRate(Map<String, Object> contract, Map<String, Object> market) {
@@ -1185,20 +1132,15 @@ public class Aster extends AsterApi {
     }
 
     /**
-     * @method
-     * @name aster#fetchFundingRate
      * @description fetch the current funding rate
      * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#symbol-price-ticker
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, params));
     }
 
-    private Object fetchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchFundingRate() requires a symbol argument"));
         }
@@ -1208,7 +1150,7 @@ public class Aster extends AsterApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Object response = (this.fapiPublicGetV3PremiumIndex(this.extend(request, parameters))).join();
+        Object response = (this.fapiPublicGetV3PremiumIndex(this.extend(request, params))).join();
         //
         //     {
         //         "symbol": "BTCUSDT",
@@ -1221,29 +1163,24 @@ public class Aster extends AsterApi {
         //         "time": 1750146970000
         //     }
         //
-        return this.parseFundingRate(this.extend(new HashMap<String, Object>(), response), market);
+        return new FundingRate(this.parseFundingRate(this.extend(new HashMap<String, Object>(), response), market));
     }
 
     /**
-     * @method
-     * @name aster#fetchFundingRates
      * @description fetch the current funding rate for multiple symbols
      * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#symbol-price-ticker
-     * @param {string[]} [symbols] list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, parameters)).thenApply(FundingRates::new);
+    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, params));
     }
 
-    private Object fetchFundingRatesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRates fetchFundingRatesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Object response = (this.fapiPublicGetV3PremiumIndex(this.extend(parameters))).join();
+        Object response = (this.fapiPublicGetV3PremiumIndex(this.extend(params))).join();
         //
         //     [
         //         {
@@ -1258,29 +1195,24 @@ public class Aster extends AsterApi {
         //         }
         //     ]
         //
-        return this.parseFundingRates(this.toArray(response), symbolsNormalized);
+        return new FundingRates(this.parseFundingRates(this.toArray(response), symbolsNormalized));
     }
 
     /**
-     * @method
-     * @name aster#fetchFundingIntervals
      * @description fetch the funding rate interval for multiple markets
      * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#get-funding-rate-config
-     * @param {string[]} [symbols] list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRates> fetchFundingIntervals(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingIntervalsCore(symbols, parameters)).thenApply(FundingRates::new);
+    public CompletableFuture<FundingRates> fetchFundingIntervals(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingIntervalsCore(symbols, params));
     }
 
-    private Object fetchFundingIntervalsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRates fetchFundingIntervalsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        List<Object> response = (this.fapiPublicGetV3FundingInfo(parameters)).join();
+        List<Object> response = (this.fapiPublicGetV3FundingInfo(params)).join();
         //
         //     [
         //         {
@@ -1293,32 +1225,28 @@ public class Aster extends AsterApi {
         //         }
         //     ]
         //
-        return this.parseFundingRates(response, symbolsNormalized);
+        return new FundingRates(this.parseFundingRates(response, symbolsNormalized));
     }
 
     /**
-     * @method
-     * @name aster#fetchFundingRateHistory
      * @description fetches historical funding rate prices
      * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#get-funding-rate-history
      * @param {string} symbol unified symbol of the market to fetch the funding rate history for
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest funding rate
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
-    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingRateHistory ? (FundingRateHistory) _el : new FundingRateHistory(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingRateHistory> fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
@@ -1329,7 +1257,7 @@ public class Aster extends AsterApi {
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 1000L));
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, parameters, 1.0);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, params, 1.0);
         Map<String, Object> requestUntil = _arr0.first();
         Map<String, Object> paramsUntil = _arr0.second();
         List<Object> response = (this.fapiPublicGetV3FundingRate(this.extend(requestUntil, paramsUntil))).join();
@@ -1342,7 +1270,7 @@ public class Aster extends AsterApi {
         //         }
         //     ]
         //
-        return this.parseFundingRateHistories(response, market, null, null);
+        return BaseExchange.toArray(this.parseFundingRateHistories(response, market, null, null), FundingRateHistory.class, FundingRateHistory::new);
     }
 
     public Map<String, Object> parseFundingRateHistory(Map<String, Object> contract, Map<String, Object> market) {
@@ -1356,7 +1284,7 @@ public class Aster extends AsterApi {
         Long timestamp = this.safeInteger(contract, "fundingTime");
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", contract);
-        _m0.put("symbol", this.safeSymbol(this.safeString(contract, "symbol"), (Map<String, Object>) null, null, "swap"));
+        _m0.put("symbol", this.safeSymbol(this.safeString(contract, "symbol"), null, null, "swap"));
         _m0.put("fundingRate", this.safeNumber(contract, "fundingRate", null));
         _m0.put("timestamp", timestamp);
         _m0.put("datetime", this.iso8601(timestamp));
@@ -1364,24 +1292,20 @@ public class Aster extends AsterApi {
     }
 
     /**
-     * @method
-     * @name aster#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://asterdex.github.io/aster-api-website/spot-v3/account%26trades/#account-information-user_data
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#futures-account-balance-v3-user_data
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subType] "linear" or "inverse"
      * @param {string} [params.type] 'spot', 'option', use params["subType"] for swap and future markets
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarketsAndSignIn()).join();
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBalance", (Map<String, Object>) null, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBalance", null, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if (java.util.Objects.equals(marketType, "swap")) {
@@ -1400,10 +1324,10 @@ public class Aster extends AsterApi {
             //            "updateTime": "0"
             //        }, ...
             //
-            return this.parseBalanceList(balances);
+            return new Balances(this.parseBalanceList(balances));
         } else if (java.util.Objects.equals(marketType, "spot")) {
             Map<String, Object> account = (this.sapiPrivateGetV3Account(paramsMarketType)).join();
-            List<Object> balances2 = (List<Object>) (Object) (this.safeList(account, "balances", new ArrayList<Object>()));
+            List<Object> balances2 = this.safeList(account, "balances", new ArrayList<Object>());
             //
             //     [
             //         {
@@ -1413,17 +1337,17 @@ public class Aster extends AsterApi {
             //         }
             //     ]
             //
-            return this.parseBalanceList(balances2);
+            return new Balances(this.parseBalanceList(balances2));
         }
-        return this.parseBalanceList(new ArrayList<Object>());
+        return new Balances(this.parseBalanceList(new ArrayList<Object>()));
     }
 
     public Balances parseBalanceList(List<Object> response) {
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
-        List<Object> rows = (List<Object>) (Object) (this.toArray(response));
+        List<Object> rows = this.toArray(response);
         for (int i = 0; i < (int) ((long) (rows).size()); i++) {
-            Map<String, Object> balance = this.safeDict(rows, i, (Map<String, Object>) null);
+            Map<String, Object> balance = this.safeDict(rows, i, null);
             String currencyId = this.safeString(balance, "asset");
             String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> account = this.account();
@@ -1438,21 +1362,16 @@ public class Aster extends AsterApi {
     }
 
     /**
-     * @method
-     * @name aster#setMarginMode
      * @description set margin mode to 'cross' or 'isolated'
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#change-margin-type-trade
      * @param {string} marginMode 'cross' or 'isolated'
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, parameters));
+    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, params));
     }
 
-    private Map<String, Object> setMarginModeCore(String marginMode, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setMarginModeCore(String marginMode, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setMarginMode() requires a symbol argument"));
         }
@@ -1466,7 +1385,7 @@ public class Aster extends AsterApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("marginType", marginModeValue);
-        Map<String, Object> response = (this.fapiPrivatePostV3MarginType(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.fapiPrivatePostV3MarginType(this.extend(request, params))).join();
         //
         //     { "code": 200,"msg": "success" }
         //
@@ -1474,21 +1393,17 @@ public class Aster extends AsterApi {
     }
 
     /**
-     * @method
-     * @name aster#fetchPositionMode
      * @description fetchs the position mode, hedged or one way, hedged for aster is set identically for all linear markets or all inverse markets
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#get-current-position-modeuser_data
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an object detailing whether the market is in hedged or one-way mode
      */
-    public CompletableFuture<PositionModeInfo> fetchPositionMode(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionModeCore(symbol, parameters)).thenApply(PositionModeInfo::new);
+    public CompletableFuture<PositionModeInfo> fetchPositionMode(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionModeCore(symbol, params));
     }
 
-    private Object fetchPositionModeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.fapiPrivateGetV3PositionSideDual(parameters)).join();
+    private PositionModeInfo fetchPositionModeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.fapiPrivateGetV3PositionSideDual(params)).join();
         //
         //     {
         //         "dualSidePosition": true // "true": Hedge Mode; "false": One-way Mode
@@ -1497,25 +1412,21 @@ public class Aster extends AsterApi {
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
         _m0.put("hedged", this.safeBool(response, "dualSidePosition", null));
-        return _m0;
+        return new PositionModeInfo(_m0);
     }
 
     /**
-     * @method
-     * @name aster#setPositionMode
      * @description set hedged to true or false for a market
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#change-position-modetrade
      * @param {bool} hedged set to true to use dualSidePosition
      * @param {string} symbol not used by setPositionMode ()
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setPositionMode(Boolean hedged, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setPositionModeCore(hedged, symbol, parameters));
+    public CompletableFuture<Map<String, Object>> setPositionMode(Boolean hedged, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setPositionModeCore(hedged, symbol, params));
     }
 
-    private Map<String, Object> setPositionModeCore(Boolean hedged, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setPositionModeCore(Boolean hedged, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String strValue = "false";
         if (Boolean.TRUE.equals(hedged)) {
             strValue = "true";
@@ -1528,7 +1439,7 @@ public class Aster extends AsterApi {
         //         "msg": "success"
         //     }
         //
-        return (this.fapiPrivatePostV3PositionSideDual(this.extend(request, parameters))).join();
+        return (this.fapiPrivatePostV3PositionSideDual(this.extend(request, params))).join();
     }
 
     public Map<String, Object> parseTradingFee(Map<String, Object> fee, Map<String, Object> market) {
@@ -1546,26 +1457,21 @@ public class Aster extends AsterApi {
     }
 
     /**
-     * @method
-     * @name aster#fetchTradingFee
      * @description fetch the trading fees for a market
      * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#get-symbol-fees
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#user-commission-rate-user_data
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, parameters)).thenApply(TradingFeeInterface::new);
+    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, params));
     }
 
-    private Object fetchTradingFeeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFeeInterface fetchTradingFeeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarketsAndSignIn()).join();
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> query = this.extend(request, parameters);
+        Map<String, Object> query = this.extend(request, params);
         Map<String, Object> response = (((Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) ? ((this.fapiPrivateGetV3CommissionRate(query)).join()) : ((this.sapiPrivateGetV3CommissionRate(query)).join()));
         //
         // both SPOT & SWAP has same format
@@ -1576,7 +1482,7 @@ public class Aster extends AsterApi {
         //         "takerCommissionRate": "0.0004"
         //     }
         //
-        return this.parseTradingFee(response, market);
+        return new TradingFeeInterface(this.parseTradingFee(response, market));
     }
 
     public String parseOrderStatus(String status) {
@@ -1696,23 +1602,18 @@ public class Aster extends AsterApi {
     }
 
     /**
-     * @method
-     * @name aster#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://asterdex.github.io/aster-api-website/spot-v3/account%26trades/#query-order-user_data
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#query-order-user_data
      * @param {string} id the order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.clientOrderId] a unique id for the order
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOrder() requires a symbol argument"));
         }
@@ -1720,8 +1621,8 @@ public class Aster extends AsterApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        String clientOrderId = this.safeString2(parameters, "clientOrderId", "clientOid");
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("clientOrderId", "clientOid")));
+        String clientOrderId = this.safeString2(params, "clientOrderId", "clientOid");
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("clientOrderId", "clientOid")));
         if (((clientOrderId) != null)) {
             (request).put("origClientOrderId", clientOrderId);
         } else {
@@ -1758,26 +1659,20 @@ public class Aster extends AsterApi {
         //        "newChainData": { "hash": "0x46aed5...67bdbec8ba" }   // only in SWAP
         //    }
         //
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     /**
-     * @method
-     * @name aster#fetchOpenOrder
      * @description fetch an open order by the id
      * @see https://asterdex.github.io/aster-api-website/spot-v3/account%26trades/#query-current-open-order-user_data
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#query-current-open-order-user_data
-     * @param {string} id order id
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOpenOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOpenOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrderCore(id, symbol, params));
     }
 
-    private Object fetchOpenOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOpenOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOpenOrder() requires a symbol argument"));
         }
@@ -1785,8 +1680,8 @@ public class Aster extends AsterApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        String clientOrderId = this.safeString2(parameters, "clientOrderId", "clientOid");
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("clientOrderId", "clientOid")));
+        String clientOrderId = this.safeString2(params, "clientOrderId", "clientOid");
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("clientOrderId", "clientOid")));
         if (((clientOrderId) != null)) {
             (request).put("origClientOrderId", clientOrderId);
         } else {
@@ -1823,28 +1718,21 @@ public class Aster extends AsterApi {
         //        "newChainData": { "hash": "0x46aed5...67bdbec8ba" }   // only in SWAP
         //    }
         //
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     /**
-     * @method
-     * @name aster#fetchOrders
      * @description fetches information on multiple orders made by the user
      * @see https://asterdex.github.io/aster-api-website/spot-v3/account%26trades/#query-all-orders-user_data
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#all-orders-user_data
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch orders for
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOrders() requires a symbol argument"));
         }
@@ -1858,7 +1746,7 @@ public class Aster extends AsterApi {
         if (((since) != null)) {
             (request).put("startTime", since);
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, parameters, 1.0);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, params, 1.0);
         Map<String, Object> requestUntil = _arr0.first();
         Map<String, Object> paramsUntil = _arr0.second();
         Map<String, Object> query = this.extend(requestUntil, paramsUntil);
@@ -1893,32 +1781,26 @@ public class Aster extends AsterApi {
         //            "newChainData": { "hash": "0xe17d3d5b...dbca8b01" }      // only in PERP
         //        }, ...
         //
-        return this.parseOrders(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(response, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name aster#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://asterdex.github.io/aster-api-website/spot-v3/account%26trades/#current-open-orders-user_data
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#current-all-open-orders-user_data
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subType] "linear" or "inverse"
      * @param {string} [params.type] 'spot', 'option', use params["subType"] for swap and future markets
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarketsAndSignIn()).join();
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
@@ -1931,7 +1813,7 @@ public class Aster extends AsterApi {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOpenOrders", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOpenOrders", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<Object, Map<String, Object>> _arr1 = this.handleSubTypeAndParams("fetchOpenOrders", market, paramsMarketType, null);
@@ -1939,7 +1821,7 @@ public class Aster extends AsterApi {
         Map<String, Object> paramsSubType = _arr1.second();
         if (Boolean.TRUE.equals(this.isLinear(marketType, subType))) {
             List<Object> orders = (this.fapiPrivateGetV3OpenOrders(this.extend(request, paramsSubType))).join();
-            return this.parseOrders(orders, market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseOrders(orders, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
         }
         List<Object> response = (((java.util.Objects.equals(marketType, "spot"))) ? ((this.sapiPrivateGetV3OpenOrders(this.extend(request, paramsSubType))).join()) : (null));
         //
@@ -1973,21 +1855,17 @@ public class Aster extends AsterApi {
         //        }
         //    ]
         //
-        return this.parseOrders(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(response, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name aster#createOrder
      * @description create a trade order
      * @see https://asterdex.github.io/aster-api-website/spot-v3/account%26trades/#place-order-trade
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#new-order-trade
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit' or 'STOP' or 'STOP_MARKET' or 'TAKE_PROFIT' or 'TAKE_PROFIT_MARKET' or 'TRAILING_STOP_MARKET'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of you want to trade in units of the base currency
      * @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.reduceOnly] for swap and future reduceOnly is a string 'true' or 'false' that cant be sent with close position set to true or in hedge mode. For spot margin and option reduceOnly is a boolean.
      * @param {boolean} [params.test] whether to use the test endpoint or not, default is false
      * @param {float} [params.trailingPercent] the percent to trail away from the current market price
@@ -1996,17 +1874,16 @@ public class Aster extends AsterApi {
      * @param {float} [params.triggerPrice] the price that a trigger order is triggered at
      * @param {float} [params.stopLossPrice] the price that a stop loss order is triggered at
      * @param {float} [params.takeProfitPrice] the price that a take profit order is triggered at
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarketsAndSignIn()).join();
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> request = this.createOrderRequest(symbol, type, side, amount, price, parameters);
+        Map<String, Object> request = this.createOrderRequest(symbol, type, side, amount, price, params);
         Map<String, Object> response = (((Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) ? ((this.fapiPrivatePostV3Order(request)).join()) : ((this.sapiPrivatePostV3Order(request)).join()));
         //
         // SPOT & SWAP has similar responses
@@ -2038,33 +1915,29 @@ public class Aster extends AsterApi {
         //        "newChainData": { "hash": "0x46ae....c8ba" }      // only in PERP
         //    }
         //
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     /**
-     * @method
-     * @name aster#createOrders
      * @description create a list of trade orders
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#new-order-trade
      * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, params));
     }
 
-    private Object createOrdersCore(List<?> orders, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> createOrdersCore(List<?> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarketsAndSignIn()).join();
         List<Object> ordersRequests = new ArrayList<Object>();
-        List<String> orderSymbols = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> orderSymbols = new ArrayList<String>();
         Long ordersLength = Long.valueOf((long) (orders).size());
         if (((ordersLength) != null && ((ordersLength).longValue() > (5L)))) {
             throw new InvalidOrder((this.id + " createOrders() order list max 5 orders"));
         }
         for (int i = 0; i < java.util.Objects.requireNonNullElse(ordersLength, 0L).intValue(); i++) {
-            Map<String, Object> rawOrder = this.safeDict(orders, i, (Map<String, Object>) null);
+            Map<String, Object> rawOrder = this.safeDict(orders, i, null);
             String marketId = this.safeString(rawOrder, "symbol");
             Map<String, Object> currentMarket = this.market(marketId);
             (orderSymbols).add((String) (((currentMarket) == null ? null : (currentMarket).get("symbol"))));
@@ -2083,7 +1956,7 @@ public class Aster extends AsterApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("batchOrders", ordersRequests);
-        List<Object> response = (this.fapiPrivatePostV3BatchOrders(this.extend(request, parameters))).join();
+        List<Object> response = (this.fapiPrivatePostV3BatchOrders(this.extend(request, params))).join();
         //
         //    [
         //        {
@@ -2114,11 +1987,11 @@ public class Aster extends AsterApi {
         //        }
         //    ]
         //
-        return this.parseOrders(response, null, null, null, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(response, null, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
-    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((type) == null)) {
             throw new ArgumentsRequired((this.id + " requires a type argument"));
         }
@@ -2126,16 +1999,11 @@ public class Aster extends AsterApi {
             throw new ArgumentsRequired((this.id + " requires a side argument"));
         }
         /**
-         * @method
-         * @ignore
-         * @name aster#createOrderRequest
          * @description helper function to build the request
-         * @param {string} symbol unified symbol of the market to create an order in
          * @param {string} type 'market' or 'limit'
          * @param {string} side 'buy' or 'sell'
          * @param {float} amount how much you want to trade in units of the base currency
          * @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {object} request to be sent to the exchange
          */
         Map<String, Object> market = this.market(symbol);
@@ -2145,16 +2013,16 @@ public class Aster extends AsterApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("side", (side).toUpperCase());
-        String clientOrderId = this.safeString2(parameters, "newClientOrderId", "clientOrderId");
+        String clientOrderId = this.safeString2(params, "newClientOrderId", "clientOrderId");
         if (((clientOrderId) != null)) {
             (request).put("newClientOrderId", clientOrderId);
         }
-        String triggerPrice = this.safeString2(parameters, "triggerPrice", "stopPrice");
-        String stopLossPrice = this.safeString(parameters, "stopLossPrice", triggerPrice);
-        String takeProfitPrice = this.safeString(parameters, "takeProfitPrice");
-        String trailingDelta = this.safeString(parameters, "trailingDelta");
-        String trailingTriggerPrice = this.safeString2(parameters, "trailingTriggerPrice", "activationPrice");
-        String trailingPercent = this.safeStringN(parameters, new ArrayList<String>(Arrays.asList("trailingPercent", "callbackRate", "trailingDelta")));
+        String triggerPrice = this.safeString2(params, "triggerPrice", "stopPrice");
+        String stopLossPrice = this.safeString(params, "stopLossPrice", triggerPrice);
+        String takeProfitPrice = this.safeString(params, "takeProfitPrice");
+        String trailingDelta = this.safeString(params, "trailingDelta");
+        String trailingTriggerPrice = this.safeString2(params, "trailingTriggerPrice", "activationPrice");
+        String trailingPercent = this.safeStringN(params, new ArrayList<String>(Arrays.asList("trailingPercent", "callbackRate", "trailingDelta")));
         Boolean isTrailingPercentOrder = ((trailingPercent) != null);
         Boolean isStopLoss = ((((stopLossPrice) != null)) || (((trailingDelta) != null)));
         Boolean isTakeProfit = ((takeProfitPrice) != null);
@@ -2183,7 +2051,7 @@ public class Aster extends AsterApi {
                 uppercaseType = "TAKE_PROFIT";
             }
         }
-        Boolean postOnly = this.isPostOnly(isMarketOrder, false, parameters);
+        Boolean postOnly = this.isPostOnly(isMarketOrder, false, params);
         if (Boolean.TRUE.equals(postOnly)) {
             (request).put("timeInForce", "GTX");
         }
@@ -2192,7 +2060,7 @@ public class Aster extends AsterApi {
         //       STOP/TAKE_PROFIT quantity, price, stopPrice; STOP_MARKET/TAKE_PROFIT_MARKET quantity, stopPrice
         // future: LIMIT timeInForce, quantity, price; MARKET quantity; STOP/TAKE_PROFIT quantity, price, stopPrice;
         //       STOP_MARKET/TAKE_PROFIT_MARKET stopPrice; TRAILING_STOP_MARKET callbackRate
-        Boolean closePosition = this.safeBool(parameters, "closePosition", false);
+        Boolean closePosition = this.safeBool(params, "closePosition", false);
         Boolean timeInForceIsRequired = false;
         Boolean priceIsRequired = false;
         Boolean triggerPriceIsRequired = false;
@@ -2202,7 +2070,7 @@ public class Aster extends AsterApi {
             if (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) {
                 Boolean quoteOrderQty = (Boolean) (this.handleOption("createOrder", "quoteOrderQty", true));
                 if (java.util.Objects.equals(quoteOrderQty, true)) {
-                    String quoteOrderQtyNew = this.safeString2(parameters, "quoteOrderQty", "cost");
+                    String quoteOrderQtyNew = this.safeString2(params, "quoteOrderQty", "cost");
                     Map<String, Object> marketPrecision = this.safeDict(market, "precision", new HashMap<String, Object>());
                     Object precision = ((marketPrecision) == null ? null : (marketPrecision).get("price"));
                     if (((quoteOrderQtyNew) != null)) {
@@ -2267,17 +2135,17 @@ public class Aster extends AsterApi {
             }
             (request).put("stopPrice", this.priceToPrecision(symbol, stopPrice));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "createOrder", "timeInForce", null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "createOrder", "timeInForce", null);
         String tifOption = _arr0.first();
         Map<String, Object> paramsTifOption = _arr0.second();
-        Boolean tifIsMissing = ((((Boolean.TRUE.equals(timeInForceIsRequired)) && ((((this.safeString(parameters, "timeInForce")) == null))))) && ((((this.safeString(request, "timeInForce")) == null))));
+        Boolean tifIsMissing = ((((Boolean.TRUE.equals(timeInForceIsRequired)) && ((((this.safeString(params, "timeInForce")) == null))))) && ((((this.safeString(request, "timeInForce")) == null))));
         List<String> omitKeys = new ArrayList<String>(Arrays.asList("newClientOrderId", "clientOrderId", "stopPrice", "triggerPrice", "trailingTriggerPrice", "trailingPercent", "trailingDelta", "stopPrice", "stopLossPrice", "takeProfitPrice"));
-        Map<String, Object> requestParams = (Map<String, Object>) null;
+        Map<String, Object> requestParams = null;
         if (Boolean.TRUE.equals(tifIsMissing)) {
             (request).put("timeInForce", tifOption);
             requestParams = this.omit(paramsTifOption, omitKeys);
         } else {
-            requestParams = this.omit(parameters, omitKeys);
+            requestParams = this.omit(params, omitKeys);
         }
         if ((((Boolean.TRUE.equals(this.safeBool(this.options, "builderFee", false)))) && ((Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))))) {
             (request).put("builder", this.safeString(this.options, "builder"));
@@ -2287,21 +2155,17 @@ public class Aster extends AsterApi {
     }
 
     /**
-     * @method
-     * @name aster#cancelAllOrders
      * @description cancel all open orders in a market
      * @see https://asterdex.github.io/aster-api-website/spot-v3/account%26trades/#cancel-all-open-orders-trade
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#current-all-open-orders-user_data
      * @param {string} symbol unified market symbol of the market to cancel orders in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " cancelAllOrders() requires a symbol argument"));
         }
@@ -2310,12 +2174,12 @@ public class Aster extends AsterApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("swap")))) {
-            Map<String, Object> result = (this.fapiPrivateDeleteV3AllOpenOrders(this.extend(request, parameters))).join();
+            Map<String, Object> result = (this.fapiPrivateDeleteV3AllOpenOrders(this.extend(request, params))).join();
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("info", result);
             return new ArrayList<Order>(Arrays.asList(this.safeOrder(_m0, null)));
         }
-        List<Object> response = (this.sapiPrivateDeleteV3AllOpenOrders(this.extend(request, parameters))).join();
+        List<Object> response = (this.sapiPrivateDeleteV3AllOpenOrders(this.extend(request, params))).join();
         //
         // SPOT & SWAP has same response
         //
@@ -2330,22 +2194,16 @@ public class Aster extends AsterApi {
     }
 
     /**
-     * @method
-     * @name aster#cancelOrder
      * @description cancels an open order
      * @see https://asterdex.github.io/aster-api-website/spot-v3/account%26trades/#cancel-order-trade
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#cancel-order-trade
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " cancelOrder() requires a symbol argument"));
         }
@@ -2353,39 +2211,33 @@ public class Aster extends AsterApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        String clientOrderId = this.safeString2(parameters, "origClientOrderId", "clientOrderId");
+        String clientOrderId = this.safeString2(params, "origClientOrderId", "clientOrderId");
         if (((clientOrderId) != null)) {
             (request).put("origClientOrderId", clientOrderId);
         } else {
             (request).put("orderId", id);
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("origClientOrderId", "clientOrderId")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("origClientOrderId", "clientOrderId")));
         Map<String, Object> query = this.extend(request, paramsOmitted);
         Map<String, Object> response = (((Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) ? ((this.fapiPrivateDeleteV3Order(query)).join()) : ((this.sapiPrivateDeleteV3Order(query)).join()));
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     /**
-     * @method
-     * @name aster#cancelOrders
      * @description cancel multiple orders
      * @see https://asterdex.github.io/aster-api-website/spot-v3/account%26trades/#cancel-all-open-orders-trade
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#cancel-multiple-orders-trade
      * @param {string[]} ids order ids
-     * @param {string} [symbol] unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     *
      * EXCHANGE SPECIFIC PARAMETERS
      * @param {string[]} [params.origClientOrderIdList] max length 10 e.g. ["my_id_1","my_id_2"], encode the double quotes. No space after comma
      * @param {int[]} [params.recvWindow]
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, params));
     }
 
-    private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " cancelOrders() requires a symbol argument"));
         }
@@ -2393,7 +2245,7 @@ public class Aster extends AsterApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        List<Object> clientOrderIdList = (List<Object>) (Object) (this.safeList(parameters, "origClientOrderIdList", (List<Object>) null));
+        List<Object> clientOrderIdList = this.safeList(params, "origClientOrderIdList", null);
         if (((clientOrderIdList) != null)) {
             (request).put("origClientOrderIdList", clientOrderIdList);
         } else {
@@ -2405,7 +2257,7 @@ public class Aster extends AsterApi {
             (request).put("orderIdList", orderIdList);
         }
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("swap")))) {
-            List<Object> orders = (this.fapiPrivateDeleteV3BatchOrders(this.extend(request, parameters))).join();
+            List<Object> orders = (this.fapiPrivateDeleteV3BatchOrders(this.extend(request, params))).join();
             //
             //    [
             //        {
@@ -2438,32 +2290,27 @@ public class Aster extends AsterApi {
             //        }
             //    ]
             //
-            return this.parseOrders(orders, market, null, null, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseOrders(orders, market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
         } else {
-            List<Object> orders2 = (this.sapiPrivateDeleteV3AllOpenOrders(this.extend(request, parameters))).join();
+            List<Object> orders2 = (this.sapiPrivateDeleteV3AllOpenOrders(this.extend(request, params))).join();
             //
             //  {"code": 200,"msg": "The operation of cancel all open order is done."}
             //
-            return this.parseOrders(orders2, market, null, null, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseOrders(orders2, market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
         }
     }
 
     /**
-     * @method
-     * @name aster#setLeverage
      * @description set the level of leverage for a market
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#change-initial-leverage-trade
      * @param {float} leverage the rate of leverage
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters));
+    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, params));
     }
 
-    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument"));
         }
@@ -2475,7 +2322,7 @@ public class Aster extends AsterApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("leverage", leverage);
-        Map<String, Object> response = (this.fapiPrivatePostV3Leverage(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.fapiPrivatePostV3Leverage(this.extend(request, params))).join();
         //
         //     {
         //         "leverage": 21,
@@ -2487,22 +2334,17 @@ public class Aster extends AsterApi {
     }
 
     /**
-     * @method
-     * @name aster#fetchLeverages
      * @description fetch the set leverage for all markets
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#position-information-v3-user_data
-     * @param {string[]} [symbols] a list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [leverage structures]{@link https://docs.ccxt.com/?id=leverage-structure}
      */
-    public CompletableFuture<Leverages> fetchLeverages(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLeveragesCore(symbols, parameters)).thenApply(Leverages::new);
+    public CompletableFuture<Leverages> fetchLeverages(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLeveragesCore(symbols, params));
     }
 
-    private Object fetchLeveragesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Leverages fetchLeveragesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarketsAndSignIn()).join();
-        List<Object> response = (this.fapiPrivateGetV3PositionRisk(parameters)).join();
+        List<Object> response = (this.fapiPrivateGetV3PositionRisk(params)).join();
         //
         //     [
         //         {
@@ -2524,7 +2366,7 @@ public class Aster extends AsterApi {
         //         }
         //     ]
         //
-        return this.parseLeverages(this.toArray(response), symbols, "symbol", null);
+        return new Leverages(this.parseLeverages(this.toArray(response), symbols, "symbol", null));
     }
 
     public Map<String, Object> parseLeverage(Map<String, Object> leverage, Map<String, Object> market) {
@@ -2571,22 +2413,18 @@ public class Aster extends AsterApi {
     }
 
     /**
-     * @method
-     * @name aster#fetchMarginModes
      * @description fetches margin mode of the user
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#position-information-v3-user_data
      * @param {string[]} symbols unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [margin mode structures]{@link https://docs.ccxt.com/?id=margin-mode-structure}
      */
-    public CompletableFuture<MarginModes> fetchMarginModes(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarginModesCore(symbols, parameters)).thenApply(MarginModes::new);
+    public CompletableFuture<MarginModes> fetchMarginModes(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarginModesCore(symbols, params));
     }
 
-    private Object fetchMarginModesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginModes fetchMarginModesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarketsAndSignIn()).join();
-        List<Object> response = (this.fapiPrivateGetV3PositionRisk(parameters)).join();
+        List<Object> response = (this.fapiPrivateGetV3PositionRisk(params)).join();
         //
         //
         //     [
@@ -2610,7 +2448,7 @@ public class Aster extends AsterApi {
         //     ]
         //
         //
-        return this.parseMarginModes(this.toArray(response), symbols, "symbol", "swap");
+        return new MarginModes(this.parseMarginModes(this.toArray(response), symbols, "symbol", "swap"));
     }
 
     public Map<String, Object> parseMarginMode(Map<String, Object> marginMode, Map<String, Object> market) {
@@ -2643,31 +2481,26 @@ public class Aster extends AsterApi {
     }
 
     /**
-     * @method
-     * @name aster#fetchMarginAdjustmentHistory
      * @description fetches the history of margin added or reduced from contract isolated positions
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#get-position-margin-change-history-trade
-     * @param {string} symbol unified market symbol
      * @param {string} [type] "add" or "reduce"
      * @param {int} [since] timestamp in ms of the earliest change to fetch
      * @param {int} [limit] the maximum amount of changes to fetch
-     * @param {object} params extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest change to fetch
-     * @returns {object[]} a list of [margin structures]{@link https://docs.ccxt.com/?id=margin-loan-structure}
      */
-    public CompletableFuture<List<MarginModification>> fetchMarginAdjustmentHistory(String symbol, String type, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarginAdjustmentHistoryCore(symbol, type, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof MarginModification ? (MarginModification) _el : new MarginModification(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<MarginModification>> fetchMarginAdjustmentHistory(String symbol, String type, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarginAdjustmentHistoryCore(symbol, type, since, limit, params));
     }
 
-    private Object fetchMarginAdjustmentHistoryCore(String symbol, String type, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<MarginModification> fetchMarginAdjustmentHistoryCore(String symbol, String type, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchMarginAdjustmentHistory () requires a symbol argument"));
         }
         (this.loadMarketsAndSignIn()).join();
         Map<String, Object> market = this.market(symbol);
-        Long until = this.safeInteger(parameters, "until");
-        Map<String, Object> paramsOmitted = this.omit(parameters, "until");
+        Long until = this.safeInteger(params, "until");
+        Map<String, Object> paramsOmitted = this.omit(params, "until");
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         if (((type) != null)) {
@@ -2696,7 +2529,7 @@ public class Aster extends AsterApi {
         //     ]
         //
         List<Object> modifications = this.parseMarginModifications(this.toArray(response), null, null, null);
-        return this.filterBySymbolSinceLimit(modifications, symbol, since, limit, false);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(modifications, symbol, since, limit, false), MarginModification.class, MarginModification::new);
     }
 
     public Map<String, Object> parseMarginModification(Map<String, Object> data, Map<String, Object> market) {
@@ -2740,12 +2573,12 @@ public class Aster extends AsterApi {
         return _m0;
     }
 
-    public CompletableFuture<MarginModification> modifyMarginHelper(String symbol, Double amount, Double addOrReduce, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, addOrReduce, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> modifyMarginHelper(String symbol, Double amount, Double addOrReduce, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, addOrReduce, params));
     }
 
-    private Object modifyMarginHelperCore(String symbol, Double amount, Double addOrReduce, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginModification modifyMarginHelperCore(String symbol, Double amount, Double addOrReduce, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarketsAndSignIn()).join();
         Map<String, Object> market = this.market(symbol);
         String amountValue = this.amountToPrecision(symbol, amount);
@@ -2754,7 +2587,7 @@ public class Aster extends AsterApi {
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("amount", amountValue);
         String code = (String) (((market) == null ? null : (market).get("quote")));
-        Map<String, Object> response = (this.fapiPrivatePostV3PositionMargin(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.fapiPrivatePostV3PositionMargin(this.extend(request, params))).join();
         //
         //     {
         //         "amount": 100.0,
@@ -2765,45 +2598,35 @@ public class Aster extends AsterApi {
         //
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("code", code);
-        return this.extend(this.parseMarginModification(response, market), _m0);
+        return new MarginModification(this.extend(this.parseMarginModification(response, market), _m0));
     }
 
     /**
-     * @method
-     * @name aster#reduceMargin
      * @description remove margin from a position
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#modify-isolated-position-margin-trade
-     * @param {string} symbol unified market symbol
      * @param {float} amount the amount of margin to remove
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=reduce-margin-structure}
      */
-    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, params));
     }
 
-    private Object reduceMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.modifyMarginHelper(symbol, amount, 2.0, parameters)).join();
+    private MarginModification reduceMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new MarginModification((this.modifyMarginHelper(symbol, amount, 2.0, params)).join());
     }
 
     /**
-     * @method
-     * @name aster#addMargin
      * @description add margin
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#modify-isolated-position-margin-trade
-     * @param {string} symbol unified market symbol
      * @param {float} amount amount of margin to add
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=add-margin-structure}
      */
-    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, params));
     }
 
-    private Object addMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.modifyMarginHelper(symbol, amount, 1.0, parameters)).join();
+    private MarginModification addMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new MarginModification((this.modifyMarginHelper(symbol, amount, 1.0, params)).join());
     }
 
     public Map<String, Object> parseIncome(Map<String, Object> income, Map<String, Object> market) {
@@ -2834,27 +2657,22 @@ public class Aster extends AsterApi {
     }
 
     /**
-     * @method
-     * @name aster#fetchFundingHistory
      * @description fetch the history of funding payments paid and received on this account
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#get-income-historyuser_data
-     * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch funding history for
      * @param {int} [limit] the maximum number of funding history structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest funding history entry
      * @param {boolean} [params.portfolioMargin] set to true if you would like to fetch the funding history for a portfolio margin account
      * @param {string} [params.subType] "linear" or "inverse"
-     * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
-    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingHistory ? (FundingHistory) _el : new FundingHistory(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingHistory> fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarketsAndSignIn()).join();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("incomeType", "FUNDING_FEE");
         if (((symbol) != null)) {
@@ -2867,11 +2685,11 @@ public class Aster extends AsterApi {
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 1000L));
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, parameters, 1.0);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, params, 1.0);
         Map<String, Object> requestUntil = _arr0.first();
         Map<String, Object> paramsUntil = _arr0.second();
         List<Object> response = (this.fapiPrivateGetV3Income(this.extend(requestUntil, paramsUntil))).join();
-        return this.parseIncomes(response, market, since, limit);
+        return BaseExchange.toArray(this.parseIncomes(response, market, since, limit), FundingHistory.class, FundingHistory::new);
     }
 
     public Map<String, Object> parseLedgerEntry(Map<String, Object> item, Map<String, Object> currency) {
@@ -2932,25 +2750,20 @@ public class Aster extends AsterApi {
     }
 
     /**
-     * @method
-     * @name aster#fetchLedger
      * @description fetch the history of changes, actions done by the user or operations that altered the balance of the user
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#get-income-historyuser_data
-     * @param {string} [code] unified currency code
      * @param {int} [since] timestamp in ms of the earliest ledger entry
      * @param {int} [limit] max number of ledger entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest ledger entry
-     * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger}
      */
-    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LedgerEntry ? (LedgerEntry) _el : new LedgerEntry(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, params));
     }
 
-    private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<LedgerEntry> fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarketsAndSignIn()).join();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
@@ -2961,8 +2774,8 @@ public class Aster extends AsterApi {
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 1000L));
         }
-        Long until = this.safeInteger(parameters, "until");
-        Map<String, Object> paramsOmitted = (((((until) != null))) ? (this.omit(parameters, "until")) : (parameters));
+        Long until = this.safeInteger(params, "until");
+        Map<String, Object> paramsOmitted = (((((until) != null))) ? (this.omit(params, "until")) : (params));
         if (((until) != null)) {
             (request).put("endTime", until);
         }
@@ -2981,7 +2794,7 @@ public class Aster extends AsterApi {
         //         }
         //     ]
         //
-        return this.parseLedger(response, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseLedger(response, currency, since, limit, new HashMap<String, Object>()), LedgerEntry.class, LedgerEntry::new);
     }
 
     public Map<String, Object> parsePositionRisk(Map<String, Object> position, Map<String, Object> market) {
@@ -3007,7 +2820,7 @@ public class Aster extends AsterApi {
         String symbol = this.safeString(marketResolved, "symbol");
         String isolatedMarginString = this.safeString(position, "isolatedMargin");
         Map<String, Object> leverageBrackets = this.safeDict(this.options, "leverageBrackets", new HashMap<String, Object>());
-        List<Object> leverageBracket = (List<Object>) (Object) (this.safeList(leverageBrackets, symbol, new ArrayList<Object>()));
+        List<Object> leverageBracket = this.safeList(leverageBrackets, symbol, new ArrayList<Object>());
         String notionalString = this.safeString2(position, "notional", "notionalValue");
         String notionalStringAbs = Precise.stringAbs(notionalString);
         String maintenanceMarginPercentageString = null;
@@ -3157,29 +2970,25 @@ public class Aster extends AsterApi {
     }
 
     /**
-     * @method
-     * @name aster#fetchPositionsRisk
      * @description fetch positions risk
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#position-information-v3-user_data
-     * @param {string[]|undefined} symbols list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} data on the positions risk
      */
-    public CompletableFuture<List<Position>> fetchPositionsRisk(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsRiskCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositionsRisk(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsRiskCore(symbols, params));
     }
 
-    private Object fetchPositionsRiskCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsRiskCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbols) != null)) {
             if (!((((Object) (symbols)) instanceof List))) {
                 throw new ArgumentsRequired((this.id + " fetchPositionsRisk() requires an array argument for symbols"));
             }
         }
         (this.loadMarketsAndSignIn()).join();
-        (this.loadLeverageBrackets(false, parameters)).join();
+        (this.loadLeverageBrackets(false, params)).join();
         Map<String, Object> request = new HashMap<String, Object>();
-        List<Object> response = (this.fapiPrivateGetV3PositionRisk(this.extend(request, parameters))).join();
+        List<Object> response = (this.fapiPrivateGetV3PositionRisk(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -3199,41 +3008,36 @@ public class Aster extends AsterApi {
         //         }
         //     ]
         //
-        List<Object> rawPositions = (List<Object>) (Object) (this.toArray(response));
+        List<Object> rawPositions = this.toArray(response);
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (rawPositions).size()); i++) {
             Map<String, Object> rawPosition = (Map<String, Object>) (((rawPositions) == null || (i) < 0 || (i) >= (rawPositions).size() ? null : (rawPositions).get(i)));
             String entryPriceString = this.safeString(rawPosition, "entryPrice");
             if (Precise.stringGt(entryPriceString, "0")) {
-                (result).add(this.parsePositionRisk(rawPosition, (Map<String, Object>) null));
+                (result).add(this.parsePositionRisk(rawPosition, null));
             }
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        return this.filterByArrayPositions(result, "symbol", symbolsNormalized);
+        return BaseExchange.toArray(this.filterByArrayPositions(result, "symbol", symbolsNormalized), Position.class, Position::new);
     }
 
     /**
-     * @method
-     * @name aster#fetchPositions
      * @description fetch all open positions
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#position-information-v3-user_data
-     * @param {string[]} [symbols] list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.method] method name to call, "positionRisk", "account" or "option", default is "positionRisk"
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "fetchPositions", "method", null);
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "fetchPositions", "method", null);
         String methodOption = _arr0.first();
         Map<String, Object> paramsMethod = _arr0.second();
         String defaultMethod = methodOption;
         if (((defaultMethod) == null)) {
-            Map<String, Object> options = this.safeDict(this.options, "fetchPositions", (Map<String, Object>) null);
+            Map<String, Object> options = this.safeDict(this.options, "fetchPositions", null);
             if (((options) == null)) {
                 defaultMethod = this.safeString(this.options, "fetchPositions", "positionRisk");
             } else {
@@ -3251,11 +3055,11 @@ public class Aster extends AsterApi {
 
     public List<Object> parseAccountPositions(Map<String, Object> account, Boolean filterClosed) {
         if (filterClosed == null) { filterClosed = false; }
-        List<Object> positions = (List<Object>) (Object) (this.safeList(account, "positions", new ArrayList<Object>()));
-        List<Object> assets = (List<Object>) (Object) (this.safeList(account, "assets", new ArrayList<Object>()));
+        List<Object> positions = this.safeList(account, "positions", new ArrayList<Object>());
+        List<Object> assets = this.safeList(account, "assets", new ArrayList<Object>());
         Map<String, Object> balances = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (assets).size()); i++) {
-            Map<String, Object> entry = this.safeDict(assets, i, (Map<String, Object>) null);
+            Map<String, Object> entry = this.safeDict(assets, i, null);
             String currencyId = this.safeString(entry, "asset");
             String code = this.safeCurrencyCode(currencyId, null);
             String crossWalletBalance = this.safeString(entry, "crossWalletBalance");
@@ -3271,7 +3075,7 @@ public class Aster extends AsterApi {
         for (int i2 = 0; i2 < (int) ((long) (positions).size()); i2++) {
             Map<String, Object> position = (Map<String, Object>) (((positions) == null || (i2) < 0 || (i2) >= (positions).size() ? null : (positions).get(i2)));
             String marketId = this.safeString(position, "symbol");
-            Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, null, "contract");
+            Map<String, Object> market = this.safeMarket(marketId, null, null, "contract");
             String code2 = null;
             if (Boolean.TRUE.equals(((market) == null ? null : (market).get("linear")))) {
                 code2 = this.safeString(market, "quote");
@@ -3283,7 +3087,7 @@ public class Aster extends AsterApi {
             Boolean isPositionOpen = (((!java.util.Objects.equals(maintenanceMargin, "0"))) && ((!java.util.Objects.equals(maintenanceMargin, "0.00000000"))));
             if (((!(Boolean.TRUE.equals(filterClosed))) || (Boolean.TRUE.equals(isPositionOpen)))) {
                 // sometimes not all the codes are correctly returned...
-                Map<String, Object> balance = this.safeDict(balances, code2, (Map<String, Object>) null);
+                Map<String, Object> balance = this.safeDict(balances, code2, null);
                 if (((balance) != null)) {
                     Map<String, Object> _m1 = new HashMap<String, Object>();
                     _m1.put("crossMargin", this.safeString(balance, "crossMargin"));
@@ -3331,7 +3135,7 @@ public class Aster extends AsterApi {
         }
         Double contracts = this.parseNumber(contractsStringAbs);
         Map<String, Object> leverageBrackets = this.safeDict(this.options, "leverageBrackets", new HashMap<String, Object>());
-        List<Object> leverageBracket = (List<Object>) (Object) (this.safeList(leverageBrackets, symbol, new ArrayList<Object>()));
+        List<Object> leverageBracket = this.safeList(leverageBrackets, symbol, new ArrayList<Object>());
         String maintenanceMarginPercentageString = null;
         for (int i = 0; i < (int) ((long) (leverageBracket).size()); i++) {
             if (Precise.stringLt(notionalStringAbs, this.safeString(((leverageBracket) == null || (i) < 0 || (i) >= (leverageBracket).size() ? null : (leverageBracket).get(i)), 0L))) {
@@ -3469,49 +3273,44 @@ public class Aster extends AsterApi {
     }
 
     /**
-     * @method
-     * @name aster#fetchAccountPositions
-     * @ignore
      * @description fetch account positions
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#position-information-v3-user_data
-     * @param {string[]} [symbols] list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} data on account positions
      */
-    public CompletableFuture<List<Position>> fetchAccountPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchAccountPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchAccountPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchAccountPositionsCore(symbols, params));
     }
 
-    private Object fetchAccountPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchAccountPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbols) != null)) {
             if (!((((Object) (symbols)) instanceof List))) {
                 throw new ArgumentsRequired((this.id + " fetchPositions() requires an array argument for symbols"));
             }
         }
         (this.loadMarketsAndSignIn()).join();
-        (this.loadLeverageBrackets(false, parameters)).join();
-        Map<String, Object> response = (this.fapiPrivateGetV4Account(parameters)).join();
-        Pair<Boolean, Map<String, Object>> _p0 = this.handleOptionBoolAndParams(parameters, "fetchAccountPositions", "filterClosed", false);
+        (this.loadLeverageBrackets(false, params)).join();
+        Map<String, Object> response = (this.fapiPrivateGetV4Account(params)).join();
+        Pair<Boolean, Map<String, Object>> _p0 = this.handleOptionBoolAndParams(params, "fetchAccountPositions", "filterClosed", false);
         Boolean filterClosed = ((_p0) == null ? null : (_p0).first());
         List<Object> result = this.parseAccountPositions(response, filterClosed);
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        return this.filterByArrayPositions(result, "symbol", symbolsNormalized);
+        return BaseExchange.toArray(this.filterByArrayPositions(result, "symbol", symbolsNormalized), Position.class, Position::new);
     }
 
-    public CompletableFuture<Map<String, Object>> loadLeverageBrackets(Boolean reload, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.loadLeverageBracketsCore(reload, parameters));
+    public CompletableFuture<Map<String, Object>> loadLeverageBrackets(Boolean reload, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.loadLeverageBracketsCore(reload, params));
     }
 
-    private Map<String, Object> loadLeverageBracketsCore(Boolean reload, Map<String, Object> parameters) {
+    private Map<String, Object> loadLeverageBracketsCore(Boolean reload, Map<String, Object> params) {
         if (reload == null) { reload = false; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarketsAndSignIn()).join();
         // by default cache the leverage bracket
         // it contains useful stuff like the maintenance margin and initial margin for positions
-        Map<String, Object> leverageBrackets = this.safeDict(this.options, "leverageBrackets", (Map<String, Object>) null);
+        Map<String, Object> leverageBrackets = this.safeDict(this.options, "leverageBrackets", null);
         if ((((((leverageBrackets) == null))) || ((Boolean.TRUE.equals(reload))))) {
-            List<Object> response = (this.fapiPrivateGetV3LeverageBracket(parameters)).join();
+            List<Object> response = (this.fapiPrivateGetV3LeverageBracket(params)).join();
             //
             //    [
             //        {
@@ -3536,15 +3335,15 @@ public class Aster extends AsterApi {
             //                ...
             //
             (this.options).put("leverageBrackets", this.createSafeDictionary());
-            List<Object> entries = (List<Object>) (Object) (this.toArray(response));
+            List<Object> entries = this.toArray(response);
             for (int i = 0; i < (int) ((long) (entries).size()); i++) {
-                Map<String, Object> entry = this.safeDict(entries, i, (Map<String, Object>) null);
+                Map<String, Object> entry = this.safeDict(entries, i, null);
                 String marketId = this.safeString(entry, "symbol");
-                String symbol = this.safeSymbol(marketId, (Map<String, Object>) null, null, "contract");
-                List<Object> brackets = (List<Object>) (Object) (this.safeList(entry, "brackets", new ArrayList<Object>()));
+                String symbol = this.safeSymbol(marketId, null, null, "contract");
+                List<Object> brackets = this.safeList(entry, "brackets", new ArrayList<Object>());
                 List<Object> result = new ArrayList<Object>();
                 for (int j = 0; j < (int) ((long) (brackets).size()); j++) {
-                    Map<String, Object> bracket = this.safeDict(brackets, j, (Map<String, Object>) null);
+                    Map<String, Object> bracket = this.safeDict(brackets, j, null);
                     String floorValue = this.safeString(bracket, "notionalFloor");
                     String maintenanceMarginPercentage = this.safeString(bracket, "maintMarginRatio");
                     (result).add(new ArrayList<String>(Arrays.asList(floorValue, maintenanceMarginPercentage)));
@@ -3613,26 +3412,21 @@ public class Aster extends AsterApi {
     }
 
     /**
-     * @method
-     * @name aster#withdraw
      * @description make a withdrawal
      * @see https://asterdex.github.io/aster-api-website/spot-v3/account%26trades/#withdraw-user_data
      * @see https://asterdex.github.io/aster-api-website/futures-v3/deposit%26withdrawal/#withdraw-by-fapiv3-evm-futures
      * @see https://asterdex.github.io/aster-api-website/futures-v3/deposit%26withdrawal/#withdraw-by-fapiv3-evm-spot
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "tag", null));
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "tag", null));
         String tagWithdrawTag = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsWithdrawTag = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         this.checkAddress(address, code, tagWithdrawTag);
@@ -3674,7 +3468,7 @@ public class Aster extends AsterApi {
         //       "hash": "0x9e6baa3eb75d92a1164eef51a0cc97b9591930518ba3e8e5ab40ce524ba4e463"
         //   }
         //
-        return this.parseTransaction(response, currency);
+        return new Transaction(this.parseTransaction(response, currency));
     }
 
     public Map<String, Object> parseTransaction(Map<String, Object> transaction, Map<String, Object> currency) {
@@ -3703,24 +3497,19 @@ public class Aster extends AsterApi {
     }
 
     /**
-     * @method
-     * @name aster#transfer
      * @description transfer currency internally between wallets on the same account
      * @see https://asterdex.github.io/aster-api-website/spot-v3/account%26trades/#perp-spot-transfer-trade
      * @see https://asterdex.github.io/aster-api-website/futures-v3/account%26trades/#transfer-between-futures-and-spot-transfer
-     * @param {string} code unified currency code
      * @param {float} amount amount to transfer
      * @param {string} fromAccount account to transfer from
      * @param {string} toAccount account to transfer to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, parameters)).thenApply(TransferEntry::new);
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, params));
     }
 
-    private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TransferEntry transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarketsAndSignIn()).join();
         Map<String, Object> currency = this.currency(code);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -3738,11 +3527,11 @@ public class Aster extends AsterApi {
             throw new ArgumentsRequired((this.id + " transfer() requires fromAccount and toAccount parameters to be either SPOT or FUTURE"));
         }
         String defaultClientTranId = this.numberToString(this.milliseconds());
-        String clientTranId = this.safeString(parameters, "clientTranId", defaultClientTranId);
+        String clientTranId = this.safeString(params, "clientTranId", defaultClientTranId);
         (request).put("kindType", type);
         (request).put("clientTranId", clientTranId);
-        Map<String, Object> response = (this.sapiPrivatePostV3AssetWalletTransfer(this.extend(request, parameters))).join();
-        return this.parseTransfer(response, currency);
+        Map<String, Object> response = (this.sapiPrivatePostV3AssetWalletTransfer(this.extend(request, params))).join();
+        return new TransferEntry(this.parseTransfer(response, currency));
     }
 
     public Map<String, Object> parseTransfer(Map<String, Object> transfer, Map<String, Object> currency) {
@@ -3784,10 +3573,10 @@ public class Aster extends AsterApi {
         return ((("0x" + ((r) == null ? null : ((r).length() >= 64 ? (r) : "0".repeat(64 - (r).length()) + (r)))) + ((s) == null ? null : ((s).length() >= 64 ? (s) : "0".repeat(64 - (s).length()) + (s)))) + v);
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String baseApiUrl = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), apiName);
         if (((baseApiUrl) == null)) {
@@ -3795,8 +3584,8 @@ public class Aster extends AsterApi {
         }
         String url = ((baseApiUrl + "/") + path);
         if (((java.util.Objects.equals(apiName, "fapiPublic")) || (java.util.Objects.equals(apiName, "sapiPublic")))) {
-            if ((((long) (new ArrayList<String>(((Map<String, ?>) (parameters)).keySet())).size()) > (0L))) {
-                url = (url + ("?" + this.rawencode(parameters)));
+            if ((((long) (new ArrayList<String>(((Map<String, ?>) (params)).keySet())).size()) > (0L))) {
+                url = (url + ("?" + this.rawencode(params)));
             }
         } else if (((java.util.Objects.equals(apiName, "fapiPrivate")) || (java.util.Objects.equals(apiName, "sapiPrivate")))) {
             this.checkRequiredCredentials(true);
@@ -3832,7 +3621,7 @@ public class Aster extends AsterApi {
             _m1.put("nonce", String.valueOf(nonce));
             _m1.put("user", walletAddress);
             _m1.put("signer", signerAddress);
-            Map<String, Object> finalParams = this.extend(_m1, parameters);
+            Map<String, Object> finalParams = this.extend(_m1, params);
             String paramString = null;
             Map<String, Object> paramsToEncode = null;
             Boolean isApproveBuilder = ((((long) ((path) == null ? -1 : (path).indexOf("/approveBuilder"))) >= (0L)));
@@ -3936,19 +3725,16 @@ public class Aster extends AsterApi {
     }
 
     /**
-     * @method
-     * @name aster#signIn
      * @description sign in, must be called prior to using other authenticated methods
      * @see https://asterdex.github.io/aster-api-website/asterCode/integration-flow/
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns response from exchange
      */
-    public CompletableFuture<Object> signIn(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.signInCore(parameters));
+    public CompletableFuture<Object> signIn(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.signInCore(params));
     }
 
-    private Object signInCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Boolean signInCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (Boolean.TRUE.equals(this.isEmptyString(this.privateKey))) {
             if (((!(Boolean.TRUE.equals(this.isEmptyString(this.apiKey)))) || (!(Boolean.TRUE.equals(this.isEmptyString(this.secret)))))) {
                 throw new NotSupported((this.id + "after the latest upgrade (v4.5.52), CCXT now expects the l1 private key to be provided in the credentials."));
@@ -3958,17 +3744,17 @@ public class Aster extends AsterApi {
         if ((((long) (this.privateKey).length()) > (66L))) {
             throw new NotSupported((this.id + " after the latest update (v4.5.52), CCXT now expects the l1 private key to be provided in the credentials."));
         }
-        (this.initializeClient(parameters)).join();
+        (this.initializeClient(params)).join();
         return true;
     }
 
-    public CompletableFuture<Boolean> initializeClient(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.initializeClientCore(parameters));
+    public CompletableFuture<Boolean> initializeClient(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.initializeClientCore(params));
     }
 
-    private Boolean initializeClientCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Boolean builderFee = this.safeBool(parameters, "builderFee", this.safeBool(this.options, "builderFee", true));
+    private Boolean initializeClientCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Boolean builderFee = this.safeBool(params, "builderFee", this.safeBool(this.options, "builderFee", true));
         if (!(Boolean.TRUE.equals(builderFee))) {
             return false;
         }
@@ -3987,7 +3773,7 @@ public class Aster extends AsterApi {
         //        }
         //    ]
         //
-        List<Object> approvedBuilders = (List<Object>) (Object) (this.toArray(result));
+        List<Object> approvedBuilders = this.toArray(result);
         Long length = Long.valueOf((long) (approvedBuilders).size());
         Boolean found = false;
         String builderAddress = this.safeString(this.options, "builder");
@@ -4008,7 +3794,7 @@ public class Aster extends AsterApi {
                 request.put("maxFeeRate", this.safeString(this.options, "builderRate"));
                 request.put("signatureChainId", this.safeInteger(this.options, "v3ChainId", 1666L));
                 request.put("asterChain", "Mainnet");
-                Map<String, Object> authResponse = (this.fapiPrivatePostV3ApproveBuilder(this.extend(request, parameters))).join();
+                Map<String, Object> authResponse = (this.fapiPrivatePostV3ApproveBuilder(this.extend(request, params))).join();
                 //
                 // {"code": 200,"msg": "success"}
                 //

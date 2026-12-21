@@ -1,4 +1,5 @@
 import { assertNever, type IRComments, type IRExpr, type IRMethod, type IRModule, type IRParam, type IRStmt } from '../../types.js';
+import { baseTupleReturn, splitCSharpParamList } from '../csharp.js';
 
 export type CSharpTestMode = 'base' | 'baseWs' | 'crypto' | 'rest' | 'ws' | 'main';
 type MethodCall = Extract<IRExpr, { kind: 'methodCall' }>;
@@ -50,7 +51,7 @@ results('ccxt.Order', 'safeOrder');
 results(DICT, 'getEnvVars getTestFilesSync ecdsa clone currency deepExtend describe extend groupBy indexBy keysort market mergeBalanceAccount safeBalance safeCurrency safeMarket safePosition');
 results(MAP, 'createSafeDictionary mapToSafeMap safeDict safeDict2 safeDictN setMarkets');
 results(CONCURRENT, 'convertToSafeDictionary');
-results(LIST, 'getWsSentMessages aggregate arrayConcat arraySlice arraysConcat checkProxySettings extractParams filterBy handleMarketTypeAndParams safeList safeList2 safeListN sortBy sortBy2 unique');
+results(LIST, 'getWsSentMessages aggregate arrayConcat arraySlice arraysConcat checkProxySettings extractParams filterBy safeList safeList2 safeListN sortBy sortBy2 unique');
 results(ITEMS, 'parseMarkets');
 results(ROWS, 'getFetchCache');
 results('List<string>', 'ioDirRead sort');
@@ -272,14 +273,22 @@ export class CSharpTestPrinter {
         }
         case 'arrayDestructure': {
             const init = this.expr(s.init);
+            if (init.type.startsWith('(')) {
+                const slots = splitCSharpParamList(init.type.slice(1, -1)).map((type, i) => {
+                    const t = s.targets[i];
+                    if (!t) return '_';
+                    this.vars.set(t.name, type);
+                    return `${type} ${ident(t.name)}`;
+                });
+                this.line(`(${slots.join(', ')}) = ${init.code};`);
+                break;
+            }
             const temp = `pair${++this.tempId}`;
             this.line(`var ${temp} = ${init.code};`);
-            const tuple = init.type.startsWith('(');
             s.targets.forEach((t, i) => {
                 if (!t) return;
-                const type = tuple ? (i === 0 ? init.type.slice(1, init.type.indexOf(',')) : MAP) : 'object';
-                this.vars.set(t.name, type);
-                this.line(`${type} ${ident(t.name)} = ${temp}${tuple ? `.Item${i + 1}` : `[${i}]`};`);
+                this.vars.set(t.name, 'object');
+                this.line(`object ${ident(t.name)} = ${temp}[${i}];`);
             });
             break;
         }
@@ -410,10 +419,8 @@ export class CSharpTestPrinter {
             const input = operands[0];
             operands[0] = value(`BaseExchange.From${input.type.slice(5)}(${input.code})`, DICT);
         }
-        let type = RESULTS.get(m);
+        let type = baseTupleReturn(m) ?? RESULTS.get(m);
         if (m === 'fetchTicker') type = 'Task<ccxt.Ticker>';
-        if (m === 'handleMarginModeAndParams' || m === 'handleOptionStringAndParams') type = `(string, ${MAP})`;
-        if (m === 'handleOptionBoolAndParams') type = `(bool?, ${MAP})`;
         if (m === 'sum' && operands.length === 2 && operands.every(x => numeric(x.type))) type = operands.some(x => x.type.startsWith('double')) ? 'double' : 'long';
         if (m === 'omit' && map(operands[0].type)) type = DICT;
         if (m === 'omitZero' && operands[0].type === 'string') type = 'string';
@@ -449,6 +456,10 @@ export class CSharpTestPrinter {
         return value(`new ${type} {${items.map(i => i.code).join(', ')}}`, type);
     }
     private element(target: Value, index: Value): Value {
+        if (target.type.startsWith('(') && /^\d+$/.test(index.code)) {
+            const slot = Number(index.code);
+            return value(`${target.code}.Item${slot + 1}`, splitCSharpParamList(target.type.slice(1, -1))[slot]);
+        }
         const i = as(index, 'int');
         if (list(target.type)) return value(`${target.code}?.ElementAtOrDefault(${i})`, inner(target.type));
         if (target.type === 'IOrderBookSide') return value(`(${target.code}?.Count > ${i} ? ${target.code}[${i}] : null)`, ITEMS);
