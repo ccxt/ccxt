@@ -34,6 +34,7 @@ func (this *Hollaex) Describe() map[string]any {
 			"watchTicker":           false,
 			"watchTickers":          false,
 			"watchTrades":           true,
+			"unWatchTrades":         true,
 			"watchTradesForSymbols": false,
 		},
 		"urls": map[string]any{
@@ -192,6 +193,45 @@ func (this *Hollaex) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], sym
 		limitResolved = trades.GetLimit(symbolValue, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
+}
+
+/**
+ * @method
+ * @name hollaex#unWatchTrades
+ * @description unWatches the list of most recent trades for a particular symbol
+ * @see https://apidocs.hollaex.com/#sending-receiving-messages
+ * @see https://apidocs.hollaex.com/#public-events
+ * @param {string} symbol unified symbol of the market to unwatch the trades for
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {any} true once hollaex acknowledges the unsubscribe
+ */
+func (this *Hollaex) UnWatchTradesAsync(symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchTradesBody(ch, symbol, optionalArgs...)
+	return ch
+}
+func (this *Hollaex) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	if ccxt.SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
+		if r.Err != nil {
+			panic(r.Err)
+		}
+	}
+	var market map[string]any = this.Market(&symbol)
+	var marketId *string = this.SafeString(market, "id", "")
+	var subMessageHash string = "trade" + ":" + *marketId
+	var subscription map[string]any = map[string]any{
+		"topic":   "trades",
+		"symbols": []any{market["symbol"]},
+	}
+	r1 := <-this.UnWatchPublicAsync(subMessageHash, subscription, params)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
 }
 
 func (this *Hollaex) HandleTrades(client ccxt.ClientInterface, message map[string]any) {
@@ -615,6 +655,64 @@ func (this *Hollaex) watchPublicBody(ch chan ccxt.AsyncResult[any], messageHash 
 	ch <- ccxt.AsyncResult[any]{Value: r.Value}
 }
 
+/**
+ * @ignore
+ * @method
+ * @name hollaex#unWatchPublic
+ * @description unsubscribes from a public channel, the pending unsubscription is stored under the channel because hollaex's answer names only the channel
+ * @param {string} subMessageHash the channel the watch method subscribed with, like trade:btc-usdt
+ * @param {object} subscription the topic and symbols of the caches to clean once the unsubscribe is acknowledged
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {any} true once hollaex acknowledges the unsubscribe
+ */
+func (this *Hollaex) UnWatchPublicAsync(subMessageHash string, subscription map[string]any, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchPublicBody(ch, subMessageHash, subscription, optionalArgs...)
+	return ch
+}
+func (this *Hollaex) unWatchPublicBody(ch chan ccxt.AsyncResult[bool], subMessageHash string, subscription map[string]any, optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	var url *string = this.ForceString(this.UrlsApi["ws"])
+	var messageHash string = "unsubscribe:" + subMessageHash
+	var request map[string]any = map[string]any{
+		"op":   "unsubscribe",
+		"args": []any{subMessageHash},
+	}
+	var unsubscription map[string]any = this.Extend(subscription, map[string]any{
+		"unsubscribe":    true,
+		"subMessageHash": subMessageHash,
+		"messageHash":    messageHash,
+	})
+	var message map[string]any = this.Extend(request, params)
+	r := <-this.Watch(url, messageHash, message, messageHash, unsubscription)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r.Value)}
+}
+
+func (this *Hollaex) HandleUnSubscription(client ccxt.ClientInterface, message map[string]any) {
+	//
+	//     { "message": "Unsubscribed from channel trade:btc-usdt" }
+	//
+	// a channel not subscribed on the connection is answered with an error, the requested state is reached all the same
+	//
+	//     { "error": "Not subscribed to channel trade:btc-usdt" }
+	//
+	var text *string = this.SafeString2(message, "message", "error", "")
+	var parts []string = strings.Split(*text, " channel ")
+	var subMessageHash *string = this.SafeString(parts, 1, "")
+	var messageHash string = "unsubscribe:" + *subMessageHash
+	var subscription map[string]any = client.SubscriptionDict(messageHash)
+	if subscription == nil {
+		return
+	}
+	this.CleanUnsubscription(ccxt.AsClient(client), subMessageHash, &messageHash, false)
+	this.CleanCache(subscription)
+}
+
 func (this *Hollaex) WatchPrivateAsync(messageHash string, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go this.watchPrivateBody(ch, messageHash, optionalArgs...)
@@ -778,6 +876,12 @@ func (this *Hollaex) HandleMessage(client ccxt.ClientInterface, message map[stri
 		this.HandlePong(client, message)
 		return
 	}
+	// an unsubscribe is answered in plain text naming the channel, without a request id
+	var text *string = this.SafeString2(message, "message", "error", "")
+	if (strings.HasPrefix(*text, "Unsubscribed from channel ")) || (strings.HasPrefix(*text, "Not subscribed to channel ")) {
+		this.HandleUnSubscription(client, message)
+		return
+	}
 	var topic *string = this.SafeString(message, "topic")
 	if topic != nil && *topic == "trade" {
 		this.HandleTrades(client, message)
@@ -877,6 +981,30 @@ func (this *Hollaex) WatchTrades(symbol string, options ...ccxt.WatchTradesOptio
 	}
 	var res []ccxt.Trade = r.Value
 	return res, nil
+}
+
+/**
+ * @method
+ * @name hollaex#unWatchTrades
+ * @description unWatches the list of most recent trades for a particular symbol
+ * @see https://apidocs.hollaex.com/#sending-receiving-messages
+ * @see https://apidocs.hollaex.com/#public-events
+ * @param {string} symbol unified symbol of the market to unwatch the trades for
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {any} true once hollaex acknowledges the unsubscribe
+ */
+func (this *Hollaex) UnWatchTrades(symbol string, options ...ccxt.UnWatchTradesOptions) (any, error) {
+
+	opts := ccxt.UnWatchTradesOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchTradesAsync(symbol, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
 }
 
 /**

@@ -10810,7 +10810,7 @@ func (this *Binance) requestOrderDetailsBody(ch chan AsyncResult[map[string]any]
 	var isOptionType bool = (typeVar != nil && *typeVar == "option")
 	var isLinearType bool = this.IsLinear(*typeVar, subType)
 	var isInverseType bool = this.IsInverse(*typeVar, subType)
-	var isContractConditional bool = (((isLinearType) || (isInverseType)) && (isConditional != nil && *isConditional)) && (!(isPortfolioMargin))
+	var isContractConditional bool = (((isLinearType) || (isInverseType)) && (isConditional != nil && *isConditional)) && (!((isInverseType) && (isPortfolioMargin)))
 	var clientOrderId *string = this.SafeStringN(paramsPapi, []any{"origClientOrderId", "clientOrderId", "clientAlgoId"})
 	if clientOrderId != nil {
 		if isOptionType {
@@ -10835,79 +10835,87 @@ func (this *Binance) requestOrderDetailsBody(ch chan AsyncResult[map[string]any]
 		return
 	} else if isLinearType {
 		if isPortfolioMargin {
-			r1 := <-this.PapiGetUmOrder(this.Extend(request, paramsStock))
-			if r1.Err != nil {
-				panic(r1.Err)
+			if isContractConditional {
+				r1 := <-this.PapiGetUmAlgoAlgoOrder(this.Extend(request, paramsStock))
+				if r1.Err != nil {
+					panic(r1.Err)
+				}
+				ch <- AsyncResult[map[string]any]{Value: r1.Value}
+				return
 			}
-			ch <- AsyncResult[map[string]any]{Value: r1.Value}
-			return
-		} else if isConditional != nil && *isConditional {
-			r2 := <-this.FapiPrivateGetAlgoOrder(this.Extend(request, paramsStock))
+			r2 := <-this.PapiGetUmOrder(this.Extend(request, paramsStock))
 			if r2.Err != nil {
 				panic(r2.Err)
 			}
 			ch <- AsyncResult[map[string]any]{Value: r2.Value}
 			return
+		} else if isConditional != nil && *isConditional {
+			r3 := <-this.FapiPrivateGetAlgoOrder(this.Extend(request, paramsStock))
+			if r3.Err != nil {
+				panic(r3.Err)
+			}
+			ch <- AsyncResult[map[string]any]{Value: r3.Value}
+			return
 		}
-		r3 := <-this.FapiPrivateGetOrder(this.Extend(request, paramsStock))
-		if r3.Err != nil {
-			panic(r3.Err)
+		r4 := <-this.FapiPrivateGetOrder(this.Extend(request, paramsStock))
+		if r4.Err != nil {
+			panic(r4.Err)
 		}
-		ch <- AsyncResult[map[string]any]{Value: r3.Value}
+		ch <- AsyncResult[map[string]any]{Value: r4.Value}
 		return
 	} else if isInverseType {
 		if isPortfolioMargin {
-			r4 := <-this.PapiGetCmOrder(this.Extend(request, paramsStock))
-			if r4.Err != nil {
-				panic(r4.Err)
-			}
-			ch <- AsyncResult[map[string]any]{Value: r4.Value}
-			return
-		} else if isConditional != nil && *isConditional {
-			r5 := <-this.DapiPrivateGetAlgoOrder(this.Extend(request, paramsStock))
+			r5 := <-this.PapiGetCmOrder(this.Extend(request, paramsStock))
 			if r5.Err != nil {
 				panic(r5.Err)
 			}
 			ch <- AsyncResult[map[string]any]{Value: r5.Value}
 			return
+		} else if isConditional != nil && *isConditional {
+			r6 := <-this.DapiPrivateGetAlgoOrder(this.Extend(request, paramsStock))
+			if r6.Err != nil {
+				panic(r6.Err)
+			}
+			ch <- AsyncResult[map[string]any]{Value: r6.Value}
+			return
 		}
-		r6 := <-this.DapiPrivateGetOrder(this.Extend(request, paramsStock))
-		if r6.Err != nil {
-			panic(r6.Err)
+		r7 := <-this.DapiPrivateGetOrder(this.Extend(request, paramsStock))
+		if r7.Err != nil {
+			panic(r7.Err)
 		}
-		ch <- AsyncResult[map[string]any]{Value: r6.Value}
+		ch <- AsyncResult[map[string]any]{Value: r7.Value}
 		return
 	} else if ((typeVar != nil && *typeVar == "margin") || (marginMode != nil)) || (isPortfolioMargin) {
 		if isPortfolioMargin {
-			r7 := <-this.PapiGetMarginOrder(this.Extend(request, paramsStock))
-			if r7.Err != nil {
-				panic(r7.Err)
+			r8 := <-this.PapiGetMarginOrder(this.Extend(request, paramsStock))
+			if r8.Err != nil {
+				panic(r8.Err)
 			}
-			ch <- AsyncResult[map[string]any]{Value: r7.Value}
+			ch <- AsyncResult[map[string]any]{Value: r8.Value}
 			return
 		}
 		if marginMode != nil && *marginMode == "isolated" {
 			request["isIsolated"] = true
 		}
-		r8 := <-this.SapiGetMarginOrder(this.Extend(request, paramsStock))
-		if r8.Err != nil {
-			panic(r8.Err)
-		}
-		ch <- AsyncResult[map[string]any]{Value: r8.Value}
-		return
-	} else if stock {
-		r9 := <-this.SapiGetEquityOrderDetail(this.Extend(request, paramsStock))
+		r9 := <-this.SapiGetMarginOrder(this.Extend(request, paramsStock))
 		if r9.Err != nil {
 			panic(r9.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r9.Value}
 		return
+	} else if stock {
+		r10 := <-this.SapiGetEquityOrderDetail(this.Extend(request, paramsStock))
+		if r10.Err != nil {
+			panic(r10.Err)
+		}
+		ch <- AsyncResult[map[string]any]{Value: r10.Value}
+		return
 	}
-	r10 := <-this.PrivateGetOrder(this.Extend(request, paramsStock))
-	if r10.Err != nil {
-		panic(r10.Err)
+	r11 := <-this.PrivateGetOrder(this.Extend(request, paramsStock))
+	if r11.Err != nil {
+		panic(r11.Err)
 	}
-	ch <- AsyncResult[map[string]any]{Value: r10.Value}
+	ch <- AsyncResult[map[string]any]{Value: r11.Value}
 }
 
 /**
@@ -15623,12 +15631,15 @@ func (this *Binance) ParsePositionRisk(position map[string]any, optionalArgs ...
 	var notionalString *string = this.SafeString2(position, "notional", "notionalValue")
 	var notionalStringAbs *string = Precise.StringAbs(notionalString)
 	var maintenanceMarginPercentageString *string = nil
+	var ptr1 string = "0"
+	var maintenanceAmountString *string = &ptr1
 	for i := int64(0); i < int64(len(leverageBracket)); i++ {
 		bracket, _ := leverageBracket[i].([]any)
 		if Precise.StringLt(notionalStringAbs, this.SafeString(bracket, 0)) {
 			break
 		}
 		maintenanceMarginPercentageString = this.SafeString(bracket, 1)
+		maintenanceAmountString = this.SafeString(bracket, 2, "0")
 	}
 	var notional *float64 = this.ParseNumber(notionalStringAbs)
 	var contractsAbs *string = Precise.StringAbs(this.SafeString(position, "positionAmt"))
@@ -15640,22 +15651,22 @@ func (this *Binance) ParsePositionRisk(position map[string]any, optionalArgs ...
 	var collateralString *string = nil
 	var marginMode *string = this.SafeString(position, "marginType")
 	if (marginMode == nil) && (isolatedMarginString != nil) {
-		var tern1 string
+		var tern2 string
 		if Precise.StringEq(isolatedMarginString, "0") {
-			tern1 = "cross"
+			tern2 = "cross"
 		} else {
-			tern1 = "isolated"
+			tern2 = "isolated"
 		}
-		var ptr2 string = tern1
-		marginMode = &ptr2
+		var ptr3 string = tern2
+		marginMode = &ptr3
 	}
 	var side *string = nil
 	if Precise.StringGt(notionalString, "0") {
-		var ptr3 string = "long"
-		side = &ptr3
-	} else if Precise.StringLt(notionalString, "0") {
-		var ptr4 string = "short"
+		var ptr4 string = "long"
 		side = &ptr4
+	} else if Precise.StringLt(notionalString, "0") {
+		var ptr5 string = "short"
+		side = &ptr5
 	}
 	var entryPriceString *string = this.SafeString(position, "entryPrice")
 	var entryPrice *float64 = this.ParseNumber(entryPriceString)
@@ -15683,7 +15694,7 @@ func (this *Binance) ParsePositionRisk(position map[string]any, optionalArgs ...
 				var inner *string = Precise.StringMul(liquidationPriceString, onePlusMaintenanceMarginPercentageString)
 				var leftSide *string = Precise.StringAdd(inner, entryPriceSignString)
 				var quotePrecision int64 = int64(this.PrecisionFromString(this.SafeString2(precision, "quote", "price")))
-				collateralString = Precise.StringDiv(Precise.StringMul(leftSide, contractsAbs), "1", int(quotePrecision))
+				collateralString = Precise.StringDiv(Precise.StringSub(Precise.StringMul(leftSide, contractsAbs), maintenanceAmountString), "1", int(quotePrecision))
 			} else {
 				// walletBalance = (contracts * contractSize) * (±1/entryPrice - (±1 - mmp) / liquidationPrice)
 				var onePlusMaintenanceMarginPercentageString *string = nil
@@ -15697,7 +15708,7 @@ func (this *Binance) ParsePositionRisk(position map[string]any, optionalArgs ...
 				var leftSide *string = Precise.StringMul(contractsAbs, contractSizeString)
 				var rightSide *string = Precise.StringSub(Precise.StringDiv("1", entryPriceSignString), Precise.StringDiv(onePlusMaintenanceMarginPercentageString, liquidationPriceString))
 				var basePrecision int64 = int64(this.PrecisionFromString(this.SafeString(precision, "base")))
-				collateralString = Precise.StringDiv(Precise.StringMul(leftSide, rightSide), "1", int(basePrecision))
+				collateralString = Precise.StringDiv(Precise.StringSub(Precise.StringMul(leftSide, rightSide), maintenanceAmountString), "1", int(basePrecision))
 			}
 		}
 	} else {
@@ -15713,7 +15724,7 @@ func (this *Binance) ParsePositionRisk(position map[string]any, optionalArgs ...
 		timestamp = nil
 	}
 	var maintenanceMarginPercentage *float64 = this.ParseNumber(maintenanceMarginPercentageString)
-	var maintenanceMarginString *string = Precise.StringMul(maintenanceMarginPercentageString, notionalStringAbs)
+	var maintenanceMarginString *string = Precise.StringSub(Precise.StringMul(maintenanceMarginPercentageString, notionalStringAbs), maintenanceAmountString)
 	if maintenanceMarginString == nil {
 		// for a while, this new value was a backup to the existing calculations, but in future we might prioritize this
 		maintenanceMarginString = this.SafeString(position, "maintMargin")
@@ -15867,7 +15878,8 @@ func (this *Binance) loadLeverageBracketsBody(ch chan AsyncResult[map[string]any
 				bracket, _ := brackets[j].(map[string]any)
 				var floorValue *string = this.SafeString2(bracket, "notionalFloor", "qtyFloor")
 				var maintenanceMarginPercentage *string = this.SafeString(bracket, "maintMarginRatio")
-				result = append(result, []any{floorValue, maintenanceMarginPercentage})
+				var maintenanceAmount *string = this.SafeString(bracket, "cum")
+				result = append(result, []any{floorValue, maintenanceMarginPercentage, maintenanceAmount})
 			}
 			dict2, _ := SafeMapGet(this.Options, "leverageBrackets").(map[string]any)
 			if dict2 == nil {

@@ -451,13 +451,17 @@ class BaseExchange(SyncExchange):
         self.open()  # ensure self.asyncio_loop is set
         self.clients = self.clients or {}
         self.ws_dial_backoff = getattr(self, 'ws_dial_backoff', None) or {}
-        if url not in self.clients:
+        if url not in self.clients or self.clients[url].error:
             on_message = self.route_message
             on_error = self.on_error
             on_close = self.on_close
             on_connected = self.on_connected
             # decide client type here: aiohttp ws / websockets / signalr / socketio
             ws_options = self.safe_value(self.options, 'ws', {})
+            # copy the nested dicts (like js deepExtend does), otherwise an exchange that sets
+            # options['ws']['options']['headers'] before client() and restores it afterwards
+            # would also wipe the headers of this client, since both would share the same dict
+            ws_options = self.copy_nested_dicts(ws_options)
             options = self.extend(self.streaming, {
                 'log': getattr(self, 'log'),
                 'ping': getattr(self, 'ping', None),
@@ -475,6 +479,13 @@ class BaseExchange(SyncExchange):
             if (httpProxy or httpsProxy):
                 self.clients[url].proxy = httpProxy if httpProxy else httpsProxy
         return self.clients[url]
+
+    @staticmethod
+    def copy_nested_dicts(value):
+        # copies the dict containers only, leaving the leaf values (callables, throttlers, etc) as is
+        if isinstance(value, dict):
+            return {key: Exchange.copy_nested_dicts(item) for key, item in value.items()}
+        return value
 
     def delay(self, timeout, method, *args):
         return self.asyncio_loop.call_later(timeout / 1000, self.spawn, method, *args)
@@ -529,10 +540,12 @@ class BaseExchange(SyncExchange):
             # todo: decouple signing from subscriptions
             options = self.safe_value(self.options, 'ws')
             cost = self.safe_value(options, 'cost', 1)
-            if message:
+            if message and not fut.cancelled() and fut.exception() is None:
                 async def send_message():
                     if self.enableRateLimit:
                         await client.throttle(cost)
+                    if client.error or self.clients.get(url) is not client:
+                        return
                     try:
                         await client.send(message)
                     except ConnectionError as e:
@@ -572,10 +585,12 @@ class BaseExchange(SyncExchange):
             # todo: decouple signing from subscriptions
             options = self.safe_value(self.options, 'ws')
             cost = self.safe_value(options, 'cost', 1)
-            if message:
+            if message and not fut.cancelled() and fut.exception() is None:
                 async def send_message():
                     if self.enableRateLimit:
                         await client.throttle(cost)
+                    if client.error or self.clients.get(url) is not client:
+                        return
                     try:
                         await client.send(message)
                     except ConnectionError as e:
@@ -589,6 +604,27 @@ class BaseExchange(SyncExchange):
 
         return future
 
+    async def send_ws_message(self, url, message):
+        self.open()
+        backoff_delay = self.ws_dial_delay(url)
+        client = self.client(url)
+        _, _, socksProxy = self.check_ws_proxy_settings()
+        selected_session = self.get_socks_proxy_session(socksProxy) if socksProxy else self.session
+        connected = client.connected if client.connected.done() \
+            else asyncio.ensure_future(client.connect(selected_session, backoff_delay))
+
+        # Let earlier watch callbacks queue their sends first, even on an open connection.
+        ready = asyncio.Event()
+        connected.add_done_callback(lambda _: ready.set())
+        await ready.wait()
+        connected.result()
+        if self.enableRateLimit:
+            options = self.safe_value(self.options, 'ws')
+            await client.throttle(self.safe_value(options, 'cost', 1))
+        if client.error or self.clients.get(url) is not client:
+            raise ConnectionError('Cannot Send Message: Connection closed before send')
+        await client.send(message)
+
     def on_connected(self, client, message=None):
         # for user hooks
         # print('Connected to', client.url)
@@ -598,6 +634,10 @@ class BaseExchange(SyncExchange):
             del self.ws_dial_backoff[client.url]
 
     def on_error(self, client, error):
+        if self.clients.get(client.url) is not client:
+            return
+        if client.error:
+            del self.clients[client.url]
         # only genuine dial failures feed the per-url exponential backoff so
         # that fresh clients against a dead endpoint do not hammer it at
         # full rate, first dials used to bypass the reconnect backoff
@@ -608,8 +648,6 @@ class BaseExchange(SyncExchange):
         # producing test timeouts instead of noise reduction.
         # Retry-After from the failed handshake response sets the floor
         if not getattr(client, 'dial_failed', False):
-            if client.url in self.clients and self.clients[client.url].error:
-                del self.clients[client.url]
             return
         client.dial_failed = False
         self.ws_dial_backoff = getattr(self, 'ws_dial_backoff', None) or {}
@@ -623,8 +661,6 @@ class BaseExchange(SyncExchange):
             'attempts': attempts,
             'until': self.milliseconds() + int(delay * 1000),
         }
-        if client.url in self.clients and self.clients[client.url].error:
-            del self.clients[client.url]
 
     def ws_dial_delay(self, url):
         # seconds to wait before the next dial to the given url, 0 when clear
@@ -648,9 +684,8 @@ class BaseExchange(SyncExchange):
 
     async def close_ws_clients(self):
         if self.clients:
-            await asyncio.wait([asyncio.create_task(client.close()) for client in self.clients.values()], return_when=asyncio.ALL_COMPLETED)
-            for url in self.clients.copy():
-                del self.clients[url]
+            clients, self.clients = self.clients, {}
+            await asyncio.wait([asyncio.create_task(client.close()) for client in clients.values()], return_when=asyncio.ALL_COMPLETED)
 
     async def load_order_book(self, client, messageHash, symbol, limit=None, params={}):
         if symbol not in self.orderbooks:
@@ -688,37 +723,6 @@ class BaseExchange(SyncExchange):
         if self.clients.get(client.url) is client:
             del self.clients[client.url]
         self.orderbooks[symbol] = self.order_book()  # clear the orderbook and its cache - issue https://github.com/ccxt/ccxt/issues/26753
-
-    def decode_proto_msg(self, data):
-        try:
-            from google.protobuf.json_format import MessageToDict
-        except ImportError:
-            raise NotSupported(self.id + ' requires protobuf to decode messages, install it with `pip install "protobuf==5.29.5"`')
-        from ccxt.protobuf.mexc import PushDataV3ApiWrapper_pb2
-        message = PushDataV3ApiWrapper_pb2.PushDataV3ApiWrapper()
-        message.ParseFromString(data)
-        dict_msg = MessageToDict(message)
-        # {
-        #    "channel":"spot@public.kline.v3.api.pb@BTCUSDT@Min1",
-        #    "symbol":"BTCUSDT",
-        #    "symbolId":"2fb942154ef44a4ab2ef98c8afb6a4a7",
-        #    "createTime":"1754735110559",
-        #    "publicSpotKline":{
-        #       "interval":"Min1",
-        #       "windowStart":"1754735100",
-        #       "openingPrice":"117792.45",
-        #       "closingPrice":"117805.32",
-        #       "highestPrice":"117814.63",
-        #       "lowestPrice":"117792.45",
-        #       "volume":"0.13425465",
-        #       "amount":"15815.77",
-        #       "windowEnd":"1754735160"
-        #    }
-        # }
-        return dict_msg
-
-    async def load_dydx_protos(self):
-        return
 
     # ########################################################################
     # ########################################################################

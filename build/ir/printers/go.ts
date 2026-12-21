@@ -679,6 +679,16 @@ const BASE_METHOD_GO_RET: Record<string, string> = {
     // Handle* tuple-returning helpers handled specially
 };
 
+// Exchange-specific Go base classes embedding Exchange (go/v4/exchange_exchanges.go),
+// mirroring ts/src/base/exchanges/.
+const EXCHANGE_BASE_CLASSES: Record<string, string> = {
+    Paradex: 'StarknetExchange',
+    Extended: 'StarknetExchange',
+    Apex: 'ZklinkExchange',
+    Dydx: 'DydxExchange',
+    Mexc: 'MexcExchange',
+};
+
 // Tuple-returning BaseExchange methods -> Go return element types
 const BASE_TUPLE_METHODS: Record<string, string[]> = {
     handleMarketTypeAndParams: ['*string', 'map[string]any'],
@@ -8218,9 +8228,12 @@ export class GoPrinter implements IRPrinter {
                 `}`,
             ].join('\n'));
         } else {
+            const embeddedBase = ctx.isPrediction
+                ? 'ccxt.PredictionExchange'
+                : (ctx.superClass === 'Exchange' ? EXCHANGE_BASE_CLASSES[ctx.className] ?? ctx.superClass : ctx.superClass);
             sections.push([
                 `type ${ctx.className} struct {`,
-                `\t${ctx.isPrediction ? 'ccxt.PredictionExchange' : ctx.superClass}`,
+                `\t${embeddedBase}`,
                 `}`,
             ].join('\n'));
             sections.push([

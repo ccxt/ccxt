@@ -10,7 +10,7 @@ import (
 )
 
 type Apex struct {
-	Exchange
+	ZklinkExchange
 }
 
 func newApex() *Apex {
@@ -737,8 +737,9 @@ func (this *Apex) ParseCurrency(currency any) map[string]any {
 /**
  * @method
  * @name apex#fetchMarkets
- * @description retrieves data on all markets for apex
+ * @description retrieves crypto and stock perpetual markets for apex (stock contracts are supported for public market data only)
  * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-all-config-data-v3
+ * @see https://api-docs.omni.apex.exchange/#rwa-real-world-assets-post-create-rwa-order
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} an array of objects representing market data
  */
@@ -761,6 +762,10 @@ func (this *Apex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optio
 	perpetualContract, _ := contractConfig["perpetualContract"].([]any)
 	if perpetualContract == nil {
 		perpetualContract = []any{}
+	}
+	stockContract, _ := contractConfig["stockContract"].([]any)
+	if stockContract == nil {
+		stockContract = []any{}
 	}
 	// {
 	//     "perpetualContract":[
@@ -816,7 +821,7 @@ func (this *Apex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optio
 	//         }
 	//     ]
 	// }
-	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ParseMarkets(perpetualContract))}
+	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ParseMarkets(this.ArrayConcat(perpetualContract, stockContract)))}
 }
 
 func (this *Apex) ParseMarket(market any) map[string]any {
@@ -3071,8 +3076,9 @@ func (this *Apex) FetchCurrencies(params ...any) (Currencies, error) {
 /**
  * @method
  * @name apex#fetchMarkets
- * @description retrieves data on all markets for apex
+ * @description retrieves crypto and stock perpetual markets for apex (stock contracts are supported for public market data only)
  * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-all-config-data-v3
+ * @see https://api-docs.omni.apex.exchange/#rwa-real-world-assets-post-create-rwa-order
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} an array of objects representing market data
  */

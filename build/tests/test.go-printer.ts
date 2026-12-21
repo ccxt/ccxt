@@ -61,3 +61,24 @@ test('Go forwards optional arguments only to goroutines that extract them', () =
     assert.ok(code.includes('activeBody(ch chan AsyncResult[string], optionalArgs ...any) {'));
     assert.ok(code.includes('GetArgString(optionalArgs, 1, "x")'));
 });
+
+test('Go embeds exchange-specific base structs for exchanges backed by base/exchanges', () => {
+    const cases: Array<[string, string]> = [
+        ['dydx', 'DydxExchange'],
+        ['mexc', 'MexcExchange'],
+        ['paradex', 'StarknetExchange'],
+        ['extended', 'StarknetExchange'],
+        ['apex', 'ZklinkExchange'],
+        ['demo', 'Exchange'],
+    ];
+    for (const [id, expectedBase] of cases) {
+        const { sourceFile, checker } = createInMemoryIRProgram(
+            `export default class ${id} extends Exchange { describe() { return {}; } }`,
+            `ts/src/${id}.ts`,
+        );
+        const mod = lowerSourceFile(sourceFile, checker, { strict: true });
+        const code = new GoPrinter().printModule(mod);
+        const goClass = id[0].toUpperCase() + id.slice(1);
+        assert.ok(code.includes(`type ${goClass} struct {\n\t${expectedBase}\n}`), `${id}: expected ${expectedBase}`);
+    }
+});

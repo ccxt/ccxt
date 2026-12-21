@@ -3634,7 +3634,7 @@ class backpack extends Exchange {
                 $payload = $this->generate_batch_payload($batchParams, $ts, $recvWindow, $instruction);
             } else {
                 $queryString = $this->urlencode($sortedParams);
-                if (strlen($queryString) > 0) {
+                if (mb_strlen($queryString) > 0) {
                     $queryString .= '&';
                 }
                 $payload = 'instruction=' . $instruction . '&' . $queryString . 'timestamp=' . $ts . '&window=' . $recvWindow;
@@ -3656,7 +3656,7 @@ class backpack extends Exchange {
         }
         if ($method === 'GET') {
             $query = $this->urlencode_with_array_repeat($sortedParams);
-            if (strlen($query) !== 0) {
+            if (mb_strlen($query) !== 0) {
                 $endpoint .= '?' . $query;
             }
         }

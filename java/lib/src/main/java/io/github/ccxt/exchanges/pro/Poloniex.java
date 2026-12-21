@@ -129,6 +129,14 @@ public class Poloniex extends io.github.ccxt.exchanges.Poloniex {
             if (((symbols) == null)) {
                 throw new ArgumentsRequired((this.id + " subscribe() symbols is required"));
             }
+            if (!(Boolean.TRUE.equals(isPrivate))) {
+                for (int i = 0; i < (int) ((long) (symbols).size()); i++) {
+                    Map<String, Object> market = this.market(((symbols) == null || (i) < 0 || (i) >= (symbols).size() ? null : (symbols).get(i)));
+                    if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("spot"))))) {
+                        throw new NotSupported((((((this.id + " ") + name) + " websocket channel does not support ") + ((market) == null ? null : (market).get("type"))) + " markets"));
+                    }
+                }
+            }
             marketIds = this.marketIds(symbols);
         }
         String symbolsSuffix = (((((symbols) == null))) ? ("") : (String.join(",", symbols)));
@@ -484,6 +492,10 @@ public class Poloniex extends io.github.ccxt.exchanges.Poloniex {
         List<String> messageHashes = new ArrayList<String>();
         if (((symbolsNormalized) != null)) {
             for (int i = 0; i < (int) ((long) (symbolsNormalized).size()); i++) {
+                Map<String, Object> market = this.market(((symbolsNormalized) == null || (i) < 0 || (i) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i)));
+                if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("spot"))))) {
+                    throw new NotSupported((((((this.id + " ") + name) + " websocket channel does not support ") + ((market) == null ? null : (market).get("type"))) + " markets"));
+                }
                 (messageHashes).add(((name + "::") + ((symbolsNormalized) == null || (i) < 0 || (i) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i))));
             }
         }

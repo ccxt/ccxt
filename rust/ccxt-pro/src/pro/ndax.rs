@@ -123,16 +123,16 @@ impl Ndax {
     }
 
     pub fn request_id(&mut self) -> i64 {
-        let requestId: i64 = ((self.safe_integer_k(&(self.options), "requestId", &[]).as_i64().unwrap_or(0i64)) + (1i64));
+        let requestId: i64 = ((self.safe_integer_k_i64(&(self.options), "requestId").unwrap_or(0i64)) + (1i64));
         { let __key = ("requestId").to_string(); let __item = Value::from(requestId); Arc::make_mut(&mut self.options).insert(__key, __item); }
         return requestId;
     }
 
     pub async fn watch_ticker(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Ticker> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
-            let omsId: i64 = self.safe_integer_k(&(self.options), "omsId", &[]).as_i64().unwrap_or(1i64);
+            let omsId: i64 = self.safe_integer_k_i64(&(self.options), "omsId").unwrap_or(1i64);
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
@@ -142,7 +142,7 @@ impl Ndax {
             let mut messageHash: String = format!("{}{}{}", name, ":", marketId);
             let mut url: String = { let __v = &(KeyRead::key_read(&(self.urls.get("api").unwrap_or(&NULL)), "ws")); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
             let requestId: i64 = self.request_id();
-            let mut payload: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("OMSId".to_string(), Value::from(omsId)); __m.insert("InstrumentId".to_string(), Value::from(self.safe_integer_k(&(market), "id", &[]).as_i64())); __m };
+            let mut payload: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("OMSId".to_string(), Value::from(omsId)); __m.insert("InstrumentId".to_string(), Value::from(self.safe_integer_k_i64(&(market), "id"))); __m };
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(4); __m.insert("m".to_string(), Value::from(0i64)); __m.insert("i".to_string(), Value::from(requestId)); __m.insert("n".to_string(), Value::from(name)); __m.insert("o".to_string(), self.json(payload)); __m };
             let mut message: Dict = self.extend_t(Value::Map(request), &[&(params)]);
             return self.watch(Some((url).as_str()), Some((messageHash).as_str()), message, Some((messageHash).as_str()), Value::Null).await;
@@ -192,9 +192,9 @@ impl Ndax {
         let mut symbol: String = symbol.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
-            let omsId: i64 = self.safe_integer_k(&(self.options), "omsId", &[]).as_i64().unwrap_or(1i64);
+            let omsId: i64 = self.safe_integer_k_i64(&(self.options), "omsId").unwrap_or(1i64);
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
@@ -205,7 +205,7 @@ impl Ndax {
             let mut messageHash: String = format!("{}{}{}", name, ":", marketId);
             let mut url: String = { let __v = &(KeyRead::key_read(&(self.urls.get("api").unwrap_or(&NULL)), "ws")); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
             let requestId: i64 = self.request_id();
-            let mut payload: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("OMSId".to_string(), Value::from(omsId)); __m.insert("InstrumentId".to_string(), Value::from(self.safe_integer_k(&(market), "id", &[]).as_i64())); __m.insert("IncludeLastCount".to_string(), Value::from(100i64)); __m };
+            let mut payload: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("OMSId".to_string(), Value::from(omsId)); __m.insert("InstrumentId".to_string(), Value::from(self.safe_integer_k_i64(&(market), "id"))); __m.insert("IncludeLastCount".to_string(), Value::from(100i64)); __m };
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(4); __m.insert("m".to_string(), Value::from(0i64)); __m.insert("i".to_string(), Value::from(requestId)); __m.insert("n".to_string(), Value::from(name)); __m.insert("o".to_string(), self.json(payload)); __m };
             let mut message: Dict = self.extend_t(Value::Map(request), &[&(params)]);
             let mut trades: Option<Cache> = Option::<Cache>::from(self.watch(Some((url).as_str()), Some((messageHash).as_str()), message, Some((messageHash).as_str()), Value::Null).await);
@@ -271,13 +271,13 @@ impl Ndax {
                     continue;
                 }
                 if !(self.trades.has(&(symbol))) {
-                    let limit: i64 = self.safe_integer_k(&(self.options), "tradesLimit", &[]).as_i64().unwrap_or(1000i64);
+                    let limit: i64 = self.safe_integer_k_i64(&(self.options), "tradesLimit").unwrap_or(1000i64);
                     { let __key = &(symbol); let __cache = ArrayCache::new(limit); CacheStore::put(&mut self.trades, __key, __cache); }
                 }
                 let mut tradesArray: Option<Cache> = self.trades.lookup(&(symbol));
                 { (tradesArray).append(trade); };
                 let mut marketId: String = self.safe_string_opt({ let __i = i; if __i >= 0 { (payload).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, &(1i64), &[]).unwrap_or_default();
-                let lastIndex: Option<i64> = self.safe_integer(&(updates), &(marketId), &[]).as_i64();
+                let lastIndex: Option<i64> = self.safe_integer_i64(&(updates), &(marketId));
                 if (((lastIndex).is_some()) && (matches!((Some(i), lastIndex), (Some(__a), Some(__b)) if __a >= __b))) {
                     let mut messageHash: String = format!("{}{}{}", name, ":", marketId);
                     { (client).resolve(Value::from(tradesArray), Some((messageHash).as_str())); };
@@ -291,9 +291,9 @@ impl Ndax {
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
-            let omsId: i64 = self.safe_integer_k(&(self.options), "omsId", &[]).as_i64().unwrap_or(1i64);
+            let omsId: i64 = self.safe_integer_k_i64(&(self.options), "omsId").unwrap_or(1i64);
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
@@ -304,7 +304,7 @@ impl Ndax {
             let mut messageHash: String = format!("{}{}{}{}{}", name, ":", timeframe, ":", marketId);
             let mut url: String = { let __v = &(KeyRead::key_read(&(self.urls.get("api").unwrap_or(&NULL)), "ws")); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
             let requestId: i64 = self.request_id();
-            let mut payload: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(4); __m.insert("OMSId".to_string(), Value::from(omsId)); __m.insert("InstrumentId".to_string(), Value::from(self.safe_integer_k(&(market), "id", &[]).as_i64())); __m.insert("Interval".to_string(), Value::from(self.parse_to_int(&({ self.safe_string_opt(&(self.timeframes), &(timeframe), &[&(timeframe)]).unwrap_or_default() })))); __m.insert("IncludeLastCount".to_string(), Value::from(100i64)); __m };
+            let mut payload: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(4); __m.insert("OMSId".to_string(), Value::from(omsId)); __m.insert("InstrumentId".to_string(), Value::from(self.safe_integer_k_i64(&(market), "id"))); __m.insert("Interval".to_string(), Value::from(self.parse_to_int(&({ self.safe_string_opt(&(self.timeframes), &(timeframe), &[&(timeframe)]).unwrap_or_default() })))); __m.insert("IncludeLastCount".to_string(), Value::from(100i64)); __m };
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(4); __m.insert("m".to_string(), Value::from(0i64)); __m.insert("i".to_string(), Value::from(requestId)); __m.insert("n".to_string(), Value::from(name)); __m.insert("o".to_string(), self.json(payload)); __m };
             let mut message: Dict = self.extend_t(Value::Map(request), &[&(params)]);
             let mut ohlcv: Value = self.watch(Some((url).as_str()), Some((messageHash).as_str()), message, Some((messageHash).as_str()), Value::Null).await;
@@ -354,7 +354,7 @@ impl Ndax {
                 let mut marketId: Option<String> = self.safe_string_opt(&(ohlcv), &(8i64), &[]);
                 let mut market: Market = self.safe_market((marketId).as_deref(), None::<&Market>, &[]);
                 let mut symbol: String = self.safe_string_k_opt(&(market), "symbol", &[]).unwrap_or_default();
-                let lastIndex: Option<i64> = self.safe_integer(&(updates), &(marketId), &[]).as_i64();
+                let lastIndex: Option<i64> = self.safe_integer_i64(&(updates), &(marketId));
                 let mut symbolOhlcvs: Dict = self.safe_dict_or(&(Value::from(&self.ohlcvs)), &(symbol), Value::Null);
                 {
                     let mut j: i64 = 0i64;
@@ -365,14 +365,14 @@ impl Ndax {
                         let mut timeframe: String = { let __v: &Value = { let __i = j; if __i >= 0 { (keys).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }; if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
                         let mut interval: String = { self.safe_string_opt(&(self.timeframes), &(timeframe), &[&(timeframe)]).unwrap_or_default() };
                         let duration: i64 = (((self.parse_to_int(&(interval))).unwrap_or(0)) * (1000i64));
-                        let timestamp: Option<i64> = self.safe_integer(&(ohlcv), &(0i64), &[]).as_i64();
+                        let timestamp: Option<i64> = self.safe_integer_i64(&(ohlcv), &(0i64));
                         if (timestamp).is_none() {
                             continue;
                         }
                         let candleTimestamp: i64 = (((self.parse_to_int(&(((((timestamp).unwrap_or(0) as f64)) / (((duration) as f64)))))).unwrap_or(0)) * (duration));
-                        let mut parsed: List = Arc::new(vec![Value::from(candleTimestamp), Value::from(self.safe_float(&(ohlcv), Value::from(3i64), &[]).as_f64()), Value::from(self.safe_float(&(ohlcv), Value::from(1i64), &[]).as_f64()), Value::from(self.safe_float(&(ohlcv), Value::from(2i64), &[]).as_f64()), Value::from(self.safe_float(&(ohlcv), Value::from(4i64), &[]).as_f64()), Value::from(self.safe_float(&(ohlcv), Value::from(5i64), &[]).as_f64())]);
+                        let mut parsed: List = Arc::new(vec![Value::from(candleTimestamp), Value::from(self.safe_float_f64(&(ohlcv), Value::from(3i64))), Value::from(self.safe_float_f64(&(ohlcv), Value::from(1i64))), Value::from(self.safe_float_f64(&(ohlcv), Value::from(2i64))), Value::from(self.safe_float_f64(&(ohlcv), Value::from(4i64))), Value::from(self.safe_float_f64(&(ohlcv), Value::from(5i64)))]);
                         if !((symbolOhlcvs).contains_key((timeframe).as_str())) {
-                            let limit: i64 = self.safe_integer_k(&(self.options), "OHLCVLimit", &[]).as_i64().unwrap_or(1000i64);
+                            let limit: i64 = self.safe_integer_k_i64(&(self.options), "OHLCVLimit").unwrap_or(1000i64);
                             CacheShelves::ensure(&mut self.ohlcvs, &(symbol));
                             { let __k0 = &(symbol); let __k1 = &(timeframe); let __cache = ArrayCacheByTimestamp::new(limit); CacheShelves::put2(&mut self.ohlcvs, __k0, __k1, __cache); }
                         }
@@ -381,10 +381,10 @@ impl Ndax {
                         let mut candles: Option<Cache> = (stored).clone();
                         let length: i64 = (candles).size();
                         let mut previous: List = self.safe_list_or_o((if let Some(__x) = (candles).as_ref() { Value::from(__x) } else { Value::Null }), &(((length) - (1i64))), Value::from(&(parsed))).unwrap_or_default();
-                        let previousTimestamp: Option<i64> = self.safe_integer(&(previous), &(0i64), &[]).as_i64();
+                        let previousTimestamp: Option<i64> = self.safe_integer_i64(&(previous), &(0i64));
                         if ((((((length) > (0i64))) && ((previousTimestamp).is_some()))) && (((previousTimestamp) == Some(candleTimestamp)))) {
-                            let parsedHigh: Option<f64> = self.safe_float(&(ohlcv), Value::from(1i64), &[]).as_f64();
-                            let previousHigh: Option<f64> = self.safe_float(&(previous), Value::from(1i64), &[]).as_f64();
+                            let parsedHigh: Option<f64> = self.safe_float_f64(&(ohlcv), Value::from(1i64));
+                            let previousHigh: Option<f64> = self.safe_float_f64(&(previous), Value::from(1i64));
                             let mut high: Option<f64> = previousHigh;
                             if (parsedHigh).is_some() {
                                 high = parsedHigh;
@@ -392,8 +392,8 @@ impl Ndax {
                                     high = previousHigh;
                                 }
                             }
-                            let parsedLow: Option<f64> = self.safe_float(&(ohlcv), Value::from(2i64), &[]).as_f64();
-                            let previousLow: Option<f64> = self.safe_float(&(previous), Value::from(2i64), &[]).as_f64();
+                            let parsedLow: Option<f64> = self.safe_float_f64(&(ohlcv), Value::from(2i64));
+                            let previousLow: Option<f64> = self.safe_float_f64(&(previous), Value::from(2i64));
                             let mut low: Option<f64> = previousLow;
                             if (parsedLow).is_some() {
                                 low = parsedLow;
@@ -401,7 +401,7 @@ impl Ndax {
                                     low = previousLow;
                                 }
                             }
-                            { (stored).append(Value::Arr(Arc::new(vec![Value::from(candleTimestamp), Value::from(self.safe_float(&(previous), Value::from(1i64), &[]).as_f64()), Value::from(high), Value::from(low), Value::from(self.safe_float(&(ohlcv), Value::from(4i64), &[]).as_f64()), Value::from((if let (Some(__n0), Some(__n1),) = (self.safe_float(&(ohlcv), Value::from(5i64), &[]).as_f64(), self.safe_float(&(previous), Value::from(5i64), &[]).as_f64(),) { Some(__n0 + __n1) } else { None }))]))); };
+                            { (stored).append(Value::Arr(Arc::new(vec![Value::from(candleTimestamp), Value::from(self.safe_float_f64(&(previous), Value::from(1i64))), Value::from(high), Value::from(low), Value::from(self.safe_float_f64(&(ohlcv), Value::from(4i64))), Value::from((if let (Some(__n0), Some(__n1),) = (self.safe_float_f64(&(ohlcv), Value::from(5i64)), self.safe_float_f64(&(previous), Value::from(5i64)),) { Some(__n0 + __n1) } else { None }))]))); };
                         } else {
                             if ((length) > (0i64)) {
                                 if (((previousTimestamp).is_some()) && (matches!((previousTimestamp, Some(candleTimestamp)), (Some(__a), Some(__b)) if __a > __b))) {
@@ -423,9 +423,9 @@ impl Ndax {
     pub async fn watch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
         let mut symbol: String = symbol.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
-            let omsId: i64 = self.safe_integer_k(&(self.options), "omsId", &[]).as_i64().unwrap_or(1i64);
+            let omsId: i64 = self.safe_integer_k_i64(&(self.options), "omsId").unwrap_or(1i64);
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
@@ -437,7 +437,7 @@ impl Ndax {
             let mut url: String = { let __v = &(KeyRead::key_read(&(self.urls.get("api").unwrap_or(&NULL)), "ws")); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
             let requestId: i64 = self.request_id();
             let limitValue: Option<i64> = (if (limit).is_none() { Some(100i64) } else { limit });
-            let mut payload: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("OMSId".to_string(), Value::from(omsId)); __m.insert("InstrumentId".to_string(), Value::from(self.safe_integer_k(&(market), "id", &[]).as_i64())); __m.insert("Depth".to_string(), Value::from(limitValue)); __m };
+            let mut payload: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("OMSId".to_string(), Value::from(omsId)); __m.insert("InstrumentId".to_string(), Value::from(self.safe_integer_k_i64(&(market), "id"))); __m.insert("Depth".to_string(), Value::from(limitValue)); __m };
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(4); __m.insert("m".to_string(), Value::from(0i64)); __m.insert("i".to_string(), Value::from(requestId)); __m.insert("n".to_string(), Value::from((name).as_str())); __m.insert("o".to_string(), self.json(payload)); __m };
             let mut subscription: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(8); __m.insert("id".to_string(), Value::from(requestId)); __m.insert("messageHash".to_string(), Value::from((messageHash).as_str())); __m.insert("name".to_string(), Value::from(name)); __m.insert("symbol".to_string(), Value::from(symbolValue)); __m.insert("marketId".to_string(), Value::from(((market).id).as_deref())); __m.insert("method".to_string(), Value::from("handle_order_book_subscription")); __m.insert("limit".to_string(), Value::from(limitValue)); __m.insert("params".to_string(), Value::from(&(params))); __m };
             let mut message: Dict = self.extend_t(Value::Map(request), &[&(params)]);
@@ -490,8 +490,8 @@ impl Ndax {
         let mut firstBidAsk: List = self.safe_list_t(payload, &(0i64));
         let mut sides: Option<Book> = orderbook;
         // seeded from the first entry so the locals keep a typed initializer (the loop re-reads it as a no-op)
-        let mut timestamp: Option<i64> = self.safe_integer(&(firstBidAsk), &(2i64), &[]).as_i64();
-        let mut nonce: Option<i64> = self.safe_integer(&(firstBidAsk), &(0i64), &[]).as_i64();
+        let mut timestamp: Option<i64> = self.safe_integer_i64(&(firstBidAsk), &(2i64));
+        let mut nonce: Option<i64> = self.safe_integer_i64(&(firstBidAsk), &(0i64));
         {
             let mut i: i64 = 0i64;
             let __end_1: i64 = ((payload).len() as i64);
@@ -500,26 +500,26 @@ impl Ndax {
             while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
                 let mut bidask: Option<List> = self.safe_list_o(payload, &(i));
                 if (timestamp).is_none() {
-                    timestamp = self.safe_integer(&(bidask), &(2i64), &[]).as_i64();
+                    timestamp = self.safe_integer_i64(&(bidask), &(2i64));
                 } else {
-                    let newTimestamp: Option<i64> = self.safe_integer(&(bidask), &(2i64), &[]).as_i64();
+                    let newTimestamp: Option<i64> = self.safe_integer_i64(&(bidask), &(2i64));
                     if (((newTimestamp).is_some()) && (matches!((newTimestamp, timestamp), (Some(__a), Some(__b)) if __a > __b))) {
                         timestamp = newTimestamp;
                     }
                 }
                 if (nonce).is_none() {
-                    nonce = self.safe_integer(&(bidask), &(0i64), &[]).as_i64();
+                    nonce = self.safe_integer_i64(&(bidask), &(0i64));
                 } else {
-                    let newNonce: Option<i64> = self.safe_integer(&(bidask), &(0i64), &[]).as_i64();
+                    let newNonce: Option<i64> = self.safe_integer_i64(&(bidask), &(0i64));
                     if (((newNonce).is_some()) && (matches!((newNonce, nonce), (Some(__a), Some(__b)) if __a > __b))) {
                         nonce = newNonce;
                     }
                 }
                 // 0 new, 1 update, 2 remove
-                let type_var: Option<i64> = self.safe_integer(&(bidask), &(3i64), &[]).as_i64();
-                let price: Option<f64> = self.safe_float(&(bidask), Value::from(6i64), &[]).as_f64();
-                let amount: Option<f64> = self.safe_float(&(bidask), Value::from(8i64), &[]).as_f64();
-                let side: Option<i64> = self.safe_integer(&(bidask), &(9i64), &[]).as_i64();
+                let type_var: Option<i64> = self.safe_integer_i64(&(bidask), &(3i64));
+                let price: Option<f64> = self.safe_float_f64(&(bidask), Value::from(6i64));
+                let amount: Option<f64> = self.safe_float_f64(&(bidask), Value::from(8i64));
+                let side: Option<i64> = self.safe_integer_i64(&(bidask), &(9i64));
                 let mut size: Option<f64> = amount;
                 if ((type_var) == Some(2i64)) {
                     size = Some((0i64) as f64);
@@ -572,7 +572,7 @@ impl Ndax {
             return;
         }
         let mut snapshot: Dict = self.parent.parse_order_book(&(payload), (symbol).as_deref(), None, "", "", &NULL, &NULL, &NULL);
-        let limit: Option<i64> = self.safe_integer_k(subscription, "limit", &[]).as_i64();
+        let limit: Option<i64> = self.safe_integer_k_i64(subscription, "limit");
         // reset the existing orderbook instead of replacing it: a consumer
         // holds a reference to the old object and would never see updates
         // after a re-subscription snapshot
@@ -595,7 +595,7 @@ impl Ndax {
         //     }
         //
         let mut subscriptionsById: Dict = self.index_by(&((client).subscriptions), Value::from("id"));
-        let id: Option<i64> = self.safe_integer_k(message, "i", &[]).as_i64();
+        let id: Option<i64> = self.safe_integer_k_i64(message, "i");
         let mut subscription: Dict = self.safe_dict_or(&(subscriptionsById), &(id), Value::Null);
         if (subscription).contains_key("method") {
             self.handle_order_book_subscription(client, message, &(subscription));

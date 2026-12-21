@@ -1,6 +1,6 @@
 {
     "exchange": "hollaex",
-    "skipKeys": [ "to" ],
+    "skipKeys": [],
     "outputType": "json",
     "methods": {
         "fetchConvertQuote": [
@@ -39,6 +39,45 @@
                     "ETH/USDT",
                     "1m",
                     1750165658608
+                ],
+                "output": null
+            },
+            {
+                "description": "fetchOHLCV preserves an explicit range without a limit",
+                "method": "fetchOHLCV",
+                "url": "https://api.hollaex.com/v2/chart?symbol=btc-usdt&resolution=1m&from=1750165620&to=1750213620",
+                "input": [
+                    "BTC/USDT",
+                    "1m",
+                    1750165620000,
+                    null,
+                    { "until": 1750213620000 }
+                ],
+                "output": null
+            },
+            {
+                "description": "fetchOHLCV limits a page before a later until",
+                "method": "fetchOHLCV",
+                "url": "https://api.hollaex.com/v2/chart?symbol=btc-usdt&resolution=1m&from=1750165620&to=1750165919",
+                "input": [
+                    "BTC/USDT",
+                    "1m",
+                    1750165620000,
+                    5,
+                    { "until": 1750213620000 }
+                ],
+                "output": null
+            },
+            {
+                "description": "fetchOHLCV respects an earlier until with a limit",
+                "method": "fetchOHLCV",
+                "url": "https://api.hollaex.com/v2/chart?symbol=btc-usdt&resolution=5m&from=1750165620&to=1750166220",
+                "input": [
+                    "BTC/USDT",
+                    "5m",
+                    1750165620000,
+                    5,
+                    { "until": 1750166220000 }
                 ],
                 "output": null
             }

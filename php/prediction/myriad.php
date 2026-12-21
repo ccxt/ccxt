@@ -926,7 +926,7 @@ class myriad extends Exchange {
         $currentHex = $this->safe_string(array($current), 0);
         $trimmed = $this->hex_to_rlp_bytes($currentHex);
         // a max-approved allowance is ~32 bytes (64 nibbles); anything much smaller needs (re)approval
-        if (strlen($trimmed) >= 50) {
+        if (mb_strlen($trimmed) >= 50) {
             return null;
         }
         // approve(spender, maxUint256)

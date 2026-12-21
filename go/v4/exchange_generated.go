@@ -33,6 +33,7 @@ func (this *BaseExchange) Describe() map[string]any {
 			"spot":                                   nil,
 			"margin":                                 nil,
 			"swap":                                   nil,
+			"cfd":                                    nil,
 			"future":                                 nil,
 			"option":                                 nil,
 			"index":                                  nil,
@@ -1726,13 +1727,7 @@ func (this *BaseExchange) AfterConstruct(optionalArgs ...any) {
 		this.DerivedExchange.SetSandboxMode(true)
 	}
 	// compatibility for sandbox/testnet options in userConfig
-	b2 := (this.SafeBool(userConfig, "sandbox", false))
-	cond4 := b2 != nil && *b2
-	if !cond4 {
-		b3 := (this.SafeBool(userConfig, "testnet", false))
-		cond4 = b3 != nil && *b3
-	}
-	if cond4 {
+	if (*this.SafeBool(userConfig, "sandbox", false)) || (*this.SafeBool(userConfig, "testnet", false)) {
 		this.DerivedExchange.SetSandboxMode(true)
 	}
 }
@@ -1820,7 +1815,7 @@ func (this *BaseExchange) FeaturesGenerator() {
 	// reconstruct
 	var initialFeatures map[string]any = this.Features
 	this.Features = map[string]any{}
-	var unifiedMarketTypes []string = []string{"spot", "swap", "future", "option"}
+	var unifiedMarketTypes []string = []string{"spot", "swap", "cfd", "future", "option"}
 	var subTypes []string = []string{"linear", "inverse"}
 	// atm only support basic methods, eg: 'createOrder', 'fetchOrder', 'fetchOrders', 'fetchMyTrades'
 	for i := int64(0); i < int64(len(unifiedMarketTypes)); i++ {
@@ -2278,14 +2273,41 @@ func (this *BaseExchange) SafeMarketStructure(optionalArgs ...any) map[string]an
 		"expiryDatetime": nil,
 		"strike":         nil,
 		"optionType":     nil,
-		"precision": map[string]any{
+		"precision":      nil,
+		"limits":         nil,
+		"marginModes":    nil,
+		"created":        nil,
+		"info":           nil,
+	}
+	// Keep field order but allocate nested defaults only when the exchange omitted them.
+	var tern1 map[string]any
+	if market == nil {
+		tern1 = this.Extend(cleanStructure)
+	} else {
+		tern1 = this.Extend(cleanStructure, market)
+	}
+	var result map[string]any = tern1
+	cond3 := (market == nil)
+	if !cond3 {
+		_, ok2 := market["precision"]
+		cond3 = !(ok2)
+	}
+	if cond3 {
+		result["precision"] = map[string]any{
 			"amount": nil,
 			"price":  nil,
 			"cost":   nil,
 			"base":   nil,
 			"quote":  nil,
-		},
-		"limits": map[string]any{
+		}
+	}
+	cond5 := (market == nil)
+	if !cond5 {
+		_, ok4 := market["limits"]
+		cond5 = !(ok4)
+	}
+	if cond5 {
+		result["limits"] = map[string]any{
 			"leverage": map[string]any{
 				"min": nil,
 				"max": nil,
@@ -2302,37 +2324,53 @@ func (this *BaseExchange) SafeMarketStructure(optionalArgs ...any) map[string]an
 				"min": nil,
 				"max": nil,
 			},
-		},
-		"marginModes": map[string]any{
+		}
+	}
+	cond7 := (market == nil)
+	if !cond7 {
+		_, ok6 := market["marginModes"]
+		cond7 = !(ok6)
+	}
+	if cond7 {
+		result["marginModes"] = map[string]any{
 			"cross":    nil,
 			"isolated": nil,
-		},
-		"created": nil,
-		"info":    nil,
-	}
-	if market != nil {
-		var result map[string]any = this.Extend(cleanStructure, market)
-		// set undefined swap/future/etc
-		if *this.SafeBool(result, "spot", false) {
-			if this.SafeBool(result, "contract") == nil {
-				result["contract"] = false
-			}
-			if this.SafeBool(result, "swap") == nil {
-				result["swap"] = false
-			}
-			if this.SafeBool(result, "future") == nil {
-				result["future"] = false
-			}
-			if this.SafeBool(result, "option") == nil {
-				result["option"] = false
-			}
-			if this.SafeBool(result, "index") == nil {
-				result["index"] = false
-			}
 		}
-		return result
 	}
-	return this.Extend(cleanStructure)
+	if *this.SafeBool(result, "spot", false) {
+		// The merged structure already contains these keys, so check their types directly.
+		value8 := (result["contract"])
+		_, isScalar9 := value8.(bool)
+		ptr10, _ := value8.(*bool)
+		if !(isScalar9 || ptr10 != nil) {
+			result["contract"] = false
+		}
+		value11 := (result["swap"])
+		_, isScalar12 := value11.(bool)
+		ptr13, _ := value11.(*bool)
+		if !(isScalar12 || ptr13 != nil) {
+			result["swap"] = false
+		}
+		value14 := (result["future"])
+		_, isScalar15 := value14.(bool)
+		ptr16, _ := value14.(*bool)
+		if !(isScalar15 || ptr16 != nil) {
+			result["future"] = false
+		}
+		value17 := (result["option"])
+		_, isScalar18 := value17.(bool)
+		ptr19, _ := value17.(*bool)
+		if !(isScalar18 || ptr19 != nil) {
+			result["option"] = false
+		}
+		value20 := (result["index"])
+		_, isScalar21 := value20.(bool)
+		ptr22, _ := value20.(*bool)
+		if !(isScalar21 || ptr22 != nil) {
+			result["index"] = false
+		}
+	}
+	return result
 }
 
 func (this *BaseExchange) SetMarkets(markets any, optionalArgs ...any) map[string]any {
@@ -5231,33 +5269,48 @@ func (this *BaseExchange) SafeMarket(optionalArgs ...any) map[string]any {
 	var market map[string]any = GetArgMap(optionalArgs, 1, nil)
 	var delimiter *string = GetArgStringPtr(optionalArgs, 2, nil)
 	var marketType *string = GetArgStringPtr(optionalArgs, 3, nil)
+	if (marketId == nil) && (market != nil) {
+		return market
+	}
 	if marketId != nil {
-		var ok1 bool
-		if this.Markets_by_id != nil && marketId != nil {
-			_, ok1 = this.Markets_by_id.Load(*marketId)
+		// Look up known ids once, retaining the ambiguity checks for malformed entries.
+		var rows1 []any
+		if marketId != nil {
+			rows1, _ = SafeMapView(this.Markets_by_id)[*marketId].([]any)
 		}
-		if ok1 {
-			markets, _ := SafeMapGet(this.Markets_by_id, marketId).([]any)
+		var markets []any = rows1
+		cond3 := false
+		if (markets == nil) && (!SafeMapIsNil(this.Markets_by_id)) {
+			var ok2 bool
+			if this.Markets_by_id != nil && marketId != nil {
+				_, ok2 = this.Markets_by_id.Load(*marketId)
+			}
+			cond3 = (ok2)
+		}
+		if cond3 {
+			markets = []any{}
+		}
+		if markets != nil {
 			var numMarkets int64 = int64(len(markets))
 			if numMarkets == 1 {
-				v2, _ := markets[0].(map[string]any)
-				return v2
+				v4, _ := markets[0].(map[string]any)
+				return v4
 			} else {
 				if (marketType == nil) && (market == nil) {
 					panic(ArgumentsRequired(this.Id + " safeMarket() requires a fourth argument for " + *marketId + " to disambiguate between different markets with the same market id"))
 				}
-				var tern3 string
+				var tern5 string
 				if marketType == nil {
-					tern3 = *this.SafeString(market, "type", "")
+					tern5 = *this.SafeString(market, "type", "")
 				} else {
-					tern3 = *marketType
+					tern5 = *marketType
 				}
-				var marketTypeResolved string = tern3
+				var marketTypeResolved string = tern5
 				for i := int64(0); i < int64(len(markets)); i++ {
 					var currentMarket any = markets[i]
 					if *this.SafeBool(currentMarket, marketTypeResolved, false) {
-						v4, _ := currentMarket.(map[string]any)
-						return v4
+						v6, _ := currentMarket.(map[string]any)
+						return v6
 					}
 				}
 			}

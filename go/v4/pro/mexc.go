@@ -632,24 +632,16 @@ func (this *Mexc) watchSpotPublicBody(ch chan ccxt.AsyncResult[any], channel str
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
-	var unsubscribed *bool = this.SafeBool(params, "unsubscribed", false)
-	var paramsOmitted map[string]any = this.OmitDict(params, []string{"unsubscribed"})
 	v1, _ := this.UrlsApiSections["ws"]["spot"].(string)
 	var url string = v1
-	var ptr2 string = "SUBSCRIPTION"
-	var method *string = &ptr2
-	if unsubscribed != nil && *unsubscribed {
-		var ptr3 string = "UNSUBSCRIPTION"
-		method = &ptr3
-	}
 	var request map[string]any = map[string]any{
-		"method": method,
+		"method": "SUBSCRIPTION",
 		"params": []any{channel},
 	}
 	var subscription map[string]any = map[string]any{
 		"channel": channel,
 	}
-	r := <-this.Watch(url, messageHash, this.Extend(request, paramsOmitted), messageHash, subscription)
+	r := <-this.Watch(url, messageHash, this.Extend(request, params), messageHash, subscription)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -708,6 +700,57 @@ func (this *Mexc) watchSwapPublicBody(ch chan ccxt.AsyncResult[any], channel str
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[any]{Value: r.Value}
+}
+
+func (this *Mexc) RequestId() int64 {
+	var id int64 = this.NextRequestId("requestId")
+	return id
+}
+
+func (this *Mexc) SendSpotUnsubscriptionAsync(channels []string, messageHashes []string, params map[string]any) <-chan ccxt.AsyncResult[any] {
+	ch := make(chan ccxt.AsyncResult[any], 1)
+	go this.sendSpotUnsubscriptionBody(ch, channels, messageHashes, params)
+	return ch
+}
+func (this *Mexc) sendSpotUnsubscriptionBody(ch chan ccxt.AsyncResult[any], channels []string, messageHashes []string, params map[string]any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	v1, _ := this.UrlsApiSections["ws"]["spot"].(string)
+	var url string = v1
+	var client ccxt.ClientInterface = this.Client(url)
+	var id int64 = this.RequestId()
+	var request map[string]any = map[string]any{
+		"id":     id,
+		"method": "UNSUBSCRIPTION",
+		"params": channels,
+	}
+	var requestHash string = "unsubscribe:" + strconv.FormatInt(id, 10)
+	r := <-this.Watch(url, requestHash, this.Extend(params, request), requestHash)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	this.HandleUnsubscriptions(client, messageHashes)
+	ch <- ccxt.AsyncResult[any]{Value: nil}
+}
+
+func (this *Mexc) SendSwapUnsubscriptionAsync(messageHash string, request map[string]any, params map[string]any) <-chan ccxt.AsyncResult[any] {
+	ch := make(chan ccxt.AsyncResult[any], 1)
+	go this.sendSwapUnsubscriptionBody(ch, messageHash, request, params)
+	return ch
+}
+func (this *Mexc) sendSwapUnsubscriptionBody(ch chan ccxt.AsyncResult[any], messageHash string, request map[string]any, params map[string]any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	// Swap stops streaming without acknowledging the unsubscribe.
+	v1, _ := this.UrlsApiSections["ws"]["swap"].(string)
+	var url string = v1
+	var client ccxt.ClientInterface = this.Client(url)
+	r := <-this.SendWsMessageAsync(url, this.Extend(request, params))
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	this.HandleUnsubscriptions(client, []string{messageHash})
+	ch <- ccxt.AsyncResult[any]{Value: nil}
 }
 
 func (this *Mexc) WatchSwapPrivateAsync(messageHash string, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
@@ -1098,7 +1141,8 @@ func (this *Mexc) GetCacheIndex(orderbook map[string]any, cache []any) int64 {
 	}
 	for i := int64(0); i < int64(len(cache)); i++ {
 		delta, _ := cache[i].(map[string]any)
-		var deltaNonce *int64 = this.SafeIntegerN(delta, []any{"r", "version", "fromVersion"})
+		// a spot aggregated delta covers fromVersion..toVersion, the first one to apply is the first that ends at or after the snapshot
+		var deltaNonce *int64 = this.SafeIntegerN(delta, []any{"r", "version", "toVersion"})
 		if deltaNonce == nil {
 			continue
 		}
@@ -1253,7 +1297,8 @@ func (this *Mexc) HandleBooksideDelta(bookside ccxt.IOrderBookSide, bidasks []an
 
 func (this *Mexc) HandleBookDelta(orderbook ccxt.OrderBookInterface, delta any) {
 	var existingNonce *int64 = this.SafeInteger(orderbook, "nonce")
-	var deltaNonce *int64 = this.SafeIntegerN(delta, []any{"r", "version", "fromVersion"})
+	// compare and store the end of a spot aggregated delta's range (toVersion): a delta that starts before the book's version but ends after it carries changes the book does not have yet
+	var deltaNonce *int64 = this.SafeIntegerN(delta, []any{"r", "version", "toVersion"})
 	if ((deltaNonce != nil) && (existingNonce != nil)) && (*deltaNonce < *existingNonce) {
 		// even when doing < comparison, this happens: https://app.travis-ci.com/github/ccxt/ccxt/builds/269234741#L1809
 		// so, we just skip old updates
@@ -2231,14 +2276,16 @@ func (this *Mexc) unWatchFundingRateBody(ch chan ccxt.AsyncResult[bool], symbol 
 	var market map[string]any = this.Market(&symbol)
 	s1, _ := market["symbol"].(string)
 	var messageHash string = "unsubscribe:fundingRate:" + s1
-	var channel string = "unsub.funding.rate"
-	var requestParams map[string]any = map[string]any{
-		"symbol": market["id"],
+	var request map[string]any = map[string]any{
+		"method": "unsub.funding.rate",
+		"param": map[string]any{
+			"symbol": market["id"],
+		},
 	}
-	var url *string = this.UrlsApiSectionStrings["ws"]["swap"]
-	this.Spawn(this.WatchSwapPublicAsync, channel, messageHash, requestParams, params)
-	var client ccxt.ClientInterface = this.Client(url)
-	this.HandleUnsubscriptions(client, []string{messageHash})
+	r1 := <-this.SendSwapUnsubscriptionAsync(messageHash, request, params)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
 	ch <- ccxt.AsyncResult[bool]{Value: false}
 }
 
@@ -2294,25 +2341,24 @@ func (this *Mexc) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol strin
 	var market map[string]any = this.Market(&symbol)
 	s1, _ := market["symbol"].(string)
 	var messageHash string = "unsubscribe:ticker:" + s1
-	var url *string = nil
-	var channel *string = nil
 	if *this.SafeBool(market, "spot", false) {
-		var ptr2 string = "spot@public.aggre.bookTicker.v3.api.pb@100ms@" + *this.SafeString(market, "id", "")
-		channel = &ptr2
-		url = this.UrlsApiSectionStrings["ws"]["spot"]
-		params["unsubscribed"] = true
-		this.Spawn(this.WatchSpotPublicAsync, *channel, messageHash, params)
-	} else {
-		var ptr3 string = "unsub.ticker"
-		channel = &ptr3
-		var requestParams map[string]any = map[string]any{
-			"symbol": market["id"],
+		var channel string = "spot@public.aggre.bookTicker.v3.api.pb@100ms@" + *this.SafeString(market, "id", "")
+		r1 := <-this.SendSpotUnsubscriptionAsync([]string{channel}, []string{messageHash}, params)
+		if r1.Err != nil {
+			panic(r1.Err)
 		}
-		url = this.UrlsApiSectionStrings["ws"]["swap"]
-		this.Spawn(this.WatchSwapPublicAsync, *channel, messageHash, requestParams, params)
+	} else {
+		var request map[string]any = map[string]any{
+			"method": "unsub.ticker",
+			"param": map[string]any{
+				"symbol": market["id"],
+			},
+		}
+		r2 := <-this.SendSwapUnsubscriptionAsync(messageHash, request, params)
+		if r2.Err != nil {
+			panic(r2.Err)
+		}
 	}
-	var client ccxt.ClientInterface = this.Client(url)
-	this.HandleUnsubscriptions(client, []string{messageHash})
 	ch <- ccxt.AsyncResult[bool]{Value: false}
 }
 
@@ -2341,32 +2387,23 @@ func (this *Mexc) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optionalArg
 		}
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
-	var messageHashes []string = []string{}
 	var firstSymbol *string = this.SafeString(symbolsNormalized, 0)
 	var market map[string]any = nil
 	if firstSymbol != nil {
 		market = this.Market(firstSymbol)
 	}
 	typeVar, paramsMarketType := this.HandleMarketTypeAndParams("watchTickers", market, params)
-	var isSpot bool = (typeVar != nil && *typeVar == "spot")
-	var tern1 *string
-	if isSpot {
-		tern1 = this.UrlsApiSectionStrings["ws"]["spot"]
-	} else {
-		tern1 = this.UrlsApiSectionStrings["ws"]["swap"]
-	}
-	var url *string = tern1
-	var request map[string]any = map[string]any{}
-	if isSpot {
+	if typeVar != nil && *typeVar == "spot" {
 		panic(ccxt.NotSupported(this.Id + " watchTickers does not support spot markets"))
-	} else {
-		request["method"] = "unsub.tickers"
-		request["params"] = map[string]any{}
-		messageHashes = append(messageHashes, "unsubscribe:ticker")
 	}
-	var client ccxt.ClientInterface = this.Client(url)
-	this.WatchMultiple(url, messageHashes, this.Extend(request, paramsMarketType), messageHashes)
-	this.HandleUnsubscriptions(client, messageHashes)
+	var request map[string]any = map[string]any{
+		"method": "unsub.tickers",
+		"params": map[string]any{},
+	}
+	r1 := <-this.SendSwapUnsubscriptionAsync("unsubscribe:ticker", request, paramsMarketType)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
 	ch <- ccxt.AsyncResult[bool]{Value: false}
 }
 
@@ -2410,23 +2447,17 @@ func (this *Mexc) unWatchBidsAsksBody(ch chan ccxt.AsyncResult[bool], optionalAr
 		panic(ccxt.NotSupported(this.Id + " watchBidsAsks only support spot market"))
 	}
 	var messageHashes []string = []string{}
-	var topics []any = []any{}
+	var topics []string = []string{}
 	for i := int64(0); i < int64(len(symbolsNormalized)); i++ {
-		if isSpot {
-			var ptr2 string = symbolsNormalized[i]
-			var market map[string]any = this.Market(&ptr2)
-			topics = append(topics, "spot@public.aggre.bookTicker.v3.api.pb@100ms@"+*this.SafeString(market, "id", ""))
-		}
+		var ptr2 string = symbolsNormalized[i]
+		var market map[string]any = this.Market(&ptr2)
+		topics = append(topics, "spot@public.aggre.bookTicker.v3.api.pb@100ms@"+*this.SafeString(market, "id", ""))
 		messageHashes = append(messageHashes, "unsubscribe:bidask:"+symbolsNormalized[i])
 	}
-	var url *string = this.UrlsApiSectionStrings["ws"]["spot"]
-	var request map[string]any = map[string]any{
-		"method": "UNSUBSCRIPTION",
-		"params": topics,
+	r1 := <-this.SendSpotUnsubscriptionAsync(topics, messageHashes, paramsMarketType)
+	if r1.Err != nil {
+		panic(r1.Err)
 	}
-	var client ccxt.ClientInterface = this.Client(url)
-	this.WatchMultiple(url, messageHashes, this.Extend(request, paramsMarketType), messageHashes)
-	this.HandleUnsubscriptions(client, messageHashes)
 	ch <- ccxt.AsyncResult[bool]{Value: false}
 }
 
@@ -2462,24 +2493,26 @@ func (this *Mexc) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string
 	var timeframeId *string = this.SafeString(timeframes, timeframe)
 	s2, _ := market["symbol"].(string)
 	var messageHash string = "unsubscribe:candles:" + s2 + ":" + timeframe
-	var url *string = nil
 	if *this.SafeBool(market, "spot", false) {
-		url = this.UrlsApiSectionStrings["ws"]["spot"]
 		var spotTimeframeId *string = this.SafeString(timeframes, timeframe, "")
 		var channel string = "spot@public.kline.v3.api.pb@" + *this.SafeString(market, "id", "") + "@" + *spotTimeframeId
-		params["unsubscribed"] = true
-		this.Spawn(this.WatchSpotPublicAsync, channel, messageHash, params)
-	} else {
-		url = this.UrlsApiSectionStrings["ws"]["swap"]
-		var channel string = "unsub.kline"
-		var requestParams map[string]any = map[string]any{
-			"symbol":   market["id"],
-			"interval": timeframeId,
+		r1 := <-this.SendSpotUnsubscriptionAsync([]string{channel}, []string{messageHash}, params)
+		if r1.Err != nil {
+			panic(r1.Err)
 		}
-		this.Spawn(this.WatchSwapPublicAsync, channel, messageHash, requestParams, params)
+	} else {
+		var request map[string]any = map[string]any{
+			"method": "unsub.kline",
+			"param": map[string]any{
+				"symbol":   market["id"],
+				"interval": timeframeId,
+			},
+		}
+		r2 := <-this.SendSwapUnsubscriptionAsync(messageHash, request, params)
+		if r2.Err != nil {
+			panic(r2.Err)
+		}
 	}
-	var client ccxt.ClientInterface = this.Client(url)
-	this.HandleUnsubscriptions(client, []string{messageHash})
 	ch <- ccxt.AsyncResult[bool]{Value: false}
 }
 
@@ -2510,23 +2543,25 @@ func (this *Mexc) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], symbol st
 	var market map[string]any = this.Market(&symbol)
 	s1, _ := market["symbol"].(string)
 	var messageHash string = "unsubscribe:orderbook:" + s1
-	var url *string = nil
 	if *this.SafeBool(market, "spot", false) {
-		url = this.UrlsApiSectionStrings["ws"]["spot"]
 		frequency, paramsFrequency := this.HandleOptionStringAndParams(params, "watchOrderBook", "frequency", "100ms")
 		var channel string = "spot@public.aggre.depth.v3.api.pb@" + *frequency + "@" + *this.SafeString(market, "id", "")
-		paramsFrequency["unsubscribed"] = true
-		this.Spawn(this.WatchSpotPublicAsync, channel, messageHash, paramsFrequency)
-	} else {
-		url = this.UrlsApiSectionStrings["ws"]["swap"]
-		var channel string = "unsub.depth"
-		var requestParams map[string]any = map[string]any{
-			"symbol": market["id"],
+		r1 := <-this.SendSpotUnsubscriptionAsync([]string{channel}, []string{messageHash}, paramsFrequency)
+		if r1.Err != nil {
+			panic(r1.Err)
 		}
-		this.Spawn(this.WatchSwapPublicAsync, channel, messageHash, requestParams, params)
+	} else {
+		var request map[string]any = map[string]any{
+			"method": "unsub.depth",
+			"param": map[string]any{
+				"symbol": market["id"],
+			},
+		}
+		r2 := <-this.SendSwapUnsubscriptionAsync(messageHash, request, params)
+		if r2.Err != nil {
+			panic(r2.Err)
+		}
 	}
-	var client ccxt.ClientInterface = this.Client(url)
-	this.HandleUnsubscriptions(client, []string{messageHash})
 	ch <- ccxt.AsyncResult[bool]{Value: false}
 }
 
@@ -2557,22 +2592,24 @@ func (this *Mexc) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol strin
 	var market map[string]any = this.Market(&symbol)
 	s1, _ := market["symbol"].(string)
 	var messageHash string = "unsubscribe:trades:" + s1
-	var url *string = nil
 	if *this.SafeBool(market, "spot", false) {
-		url = this.UrlsApiSectionStrings["ws"]["spot"]
 		var channel string = "spot@public.aggre.deals.v3.api.pb@100ms@" + *this.SafeString(market, "id", "")
-		params["unsubscribed"] = true
-		this.Spawn(this.WatchSpotPublicAsync, channel, messageHash, params)
-	} else {
-		url = this.UrlsApiSectionStrings["ws"]["swap"]
-		var channel string = "unsub.deal"
-		var requestParams map[string]any = map[string]any{
-			"symbol": market["id"],
+		r1 := <-this.SendSpotUnsubscriptionAsync([]string{channel}, []string{messageHash}, params)
+		if r1.Err != nil {
+			panic(r1.Err)
 		}
-		this.Spawn(this.WatchSwapPublicAsync, channel, messageHash, requestParams, params)
+	} else {
+		var request map[string]any = map[string]any{
+			"method": "unsub.deal",
+			"param": map[string]any{
+				"symbol": market["id"],
+			},
+		}
+		r2 := <-this.SendSwapUnsubscriptionAsync(messageHash, request, params)
+		if r2.Err != nil {
+			panic(r2.Err)
+		}
 	}
-	var client ccxt.ClientInterface = this.Client(url)
-	this.HandleUnsubscriptions(client, []string{messageHash})
 	ch <- ccxt.AsyncResult[bool]{Value: false}
 }
 
@@ -2768,8 +2805,20 @@ func (this *Mexc) HandleSubscriptionStatus(client ccxt.ClientInterface, message 
 	//        "msg": "Not Subscribed successfully! [spot@public.aggre.depth.v3.api.pb@999ms@BTCUSDT].  Reason： Blocked! "
 	//    }
 	//
-	// Set the default to an empty string if the message is empty during the test.
 	var msg *string = this.SafeString(message, "msg", "")
+	// Spot echoes the same channel for both operations, or an empty string if already unsubscribed.
+	var id *string = this.SafeString(message, "id", "0")
+	var requestHash string = "unsubscribe:" + *id
+	if client.SubscriptionHas(requestHash) {
+		client.SubscriptionDel(requestHash)
+		var code *int64 = this.SafeInteger(message, "code")
+		if (code == nil || *code != 0) || ((msg == nil || *msg != "") && (!(strings.HasPrefix(*msg, "spot@")))) {
+			client.Reject(ccxt.ExchangeError(this.Id+" "+*msg), requestHash)
+		} else {
+			client.Resolve(true, requestHash)
+		}
+		return
+	}
 	if msg != nil && *msg == "PONG" {
 		this.HandlePong(client, message)
 	} else if int64(strings.Index(*msg, "Not Subscribed successfully")) > -(1) {

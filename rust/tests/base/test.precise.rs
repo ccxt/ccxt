@@ -148,6 +148,10 @@ pub fn testPrecise() {
     assert!((Precise::stringDiv("-10", "4") == Value::Str("-2.5".into())));
     assert!((Precise::stringDivPrec("1", "3", &Value::Int(5i64)) == Value::Str("0.33333".into())));
     assert!((Precise::stringDivPrec("-1", "3", &Value::Int(5i64)) == Value::Str("-0.33333".into())));
+    assert!((Precise::stringDivPrec("-1.5", "1", &Value::Int(0i64)) == Value::Str("-1".into())));
+    assert!((Precise::stringDivPrec("-0.129", "1", &Value::Int(2i64)) == Value::Str("-0.12".into())));
+    assert!((Precise::stringDivPrec("-0.129", "-1", &Value::Int(2i64)) == Value::Str("0.12".into())));
+    assert!((Precise::stringDivPrec("-1.0000000000000000001", "1", &Value::Int(18i64)) == Value::Str("-1".into())));
     assert!((Precise::stringDivPrec("1", "7", &Value::Int(25i64)) == Value::Str("0.1428571428571428571428571".into())));
     assert!((Precise::stringDiv("0.00000000000000000000000000001", "1") == Value::Str("0".into())));
     assert!((Precise::stringDivPrec("1", "3", &Value::Int(128i64)) == Value::Str("0.33333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333".into())));

@@ -62,10 +62,11 @@ pub trait ExchangeBase:
     }
 
     fn describe(&self) -> Dict {
-        return { let mut __m = IndexMap::with_capacity(27); __m.insert("id".to_string(), (self.id).clone()); __m.insert("name".to_string(), (self.name).clone()); __m.insert("countries".to_string(), (self.countries).clone()); __m.insert("enableRateLimit".to_string(), (self.enableRateLimit).clone()); __m.insert("rateLimit".to_string(), (self.rateLimit).clone()); __m.insert("rateLimiterAlgorithm".to_string(), (self.rateLimiterAlgorithm).clone()); __m.insert("timeout".to_string(), (self.timeout).clone()); __m.insert("certified".to_string(), (self.certified).clone()); __m.insert("pro".to_string(), (self.pro).clone()); __m.insert("alias".to_string(), (self.alias).clone()); __m.insert("dex".to_string(), Value::from(false)); __m.insert("has".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(240); __m.insert("publicAPI".to_string(), Value::from(true)); __m.insert("privateAPI".to_string(), Value::from(true)); __m.insert("CORS".to_string(), Value::Null); __m.insert("sandbox".to_string(), Value::Null); __m.insert("spot".to_string(), Value::Null); __m.insert("margin".to_string(), Value::Null); __m.insert("swap".to_string(), Value::Null); __m.insert("future".to_string(), Value::Null); __m.insert("option".to_string(), Value::Null); __m.insert("index".to_string(), Value::Null); __m.insert("addMargin".to_string(), Value::Null); __m.insert("borrowCrossMargin".to_string(), Value::Null); __m.insert("borrowIsolatedMargin".to_string(), Value::Null); __m.insert("borrowMargin".to_string(), Value::Null); __m.insert("cancelAllOrders".to_string(), Value::Null); __m.insert("cancelAllOrdersWs".to_string(), Value::Null); __m.insert("cancelOrder".to_string(), Value::Null); __m.insert("cancelOrderWithClientOrderId".to_string(), Value::Null); __m.insert("cancelOrderWs".to_string(), Value::Null); __m.insert("cancelOrders".to_string(), Value::Null); __m.insert("cancelOrdersWithClientOrderId".to_string(), Value::Null); __m.insert("cancelOrdersWs".to_string(), Value::Null); __m.insert("closeAllPositions".to_string(), Value::Null); __m.insert("closePosition".to_string(), Value::Null); __m.insert("createDepositAddress".to_string(), Value::Null); __m.insert("createLimitBuyOrder".to_string(), Value::Null); __m.insert("createLimitBuyOrderWs".to_string(), Value::Null); __m.insert("createLimitOrder".to_string(), Value::Null); __m.insert("createLimitOrderWs".to_string(), Value::Null); __m.insert("createLimitSellOrder".to_string(), Value::Null); __m.insert("createLimitSellOrderWs".to_string(), Value::Null); __m.insert("createMarketBuyOrder".to_string(), Value::Null); __m.insert("createMarketBuyOrderWs".to_string(), Value::Null); __m.insert("createMarketBuyOrderWithCost".to_string(), Value::Null); __m.insert("createMarketBuyOrderWithCostWs".to_string(), Value::Null); __m.insert("createMarketOrder".to_string(), Value::Null); __m.insert("createMarketOrderWs".to_string(), Value::Null); __m.insert("createMarketOrderWithCost".to_string(), Value::Null); __m.insert("createMarketOrderWithCostWs".to_string(), Value::Null); __m.insert("createMarketSellOrder".to_string(), Value::Null); __m.insert("createMarketSellOrderWs".to_string(), Value::Null); __m.insert("createMarketSellOrderWithCost".to_string(), Value::Null); __m.insert("createMarketSellOrderWithCostWs".to_string(), Value::Null); __m.insert("createOrder".to_string(), Value::Null); __m.insert("createOrderWs".to_string(), Value::Null); __m.insert("createOrders".to_string(), Value::Null); __m.insert("createOrderWithTakeProfitAndStopLoss".to_string(), Value::Null); __m.insert("createOrderWithTakeProfitAndStopLossWs".to_string(), Value::Null); __m.insert("createPostOnlyOrder".to_string(), Value::Null); __m.insert("createPostOnlyOrderWs".to_string(), Value::Null); __m.insert("createReduceOnlyOrder".to_string(), Value::Null); __m.insert("createReduceOnlyOrderWs".to_string(), Value::Null); __m.insert("createStopLimitOrder".to_string(), Value::Null); __m.insert("createStopLimitOrderWs".to_string(), Value::Null); __m.insert("createStopLossOrder".to_string(), Value::Null); __m.insert("createStopLossOrderWs".to_string(), Value::Null); __m.insert("createStopMarketOrder".to_string(), Value::Null); __m.insert("createStopMarketOrderWs".to_string(), Value::Null); __m.insert("createStopOrder".to_string(), Value::Null); __m.insert("createStopOrderWs".to_string(), Value::Null); __m.insert("createTakeProfitOrder".to_string(), Value::Null); __m.insert("createTakeProfitOrderWs".to_string(), Value::Null); __m.insert("createTrailingAmountOrder".to_string(), Value::Null); __m.insert("createTrailingAmountOrderWs".to_string(), Value::Null); __m.insert("createTrailingPercentOrder".to_string(), Value::Null); __m.insert("createTrailingPercentOrderWs".to_string(), Value::Null); __m.insert("createTriggerOrder".to_string(), Value::Null); __m.insert("createTriggerOrderWs".to_string(), Value::Null); __m.insert("deposit".to_string(), Value::Null); __m.insert("editOrder".to_string(), Value::from("emulated")); __m.insert("editOrderWithClientOrderId".to_string(), Value::Null); __m.insert("editOrders".to_string(), Value::Null); __m.insert("editOrderWs".to_string(), Value::Null); __m.insert("fetchAccounts".to_string(), Value::Null); __m.insert("fetchADLRank".to_string(), Value::Null); __m.insert("fetchBalance".to_string(), Value::Null); __m.insert("fetchBalanceWs".to_string(), Value::Null); __m.insert("fetchBidsAsks".to_string(), Value::Null); __m.insert("fetchBorrowInterest".to_string(), Value::Null); __m.insert("fetchBorrowRate".to_string(), Value::Null); __m.insert("fetchBorrowRateHistories".to_string(), Value::Null); __m.insert("fetchBorrowRateHistory".to_string(), Value::Null); __m.insert("fetchBorrowRates".to_string(), Value::Null); __m.insert("fetchBorrowRatesPerSymbol".to_string(), Value::Null); __m.insert("fetchCanceledAndClosedOrders".to_string(), Value::Null); __m.insert("fetchCanceledOrders".to_string(), Value::Null); __m.insert("fetchClosedOrder".to_string(), Value::Null); __m.insert("fetchClosedOrders".to_string(), Value::Null); __m.insert("fetchClosedOrdersWs".to_string(), Value::Null); __m.insert("fetchConvertCurrencies".to_string(), Value::Null); __m.insert("fetchConvertQuote".to_string(), Value::Null); __m.insert("fetchConvertTrade".to_string(), Value::Null); __m.insert("fetchConvertTradeHistory".to_string(), Value::Null); __m.insert("fetchCrossBorrowRate".to_string(), Value::Null); __m.insert("fetchCrossBorrowRates".to_string(), Value::Null); __m.insert("fetchCurrencies".to_string(), Value::from("emulated")); __m.insert("fetchCurrenciesWs".to_string(), Value::from("emulated")); __m.insert("fetchDeposit".to_string(), Value::Null); __m.insert("fetchDepositAddress".to_string(), Value::Null); __m.insert("fetchDepositAddresses".to_string(), Value::Null); __m.insert("fetchDepositAddressesByNetwork".to_string(), Value::Null); __m.insert("fetchDeposits".to_string(), Value::Null); __m.insert("fetchDepositsWithdrawals".to_string(), Value::Null); __m.insert("fetchDepositsWs".to_string(), Value::Null); __m.insert("fetchDepositWithdrawFee".to_string(), Value::Null); __m.insert("fetchDepositWithdrawFees".to_string(), Value::Null); __m.insert("fetchFundingHistory".to_string(), Value::Null); __m.insert("fetchFundingRate".to_string(), Value::Null); __m.insert("fetchFundingRateHistory".to_string(), Value::Null); __m.insert("fetchFundingInterval".to_string(), Value::Null); __m.insert("fetchFundingIntervals".to_string(), Value::Null); __m.insert("fetchFundingRates".to_string(), Value::Null); __m.insert("fetchGreeks".to_string(), Value::Null); __m.insert("fetchIndexOHLCV".to_string(), Value::Null); __m.insert("fetchIsolatedBorrowRate".to_string(), Value::Null); __m.insert("fetchIsolatedBorrowRates".to_string(), Value::Null); __m.insert("fetchMarginAdjustmentHistory".to_string(), Value::Null); __m.insert("fetchIsolatedPositions".to_string(), Value::Null); __m.insert("fetchL2OrderBook".to_string(), Value::Null); __m.insert("fetchL3OrderBook".to_string(), Value::Null); __m.insert("fetchLastPrices".to_string(), Value::Null); __m.insert("fetchLedger".to_string(), Value::Null); __m.insert("fetchLedgerEntry".to_string(), Value::Null); __m.insert("fetchLeverage".to_string(), Value::Null); __m.insert("fetchLeverages".to_string(), Value::Null); __m.insert("fetchLeverageTiers".to_string(), Value::Null); __m.insert("fetchLiquidations".to_string(), Value::Null); __m.insert("fetchLongShortRatio".to_string(), Value::Null); __m.insert("fetchLongShortRatioHistory".to_string(), Value::Null); __m.insert("fetchMarginMode".to_string(), Value::Null); __m.insert("fetchMarginModes".to_string(), Value::Null); __m.insert("fetchMarketLeverageTiers".to_string(), Value::Null); __m.insert("fetchMarkets".to_string(), Value::from(true)); __m.insert("fetchMarketsWs".to_string(), Value::Null); __m.insert("fetchMarkOHLCV".to_string(), Value::Null); __m.insert("fetchMyLiquidations".to_string(), Value::Null); __m.insert("fetchMySettlementHistory".to_string(), Value::Null); __m.insert("fetchMyTrades".to_string(), Value::Null); __m.insert("fetchMyTradesWs".to_string(), Value::Null); __m.insert("fetchOHLCV".to_string(), Value::Null); __m.insert("fetchOHLCVWs".to_string(), Value::Null); __m.insert("fetchOpenInterest".to_string(), Value::Null); __m.insert("fetchOpenInterests".to_string(), Value::Null); __m.insert("fetchOpenInterestHistory".to_string(), Value::Null); __m.insert("fetchOpenOrder".to_string(), Value::Null); __m.insert("fetchOpenOrders".to_string(), Value::Null); __m.insert("fetchOpenOrdersWs".to_string(), Value::Null); __m.insert("fetchOption".to_string(), Value::Null); __m.insert("fetchOptionChain".to_string(), Value::Null); __m.insert("fetchOrder".to_string(), Value::Null); __m.insert("fetchOrderWithClientOrderId".to_string(), Value::Null); __m.insert("fetchOrderBook".to_string(), Value::Null); __m.insert("fetchOrderBooks".to_string(), Value::Null); __m.insert("fetchOrderBookWs".to_string(), Value::Null); __m.insert("fetchOrders".to_string(), Value::Null); __m.insert("fetchOrdersByStatus".to_string(), Value::Null); __m.insert("fetchOrdersWs".to_string(), Value::Null); __m.insert("fetchOrderTrades".to_string(), Value::Null); __m.insert("fetchOrderWs".to_string(), Value::Null); __m.insert("fetchPosition".to_string(), Value::Null); __m.insert("fetchPositionADLRank".to_string(), Value::Null); __m.insert("fetchPositionsADLRank".to_string(), Value::Null); __m.insert("fetchPositionHistory".to_string(), Value::Null); __m.insert("fetchPositionsHistory".to_string(), Value::Null); __m.insert("fetchPositionWs".to_string(), Value::Null); __m.insert("fetchPositionMode".to_string(), Value::Null); __m.insert("fetchPositions".to_string(), Value::Null); __m.insert("fetchPositionsWs".to_string(), Value::Null); __m.insert("fetchPositionsForSymbol".to_string(), Value::Null); __m.insert("fetchPositionsForSymbolWs".to_string(), Value::Null); __m.insert("fetchPositionsRisk".to_string(), Value::Null); __m.insert("fetchPremiumIndexOHLCV".to_string(), Value::Null); __m.insert("fetchSettlementHistory".to_string(), Value::Null); __m.insert("fetchStatus".to_string(), Value::Null); __m.insert("fetchTicker".to_string(), Value::from("emulated")); __m.insert("fetchTickerWs".to_string(), Value::Null); __m.insert("fetchTickers".to_string(), Value::Null); __m.insert("fetchMarkPrices".to_string(), Value::Null); __m.insert("fetchTickersWs".to_string(), Value::Null); __m.insert("fetchTime".to_string(), Value::Null); __m.insert("fetchTrades".to_string(), Value::Null); __m.insert("fetchTradesWs".to_string(), Value::Null); __m.insert("fetchTradingFee".to_string(), Value::Null); __m.insert("fetchTradingFees".to_string(), Value::Null); __m.insert("fetchTradingFeesWs".to_string(), Value::Null); __m.insert("fetchTradingLimits".to_string(), Value::Null); __m.insert("fetchTransactionFee".to_string(), Value::Null); __m.insert("fetchTransactionFees".to_string(), Value::Null); __m.insert("fetchTransactions".to_string(), Value::Null); __m.insert("fetchTransfer".to_string(), Value::Null); __m.insert("fetchTransfers".to_string(), Value::Null); __m.insert("fetchUnderlyingAssets".to_string(), Value::Null); __m.insert("fetchVolatilityHistory".to_string(), Value::Null); __m.insert("fetchWithdrawAddresses".to_string(), Value::Null); __m.insert("fetchWithdrawal".to_string(), Value::Null); __m.insert("fetchWithdrawals".to_string(), Value::Null); __m.insert("fetchWithdrawalsWs".to_string(), Value::Null); __m.insert("fetchWithdrawalWhitelist".to_string(), Value::Null); __m.insert("reduceMargin".to_string(), Value::Null); __m.insert("repayCrossMargin".to_string(), Value::Null); __m.insert("repayIsolatedMargin".to_string(), Value::Null); __m.insert("setLeverage".to_string(), Value::Null); __m.insert("setMargin".to_string(), Value::Null); __m.insert("setMarginMode".to_string(), Value::Null); __m.insert("setPositionMode".to_string(), Value::Null); __m.insert("signIn".to_string(), Value::Null); __m.insert("transfer".to_string(), Value::Null); __m.insert("watchBalance".to_string(), Value::Null); __m.insert("watchMyTrades".to_string(), Value::Null); __m.insert("watchOHLCV".to_string(), Value::Null); __m.insert("watchOHLCVForSymbols".to_string(), Value::Null); __m.insert("watchOrderBook".to_string(), Value::Null); __m.insert("watchBidsAsks".to_string(), Value::Null); __m.insert("watchOrderBookForSymbols".to_string(), Value::Null); __m.insert("watchOrders".to_string(), Value::Null); __m.insert("watchOrdersForSymbols".to_string(), Value::Null); __m.insert("watchPosition".to_string(), Value::Null); __m.insert("watchPositions".to_string(), Value::Null); __m.insert("watchStatus".to_string(), Value::Null); __m.insert("watchTicker".to_string(), Value::Null); __m.insert("watchTickers".to_string(), Value::Null); __m.insert("watchTrades".to_string(), Value::Null); __m.insert("watchTradesForSymbols".to_string(), Value::Null); __m.insert("watchLiquidations".to_string(), Value::Null); __m.insert("watchLiquidationsForSymbols".to_string(), Value::Null); __m.insert("watchMyLiquidations".to_string(), Value::Null); __m.insert("unWatchOrders".to_string(), Value::Null); __m.insert("unWatchTrades".to_string(), Value::Null); __m.insert("unWatchTradesForSymbols".to_string(), Value::Null); __m.insert("unWatchOHLCVForSymbols".to_string(), Value::Null); __m.insert("unWatchOrderBookForSymbols".to_string(), Value::Null); __m.insert("unWatchPositions".to_string(), Value::Null); __m.insert("unWatchOrderBook".to_string(), Value::Null); __m.insert("unWatchTickers".to_string(), Value::Null); __m.insert("unWatchMyTrades".to_string(), Value::Null); __m.insert("unWatchTicker".to_string(), Value::Null); __m.insert("unWatchOHLCV".to_string(), Value::Null); __m.insert("watchMyLiquidationsForSymbols".to_string(), Value::Null); __m.insert("withdraw".to_string(), Value::Null); __m.insert("ws".to_string(), Value::Null); Arc::new(__m) })); __m.insert("urls".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(8); __m.insert("logo".to_string(), Value::Null); __m.insert("api".to_string(), Value::Null); __m.insert("test".to_string(), Value::Null); __m.insert("www".to_string(), Value::Null); __m.insert("doc".to_string(), Value::Null); __m.insert("api_management".to_string(), Value::Null); __m.insert("fees".to_string(), Value::Null); __m.insert("referral".to_string(), Value::Null); Arc::new(__m) })); __m.insert("api".to_string(), Value::Null); __m.insert("requiredCredentials".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(10); __m.insert("apiKey".to_string(), Value::from(true)); __m.insert("secret".to_string(), Value::from(true)); __m.insert("uid".to_string(), Value::from(false)); __m.insert("accountId".to_string(), Value::from(false)); __m.insert("login".to_string(), Value::from(false)); __m.insert("password".to_string(), Value::from(false)); __m.insert("twofa".to_string(), Value::from(false)); __m.insert("privateKey".to_string(), Value::from(false)); __m.insert("walletAddress".to_string(), Value::from(false)); __m.insert("token".to_string(), Value::from(false)); Arc::new(__m) })); __m.insert("markets".to_string(), Value::Null); __m.insert("currencies".to_string(), Value::Dict(Dict::default())); __m.insert("timeframes".to_string(), Value::Null); __m.insert("fees".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("trading".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("tierBased".to_string(), Value::Null); __m.insert("percentage".to_string(), Value::Null); __m.insert("taker".to_string(), Value::Null); __m.insert("maker".to_string(), Value::Null); Arc::new(__m) })); __m.insert("funding".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("tierBased".to_string(), Value::Null); __m.insert("percentage".to_string(), Value::Null); __m.insert("withdraw".to_string(), Value::Dict(Dict::default())); __m.insert("deposit".to_string(), Value::Dict(Dict::default())); Arc::new(__m) })); Arc::new(__m) })); __m.insert("status".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(5); __m.insert("status".to_string(), Value::from("ok")); __m.insert("updated".to_string(), Value::Null); __m.insert("eta".to_string(), Value::Null); __m.insert("url".to_string(), Value::Null); __m.insert("info".to_string(), Value::Null); Arc::new(__m) })); __m.insert("exceptions".to_string(), Value::Null); __m.insert("httpExceptions".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(25); __m.insert("422".to_string(), Value::from("ExchangeError")); __m.insert("418".to_string(), Value::from("DDoSProtection")); __m.insert("429".to_string(), Value::from("RateLimitExceeded")); __m.insert("404".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("409".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("410".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("451".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("500".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("501".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("502".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("520".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("521".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("522".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("525".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("526".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("400".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("403".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("405".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("503".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("530".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("408".to_string(), Value::from("RequestTimeout")); __m.insert("504".to_string(), Value::from("RequestTimeout")); __m.insert("401".to_string(), Value::from("AuthenticationError")); __m.insert("407".to_string(), Value::from("AuthenticationError")); __m.insert("511".to_string(), Value::from("AuthenticationError")); Arc::new(__m) })); __m.insert("commonCurrencies".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("XBT".to_string(), Value::from("BTC")); __m.insert("BCHSV".to_string(), Value::from("BSV")); Arc::new(__m) })); __m.insert("precisionMode".to_string(), Value::from(TICK_SIZE)); __m.insert("paddingMode".to_string(), Value::from(NO_PADDING)); __m.insert("limits".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("leverage".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("amount".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("price".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("cost".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); Arc::new(__m) })); __m.insert("rollingWindowSize".to_string(), Value::from(60000i64)); Arc::new(__m) };
+        return { let mut __m = IndexMap::with_capacity(27); __m.insert("id".to_string(), (self.id).clone()); __m.insert("name".to_string(), (self.name).clone()); __m.insert("countries".to_string(), (self.countries).clone()); __m.insert("enableRateLimit".to_string(), (self.enableRateLimit).clone()); __m.insert("rateLimit".to_string(), (self.rateLimit).clone()); __m.insert("rateLimiterAlgorithm".to_string(), (self.rateLimiterAlgorithm).clone()); __m.insert("timeout".to_string(), (self.timeout).clone()); __m.insert("certified".to_string(), (self.certified).clone()); __m.insert("pro".to_string(), (self.pro).clone()); __m.insert("alias".to_string(), (self.alias).clone()); __m.insert("dex".to_string(), Value::from(false)); __m.insert("has".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(241); __m.insert("publicAPI".to_string(), Value::from(true)); __m.insert("privateAPI".to_string(), Value::from(true)); __m.insert("CORS".to_string(), Value::Null); __m.insert("sandbox".to_string(), Value::Null); __m.insert("spot".to_string(), Value::Null); __m.insert("margin".to_string(), Value::Null); __m.insert("swap".to_string(), Value::Null); __m.insert("cfd".to_string(), Value::Null); __m.insert("future".to_string(), Value::Null); __m.insert("option".to_string(), Value::Null); __m.insert("index".to_string(), Value::Null); __m.insert("addMargin".to_string(), Value::Null); __m.insert("borrowCrossMargin".to_string(), Value::Null); __m.insert("borrowIsolatedMargin".to_string(), Value::Null); __m.insert("borrowMargin".to_string(), Value::Null); __m.insert("cancelAllOrders".to_string(), Value::Null); __m.insert("cancelAllOrdersWs".to_string(), Value::Null); __m.insert("cancelOrder".to_string(), Value::Null); __m.insert("cancelOrderWithClientOrderId".to_string(), Value::Null); __m.insert("cancelOrderWs".to_string(), Value::Null); __m.insert("cancelOrders".to_string(), Value::Null); __m.insert("cancelOrdersWithClientOrderId".to_string(), Value::Null); __m.insert("cancelOrdersWs".to_string(), Value::Null); __m.insert("closeAllPositions".to_string(), Value::Null); __m.insert("closePosition".to_string(), Value::Null); __m.insert("createDepositAddress".to_string(), Value::Null); __m.insert("createLimitBuyOrder".to_string(), Value::Null); __m.insert("createLimitBuyOrderWs".to_string(), Value::Null); __m.insert("createLimitOrder".to_string(), Value::Null); __m.insert("createLimitOrderWs".to_string(), Value::Null); __m.insert("createLimitSellOrder".to_string(), Value::Null); __m.insert("createLimitSellOrderWs".to_string(), Value::Null); __m.insert("createMarketBuyOrder".to_string(), Value::Null); __m.insert("createMarketBuyOrderWs".to_string(), Value::Null); __m.insert("createMarketBuyOrderWithCost".to_string(), Value::Null); __m.insert("createMarketBuyOrderWithCostWs".to_string(), Value::Null); __m.insert("createMarketOrder".to_string(), Value::Null); __m.insert("createMarketOrderWs".to_string(), Value::Null); __m.insert("createMarketOrderWithCost".to_string(), Value::Null); __m.insert("createMarketOrderWithCostWs".to_string(), Value::Null); __m.insert("createMarketSellOrder".to_string(), Value::Null); __m.insert("createMarketSellOrderWs".to_string(), Value::Null); __m.insert("createMarketSellOrderWithCost".to_string(), Value::Null); __m.insert("createMarketSellOrderWithCostWs".to_string(), Value::Null); __m.insert("createOrder".to_string(), Value::Null); __m.insert("createOrderWs".to_string(), Value::Null); __m.insert("createOrders".to_string(), Value::Null); __m.insert("createOrderWithTakeProfitAndStopLoss".to_string(), Value::Null); __m.insert("createOrderWithTakeProfitAndStopLossWs".to_string(), Value::Null); __m.insert("createPostOnlyOrder".to_string(), Value::Null); __m.insert("createPostOnlyOrderWs".to_string(), Value::Null); __m.insert("createReduceOnlyOrder".to_string(), Value::Null); __m.insert("createReduceOnlyOrderWs".to_string(), Value::Null); __m.insert("createStopLimitOrder".to_string(), Value::Null); __m.insert("createStopLimitOrderWs".to_string(), Value::Null); __m.insert("createStopLossOrder".to_string(), Value::Null); __m.insert("createStopLossOrderWs".to_string(), Value::Null); __m.insert("createStopMarketOrder".to_string(), Value::Null); __m.insert("createStopMarketOrderWs".to_string(), Value::Null); __m.insert("createStopOrder".to_string(), Value::Null); __m.insert("createStopOrderWs".to_string(), Value::Null); __m.insert("createTakeProfitOrder".to_string(), Value::Null); __m.insert("createTakeProfitOrderWs".to_string(), Value::Null); __m.insert("createTrailingAmountOrder".to_string(), Value::Null); __m.insert("createTrailingAmountOrderWs".to_string(), Value::Null); __m.insert("createTrailingPercentOrder".to_string(), Value::Null); __m.insert("createTrailingPercentOrderWs".to_string(), Value::Null); __m.insert("createTriggerOrder".to_string(), Value::Null); __m.insert("createTriggerOrderWs".to_string(), Value::Null); __m.insert("deposit".to_string(), Value::Null); __m.insert("editOrder".to_string(), Value::from("emulated")); __m.insert("editOrderWithClientOrderId".to_string(), Value::Null); __m.insert("editOrders".to_string(), Value::Null); __m.insert("editOrderWs".to_string(), Value::Null); __m.insert("fetchAccounts".to_string(), Value::Null); __m.insert("fetchADLRank".to_string(), Value::Null); __m.insert("fetchBalance".to_string(), Value::Null); __m.insert("fetchBalanceWs".to_string(), Value::Null); __m.insert("fetchBidsAsks".to_string(), Value::Null); __m.insert("fetchBorrowInterest".to_string(), Value::Null); __m.insert("fetchBorrowRate".to_string(), Value::Null); __m.insert("fetchBorrowRateHistories".to_string(), Value::Null); __m.insert("fetchBorrowRateHistory".to_string(), Value::Null); __m.insert("fetchBorrowRates".to_string(), Value::Null); __m.insert("fetchBorrowRatesPerSymbol".to_string(), Value::Null); __m.insert("fetchCanceledAndClosedOrders".to_string(), Value::Null); __m.insert("fetchCanceledOrders".to_string(), Value::Null); __m.insert("fetchClosedOrder".to_string(), Value::Null); __m.insert("fetchClosedOrders".to_string(), Value::Null); __m.insert("fetchClosedOrdersWs".to_string(), Value::Null); __m.insert("fetchConvertCurrencies".to_string(), Value::Null); __m.insert("fetchConvertQuote".to_string(), Value::Null); __m.insert("fetchConvertTrade".to_string(), Value::Null); __m.insert("fetchConvertTradeHistory".to_string(), Value::Null); __m.insert("fetchCrossBorrowRate".to_string(), Value::Null); __m.insert("fetchCrossBorrowRates".to_string(), Value::Null); __m.insert("fetchCurrencies".to_string(), Value::from("emulated")); __m.insert("fetchCurrenciesWs".to_string(), Value::from("emulated")); __m.insert("fetchDeposit".to_string(), Value::Null); __m.insert("fetchDepositAddress".to_string(), Value::Null); __m.insert("fetchDepositAddresses".to_string(), Value::Null); __m.insert("fetchDepositAddressesByNetwork".to_string(), Value::Null); __m.insert("fetchDeposits".to_string(), Value::Null); __m.insert("fetchDepositsWithdrawals".to_string(), Value::Null); __m.insert("fetchDepositsWs".to_string(), Value::Null); __m.insert("fetchDepositWithdrawFee".to_string(), Value::Null); __m.insert("fetchDepositWithdrawFees".to_string(), Value::Null); __m.insert("fetchFundingHistory".to_string(), Value::Null); __m.insert("fetchFundingRate".to_string(), Value::Null); __m.insert("fetchFundingRateHistory".to_string(), Value::Null); __m.insert("fetchFundingInterval".to_string(), Value::Null); __m.insert("fetchFundingIntervals".to_string(), Value::Null); __m.insert("fetchFundingRates".to_string(), Value::Null); __m.insert("fetchGreeks".to_string(), Value::Null); __m.insert("fetchIndexOHLCV".to_string(), Value::Null); __m.insert("fetchIsolatedBorrowRate".to_string(), Value::Null); __m.insert("fetchIsolatedBorrowRates".to_string(), Value::Null); __m.insert("fetchMarginAdjustmentHistory".to_string(), Value::Null); __m.insert("fetchIsolatedPositions".to_string(), Value::Null); __m.insert("fetchL2OrderBook".to_string(), Value::Null); __m.insert("fetchL3OrderBook".to_string(), Value::Null); __m.insert("fetchLastPrices".to_string(), Value::Null); __m.insert("fetchLedger".to_string(), Value::Null); __m.insert("fetchLedgerEntry".to_string(), Value::Null); __m.insert("fetchLeverage".to_string(), Value::Null); __m.insert("fetchLeverages".to_string(), Value::Null); __m.insert("fetchLeverageTiers".to_string(), Value::Null); __m.insert("fetchLiquidations".to_string(), Value::Null); __m.insert("fetchLongShortRatio".to_string(), Value::Null); __m.insert("fetchLongShortRatioHistory".to_string(), Value::Null); __m.insert("fetchMarginMode".to_string(), Value::Null); __m.insert("fetchMarginModes".to_string(), Value::Null); __m.insert("fetchMarketLeverageTiers".to_string(), Value::Null); __m.insert("fetchMarkets".to_string(), Value::from(true)); __m.insert("fetchMarketsWs".to_string(), Value::Null); __m.insert("fetchMarkOHLCV".to_string(), Value::Null); __m.insert("fetchMyLiquidations".to_string(), Value::Null); __m.insert("fetchMySettlementHistory".to_string(), Value::Null); __m.insert("fetchMyTrades".to_string(), Value::Null); __m.insert("fetchMyTradesWs".to_string(), Value::Null); __m.insert("fetchOHLCV".to_string(), Value::Null); __m.insert("fetchOHLCVWs".to_string(), Value::Null); __m.insert("fetchOpenInterest".to_string(), Value::Null); __m.insert("fetchOpenInterests".to_string(), Value::Null); __m.insert("fetchOpenInterestHistory".to_string(), Value::Null); __m.insert("fetchOpenOrder".to_string(), Value::Null); __m.insert("fetchOpenOrders".to_string(), Value::Null); __m.insert("fetchOpenOrdersWs".to_string(), Value::Null); __m.insert("fetchOption".to_string(), Value::Null); __m.insert("fetchOptionChain".to_string(), Value::Null); __m.insert("fetchOrder".to_string(), Value::Null); __m.insert("fetchOrderWithClientOrderId".to_string(), Value::Null); __m.insert("fetchOrderBook".to_string(), Value::Null); __m.insert("fetchOrderBooks".to_string(), Value::Null); __m.insert("fetchOrderBookWs".to_string(), Value::Null); __m.insert("fetchOrders".to_string(), Value::Null); __m.insert("fetchOrdersByStatus".to_string(), Value::Null); __m.insert("fetchOrdersWs".to_string(), Value::Null); __m.insert("fetchOrderTrades".to_string(), Value::Null); __m.insert("fetchOrderWs".to_string(), Value::Null); __m.insert("fetchPosition".to_string(), Value::Null); __m.insert("fetchPositionADLRank".to_string(), Value::Null); __m.insert("fetchPositionsADLRank".to_string(), Value::Null); __m.insert("fetchPositionHistory".to_string(), Value::Null); __m.insert("fetchPositionsHistory".to_string(), Value::Null); __m.insert("fetchPositionWs".to_string(), Value::Null); __m.insert("fetchPositionMode".to_string(), Value::Null); __m.insert("fetchPositions".to_string(), Value::Null); __m.insert("fetchPositionsWs".to_string(), Value::Null); __m.insert("fetchPositionsForSymbol".to_string(), Value::Null); __m.insert("fetchPositionsForSymbolWs".to_string(), Value::Null); __m.insert("fetchPositionsRisk".to_string(), Value::Null); __m.insert("fetchPremiumIndexOHLCV".to_string(), Value::Null); __m.insert("fetchSettlementHistory".to_string(), Value::Null); __m.insert("fetchStatus".to_string(), Value::Null); __m.insert("fetchTicker".to_string(), Value::from("emulated")); __m.insert("fetchTickerWs".to_string(), Value::Null); __m.insert("fetchTickers".to_string(), Value::Null); __m.insert("fetchMarkPrices".to_string(), Value::Null); __m.insert("fetchTickersWs".to_string(), Value::Null); __m.insert("fetchTime".to_string(), Value::Null); __m.insert("fetchTrades".to_string(), Value::Null); __m.insert("fetchTradesWs".to_string(), Value::Null); __m.insert("fetchTradingFee".to_string(), Value::Null); __m.insert("fetchTradingFees".to_string(), Value::Null); __m.insert("fetchTradingFeesWs".to_string(), Value::Null); __m.insert("fetchTradingLimits".to_string(), Value::Null); __m.insert("fetchTransactionFee".to_string(), Value::Null); __m.insert("fetchTransactionFees".to_string(), Value::Null); __m.insert("fetchTransactions".to_string(), Value::Null); __m.insert("fetchTransfer".to_string(), Value::Null); __m.insert("fetchTransfers".to_string(), Value::Null); __m.insert("fetchUnderlyingAssets".to_string(), Value::Null); __m.insert("fetchVolatilityHistory".to_string(), Value::Null); __m.insert("fetchWithdrawAddresses".to_string(), Value::Null); __m.insert("fetchWithdrawal".to_string(), Value::Null); __m.insert("fetchWithdrawals".to_string(), Value::Null); __m.insert("fetchWithdrawalsWs".to_string(), Value::Null); __m.insert("fetchWithdrawalWhitelist".to_string(), Value::Null); __m.insert("reduceMargin".to_string(), Value::Null); __m.insert("repayCrossMargin".to_string(), Value::Null); __m.insert("repayIsolatedMargin".to_string(), Value::Null); __m.insert("setLeverage".to_string(), Value::Null); __m.insert("setMargin".to_string(), Value::Null); __m.insert("setMarginMode".to_string(), Value::Null); __m.insert("setPositionMode".to_string(), Value::Null); __m.insert("signIn".to_string(), Value::Null); __m.insert("transfer".to_string(), Value::Null); __m.insert("watchBalance".to_string(), Value::Null); __m.insert("watchMyTrades".to_string(), Value::Null); __m.insert("watchOHLCV".to_string(), Value::Null); __m.insert("watchOHLCVForSymbols".to_string(), Value::Null); __m.insert("watchOrderBook".to_string(), Value::Null); __m.insert("watchBidsAsks".to_string(), Value::Null); __m.insert("watchOrderBookForSymbols".to_string(), Value::Null); __m.insert("watchOrders".to_string(), Value::Null); __m.insert("watchOrdersForSymbols".to_string(), Value::Null); __m.insert("watchPosition".to_string(), Value::Null); __m.insert("watchPositions".to_string(), Value::Null); __m.insert("watchStatus".to_string(), Value::Null); __m.insert("watchTicker".to_string(), Value::Null); __m.insert("watchTickers".to_string(), Value::Null); __m.insert("watchTrades".to_string(), Value::Null); __m.insert("watchTradesForSymbols".to_string(), Value::Null); __m.insert("watchLiquidations".to_string(), Value::Null); __m.insert("watchLiquidationsForSymbols".to_string(), Value::Null); __m.insert("watchMyLiquidations".to_string(), Value::Null); __m.insert("unWatchOrders".to_string(), Value::Null); __m.insert("unWatchTrades".to_string(), Value::Null); __m.insert("unWatchTradesForSymbols".to_string(), Value::Null); __m.insert("unWatchOHLCVForSymbols".to_string(), Value::Null); __m.insert("unWatchOrderBookForSymbols".to_string(), Value::Null); __m.insert("unWatchPositions".to_string(), Value::Null); __m.insert("unWatchOrderBook".to_string(), Value::Null); __m.insert("unWatchTickers".to_string(), Value::Null); __m.insert("unWatchMyTrades".to_string(), Value::Null); __m.insert("unWatchTicker".to_string(), Value::Null); __m.insert("unWatchOHLCV".to_string(), Value::Null); __m.insert("watchMyLiquidationsForSymbols".to_string(), Value::Null); __m.insert("withdraw".to_string(), Value::Null); __m.insert("ws".to_string(), Value::Null); Arc::new(__m) })); __m.insert("urls".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(8); __m.insert("logo".to_string(), Value::Null); __m.insert("api".to_string(), Value::Null); __m.insert("test".to_string(), Value::Null); __m.insert("www".to_string(), Value::Null); __m.insert("doc".to_string(), Value::Null); __m.insert("api_management".to_string(), Value::Null); __m.insert("fees".to_string(), Value::Null); __m.insert("referral".to_string(), Value::Null); Arc::new(__m) })); __m.insert("api".to_string(), Value::Null); __m.insert("requiredCredentials".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(10); __m.insert("apiKey".to_string(), Value::from(true)); __m.insert("secret".to_string(), Value::from(true)); __m.insert("uid".to_string(), Value::from(false)); __m.insert("accountId".to_string(), Value::from(false)); __m.insert("login".to_string(), Value::from(false)); __m.insert("password".to_string(), Value::from(false)); __m.insert("twofa".to_string(), Value::from(false)); __m.insert("privateKey".to_string(), Value::from(false)); __m.insert("walletAddress".to_string(), Value::from(false)); __m.insert("token".to_string(), Value::from(false)); Arc::new(__m) })); __m.insert("markets".to_string(), Value::Null); __m.insert("currencies".to_string(), Value::Dict(Dict::default())); __m.insert("timeframes".to_string(), Value::Null); __m.insert("fees".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("trading".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("tierBased".to_string(), Value::Null); __m.insert("percentage".to_string(), Value::Null); __m.insert("taker".to_string(), Value::Null); __m.insert("maker".to_string(), Value::Null); Arc::new(__m) })); __m.insert("funding".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("tierBased".to_string(), Value::Null); __m.insert("percentage".to_string(), Value::Null); __m.insert("withdraw".to_string(), Value::Dict(Dict::default())); __m.insert("deposit".to_string(), Value::Dict(Dict::default())); Arc::new(__m) })); Arc::new(__m) })); __m.insert("status".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(5); __m.insert("status".to_string(), Value::from("ok")); __m.insert("updated".to_string(), Value::Null); __m.insert("eta".to_string(), Value::Null); __m.insert("url".to_string(), Value::Null); __m.insert("info".to_string(), Value::Null); Arc::new(__m) })); __m.insert("exceptions".to_string(), Value::Null); __m.insert("httpExceptions".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(25); __m.insert("422".to_string(), Value::from("ExchangeError")); __m.insert("418".to_string(), Value::from("DDoSProtection")); __m.insert("429".to_string(), Value::from("RateLimitExceeded")); __m.insert("404".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("409".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("410".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("451".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("500".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("501".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("502".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("520".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("521".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("522".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("525".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("526".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("400".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("403".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("405".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("503".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("530".to_string(), Value::from("ExchangeNotAvailable")); __m.insert("408".to_string(), Value::from("RequestTimeout")); __m.insert("504".to_string(), Value::from("RequestTimeout")); __m.insert("401".to_string(), Value::from("AuthenticationError")); __m.insert("407".to_string(), Value::from("AuthenticationError")); __m.insert("511".to_string(), Value::from("AuthenticationError")); Arc::new(__m) })); __m.insert("commonCurrencies".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("XBT".to_string(), Value::from("BTC")); __m.insert("BCHSV".to_string(), Value::from("BSV")); Arc::new(__m) })); __m.insert("precisionMode".to_string(), Value::from(TICK_SIZE)); __m.insert("paddingMode".to_string(), Value::from(NO_PADDING)); __m.insert("limits".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("leverage".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("amount".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("price".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("cost".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); Arc::new(__m) })); __m.insert("rollingWindowSize".to_string(), Value::from(60000i64)); Arc::new(__m) };
     }
 
     fn clean_rest_data(&mut self) {
+        self.flush_request_bookkeeping();
         self.ids = Value::Null;
         self.markets = <Dict as EndpointBody>::from_body(Value::Null);
         self.markets_by_id = <Dict as EndpointBody>::from_body(Value::Null);
@@ -562,8 +563,8 @@ pub trait ExchangeBase:
             if ((arrayLength) > (0i64)) {
                 let mut ascending: bool = true;
                 // a missing key reads as undefined, so no presence test is needed
-                let first: Option<f64> = self.safe_float((array).get(0usize).unwrap_or(&NULL), (key).clone(), &[]).as_f64();
-                let last: Option<f64> = self.safe_float({ let __i = ((arrayLength) - (1i64)); if __i >= 0 { (array).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, key, &[]).as_f64();
+                let first: Option<f64> = self.safe_float_f64((array).get(0usize).unwrap_or(&NULL), (key).clone());
+                let last: Option<f64> = self.safe_float_f64({ let __i = ((arrayLength) - (1i64)); if __i >= 0 { (array).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, key);
                 if (((first).is_some()) && ((last).is_some())) {
                     ascending = matches!((last, first), (Some(__a), Some(__b)) if __a >= __b);
                 }
@@ -600,7 +601,7 @@ pub trait ExchangeBase:
                 let mut __first_3 = true;
                 while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
                     let entry: &Value = { let __i = i; if __i >= 0 { (parsedArray).get(__i as usize).unwrap_or(&NULL) } else { &NULL } };
-                    let value: Option<i64> = self.safe_integer(entry, &(key), &[]).as_i64();
+                    let value: Option<i64> = self.safe_integer_i64(entry, &(key));
                     if (((((value).is_some()) && (((value) != Some(0i64))))) && (matches!((value, since), (Some(__a), Some(__b)) if __a >= __b))) {
                         Arc::make_mut(&mut result).push((entry).clone());
                     }
@@ -638,7 +639,7 @@ pub trait ExchangeBase:
                     // KeyError in python/php — prediction structures key on outcome, not symbol
                     let entryFiledEqualValue: bool = (((self.safe_string_opt(entry, &(field), &[])).as_deref()) == (value));
                     let firstCondition: bool = ((!(valueIsDefined)) || (entryFiledEqualValue));
-                    let entryKeyValue: Option<i64> = self.safe_integer(entry, &(key), &[]).as_i64();
+                    let entryKeyValue: Option<i64> = self.safe_integer_i64(entry, &(key));
                     let entryKeyGESince: bool = ((((((((entryKeyValue).is_some())) && ((((entryKeyValue) != Some(0i64)))))) && (((since).is_some())))) && ((matches!((entryKeyValue, since), (Some(__a), Some(__b)) if __a >= __b))));
                     let secondCondition: bool = ((!(sinceIsDefined)) || (entryKeyGESince));
                     if ((firstCondition) && (secondCondition)) {
@@ -719,7 +720,7 @@ pub trait ExchangeBase:
     }
 
     fn fetch_accounts(&mut self, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<Account>>> + Send { async move {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchAccounts() is not supported yet")));
         }).await?))
@@ -729,7 +730,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             if ((!matches!(self.has.get("watchLiquidationsForSymbols").unwrap_or(&NULL), Value::Null)) && (((self.has.get("watchLiquidationsForSymbols").unwrap_or(&NULL)).as_bool() != Some(false)))) {
                 return IntoRaw::into_raw(self.watch_liquidations_for_symbols({ let __src = &(Arc::new(vec![Value::from(symbol)])); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } __out }, since, limit, Params::from(Value::Dict(params))).await);
@@ -742,7 +743,7 @@ pub trait ExchangeBase:
         let mut symbols: List = Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchLiquidationsForSymbols() is not supported yet")));
         }).await?))
@@ -752,7 +753,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             if ((!matches!(self.has.get("watchMyLiquidationsForSymbols").unwrap_or(&NULL), Value::Null)) && (((self.has.get("watchMyLiquidationsForSymbols").unwrap_or(&NULL)).as_bool() != Some(false)))) {
                 return IntoRaw::into_raw(self.watch_my_liquidations_for_symbols({ let __src = &(Arc::new(vec![Value::from(symbol)])); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } __out }, since, limit, Params::from(Value::Dict(params))).await);
@@ -765,7 +766,7 @@ pub trait ExchangeBase:
         let mut symbols: List = Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchMyLiquidationsForSymbols() is not supported yet")));
         }).await?))
@@ -773,7 +774,7 @@ pub trait ExchangeBase:
 
     fn un_watch_orders(&mut self, symbol: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Value>> + Send { async move {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " unWatchOrders() is not supported yet")));
         }).await?))
@@ -781,7 +782,7 @@ pub trait ExchangeBase:
 
     fn un_watch_trades(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<Value>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " unWatchTrades() is not supported yet")));
         }).await?))
@@ -789,7 +790,7 @@ pub trait ExchangeBase:
 
     fn un_watch_trades_for_symbols(&mut self, symbols: Vec<String>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Value>> + Send { async move {
         let mut symbols: List = Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " unWatchTradesForSymbols() is not supported yet")));
         }).await?))
@@ -799,7 +800,7 @@ pub trait ExchangeBase:
         let mut symbolsAndTimeframes: List = Arc::new(symbolsAndTimeframes.into_iter().map(Some).map(Value::from).collect());
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOHLCVForSymbols() is not supported yet")));
         }).await?))
@@ -807,7 +808,7 @@ pub trait ExchangeBase:
 
     fn un_watch_ohlcv_for_symbols(&mut self, symbolsAndTimeframes: Vec<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Value>> + Send { async move {
         let mut symbolsAndTimeframes: List = Arc::new(symbolsAndTimeframes.into_iter().map(Some).map(Value::from).collect());
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " unWatchOHLCVForSymbols() is not supported yet")));
         }).await?))
@@ -815,7 +816,7 @@ pub trait ExchangeBase:
 
     fn un_watch_order_book_for_symbols(&mut self, symbols: Vec<String>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Value>> + Send { async move {
         let mut symbols: List = Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " unWatchOrderBookForSymbols() is not supported yet")));
         }).await?))
@@ -823,7 +824,7 @@ pub trait ExchangeBase:
 
     fn un_watch_positions(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Value>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " unWatchPositions() is not supported yet")));
         }).await?))
@@ -831,7 +832,7 @@ pub trait ExchangeBase:
 
     fn un_watch_ticker(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<Value>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " unWatchTicker() is not supported yet")));
         }).await?))
@@ -839,7 +840,7 @@ pub trait ExchangeBase:
 
     fn un_watch_mark_price(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<Value>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " unWatchMarkPrice() is not supported yet")));
         }).await?))
@@ -847,7 +848,7 @@ pub trait ExchangeBase:
 
     fn un_watch_mark_prices(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Value>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " unWatchMarkPrices() is not supported yet")));
         }).await?))
@@ -855,7 +856,7 @@ pub trait ExchangeBase:
 
     fn fetch_deposit_addresses(&mut self, codes: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<DepositAddress>>> + Send { async move {
         let mut codes: Option<List> = if let Some(__v) = codes { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_deposit_addresses", &[Value::from(&codes), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -867,7 +868,7 @@ pub trait ExchangeBase:
 
     fn fetch_margin_mode(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<MarginMode>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_margin_mode", &[Value::from(symbol.as_str()), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -886,7 +887,7 @@ pub trait ExchangeBase:
 
     fn fetch_margin_modes(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<MarginModes>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_margin_modes", &[Value::from(&symbols), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -898,14 +899,14 @@ pub trait ExchangeBase:
 
     fn un_watch_order_book(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<Value>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " unWatchOrderBook() is not supported yet")));
         }).await?))
     } }
 
     fn fetch_time(&mut self, params: impl Into<Params> + Send) -> impl Future<Output = Result<Option<i64>>> + Send { async move {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_time", &[Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -917,7 +918,7 @@ pub trait ExchangeBase:
 
     fn fetch_trading_limits(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Option<Dict>>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchTradingLimits() is not supported yet")));
         }).await?))
@@ -1026,14 +1027,14 @@ pub trait ExchangeBase:
     }
 
     fn fetch_cross_borrow_rates(&mut self, params: impl Into<Params> + Send) -> impl Future<Output = Result<CrossBorrowRates>> + Send { async move {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchCrossBorrowRates() is not supported yet")));
         }).await?))
     } }
 
     fn fetch_isolated_borrow_rates(&mut self, params: impl Into<Params> + Send) -> impl Future<Output = Result<IsolatedBorrowRates>> + Send { async move {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchIsolatedBorrowRates() is not supported yet")));
         }).await?))
@@ -1048,7 +1049,7 @@ pub trait ExchangeBase:
 
     fn fetch_leverage_tiers(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<LeverageTiers>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_leverage_tiers", &[Value::from(&symbols), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1098,7 +1099,7 @@ pub trait ExchangeBase:
 
     fn fetch_funding_rates(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<FundingRates>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_funding_rates", &[Value::from(&symbols), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1110,7 +1111,7 @@ pub trait ExchangeBase:
 
     fn fetch_funding_intervals(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<FundingRates>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_funding_intervals", &[Value::from(&symbols), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1122,7 +1123,7 @@ pub trait ExchangeBase:
 
     fn watch_funding_rate(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<FundingRate>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchFundingRate() is not supported yet")));
         }).await?))
@@ -1130,7 +1131,7 @@ pub trait ExchangeBase:
 
     fn watch_funding_rates(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<FundingRates>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchFundingRates() is not supported yet")));
         }).await?))
@@ -1138,7 +1139,7 @@ pub trait ExchangeBase:
 
     fn un_watch_funding_rates(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Value>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " unWatchFundingRates() is not supported yet")));
         }).await?))
@@ -1146,7 +1147,7 @@ pub trait ExchangeBase:
 
     fn watch_funding_rates_for_symbols(&mut self, symbols: Vec<String>, params: impl Into<Params> + Send) -> impl Future<Output = Result<FundingRates>> + Send { async move {
         let mut symbols: List = Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             return IntoRaw::into_raw(self.watch_funding_rates({ let __src = &(symbols); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } Some(__out) }, Params::from(Value::Dict(params))).await);
         }).await?))
@@ -1157,7 +1158,7 @@ pub trait ExchangeBase:
         let mut amount: f64 = amount;
         let mut fromAccount: String = fromAccount.to_string();
         let mut toAccount: String = toAccount.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("transfer", &[Value::from(code.as_str()), Value::from(amount), Value::from(fromAccount.as_str()), Value::from(toAccount.as_str()), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1171,7 +1172,7 @@ pub trait ExchangeBase:
         let mut code: String = code.to_string();
         let mut amount: f64 = amount;
         let mut address: String = address.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("withdraw", &[Value::from(code.as_str()), Value::from(amount), Value::from(address.as_str()), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1183,7 +1184,7 @@ pub trait ExchangeBase:
 
     fn create_deposit_address(&mut self, code: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<DepositAddress>> + Send { async move {
         let mut code: String = code.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createDepositAddress() is not supported yet")));
         }).await?))
@@ -1192,7 +1193,7 @@ pub trait ExchangeBase:
     fn set_leverage(&mut self, leverage: i64, symbol: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Option<Dict>>> + Send { async move {
         let mut leverage: i64 = leverage;
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("set_leverage", &[Value::from(leverage), Value::from(&symbol), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1204,7 +1205,7 @@ pub trait ExchangeBase:
 
     fn fetch_leverage(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<Leverage>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_leverage", &[Value::from(symbol.as_str()), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1223,7 +1224,7 @@ pub trait ExchangeBase:
 
     fn fetch_leverages(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Leverages>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_leverages", &[Value::from(&symbols), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1236,7 +1237,7 @@ pub trait ExchangeBase:
     fn set_position_mode(&mut self, hedged: bool, symbol: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Option<Dict>>> + Send { async move {
         let mut hedged: bool = hedged;
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("set_position_mode", &[Value::from(hedged), Value::from(&symbol), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1249,7 +1250,7 @@ pub trait ExchangeBase:
     fn add_margin(&mut self, symbol: &str, amount: f64, params: impl Into<Params> + Send) -> impl Future<Output = Result<MarginModification>> + Send { async move {
         let mut symbol: String = symbol.to_string();
         let mut amount: f64 = amount;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("add_margin", &[Value::from(symbol.as_str()), Value::from(amount), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1262,7 +1263,7 @@ pub trait ExchangeBase:
     fn reduce_margin(&mut self, symbol: &str, amount: f64, params: impl Into<Params> + Send) -> impl Future<Output = Result<MarginModification>> + Send { async move {
         let mut symbol: String = symbol.to_string();
         let mut amount: f64 = amount;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("reduce_margin", &[Value::from(symbol.as_str()), Value::from(amount), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1275,7 +1276,7 @@ pub trait ExchangeBase:
     fn set_margin(&mut self, symbol: &str, amount: f64, params: impl Into<Params> + Send) -> impl Future<Output = Result<MarginModification>> + Send { async move {
         let mut symbol: String = symbol.to_string();
         let mut amount: f64 = amount;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " setMargin() is not supported yet")));
         }).await?))
@@ -1284,7 +1285,7 @@ pub trait ExchangeBase:
     fn fetch_long_short_ratio(&mut self, symbol: &str, timeframe: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<LongShortRatio>> + Send { async move {
         let mut symbol: String = symbol.to_string();
         let mut timeframe: Option<String> = timeframe.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchLongShortRatio() is not supported yet")));
         }).await?))
@@ -1295,7 +1296,7 @@ pub trait ExchangeBase:
         let mut timeframe: Option<String> = timeframe.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchLongShortRatioHistory() is not supported yet")));
         }).await?))
@@ -1306,7 +1307,7 @@ pub trait ExchangeBase:
         let mut type_var: Option<String> = type_var.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -1326,7 +1327,7 @@ pub trait ExchangeBase:
     fn set_margin_mode(&mut self, marginMode: &str, symbol: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Option<Dict>>> + Send { async move {
         let mut marginMode: String = marginMode.to_string();
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("set_margin_mode", &[Value::from(marginMode.as_str()), Value::from(&symbol), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1338,7 +1339,7 @@ pub trait ExchangeBase:
 
     fn fetch_deposit_addresses_by_network(&mut self, code: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<DepositAddresses>> + Send { async move {
         let mut code: String = code.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_deposit_addresses_by_network", &[Value::from(code.as_str()), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1353,7 +1354,7 @@ pub trait ExchangeBase:
         let mut timeframe: String = timeframe.unwrap_or("1h").to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOpenInterestHistory() is not supported yet")));
         }).await?))
@@ -1361,7 +1362,7 @@ pub trait ExchangeBase:
 
     fn fetch_open_interests(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<OpenInterests>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_open_interests", &[Value::from(&symbols), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -1425,13 +1426,13 @@ pub trait ExchangeBase:
     fn safe_number_omit_zero(&self, obj: impl KeyRead, mut key: Value, optional_args: &[Value]) -> Value {
         let mut defaultValue = get_arg(optional_args, 0, Value::Null);
         let mut value: Option<String> = self.safe_string_opt(&(obj), &(key), &[]);
-        let final_var: Option<f64> = self.parse_number(&(self.omit_zero(Value::from(value))), &[]).as_f64();
+        let final_var: Option<f64> = self.parse_number_f64(&(self.omit_zero(Value::from(value))));
         return (if (final_var).is_none() { defaultValue } else { Value::from(final_var) });
     }
 
     fn safe_integer_omit_zero(&self, obj: impl KeyRead, mut key: Value, optional_args: &[Value]) -> Value {
         let mut defaultValue = get_arg(optional_args, 0, Value::Null);
-        let timestamp: Option<i64> = self.safe_integer(&(obj), &(key), &[]).as_i64().or({ let __v = &(defaultValue); if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } });
+        let timestamp: Option<i64> = self.safe_integer_i64(&(obj), &(key)).or({ let __v = &(defaultValue); if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } });
         if (((timestamp).is_none()) || (((timestamp) == Some(0i64)))) {
             return Value::Null;
         }
@@ -1519,7 +1520,7 @@ pub trait ExchangeBase:
         // reconstruct
         let mut initialFeatures: Dict = (if let Value::Dict(__d) = &(self.features) { Arc::clone(__d) } else { Dict::default() });
         self.features = Value::Dict(Dict::default());
-        let mut unifiedMarketTypes: Vec<Value> = vec![Value::from("spot"), Value::from("swap"), Value::from("future"), Value::from("option")];
+        let mut unifiedMarketTypes: Vec<Value> = vec![Value::from("spot"), Value::from("swap"), Value::from("cfd"), Value::from("future"), Value::from("option")];
         let mut subTypes: Vec<Value> = vec![Value::from("linear"), Value::from("inverse")];
         // atm only support basic methods, eg: 'createOrder', 'fetchOrder', 'fetchOrders', 'fetchMyTrades'
         {
@@ -1799,9 +1800,9 @@ pub trait ExchangeBase:
         }
         let mut rawFee: Option<Dict> = self.safe_dict_k_o(&(entry), "fee");
         let mut fee: Option<Dict> = <Dict as EndpointBody>::from_body((if (rawFee).is_none() { Value::Null } else { self.parse_fee_numeric((if let Some(__d) = rawFee { Value::Dict(__d) } else { Value::Null })) }));
-        let timestamp: Option<i64> = self.safe_integer_k(&(entry), "timestamp", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(&(entry), "timestamp");
         let mut info: Dict = self.safe_dict_k_t(&(entry), "info");
-        return { let mut __m = IndexMap::with_capacity(15); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(&(entry), "id", &[]))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("direction".to_string(), Value::from(direction)); __m.insert("account".to_string(), Value::from(self.safe_string_k_opt(&(entry), "account", &[]))); __m.insert("referenceId".to_string(), Value::from(self.safe_string_k_opt(&(entry), "referenceId", &[]))); __m.insert("referenceAccount".to_string(), Value::from(self.safe_string_k_opt(&(entry), "referenceAccount", &[]))); __m.insert("type".to_string(), Value::from(self.safe_string_k_opt(&(entry), "type", &[]))); __m.insert("currency".to_string(), Value::from(((currencyResolved).code).as_deref())); __m.insert("amount".to_string(), Value::from(self.parse_number(&(amount), &[]).as_f64())); __m.insert("before".to_string(), Value::from(self.parse_number(&(before), &[]).as_f64())); __m.insert("after".to_string(), Value::from(self.parse_number(&(after), &[]).as_f64())); __m.insert("status".to_string(), Value::from(self.safe_string_k_opt(&(entry), "status", &[]))); __m.insert("fee".to_string(), (if let Some(__d) = fee { Value::Dict(__d) } else { Value::Null })); __m.insert("info".to_string(), Value::Dict(info)); Arc::new(__m) };
+        return { let mut __m = IndexMap::with_capacity(15); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(&(entry), "id", &[]))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("direction".to_string(), Value::from(direction)); __m.insert("account".to_string(), Value::from(self.safe_string_k_opt(&(entry), "account", &[]))); __m.insert("referenceId".to_string(), Value::from(self.safe_string_k_opt(&(entry), "referenceId", &[]))); __m.insert("referenceAccount".to_string(), Value::from(self.safe_string_k_opt(&(entry), "referenceAccount", &[]))); __m.insert("type".to_string(), Value::from(self.safe_string_k_opt(&(entry), "type", &[]))); __m.insert("currency".to_string(), Value::from(((currencyResolved).code).as_deref())); __m.insert("amount".to_string(), Value::from(self.parse_number_f64(&(amount)))); __m.insert("before".to_string(), Value::from(self.parse_number_f64(&(before)))); __m.insert("after".to_string(), Value::from(self.parse_number_f64(&(after)))); __m.insert("status".to_string(), Value::from(self.safe_string_k_opt(&(entry), "status", &[]))); __m.insert("fee".to_string(), (if let Some(__d) = fee { Value::Dict(__d) } else { Value::Null })); __m.insert("info".to_string(), Value::Dict(info)); Arc::new(__m) };
     }
 
     fn safe_currency_structure(&self, mut currency: Value) -> Dict {
@@ -1860,7 +1861,7 @@ pub trait ExchangeBase:
                     let mut feeMain: Option<String> = self.safe_string_k_opt(&(currency), "fee", &[]);
                     if (((feeMain).is_none()) || ((Precise::stringLt(&(fee), &(feeMain))).as_bool().unwrap_or(false))) {
                         {
-                            let __val_8 = Value::from(self.parse_number(&(fee), &[]).as_f64());
+                            let __val_8 = Value::from(self.parse_number_f64(&(fee)));
                             let __ks_9 = ("fee").to_string();
                             if let Value::Dict(__d) = &mut currency {
                                 if !try_book_meta_write(&*__d, __ks_9.as_str(), &__val_8) {
@@ -1879,7 +1880,7 @@ pub trait ExchangeBase:
                     let mut precisionMain: Option<String> = self.safe_string_k_opt(&(currency), "precision", &[]);
                     if (((precisionMain).is_none()) || ((Precise::stringGt(&(precision), &(precisionMain))).as_bool().unwrap_or(false))) {
                         {
-                            let __val_10 = Value::from(self.parse_number(&(precision), &[]).as_f64());
+                            let __val_10 = Value::from(self.parse_number_f64(&(precision)));
                             let __ks_11 = ("precision").to_string();
                             if let Value::Dict(__d) = &mut currency {
                                 if !try_book_meta_write(&*__d, __ks_11.as_str(), &__val_10) {
@@ -1906,11 +1907,11 @@ pub trait ExchangeBase:
                     let mut limitsDepositMaxMain: Option<String> = self.safe_string_k_opt(&(limitsDepositMain), "max", &[]);
                     // find min
                     if (((limitsDepositMinMain).is_none()) || ((Precise::stringLt(&(limitsDepositMin), &(limitsDepositMinMain))).as_bool().unwrap_or(false))) {
-                        { let __key = ("min").to_string(); let __item = Value::from(self.parse_number(&(limitsDepositMin), &[]).as_f64()); limitsDepositNew.insert(__key, __item); }
+                        { let __key = ("min").to_string(); let __item = Value::from(self.parse_number_f64(&(limitsDepositMin))); limitsDepositNew.insert(__key, __item); }
                     }
                     // find max
                     if (((limitsDepositMaxMain).is_none()) || ((Precise::stringGt(&(limitsDepositMax), &(limitsDepositMaxMain))).as_bool().unwrap_or(false))) {
-                        { let __key = ("max").to_string(); let __item = Value::from(self.parse_number(&(limitsDepositMax), &[]).as_f64()); limitsDepositNew.insert(__key, __item); }
+                        { let __key = ("max").to_string(); let __item = Value::from(self.parse_number_f64(&(limitsDepositMax))); limitsDepositNew.insert(__key, __item); }
                     }
                     // withdrawals
                     let mut limitsWithdraw: Option<Dict> = self.safe_dict_k_o(&(limits), "withdraw");
@@ -1922,11 +1923,11 @@ pub trait ExchangeBase:
                     let mut limitsWithdrawMaxMain: Option<String> = self.safe_string_k_opt(&(limitsWithdrawMain), "max", &[]);
                     // find min
                     if (((limitsWithdrawMinMain).is_none()) || ((Precise::stringLt(&(limitsWithdrawMin), &(limitsWithdrawMinMain))).as_bool().unwrap_or(false))) {
-                        { let __key = ("min").to_string(); let __item = Value::from(self.parse_number(&(limitsWithdrawMin), &[]).as_f64()); limitsWithdrawNew.insert(__key, __item); }
+                        { let __key = ("min").to_string(); let __item = Value::from(self.parse_number_f64(&(limitsWithdrawMin))); limitsWithdrawNew.insert(__key, __item); }
                     }
                     // find max
                     if (((limitsWithdrawMaxMain).is_none()) || ((Precise::stringGt(&(limitsWithdrawMax), &(limitsWithdrawMaxMain))).as_bool().unwrap_or(false))) {
-                        { let __key = ("max").to_string(); let __item = Value::from(self.parse_number(&(limitsWithdrawMax), &[]).as_f64()); limitsWithdrawNew.insert(__key, __item); }
+                        { let __key = ("max").to_string(); let __item = Value::from(self.parse_number_f64(&(limitsWithdrawMax))); limitsWithdrawNew.insert(__key, __item); }
                     }
                     {
                         let __val_12 = Value::Dict(self.extend_t(limitsMain, &[&({ let mut __m = IndexMap::new(); __m.insert("deposit".to_string(), Value::Dict(self.extend_t(limitsDepositMain, &[&(limitsDepositNew)]))); __m.insert("withdraw".to_string(), Value::Dict(self.extend_t(limitsWithdrawMain, &[&(limitsWithdrawNew)]))); Arc::new(__m) })]));
@@ -1955,30 +1956,38 @@ pub trait ExchangeBase:
 
     fn safe_market_structure(&self, optional_args: &[Value]) -> Dict {
         let mut market = get_arg(optional_args, 0, Value::Null);
-        let mut cleanStructure: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(33); __m.insert("id".to_string(), Value::Null); __m.insert("lowercaseId".to_string(), Value::Null); __m.insert("symbol".to_string(), Value::Null); __m.insert("base".to_string(), Value::Null); __m.insert("quote".to_string(), Value::Null); __m.insert("settle".to_string(), Value::Null); __m.insert("baseId".to_string(), Value::Null); __m.insert("quoteId".to_string(), Value::Null); __m.insert("settleId".to_string(), Value::Null); __m.insert("type".to_string(), Value::Null); __m.insert("spot".to_string(), Value::from(false)); __m.insert("margin".to_string(), Value::Null); __m.insert("swap".to_string(), Value::from(false)); __m.insert("future".to_string(), Value::from(false)); __m.insert("option".to_string(), Value::from(false)); __m.insert("index".to_string(), Value::Null); __m.insert("active".to_string(), Value::Null); __m.insert("contract".to_string(), Value::from(false)); __m.insert("linear".to_string(), Value::Null); __m.insert("inverse".to_string(), Value::Null); __m.insert("subType".to_string(), Value::Null); __m.insert("taker".to_string(), Value::Null); __m.insert("maker".to_string(), Value::Null); __m.insert("contractSize".to_string(), Value::Null); __m.insert("expiry".to_string(), Value::Null); __m.insert("expiryDatetime".to_string(), Value::Null); __m.insert("strike".to_string(), Value::Null); __m.insert("optionType".to_string(), Value::Null); __m.insert("precision".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(5); __m.insert("amount".to_string(), Value::Null); __m.insert("price".to_string(), Value::Null); __m.insert("cost".to_string(), Value::Null); __m.insert("base".to_string(), Value::Null); __m.insert("quote".to_string(), Value::Null); Arc::new(__m) })); __m.insert("limits".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("leverage".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("amount".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("price".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("cost".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); Arc::new(__m) })); __m.insert("marginModes".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cross".to_string(), Value::Null); __m.insert("isolated".to_string(), Value::Null); Arc::new(__m) })); __m.insert("created".to_string(), Value::Null); __m.insert("info".to_string(), Value::Null); __m };
-        if !matches!(&(market), Value::Null) {
-            let mut result: Dict = self.extend_t(Value::Map(cleanStructure), &[&(market)]);
-            // set undefined swap/future/etc
-            if self.safe_bool_k_opt(&(result), "spot", &[]).unwrap_or(false) {
-                if (self.safe_bool_k_opt(&(result), "contract", &[])).is_none() {
-                    { let __key = ("contract").to_string(); let __item = Value::from(false); Arc::make_mut(&mut result).insert(__key, __item); }
-                }
-                if (self.safe_bool_k_opt(&(result), "swap", &[])).is_none() {
-                    { let __key = ("swap").to_string(); let __item = Value::from(false); Arc::make_mut(&mut result).insert(__key, __item); }
-                }
-                if (self.safe_bool_k_opt(&(result), "future", &[])).is_none() {
-                    { let __key = ("future").to_string(); let __item = Value::from(false); Arc::make_mut(&mut result).insert(__key, __item); }
-                }
-                if (self.safe_bool_k_opt(&(result), "option", &[])).is_none() {
-                    { let __key = ("option").to_string(); let __item = Value::from(false); Arc::make_mut(&mut result).insert(__key, __item); }
-                }
-                if (self.safe_bool_k_opt(&(result), "index", &[])).is_none() {
-                    { let __key = ("index").to_string(); let __item = Value::from(false); Arc::make_mut(&mut result).insert(__key, __item); }
-                }
-            }
-            return result;
+        static MARKET_DEFAULTS: LazyLock<Dict> = LazyLock::new(|| { let mut __m = IndexMap::with_capacity(33); __m.insert("id".to_string(), Value::Null); __m.insert("lowercaseId".to_string(), Value::Null); __m.insert("symbol".to_string(), Value::Null); __m.insert("base".to_string(), Value::Null); __m.insert("quote".to_string(), Value::Null); __m.insert("settle".to_string(), Value::Null); __m.insert("baseId".to_string(), Value::Null); __m.insert("quoteId".to_string(), Value::Null); __m.insert("settleId".to_string(), Value::Null); __m.insert("type".to_string(), Value::Null); __m.insert("spot".to_string(), Value::from(false)); __m.insert("margin".to_string(), Value::Null); __m.insert("swap".to_string(), Value::from(false)); __m.insert("future".to_string(), Value::from(false)); __m.insert("option".to_string(), Value::from(false)); __m.insert("index".to_string(), Value::Null); __m.insert("active".to_string(), Value::Null); __m.insert("contract".to_string(), Value::from(false)); __m.insert("linear".to_string(), Value::Null); __m.insert("inverse".to_string(), Value::Null); __m.insert("subType".to_string(), Value::Null); __m.insert("taker".to_string(), Value::Null); __m.insert("maker".to_string(), Value::Null); __m.insert("contractSize".to_string(), Value::Null); __m.insert("expiry".to_string(), Value::Null); __m.insert("expiryDatetime".to_string(), Value::Null); __m.insert("strike".to_string(), Value::Null); __m.insert("optionType".to_string(), Value::Null); __m.insert("precision".to_string(), Value::Null); __m.insert("limits".to_string(), Value::Null); __m.insert("marginModes".to_string(), Value::Null); __m.insert("created".to_string(), Value::Null); __m.insert("info".to_string(), Value::Null); Arc::new(__m) });
+        let cleanStructure = MARKET_DEFAULTS.clone();
+        // Keep field order but allocate nested defaults only when the exchange omitted them.
+        let mut result: Dict = (if matches!(&(market), Value::Null) { self.extend_t(cleanStructure, &[] as &[Value]) } else { self.extend_t(cleanStructure, &[&(market)]) });
+        if ((matches!(&(market), Value::Null)) || (!((market).as_map().is_some_and(|m| m.contains_key("precision"))))) {
+            { let __key = ("precision").to_string(); let __item = Value::Dict({ static DEFAULT: LazyLock<Dict> = LazyLock::new(|| { let mut __m = IndexMap::with_capacity(5); __m.insert("amount".to_string(), Value::Null); __m.insert("price".to_string(), Value::Null); __m.insert("cost".to_string(), Value::Null); __m.insert("base".to_string(), Value::Null); __m.insert("quote".to_string(), Value::Null); Arc::new(__m) }); DEFAULT.clone() }); Arc::make_mut(&mut result).insert(__key, __item); }
         }
-        return self.extend_t(Value::Map(cleanStructure), &[] as &[Value]);
+        if ((matches!(&(market), Value::Null)) || (!((market).as_map().is_some_and(|m| m.contains_key("limits"))))) {
+            { let __key = ("limits").to_string(); let __item = Value::Dict({ static DEFAULT: LazyLock<Dict> = LazyLock::new(|| { let mut __m = IndexMap::with_capacity(4); __m.insert("leverage".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("amount".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("price".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("cost".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); Arc::new(__m) }); DEFAULT.clone() }); Arc::make_mut(&mut result).insert(__key, __item); }
+        }
+        if ((matches!(&(market), Value::Null)) || (!((market).as_map().is_some_and(|m| m.contains_key("marginModes"))))) {
+            { let __key = ("marginModes").to_string(); let __item = Value::Dict({ static DEFAULT: LazyLock<Dict> = LazyLock::new(|| { let mut __m = IndexMap::new(); __m.insert("cross".to_string(), Value::Null); __m.insert("isolated".to_string(), Value::Null); Arc::new(__m) }); DEFAULT.clone() }); Arc::make_mut(&mut result).insert(__key, __item); }
+        }
+        if self.safe_bool_k_opt(&(result), "spot", &[]).unwrap_or(false) {
+            // The merged structure already contains these keys, so check their types directly.
+            if !(matches!((result).get("contract").unwrap_or(&NULL), Value::Bool(_))) {
+                { let __key = ("contract").to_string(); let __item = Value::from(false); Arc::make_mut(&mut result).insert(__key, __item); }
+            }
+            if !(matches!((result).get("swap").unwrap_or(&NULL), Value::Bool(_))) {
+                { let __key = ("swap").to_string(); let __item = Value::from(false); Arc::make_mut(&mut result).insert(__key, __item); }
+            }
+            if !(matches!((result).get("future").unwrap_or(&NULL), Value::Bool(_))) {
+                { let __key = ("future").to_string(); let __item = Value::from(false); Arc::make_mut(&mut result).insert(__key, __item); }
+            }
+            if !(matches!((result).get("option").unwrap_or(&NULL), Value::Bool(_))) {
+                { let __key = ("option").to_string(); let __item = Value::from(false); Arc::make_mut(&mut result).insert(__key, __item); }
+            }
+            if !(matches!((result).get("index").unwrap_or(&NULL), Value::Bool(_))) {
+                { let __key = ("index").to_string(); let __item = Value::from(false); Arc::make_mut(&mut result).insert(__key, __item); }
+            }
+        }
+        return result;
     }
 
     fn set_markets(&mut self, mut markets: Value, optional_args: &[Value]) -> Value {
@@ -2054,14 +2063,14 @@ pub trait ExchangeBase:
                 let mut __first_9 = true;
                 while { if !__first_9 { i += __step_8; } __first_9 = false; i < __end_7 } {
                     let mut market: Dict = (if let Value::Dict(__d) = { let __i = i; if __i >= 0 { (values).get(__i as usize).unwrap_or(&NULL) } else { &NULL } } { Arc::clone(__d) } else { Dict::default() });
-                    let defaultCurrencyPrecision: Option<f64> = (if ((self.precisionMode).as_f64() == Some((DECIMAL_PLACES) as f64)) { Some((8i64) as f64) } else { self.parse_number("1e-8", &[]).as_f64() });
+                    let defaultCurrencyPrecision: Option<f64> = (if ((self.precisionMode).as_f64() == Some((DECIMAL_PLACES) as f64)) { Some((8i64) as f64) } else { self.parse_number_f64("1e-8") });
                     let mut marketPrecision: Dict = self.safe_dict_k_t(&(market), "precision");
                     if (market).contains_key("base") {
-                        let mut currency: Currency = Currency::from_value(Value::Dict(self.safe_currency_structure(Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("id".to_string(), Value::from(self.safe_string2_opt(&(market), Value::from("baseId"), Value::from("base"), &[]))); __m.insert("numericId".to_string(), Value::from(self.safe_integer_k(&(market), "baseNumericId", &[]).as_i64())); __m.insert("code".to_string(), Value::from(self.safe_string_k_opt(&(market), "base", &[]))); __m.insert("precision".to_string(), Value::from(self.safe_number2(&(marketPrecision), Value::from("base"), Value::from("amount"), &[]).as_f64().or(defaultCurrencyPrecision))); Arc::new(__m) }))));
+                        let mut currency: Currency = Currency::from_value(Value::Dict(self.safe_currency_structure(Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("id".to_string(), Value::from(self.safe_string2_opt(&(market), Value::from("baseId"), Value::from("base"), &[]))); __m.insert("numericId".to_string(), Value::from(self.safe_integer_k_i64(&(market), "baseNumericId"))); __m.insert("code".to_string(), Value::from(self.safe_string_k_opt(&(market), "base", &[]))); __m.insert("precision".to_string(), Value::from(self.safe_number2_f64(&(marketPrecision), Value::from("base"), Value::from("amount")).or(defaultCurrencyPrecision))); Arc::new(__m) }))));
                         Arc::make_mut(&mut baseCurrencies).push((currency).raw);
                     }
                     if (market).contains_key("quote") {
-                        let mut currency: Currency = Currency::from_value(Value::Dict(self.safe_currency_structure(Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("id".to_string(), Value::from(self.safe_string2_opt(&(market), Value::from("quoteId"), Value::from("quote"), &[]))); __m.insert("numericId".to_string(), Value::from(self.safe_integer_k(&(market), "quoteNumericId", &[]).as_i64())); __m.insert("code".to_string(), Value::from(self.safe_string_k_opt(&(market), "quote", &[]))); __m.insert("precision".to_string(), Value::from(self.safe_number2(&(marketPrecision), Value::from("quote"), Value::from("price"), &[]).as_f64().or(defaultCurrencyPrecision))); Arc::new(__m) }))));
+                        let mut currency: Currency = Currency::from_value(Value::Dict(self.safe_currency_structure(Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("id".to_string(), Value::from(self.safe_string2_opt(&(market), Value::from("quoteId"), Value::from("quote"), &[]))); __m.insert("numericId".to_string(), Value::from(self.safe_integer_k_i64(&(market), "quoteNumericId"))); __m.insert("code".to_string(), Value::from(self.safe_string_k_opt(&(market), "quote", &[]))); __m.insert("precision".to_string(), Value::from(self.safe_number2_f64(&(marketPrecision), Value::from("quote"), Value::from("price")).or(defaultCurrencyPrecision))); Arc::new(__m) }))));
                         Arc::make_mut(&mut quoteCurrencies).push((currency).raw);
                     }
                 }
@@ -2089,8 +2098,8 @@ pub trait ExchangeBase:
                         let mut __first_15 = true;
                         while { if !__first_15 { j += __step_14; } __first_15 = false; j < __end_13 } {
                             let currentCurrency: Option<&Dict> = ({ let __i = j; if __i >= 0 { (groupedCurrenciesCode).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }).as_dict();
-                            let currentPrecision: Option<f64> = self.safe_number_k(currentCurrency, "precision", &[]).as_f64();
-                            let highestPrecision: Option<f64> = self.safe_number_k(&(highestPrecisionCurrency), "precision", &[]).as_f64();
+                            let currentPrecision: Option<f64> = self.safe_number_k_f64(currentCurrency, "precision");
+                            let highestPrecision: Option<f64> = self.safe_number_k_f64(&(highestPrecisionCurrency), "precision");
                             if (((currentPrecision).is_none()) || ((highestPrecision).is_none())) {
                                 continue;
                             }
@@ -2188,12 +2197,12 @@ pub trait ExchangeBase:
                 if (((((used).is_none()) && ((total).is_some()))) && ((free).is_some())) {
                     used = (if let Value::Str(__s) = Precise::stringSub(&(total), &(free)) { Some(__s.into_owned()) } else { None });
                 }
-                { let __key = (code).clone(); let __item = Value::from(self.parse_number(&(free), &[]).as_f64()); freeBalance.insert(__key, __item); }
-                { let __key = (code).clone(); let __item = Value::from(self.parse_number(&(used), &[]).as_f64()); usedBalance.insert(__key, __item); }
-                { let __key = (code).clone(); let __item = Value::from(self.parse_number(&(total), &[]).as_f64()); totalBalance.insert(__key, __item); }
+                { let __key = (code).clone(); let __item = Value::from(self.parse_number_f64(&(free))); freeBalance.insert(__key, __item); }
+                { let __key = (code).clone(); let __item = Value::from(self.parse_number_f64(&(used))); usedBalance.insert(__key, __item); }
+                { let __key = (code).clone(); let __item = Value::from(self.parse_number_f64(&(total))); totalBalance.insert(__key, __item); }
                 let mut entry: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("free".to_string(), ((freeBalance).get((code).as_str()).unwrap_or(&NULL)).clone()); __m.insert("used".to_string(), ((usedBalance).get((code).as_str()).unwrap_or(&NULL)).clone()); __m.insert("total".to_string(), ((totalBalance).get((code).as_str()).unwrap_or(&NULL)).clone()); __m };
                 if (debt).is_some() {
-                    { let __key = (code).clone(); let __item = Value::from(self.parse_number(&(debt), &[]).as_f64()); debtBalance.insert(__key, __item); }
+                    { let __key = (code).clone(); let __item = Value::from(self.parse_number_f64(&(debt))); debtBalance.insert(__key, __item); }
                     { let __key = ("debt").to_string(); let __item = ((debtBalance).get((code).as_str()).unwrap_or(&NULL)).clone(); entry.insert(__key, __item); }
                 }
                 { let __key = (code).clone(); let __item = Value::Dict(self.extend_t((balances).get((code).as_str()).unwrap_or(&NULL), &[&(entry)])); Arc::make_mut(&mut balance).insert(__key, __item); }
@@ -2224,7 +2233,7 @@ pub trait ExchangeBase:
         let mut cost: Option<String> = self.safe_string_k_opt(&(orderDict), "cost", &[]);
         let mut average: Option<String> = self.omit_zero(Value::from(self.safe_string_k_opt(&(orderDict), "average", &[])));
         let mut price: Option<String> = self.omit_zero(Value::from(self.safe_string_k_opt(&(orderDict), "price", &[])));
-        let mut lastTradeTimeTimestamp: Option<i64> = self.safe_integer_k(&(orderDict), "lastTradeTimestamp", &[]).as_i64();
+        let mut lastTradeTimeTimestamp: Option<i64> = self.safe_integer_k_i64(&(orderDict), "lastTradeTimestamp");
         let mut symbol: Option<String> = self.safe_string_k_opt(&(orderDict), "symbol", &[]);
         let mut side: Option<String> = self.safe_string_k_opt(&(orderDict), "side", &[]);
         let mut status: Option<String> = self.safe_string_k_opt(&(orderDict), "status", &[]);
@@ -2294,7 +2303,7 @@ pub trait ExchangeBase:
                         if parseSide {
                             side = self.safe_string_k_opt(&(trade), "side", &[]);
                         }
-                        let tradeTimestamp: Option<i64> = self.safe_integer_k(&(trade), "timestamp", &[]).as_i64();
+                        let tradeTimestamp: Option<i64> = self.safe_integer_k_i64(&(trade), "timestamp");
                         if ((parseLastTradeTimeTimestamp) && ((tradeTimestamp).is_some())) {
                             if (((lastTradeTimeTimestamp).is_none()) || (matches!((tradeTimestamp, lastTradeTimeTimestamp), (Some(__a), Some(__b)) if __a > __b))) {
                                 lastTradeTimeTimestamp = tradeTimestamp;
@@ -2406,13 +2415,13 @@ pub trait ExchangeBase:
             let mut __first_12 = true;
             while { if !__first_12 { i += __step_11; } __first_12 = false; i < __end_10 } {
                 let mut entry: Dict = self.extend_t(Dict::default(), &[&(self.safe_dict_or(&(trades), &(i), Value::Null))]);
-                { let __key = ("amount").to_string(); let __item = Value::from(self.safe_number_k(&(entry), "amount", &[]).as_f64()); Arc::make_mut(&mut entry).insert(__key, __item); }
-                { let __key = ("price").to_string(); let __item = Value::from(self.safe_number_k(&(entry), "price", &[]).as_f64()); Arc::make_mut(&mut entry).insert(__key, __item); }
-                { let __key = ("cost").to_string(); let __item = Value::from(self.safe_number_k(&(entry), "cost", &[]).as_f64()); Arc::make_mut(&mut entry).insert(__key, __item); }
+                { let __key = ("amount").to_string(); let __item = Value::from(self.safe_number_k_f64(&(entry), "amount")); Arc::make_mut(&mut entry).insert(__key, __item); }
+                { let __key = ("price").to_string(); let __item = Value::from(self.safe_number_k_f64(&(entry), "price")); Arc::make_mut(&mut entry).insert(__key, __item); }
+                { let __key = ("cost").to_string(); let __item = Value::from(self.safe_number_k_f64(&(entry), "cost")); Arc::make_mut(&mut entry).insert(__key, __item); }
                 let mut tradeFee: Dict = self.safe_dict_k_t(&(entry), "fee");
-                { let __key = ("cost").to_string(); let __item = Value::from(self.safe_number_k(&(tradeFee), "cost", &[]).as_f64()); Arc::make_mut(&mut tradeFee).insert(__key, __item); }
+                { let __key = ("cost").to_string(); let __item = Value::from(self.safe_number_k_f64(&(tradeFee), "cost")); Arc::make_mut(&mut tradeFee).insert(__key, __item); }
                 if (tradeFee).contains_key("rate") {
-                    { let __key = ("rate").to_string(); let __item = Value::from(self.safe_number_k(&(tradeFee), "rate", &[]).as_f64()); Arc::make_mut(&mut tradeFee).insert(__key, __item); }
+                    { let __key = ("rate").to_string(); let __item = Value::from(self.safe_number_k_f64(&(tradeFee), "rate")); Arc::make_mut(&mut tradeFee).insert(__key, __item); }
                 }
                 let mut entryFees: Option<List> = self.safe_list_k_o(&(entry), "fees");
                 let mut numericEntryFees: Vec<Value> = Vec::new();
@@ -2424,7 +2433,7 @@ pub trait ExchangeBase:
                         let mut __first_15 = true;
                         while { if !__first_15 { j += __step_14; } __first_15 = false; j < __end_13 } {
                             let mut entryFee: Dict = self.extend_t(Dict::default(), &[&(self.safe_dict_or(&(entryFees), &(j), Value::Null))]);
-                            { let __key = ("cost").to_string(); let __item = Value::from(self.safe_number_k(&(entryFee), "cost", &[]).as_f64()); Arc::make_mut(&mut entryFee).insert(__key, __item); }
+                            { let __key = ("cost").to_string(); let __item = Value::from(self.safe_number_k_f64(&(entryFee), "cost")); Arc::make_mut(&mut entryFee).insert(__key, __item); }
                             numericEntryFees.push(Value::Dict(entryFee));
                         }
                     }
@@ -2450,15 +2459,15 @@ pub trait ExchangeBase:
         } else if (requestedPostOnly).is_none() {
             postOnly = Some((((timeInForce).as_deref()) == Some("PO")));
         }
-        let timestamp: Option<i64> = self.safe_integer_k(&(orderDict), "timestamp", &[]).as_i64();
-        let lastUpdateTimestamp: Option<i64> = self.safe_integer_k(&(orderDict), "lastUpdateTimestamp", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(&(orderDict), "timestamp");
+        let lastUpdateTimestamp: Option<i64> = self.safe_integer_k_i64(&(orderDict), "lastUpdateTimestamp");
         let mut datetime: Option<String> = self.safe_string_k_opt(&(orderDict), "datetime", &[]);
         if (datetime).is_none() {
             datetime = (self.iso8601(&(timestamp))).as_text().map(Cow::into_owned);
         }
-        let triggerPrice: Option<f64> = self.parse_number(&(self.safe_string2_opt(&(orderDict), Value::from("triggerPrice"), Value::from("stopPrice"), &[])), &[]).as_f64();
-        let takeProfitPrice: Option<f64> = self.parse_number(&(self.safe_string_k_opt(&(orderDict), "takeProfitPrice", &[])), &[]).as_f64();
-        let stopLossPrice: Option<f64> = self.parse_number(&(self.safe_string_k_opt(&(orderDict), "stopLossPrice", &[])), &[]).as_f64();
+        let triggerPrice: Option<f64> = self.parse_number_f64(&(self.safe_string2_opt(&(orderDict), Value::from("triggerPrice"), Value::from("stopPrice"), &[])));
+        let takeProfitPrice: Option<f64> = self.parse_number_f64(&(self.safe_string_k_opt(&(orderDict), "takeProfitPrice", &[])));
+        let stopLossPrice: Option<f64> = self.parse_number_f64(&(self.safe_string_k_opt(&(orderDict), "stopLossPrice", &[])));
         return with_fields([
             ("id", Value::from(self.safe_string_k_opt(&(orderDict), "id", &[]))),
             ("clientOrderId", Value::from(self.safe_string_k_opt(&(orderDict), "clientOrderId", &[]))),
@@ -2469,12 +2478,12 @@ pub trait ExchangeBase:
             ("side", Value::from(side)),
             ("lastTradeTimestamp", Value::from(lastTradeTimeTimestamp)),
             ("lastUpdateTimestamp", Value::from(lastUpdateTimestamp)),
-            ("price", Value::from(self.parse_number(&(price), &[]).as_f64())),
-            ("amount", Value::from(self.parse_number(&(amount), &[]).as_f64())),
-            ("cost", Value::from(self.parse_number(&(cost), &[]).as_f64())),
-            ("average", Value::from(self.parse_number(&(average), &[]).as_f64())),
-            ("filled", Value::from(self.parse_number(&(filled), &[]).as_f64())),
-            ("remaining", Value::from(self.parse_number(&(remaining), &[]).as_f64())),
+            ("price", Value::from(self.parse_number_f64(&(price)))),
+            ("amount", Value::from(self.parse_number_f64(&(amount)))),
+            ("cost", Value::from(self.parse_number_f64(&(cost)))),
+            ("average", Value::from(self.parse_number_f64(&(average)))),
+            ("filled", Value::from(self.parse_number_f64(&(filled)))),
+            ("remaining", Value::from(self.parse_number_f64(&(remaining)))),
             ("timeInForce", Value::from(timeInForce)),
             ("postOnly", (if let Some(__b) = postOnly { Value::Bool(__b) } else { Value::Null })),
             ("trades", Value::Arr(trades)),
@@ -2580,7 +2589,7 @@ pub trait ExchangeBase:
         let mut takerOrMakerResolved: String = { let __v = &((if ((type_var).as_str() == Some("market")) { Value::from("taker") } else { takerOrMaker })); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
         let mut rate: Option<String> = (if !matches!(&(feeRate), Value::Null) { self.number_to_string(&(feeRate)) } else { self.safe_string_opt(&(market), &(takerOrMakerResolved), &[]) });
         cost = (if let Value::Str(__s) = Precise::stringMul(&(cost), &(rate)) { Some(__s.into_owned()) } else { None });
-        return Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("type".to_string(), Value::from(takerOrMakerResolved)); __m.insert("currency".to_string(), ((market).get((key).as_deref().unwrap_or("")).unwrap_or(&NULL)).clone()); __m.insert("rate".to_string(), Value::from(self.parse_number(&(rate), &[]).as_f64())); __m.insert("cost".to_string(), Value::from(self.parse_number(&(cost), &[]).as_f64())); Arc::new(__m) });
+        return Value::Dict({ let mut __m = IndexMap::with_capacity(4); __m.insert("type".to_string(), Value::from(takerOrMakerResolved)); __m.insert("currency".to_string(), ((market).get((key).as_deref().unwrap_or("")).unwrap_or(&NULL)).clone()); __m.insert("rate".to_string(), Value::from(self.parse_number_f64(&(rate)))); __m.insert("cost".to_string(), Value::from(self.parse_number_f64(&(cost)))); Arc::new(__m) });
     }
 
     fn calculate_fee(&self, symbol: &str, mut type_var: Value, side: &str, amount: f64, price: f64, optional_args: &[Value]) -> Value {
@@ -2614,11 +2623,11 @@ pub trait ExchangeBase:
         if (((((quoteValue).is_none()) && ((baseValue).is_some()))) && ((price).is_some())) {
             quoteValue = (if let Value::Str(__s) = Precise::stringMul(&(baseValue), &(price)) { Some(__s.into_owned()) } else { None });
         }
-        { let __key = ("contracts").to_string(); let __item = Value::from(self.parse_number(&(contracts), &[]).as_f64()); Arc::make_mut(&mut liquidation).insert(__key, __item); }
-        { let __key = ("contractSize").to_string(); let __item = Value::from(self.parse_number(&(contractSize), &[]).as_f64()); Arc::make_mut(&mut liquidation).insert(__key, __item); }
-        { let __key = ("price").to_string(); let __item = Value::from(self.parse_number(&(price), &[]).as_f64()); Arc::make_mut(&mut liquidation).insert(__key, __item); }
-        { let __key = ("baseValue").to_string(); let __item = Value::from(self.parse_number(&(baseValue), &[]).as_f64()); Arc::make_mut(&mut liquidation).insert(__key, __item); }
-        { let __key = ("quoteValue").to_string(); let __item = Value::from(self.parse_number(&(quoteValue), &[]).as_f64()); Arc::make_mut(&mut liquidation).insert(__key, __item); }
+        { let __key = ("contracts").to_string(); let __item = Value::from(self.parse_number_f64(&(contracts))); Arc::make_mut(&mut liquidation).insert(__key, __item); }
+        { let __key = ("contractSize").to_string(); let __item = Value::from(self.parse_number_f64(&(contractSize))); Arc::make_mut(&mut liquidation).insert(__key, __item); }
+        { let __key = ("price").to_string(); let __item = Value::from(self.parse_number_f64(&(price))); Arc::make_mut(&mut liquidation).insert(__key, __item); }
+        { let __key = ("baseValue").to_string(); let __item = Value::from(self.parse_number_f64(&(baseValue))); Arc::make_mut(&mut liquidation).insert(__key, __item); }
+        { let __key = ("quoteValue").to_string(); let __item = Value::from(self.parse_number_f64(&(quoteValue))); Arc::make_mut(&mut liquidation).insert(__key, __item); }
         return liquidation;
     }
 
@@ -2650,9 +2659,9 @@ pub trait ExchangeBase:
             { let __key = ("fee").to_string(); let __item = Value::Dict(resultFee); Arc::make_mut(&mut trade).insert(__key, __item); }
             { let __key = ("fees").to_string(); let __item = Value::Arr(resultFees); Arc::make_mut(&mut trade).insert(__key, __item); }
         }
-        { let __key = ("amount").to_string(); let __item = Value::from(self.parse_number(&(amount), &[]).as_f64()); Arc::make_mut(&mut trade).insert(__key, __item); }
-        { let __key = ("price").to_string(); let __item = Value::from(self.parse_number(&(price), &[]).as_f64()); Arc::make_mut(&mut trade).insert(__key, __item); }
-        { let __key = ("cost").to_string(); let __item = Value::from(self.parse_number(&(cost), &[]).as_f64()); Arc::make_mut(&mut trade).insert(__key, __item); }
+        { let __key = ("amount").to_string(); let __item = Value::from(self.parse_number_f64(&(amount))); Arc::make_mut(&mut trade).insert(__key, __item); }
+        { let __key = ("price").to_string(); let __item = Value::from(self.parse_number_f64(&(price))); Arc::make_mut(&mut trade).insert(__key, __item); }
+        { let __key = ("cost").to_string(); let __item = Value::from(self.parse_number_f64(&(cost))); Arc::make_mut(&mut trade).insert(__key, __item); }
         return trade;
     }
 
@@ -2731,9 +2740,9 @@ pub trait ExchangeBase:
 
     fn parse_fee_numeric(&self, mut fee: Value) -> Value {
         let mut result: Dict = self.extend_t(Dict::default(), &[&(fee)]);
-        { let __key = ("cost").to_string(); let __item = Value::from(self.safe_number_k(&(result), "cost", &[]).as_f64()); Arc::make_mut(&mut result).insert(__key, __item); }
+        { let __key = ("cost").to_string(); let __item = Value::from(self.safe_number_k_f64(&(result), "cost")); Arc::make_mut(&mut result).insert(__key, __item); }
         if (result).contains_key("rate") {
-            { let __key = ("rate").to_string(); let __item = Value::from(self.safe_number_k(&(result), "rate", &[]).as_f64()); Arc::make_mut(&mut result).insert(__key, __item); }
+            { let __key = ("rate").to_string(); let __item = Value::from(self.safe_number_k_f64(&(result), "rate")); Arc::make_mut(&mut result).insert(__key, __item); }
         }
         return Value::Dict(result);
     }
@@ -2975,26 +2984,26 @@ pub trait ExchangeBase:
         }
         // timestamp and symbol operations don't belong in safeTicker
         // they should be done in the derived classes
-        let closeParsed: Option<f64> = self.parse_number(&(self.omit_zero(Value::from(close))), &[]).as_f64();
+        let closeParsed: Option<f64> = self.parse_number_f64(&(self.omit_zero(Value::from(close))));
         return with_fields([
-            ("bid", Value::from(self.parse_number(&(self.omit_zero(Value::from(self.safe_string_k_opt(&(ticker), "bid", &[])))), &[]).as_f64())),
-            ("bidVolume", Value::from(self.safe_number_k(&(ticker), "bidVolume", &[]).as_f64())),
-            ("ask", Value::from(self.parse_number(&(self.omit_zero(Value::from(self.safe_string_k_opt(&(ticker), "ask", &[])))), &[]).as_f64())),
-            ("askVolume", Value::from(self.safe_number_k(&(ticker), "askVolume", &[]).as_f64())),
-            ("high", Value::from(self.parse_number(&(self.omit_zero(Value::from(self.safe_string_k_opt(&(ticker), "high", &[])))), &[]).as_f64())),
-            ("low", Value::from(self.parse_number(&(self.omit_zero(Value::from(self.safe_string_k_opt(&(ticker), "low", &[])))), &[]).as_f64())),
-            ("open", Value::from(self.parse_number(&(self.omit_zero(Value::from(open))), &[]).as_f64())),
+            ("bid", Value::from(self.parse_number_f64(&(self.omit_zero(Value::from(self.safe_string_k_opt(&(ticker), "bid", &[]))))))),
+            ("bidVolume", Value::from(self.safe_number_k_f64(&(ticker), "bidVolume"))),
+            ("ask", Value::from(self.parse_number_f64(&(self.omit_zero(Value::from(self.safe_string_k_opt(&(ticker), "ask", &[]))))))),
+            ("askVolume", Value::from(self.safe_number_k_f64(&(ticker), "askVolume"))),
+            ("high", Value::from(self.parse_number_f64(&(self.omit_zero(Value::from(self.safe_string_k_opt(&(ticker), "high", &[]))))))),
+            ("low", Value::from(self.parse_number_f64(&(self.omit_zero(Value::from(self.safe_string_k_opt(&(ticker), "low", &[]))))))),
+            ("open", Value::from(self.parse_number_f64(&(self.omit_zero(Value::from(open)))))),
             ("close", Value::from(closeParsed)),
             ("last", Value::from(closeParsed)),
-            ("change", Value::from(self.parse_number(&(change), &[]).as_f64())),
-            ("percentage", Value::from(self.parse_number(&(percentage), &[]).as_f64())),
-            ("average", Value::from(self.parse_number(&(average), &[]).as_f64())),
-            ("vwap", Value::from(self.parse_number(&(vwap), &[]).as_f64())),
-            ("baseVolume", Value::from(self.parse_number(&(baseVolume), &[]).as_f64())),
-            ("quoteVolume", Value::from(self.parse_number(&(quoteVolume), &[]).as_f64())),
-            ("previousClose", Value::from(self.safe_number_k(&(ticker), "previousClose", &[]).as_f64())),
-            ("indexPrice", Value::from(self.safe_number_k(&(ticker), "indexPrice", &[]).as_f64())),
-            ("markPrice", Value::from(self.safe_number_k(&(ticker), "markPrice", &[]).as_f64())),
+            ("change", Value::from(self.parse_number_f64(&(change)))),
+            ("percentage", Value::from(self.parse_number_f64(&(percentage)))),
+            ("average", Value::from(self.parse_number_f64(&(average)))),
+            ("vwap", Value::from(self.parse_number_f64(&(vwap)))),
+            ("baseVolume", Value::from(self.parse_number_f64(&(baseVolume)))),
+            ("quoteVolume", Value::from(self.parse_number_f64(&(quoteVolume)))),
+            ("previousClose", Value::from(self.safe_number_k_f64(&(ticker), "previousClose"))),
+            ("indexPrice", Value::from(self.safe_number_k_f64(&(ticker), "indexPrice"))),
+            ("markPrice", Value::from(self.safe_number_k_f64(&(ticker), "markPrice"))),
         ], ticker);
     }
 
@@ -3006,7 +3015,7 @@ pub trait ExchangeBase:
     fn repay_cross_margin(&mut self, code: &str, amount: f64, params: impl Into<Params> + Send) -> impl Future<Output = Result<MarginLoan>> + Send { async move {
         let mut code: String = code.to_string();
         let mut amount: f64 = amount;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("repay_cross_margin", &[Value::from(code.as_str()), Value::from(amount), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -3020,7 +3029,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut code: String = code.to_string();
         let mut amount: f64 = amount;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("repay_isolated_margin", &[Value::from(symbol.as_str()), Value::from(code.as_str()), Value::from(amount), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -3033,7 +3042,7 @@ pub trait ExchangeBase:
     fn borrow_cross_margin(&mut self, code: &str, amount: f64, params: impl Into<Params> + Send) -> impl Future<Output = Result<MarginLoan>> + Send { async move {
         let mut code: String = code.to_string();
         let mut amount: f64 = amount;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("borrow_cross_margin", &[Value::from(code.as_str()), Value::from(amount), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -3047,7 +3056,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut code: String = code.to_string();
         let mut amount: f64 = amount;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("borrow_isolated_margin", &[Value::from(symbol.as_str()), Value::from(code.as_str()), Value::from(amount), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -3061,7 +3070,7 @@ pub trait ExchangeBase:
         let mut code: String = code.to_string();
         let mut amount: f64 = amount;
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " borrowMargin is deprecated, please use borrowCrossMargin or borrowIsolatedMargin instead")));
         }).await?))
@@ -3071,7 +3080,7 @@ pub trait ExchangeBase:
         let mut code: String = code.to_string();
         let mut amount: f64 = amount;
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " repayMargin is deprecated, please use repayCrossMargin or repayIsolatedMargin instead")));
         }).await?))
@@ -3082,7 +3091,7 @@ pub trait ExchangeBase:
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_ohlcv", &[Value::from(symbol.as_str()), Value::from(timeframe.as_str()), Value::from(since), Value::from(limit), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -3101,7 +3110,7 @@ pub trait ExchangeBase:
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchSpotOHLCV() is not supported yet")));
         }).await?))
@@ -3112,7 +3121,7 @@ pub trait ExchangeBase:
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchContractOHLCV() is not supported yet")));
         }).await?))
@@ -3123,7 +3132,7 @@ pub trait ExchangeBase:
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             let mut message: String = ("").to_string();
             if ((!matches!(self.has.get("fetchTradesWs").unwrap_or(&NULL), Value::Null)) && (((self.has.get("fetchTradesWs").unwrap_or(&NULL)).as_bool() != Some(false)))) {
@@ -3138,7 +3147,7 @@ pub trait ExchangeBase:
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOHLCV() is not supported yet")));
         }).await?))
@@ -3166,8 +3175,8 @@ pub trait ExchangeBase:
             let __step_2: i64 = 1i64;
             let mut __first_3 = true;
             while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
-                let timestampValue: Option<i64> = (if { let __v = &(ms); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } { self.safe_integer(&(timestamps), &(i), &[]).as_i64() } else { self.safe_timestamp(&(timestamps), Value::from(i), &[]).as_i64() });
-                result.push(Value::Arr(Arc::new(vec![Value::from(timestampValue), Value::from(self.safe_number(&(opens), Value::from(i), &[]).as_f64()), Value::from(self.safe_number(&(highs), Value::from(i), &[]).as_f64()), Value::from(self.safe_number(&(lows), Value::from(i), &[]).as_f64()), Value::from(self.safe_number(&(closes), Value::from(i), &[]).as_f64()), Value::from(self.safe_number(&(volumes), Value::from(i), &[]).as_f64())])));
+                let timestampValue: Option<i64> = (if { let __v = &(ms); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } { self.safe_integer_i64(&(timestamps), &(i)) } else { self.safe_timestamp_i64(&(timestamps), Value::from(i)) });
+                result.push(Value::Arr(Arc::new(vec![Value::from(timestampValue), Value::from(self.safe_number_f64(&(opens), Value::from(i))), Value::from(self.safe_number_f64(&(highs), Value::from(i))), Value::from(self.safe_number_f64(&(lows), Value::from(i))), Value::from(self.safe_number_f64(&(closes), Value::from(i))), Value::from(self.safe_number_f64(&(volumes), Value::from(i)))])));
             }
         }
         return Arc::new(result);
@@ -3195,7 +3204,7 @@ pub trait ExchangeBase:
             let mut __first_3 = true;
             while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
                 let mut ohlcv: List = <List as EndpointBody>::from_body(KeyRead::read(&(&(ohlcvs)), &(Value::from(i)))).unwrap_or_default();
-                let rawTs: Option<i64> = self.safe_integer(&(ohlcv), &(0i64), &[]).as_i64();
+                let rawTs: Option<i64> = self.safe_integer_i64(&(ohlcv), &(0i64));
                 let mut ts: Option<i64> = rawTs;
                 if ((!({ let __v = &(ms); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) })) && ((rawTs).is_some())) {
                     ts = self.parse_to_int(&(((((rawTs).unwrap_or(0) as f64)) / (((1000i64) as f64)))));
@@ -3221,7 +3230,7 @@ pub trait ExchangeBase:
             if !(self.safe_bool_k_opt(&(options), "webApiEnable", &[]).unwrap_or(true)) {
                 return Some(Value::Null);
             }
-            let maxRetries: i64 = self.safe_integer_k(&(options), "webApiRetries", &[]).as_i64().unwrap_or(10i64);
+            let maxRetries: i64 = self.safe_integer_k_i64(&(options), "webApiRetries").unwrap_or(10i64);
             let mut response: Value = Value::Null;
             let mut shouldBreak: bool = false;
             {
@@ -3508,9 +3517,9 @@ pub trait ExchangeBase:
         // virtual-dispatch (static: crate::exchange::DerivedExchange::parse_ohlcv(self, ...))
         if let Some(__v) = crate::exchange::DerivedExchange::parse_ohlcv(self, ohlcv.clone(), market) { return __v; }
         if matches!(&(ohlcv), Value::Arr(_)) {
-            return Arc::new(vec![Value::from(self.safe_integer(&(ohlcv), &(0i64), &[]).as_i64()), Value::from(self.safe_number(&(ohlcv), Value::from(1i64), &[]).as_f64()), Value::from(self.safe_number(&(ohlcv), Value::from(2i64), &[]).as_f64()), Value::from(self.safe_number(&(ohlcv), Value::from(3i64), &[]).as_f64()), Value::from(self.safe_number(&(ohlcv), Value::from(4i64), &[]).as_f64()), Value::from(self.safe_number(&(ohlcv), Value::from(5i64), &[]).as_f64())]);
+            return Arc::new(vec![Value::from(self.safe_integer_i64(&(ohlcv), &(0i64))), Value::from(self.safe_number_f64(&(ohlcv), Value::from(1i64))), Value::from(self.safe_number_f64(&(ohlcv), Value::from(2i64))), Value::from(self.safe_number_f64(&(ohlcv), Value::from(3i64))), Value::from(self.safe_number_f64(&(ohlcv), Value::from(4i64))), Value::from(self.safe_number_f64(&(ohlcv), Value::from(5i64)))]);
         }
-        return Arc::new(vec![Value::from(self.safe_integer_k(&(ohlcv), "timestamp", &[]).as_i64()), Value::from(self.safe_number_k(&(ohlcv), "open", &[]).as_f64()), Value::from(self.safe_number_k(&(ohlcv), "high", &[]).as_f64()), Value::from(self.safe_number_k(&(ohlcv), "low", &[]).as_f64()), Value::from(self.safe_number_k(&(ohlcv), "close", &[]).as_f64()), Value::from(self.safe_number_k(&(ohlcv), "volume", &[]).as_f64())]);
+        return Arc::new(vec![Value::from(self.safe_integer_k_i64(&(ohlcv), "timestamp")), Value::from(self.safe_number_k_f64(&(ohlcv), "open")), Value::from(self.safe_number_k_f64(&(ohlcv), "high")), Value::from(self.safe_number_k_f64(&(ohlcv), "low")), Value::from(self.safe_number_k_f64(&(ohlcv), "close")), Value::from(self.safe_number_k_f64(&(ohlcv), "volume"))]);
     }
 
     fn safe_network(&self, mut network: Value) -> Value {
@@ -3523,7 +3532,7 @@ pub trait ExchangeBase:
         if ((withdrawEnabled) == Some(true)) {
             isEnabled = depositEnabled;
         }
-        return Value::Dict({ let mut __m = IndexMap::with_capacity(10); __m.insert("info".to_string(), KeyRead::key_read(&(&(network)), "info")); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(&(network), "id", &[]))); __m.insert("name".to_string(), Value::from(self.safe_string_k_opt(&(network), "name", &[]))); __m.insert("network".to_string(), Value::from(self.safe_string_k_opt(&(network), "network", &[]))); __m.insert("active".to_string(), (if let Some(__b) = self.safe_bool_k_opt(&(network), "active", &[]).or(isEnabled) { Value::Bool(__b) } else { Value::Null })); __m.insert("deposit".to_string(), (if let Some(__b) = depositEnabled { Value::Bool(__b) } else { Value::Null })); __m.insert("withdraw".to_string(), (if let Some(__b) = withdrawEnabled { Value::Bool(__b) } else { Value::Null })); __m.insert("fee".to_string(), Value::from(self.safe_number_k(&(network), "fee", &[]).as_f64())); __m.insert("precision".to_string(), Value::from(self.safe_number_k(&(network), "precision", &[]).as_f64())); __m.insert("limits".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("withdraw".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::from(self.safe_number_k(&(withdraw), "min", &[]).as_f64())); __m.insert("max".to_string(), Value::from(self.safe_number_k(&(withdraw), "max", &[]).as_f64())); Arc::new(__m) })); __m.insert("deposit".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::from(self.safe_number_k(&(deposit), "min", &[]).as_f64())); __m.insert("max".to_string(), Value::from(self.safe_number_k(&(deposit), "max", &[]).as_f64())); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) });
+        return Value::Dict({ let mut __m = IndexMap::with_capacity(10); __m.insert("info".to_string(), KeyRead::key_read(&(&(network)), "info")); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(&(network), "id", &[]))); __m.insert("name".to_string(), Value::from(self.safe_string_k_opt(&(network), "name", &[]))); __m.insert("network".to_string(), Value::from(self.safe_string_k_opt(&(network), "network", &[]))); __m.insert("active".to_string(), (if let Some(__b) = self.safe_bool_k_opt(&(network), "active", &[]).or(isEnabled) { Value::Bool(__b) } else { Value::Null })); __m.insert("deposit".to_string(), (if let Some(__b) = depositEnabled { Value::Bool(__b) } else { Value::Null })); __m.insert("withdraw".to_string(), (if let Some(__b) = withdrawEnabled { Value::Bool(__b) } else { Value::Null })); __m.insert("fee".to_string(), Value::from(self.safe_number_k_f64(&(network), "fee"))); __m.insert("precision".to_string(), Value::from(self.safe_number_k_f64(&(network), "precision"))); __m.insert("limits".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("withdraw".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::from(self.safe_number_k_f64(&(withdraw), "min"))); __m.insert("max".to_string(), Value::from(self.safe_number_k_f64(&(withdraw), "max"))); Arc::new(__m) })); __m.insert("deposit".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::from(self.safe_number_k_f64(&(deposit), "min"))); __m.insert("max".to_string(), Value::from(self.safe_number_k_f64(&(deposit), "max"))); Arc::new(__m) })); Arc::new(__m) })); Arc::new(__m) });
     }
 
     fn network_code_to_id(&self, networkCode: Option<&str>, currencyCode: Option<&str>) -> Value {
@@ -3639,7 +3648,7 @@ pub trait ExchangeBase:
     fn safe_number2(&self, dictionary: impl KeyRead, mut key1: Value, mut key2: Value, optional_args: &[Value]) -> Value {
         let mut d = get_arg(optional_args, 0, Value::Null);
         let mut value: Option<String> = self.safe_string2_opt(&(dictionary), key1, key2, &[]);
-        return Value::from(self.parse_number(&(value), &[]).as_f64().or((d).as_f64()));
+        return Value::from(self.parse_number_f64(&(value)).or((d).as_f64()));
     }
 
     fn parse_order_book(&self, orderbook: impl Into<Value>, mut symbol: Value, optional_args: &[Value]) -> Dict {
@@ -3778,11 +3787,11 @@ pub trait ExchangeBase:
     fn safe_position(&self, mut position: Dict) -> Dict {
         // simplified version of: /pull/12765/
         // if contractSize is undefined get from market
-        let mut contractSize: Option<f64> = self.safe_number_k(&(position), "contractSize", &[]).as_f64();
+        let mut contractSize: Option<f64> = self.safe_number_k_f64(&(position), "contractSize");
         let mut symbol: Option<String> = self.safe_string_k_opt(&(position), "symbol", &[]);
         let mut market: Option<Dict> = (if (symbol).is_none() { None } else { self.safe_dict_or_o(&(self.markets), &(symbol), Value::Null) });
         if (((contractSize).is_none()) && ((market).is_some())) {
-            contractSize = self.safe_number_k(&(market), "contractSize", &[]).as_f64();
+            contractSize = self.safe_number_k_f64(&(market), "contractSize");
             { let __key = ("contractSize").to_string(); let __item = Value::from(contractSize); Arc::make_mut(&mut position).insert(__key, __item); }
         }
         let isInverse: bool = ((((market).is_some())) && (self.safe_bool_k_opt(&(market), "inverse", &[]).unwrap_or(false)));
@@ -3805,7 +3814,7 @@ pub trait ExchangeBase:
             }
             if (Precise::stringGt(&(derivedMargin), "0")).as_bool().unwrap_or(false) {
                 marginString = (derivedMargin).clone();
-                { let __key = ("positionMargin").to_string(); let __item = Value::from(self.parse_number(&(derivedMargin), &[]).as_f64()); Arc::make_mut(&mut position).insert(__key, __item); }
+                { let __key = ("positionMargin").to_string(); let __item = Value::from(self.parse_number_f64(&(derivedMargin))); Arc::make_mut(&mut position).insert(__key, __item); }
             }
         }
         if (marginString).is_none() {
@@ -3813,7 +3822,7 @@ pub trait ExchangeBase:
         }
         if (((((collateralString).is_none()) && ((marginString).is_some()))) && ((unrealizedPnlString).is_some())) {
             collateralString = (if let Value::Str(__s) = Precise::stringAdd(&(marginString), &(unrealizedPnlString)) { Some(__s.into_owned()) } else { None });
-            { let __key = ("collateral").to_string(); let __item = Value::from(self.parse_number(&(collateralString), &[]).as_f64()); Arc::make_mut(&mut position).insert(__key, __item); }
+            { let __key = ("collateral").to_string(); let __item = Value::from(self.parse_number_f64(&(collateralString))); Arc::make_mut(&mut position).insert(__key, __item); }
         }
         if (((marginMode).as_deref()) == Some("isolated")) {
             let mut entryMarginString: Option<String> = marginString;
@@ -3852,23 +3861,23 @@ pub trait ExchangeBase:
                 let mut derivedMm: Option<String> = (if let Value::Str(__s) = Precise::stringSub(&(entryMarginString), &(lossFromEntry)) { Some(__s.into_owned()) } else { None });
                 if (Precise::stringGt(&(derivedMm), "0")).as_bool().unwrap_or(false) {
                     maintenanceMarginString = (derivedMm).clone();
-                    { let __key = ("maintenanceMargin").to_string(); let __item = Value::from(self.parse_number(&(derivedMm), &[]).as_f64()); Arc::make_mut(&mut position).insert(__key, __item); }
+                    { let __key = ("maintenanceMargin").to_string(); let __item = Value::from(self.parse_number_f64(&(derivedMm))); Arc::make_mut(&mut position).insert(__key, __item); }
                 }
             } else if (((((((((((collateralString).is_none()) && ((initialMarginString).is_none()))) && (hasMm))) && (hasPriceDiff))) && (hasContracts))) && (hasContractSize)) {
                 let mut lossFromEntry: Option<String> = (if let Value::Str(__s) = Precise::stringMul(&(priceDiff), &((if let Value::Str(__s) = Precise::stringMul(&(contractsString), &(contractSizeString)) { Some(__s.into_owned()) } else { None }))) { Some(__s.into_owned()) } else { None });
                 let mut derivedEntryMargin: Option<String> = (if let Value::Str(__s) = Precise::stringAdd(&(maintenanceMarginString), &(lossFromEntry)) { Some(__s.into_owned()) } else { None });
                 if (Precise::stringGt(&(derivedEntryMargin), "0")).as_bool().unwrap_or(false) {
                     initialMarginString = (derivedEntryMargin).clone();
-                    { let __key = ("initialMargin").to_string(); let __item = Value::from(self.parse_number(&(derivedEntryMargin), &[]).as_f64()); Arc::make_mut(&mut position).insert(__key, __item); }
+                    { let __key = ("initialMargin").to_string(); let __item = Value::from(self.parse_number_f64(&(derivedEntryMargin))); Arc::make_mut(&mut position).insert(__key, __item); }
                     marginString = (derivedEntryMargin).clone();
-                    { let __key = ("positionMargin").to_string(); let __item = Value::from(self.parse_number(&(derivedEntryMargin), &[]).as_f64()); Arc::make_mut(&mut position).insert(__key, __item); }
+                    { let __key = ("positionMargin").to_string(); let __item = Value::from(self.parse_number_f64(&(derivedEntryMargin))); Arc::make_mut(&mut position).insert(__key, __item); }
                     let mut derivedCollateral: Option<String> = (derivedEntryMargin).clone();
                     if (unrealizedPnlString).is_some() {
                         derivedCollateral = (if let Value::Str(__s) = Precise::stringAdd(&(derivedEntryMargin), &(unrealizedPnlString)) { Some(__s.into_owned()) } else { None });
                     }
                     if (Precise::stringGt(&(derivedCollateral), "0")).as_bool().unwrap_or(false) {
                         collateralString = (derivedCollateral).clone();
-                        { let __key = ("collateral").to_string(); let __item = Value::from(self.parse_number(&(derivedCollateral), &[]).as_f64()); Arc::make_mut(&mut position).insert(__key, __item); }
+                        { let __key = ("collateral").to_string(); let __item = Value::from(self.parse_number_f64(&(derivedCollateral))); Arc::make_mut(&mut position).insert(__key, __item); }
                     }
                 }
             } else if (((((((((((((liquidationPriceString).is_none()) && (hasEntryMargin))) && (hasMm))) && (hasEntryPrice))) && (hasContracts))) && (hasContractSize))) && ((((((side).as_deref()) == Some("long"))) || ((((side).as_deref()) == Some("short")))))) {
@@ -3892,7 +3901,7 @@ pub trait ExchangeBase:
                     }
                     if (((derivedLp).is_some()) && ((Precise::stringGt(&(derivedLp), "0")).as_bool().unwrap_or(false))) {
                         liquidationPriceString = (derivedLp).clone();
-                        { let __key = ("liquidationPrice").to_string(); let __item = Value::from(self.parse_number(&(derivedLp), &[]).as_f64()); Arc::make_mut(&mut position).insert(__key, __item); }
+                        { let __key = ("liquidationPrice").to_string(); let __item = Value::from(self.parse_number_f64(&(derivedLp))); Arc::make_mut(&mut position).insert(__key, __item); }
                     }
                 }
             } else if (((((((((((((entryPriceString).is_none()) && (hasEntryMargin))) && (hasMm))) && (hasLiqPrice))) && (hasContracts))) && (hasContractSize))) && ((((((side).as_deref()) == Some("long"))) || ((((side).as_deref()) == Some("short")))))) {
@@ -3916,7 +3925,7 @@ pub trait ExchangeBase:
                     }
                     if (((derivedEp).is_some()) && ((Precise::stringGt(&(derivedEp), "0")).as_bool().unwrap_or(false))) {
                         entryPriceString = (derivedEp).clone();
-                        { let __key = ("entryPrice").to_string(); let __item = Value::from(self.parse_number(&(derivedEp), &[]).as_f64()); Arc::make_mut(&mut position).insert(__key, __item); }
+                        { let __key = ("entryPrice").to_string(); let __item = Value::from(self.parse_number_f64(&(derivedEp))); Arc::make_mut(&mut position).insert(__key, __item); }
                     }
                 }
             } else if (((((((((contractsString).is_none()) && (hasEntryMargin))) && (hasMm))) && (hasPriceDiff))) && (hasContractSize)) {
@@ -3926,7 +3935,7 @@ pub trait ExchangeBase:
                     let mut derivedContracts: Option<String> = (if let Value::Str(__s) = Precise::stringDiv(&(marginBuffer), &(denom)) { Some(__s.into_owned()) } else { None });
                     if (Precise::stringGt(&(derivedContracts), "0")).as_bool().unwrap_or(false) {
                         contractsString = (derivedContracts).clone();
-                        { let __key = ("contracts").to_string(); let __item = Value::from(self.parse_number(&(derivedContracts), &[]).as_f64()); Arc::make_mut(&mut position).insert(__key, __item); }
+                        { let __key = ("contracts").to_string(); let __item = Value::from(self.parse_number_f64(&(derivedContracts))); Arc::make_mut(&mut position).insert(__key, __item); }
                     }
                 }
             } else if (((((((((contractSizeString).is_none()) && (hasEntryMargin))) && (hasMm))) && (hasPriceDiff))) && (hasContracts)) {
@@ -3936,7 +3945,7 @@ pub trait ExchangeBase:
                     let mut derivedContractSize: Option<String> = (if let Value::Str(__s) = Precise::stringDiv(&(marginBuffer), &(denom)) { Some(__s.into_owned()) } else { None });
                     if (Precise::stringGt(&(derivedContractSize), "0")).as_bool().unwrap_or(false) {
                         contractSizeString = (derivedContractSize).clone();
-                        { let __key = ("contractSize").to_string(); let __item = Value::from(self.parse_number(&(derivedContractSize), &[]).as_f64()); Arc::make_mut(&mut position).insert(__key, __item); }
+                        { let __key = ("contractSize").to_string(); let __item = Value::from(self.parse_number_f64(&(derivedContractSize))); Arc::make_mut(&mut position).insert(__key, __item); }
                     }
                 }
             }
@@ -3962,7 +3971,7 @@ pub trait ExchangeBase:
                 }
                 if (Precise::stringGt(&(derivedNotional), "0")).as_bool().unwrap_or(false) {
                     notionalString = (derivedNotional).clone();
-                    { let __key = ("notional").to_string(); let __item = Value::from(self.parse_number(&(derivedNotional), &[]).as_f64()); Arc::make_mut(&mut position).insert(__key, __item); }
+                    { let __key = ("notional").to_string(); let __item = Value::from(self.parse_number_f64(&(derivedNotional))); Arc::make_mut(&mut position).insert(__key, __item); }
                 }
             } else if (((((((((((markPriceString).is_none()) && ((entryPriceString).is_none()))) && ((lastPriceString).is_none()))) && (hasNotional))) && (hasContracts))) && (hasContractSize)) {
                 let mut totalSize: Option<String> = (if let Value::Str(__s) = Precise::stringMul(&(contractsString), &(contractSizeString)) { Some(__s.into_owned()) } else { None });
@@ -3972,7 +3981,7 @@ pub trait ExchangeBase:
                 }
                 if (Precise::stringGt(&(derivedMark), "0")).as_bool().unwrap_or(false) {
                     markPriceString = (derivedMark).clone();
-                    { let __key = ("markPrice").to_string(); let __item = Value::from(self.parse_number(&(derivedMark), &[]).as_f64()); Arc::make_mut(&mut position).insert(__key, __item); }
+                    { let __key = ("markPrice").to_string(); let __item = Value::from(self.parse_number_f64(&(derivedMark))); Arc::make_mut(&mut position).insert(__key, __item); }
                 }
             } else if (((((((contractsString).is_none()) && (hasNotional))) && (hasMarkPrice))) && (hasContractSize)) {
                 let mut notionalContracts: Option<String> = (if let Value::Str(__s) = Precise::stringDiv(&(notionalString), &((if let Value::Str(__s) = Precise::stringMul(&(markPriceString), &(contractSizeString)) { Some(__s.into_owned()) } else { None }))) { Some(__s.into_owned()) } else { None });
@@ -3981,7 +3990,7 @@ pub trait ExchangeBase:
                 }
                 if (Precise::stringGt(&(notionalContracts), "0")).as_bool().unwrap_or(false) {
                     contractsString = (notionalContracts).clone();
-                    { let __key = ("contracts").to_string(); let __item = Value::from(self.parse_number(&(notionalContracts), &[]).as_f64()); Arc::make_mut(&mut position).insert(__key, __item); }
+                    { let __key = ("contracts").to_string(); let __item = Value::from(self.parse_number_f64(&(notionalContracts))); Arc::make_mut(&mut position).insert(__key, __item); }
                 }
             } else if (((((((contractSizeString).is_none()) && (hasNotional))) && (hasMarkPrice))) && (hasContracts)) {
                 let mut notionalContractSize: Option<String> = (if let Value::Str(__s) = Precise::stringDiv(&(notionalString), &((if let Value::Str(__s) = Precise::stringMul(&(markPriceString), &(contractsString)) { Some(__s.into_owned()) } else { None }))) { Some(__s.into_owned()) } else { None });
@@ -3990,7 +3999,7 @@ pub trait ExchangeBase:
                 }
                 if (Precise::stringGt(&(notionalContractSize), "0")).as_bool().unwrap_or(false) {
                     contractSizeString = (notionalContractSize).clone();
-                    { let __key = ("contractSize").to_string(); let __item = Value::from(self.parse_number(&(notionalContractSize), &[]).as_f64()); Arc::make_mut(&mut position).insert(__key, __item); }
+                    { let __key = ("contractSize").to_string(); let __item = Value::from(self.parse_number_f64(&(notionalContractSize))); Arc::make_mut(&mut position).insert(__key, __item); }
                 }
             }
             // 2. unrealizedPnl from entryPrice, markPrice, contracts, contractSize, side
@@ -4015,7 +4024,7 @@ pub trait ExchangeBase:
                         let mut candidateUpnl: Option<String> = (if let Value::Str(__s) = Precise::stringMul(&(pnlDiff), &(totalSize)) { Some(__s.into_owned()) } else { None });
                         if (((Precise::stringEq(&(candidateUpnl), "0")).as_bool().unwrap_or(false)) || ((Precise::stringGe(&((if let Value::Str(__s) = Precise::stringAbs(&(candidateUpnl)) { Some(__s.into_owned()) } else { None })), "0.000001")).as_bool().unwrap_or(false))) {
                             unrealizedPnlString = candidateUpnl;
-                            { let __key = ("unrealizedPnl").to_string(); let __item = Value::from(self.parse_number(&(unrealizedPnlString), &[]).as_f64()); Arc::make_mut(&mut position).insert(__key, __item); }
+                            { let __key = ("unrealizedPnl").to_string(); let __item = Value::from(self.parse_number_f64(&(unrealizedPnlString))); Arc::make_mut(&mut position).insert(__key, __item); }
                         }
                     }
                 }
@@ -4035,7 +4044,7 @@ pub trait ExchangeBase:
                     initialMarginPercentageString = (if let Value::Str(__s) = Precise::stringDiv("1", &(leverageString)) { Some(__s.into_owned()) } else { None });
                 }
                 if (((initialMarginPercentageString).is_some()) && ((Precise::stringGt(&(initialMarginPercentageString), "0")).as_bool().unwrap_or(false))) {
-                    { let __key = ("initialMarginPercentage").to_string(); let __item = Value::from(self.parse_number(&(initialMarginPercentageString), &[]).as_f64()); Arc::make_mut(&mut position).insert(__key, __item); }
+                    { let __key = ("initialMarginPercentage").to_string(); let __item = Value::from(self.parse_number_f64(&(initialMarginPercentageString))); Arc::make_mut(&mut position).insert(__key, __item); }
                 }
             }
             let hasImp: bool = ((((initialMarginPercentageString).is_some())) && ((Precise::stringGt(&(initialMarginPercentageString), "0")).as_bool().unwrap_or(false)));
@@ -4046,13 +4055,13 @@ pub trait ExchangeBase:
                     initialMarginString = (if let Value::Str(__s) = Precise::stringMul(&(notionalString), &(initialMarginPercentageString)) { Some(__s.into_owned()) } else { None });
                 }
                 if (((initialMarginString).is_some()) && ((Precise::stringGt(&(initialMarginString), "0")).as_bool().unwrap_or(false))) {
-                    { let __key = ("initialMargin").to_string(); let __item = Value::from(self.parse_number(&(initialMarginString), &[]).as_f64()); Arc::make_mut(&mut position).insert(__key, __item); }
+                    { let __key = ("initialMargin").to_string(); let __item = Value::from(self.parse_number_f64(&(initialMarginString))); Arc::make_mut(&mut position).insert(__key, __item); }
                 }
             }
             if (((((leverageString).is_none()) && (!(hadInitialMargin)))) && (hasImp)) {
                 let mut derivedLeverage: Option<String> = (if let Value::Str(__s) = Precise::stringDiv("1", &(initialMarginPercentageString)) { Some(__s.into_owned()) } else { None });
                 if (((Precise::stringGt(&(derivedLeverage), "0")).as_bool().unwrap_or(false)) && ((Precise::stringLe(&(derivedLeverage), "200")).as_bool().unwrap_or(false))) {
-                    { let __key = ("leverage").to_string(); let __item = Value::from(self.parse_number(&(derivedLeverage), &[]).as_f64()); Arc::make_mut(&mut position).insert(__key, __item); }
+                    { let __key = ("leverage").to_string(); let __item = Value::from(self.parse_number_f64(&(derivedLeverage))); Arc::make_mut(&mut position).insert(__key, __item); }
                 }
             }
             // 4. maintenanceMargin <-> maintenanceMarginPercentage / notional
@@ -4063,13 +4072,13 @@ pub trait ExchangeBase:
                 let mut derivedMm: Option<String> = (if let Value::Str(__s) = Precise::stringMul(&(notionalString), &(maintenanceMarginPercentageString)) { Some(__s.into_owned()) } else { None });
                 if (Precise::stringGt(&(derivedMm), "0")).as_bool().unwrap_or(false) {
                     maintenanceMarginString = (derivedMm).clone();
-                    { let __key = ("maintenanceMargin").to_string(); let __item = Value::from(self.parse_number(&(derivedMm), &[]).as_f64()); Arc::make_mut(&mut position).insert(__key, __item); }
+                    { let __key = ("maintenanceMargin").to_string(); let __item = Value::from(self.parse_number_f64(&(derivedMm))); Arc::make_mut(&mut position).insert(__key, __item); }
                 }
             } else if (((((maintenanceMarginPercentageString).is_none()) && (hasValidNotional))) && (hasValidMm)) {
                 let mut derivedMmp: Option<String> = (if let Value::Str(__s) = Precise::stringDiv(&(maintenanceMarginString), &(notionalString)) { Some(__s.into_owned()) } else { None });
                 if (Precise::stringGt(&(derivedMmp), "0")).as_bool().unwrap_or(false) {
                     maintenanceMarginPercentageString = (derivedMmp).clone();
-                    { let __key = ("maintenanceMarginPercentage").to_string(); let __item = Value::from(self.parse_number(&(derivedMmp), &[]).as_f64()); Arc::make_mut(&mut position).insert(__key, __item); }
+                    { let __key = ("maintenanceMarginPercentage").to_string(); let __item = Value::from(self.parse_number_f64(&(derivedMmp))); Arc::make_mut(&mut position).insert(__key, __item); }
                 }
             }
             // 5. marginRatio = maintenanceMargin / collateral
@@ -4078,7 +4087,7 @@ pub trait ExchangeBase:
                 if (((Precise::stringGt(&(maintenanceMarginString), "0")).as_bool().unwrap_or(false)) && ((Precise::stringGt(&(collateralString), "0")).as_bool().unwrap_or(false))) {
                     let mut derivedMarginRatio: Option<String> = (if let Value::Str(__s) = Precise::stringDivPrec(&(maintenanceMarginString), &(collateralString), &(Value::from(4i64))) { Some(__s.into_owned()) } else { None });
                     if (((derivedMarginRatio).is_some()) && ((Precise::stringGt(&(derivedMarginRatio), "0")).as_bool().unwrap_or(false))) {
-                        { let __key = ("marginRatio").to_string(); let __item = Value::from(self.parse_number(&(derivedMarginRatio), &[]).as_f64()); Arc::make_mut(&mut position).insert(__key, __item); }
+                        { let __key = ("marginRatio").to_string(); let __item = Value::from(self.parse_number_f64(&(derivedMarginRatio))); Arc::make_mut(&mut position).insert(__key, __item); }
                     }
                 }
             }
@@ -4090,7 +4099,7 @@ pub trait ExchangeBase:
         if (((((percentage).is_none()) && ((unrealizedPnlString).is_some()))) && ((initialMarginString).is_some())) {
             // as it was done in all implementations ( aax, btcex, bybit, deribit, gate, kucoinfutures, phemex )
             let mut percentageString: Option<String> = (if let Value::Str(__s) = Precise::stringMul(&((if let Value::Str(__s) = Precise::stringDivPrec(&(unrealizedPnlString), &(initialMarginString), &(Value::from(4i64))) { Some(__s.into_owned()) } else { None })), "100") { Some(__s.into_owned()) } else { None });
-            { let __key = ("percentage").to_string(); let __item = Value::from(self.parse_number(&(percentageString), &[]).as_f64()); Arc::make_mut(&mut position).insert(__key, __item); }
+            { let __key = ("percentage").to_string(); let __item = Value::from(self.parse_number_f64(&(percentageString))); Arc::make_mut(&mut position).insert(__key, __item); }
         }
         return position;
     }
@@ -4280,7 +4289,7 @@ pub trait ExchangeBase:
     fn incrementing_nonce(&mut self) -> i64 {
         let currentNonce: i64 = <Self as ExchangeBase>::nonce(self);
         let _ = self.lock_last_nonce(&[]);
-        let lastNonce: i64 = self.safe_integer_k(&(self.options), "lastNonce", &[]).as_i64().unwrap_or(0i64);
+        let lastNonce: i64 = self.safe_integer_k_i64(&(self.options), "lastNonce").unwrap_or(0i64);
         let result: i64 = (if ((currentNonce) > (lastNonce)) { currentNonce } else { ((lastNonce) + (1i64)) });
         { let __key = ("lastNonce").to_string(); let __item = Value::from(result); Arc::make_mut(&mut self.options).insert(__key, __item); }
         let _ = self.unlock_last_nonce(&[]);
@@ -4347,7 +4356,7 @@ pub trait ExchangeBase:
     fn handle_param_integer(&self, params: impl Into<Value>, mut paramName: Value, optional_args: &[Value]) -> (Option<i64>, Dict) {
         let mut params = Into::<Value>::into(params);
         let mut defaultValue = get_arg(optional_args, 0, Value::Null);
-        let value: Option<i64> = self.safe_integer(&(params), &(paramName), &[]).as_i64().or({ let __v = &(defaultValue); if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } });
+        let value: Option<i64> = self.safe_integer_i64(&(params), &(paramName)).or({ let __v = &(defaultValue); if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } });
         let mut paramsOmitted: Dict = (if let Value::Dict(__d) = &(params) { Arc::clone(__d) } else { Dict::default() });
         if (value).is_some() {
             paramsOmitted = self.omit_t(params, paramName, &[]);
@@ -4358,7 +4367,7 @@ pub trait ExchangeBase:
     fn handle_param_integer2(&self, params: impl Into<Value>, mut paramName1: Value, mut paramName2: Value, optional_args: &[Value]) -> (Option<i64>, Dict) {
         let mut params = Into::<Value>::into(params);
         let mut defaultValue = get_arg(optional_args, 0, Value::Null);
-        let value: Option<i64> = self.safe_integer2(&(params), (paramName1).clone(), (paramName2).clone(), &[]).as_i64().or({ let __v = &(defaultValue); if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } });
+        let value: Option<i64> = self.safe_integer2_i64(&(params), (paramName1).clone(), (paramName2).clone()).or({ let __v = &(defaultValue); if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } });
         let mut paramsOmitted: Dict = (if let Value::Dict(__d) = &(params) { Arc::clone(__d) } else { Dict::default() });
         if (value).is_some() {
             paramsOmitted = self.omit_t(params, Value::Arr(Arc::new(vec![paramName1, paramName2])), &[]);
@@ -4588,17 +4597,17 @@ pub trait ExchangeBase:
                     fetchData = Some({ let mut __m = IndexMap::new(); __m.insert("request".to_string(), Value::Null); __m.insert("response".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("body".to_string(), Value::Null); Arc::new(__m) })); __m.insert("error".to_string(), Value::Null); Arc::new(__m) });
                 }
                 let __try_8 = FutureExt::catch_unwind(AssertUnwindSafe(async {
-                    { self.set_last_rest_request_timestamp(); };
+                    self.set_last_rest_request_timestamp_mut();
                     let mut request: Dict = { let __ba0 = { let __v = &(path); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }; <Self as ExchangeBase>::sign(self, __ba0.as_str(), &[(api).clone(), (method).clone(), Value::from(&(paramsMaxRetriesOnFailureDelay))]) };
                     if (fetchData).is_some() {
                         { let __key = ("request").to_string(); let __item = Value::from(&(request)); if let Some(__d) = &mut fetchData { Arc::make_mut(__d).insert(__key, __item); } }
                     }
-                    { self.set_last_request(Value::from(&(request))); };
+                    self.set_last_request_mut(Value::from(&(request)));
                     let mut response: Value = self.fetch(((request).get("url").unwrap_or(&NULL)).clone(), &[((request).get("method").unwrap_or(&NULL)).clone(), ((request).get("headers").unwrap_or(&NULL)).clone(), ((request).get("body").unwrap_or(&NULL)).clone()]).await;
                     if (fetchData).is_some() {
                         let mut responseData: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("body".to_string(), (response).clone()); __m };
                         { let __key = ("response").to_string(); let __item = Value::Map(responseData); if let Some(__d) = &mut fetchData { Arc::make_mut(__d).insert(__key, __item); } }
-                        { self.add_fetch_cache((if let Some(__d) = (fetchData).as_ref() { Value::from(__d) } else { Value::Null })); };
+                        self.add_fetch_cache_mut((if let Some(__d) = (fetchData).as_ref() { Value::from(__d) } else { Value::Null }));
                     }
                     return Some(response);
                     #[allow(unreachable_code)]
@@ -4610,7 +4619,7 @@ pub trait ExchangeBase:
                     let e = CaughtError::from_panic(__payload);
                     if (fetchData).is_some() {
                         { let __key = ("error").to_string(); let __item = Value::from(e.message()); if let Some(__d) = &mut fetchData { Arc::make_mut(__d).insert(__key, __item); } }
-                        { self.add_fetch_cache((if let Some(__d) = fetchData { Value::Dict(__d) } else { Value::Null })); };
+                        self.add_fetch_cache_mut((if let Some(__d) = fetchData { Value::Dict(__d) } else { Value::Null }));
                     }
                     if e.is_instance_of("OperationFailed") {
                         if matches!((Some(i), retriesMaxRetriesOnFailure), (Some(__a), Some(__b)) if __a < __b) {
@@ -4681,8 +4690,8 @@ pub trait ExchangeBase:
             let mut __first_3 = true;
             while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
                 let mut trade: Dict = self.safe_dict_or(&(trades), &(i), Value::Null);
-                let ts: Option<i64> = self.safe_integer_k(&(trade), "timestamp", &[]).as_i64();
-                let price: Option<f64> = self.safe_number_k(&(trade), "price", &[]).as_f64();
+                let ts: Option<i64> = self.safe_integer_k_i64(&(trade), "timestamp");
+                let price: Option<f64> = self.safe_number_k_f64(&(trade), "price");
                 if (((ts).is_none()) || ((price).is_none())) {
                     continue;
                 }
@@ -4707,7 +4716,7 @@ pub trait ExchangeBase:
                 let mut isNewCandle: bool = ((candle) == (-(1i64)));
                 if !(isNewCandle) {
                     let mut candleRow: Option<List> = self.safe_list_o(&(ohlcvs), &(candle));
-                    let candleTimestamp: Option<i64> = self.safe_integer(&(candleRow), &(i_timestamp), &[]).as_i64();
+                    let candleTimestamp: Option<i64> = self.safe_integer_i64(&(candleRow), &(i_timestamp));
                     if (candleTimestamp).is_none() {
                         panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " buildOHLCVC() missing candle timestamp")));
                     }
@@ -4719,8 +4728,8 @@ pub trait ExchangeBase:
                 } else {
                     // still processing the same timeframe -> update opening trade
                     let mut prevCandle: List = self.safe_list_t(&(ohlcvs), &(candle));
-                    let prevHigh: Option<f64> = self.safe_number(&(prevCandle), Value::from(i_high), &[]).as_f64();
-                    let prevLow: Option<f64> = self.safe_number(&(prevCandle), Value::from(i_low), &[]).as_f64();
+                    let prevHigh: Option<f64> = self.safe_number_f64(&(prevCandle), Value::from(i_high));
+                    let prevLow: Option<f64> = self.safe_number_f64(&(prevCandle), Value::from(i_low));
                     let highCandidate: Option<f64> = (if (prevHigh).is_none() { price } else { prevHigh });
                     let lowCandidate: Option<f64> = (if (prevLow).is_none() { price } else { prevLow });
                     let high: Option<f64> = (if matches!((price, highCandidate), (Some(__a), Some(__b)) if __a > __b) { price } else { highCandidate });
@@ -4729,7 +4738,7 @@ pub trait ExchangeBase:
                     { let __i = i_low; let __item = Value::from(low); let __v = Arc::make_mut(&mut prevCandle); if __i >= 0 && (__i as usize) < __v.len() { __v[__i as usize] = __item; } }
                     { let __i = i_close; let __item = Value::from(price); let __v = Arc::make_mut(&mut prevCandle); if __i >= 0 && (__i as usize) < __v.len() { __v[__i as usize] = __item; } }
                     { let __i = i_volume; let __item = self.sum(&[(prevCandle).get(5usize).unwrap_or(&NULL), (trade).get("amount").unwrap_or(&NULL)]); let __v = Arc::make_mut(&mut prevCandle); if __i >= 0 && (__i as usize) < __v.len() { __v[__i as usize] = __item; } }
-                    { let __i = i_count; let __item = Value::from((if let (Some(__n0), Some(__n1),) = (self.safe_integer(&(prevCandle), &(i_count), &[]).as_i64(), Some(1i64),) { Some(__n0 + __n1) } else { None })); let __v = Arc::make_mut(&mut prevCandle); if __i >= 0 && (__i as usize) < __v.len() { __v[__i as usize] = __item; } }
+                    { let __i = i_count; let __item = Value::from((if let (Some(__n0), Some(__n1),) = (self.safe_integer_i64(&(prevCandle), &(i_count)), Some(1i64),) { Some(__n0 + __n1) } else { None })); let __v = Arc::make_mut(&mut prevCandle); if __i >= 0 && (__i as usize) < __v.len() { __v[__i as usize] = __item; } }
                     { let __i = candle; let __item = Value::Arr(prevCandle); if __i >= 0 && (__i as usize) < ohlcvs.len() { ohlcvs[__i as usize] = __item; } }
                 }
             }
@@ -4750,7 +4759,7 @@ pub trait ExchangeBase:
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchBorrowInterest() is not supported yet")));
         }).await?))
@@ -4760,7 +4769,7 @@ pub trait ExchangeBase:
         let mut code: Option<String> = code.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_ledger", &[Value::from(&code), Value::from(since), Value::from(limit), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -4773,7 +4782,7 @@ pub trait ExchangeBase:
     fn fetch_ledger_entry(&mut self, id: &str, code: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<LedgerEntry>> + Send { async move {
         let mut id: String = id.to_string();
         let mut code: Option<String> = code.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchLedgerEntry() is not supported yet")));
         }).await?))
@@ -4783,9 +4792,9 @@ pub trait ExchangeBase:
         let mut priceKey = get_arg(optional_args, 0, Value::from(0i64));
         let mut amountKey = get_arg(optional_args, 1, Value::from(1i64));
         let mut countOrIdKey = get_arg(optional_args, 2, Value::from(2i64));
-        let price: Option<f64> = self.safe_float(&(bidask), priceKey, &[]).as_f64();
-        let amount: Option<f64> = self.safe_float(&(bidask), amountKey, &[]).as_f64();
-        let countOrId: Option<i64> = self.safe_integer(&(bidask), &(countOrIdKey), &[]).as_i64();
+        let price: Option<f64> = self.safe_float_f64(&(bidask), priceKey);
+        let amount: Option<f64> = self.safe_float_f64(&(bidask), amountKey);
+        let countOrId: Option<i64> = self.safe_integer_i64(&(bidask), &(countOrIdKey));
         let mut bidAsk: Vec<Value> = vec![Value::from(price), Value::from(amount)];
         if (countOrId).is_some() {
             bidAsk.push(Value::from(countOrId));
@@ -4797,8 +4806,8 @@ pub trait ExchangeBase:
         let mut priceKey = get_arg(optional_args, 0, Value::from(0i64));
         let mut amountKey = get_arg(optional_args, 1, Value::from(1i64));
         let mut countOrIdKey = get_arg(optional_args, 2, Value::from(2i64));
-        let price: Option<f64> = self.safe_float(&(bidask), priceKey, &[]).as_f64();
-        let amount: Option<f64> = self.safe_float(&(bidask), amountKey, &[]).as_f64();
+        let price: Option<f64> = self.safe_float_f64(&(bidask), priceKey);
+        let amount: Option<f64> = self.safe_float_f64(&(bidask), amountKey);
         let mut countOrId: Option<String> = self.safe_string_opt(&(bidask), &(countOrIdKey), &[]);
         let mut bidAsk: Vec<Value> = vec![Value::from(price), Value::from(amount)];
         if (countOrId).is_some() {
@@ -4863,7 +4872,7 @@ pub trait ExchangeBase:
     }
 
     fn fetch_balance(&mut self, params: impl Into<Params> + Send) -> impl Future<Output = Result<Balances>> + Send { async move {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_balance", &[Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -4874,7 +4883,7 @@ pub trait ExchangeBase:
     } }
 
     fn fetch_balance_ws(&mut self, params: impl Into<Params> + Send) -> impl Future<Output = Result<Balances>> + Send { async move {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchBalanceWs() is not supported yet")));
         }).await?))
@@ -4887,7 +4896,7 @@ pub trait ExchangeBase:
     }
 
     fn watch_balance(&mut self, params: impl Into<Params> + Send) -> impl Future<Output = Result<Balances>> + Send { async move {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchBalance() is not supported yet")));
         }).await?))
@@ -4895,7 +4904,7 @@ pub trait ExchangeBase:
 
     fn fetch_partial_balance(&mut self, part: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<Balances>> + Send { async move {
         let mut part: String = part.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             let mut balance: Dict = <Dict as EndpointBody>::from_body(IntoRaw::into_raw(self.fetch_balance(Params::from(Value::Dict(params))).await)).unwrap_or_default();
             return ((balance).get((part).as_str()).unwrap_or(&NULL)).clone();
@@ -4903,28 +4912,28 @@ pub trait ExchangeBase:
     } }
 
     fn fetch_free_balance(&mut self, params: impl Into<Params> + Send) -> impl Future<Output = Result<Balances>> + Send { async move {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             return IntoRaw::into_raw(self.fetch_partial_balance("free", Params::from(Value::Dict(params))).await);
         }).await?))
     } }
 
     fn fetch_used_balance(&mut self, params: impl Into<Params> + Send) -> impl Future<Output = Result<Balances>> + Send { async move {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             return IntoRaw::into_raw(self.fetch_partial_balance("used", Params::from(Value::Dict(params))).await);
         }).await?))
     } }
 
     fn fetch_total_balance(&mut self, params: impl Into<Params> + Send) -> impl Future<Output = Result<Balances>> + Send { async move {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             return IntoRaw::into_raw(self.fetch_partial_balance("total", Params::from(Value::Dict(params))).await);
         }).await?))
     } }
 
     fn fetch_status(&mut self, params: impl Into<Params> + Send) -> impl Future<Output = Result<Status>> + Send { async move {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_status", &[Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -4944,7 +4953,7 @@ pub trait ExchangeBase:
 
     fn fetch_transaction_fees(&mut self, codes: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Option<Dict>>> + Send { async move {
         let mut codes: Option<List> = if let Some(__v) = codes { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchTransactionFees() is not supported yet")));
         }).await?))
@@ -4952,7 +4961,7 @@ pub trait ExchangeBase:
 
     fn fetch_deposit_withdraw_fees(&mut self, codes: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<DepositWithdrawFees>> + Send { async move {
         let mut codes: Option<List> = if let Some(__v) = codes { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_deposit_withdraw_fees", &[Value::from(&codes), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -4964,7 +4973,7 @@ pub trait ExchangeBase:
 
     fn fetch_deposit_withdraw_fee(&mut self, code: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<DepositWithdrawFee>> + Send { async move {
         let mut code: String = code.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_deposit_withdraw_fee", &[Value::from(code.as_str()), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -4997,7 +5006,7 @@ pub trait ExchangeBase:
 
     fn fetch_cross_borrow_rate(&mut self, code: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<BorrowRate>> + Send { async move {
         let mut code: String = code.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             if ((matches!(self.has.get("fetchBorrowRates").unwrap_or(&NULL), Value::Null)) || (((self.has.get("fetchBorrowRates").unwrap_or(&NULL)).as_bool() == Some(false)))) {
@@ -5014,7 +5023,7 @@ pub trait ExchangeBase:
 
     fn fetch_isolated_borrow_rate(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<IsolatedBorrowRate>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             if ((matches!(self.has.get("fetchBorrowRates").unwrap_or(&NULL), Value::Null)) || (((self.has.get("fetchBorrowRates").unwrap_or(&NULL)).as_bool() == Some(false)))) {
@@ -5294,7 +5303,7 @@ pub trait ExchangeBase:
 
     fn fetch_spot_tickers(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Tickers>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchSpotTickers() is not supported yet")));
         }).await?))
@@ -5302,7 +5311,7 @@ pub trait ExchangeBase:
 
     fn fetch_contract_tickers(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Tickers>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchContractTickers() is not supported yet")));
         }).await?))
@@ -5311,7 +5320,7 @@ pub trait ExchangeBase:
     fn fetch_order_books(&mut self, symbols: Option<Vec<String>>, limit: Option<i64>, params: impl Into<Params> + Send) -> impl Future<Output = Result<OrderBooks>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOrderBooks() is not supported yet")));
         }).await?))
@@ -5319,7 +5328,7 @@ pub trait ExchangeBase:
 
     fn un_watch_tickers(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Value>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " unWatchTickers() is not supported yet")));
         }).await?))
@@ -5327,7 +5336,7 @@ pub trait ExchangeBase:
 
     fn un_watch_funding_rate(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<Value>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " unWatchFundingRate() is not supported yet")));
         }).await?))
@@ -5338,7 +5347,7 @@ pub trait ExchangeBase:
         let mut side: String = side.to_string();
         let mut amount: f64 = amount;
         let mut duration: f64 = duration;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createTwapOrder() is not supported yet")));
         }).await?))
@@ -5349,7 +5358,7 @@ pub trait ExchangeBase:
         let mut fromCode: String = fromCode.to_string();
         let mut toCode: String = toCode.to_string();
         let mut amount: Option<f64> = amount;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createConvertTrade() is not supported yet")));
         }).await?))
@@ -5358,7 +5367,7 @@ pub trait ExchangeBase:
     fn fetch_convert_trade(&mut self, id: &str, code: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Conversion>> + Send { async move {
         let mut id: String = id.to_string();
         let mut code: Option<String> = code.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchConvertTrade() is not supported yet")));
         }).await?))
@@ -5368,7 +5377,7 @@ pub trait ExchangeBase:
         let mut code: Option<String> = code.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchConvertTradeHistory() is not supported yet")));
         }).await?))
@@ -5376,7 +5385,7 @@ pub trait ExchangeBase:
 
     fn fetch_position_mode(&mut self, symbol: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<PositionModeInfo>> + Send { async move {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_position_mode", &[Value::from(&symbol), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -5388,7 +5397,7 @@ pub trait ExchangeBase:
 
     fn fetch_adl_rank(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<ADL>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchADLRank() is not supported yet")));
         }).await?))
@@ -5396,7 +5405,7 @@ pub trait ExchangeBase:
 
     fn fetch_positions_adl_rank(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<ADL>>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_positions_adl_rank", &[Value::from(&symbols), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -5408,7 +5417,7 @@ pub trait ExchangeBase:
 
     fn fetch_position_adl_rank(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<ADL>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_position_adl_rank", &[Value::from(symbol.as_str()), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -5512,7 +5521,7 @@ pub trait ExchangeBase:
 
     fn create_spot_orders(&mut self, orders: Vec<OrderRequest>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<Order>>> + Send { async move {
         let mut orders: List = Arc::new(orders.into_iter().map(IntoRaw::into_raw).collect());
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createSpotOrders() is not supported yet")));
         }).await?))
@@ -5520,7 +5529,7 @@ pub trait ExchangeBase:
 
     fn create_contract_orders(&mut self, orders: Vec<OrderRequest>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<Order>>> + Send { async move {
         let mut orders: List = Arc::new(orders.into_iter().map(IntoRaw::into_raw).collect());
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createContractOrders() is not supported yet")));
         }).await?))
@@ -5529,7 +5538,7 @@ pub trait ExchangeBase:
     fn cancel_spot_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Order>> + Send { async move {
         let mut id: String = id.to_string();
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " cancelSpotOrder() is not supported yet")));
         }).await?))
@@ -5538,7 +5547,7 @@ pub trait ExchangeBase:
     fn cancel_contract_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Order>> + Send { async move {
         let mut id: String = id.to_string();
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " cancelContractOrder() is not supported yet")));
         }).await?))
@@ -5546,7 +5555,7 @@ pub trait ExchangeBase:
 
     fn cancel_all_spot_orders(&mut self, symbol: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<Order>>> + Send { async move {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " cancelAllSpotOrders() is not supported yet")));
         }).await?))
@@ -5554,7 +5563,7 @@ pub trait ExchangeBase:
 
     fn cancel_all_contract_orders(&mut self, symbol: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<Order>>> + Send { async move {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " cancelAllContractOrders() is not supported yet")));
         }).await?))
@@ -5562,7 +5571,7 @@ pub trait ExchangeBase:
 
     fn cancel_all_orders_after(&mut self, timeout: Option<i64>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Option<Dict>>> + Send { async move {
         let mut timeout: Option<i64> = timeout;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " cancelAllOrdersAfter() is not supported yet")));
         }).await?))
@@ -5570,7 +5579,7 @@ pub trait ExchangeBase:
 
     fn cancel_orders_for_symbols(&mut self, orders: Vec<CancellationRequest>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<Order>>> + Send { async move {
         let mut orders: List = Arc::new(orders.into_iter().map(IntoRaw::into_raw).collect());
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " cancelOrdersForSymbols() is not supported yet")));
         }).await?))
@@ -5580,7 +5589,7 @@ pub trait ExchangeBase:
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchMyLiquidations() is not supported yet")));
         }).await?))
@@ -5590,7 +5599,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchLiquidations() is not supported yet")));
         }).await?))
@@ -5598,7 +5607,7 @@ pub trait ExchangeBase:
 
     fn fetch_greeks(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<Greeks>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchGreeks() is not supported yet")));
         }).await?))
@@ -5606,7 +5615,7 @@ pub trait ExchangeBase:
 
     fn fetch_all_greeks(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<AllGreeks>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchAllGreeks() is not supported yet")));
         }).await?))
@@ -5614,7 +5623,7 @@ pub trait ExchangeBase:
 
     fn fetch_option_chain(&mut self, code: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<OptionChain>> + Send { async move {
         let mut code: String = code.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOptionChain() is not supported yet")));
         }).await?))
@@ -5622,7 +5631,7 @@ pub trait ExchangeBase:
 
     fn fetch_option(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<OptionContract>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOption() is not supported yet")));
         }).await?))
@@ -5632,7 +5641,7 @@ pub trait ExchangeBase:
         let mut fromCode: String = fromCode.to_string();
         let mut toCode: String = toCode.to_string();
         let mut amount: Option<f64> = amount;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchConvertQuote() is not supported yet")));
         }).await?))
@@ -5642,7 +5651,7 @@ pub trait ExchangeBase:
         let mut code: Option<String> = code.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_deposits_withdrawals", &[Value::from(&code), Value::from(since), Value::from(limit), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -5666,7 +5675,7 @@ pub trait ExchangeBase:
         let mut code: Option<String> = code.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_deposits", &[Value::from(&code), Value::from(since), Value::from(limit), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -5680,7 +5689,7 @@ pub trait ExchangeBase:
         let mut code: Option<String> = code.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_withdrawals", &[Value::from(&code), Value::from(since), Value::from(limit), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -5694,7 +5703,7 @@ pub trait ExchangeBase:
         let mut code: Option<String> = code.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchDepositsWs() is not supported yet")));
         }).await?))
@@ -5704,7 +5713,7 @@ pub trait ExchangeBase:
         let mut code: Option<String> = code.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchWithdrawalsWs() is not supported yet")));
         }).await?))
@@ -5714,7 +5723,7 @@ pub trait ExchangeBase:
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_funding_rate_history", &[Value::from(&symbol), Value::from(since), Value::from(limit), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -5728,7 +5737,7 @@ pub trait ExchangeBase:
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchFundingHistory() is not supported yet")));
         }).await?))
@@ -5742,7 +5751,7 @@ pub trait ExchangeBase:
 
     fn fetch_deposit_address(&mut self, code: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<DepositAddress>> + Send { async move {
         let mut code: String = code.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_deposit_address", &[Value::from(code.as_str()), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -5775,7 +5784,7 @@ pub trait ExchangeBase:
 
     fn fetch_contract_deposit_address(&mut self, code: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<DepositAddress>> + Send { async move {
         let mut code: String = code.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchContractDepositAddress() is not supported yet")));
         }).await?))
@@ -5985,7 +5994,7 @@ pub trait ExchangeBase:
         if matches!(&(precision), Value::Null) {
             return (self.force_string(fee)).as_text().map(Cow::into_owned);
         } else {
-            let roundingMode: i64 = self.safe_integer_k(&(self.options), "currencyToPrecisionRoundingMode", &[]).as_i64().unwrap_or(ROUND);
+            let roundingMode: i64 = self.safe_integer_k_i64(&(self.options), "currencyToPrecisionRoundingMode").unwrap_or(ROUND);
             return (self.decimal_to_precision(&(fee), &(roundingMode), &(precision), &[&(self.precisionMode), &(self.paddingMode)])).as_text().map(Cow::into_owned);
         }
         Default::default()
@@ -6009,13 +6018,13 @@ pub trait ExchangeBase:
     fn safe_number(&self, obj: impl KeyRead, mut key: Value, optional_args: &[Value]) -> Value {
         let mut defaultNumber = get_arg(optional_args, 0, Value::Null);
         let mut value: Option<String> = self.safe_string_opt(&(obj), &(key), &[]);
-        return Value::from(self.parse_number(&(value), &[]).as_f64().or((defaultNumber).as_f64()));
+        return Value::from(self.parse_number_f64(&(value)).or((defaultNumber).as_f64()));
     }
 
     fn safe_number_n(&self, obj: impl KeyRead, mut arr: Value, optional_args: &[Value]) -> Value {
         let mut defaultNumber = get_arg(optional_args, 0, Value::Null);
         let mut value: Option<String> = self.safe_string_n_opt(&(obj), arr, &[]);
-        return Value::from(self.parse_number(&(value), &[]).as_f64().or((defaultNumber).as_f64()));
+        return Value::from(self.parse_number_f64(&(value)).or((defaultNumber).as_f64()));
     }
 
     fn parse_precision(&self, optional_args: &[Value]) -> Value {
@@ -6118,7 +6127,7 @@ pub trait ExchangeBase:
 
     fn fetch_market_leverage_tiers(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<LeverageTier>>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_market_leverage_tiers", &[Value::from(symbol.as_str()), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -6460,11 +6469,11 @@ pub trait ExchangeBase:
         let mut params = Into::<Value>::into(params);
         let mut omitParams = get_arg(optional_args, 0, Value::from(true));
         //
-        let triggerPrice: Option<f64> = self.safe_number2(&(params), Value::from("triggerPrice"), Value::from("stopPrice"), &[]).as_f64();
+        let triggerPrice: Option<f64> = self.safe_number2_f64(&(params), Value::from("triggerPrice"), Value::from("stopPrice"));
         let mut triggerPriceStr: Option<String> = None;
-        let stopLossPrice: Option<f64> = self.safe_number_k(&(params), "stopLossPrice", &[]).as_f64();
+        let stopLossPrice: Option<f64> = self.safe_number_k_f64(&(params), "stopLossPrice");
         let mut stopLossPriceStr: Option<String> = None;
-        let takeProfitPrice: Option<f64> = self.safe_number_k(&(params), "takeProfitPrice", &[]).as_f64();
+        let takeProfitPrice: Option<f64> = self.safe_number_k_f64(&(params), "takeProfitPrice");
         let mut takeProfitPriceStr: Option<String> = None;
         //
         let mut keysToOmit: List = List::default();
@@ -6597,14 +6606,14 @@ pub trait ExchangeBase:
 
     fn fetch_last_prices(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<LastPrices>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchLastPrices() is not supported yet")));
         }).await?))
     } }
 
     fn fetch_trading_fees(&mut self, params: impl Into<Params> + Send) -> impl Future<Output = Result<TradingFees>> + Send { async move {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_trading_fees", &[Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -6615,14 +6624,14 @@ pub trait ExchangeBase:
     } }
 
     fn fetch_trading_fees_ws(&mut self, params: impl Into<Params> + Send) -> impl Future<Output = Result<TradingFees>> + Send { async move {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchTradingFeesWs() is not supported yet")));
         }).await?))
     } }
 
     fn fetch_convert_currencies(&mut self, params: impl Into<Params> + Send) -> impl Future<Output = Result<Currencies>> + Send { async move {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchConvertCurrencies() is not supported yet")));
         }).await?))
@@ -6675,7 +6684,7 @@ pub trait ExchangeBase:
 
     fn fetch_funding_rate(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<FundingRate>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_funding_rate", &[Value::from(symbol.as_str()), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -6704,7 +6713,7 @@ pub trait ExchangeBase:
 
     fn fetch_funding_interval(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<FundingRate>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_funding_interval", &[Value::from(symbol.as_str()), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -6736,7 +6745,7 @@ pub trait ExchangeBase:
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -6764,7 +6773,7 @@ pub trait ExchangeBase:
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -6792,7 +6801,7 @@ pub trait ExchangeBase:
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_premium_index_ohlcv", &[Value::from(symbol.as_str()), Value::from(timeframe.as_str()), Value::from(since), Value::from(limit), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -7072,7 +7081,7 @@ pub trait ExchangeBase:
         let mut code: Option<String> = code.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -7165,7 +7174,7 @@ pub trait ExchangeBase:
         let mut paginationTimestamp: Option<i64> = None;
         let mut result: List = List::default();
         let mut errors: i64 = 0i64;
-        let until: Option<i64> = self.safe_integer_n(&(paramsPaginationDirection), ["until", "untill", "till"], &[]).as_i64();
+        let until: Option<i64> = self.safe_integer_n_i64(&(paramsPaginationDirection), ["until", "untill", "till"]);
         let (__d0_9, __d1_10) = { let __br1 = Value::Dict(paramsPaginationDirection); self.handle_max_entries_per_request_and_params(Value::from(method), &[&(maxEntriesPerRequest), &__br1]) };
         let mut maxEntriesPerRequestOption: Option<i64> = { let __v = &(__d0_9); if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } };
         let mut paramsMaxEntriesPerRequest: Dict = __d1_10;
@@ -7206,7 +7215,7 @@ pub trait ExchangeBase:
                         errors = 0i64;
                         result = self.array_concat_t(&(result), &(response));
                         let mut firstElement: Option<Dict> = self.safe_dict_or_o(&(response), &(0i64), Value::Null);
-                        paginationTimestamp = self.safe_integer2(&(firstElement), Value::from("timestamp"), Value::from(0i64), &[]).as_i64();
+                        paginationTimestamp = self.safe_integer2_i64(&(firstElement), Value::from("timestamp"), Value::from(0i64));
                         if (paginationTimestamp).is_none() {
                             shouldBreak = true;
                             __try_14_break = true; return None;
@@ -7233,7 +7242,7 @@ pub trait ExchangeBase:
                         errors = 0i64;
                         result = self.array_concat_t(&(result), &(forwardResponse));
                         let mut last: Option<Dict> = self.safe_dict_or_o(&(forwardResponse), &(((responseLength) - (1i64))), Value::Null);
-                        let lastTimestamp: i64 = self.safe_integer_k(&(last), "timestamp", &[]).as_i64().unwrap_or(0i64);
+                        let lastTimestamp: i64 = self.safe_integer_k_i64(&(last), "timestamp").unwrap_or(0i64);
                         if false {
                             shouldBreak = true;
                             __try_14_break = true; return None;
@@ -7329,7 +7338,7 @@ pub trait ExchangeBase:
         let time: i64 = ((self.parse_timeframe(timeframe)) * (1000i64));
         let maxEntriesPerRequestValue: Option<i64> = { let __v = &(self.require_value(Value::from(maxEntriesPerRequestOption), &[Value::from("fetchPaginatedCallDeterministic() maxEntriesPerRequest is required")])); if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } };
         let step: i64 = ((time) * ((self.parse_to_int(&(maxEntriesPerRequestValue))).unwrap_or(0)));
-        let until: Option<i64> = self.safe_integer2(&(paramsOmitted), Value::from("until"), Value::from("till"), &[]).as_i64();
+        let until: Option<i64> = self.safe_integer2_i64(&(paramsOmitted), Value::from("until"), Value::from("till"));
         let mut firstSince: Option<i64> = Some(((((current) - (((((maxCallsLimit).unwrap_or(0)) * (step)))))) - (1i64)));
         if (since).is_some() {
             if (until).is_some() {
@@ -7484,7 +7493,7 @@ pub trait ExchangeBase:
                         shouldBreak = true;
                         __try_10_break = true; return None;
                     }
-                    let lastTimestamp: Option<i64> = self.safe_integer_k(&(last), "timestamp", &[]).as_i64();
+                    let lastTimestamp: Option<i64> = self.safe_integer_k_i64(&(last), "timestamp");
                     if matches!(&(since), Value::Null) {
                         panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchPaginatedCallCursor() requires a since argument")));
                     }
@@ -7675,7 +7684,7 @@ pub trait ExchangeBase:
     fn handle_until_option(&self, mut key: Value, mut request: Dict, params: impl Into<Value>, optional_args: &[Value]) -> (Dict, Dict) {
         let mut params = Into::<Value>::into(params);
         let mut multiplier = get_arg(optional_args, 0, Value::from(1i64));
-        let until: Option<i64> = self.safe_integer2(&(params), Value::from("until"), Value::from("till"), &[]).as_i64();
+        let until: Option<i64> = self.safe_integer2_i64(&(params), Value::from("until"), Value::from("till"));
         if (until).is_some() {
             { let __key = { let __v = &(key); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }; let __item = Value::from(self.parse_to_int(&(((((until).unwrap_or(0) as f64)) * ((multiplier).as_f64().unwrap_or(0.0)))))); Arc::make_mut(&mut request).insert(__key, __item); }
         }
@@ -7688,7 +7697,7 @@ pub trait ExchangeBase:
         if (symbol).is_none() {
             symbol = self.safe_string_k_opt(market, "symbol", &[]);
         }
-        return self.extend_t(&(interest), &[&({ let mut __m = IndexMap::with_capacity(8); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("baseVolume".to_string(), Value::from(self.safe_number_k(&(interest), "baseVolume", &[]).as_f64())); __m.insert("quoteVolume".to_string(), Value::from(self.safe_number_k(&(interest), "quoteVolume", &[]).as_f64())); __m.insert("openInterestAmount".to_string(), Value::from(self.safe_number_k(&(interest), "openInterestAmount", &[]).as_f64())); __m.insert("openInterestValue".to_string(), Value::from(self.safe_number_k(&(interest), "openInterestValue", &[]).as_f64())); __m.insert("timestamp".to_string(), Value::from(self.safe_integer_k(&(interest), "timestamp", &[]).as_i64())); __m.insert("datetime".to_string(), Value::from(self.safe_string_k_opt(&(interest), "datetime", &[]))); __m.insert("info".to_string(), self.safe_value_k(&(interest), "info", &[])); Arc::new(__m) })]);
+        return self.extend_t(&(interest), &[&({ let mut __m = IndexMap::with_capacity(8); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("baseVolume".to_string(), Value::from(self.safe_number_k_f64(&(interest), "baseVolume"))); __m.insert("quoteVolume".to_string(), Value::from(self.safe_number_k_f64(&(interest), "quoteVolume"))); __m.insert("openInterestAmount".to_string(), Value::from(self.safe_number_k_f64(&(interest), "openInterestAmount"))); __m.insert("openInterestValue".to_string(), Value::from(self.safe_number_k_f64(&(interest), "openInterestValue"))); __m.insert("timestamp".to_string(), Value::from(self.safe_integer_k_i64(&(interest), "timestamp"))); __m.insert("datetime".to_string(), Value::from(self.safe_string_k_opt(&(interest), "datetime", &[]))); __m.insert("info".to_string(), self.safe_value_k(&(interest), "info", &[])); Arc::new(__m) })]);
     }
 
     fn parse_liquidation(&self, mut liquidation: Value, market: Option<&Market>) -> Dict {
@@ -8042,7 +8051,7 @@ pub trait ExchangeBase:
     fn fetch_transfer(&mut self, id: &str, code: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Transfer>> + Send { async move {
         let mut id: String = id.to_string();
         let mut code: Option<String> = code.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -8061,7 +8070,7 @@ pub trait ExchangeBase:
         let mut code: Option<String> = code.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -8080,7 +8089,7 @@ pub trait ExchangeBase:
     fn un_watch_ohlcv(&mut self, symbol: &str, timeframe: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Value>> + Send { async move {
         let mut symbol: String = symbol.to_string();
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -8099,7 +8108,7 @@ pub trait ExchangeBase:
         let mut code: String = code.to_string();
         let mut amount: f64 = amount;
         let mut address: String = address.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -8118,7 +8127,7 @@ pub trait ExchangeBase:
 
     fn un_watch_my_trades(&mut self, symbol: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Value>> + Send { async move {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -8137,7 +8146,7 @@ pub trait ExchangeBase:
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -8154,7 +8163,7 @@ pub trait ExchangeBase:
 
     fn un_watch_bids_asks(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Value>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -8358,14 +8367,14 @@ pub trait ExchangeBase:
     fn close_position(&mut self, symbol: &str, side: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Order>> + Send { async move {
         let mut symbol: String = symbol.to_string();
         let mut side: Option<String> = side.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " closePosition() is not supported yet")));
         }).await?))
     } }
 
     fn close_all_positions(&mut self, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<Position>>> + Send { async move {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " closeAllPositions() is not supported yet")));
         }).await?))
@@ -8373,7 +8382,7 @@ pub trait ExchangeBase:
 
     fn edit_orders(&mut self, orders: Vec<OrderRequest>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<Order>>> + Send { async move {
         let mut orders: List = Arc::new(orders.into_iter().map(IntoRaw::into_raw).collect());
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " editOrders() is not supported yet")));
         }).await?))
@@ -8383,7 +8392,7 @@ pub trait ExchangeBase:
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchCanceledAndClosedOrders() is not supported yet")));
         }).await?))
@@ -8393,7 +8402,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_position_history", &[Value::from(symbol.as_str()), Value::from(since), Value::from(limit), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -8422,7 +8431,7 @@ pub trait ExchangeBase:
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_positions_history", &[Value::from(&symbols), Value::from(since), Value::from(limit), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -8444,7 +8453,7 @@ pub trait ExchangeBase:
 
     fn fetch_positions_risk(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<Position>>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchPositionsRisk() is not supported yet")));
         }).await?))
@@ -8452,7 +8461,7 @@ pub trait ExchangeBase:
 
     fn fetch_positions_for_symbol(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<Position>>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -8468,7 +8477,7 @@ pub trait ExchangeBase:
 
     fn fetch_positions_for_symbol_ws(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<Position>>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -8484,7 +8493,7 @@ pub trait ExchangeBase:
 
     fn watch_position(&mut self, symbol: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Position>> + Send { async move {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchPosition() is not supported yet")));
         }).await?))
@@ -8494,7 +8503,7 @@ pub trait ExchangeBase:
         let mut symbols: List = Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchMyTradesForSymbols() is not supported yet")));
         }).await?))
@@ -8504,7 +8513,7 @@ pub trait ExchangeBase:
         let mut symbols: List = Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchTradesForSymbols() is not supported yet")));
         }).await?))
@@ -8512,7 +8521,7 @@ pub trait ExchangeBase:
 
     fn fetch_bids_asks(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Tickers>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchBidsAsks() is not supported yet")));
         }).await?))
@@ -8520,7 +8529,7 @@ pub trait ExchangeBase:
 
     fn fetch_mark_price(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<Ticker>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             if ((!matches!(self.has.get("fetchMarkPrices").unwrap_or(&NULL), Value::Null)) && (((self.has.get("fetchMarkPrices").unwrap_or(&NULL)).as_bool() != Some(false)))) {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -8542,7 +8551,7 @@ pub trait ExchangeBase:
 
     fn fetch_mark_prices(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Tickers>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchMarkPrices() is not supported yet")));
         }).await?))
@@ -8550,7 +8559,7 @@ pub trait ExchangeBase:
 
     fn watch_bids_asks(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Tickers>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchBidsAsks() is not supported yet")));
         }).await?))
@@ -8558,7 +8567,7 @@ pub trait ExchangeBase:
 
     fn watch_mark_price(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<Ticker>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -8574,7 +8583,7 @@ pub trait ExchangeBase:
 
     fn watch_mark_prices(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Tickers>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -8591,7 +8600,7 @@ pub trait ExchangeBase:
     fn fetch_l3_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> impl Future<Output = Result<OrderBookL3>> + Send { async move {
         let mut symbol: String = symbol.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", bad_request(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchL3OrderBook() is not supported yet")));
         }).await?))
@@ -8600,7 +8609,7 @@ pub trait ExchangeBase:
     fn watch_order_book_for_symbols(&mut self, symbols: Vec<String>, limit: Option<i64>, params: impl Into<Params> + Send) -> impl Future<Output = Result<OrderBook>> + Send { async move {
         let mut symbols: List = Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOrderBookForSymbols() is not supported yet")));
         }).await?))
@@ -8610,7 +8619,7 @@ pub trait ExchangeBase:
         let mut symbols: List = Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOrdersForSymbols() is not supported yet")));
         }).await?))
@@ -8618,7 +8627,7 @@ pub trait ExchangeBase:
 
     fn cancel_all_orders_ws(&mut self, symbol: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<Order>>> + Send { async move {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " cancelAllOrdersWs() is not supported yet")));
         }).await?))
@@ -8627,7 +8636,7 @@ pub trait ExchangeBase:
     fn cancel_order_ws(&mut self, id: &str, symbol: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Order>> + Send { async move {
         let mut id: String = id.to_string();
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " cancelOrderWs() is not supported yet")));
         }).await?))
@@ -8636,7 +8645,7 @@ pub trait ExchangeBase:
     fn cancel_orders_ws(&mut self, ids: Vec<String>, symbol: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<Order>>> + Send { async move {
         let mut ids: List = Arc::new(ids.into_iter().map(Value::from).collect::<Vec<Value>>());
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " cancelOrdersWs() is not supported yet")));
         }).await?))
@@ -8646,7 +8655,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut amount: f64 = amount;
         let mut price: f64 = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             return IntoRaw::into_raw(self.create_order_ws((symbol).as_str(), "limit", "buy", amount, Some(price), Params::from(Value::Dict(params))).await);
         }).await?))
@@ -8657,7 +8666,7 @@ pub trait ExchangeBase:
         let mut side: String = side.to_string();
         let mut amount: f64 = amount;
         let mut price: f64 = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             return IntoRaw::into_raw(self.create_order_ws((symbol).as_str(), "limit", (side).as_str(), amount, Some(price), Params::from(Value::Dict(params))).await);
         }).await?))
@@ -8667,7 +8676,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut amount: f64 = amount;
         let mut price: f64 = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             return IntoRaw::into_raw(self.create_order_ws((symbol).as_str(), "limit", "sell", amount, Some(price), Params::from(Value::Dict(params))).await);
         }).await?))
@@ -8676,7 +8685,7 @@ pub trait ExchangeBase:
     fn create_market_buy_order_ws(&mut self, symbol: &str, amount: f64, params: impl Into<Params> + Send) -> impl Future<Output = Result<Order>> + Send { async move {
         let mut symbol: String = symbol.to_string();
         let mut amount: f64 = amount;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             return IntoRaw::into_raw(self.create_order_ws((symbol).as_str(), "market", "buy", amount, (Value::Null).as_f64(), Params::from(Value::Dict(params))).await);
         }).await?))
@@ -8686,7 +8695,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut side: String = side.to_string();
         let mut cost: f64 = cost;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -8710,7 +8719,7 @@ pub trait ExchangeBase:
         let mut side: String = side.to_string();
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             return IntoRaw::into_raw(self.create_order_ws((symbol).as_str(), "market", (side).as_str(), amount, price, Params::from(Value::Dict(params))).await);
         }).await?))
@@ -8719,7 +8728,7 @@ pub trait ExchangeBase:
     fn create_market_sell_order_ws(&mut self, symbol: &str, amount: f64, params: impl Into<Params> + Send) -> impl Future<Output = Result<Order>> + Send { async move {
         let mut symbol: String = symbol.to_string();
         let mut amount: f64 = amount;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             return IntoRaw::into_raw(self.create_order_ws((symbol).as_str(), "market", "sell", amount, (Value::Null).as_f64(), Params::from(Value::Dict(params))).await);
         }).await?))
@@ -8733,7 +8742,7 @@ pub trait ExchangeBase:
         let mut price: Option<f64> = price;
         let mut takeProfit: Option<f64> = takeProfit;
         let mut stopLoss: Option<f64> = stopLoss;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -8771,7 +8780,7 @@ pub trait ExchangeBase:
         let mut side: String = side.to_string();
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createOrderWs() is not supported yet")));
         }).await?))
@@ -8779,7 +8788,7 @@ pub trait ExchangeBase:
 
     fn create_orders_ws(&mut self, orders: Vec<OrderRequest>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<Order>>> + Send { async move {
         let mut orders: List = Arc::new(orders.into_iter().map(IntoRaw::into_raw).collect());
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -8799,7 +8808,7 @@ pub trait ExchangeBase:
         let mut side: String = side.to_string();
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             if ((matches!(self.has.get("createPostOnlyOrderWs").unwrap_or(&NULL), Value::Null)) || (((self.has.get("createPostOnlyOrderWs").unwrap_or(&NULL)).as_bool() == Some(false)))) {
                 panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createPostOnlyOrderWs() is not supported yet")));
@@ -8815,7 +8824,7 @@ pub trait ExchangeBase:
         let mut side: String = side.to_string();
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             if ((matches!(self.has.get("createReduceOnlyOrderWs").unwrap_or(&NULL), Value::Null)) || (((self.has.get("createReduceOnlyOrderWs").unwrap_or(&NULL)).as_bool() == Some(false)))) {
                 panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createReduceOnlyOrderWs() is not supported yet")));
@@ -8831,7 +8840,7 @@ pub trait ExchangeBase:
         let mut amount: f64 = amount;
         let mut price: f64 = price;
         let mut triggerPrice: f64 = triggerPrice;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             if ((matches!(self.has.get("createStopLimitOrderWs").unwrap_or(&NULL), Value::Null)) || (((self.has.get("createStopLimitOrderWs").unwrap_or(&NULL)).as_bool() == Some(false)))) {
                 panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createStopLimitOrderWs() is not supported yet")));
@@ -8848,7 +8857,7 @@ pub trait ExchangeBase:
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
         let mut stopLossPrice: Option<f64> = stopLossPrice;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -8879,7 +8888,7 @@ pub trait ExchangeBase:
         let mut side: String = side.to_string();
         let mut amount: f64 = amount;
         let mut triggerPrice: f64 = triggerPrice;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             if ((matches!(self.has.get("createStopMarketOrderWs").unwrap_or(&NULL), Value::Null)) || (((self.has.get("createStopMarketOrderWs").unwrap_or(&NULL)).as_bool() == Some(false)))) {
                 panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createStopMarketOrderWs() is not supported yet")));
@@ -8896,7 +8905,7 @@ pub trait ExchangeBase:
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
         let mut triggerPrice: Option<f64> = triggerPrice;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             if ((matches!(self.has.get("createStopOrderWs").unwrap_or(&NULL), Value::Null)) || (((self.has.get("createStopOrderWs").unwrap_or(&NULL)).as_bool() == Some(false)))) {
                 panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createStopOrderWs() is not supported yet")));
@@ -8916,7 +8925,7 @@ pub trait ExchangeBase:
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
         let mut takeProfitPrice: Option<f64> = takeProfitPrice;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -8950,7 +8959,7 @@ pub trait ExchangeBase:
         let mut price: Option<f64> = price;
         let mut trailingAmount: Option<f64> = trailingAmount;
         let mut trailingTriggerPrice: Option<f64> = trailingTriggerPrice;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -8988,7 +8997,7 @@ pub trait ExchangeBase:
         let mut price: Option<f64> = price;
         let mut trailingPercent: Option<f64> = trailingPercent;
         let mut trailingTriggerPrice: Option<f64> = trailingTriggerPrice;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -9025,7 +9034,7 @@ pub trait ExchangeBase:
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
         let mut triggerPrice: Option<f64> = triggerPrice;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -9058,7 +9067,7 @@ pub trait ExchangeBase:
         let mut side: String = side.to_string();
         let mut amount: Option<f64> = amount;
         let mut price: Option<f64> = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             if (amount).is_none() {
                 panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " editOrderWs() requires an amount argument")));
@@ -9072,7 +9081,7 @@ pub trait ExchangeBase:
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             if ((!matches!(self.has.get("fetchOrdersWs").unwrap_or(&NULL), Value::Null)) && (((self.has.get("fetchOrdersWs").unwrap_or(&NULL)).as_bool() != Some(false)))) {
                 let mut orders: List = <List as EndpointBody>::from_body(IntoRaw::into_raw(self.fetch_orders_ws((symbol).as_deref(), since, limit, Params::from(Value::Dict(params))).await)).unwrap_or_default();
@@ -9086,7 +9095,7 @@ pub trait ExchangeBase:
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchMyTradesWs() is not supported yet")));
         }).await?))
@@ -9096,7 +9105,7 @@ pub trait ExchangeBase:
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             if ((!matches!(self.has.get("fetchOrdersWs").unwrap_or(&NULL), Value::Null)) && (((self.has.get("fetchOrdersWs").unwrap_or(&NULL)).as_bool() != Some(false)))) {
                 let mut orders: List = <List as EndpointBody>::from_body(IntoRaw::into_raw(self.fetch_orders_ws((symbol).as_deref(), since, limit, Params::from(Value::Dict(params))).await)).unwrap_or_default();
@@ -9109,7 +9118,7 @@ pub trait ExchangeBase:
     fn fetch_order_book_ws(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> impl Future<Output = Result<OrderBook>> + Send { async move {
         let mut symbol: String = symbol.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOrderBookWs() is not supported yet")));
         }).await?))
@@ -9118,7 +9127,7 @@ pub trait ExchangeBase:
     fn fetch_order_ws(&mut self, id: &str, symbol: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Order>> + Send { async move {
         let mut id: String = id.to_string();
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOrderWs() is not supported yet")));
         }).await?))
@@ -9128,7 +9137,7 @@ pub trait ExchangeBase:
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOrdersWs() is not supported yet")));
         }).await?))
@@ -9136,7 +9145,7 @@ pub trait ExchangeBase:
 
     fn fetch_position_ws(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<Position>>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchPositionWs() is not supported yet")));
         }).await?))
@@ -9144,7 +9153,7 @@ pub trait ExchangeBase:
 
     fn fetch_positions_ws(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<Position>>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchPositions() is not supported yet")));
         }).await?))
@@ -9152,7 +9161,7 @@ pub trait ExchangeBase:
 
     fn fetch_ticker_ws(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<Ticker>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             if ((!matches!(self.has.get("fetchTickersWs").unwrap_or(&NULL), Value::Null)) && (((self.has.get("fetchTickersWs").unwrap_or(&NULL)).as_bool() != Some(false)))) {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -9174,7 +9183,7 @@ pub trait ExchangeBase:
 
     fn fetch_tickers_ws(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Tickers>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchTickersWs() is not supported yet")));
         }).await?))
@@ -9184,7 +9193,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchTradesWs() is not supported yet")));
         }).await?))
@@ -9194,7 +9203,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_trades", &[Value::from(symbol.as_str()), Value::from(since), Value::from(limit), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -9208,7 +9217,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchTrades() is not supported yet")));
         }).await?))
@@ -9217,7 +9226,7 @@ pub trait ExchangeBase:
     fn fetch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> impl Future<Output = Result<OrderBook>> + Send { async move {
         let mut symbol: String = symbol.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_order_book", &[Value::from(symbol.as_str()), Value::from(limit), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -9261,7 +9270,7 @@ pub trait ExchangeBase:
     fn watch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> impl Future<Output = Result<OrderBook>> + Send { async move {
         let mut symbol: String = symbol.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOrderBook() is not supported yet")));
         }).await?))
@@ -9269,7 +9278,7 @@ pub trait ExchangeBase:
 
     fn fetch_open_interest(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<OpenInterest>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_open_interest", &[Value::from(symbol.as_str()), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -9298,7 +9307,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             return IntoRaw::into_raw(self.edit_limit_order((id).as_str(), (symbol).as_str(), "buy", amount, price, Params::from(Value::Dict(params))).await);
         }).await?))
@@ -9309,7 +9318,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             return IntoRaw::into_raw(self.edit_limit_order((id).as_str(), (symbol).as_str(), "sell", amount, price, Params::from(Value::Dict(params))).await);
         }).await?))
@@ -9321,7 +9330,7 @@ pub trait ExchangeBase:
         let mut side: String = side.to_string();
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             return IntoRaw::into_raw(self.edit_order((id).as_str(), (symbol).as_str(), "limit", (side).as_str(), Some(amount), price, Params::from(Value::Dict(params))).await);
         }).await?))
@@ -9334,7 +9343,7 @@ pub trait ExchangeBase:
         let mut side: String = side.to_string();
         let mut amount: Option<f64> = amount;
         let mut price: Option<f64> = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("edit_order", &[Value::from(id.as_str()), Value::from(symbol.as_str()), Value::from(type_var.as_str()), Value::from(side.as_str()), Value::from(amount), Value::from(price), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -9355,7 +9364,7 @@ pub trait ExchangeBase:
         let mut side: String = side.to_string();
         let mut amount: Option<f64> = amount;
         let mut price: Option<f64> = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             let mut extendedParams: Dict = self.extend_t(params, &[&({ let mut __m = IndexMap::new(); __m.insert("clientOrderId".to_string(), Value::from(clientOrderId)); Arc::new(__m) })]);
             return IntoRaw::into_raw(self.edit_order("", (symbol).as_str(), (type_var).as_str(), (side).as_str(), amount, price, Params::from(Value::Dict(extendedParams))).await);
@@ -9364,7 +9373,7 @@ pub trait ExchangeBase:
 
     fn fetch_position(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<Position>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_position", &[Value::from(symbol.as_str()), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -9378,7 +9387,7 @@ pub trait ExchangeBase:
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchPositions() is not supported yet")));
         }).await?))
@@ -9388,7 +9397,7 @@ pub trait ExchangeBase:
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             return IntoRaw::into_raw(self.watch_positions((if let Some(__a) = (symbols).as_ref() { let mut __out: Vec<String> = Vec::with_capacity(__a.len()); for __el in __a.iter() { __out.push(__el.to_string()); } Some(__out) } else { None }), since, limit, Params::from(Value::Dict(params))).await);
         }).await?))
@@ -9396,7 +9405,7 @@ pub trait ExchangeBase:
 
     fn fetch_positions(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<Position>>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_positions", &[Value::from(&symbols), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -9408,7 +9417,7 @@ pub trait ExchangeBase:
 
     fn fetch_ticker(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<Ticker>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_ticker", &[Value::from(symbol.as_str()), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -9434,7 +9443,7 @@ pub trait ExchangeBase:
 
     fn watch_ticker(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<Ticker>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchTicker() is not supported yet")));
         }).await?))
@@ -9442,7 +9451,7 @@ pub trait ExchangeBase:
 
     fn fetch_tickers(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Tickers>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_tickers", &[Value::from(&symbols), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -9454,7 +9463,7 @@ pub trait ExchangeBase:
 
     fn watch_tickers(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Tickers>> + Send { async move {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchTickers() is not supported yet")));
         }).await?))
@@ -9463,7 +9472,7 @@ pub trait ExchangeBase:
     fn fetch_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Order>> + Send { async move {
         let mut id: String = id.to_string();
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_order", &[Value::from(id.as_str()), Value::from(&symbol), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -9476,7 +9485,7 @@ pub trait ExchangeBase:
     fn fetch_order_with_client_order_id(&mut self, clientOrderId: &str, symbol: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Order>> + Send { async move {
         let mut clientOrderId: String = clientOrderId.to_string();
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             let mut extendedParams: Dict = self.extend_t(params, &[&({ let mut __m = IndexMap::new(); __m.insert("clientOrderId".to_string(), Value::from(clientOrderId)); Arc::new(__m) })]);
             return IntoRaw::into_raw(self.fetch_order("", (symbol).as_deref(), Params::from(Value::Dict(extendedParams))).await);
@@ -9486,7 +9495,7 @@ pub trait ExchangeBase:
     fn fetch_order_status(&mut self, id: &str, symbol: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Option<String>>> + Send { async move {
         let mut id: String = id.to_string();
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // TODO: TypeScript: change method signature by replacing
             // Promise<string> with Promise<Order['status']>.
@@ -9497,7 +9506,7 @@ pub trait ExchangeBase:
 
     fn fetch_unified_order(&mut self, order: Order, params: impl Into<Params> + Send) -> impl Future<Output = Result<Order>> + Send { async move {
         let mut order = order.raw;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             return { let __ua0 = self.safe_string_k_opt(&(order), "id", &[]).unwrap_or_default(); let __ua1 = self.safe_string_k_opt(&(order), "symbol", &[]); IntoRaw::into_raw(self.fetch_order(__ua0.as_str(), __ua1.as_deref(), Params::from(Value::Dict(params))).await) };
         }).await?))
@@ -9509,7 +9518,7 @@ pub trait ExchangeBase:
         let mut side: String = side.to_string();
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("create_order", &[Value::from(symbol.as_str()), Value::from(type_var.as_str()), Value::from(side.as_str()), Value::from(amount), Value::from(price), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -9527,7 +9536,7 @@ pub trait ExchangeBase:
         let mut price: Option<f64> = price;
         let mut trailingAmount: Option<f64> = trailingAmount;
         let mut trailingTriggerPrice: Option<f64> = trailingTriggerPrice;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -9565,7 +9574,7 @@ pub trait ExchangeBase:
         let mut price: Option<f64> = price;
         let mut trailingPercent: Option<f64> = trailingPercent;
         let mut trailingTriggerPrice: Option<f64> = trailingTriggerPrice;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -9599,7 +9608,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut side: String = side.to_string();
         let mut cost: f64 = cost;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -9621,7 +9630,7 @@ pub trait ExchangeBase:
     fn create_market_buy_order_with_cost(&mut self, symbol: &str, cost: f64, params: impl Into<Params> + Send) -> impl Future<Output = Result<Order>> + Send { async move {
         let mut symbol: String = symbol.to_string();
         let mut cost: f64 = cost;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -9642,7 +9651,7 @@ pub trait ExchangeBase:
     fn create_market_sell_order_with_cost(&mut self, symbol: &str, cost: f64, params: impl Into<Params> + Send) -> impl Future<Output = Result<Order>> + Send { async move {
         let mut symbol: String = symbol.to_string();
         let mut cost: f64 = cost;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -9667,7 +9676,7 @@ pub trait ExchangeBase:
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
         let mut triggerPrice: Option<f64> = triggerPrice;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -9700,7 +9709,7 @@ pub trait ExchangeBase:
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
         let mut stopLossPrice: Option<f64> = stopLossPrice;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -9733,7 +9742,7 @@ pub trait ExchangeBase:
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
         let mut takeProfitPrice: Option<f64> = takeProfitPrice;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -9767,7 +9776,7 @@ pub trait ExchangeBase:
         let mut price: Option<f64> = price;
         let mut takeProfit: Option<f64> = takeProfit;
         let mut stopLoss: Option<f64> = stopLoss;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             // /**
             // * @method
@@ -9801,7 +9810,7 @@ pub trait ExchangeBase:
 
     fn create_orders(&mut self, orders: Vec<OrderRequest>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<Order>>> + Send { async move {
         let mut orders: List = Arc::new(orders.into_iter().map(IntoRaw::into_raw).collect());
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("create_orders", &[Value::from(&orders), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -9814,7 +9823,7 @@ pub trait ExchangeBase:
     fn cancel_order(&mut self, id: &str, symbol: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Order>> + Send { async move {
         let mut id: String = id.to_string();
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("cancel_order", &[Value::from(id.as_str()), Value::from(&symbol), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -9827,7 +9836,7 @@ pub trait ExchangeBase:
     fn cancel_order_with_client_order_id(&mut self, clientOrderId: &str, symbol: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Order>> + Send { async move {
         let mut clientOrderId: String = clientOrderId.to_string();
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             let mut extendedParams: Dict = self.extend_t(params, &[&({ let mut __m = IndexMap::new(); __m.insert("clientOrderId".to_string(), Value::from(clientOrderId)); Arc::new(__m) })]);
             return IntoRaw::into_raw(self.cancel_order("", (symbol).as_deref(), Params::from(Value::Dict(extendedParams))).await);
@@ -9837,7 +9846,7 @@ pub trait ExchangeBase:
     fn cancel_orders(&mut self, ids: Vec<String>, symbol: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<Order>>> + Send { async move {
         let mut ids: List = Arc::new(ids.into_iter().map(Value::from).collect::<Vec<Value>>());
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("cancel_orders", &[Value::from(&ids), Value::from(&symbol), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -9850,7 +9859,7 @@ pub trait ExchangeBase:
     fn cancel_orders_with_client_order_ids(&mut self, clientOrderIds: Vec<String>, symbol: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<Order>>> + Send { async move {
         let mut clientOrderIds: List = Arc::new(clientOrderIds.into_iter().map(Value::from).collect::<Vec<Value>>());
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             let mut extendedParams: Dict = self.extend_t(params, &[&({ let mut __m = IndexMap::new(); __m.insert("clientOrderIds".to_string(), Value::Arr(clientOrderIds)); Arc::new(__m) })]);
             return IntoRaw::into_raw(self.cancel_orders({ let __src = &(List::default()); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } __out }, (symbol).as_deref(), Params::from(Value::Dict(extendedParams))).await);
@@ -9859,7 +9868,7 @@ pub trait ExchangeBase:
 
     fn cancel_all_orders(&mut self, symbol: Option<&str>, params: impl Into<Params> + Send) -> impl Future<Output = Result<Vec<Order>>> + Send { async move {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("cancel_all_orders", &[Value::from(&symbol), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -9871,7 +9880,7 @@ pub trait ExchangeBase:
 
     fn cancel_unified_order(&mut self, order: Order, params: impl Into<Params> + Send) -> impl Future<Output = Result<Order>> + Send { async move {
         let mut order = order.raw;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             return { let __ua0 = self.safe_string_k_opt(&(order), "id", &[]).unwrap_or_default(); let __ua1 = self.safe_string_k_opt(&(order), "symbol", &[]); IntoRaw::into_raw(self.cancel_order(__ua0.as_str(), __ua1.as_deref(), Params::from(Value::Dict(params))).await) };
         }).await?))
@@ -9881,7 +9890,7 @@ pub trait ExchangeBase:
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_orders", &[Value::from(&symbol), Value::from(since), Value::from(limit), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -9899,7 +9908,7 @@ pub trait ExchangeBase:
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOrderTrades() is not supported yet")));
         }).await?))
@@ -9909,7 +9918,7 @@ pub trait ExchangeBase:
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOrders() is not supported yet")));
         }).await?))
@@ -9919,7 +9928,7 @@ pub trait ExchangeBase:
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_open_orders", &[Value::from(&symbol), Value::from(since), Value::from(limit), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -9937,7 +9946,7 @@ pub trait ExchangeBase:
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_closed_orders", &[Value::from(&symbol), Value::from(since), Value::from(limit), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -9955,7 +9964,7 @@ pub trait ExchangeBase:
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchCanceledOrders() is not supported yet")));
         }).await?))
@@ -9965,7 +9974,7 @@ pub trait ExchangeBase:
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_my_trades", &[Value::from(&symbol), Value::from(since), Value::from(limit), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
@@ -9979,7 +9988,7 @@ pub trait ExchangeBase:
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchMyTrades() is not supported yet")));
         }).await?))
@@ -9990,7 +9999,7 @@ pub trait ExchangeBase:
         let mut side: String = side.to_string();
         let mut amount: f64 = amount;
         let mut price: f64 = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             return IntoRaw::into_raw(self.create_order((symbol).as_str(), "limit", (side).as_str(), amount, Some(price), Params::from(Value::Dict(params))).await);
         }).await?))
@@ -10001,7 +10010,7 @@ pub trait ExchangeBase:
         let mut side: String = side.to_string();
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             return IntoRaw::into_raw(self.create_order((symbol).as_str(), "market", (side).as_str(), amount, price, Params::from(Value::Dict(params))).await);
         }).await?))
@@ -10011,7 +10020,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut amount: f64 = amount;
         let mut price: f64 = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             return IntoRaw::into_raw(self.create_order((symbol).as_str(), "limit", "buy", amount, Some(price), Params::from(Value::Dict(params))).await);
         }).await?))
@@ -10021,7 +10030,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut amount: f64 = amount;
         let mut price: f64 = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             return IntoRaw::into_raw(self.create_order((symbol).as_str(), "limit", "sell", amount, Some(price), Params::from(Value::Dict(params))).await);
         }).await?))
@@ -10030,7 +10039,7 @@ pub trait ExchangeBase:
     fn create_market_buy_order(&mut self, symbol: &str, amount: f64, params: impl Into<Params> + Send) -> impl Future<Output = Result<Order>> + Send { async move {
         let mut symbol: String = symbol.to_string();
         let mut amount: f64 = amount;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             return IntoRaw::into_raw(self.create_order((symbol).as_str(), "market", "buy", amount, (Value::Null).as_f64(), Params::from(Value::Dict(params))).await);
         }).await?))
@@ -10039,7 +10048,7 @@ pub trait ExchangeBase:
     fn create_market_sell_order(&mut self, symbol: &str, amount: f64, params: impl Into<Params> + Send) -> impl Future<Output = Result<Order>> + Send { async move {
         let mut symbol: String = symbol.to_string();
         let mut amount: f64 = amount;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             return IntoRaw::into_raw(self.create_order((symbol).as_str(), "market", "sell", amount, (Value::Null).as_f64(), Params::from(Value::Dict(params))).await);
         }).await?))
@@ -10051,7 +10060,7 @@ pub trait ExchangeBase:
         let mut side: String = side.to_string();
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             if ((matches!(self.has.get("createPostOnlyOrder").unwrap_or(&NULL), Value::Null)) || (((self.has.get("createPostOnlyOrder").unwrap_or(&NULL)).as_bool() == Some(false)))) {
                 panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createPostOnlyOrder() is not supported yet")));
@@ -10067,7 +10076,7 @@ pub trait ExchangeBase:
         let mut side: String = side.to_string();
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             if ((matches!(self.has.get("createReduceOnlyOrder").unwrap_or(&NULL), Value::Null)) || (((self.has.get("createReduceOnlyOrder").unwrap_or(&NULL)).as_bool() == Some(false)))) {
                 panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createReduceOnlyOrder() is not supported yet")));
@@ -10084,7 +10093,7 @@ pub trait ExchangeBase:
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
         let mut triggerPrice: Option<f64> = triggerPrice;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             if ((matches!(self.has.get("createStopOrder").unwrap_or(&NULL), Value::Null)) || (((self.has.get("createStopOrder").unwrap_or(&NULL)).as_bool() == Some(false)))) {
                 panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createStopOrder() is not supported yet")));
@@ -10103,7 +10112,7 @@ pub trait ExchangeBase:
         let mut amount: f64 = amount;
         let mut price: f64 = price;
         let mut triggerPrice: f64 = triggerPrice;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             if ((matches!(self.has.get("createStopLimitOrder").unwrap_or(&NULL), Value::Null)) || (((self.has.get("createStopLimitOrder").unwrap_or(&NULL)).as_bool() == Some(false)))) {
                 panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createStopLimitOrder() is not supported yet")));
@@ -10118,7 +10127,7 @@ pub trait ExchangeBase:
         let mut side: String = side.to_string();
         let mut amount: f64 = amount;
         let mut triggerPrice: f64 = triggerPrice;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
             if ((matches!(self.has.get("createStopMarketOrder").unwrap_or(&NULL), Value::Null)) || (((self.has.get("createStopMarketOrder").unwrap_or(&NULL)).as_bool() == Some(false)))) {
                 panic!("{}", not_supported(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createStopMarketOrder() is not supported yet")));
@@ -10130,7 +10139,7 @@ pub trait ExchangeBase:
 
     fn fetch_trading_fee(&mut self, symbol: &str, params: impl Into<Params> + Send) -> impl Future<Output = Result<TradingFee>> + Send { async move {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
         if let Some(__v) = self.dispatch_to_derived("fetch_trading_fee", &[Value::from(symbol.as_str()), Value::from(&params)]).await {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }

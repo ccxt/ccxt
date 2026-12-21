@@ -76,6 +76,12 @@ abstract class lighter extends \ccxt\async\Exchange {
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
+    public function public_get_trades($params = array()): \React\Promise\PromiseInterface {
+        return $this->request('trades', array('public'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
     public function public_get_blocktxs($params = array()): \React\Promise\PromiseInterface {
         return $this->request('blockTxs', array('public'), 'GET', $params, array("cost" => 1));
     }
@@ -426,6 +432,12 @@ abstract class lighter extends \ccxt\async\Exchange {
      */
     public function publicGetRecentTrades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('recentTrades', array('public'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function publicGetTrades($params = array()): \React\Promise\PromiseInterface {
+        return $this->request('trades', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>

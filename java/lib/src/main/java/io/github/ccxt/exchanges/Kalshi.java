@@ -951,7 +951,10 @@ public class Kalshi extends KalshiApi {
     }
 
     public Boolean handleErrors(Long code, String reason, String url, String method, Map<String, Object> headers, String body, Object response, Map<String, Object> requestHeaders, String requestBody) {
-        if ((((((((code) != null && ((code).longValue() >= (400L))))) && ((((response) != null))))) && ((((response) != null))))) {
+        if ((((((response) == null))) || ((((response) == null))))) {
+            return null;
+        }
+        if (((code) != null && ((code).longValue() >= (400L)))) {
             Map<String, Object> error = this.safeDict(response, "error", new HashMap<String, Object>());
             String errorCode = this.safeString(error, "code", this.safeString(response, "code"));
             String feedback = ((this.id + " ") + body);

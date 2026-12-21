@@ -7,6 +7,7 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.bit2me import ImplicitAPI
 import asyncio
 import hashlib
+import math
 from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TransferEntry
 from ccxt.base.errors import BadRequest
 from ccxt.base.errors import AuthenticationError
@@ -942,10 +943,10 @@ class bit2me(Exchange, ImplicitAPI):
 
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
-        :param int [since]: timestamp in ms of the earliest candle to fetch
+        :param int [since]: inclusive lower timestamp in ms
         :param int [limit]: the maximum amount of candles to fetch, default 1000, max 1000
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int [params.until]: timestamp in ms of the latest candle to fetch
+        :param int [params.until]: exclusive upper timestamp in ms
         :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
@@ -953,8 +954,13 @@ class bit2me(Exchange, ImplicitAPI):
         market = self.market(symbol)
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
         maxLimit = 1000
+        duration = self.parse_timeframe(timeframe) * 1000
         if paginate:
-            return await self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, maxLimit)
+            firstCandle = since
+            if since is not None:
+                # Start the first page at a candle boundary so later pages do not overlap an unaligned first page.
+                firstCandle = self.parse_to_int(int(math.ceil(since / duration))) * duration
+            return await self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, firstCandle, limit, timeframe, paramsPaginate, maxLimit)
         requestLimit = maxLimit if (limit is None) else min(limit, maxLimit)
         until, paramsUntil = self.handle_param_integer(paramsPaginate, 'until')
         request = {
@@ -962,17 +968,20 @@ class bit2me(Exchange, ImplicitAPI):
             'interval': self.safe_string(self.timeframes, timeframe, timeframe),
             'limit': requestLimit,
         }
+        window = requestLimit * duration
+        # Send both bounds because Bit2Me can return candles outside the requested window when endTime is omitted.
+        # Bit2Me excludes startTime, while CCXT includes the lower bound.
         if since is not None:
-            request['startTime'] = since
+            request['startTime'] = max(1, since - 1)
+            request['endTime'] = (since + window) if (until is None) else until
+        elif until is not None:
+            endTime = self.parse_to_int(until)
+            request['startTime'] = endTime - window - 1
+            request['endTime'] = endTime
         else:
-            # the endpoint returns the oldest candles first, so request a window that covers `limit` candles
-            duration = self.parse_timeframe(timeframe) * 1000
-            if until is not None:
-                request['startTime'] = until - requestLimit * duration
-            else:
-                request['startTime'] = self.milliseconds() - requestLimit * duration
-        if until is not None:
-            request['endTime'] = until
+            now = self.milliseconds()
+            request['startTime'] = now - window - 1
+            request['endTime'] = now
         response = await self.publicGetV1TradingCandle(self.extend(request, paramsUntil))
         #
         #     [

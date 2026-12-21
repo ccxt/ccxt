@@ -4228,7 +4228,7 @@ class hitbtc extends Exchange {
             'Content-Type' => 'application/json',
         );
         if ($method === 'GET') {
-            if (strlen($queryString) !== 0) {
+            if (mb_strlen($queryString) !== 0) {
                 $getRequest = '?' . $queryString;
             }
         }

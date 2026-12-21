@@ -873,7 +873,6 @@ export default class hibachi extends Exchange {
             const priceInternal = Precise.stringDiv (Precise.stringDiv (Precise.stringMul (Precise.stringMul (priceStr, priceFactor), '1e' + this.safeString (info, 'settlementDecimals', '')), underlying), one, 0);
             const price16 = this.intToBase16 (this.parseToInt (priceInternal));
             const pricePadded = price16.padStart (16, '0');
-            // @ts-expect-error
             encodedPrice = this.base16ToBinary (pricePadded);
         }
         const message = this.binaryConcat (encodedNonce, encodedMarketId, encodedQuantity, encodedSide, encodedPrice, encodedFeeRate);
@@ -2354,17 +2353,18 @@ export default class hibachi extends Exchange {
         //     "markPrice": "3514.288858",
         //     "spotPrice": "3514.715000",
         //     "symbol": "ETH/USDT-P",
+        //     "timestampMs": 1712707190000,
         //     "tradePrice": "2372.746570"
         // }
         //
         const funding = this.safeDict (response, 'fundingRateEstimation', {});
-        const timestamp = this.milliseconds ();
+        const timestamp = this.safeInteger (response, 'timestampMs');
         const nextFundingTimestamp = this.safeIntegerProduct (funding, 'nextFundingTimestamp', 1000);
         return {
-            'info': funding,
+            'info': response,
             'symbol': market['symbol'],
-            'markPrice': undefined,
-            'indexPrice': undefined,
+            'markPrice': this.safeNumber (response, 'markPrice'),
+            'indexPrice': this.safeNumber (response, 'spotPrice'),
             'interestRate': this.parseNumber ('0'),
             'estimatedSettlePrice': undefined,
             'timestamp': timestamp,
@@ -2378,7 +2378,7 @@ export default class hibachi extends Exchange {
             'previousFundingRate': undefined,
             'previousFundingTimestamp': undefined,
             'previousFundingDatetime': undefined,
-            'interval': '8h',
+            'interval': '1h',
         } as FundingRate;
     }
 

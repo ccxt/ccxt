@@ -8,6 +8,7 @@ namespace ccxt\pro;
 use Exception; // a common import
 use ccxt\ExchangeError;
 use ccxt\ArgumentsRequired;
+use ccxt\NotSupported;
 use ccxt\InvalidOrder;
 use ccxt\BadRequest;
 use ccxt\AuthenticationError;
@@ -187,6 +188,14 @@ class poloniex extends \ccxt\async\poloniex {
         if (!$this->is_empty($symbols)) {
             if ($symbols === null) {
                 throw new ArgumentsRequired($this->id . ' subscribe() symbols is required');
+            }
+            if (!$isPrivate) {
+                for ($i = 0; $i < count($symbols); $i++) {
+                    $market = $this->market($symbols[$i]);
+                    if (!$market['spot']) {
+                        throw new NotSupported($this->id . ' ' . $name . ' websocket channel does not support ' . $market['type'] . ' markets');
+                    }
+                }
             }
             $marketIds = $this->market_ids($symbols);
         }
@@ -579,6 +588,10 @@ class poloniex extends \ccxt\async\poloniex {
         $messageHashes = array();
         if ($symbolsNormalized !== null) {
             for ($i = 0; $i < count($symbolsNormalized); $i++) {
+                $market = $this->market($symbolsNormalized[$i]);
+                if (!$market['spot']) {
+                    throw new NotSupported($this->id . ' ' . $name . ' websocket channel does not support ' . $market['type'] . ' markets');
+                }
                 $messageHashes[] = $name . '::' . $symbolsNormalized[$i];
             }
         }

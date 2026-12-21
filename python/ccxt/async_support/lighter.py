@@ -209,6 +209,9 @@ class lighter(Exchange, ImplicitAPI):
                         'recentTrades': {
                             'cost': 1,
                         },
+                        'trades': {
+                            'cost': 1,
+                        },
                         # transaction
                         'blockTxs': {
                             'cost': 1,
@@ -499,19 +502,87 @@ class lighter(Exchange, ImplicitAPI):
                 'default': {
                     'sandbox': True,
                     'createOrder': {
+                        'marginMode': False,
+                        'triggerPrice': False,
+                        'triggerPriceType': None,
+                        'triggerDirection': False,
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
+                        'attachedStopLossTakeProfit': None,
                         'timeInForce': {
+                            # the venue enum is IOC, GTT and post-only, and createOrderRequest maps
+                            # only 'ioc' and 'gtt', so a GTC spelling would be dropped on the wire
+                            'GTC': False,
                             'IOC': True,
-                            'FOK': True,
+                            'FOK': False,
                             'PO': True,
                             'GTD': False,
                         },
+                        'hedged': False,
                         'leverage': False,
-                        'marketBuyRequiresPrice': False,
+                        'marketBuyRequiresPrice': True,
                         'marketBuyByCost': False,
                         'selfTradePrevention': False,
                         'trailing': False,
                         'iceberg': False,
                     },
+                    'createOrders': None,
+                    'fetchMyTrades': {
+                        'marginMode': False,
+                        'limit': 100,
+                        'daysBack': None,
+                        'untilDays': None,
+                        'symbolRequired': False,
+                    },
+                    'fetchOrder': None,
+                    'fetchOpenOrders': {
+                        'marginMode': False,
+                        'limit': None,
+                        'trigger': False,
+                        'trailing': False,
+                        'symbolRequired': True,
+                    },
+                    'fetchOrders': None,
+                    'fetchClosedOrders': {
+                        'marginMode': False,
+                        'limit': 100,
+                        'daysBack': None,
+                        'daysBackCanceled': None,
+                        'untilDays': None,
+                        'trigger': False,
+                        'trailing': False,
+                        'symbolRequired': True,
+                    },
+                    'fetchOHLCV': {
+                        'limit': None,
+                    },
+                },
+                'spot': {
+                    'extends': 'default',
+                },
+                'forPerps': {
+                    'extends': 'default',
+                    'createOrder': {
+                        'triggerPrice': True,
+                        'stopLossPrice': True,
+                        'takeProfitPrice': True,
+                        'attachedStopLossTakeProfit': {
+                            'triggerPriceType': {
+                                'last': False,
+                                'mark': False,
+                                'index': False,
+                            },
+                            'triggerPrice': True,
+                            'type': True,
+                            'price': True,
+                        },
+                    },
+                },
+                'swap': {
+                    'linear': {
+                        'extends': 'forPerps',
+                    },
+                    'inverse': None,
                 },
             },
         })
@@ -877,7 +948,7 @@ class lighter(Exchange, ImplicitAPI):
         # @param {string} type 'market' or 'limit'
         # @param {string} side 'buy' or 'sell'
         # @param {float} amount how much you want to trade in units of the base currency
-        # @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
+        # @param {float} price order price in units of the quote currency, required for both limit and market orders
         # @param {object} [params] extra parameters specific to the exchange API endpoint
         # @param {int} [params.nonce] nonce for the account
         # @param {int} [params.apiKeyIndex] apiKeyIndex
@@ -1101,7 +1172,7 @@ class lighter(Exchange, ImplicitAPI):
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
         :param float amount: how much of currency you want to trade in units of base currency
-        :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+        :param float price: order price in units of the quote currency, required for both limit and market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.timeInForce]: 'GTT' or 'IOC', default is 'GTT'
         :param int [params.clientOrderId]: client order id, should be unique for each order, default is a random number
@@ -2982,10 +3053,6 @@ class lighter(Exchange, ImplicitAPI):
         if paginate:
             return await self.fetch_paginated_call_cursor('fetchMyTrades', symbol, since, limit, paramsPaginate, 'next_cursor', 'cursor', None, 50)
         accountIndex, paramsAccountIndex = await self.handle_account_index(paramsPaginate, 'fetchMyTrades', 'accountIndex', 'account_index')
-        apiKeyIndex, paramsApiKeyIndex = self.handle_api_key_index(paramsAccountIndex, 'fetchMyTrades', 'apiKeyIndex', 'api_key_index')
-        strAccountIndex = self.number_to_string(accountIndex)
-        strApiKeyIndex = self.number_to_string(apiKeyIndex)
-        await self.load_account(self.safe_integer(self.options, 'chainId'), self.get_lighter_private_key(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex)
         request = {
             'sort_by': 'timestamp',
             'limit': 100,
@@ -2993,14 +3060,15 @@ class lighter(Exchange, ImplicitAPI):
         }
         if limit is not None:
             request['limit'] = min(limit, 100)
-        until, paramsUntil = self.handle_option_integer_and_params_2(paramsApiKeyIndex, 'fetchMyTrades', 'until', 'from')
+        paramsOmitted = self.omit(paramsAccountIndex, ['apiKeyIndex', 'api_key_index'])
+        until, paramsUntil = self.handle_option_integer_and_params_2(paramsOmitted, 'fetchMyTrades', 'until', 'from')
         if until is not None:
             request['from'] = until
         market = None
         if symbol is not None:
             market = self.market(symbol)
             request['market_id'] = market['id']
-        response = await self.privateGetTrades(self.extend(request, paramsUntil))
+        response = await self.publicGetTrades(self.extend(request, paramsUntil))
         #
         #     {
         #         "code": 200,

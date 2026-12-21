@@ -1208,7 +1208,7 @@ class btcturk extends Exchange {
         $isQueryMethod = ($method === 'GET') || ($method === 'DELETE');
         if ($isQueryMethod) {
             $query = $this->urlencode($params);
-            if (strlen($query) > 0) {
+            if (mb_strlen($query) > 0) {
                 $url .= '?' . $query;
             }
         }

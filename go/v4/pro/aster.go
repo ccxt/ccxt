@@ -2163,20 +2163,39 @@ func (this *Aster) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position],
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		var snapshot []any = this.ToArray(r2.Value)
+		var snapshot ccxt.ArrayCacheInterface = ccxt.AsArrayCache(r2.Value)
+		if this.NewUpdates {
+			// the snapshot rows are returned here, so the next call counts later pushes only
+			snapshot.GetLimit(nil, nil)
+		}
 		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(this.FilterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true))}
 		return
 	}
-	r3 := <-this.WatchMultipleList(url, messageHashes, nil, []string{typeVar})
+	r3 := <-this.WatchMultiple(url, messageHashes, nil, []string{typeVar})
 	if r3.Err != nil {
 		panic(r3.Err)
 	}
-	var newPositions []any = r3.Value
-	if this.NewUpdates {
-		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(newPositions)}
+	var newPositions any = r3.Value
+	// one socket read can carry several position pushes, and only the first one
+	// resolves the pending future, so read every row cached since the last call
+	// (as watchOrders does) rather than the rows of the resolving push alone;
+	// the cache is read after the wake because a snapshot load replaces it
+	var positionsCache ccxt.WsArrayCache = this.Positions
+	if (this.NewUpdates) && (positionsCache != nil) {
+		if this.IsEmpty(newPositions) {
+			// a push without position rows (e.g. a balance-only ACCOUNT_UPDATE) appended
+			// nothing, while the cache's update count still holds the last call's rows
+			ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(newPositions)}
+			return
+		}
+		// the update count spans every symbol, so take the new rows before the symbol filter
+		var newRowsCount *int64 = positionsCache.GetLimit(nil, nil)
+		var newRows []any = this.FilterBySinceLimit(positionsCache, nil, newRowsCount, "timestamp", true)
+		var symbolRows []any = this.FilterByArrayList(newRows, "symbol", symbolsNormalized)
+		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(this.FilterBySinceLimit(symbolRows, since, limit, "timestamp", true))}
 		return
 	}
-	ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(this.FilterBySymbolsSinceLimit(cache, symbolsNormalized, since, limit, true))}
+	ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(this.FilterBySymbolsSinceLimit(positionsCache, symbolsNormalized, since, limit, true))}
 }
 
 func (this *Aster) SetPositionsCache(client ccxt.ClientInterface) {
