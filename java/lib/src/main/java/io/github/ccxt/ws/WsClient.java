@@ -85,7 +85,7 @@ public class WsClient {
     public final Map<String, Object> subscriptions = new ConcurrentHashMap<String, Object>();
     public final Map<String, Object> rejections = new ConcurrentHashMap<String, Object>();
     public volatile boolean isConnected = false;
-    public volatile boolean startedConnecting = false; // written under connectedLock
+    public volatile boolean startedConnecting = false; // written under futuresSync
     public volatile long connectionEstablished = 0;
     public volatile CompletableFuture<Boolean> connected;
     public volatile long lastPong = 0;
@@ -102,11 +102,9 @@ public class WsClient {
      */
     public volatile Throwable closeReason = null;
 
-    // Guards atomic complete-then-replace of `connected` and ping-thread bookkeeping.
-    private final Object connectedLock = new Object();
     /**
-     * Guards the futures / rejections pair. ConcurrentHashMap is per-map only;
-     * future/resolve/reject are a compound check-then-act across both maps.
+     * Guards futures/rejections transitions, single-winner error retirement,
+     * and atomic complete-then-replace of connected / startedConnecting.
      * Settle after releasing: CompletableFuture may run continuations inline.
      */
     private final Object futuresSync = new Object();
@@ -117,7 +115,7 @@ public class WsClient {
 
     // Config
     public long keepAlive = 30000;
-    public int maxPingPongMisses = 3;
+    public int maxPingPongMisses = 2;
     public boolean verbose = false;
     public boolean validateServerSsl = true;
     public boolean decompressBinary = true;
@@ -395,12 +393,15 @@ public class WsClient {
     }
 
     /**
-     * Reset the client by rejecting all pending futures and closing the connection.
-     * Called when an unrecoverable error is detected by exchange-specific WS code.
+     * Reset the client by stopping the ping loop and rejecting all pending futures,
+     * matching TS/Python Client.reset() without closing the socket.
      */
     public void reset(Object error) {
+        Thread pt = this.pingThread;
+        if (pt != null && pt != Thread.currentThread()) {
+            pt.interrupt();
+        }
         this.reject(error);
-        this.close();
     }
 
     // ─── Connection management ───
@@ -410,13 +411,10 @@ public class WsClient {
      * If already connecting/connected, returns the existing future.
      */
     public CompletableFuture<Boolean> connect(int backoffDelay) {
-        // The CAS and the read of `connected` must be one atomic unit: onError()
-        // clears the flag and swaps in a fresh future under connectedLock, so an
-        // unsynchronized reader here could pair a successful CAS with a stale
-        // future (or vice versa) and concurrent callers would observe different
-        // future references, see https://github.com/ccxt/ccxt/issues/23490 and
-        // WsClientConcurrencyTest.testConnectIsAtomic
-        synchronized (connectedLock) {
+        // The flag check and read of `connected` must be one atomic unit: onError()
+        // clears the flag and swaps in a fresh future under futuresSync, so an
+        // unsynchronized reader here could pair a dial claim with a stale future.
+        synchronized (futuresSync) {
             if (!this.startedConnecting) {
                 this.startedConnecting = true;
                 if (backoffDelay > 0) {
@@ -689,7 +687,7 @@ public class WsClient {
             System.out.println(getFormattedDate() + "WsClient closed: " + this.url + " reason: " + reason);
         }
         this.isConnected = false;
-        synchronized (connectedLock) {
+        synchronized (futuresSync) {
             this.startedConnecting = false;
         }
         // this.error stays set: BaseExchange.onClose reads it as the terminal marker
@@ -699,7 +697,7 @@ public class WsClient {
     }
 
     // mirrors js Client.onError: set the error marker, reset, notify the
-    // exchange. the connected future always rotates; the lock elects one winner
+    // exchange. the connected future always rotates; futuresSync elects one winner
     // for the rest when the transport error, a late onClose and a close race.
     public void onError(Object err) {
         if (this.verbose) {
@@ -718,26 +716,27 @@ public class WsClient {
         Throwable wrapped = wrapAsNetworkError(t);
         this.isConnected = false;
 
-        // Complete-then-replace: surface the error to current awaiters and
-        // install a fresh future for the next connect() attempt.
-        synchronized (connectedLock) {
-            if (!this.connected.isDone()) {
-                this.connected.completeExceptionally(wrapped);
-            }
-            this.connected = new CompletableFuture<>();
-            // cleared only after the fresh future is installed - a connect() caller
-            // that wins the CAS must be guaranteed to read the new future
-            this.startedConnecting = false;
-        }
-
+        // Rotate connected and elect a single retirement winner under futuresSync;
+        // complete priorConnected outside the monitor so continuations cannot re-enter.
+        CompletableFuture<Boolean> priorConnected;
+        boolean firstError;
         synchronized (futuresSync) {
-            if (this.error != null) {
-                return;
+            priorConnected = this.connected;
+            this.connected = new CompletableFuture<>();
+            this.startedConnecting = false;
+            firstError = (this.error == null);
+            if (firstError) {
+                this.error = wrapped;
             }
-            this.error = wrapped;
+        }
+        if (!priorConnected.isDone()) {
+            priorConnected.completeExceptionally(wrapped);
+        }
+        if (!firstError) {
+            return;
         }
         this.subscriptions.clear();
-        this.reject(wrapped); // no messageHash: rejects every pending future
+        this.reset(wrapped); // stops pingLoop and rejects every pending future
 
         if (this.onErrorCallback != null) {
             this.onErrorCallback.accept(this, wrapped);
@@ -778,8 +777,9 @@ public class WsClient {
             while (this.keepAlive > 0 && this.isConnected) {
                 now = System.currentTimeMillis();
                 if (this.lastPong + this.keepAlive * this.maxPingPongMisses < now) {
-                    this.onError(new RuntimeException(
-                          getFormattedDate() + "Connection to " + this.url + " lost, no pong within " + this.keepAlive + "ms"));
+                    this.onError(new io.github.ccxt.errors.RequestTimeout(
+                            "Connection to " + this.url + " timed out due to a ping-pong keepalive missing on time"));
+                    closeChannel();
                     break;
                 }
 
@@ -866,20 +866,28 @@ public class WsClient {
                 new RuntimeException("WebSocket not connected: " + this.url));
     }
 
+    private void closeChannel() {
+        Channel ch = this.channel;
+        if (ch != null) {
+            if (ch.isActive()) {
+                ch.writeAndFlush(new CloseWebSocketFrame())
+                        .addListener(io.netty.channel.ChannelFutureListener.CLOSE);
+            } else if (ch.isOpen()) {
+                ch.close();
+            }
+        }
+    }
+
     /**
      * Close the WebSocket connection and reject all pending futures.
-     * Does not set this.error: reset() closes on app-level errors and the
-     * registry entry is then detached by BaseExchange.onClose's error == null guard.
      */
     public void close() {
         if (this.verbose) {
             System.out.println("WsClient closing: " + this.url);
         }
-        if (this.channel != null && this.channel.isActive()) {
-            this.channel.writeAndFlush(new CloseWebSocketFrame());
-        }
+        closeChannel();
         this.isConnected = false;
-        synchronized (connectedLock) {
+        synchronized (futuresSync) {
             this.startedConnecting = false;
         }
 
@@ -978,8 +986,8 @@ public class WsClient {
     }
 
     private void shutdownExecutorIfDisconnected() {
-        // Serialize with connect()'s CAS on startedConnecting.
-        synchronized (connectedLock) {
+        // Serialize with connect()'s flag check on startedConnecting.
+        synchronized (futuresSync) {
             if (this.isConnected || this.startedConnecting) {
                 executorShutdownScheduled.set(false);
                 return;

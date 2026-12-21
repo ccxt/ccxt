@@ -3,6 +3,7 @@ package io.github.ccxt.ws;
 import static org.junit.jupiter.api.Assertions.*;
 
 import io.github.ccxt.errors.NetworkError;
+import io.github.ccxt.errors.RequestTimeout;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.*;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -185,6 +186,31 @@ class WsClientBacklogDrainTest {
         } finally { client.close(); }
     }
 
+    @Test
+    void resetAndKeepAliveTimeoutLifecycle() throws Exception {
+        try (Loopback lb = Loopback.open((c, m) -> {}, (c, r) -> {}, (c, e) -> {}, 60_000L)) {
+            assertEquals(2, lb.client.maxPingPongMisses);
+            Future pending = lb.client.future("before-reset");
+            RuntimeException desync = new RuntimeException("desync");
+            lb.client.reset(desync);
+            assertSame(desync, awaitErr(pending));
+            assertTrue(lb.client.isConnected && !lb.client.isMessageExecutorShutdown() && lb.server.isActive());
+        }
+        AtomicReference<Object> timeoutErr = new AtomicReference<>();
+        CountDownLatch timedOut = new CountDownLatch(1);
+        try (Loopback lb = Loopback.open((c, m) -> {}, (c, r) -> {}, (c, e) -> {
+            timeoutErr.set(e);
+            timedOut.countDown();
+        }, 80L)) {
+            Future pending = lb.client.future("before-timeout");
+            lb.client.lastPong = System.currentTimeMillis() - 5000;
+            await(timedOut);
+            assertInstanceOf(RequestTimeout.class, timeoutErr.get());
+            assertInstanceOf(RequestTimeout.class, awaitErr(pending));
+            assertTrue(lb.server.closeFuture().await(5, TimeUnit.SECONDS), "keepalive timeout must close channel");
+        }
+    }
+
     private static void drainBacklog(int count, int expected) throws Exception {
         CountDownLatch started = new CountDownLatch(1), release = new CountDownLatch(1),
                 woke = new CountDownLatch(1), handled = new CountDownLatch(count);
@@ -282,6 +308,10 @@ class WsClientBacklogDrainTest {
 
     private record Loopback(EventLoopGroup group, Channel listen, Channel server, WsClient client) implements AutoCloseable {
         static Loopback open(BiConsumer<WsClient, Object> onMsg, BiConsumer<WsClient, Object> onClose) throws Exception {
+            return open(onMsg, onClose, (cl, e) -> {}, 0L);
+        }
+        static Loopback open(BiConsumer<WsClient, Object> onMsg, BiConsumer<WsClient, Object> onClose,
+                BiConsumer<WsClient, Object> onErr, long keepAlive) throws Exception {
             EventLoopGroup g = new NioEventLoopGroup(1);
             CompletableFuture<Channel> accepted = new CompletableFuture<>();
             Channel listen = null;
@@ -302,7 +332,8 @@ class WsClientBacklogDrainTest {
                                         });
                             }
                         }).bind(new InetSocketAddress("127.0.0.1", 0)).sync().channel();
-                c = wsClient("ws://127.0.0.1:" + ((InetSocketAddress) listen.localAddress()).getPort() + "/ws", onMsg, onClose, (cl, e) -> {});
+                c = new WsClient("ws://127.0.0.1:" + ((InetSocketAddress) listen.localAddress()).getPort() + "/ws",
+                        null, onMsg, keepAlive > 0 ? cl -> "ping" : cl -> null, onClose, onErr, false, keepAlive, false, true);
                 c.connect(0).get(5, TimeUnit.SECONDS);
                 return new Loopback(g, listen, accepted.get(5, TimeUnit.SECONDS), c);
             } catch (Exception e) { new Loopback(g, listen, accepted.getNow(null), c).close(); throw e; }
