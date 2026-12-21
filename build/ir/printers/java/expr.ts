@@ -28,6 +28,7 @@ import {
     UNIFIED_TYPED_MAP_RETURNS,
     capitalizeJava,
     escapeJavaString,
+    isJavaBaseClass,
     javaIdent,
     javaReturnTypeOf,
     javaTypeOf,
@@ -322,10 +323,7 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
             const typed = ctx.typedTable.get(e.method);
             if (typed) return `CompletableFuture<${typed.javaReturnType}>`;
             if (e.calleeSig && (e.calleeSig.isAsync || e.calleeSig.returnType.kind === 'promise')) {
-                if (e.calleeSig.declaringClass
-                    && e.calleeSig.declaringClass !== 'BaseExchange'
-                    && e.calleeSig.declaringClass !== 'Exchange'
-                    && e.calleeSig.declaringClass !== 'PredictionExchange') {
+                if (e.calleeSig.declaringClass && !isJavaBaseClass(e.calleeSig.declaringClass)) {
                     const inner = e.calleeSig.returnType.kind === 'promise' ? e.calleeSig.returnType.inner : e.calleeSig.returnType;
                     const raw = e.calleeSig.rawReturnTypeName?.match(/^Promise<(.+)>$/)?.[1];
                     const rt = javaReturnTypeOf(inner, raw);
@@ -333,10 +331,7 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
                 }
                 return 'CompletableFuture<?>';
             }
-            if (e.calleeSig && e.calleeSig.declaringClass
-                && e.calleeSig.declaringClass !== 'BaseExchange'
-                && e.calleeSig.declaringClass !== 'Exchange'
-                && e.calleeSig.declaringClass !== 'PredictionExchange') {
+            if (e.calleeSig && e.calleeSig.declaringClass && !isJavaBaseClass(e.calleeSig.declaringClass)) {
                 if (!e.calleeSig.isAsync && e.calleeSig.rawReturnTypeName && UNIFIED_TYPED_MAP_RETURNS[e.calleeSig.rawReturnTypeName]) {
                     return UNIFIED_TYPED_MAP_RETURNS[e.calleeSig.rawReturnTypeName];
                 }
@@ -2250,9 +2245,7 @@ function printMethodCall(
         }
         // Inherited REST exchange superclass method (e.g. pro calling REST helper like customParseBidAsk)
         if (e.calleeSig && e.calleeSig.declaringClass
-            && e.calleeSig.declaringClass !== 'BaseExchange'
-            && e.calleeSig.declaringClass !== 'Exchange'
-            && e.calleeSig.declaringClass !== 'PredictionExchange'
+            && !isJavaBaseClass(e.calleeSig.declaringClass)
             && !e.calleeSig.params.some((p) => p.isRest)) {
             const args: string[] = [];
             for (let i = 0; i < e.calleeSig.params.length; i++) {

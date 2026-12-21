@@ -180,9 +180,9 @@ const MUTATING_BASE_METHODS = new Set([
     'loadFees', 'loadAccounts', 'loadTimeDifference', 'signIn', 'throttle', 'close',
 ]);
 
-// TS-only Exchange subclasses under ts/src/base/exchanges/ that isolate JS runtime imports;
-// other ports keep these methods on BaseExchange/Exchange.
-const TS_EXCHANGE_MIXIN_BASES = new Set([
+// Exchange-specific base subclasses under base/exchanges/ across all ports;
+// normalize to Exchange so IR printers treat inherited helpers as base methods.
+const EXCHANGE_BASE_SUBCLASSES = new Set([
     'DydxExchange', 'MexcExchange', 'StarknetExchange', 'ZklinkExchange',
 ]);
 
@@ -190,7 +190,7 @@ function normalizeDeclaringClass(declNode: any): string | undefined {
     const cls = declNode?.parent;
     if (cls?.kind !== SyntaxKind.ClassDeclaration) return undefined;
     const name: string | undefined = cls.name?.text;
-    return name && TS_EXCHANGE_MIXIN_BASES.has(name) ? 'Exchange' : name;
+    return name && EXCHANGE_BASE_SUBCLASSES.has(name) ? 'Exchange' : name;
 }
 
 function isArrayLikeIRType(t: IRType): boolean {
@@ -864,7 +864,7 @@ class SourceLowerer {
                 const val = args.length > 0 ? this.convertTsType(args[0], seen) : irAny();
                 return irDict(val);
             }
-            if (symName && TS_EXCHANGE_MIXIN_BASES.has(symName)) {
+            if (symName && EXCHANGE_BASE_SUBCLASSES.has(symName)) {
                 return irClass('Exchange');
             }
             if (symName && (WS_INFRA_CLASSES.has(symName) || ARRAY_LIKE_WS_CLASSES.has(symName) || symName === 'Client' || symName === 'Precise' || symName === 'WsOrderBook' || symName.endsWith('Error') || symName === 'Exchange' || symName === 'PredictionExchange')) {
