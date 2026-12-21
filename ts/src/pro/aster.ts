@@ -4,7 +4,7 @@
 import asterRest from '../aster.js';
 import { Precise } from '../base/Precise.js';
 import { ArgumentsRequired, AuthenticationError, ExchangeError } from '../base/errors.js';
-import type{ BalanceAccount, Balances, Bool, Dictionary, Str, Strings, Tickers, Dict, NullableDict, Ticker, Int, Trade, Order, OrderBook, OHLCV, Position, Market, MarketInterface, FeeString, Num } from '../base/types.js';
+import type{ BalanceAccount, Balances, Bool, Dictionary, Str, Strings, Tickers, Dict, NullableDict, Ticker, Int, Trade, Order, OrderBook, OHLCV, Position, Market, MarketInterface, FeeString, Num, int } from '../base/types.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -93,11 +93,15 @@ export default class aster extends asterRest {
         return 'spot';
     }
 
-    requestId (url: string): number {
-        const options = this.safeDict (this.options, 'requestId', this.createSafeDictionary ());
-        const previousValue = this.safeInteger (options, url, 0);
+    requestId (url: string): int {
+        this.lockId ();
+        const previousIds: Dict = this.safeDict (this.options, 'requestId', {});
+        const previousValue = this.safeInteger (previousIds, url, 0);
         const newValue = this.sum (previousValue, 1);
-        this.options['requestId'][url] = newValue;
+        const options: Dict = this.extend (previousIds, {});
+        options[url] = newValue;
+        this.options['requestId'] = options;
+        this.unlockId ();
         return newValue;
     }
 
@@ -2280,7 +2284,7 @@ export default class aster extends asterRest {
         const subMessageHashes: string[] = this.safeList (subscription, 'subMessageHashes', []);
         for (let i = 0; i < messageHashes.length; i++) {
             const unsubHash = messageHashes[i];
-            const subHash = subMessageHashes[i];
+            const subHash = this.safeString (subMessageHashes, i);
             this.cleanUnsubscription (client, subHash, unsubHash);
         }
         this.cleanCache (subscription);

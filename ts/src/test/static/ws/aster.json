@@ -6,7 +6,6 @@
         "unWatchTicker": [
             {
                 "description": "swap ticker unsubscribe acknowledged",
-                "disabledCS": "the c# base leaves the unsubscribe future unresolved - cs/ccxt/base/Exchange.BaseMethods.cs cleanUnsubscription ends with a commented-out `// client.resolve(true, unsubHash);` while ts/src/base/Exchange.ts resolves, so every unWatch* fixture hangs in c# only - pre-existing on master, see binance.json",
                 "input": [
                     "BTC/USDT:USDT"
                 ],
@@ -30,7 +29,6 @@
             },
             {
                 "description": "spot ticker unsubscribe acknowledged",
-                "disabledCS": "the c# base leaves the unsubscribe future unresolved - cs/ccxt/base/Exchange.BaseMethods.cs cleanUnsubscription ends with a commented-out `// client.resolve(true, unsubHash);` while ts/src/base/Exchange.ts resolves, so every unWatch* fixture hangs in c# only - pre-existing on master, see binance.json",
                 "input": [
                     "BTC/USDT"
                 ],
@@ -56,7 +54,6 @@
         "unWatchTickers": [
             {
                 "description": "two swap tickers settle on one acknowledgement",
-                "disabledCS": "the c# base leaves the unsubscribe future unresolved - cs/ccxt/base/Exchange.BaseMethods.cs cleanUnsubscription ends with a commented-out `// client.resolve(true, unsubHash);` while ts/src/base/Exchange.ts resolves, so every unWatch* fixture hangs in c# only - pre-existing on master, see binance.json",
                 "input": [
                     [
                         "BTC/USDT:USDT",
@@ -86,7 +83,6 @@
         "unWatchMarkPrice": [
             {
                 "description": "swap mark price unsubscribe acknowledged",
-                "disabledCS": "the c# base leaves the unsubscribe future unresolved - cs/ccxt/base/Exchange.BaseMethods.cs cleanUnsubscription ends with a commented-out `// client.resolve(true, unsubHash);` while ts/src/base/Exchange.ts resolves, so every unWatch* fixture hangs in c# only - pre-existing on master, see binance.json",
                 "input": [
                     "BTC/USDT:USDT"
                 ],
@@ -112,7 +108,6 @@
         "unWatchBidsAsks": [
             {
                 "description": "swap bids/asks unsubscribe acknowledged",
-                "disabledCS": "the c# base leaves the unsubscribe future unresolved - cs/ccxt/base/Exchange.BaseMethods.cs cleanUnsubscription ends with a commented-out `// client.resolve(true, unsubHash);` while ts/src/base/Exchange.ts resolves, so every unWatch* fixture hangs in c# only - pre-existing on master, see binance.json",
                 "input": [
                     [
                         "BTC/USDT:USDT"
@@ -140,7 +135,6 @@
         "unWatchTrades": [
             {
                 "description": "swap trades unsubscribe acknowledged",
-                "disabledCS": "the c# base leaves the unsubscribe future unresolved - cs/ccxt/base/Exchange.BaseMethods.cs cleanUnsubscription ends with a commented-out `// client.resolve(true, unsubHash);` while ts/src/base/Exchange.ts resolves, so every unWatch* fixture hangs in c# only - pre-existing on master, see binance.json",
                 "input": [
                     "BTC/USDT:USDT"
                 ],
@@ -166,7 +160,6 @@
         "unWatchOrderBook": [
             {
                 "description": "swap order book unsubscribe acknowledged",
-                "disabledCS": "the c# base leaves the unsubscribe future unresolved - cs/ccxt/base/Exchange.BaseMethods.cs cleanUnsubscription ends with a commented-out `// client.resolve(true, unsubHash);` while ts/src/base/Exchange.ts resolves, so every unWatch* fixture hangs in c# only - pre-existing on master, see binance.json",
                 "input": [
                     "BTC/USDT:USDT"
                 ],
@@ -192,7 +185,6 @@
         "unWatchOHLCV": [
             {
                 "description": "swap ohlcv unsubscribe acknowledged",
-                "disabledCS": "the c# base leaves the unsubscribe future unresolved - cs/ccxt/base/Exchange.BaseMethods.cs cleanUnsubscription ends with a commented-out `// client.resolve(true, unsubHash);` while ts/src/base/Exchange.ts resolves, so every unWatch* fixture hangs in c# only - pre-existing on master, see binance.json",
                 "input": [
                     "BTC/USDT:USDT",
                     "1m"
