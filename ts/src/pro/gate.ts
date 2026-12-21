@@ -1670,12 +1670,8 @@ export default class gate extends gateRest {
         const fetchPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', true);
         const awaitPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'awaitPositionsSnapshot', true);
         if ((fetchPositionsSnapshot === true) && (awaitPositionsSnapshot === true) && !(type in this.positionsByType)) {
-            const snapshot: ArrayCacheBySymbolBySide = await client.future (type + ':fetchPositionsSnapshot');
-            if (this.newUpdates) {
-                // the snapshot rows are returned here, so the next call counts later pushes only
-                snapshot.getLimit (undefined, undefined);
-            }
-            return snapshot;
+            const snapshot = await client.future (type + ':fetchPositionsSnapshot');
+            return this.filterBySymbolsSinceLimit (snapshot, symbolsNormalized, since, limit, true);
         }
         const newPositions = await this.subscribePrivate (url, messageHash, payload, channel, query, true);
         // One socket read can carry several pushes, but only the first resolves the future.
@@ -1723,6 +1719,10 @@ export default class gate extends gateRest {
             if ((contracts !== undefined) && (contracts > 0)) {
                 cache.append (position);
             }
+        }
+        if (this.newUpdates) {
+            // Count only subsequent pushes, even when the caller did not await the snapshot.
+            cache.getLimit (undefined, undefined);
         }
         // don't remove the future from the .futures cache
         if (messageHash in client.futures) {
