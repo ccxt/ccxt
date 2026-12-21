@@ -122,7 +122,7 @@ export default class kraken extends krakenRest {
             },
         });
     }
-    orderRequestWs(method, symbol, type, request, orderParams, amount, price = undefined, params = {}) {
+    buildOrderParamsWs(method, symbol, type, orderParams, price, params) {
         const isLimitOrder = type.endsWith('limit'); // supporting limit, stop-loss-limit, take-profit-limit, etc
         if (isLimitOrder) {
             if (price === undefined) {
@@ -297,18 +297,15 @@ export default class kraken extends krakenRest {
                 }
             }
         }
-        const isCreateOrder = (method === 'createOrderWs');
-        let paramsCreate = paramsPostOnly;
-        if (isCreateOrder) {
-            paramsCreate = this.omit(paramsPostOnly, ['reduceOnly', 'timeInForce']);
+        let exchangeParams = this.omit(paramsPostOnly, [
+            'clientOrderId', 'cost', 'postOnly', 'reduceOnly', 'timeInForce',
+            'stopLossPrice', 'takeProfitPrice',
+            'offset', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent',
+        ]);
+        if (isPresetStopLoss || isPresetTakeProfit) {
+            exchangeParams = this.omit(exchangeParams, ['stopLoss', 'takeProfit']);
         }
-        let paramsPreset = paramsCreate;
-        if (isCreateOrder && (isPresetStopLoss || isPresetTakeProfit)) {
-            paramsPreset = this.omit(paramsCreate, ['stopLoss', 'takeProfit']);
-        }
-        const paramsOmitted = this.omit(paramsPreset, ['clientOrderId', 'cost', 'offset', 'stopLossPrice', 'takeProfitPrice', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent']);
-        request['params'] = orderParams;
-        return [request, paramsOmitted];
+        return this.deepExtend(orderParams, exchangeParams);
     }
     /**
      * @method
@@ -339,11 +336,10 @@ export default class kraken extends krakenRest {
         };
         const request = {
             'method': 'add_order',
-            'params': orderParams,
+            'params': this.buildOrderParamsWs('createOrderWs', symbol, type, orderParams, price, params),
             'req_id': requestId,
         };
-        const [requestValue, paramsValue] = this.orderRequestWs('createOrderWs', symbol, type, request, orderParams, amount, price, params);
-        return await this.watch(url, messageHash, this.extend(requestValue, paramsValue), messageHash);
+        return await this.watch(url, messageHash, request, messageHash);
     }
     handleCreateEditOrder(client, message) {
         //
@@ -404,11 +400,10 @@ export default class kraken extends krakenRest {
         };
         const request = {
             'method': 'amend_order',
-            'params': orderParams,
+            'params': this.buildOrderParamsWs('editOrderWs', symbol, type, orderParams, price, params),
             'req_id': requestId,
         };
-        const [requestValue, paramsValue] = this.orderRequestWs('editOrderWs', symbol, type, request, orderParams, amount, price, params);
-        return await this.watch(url, messageHash, this.extend(requestValue, paramsValue), messageHash);
+        return await this.watch(url, messageHash, request, messageHash);
     }
     /**
      * @method
@@ -608,12 +603,11 @@ export default class kraken extends krakenRest {
         const trade = this.safeDict(data, 0);
         const symbol = this.safeString(trade, 'symbol');
         const messageHash = this.getMessageHash('trade', undefined, symbol);
-        let stored = this.safeValue(this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache(limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache(limit);
         }
+        const stored = this.trades[symbol];
         const market = this.market(symbol);
         const parsed = this.parseTrades(data, market);
         for (let i = 0; i < parsed.length; i++) {
@@ -648,19 +642,16 @@ export default class kraken extends krakenRest {
         const first = this.safeDict(data, 0);
         const marketId = this.safeString(first, 'symbol');
         const symbol = this.safeSymbol(marketId);
-        if (!(symbol in this.ohlcvs)) {
-            this.ohlcvs[symbol] = {};
-        }
-        const interval = this.safeInteger(first, 'interval');
+        const interval = this.safeString(first, 'interval');
         const timeframe = this.findTimeframe(interval);
         const messageHash = this.getMessageHash('ohlcv', undefined, symbol);
-        let stored = this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe);
-        this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
-        if (stored === undefined) {
+        const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp(limit);
-            this.ohlcvs[symbol][timeframe] = stored;
+            this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp(limit);
         }
+        const stored = this.ohlcvs[symbol][timeframe];
         const ohlcvsLength = data.length;
         for (let i = 0; i < ohlcvsLength; i++) {
             const candle = this.safeDict(data, i);
@@ -759,8 +750,8 @@ export default class kraken extends krakenRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
-        return this.watchTradesForSymbols([symbol], since, limit, params);
+    async watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
+        return await this.watchTradesForSymbols([symbol], since, limit, params);
     }
     /**
      * @method
@@ -809,7 +800,7 @@ export default class kraken extends krakenRest {
         const symbolsNormalized = this.marketSymbols(symbols, undefined, false, true, false);
         const unsubMessageHashes = [];
         for (let i = 0; i < symbolsNormalized.length; i++) {
-            unsubMessageHashes.push('unsubscribe:' + this.getMessageHash('trade', undefined, symbolsNormalized[i]));
+            unsubMessageHashes.push('unsubscribe:' + this.getMessageHash('trade', undefined, this.symbol(symbolsNormalized[i])));
         }
         const request = {
             'method': 'unsubscribe',
@@ -834,8 +825,8 @@ export default class kraken extends krakenRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    watchOrderBook(symbol, limit = undefined, params = {}) {
-        return this.watchOrderBookForSymbols([symbol], limit, params);
+    async watchOrderBook(symbol, limit = undefined, params = {}) {
+        return await this.watchOrderBookForSymbols([symbol], limit, params);
     }
     /**
      * @method
@@ -874,19 +865,23 @@ export default class kraken extends krakenRest {
      */
     async watchOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
         await this.loadMarkets();
-        const name = 'ohlc';
         const market = this.market(symbol);
         const symbolValue = market['symbol'];
         const url = this.urls['api']['ws']['publicV2'];
         const requestId = this.requestId();
         const messageHash = this.getMessageHash('ohlcv', undefined, symbolValue);
+        const interval = this.safeInteger(this.timeframes, timeframe);
+        const candleParams = {
+            'channel': 'ohlc',
+            'symbol': [symbolValue],
+            'interval': interval,
+        };
+        if (interval === undefined) {
+            candleParams['interval'] = timeframe;
+        }
         const subscribe = {
             'method': 'subscribe',
-            'params': {
-                'channel': name,
-                'symbol': [symbolValue],
-                'interval': this.safeValue(this.timeframes, timeframe, timeframe),
-            },
+            'params': candleParams,
             'req_id': requestId,
         };
         const request = this.deepExtend(subscribe, params);
@@ -911,15 +906,19 @@ export default class kraken extends krakenRest {
         await this.loadMarkets();
         const market = this.market(symbol);
         const symbolValue = market['symbol'];
-        const interval = this.safeString(this.timeframes, timeframe, timeframe);
-        const unsubMessageHash = 'unsubscribe:' + this.getMessageHash('ohlcv', interval, symbolValue);
+        const interval = this.safeInteger(this.timeframes, timeframe);
+        const candleParams = {
+            'channel': 'ohlc',
+            'symbol': [symbolValue],
+            'interval': interval,
+        };
+        if (interval === undefined) {
+            candleParams['interval'] = timeframe;
+        }
+        const unsubMessageHash = 'unsubscribe:' + this.getMessageHash('ohlcv', this.safeString(this.timeframes, timeframe, timeframe), symbolValue);
         const unsubscribe = {
             'method': 'unsubscribe',
-            'params': {
-                'channel': 'ohlc',
-                'symbol': [symbolValue],
-                'interval': this.safeValue(this.timeframes, timeframe, timeframe),
-            },
+            'params': candleParams,
             'req_id': this.requestId(),
         };
         const request = this.deepExtend(unsubscribe, params);
@@ -1063,7 +1062,8 @@ export default class kraken extends krakenRest {
             // carry fewer levels than the subscription and must not cap the book
             const limit = this.parseToInt(this.safeInteger(subscription, 'limit', 10));
             const asksLength = a.length;
-            const depth = this.parseToInt((asksLength > limit) ? asksLength : limit);
+            const depthValue = (asksLength > limit) ? asksLength : limit;
+            const depth = this.parseToInt(depthValue);
             const depths = this.safeDict(this.options, 'wsOrderBookDepths', {});
             const storedDepth = this.safeInteger(depths, symbol);
             if (!(symbol in this.orderbooks) || (storedDepth !== depth)) {
@@ -1077,15 +1077,17 @@ export default class kraken extends krakenRest {
             // updates after a reconnect snapshot (a new object would orphan them)
             orderbook = this.orderbooks[symbol];
             orderbook.reset({});
-            const keys = ['asks', 'bids'];
-            for (let i = 0; i < keys.length; i++) {
-                const key = keys[i];
-                const bookside = orderbook[key];
-                const deltas = this.safeList(first, key, []);
-                const deltasLength = deltas.length;
-                if (deltasLength > 0) {
-                    this.customHandleDeltas(bookside, deltas);
-                }
+            const snapshotStoredAsks = orderbook['asks'];
+            const snapshotStoredBids = orderbook['bids'];
+            const snapshotAsks = this.safeList(first, 'asks', []);
+            const snapshotAsksLength = snapshotAsks.length;
+            if (snapshotAsksLength > 0) {
+                this.customHandleDeltas(snapshotStoredAsks, snapshotAsks);
+            }
+            const snapshotBids = this.safeList(first, 'bids', []);
+            const snapshotBidsLength = snapshotBids.length;
+            if (snapshotBidsLength > 0) {
+                this.customHandleDeltas(snapshotStoredBids, snapshotBids);
             }
             orderbook['symbol'] = symbol;
         }
@@ -1104,7 +1106,7 @@ export default class kraken extends krakenRest {
                     const currentAskLength = currentAsk.length;
                     let formattedAsk = '';
                     if (currentAskLength > 1) {
-                        formattedAsk = this.formatNumber(currentAsk[0]) + this.formatNumber(currentAsk[1]);
+                        formattedAsk = this.formatNumber(this.safeString(currentAsk, 0, '')) + this.formatNumber(this.safeString(currentAsk, 1, ''));
                     }
                     payloadArray.push(formattedAsk);
                 }
@@ -1113,7 +1115,7 @@ export default class kraken extends krakenRest {
                     const currentBidLength = currentBid.length;
                     let formattedBid = '';
                     if (currentBidLength > 1) {
-                        formattedBid = this.formatNumber(currentBid[0]) + this.formatNumber(currentBid[1]);
+                        formattedBid = this.formatNumber(this.safeString(currentBid, 0, '')) + this.formatNumber(this.safeString(currentBid, 1, ''));
                     }
                     payloadArray.push(formattedBid);
                 }
@@ -1190,7 +1192,7 @@ export default class kraken extends krakenRest {
         const url = this.urls['api']['ws']['private'];
         const client = this.client(url);
         const authenticated = 'authenticated';
-        let subscription = this.safeValue(client.subscriptions, authenticated);
+        let subscription = this.safeDict(client.subscriptions, authenticated);
         const now = this.seconds();
         const start = this.safeInteger(subscription, 'start');
         const expires = this.safeInteger(subscription, 'expires', -1);
@@ -1247,7 +1249,7 @@ export default class kraken extends krakenRest {
             // rethrows the leader's own failure and attaches the handler that
             // keeps an alone leader's rejection from killing the process
             await future;
-            subscription = this.safeDict(client.subscriptions, authenticated);
+            return this.safeString(this.safeDict(client.subscriptions, authenticated), 'token');
         }
         return this.safeString(subscription, 'token');
     }
@@ -1342,7 +1344,9 @@ export default class kraken extends krakenRest {
                 const parsed = this.parseWsTrade(trade);
                 stored.append(parsed);
                 const symbol = parsed['symbol'];
-                symbols[symbol] = true;
+                if (symbol !== undefined) {
+                    symbols[symbol] = true;
+                }
             }
             const name = 'myTrades';
             client.resolve(this.myTrades, name);
@@ -1383,8 +1387,8 @@ export default class kraken extends krakenRest {
             symbol = this.safeString(market, 'symbol');
         }
         let fee = undefined;
-        if ('fees' in trade) {
-            const fees = this.safeList(trade, 'fees', []);
+        const fees = this.safeList(trade, 'fees');
+        if (fees !== undefined) {
             const firstFee = this.safeDict(fees, 0, {});
             fee = {
                 'cost': this.safeNumber(firstFee, 'qty'),
@@ -1463,6 +1467,7 @@ export default class kraken extends krakenRest {
                 this.orders = new ArrayCacheBySymbolById(limit);
             }
             const stored = this.orders;
+            const orderRows = this.orders;
             const symbols = {};
             for (let i = 0; i < allOrders.length; i++) {
                 const order = this.safeDict(allOrders, i, {});
@@ -1476,13 +1481,13 @@ export default class kraken extends krakenRest {
                     const newRawOrder = this.extend(previousOrder['info'], parsed['info']);
                     newOrder = this.parseWsOrder(newRawOrder);
                 }
-                const length = stored.length;
+                const length = orderRows.length;
                 if (length === limit && (previousOrder === undefined)) {
-                    const first = stored[0];
+                    const first = this.safeDict(orderRows, 0);
                     const symbolsByOrderId = this.safeDict(this.options, 'symbolsByOrderId', {});
                     const firstId = this.safeString(first, 'id');
                     if ((firstId !== undefined) && (firstId in symbolsByOrderId)) {
-                        delete symbolsByOrderId[firstId];
+                        this.options['symbolsByOrderId'] = this.omit(symbolsByOrderId, firstId);
                     }
                 }
                 stored.append(newOrder);
@@ -1656,7 +1661,8 @@ export default class kraken extends krakenRest {
             this.balance = {};
         }
         this.balance[type] = this.safeDict(this.balance, type, {});
-        this.balance[type]['info'] = message;
+        const balance = this.safeDict(this.balance, type, {});
+        balance['info'] = message;
         const data = this.safeList(message, 'data', []);
         for (let i = 0; i < data.length; i++) {
             const currencyId = this.safeString(data[i], 'asset');
@@ -1664,9 +1670,9 @@ export default class kraken extends krakenRest {
             const account = this.account();
             const eq = this.safeString(data[i], 'balance');
             account['total'] = eq;
-            this.balance[type][code] = account;
+            balance[code] = account;
         }
-        this.balance[type] = this.safeBalance(this.balance[type]);
+        this.balance[type] = this.safeBalance(balance);
         const channel = this.safeString(message, 'channel');
         client.resolve(this.balance[type], channel);
     }
@@ -1738,13 +1744,14 @@ export default class kraken extends krakenRest {
         if (channel === 'trade') {
             const subMessageHash = this.getMessageHash('trade', undefined, symbol);
             this.cleanCache({ 'topic': 'trades', 'symbols': [symbol] });
-            this.cleanUnsubscription(client, subMessageHash, 'unsubscribe:' + subMessageHash);
+            const unsubHash = 'unsubscribe:' + subMessageHash;
+            this.cleanUnsubscription(client, subMessageHash, unsubHash);
         }
         else if (channel === 'ohlc') {
-            const interval = this.safeInteger(result, 'interval');
+            const interval = this.safeString(result, 'interval');
             const timeframe = this.findTimeframe(interval);
             const subMessageHash = this.getMessageHash('ohlcv', undefined, symbol);
-            const unsubMessageHash = 'unsubscribe:' + this.getMessageHash('ohlcv', this.numberToString(interval), symbol);
+            const unsubMessageHash = 'unsubscribe:' + this.getMessageHash('ohlcv', interval, symbol);
             this.cleanCache({ 'topic': 'ohlcv', 'symbolsAndTimeframes': [[symbol, timeframe]] });
             this.cleanUnsubscription(client, subMessageHash, unsubMessageHash);
         }
@@ -1773,17 +1780,15 @@ export default class kraken extends krakenRest {
         const errorMessage = this.safeString2(message, 'errorMessage', 'error');
         if (errorMessage !== undefined) {
             const requestId = this.safeString2(message, 'reqid', 'req_id');
-            const broad = this.exceptions['ws']['broad'];
-            const broadKey = this.findBroadlyMatchedKey(broad, errorMessage);
-            let exception = undefined;
-            if (broadKey === undefined) {
-                exception = new ExchangeError(errorMessage); // c# requirement to convert the errorMessage to string
-            }
-            else {
-                exception = new broad[broadKey](errorMessage);
-            }
             if (requestId !== undefined) {
-                client.reject(exception, requestId);
+                const broad = this.exceptions['ws']['broad'];
+                try {
+                    this.throwBroadlyMatchedException(broad, errorMessage, errorMessage);
+                    throw new ExchangeError(errorMessage);
+                }
+                catch (e) {
+                    client.reject(e, requestId);
+                }
             }
             return false;
         }
@@ -1808,8 +1813,8 @@ export default class kraken extends krakenRest {
                 'myTrades': this.handleMyTrades,
                 'orders': this.handleOrders,
             };
-            const method = this.safeValue(methods, channel);
-            if (method !== undefined) {
+            if (channel in methods) {
+                const method = methods[channel];
                 method.call(this, client, message);
             }
         }
@@ -1826,8 +1831,8 @@ export default class kraken extends krakenRest {
                 'cancel_all': this.handleCancelAllOrders,
                 'pong': this.handlePong,
             };
-            const method = this.safeValue(methods, event);
-            if (method !== undefined) {
+            if ((event !== undefined) && (event in methods)) {
+                const method = methods[event];
                 method.call(this, client, message);
             }
         }

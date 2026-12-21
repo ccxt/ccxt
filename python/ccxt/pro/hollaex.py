@@ -4,13 +4,13 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
-from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById
 import hashlib
-from ccxt.base.types import Balances, Bool, Int, Order, OrderBook, Str, Trade
+from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById
+from ccxt.base.types import Balances, Int, Order, OrderBook, Str, Trade
 from ccxt.async_support.base.ws.client import Client
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import BadRequest
 from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import AuthenticationError
 
 
 class hollaex(ccxt.async_support.hollaex):
@@ -25,8 +25,9 @@ class hollaex(ccxt.async_support.hollaex):
                 'watchOrderBook': True,
                 'watchOrders': True,
                 'watchTicker': False,
-                'watchTickers': False,  # for now
+                'watchTickers': False,
                 'watchTrades': True,
+                'unWatchTrades': True,
                 'watchTradesForSymbols': False,
             },
             'urls': {
@@ -38,12 +39,8 @@ class hollaex(ccxt.async_support.hollaex):
                 },
             },
             'options': {
-                'watchBalance': {
-                    # 'api-expires': undefined,
-                },
-                'watchOrders': {
-                    # 'api-expires': undefined,
-                },
+                'watchBalance': {},
+                'watchOrders': {},
             },
             'streaming': {
                 'ping': self.ping,
@@ -51,8 +48,8 @@ class hollaex(ccxt.async_support.hollaex):
             'exceptions': {
                 'ws': {
                     'exact': {
-                        'Bearer or HMAC authentication required': BadSymbol,  # { error: 'Bearer or HMAC authentication required' }
-                        'Error: wrong input': BadRequest,  # { error: 'Error: wrong input' }
+                        'Bearer or HMAC authentication required': BadSymbol,
+                        'Error: wrong input': BadRequest,
                     },
                 },
             },
@@ -60,7 +57,7 @@ class hollaex(ccxt.async_support.hollaex):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://apidocs.hollaex.com/#sending-receiving-messages
 
@@ -137,7 +134,7 @@ class hollaex(ccxt.async_support.hollaex):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
+        symbolValue = market['symbol']
         marketId = self.safe_string(market, 'id', '')
         messageHash = 'trade' + ':' + marketId
         trades = await self.watch_public(messageHash, params)
@@ -145,6 +142,28 @@ class hollaex(ccxt.async_support.hollaex):
         if self.newUpdates:
             limitResolved = trades.getLimit(symbolValue, limit)
         return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
+
+    async def un_watch_trades(self, symbol: str, params: dict = {}) -> object:
+        """
+        unWatches the list of most recent trades for a particular symbol
+
+        https://apidocs.hollaex.com/#sending-receiving-messages
+        https://apidocs.hollaex.com/#public-events
+
+        :param str symbol: unified symbol of the market to unwatch the trades for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns any: True once hollaex acknowledges the unsubscribe
+        """
+        if self.markets is None:
+            await self.load_markets()
+        market = self.market(symbol)
+        marketId = self.safe_string(market, 'id', '')
+        subMessageHash = 'trade' + ':' + marketId
+        subscription = {
+            'topic': 'trades',
+            'symbols': [market['symbol']],
+        }
+        return await self.un_watch_public(subMessageHash, subscription, params)
 
     def handle_trades(self, client: Client, message: dict):
         #
@@ -167,15 +186,14 @@ class hollaex(ccxt.async_support.hollaex):
         market = self.safe_market(marketId)
         marketIdValue = self.safe_string(market, 'id', '')
         symbol = self.safe_string(market, 'symbol', '')
-        stored = self.safe_value(self.trades, symbol)
-        if stored is None:
+        if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            stored = ArrayCache(limit)
-            self.trades[symbol] = stored
+            self.trades[symbol] = ArrayCache(limit)
+        stored = self.trades[symbol]
         data = self.safe_list(message, 'data', [])
         parsedTrades = self.parse_trades(data, market)
         for i in range(0, len(parsedTrades)):
-            stored.append(self.safe_value(parsedTrades, i))
+            stored.append(parsedTrades[i])
         if channel is not None:
             messageHash = channel + ':' + marketIdValue
             client.resolve(stored, messageHash)
@@ -199,7 +217,7 @@ class hollaex(ccxt.async_support.hollaex):
         symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            symbolResolved = self.safe_string(market, 'symbol')
+            symbolResolved = market['symbol']
             marketId = self.safe_string(market, 'id', '')
             messageHash = messageHash + ':' + marketId
         trades = await self.watch_private(messageHash, params)
@@ -249,7 +267,7 @@ class hollaex(ccxt.async_support.hollaex):
             stored.append(parsed)
             symbol = self.safe_string(trade, 'symbol')
             market = self.market(symbol)
-            marketId = self.safe_string(market, 'id')
+            marketId = market['id']
             if marketId is not None:
                 marketIds[marketId] = True
         # non-symbol specific
@@ -279,7 +297,7 @@ class hollaex(ccxt.async_support.hollaex):
         symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            symbolResolved = self.safe_string(market, 'symbol')
+            symbolResolved = market['symbol']
             marketId = self.safe_string(market, 'id', '')
             messageHash = messageHash + ':' + marketId
         orders = await self.watch_private(messageHash, params)
@@ -352,7 +370,8 @@ class hollaex(ccxt.async_support.hollaex):
         if dataDict is not None:
             rawOrders = [dataDict]
         # usually the first message is an empty array
-        if len(rawOrders) == 0:
+        rawOrdersLength = len(rawOrders)
+        if rawOrdersLength == 0:
             return
         if self.orders is None:
             limit = self.safe_integer(self.options, 'ordersLimit', 1000)
@@ -360,12 +379,12 @@ class hollaex(ccxt.async_support.hollaex):
         stored = self.orders
         marketIds = {}
         for i in range(0, len(rawOrders)):
-            order = self.safe_value(rawOrders, i)
+            order = self.safe_dict(rawOrders, i, {})
             parsed = self.parse_order(order)
             stored.append(parsed)
             symbol = self.safe_string(order, 'symbol')
             market = self.market(symbol)
-            marketId = self.safe_string(market, 'id')
+            marketId = market['id']
             if marketId is not None:
                 marketIds[marketId] = True
         # non-symbol specific
@@ -418,9 +437,7 @@ class hollaex(ccxt.async_support.hollaex):
             parts = key.split('_')
             currencyId = self.safe_string(parts, 0)
             code = self.safe_currency_code(currencyId)
-            account = self.account()
-            if (code is not None) and (code in self.balance):
-                account = self.balance[code]
+            account = self.safe_dict(self.balance, code, self.account())
             second = self.safe_string(parts, 1)
             freeOrTotal = 'free' if (second == 'available') else 'total'
             account[freeOrTotal] = self.safe_string(data, key)
@@ -429,8 +446,8 @@ class hollaex(ccxt.async_support.hollaex):
         self.balance = self.safe_balance(self.balance)
         client.resolve(self.balance, messageHash)
 
-    async def watch_public(self, messageHash: str, params: dict = {}):
-        url = self.safe_string(self.urls['api'], 'ws')
+    async def watch_public(self, messageHash: str, params: dict = {}) -> object:
+        url = self.urls['api']['ws']
         request = {
             'op': 'subscribe',
             'args': [messageHash],
@@ -438,17 +455,58 @@ class hollaex(ccxt.async_support.hollaex):
         message = self.extend(request, params)
         return await self.watch(url, messageHash, message, messageHash)
 
-    async def watch_private(self, messageHash: str, params: dict = {}):
+    async def un_watch_public(self, subMessageHash: str, subscription: dict, params: dict = {}) -> object:
+        """
+        @ignore
+        unsubscribes from a public channel, the pending unsubscription is stored under the channel because hollaex's answer names only the channel
+        :param str subMessageHash: the channel the watch method subscribed with, like trade:btc-usdt
+        :param dict subscription: the topic and symbols of the caches to clean once the unsubscribe is acknowledged
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns any: True once hollaex acknowledges the unsubscribe
+        """
+        url = self.urls['api']['ws']
+        messageHash = 'unsubscribe:' + subMessageHash
+        request = {
+            'op': 'unsubscribe',
+            'args': [subMessageHash],
+        }
+        unsubscription = self.extend(subscription, {
+            'unsubscribe': True,
+            'subMessageHash': subMessageHash,
+            'messageHash': messageHash,
+        })
+        message = self.extend(request, params)
+        return await self.watch(url, messageHash, message, messageHash, unsubscription)
+
+    def handle_un_subscription(self, client: Client, message: dict):
+        #
+        #     { "message": "Unsubscribed from channel trade:btc-usdt" }
+        #
+        # a channel not subscribed on the connection is answered with an error, the requested state is reached all the same
+        #
+        #     { "error": "Not subscribed to channel trade:btc-usdt" }
+        #
+        text = self.safe_string_2(message, 'message', 'error', '')
+        parts = text.split(' channel ')
+        subMessageHash = self.safe_string(parts, 1, '')
+        messageHash = 'unsubscribe:' + subMessageHash
+        subscription = self.safe_dict(client.subscriptions, messageHash)
+        if subscription is None:
+            return
+        self.clean_unsubscription(client, subMessageHash, messageHash)
+        self.clean_cache(subscription)
+
+    async def watch_private(self, messageHash: str, params: dict = {}) -> object:
         self.check_required_credentials()
         expires = self.safe_string(self.options, 'ws-expires', '')
         if expires == '':
             timeoutMs = self.parse_to_int(self.timeout)
             timeout = self.parse_to_int(timeoutMs / 1000)
-            expires = self.number_to_string(self.parse_to_int(self.sum(self.seconds(), timeout)))
+            expires = self.number_to_string(self.parse_to_int((self.seconds() + timeout)))
             # we need to memoize these values to avoid generating a new url on each method execution
             # that would trigger a new connection on each received message
             self.options['ws-expires'] = expires
-        url = self.safe_string(self.urls['api'], 'ws', '')
+        url = self.urls['api']['ws']
         auth = 'CONNECT' + '/stream' + expires
         signature = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256)
         authParams = {
@@ -464,7 +522,7 @@ class hollaex(ccxt.async_support.hollaex):
         message = self.extend(request, params)
         return await self.watch(signedUrl, messageHash, message, messageHash)
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #     { error: "Bearer or HMAC authentication required" }
         #     { error: "Error: wrong input" }
@@ -571,21 +629,28 @@ class hollaex(ccxt.async_support.hollaex):
         if content == 'pong':
             self.handle_pong(client, message)
             return
-        methods = {
-            'trade': self.handle_trades,
-            'orderbook': self.handle_order_book,
-            'order': self.handle_order,
-            'wallet': self.handle_balance,
-            'usertrade': self.handle_my_trades,
-        }
+        # an unsubscribe is answered in plain text naming the channel, without a request id
+        text = self.safe_string_2(message, 'message', 'error', '')
+        if text.startswith('Unsubscribed from channel ') or text.startswith('Not subscribed to channel '):
+            self.handle_un_subscription(client, message)
+            return
         topic = self.safe_string(message, 'topic')
-        method = self.safe_value(methods, topic)
-        if method is not None:
-            method(client, message)
+        if topic == 'trade':
+            self.handle_trades(client, message)
+        elif topic == 'orderbook':
+            self.handle_order_book(client, message)
+        elif topic == 'order':
+            self.handle_order(client, message)
+        elif topic == 'wallet':
+            self.handle_balance(client, message)
+        elif topic == 'usertrade':
+            self.handle_my_trades(client, message)
 
     def ping(self, client: Client) -> dict:
         # hollaex does not support built-in ws protocol-level ping-pong
-        return {'op': 'ping'}
+        return {
+            'op': 'ping',
+        }
 
     def handle_pong(self, client: Client, message: dict) -> dict:
         client.lastPong = self.milliseconds()

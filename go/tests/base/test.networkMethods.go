@@ -8,73 +8,70 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func HelperTestNetworkCodeToId(networksMap any) {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-		"options": map[string]any{
-			"networks": networksMap,
-		},
-	}, map[string]any{}, exchange)
-	exchange.Currencies = map[string]any{} // go fix + c# uninitialized prop fix
-	// unified code and its alias resolve to the same id, regardless of which one options.networks uses
-	Assert(ccxt.IsEqual(exchange.NetworkCodeToId("ERC20"), "Ether"))
-	Assert(ccxt.IsEqual(exchange.NetworkCodeToId("ETH"), "Ether"))
-	Assert(ccxt.IsEqual(exchange.NetworkCodeToId("ERC20", "ETH"), "Ether"))
-	Assert(ccxt.IsEqual(exchange.NetworkCodeToId("ETH", "USDC"), "Ether"))
-	Assert(ccxt.IsEqual(exchange.NetworkCodeToId("TRC20"), "Tron"))
-	Assert(ccxt.IsEqual(exchange.NetworkCodeToId("TRX"), "Tron"))
-	Assert(ccxt.IsEqual(exchange.NetworkCodeToId("TRX", "TRX"), "Tron"))
-	Assert(ccxt.IsEqual(exchange.NetworkCodeToId("BEP20"), "Bsc"))
-	Assert(ccxt.IsEqual(exchange.NetworkCodeToId("BSC"), "Bsc"))
-	// BTC and BRC20 are distinct networks, not aliases
-	Assert(ccxt.IsEqual(exchange.NetworkCodeToId("BTC"), "Bitcoin"))
-	Assert(ccxt.IsEqual(exchange.NetworkCodeToId("BRC20"), "Brc_20"))
-	Assert(ccxt.IsEqual(exchange.NetworkCodeToId("BTC", "USDC"), "Bitcoin"))
-	// backward-supported aliases
-	Assert(ccxt.IsEqual(exchange.NetworkCodeToId("ARB"), "Arb"))
-	Assert(ccxt.IsEqual(exchange.NetworkCodeToId("ARBONE"), "Arb"))
-	// unknown network code passes through
-	Assert(ccxt.IsEqual(exchange.NetworkCodeToId("Xyz"), "Xyz"))
-	Assert(ccxt.IsEqual(exchange.NetworkCodeToId("Xyz", "SAMPLECOIN"), "Xyz"))
+	exchange.InitParent(map[string]any{"id": "sampleexchange", "options": map[string]any{"networks": networksMap}}, map[string]any{}, exchange)
+	exchange.SetCurrencies(exchange.MapToSafeMap(map[string]any{}))
+	var arg1 string = "ERC20"
+	Assert(IsEqual(exchange.NetworkCodeToId(&arg1), "Ether"))
+	var arg2 string = "ETH"
+	Assert(IsEqual(exchange.NetworkCodeToId(&arg2), "Ether"))
+	var arg3 string = "ERC20"
+	Assert(IsEqual(exchange.NetworkCodeToId(&arg3, "ETH"), "Ether"))
+	var arg4 string = "ETH"
+	Assert(IsEqual(exchange.NetworkCodeToId(&arg4, "USDC"), "Ether"))
+	var arg5 string = "TRC20"
+	Assert(IsEqual(exchange.NetworkCodeToId(&arg5), "Tron"))
+	var arg6 string = "TRX"
+	Assert(IsEqual(exchange.NetworkCodeToId(&arg6), "Tron"))
+	var arg7 string = "TRX"
+	Assert(IsEqual(exchange.NetworkCodeToId(&arg7, "TRX"), "Tron"))
+	var arg8 string = "BEP20"
+	Assert(IsEqual(exchange.NetworkCodeToId(&arg8), "Bsc"))
+	var arg9 string = "BSC"
+	Assert(IsEqual(exchange.NetworkCodeToId(&arg9), "Bsc"))
+	var arg10 string = "BTC"
+	Assert(IsEqual(exchange.NetworkCodeToId(&arg10), "Bitcoin"))
+	var arg11 string = "BRC20"
+	Assert(IsEqual(exchange.NetworkCodeToId(&arg11), "Brc_20"))
+	var arg12 string = "BTC"
+	Assert(IsEqual(exchange.NetworkCodeToId(&arg12, "USDC"), "Bitcoin"))
+	var arg13 string = "ARB"
+	Assert(IsEqual(exchange.NetworkCodeToId(&arg13), "Arb"))
+	var arg14 string = "ARBONE"
+	Assert(IsEqual(exchange.NetworkCodeToId(&arg14), "Arb"))
+	var arg15 string = "Xyz"
+	Assert(IsEqual(exchange.NetworkCodeToId(&arg15), "Xyz"))
+	var arg16 string = "Xyz"
+	Assert(IsEqual(exchange.NetworkCodeToId(&arg16, "SAMPLECOIN"), "Xyz"))
 }
+
 func HelperTestNetworkIdToCode(networksMap any) {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-		"options": map[string]any{
-			"networks": networksMap,
-		},
-	}, map[string]any{}, exchange)
-	exchange.Currencies = map[string]any{} // go fix + c# uninitialized prop fix
-	// always the unified code, never an alias, regardless of currency
-	Assert(ccxt.IsEqual(exchange.NetworkIdToCode("Ether"), "ERC20"))
-	Assert(ccxt.IsEqual(exchange.NetworkIdToCode("Ether", "USDC"), "ERC20"))
-	Assert(ccxt.IsEqual(exchange.NetworkIdToCode("Ether", "ETH"), "ERC20"))
-	Assert(ccxt.IsEqual(exchange.NetworkIdToCode("Tron"), "TRC20"))
-	Assert(ccxt.IsEqual(exchange.NetworkIdToCode("Tron", "TRX"), "TRC20"))
-	Assert(ccxt.IsEqual(exchange.NetworkIdToCode("Bsc"), "BEP20"))
-	Assert(ccxt.IsEqual(exchange.NetworkIdToCode("Bsc", "BNB"), "BEP20"))
-	Assert(ccxt.IsEqual(exchange.NetworkIdToCode("Arb"), "ARBITRUM"))
-	Assert(ccxt.IsEqual(exchange.NetworkIdToCode("Bitcoin"), "BTC"))
-	Assert(ccxt.IsEqual(exchange.NetworkIdToCode("Bitcoin", "BTC"), "BTC"))
-	Assert(ccxt.IsEqual(exchange.NetworkIdToCode("Brc_20"), "BRC20"))
-	// ids missing from options.networks still get unified when they spell an alias
-	Assert(ccxt.IsEqual(exchange.NetworkIdToCode("ETH"), "ERC20"))
-	Assert(ccxt.IsEqual(exchange.NetworkIdToCode("CRONOS"), "CRC20"))
-	Assert(ccxt.IsEqual(exchange.NetworkIdToCode("Xyz"), "Xyz"))
-	Assert(ccxt.IsEqual(exchange.NetworkIdToCode("Xyz", "SAMPLECOIN"), "Xyz"))
+	exchange.InitParent(map[string]any{"id": "sampleexchange", "options": map[string]any{"networks": networksMap}}, map[string]any{}, exchange)
+	exchange.SetCurrencies(exchange.MapToSafeMap(map[string]any{}))
+	Assert(IsEqual(exchange.NetworkIdToCode("Ether"), "ERC20"))
+	Assert(IsEqual(exchange.NetworkIdToCode("Ether", "USDC"), "ERC20"))
+	Assert(IsEqual(exchange.NetworkIdToCode("Ether", "ETH"), "ERC20"))
+	Assert(IsEqual(exchange.NetworkIdToCode("Tron"), "TRC20"))
+	Assert(IsEqual(exchange.NetworkIdToCode("Tron", "TRX"), "TRC20"))
+	Assert(IsEqual(exchange.NetworkIdToCode("Bsc"), "BEP20"))
+	Assert(IsEqual(exchange.NetworkIdToCode("Bsc", "BNB"), "BEP20"))
+	Assert(IsEqual(exchange.NetworkIdToCode("Arb"), "ARBITRUM"))
+	Assert(IsEqual(exchange.NetworkIdToCode("Bitcoin"), "BTC"))
+	Assert(IsEqual(exchange.NetworkIdToCode("Bitcoin", "BTC"), "BTC"))
+	Assert(IsEqual(exchange.NetworkIdToCode("Brc_20"), "BRC20"))
+	Assert(IsEqual(exchange.NetworkIdToCode("ETH"), "ERC20"))
+	Assert(IsEqual(exchange.NetworkIdToCode("CRONOS"), "CRC20"))
+	Assert(IsEqual(exchange.NetworkIdToCode("Xyz"), "Xyz"))
+	Assert(IsEqual(exchange.NetworkIdToCode("Xyz", "SAMPLECOIN"), "Xyz"))
 }
+
 func HelperTestNetworkAliases() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-		"options": map[string]any{
-			"networks": map[string]any{},
-		},
-	}, map[string]any{}, exchange)
-	exchange.Currencies = map[string]any{} // go fix + c# uninitialized prop fix
-	var aliases map[string]any = map[string]any{
+	exchange.InitParent(map[string]any{"id": "sampleexchange", "options": map[string]any{"networks": map[string]any{}}}, map[string]any{}, exchange)
+	exchange.SetCurrencies(exchange.MapToSafeMap(map[string]any{}))
+	aliases := map[string]any{
 		"ETH":     "ERC20",
 		"TRX":     "TRC20",
 		"BSC":     "BEP20",
@@ -84,24 +81,23 @@ func HelperTestNetworkAliases() {
 		"ARBONE":  "ARBITRUM",
 		"ARBNOVA": "ARBITRUM_NOVA",
 	}
-	var keys []string = nil
-	if aliases != nil {
-		keys = make([]string, 0, len(aliases))
-		for objectKey := range aliases {
-			keys = append(keys, objectKey)
-		}
+	keys1 := []string{}
+	for key := range aliases {
+		keys1 = append(keys1, key)
 	}
+	keys := keys1
 	for i := 0; i < len(keys); i++ {
-		Assert(ccxt.IsEqual(exchange.SafeString(exchange.NetworkAliases, keys[i]), aliases[keys[i]]))
-		// unified codes are never aliases themselves
-		Assert(!(ccxt.InOp(exchange.NetworkAliases, aliases[keys[i]])))
+		Assert(IsEqual(exchange.SafeString(exchange.NetworkAliases, keys[i]), aliases[keys[i]]))
+		_, found2 := exchange.NetworkAliases[StringValue(aliases[keys[i]])]
+		Assert(!found2)
 	}
-	Assert(!(ccxt.InOp(exchange.NetworkAliases, "BTC")))
-	Assert(ccxt.IsEqual(exchange.NetworkIdToCode("ETH"), "ERC20"))
+	_, found3 := exchange.NetworkAliases["BTC"]
+	Assert(!found3)
+	Assert(IsEqual(exchange.NetworkIdToCode("ETH"), "ERC20"))
 }
+
 func TestNetworkMethods() {
-	// keyed by alias vs keyed by unified code: both must behave identically
-	var dict1 map[string]any = map[string]any{
+	dict1 := map[string]any{
 		"BTC":   "Bitcoin",
 		"BRC20": "Brc_20",
 		"ETH":   "Ether",
@@ -109,7 +105,7 @@ func TestNetworkMethods() {
 		"BSC":   "Bsc",
 		"ARB":   "Arb",
 	}
-	var dict2 map[string]any = map[string]any{
+	dict2 := map[string]any{
 		"BTC":      "Bitcoin",
 		"BRC20":    "Brc_20",
 		"ERC20":    "Ether",

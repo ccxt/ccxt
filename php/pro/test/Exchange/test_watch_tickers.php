@@ -14,11 +14,10 @@ include_once PATH_TO_CCXT . '/test/exchange/base/test_ticker.php';
 function test_watch_tickers($exchange, $skipped_properties, $symbol) {
     return Async\async(function () use ($exchange, $skipped_properties, $symbol) {
         $without_symbol = test_watch_tickers_helper($exchange, $skipped_properties, null);
-        $with_symbol = test_watch_tickers_helper($exchange, $skipped_properties, [$symbol]);
-        \React\Async\await(\React\Promise\all([$with_symbol, $without_symbol]));
+        $with_symbol = test_watch_tickers_helper($exchange, $skipped_properties, array($symbol));
+        Async\await(Promise\all(array($with_symbol, $without_symbol)));
     }) ();
 }
-
 
 function test_watch_tickers_helper($exchange, $skipped_properties, $arg_symbols, $arg_params = array()) {
     return Async\async(function () use ($exchange, $skipped_properties, $arg_symbols, $arg_params) {
@@ -33,8 +32,8 @@ function test_watch_tickers_helper($exchange, $skipped_properties, $arg_symbols,
             $should_return = false;
             $start_time = $exchange->milliseconds();
             try {
-                $response = \React\Async\await($exchange->watch_tickers($arg_symbols, $arg_params));
-            } catch(\Throwable $e) {
+                $response = Async\await($exchange->watch_tickers($arg_symbols));
+            } catch (\Throwable $e) {
                 // for some exchanges, specifically watchTickers method not subscribe
                 // to "all tickers" itself, and it requires symbols to be set
                 // so, in such case, if it's arguments-required exception, we don't
@@ -55,21 +54,21 @@ function test_watch_tickers_helper($exchange, $skipped_properties, $arg_symbols,
             }
             if ($success) {
                 assert($exchange->is_dictionary($response), $exchange->id . ' ' . $method . ' ' . $exchange->json($arg_symbols) . ' must return a dictionary. ' . $exchange->json($response));
-                $values = is_array($response) ? array_values($response) : array();
+                $values = (is_array($response) ? array_values($response) : array());
                 $checked_symbol = null;
                 if ($arg_symbols !== null && count($arg_symbols) === 1) {
                     $checked_symbol = $arg_symbols[0];
                 }
                 assert_non_emtpy_array($exchange, $skipped_properties, $method, $values, $checked_symbol);
                 for ($i = 0; $i < count($values); $i++) {
-                    $ticker = $values[$i];
+                    $ticker = $exchange->safe_dict($values, $i, array());
                     try {
                         test_ticker($exchange, $skipped_properties, $method, $ticker, $checked_symbol);
-                    } catch(\Throwable $ex) {
+                    } catch (\Throwable $ex) {
                         $ohlcv = null;
-                        $ticker_symbol = $ticker['symbol'];
+                        $ticker_symbol = $exchange->safe_string($ticker, 'symbol');
                         if (($ticker_symbol !== null) && ticker_exception_needs_ohlcv($ex, $exchange, $ticker)) {
-                            $ohlcv = \React\Async\await($exchange->fetch_ohlcv($ticker_symbol, '1d', null, 5));
+                            $ohlcv = Async\await($exchange->fetch_ohlcv($ticker_symbol, '1d', null, 5));
                         }
                         validate_ticker_exception_for_percentage($ex, $exchange, $ticker, $ohlcv);
                     }

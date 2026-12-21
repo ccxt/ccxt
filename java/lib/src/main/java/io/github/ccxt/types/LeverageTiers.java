@@ -15,12 +15,11 @@ public final class LeverageTiers extends TypedMap {
     @SuppressWarnings("unchecked")
     public LeverageTiers(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
         this.tiers = new LinkedHashMap<>();
-        for (Map.Entry<String, Object> entry : data.entrySet()) {
+        for (Map.Entry<String, Object> entry : this.raw.entrySet()) {
             if (entry.getValue() instanceof List<?> list) {
                 this.tiers.put(entry.getKey(),
-                    ((List<Object>) list).stream().map(LeverageTier::new).collect(Collectors.toList()));
+                    list.stream().map(LeverageTier::new).collect(Collectors.toList()));
             }
         }
     }

@@ -2,108 +2,79 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchTrades(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method: Value = Value::Str("fetchTrades".into());
-    let mut trades: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_trades", vec![symbol.clone(), Value::Null, Value::Int(12000)]).await; // test with unrealistically high amount
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), trades.clone()]);
-    //
-    // test structure
-    //
-    let mut now: Value = exchange.milliseconds();
-    let mut isPublicTrade: Value = Value::Bool(true);
-    {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1593: bool = true;
-        while { if !__for_first_1593 { i = (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-            } __for_first_1593 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(trades.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-        testTrade(exchange.clone(), skippedProperties.clone(), method.clone(), trades.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null), symbol.clone(), now.clone(), isPublicTrade.clone());
+pub async fn testFetchTrades(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "fetchTrades";
+    let trades = live_dispatch::dispatch(&mut exchange, "fetch_trades", vec![Value::from(symbol), Value::Null, Value::Int(12000i64)]).await;
+    shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), trades.clone()]);
+    let now = exchange.milliseconds();
+    let isPublicTrade = true;
+    for i in 0i64..(trades.len() as i64) {
+        { let __v0 = trades.read(&Value::Int(i)); testTrade(&exchange, skippedProperties, method, match &__v0 { Value::Dict(d) => Some(d), _ => None }, symbol, now, isPublicTrade) };
     }
+    let minTradesForBothSidesCheck = 99i64;
+    if (!(skippedProperties.is_some_and(|d| d.contains_key("requireBothSides"))) && (((trades.len() as i64) as f64) > (minTradesForBothSidesCheck as f64))) {
+        let grouped = exchange.group_by(trades.clone(), Value::Str("side".into()), &[]);
+        let msg = format!("{}{}", "Both sides of trades are not being returned, instead only one side is being returned. If this error happens consistently, then it might be an implementation issue", shared::log_template(&exchange, Value::from(method), trades.clone()));
+        assert!(grouped.as_map().is_some_and(|d| d.contains_key("buy")));
+        assert!(grouped.as_map().is_some_and(|d| d.contains_key("sell")));
     }
-    //
-    // test if both sides are being returned
-    //
-    let mut minTradesForBothSidesCheck: Value = Value::Int(99);
-    if !(in_op(&skippedProperties, &Value::Str("requireBothSides".into()))) && Value::Int(trades.len() as i64).as_f64().unwrap_or(f64::NAN) > minTradesForBothSidesCheck.as_f64().unwrap_or(f64::NAN) {
-        //
-        //  Check whether both "buy" and "sell" are returned from trades, when there are enough trades
-        //  for a one-sided result to be an implausible coincidence (see minTradesForBothSidesCheck)
-        //
-        let mut grouped: Value = exchange.group_by(trades.clone(), Value::Str("side".into()), &[]);
-        let mut msg: Value = Value::Str(format!("{}{}", Value::Str("Both sides of trades are not being returned, instead only one side is being returned. If this error happens consistently, then it might be an implementation issue".into()), crate::tests_support::shared::log_template(exchange.clone(), method.clone(), trades.clone())).into());
-        assert!(ccxt::runtime::is_true(&((matches!(&grouped, Value::Dict(__d) if __d.contains_key("buy"))))));
-        assert!(ccxt::runtime::is_true(&((matches!(&grouped, Value::Dict(__d) if __d.contains_key("sell"))))));
+    if !(skippedProperties.is_some_and(|d| d.contains_key("timestampSort"))) {
+        shared::assert_timestamp_order(&exchange, &[Value::from(method), Value::from(symbol), trades.clone()]);
     }
-    if !(in_op(&skippedProperties, &Value::Str("timestampSort".into()))) {
-        crate::tests_support::shared::assert_timestamp_order(exchange.clone(), &[method.clone(), symbol.clone(), trades.clone()]);
-    }
-    if !(in_op(&skippedProperties, &Value::Str("side".into()))) && !(in_op(&skippedProperties, &Value::Str("sideSequence".into()))) {
-        helperTestFetchTradesSideSequence(exchange.clone(), skippedProperties.clone(), symbol.clone(), method.clone(), trades.clone()).await;
+    if (!(skippedProperties.is_some_and(|d| d.contains_key("side"))) && !(skippedProperties.is_some_and(|d| d.contains_key("sideSequence")))) {
+        helperTestFetchTradesSideSequence(&exchange, skippedProperties, symbol, Some(method), match &trades { Value::Arr(a) => Some(a), _ => None }).await;
     }
     return Value::Bool(true);
-
-    Value::Null
 }
-async fn helperTestFetchTradesSideSequence(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value, mut method: Value, mut trades: Value) -> Value {
-    //
-    // Check whether returned trades are sorted correctly by side - multi-trade orders at the same
-    // timestamp would definitely have an increasing (in case of buy) price. For instance, if we
-    // have trades like:
-    //     [ 1600000000003 ] 1.4 ETH at 1750.41
-    //     [ 1600000000111 ] 0.2 ETH at 1750.40
-    //     [ 1600000000111 ] 0.3 ETH at 1750.41
-    //     [ 1600000000111 ] 0.9 ETH at 1750.42
-    //     [ 1600000000555 ] 2.4 ETH at 1750.40
-    // it's obviously `buy` order on same timestamp.
-    // In case any specific exchange does not return correctly sorted results, either implementation
-    // might need a fix, or the exchange needs `timestampSort` skip to be added.
-    //
-    let mut lastTs: Value = Value::Null;
-    let mut lastPrice: Value = Value::Null;
-    let mut lastSide: Value = Value::Null;
-    let mut lastTrade: Value = Value::Null;
-    {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1594: bool = true;
-        while { if !__for_first_1594 { i = (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-            } __for_first_1594 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(trades.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-        let mut trade: Value = trades.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null);
-        let mut ts: Value = get_value(&trade, &Value::Str("timestamp".into()));
-        let mut price: Value = exchange.safe_string(trade.clone(), Value::Str("price".into()), &[]);
-        let mut side: Value = get_value(&trade, &Value::Str("side".into()));
-        //
-        let mut isSameTs: bool = is_equal(&ts, &lastTs);
-        let mut isSamePrice: Value = ccxt::precise::Precise::stringEq(&price, &lastPrice);
-        let mut isSameSide: bool = is_equal(&side, &lastSide);
-        // we are only interested in trades that have: same timestamp, same side, but different(!) price
-        if isSameTs && isSameSide && !is_true(&isSamePrice) {
-            let mut pair: Value = Value::Map({
-                let mut m = indexmap::IndexMap::new();
-                    m.insert("previous".to_string(), lastTrade.clone());
-                    m.insert("current".to_string(), trade.clone());
-                m
-            });
-            let mut priceIncreasing: Value = ccxt::precise::Precise::stringGt(&price, &lastPrice);
-            let mut priceDecreasing: Value = ccxt::precise::Precise::stringLt(&price, &lastPrice);
-            if is_true(&priceIncreasing) {
-                assert!(ccxt::runtime::is_true(&((side.as_str() == Some("buy")))));
-            }  else if is_true(&priceDecreasing) {
-                assert!(ccxt::runtime::is_true(&((side.as_str() == Some("sell")))));
+async fn helperTestFetchTradesSideSequence(exchange: &Value, skippedProperties: Option<&Dict>, symbol: Option<&str>, method: Option<&str>, trades: Option<&List>) -> Value {
+    let mut lastTs = Value::Null;
+    let mut lastPrice = None;
+    let mut lastSide = Value::Null;
+    let mut lastTrade = Value::Null;
+    for i in 0i64..(trades.map_or(0, |a| a.len()) as i64) {
+        let trade = if let Value::Dict(__d) = exchange.safe_dict(trades.map(|a| a.as_slice()).unwrap_or(&[]), Value::Int(i), &[Value::Map(IndexMap::new())]) { __d } else { Default::default() };
+        let ts = trade.get("timestamp").unwrap_or(&NULL);
+        let price = exchange.safe_string_opt(&trade, "price", &[]);
+        let side = trade.get("side").unwrap_or(&NULL);
+        let isSameTs = (ts == &lastTs);
+        let isSamePrice = Precise::stringEq(&price, &lastPrice);
+        let isSameSide = (side == &lastSide);
+        if ((isSameTs && isSameSide) && !(Truthy::truthy(&isSamePrice))) {
+            let pair = Arc::new(IndexMap::from([("previous".to_string(), lastTrade), ("current".to_string(), Value::from(&trade))]));
+            let priceIncreasing = Precise::stringGt(&price, &lastPrice);
+            let priceDecreasing = Precise::stringLt(&price, &lastPrice);
+            if Truthy::truthy(&priceIncreasing) {
+                assert!((side.as_str() == Some("buy")));
+            } else {
+                if Truthy::truthy(&priceDecreasing) {
+                    assert!((side.as_str() == Some("sell")));
+                }
             }
         }
-        lastPrice = price.clone();
-        lastTs = ts.clone();
-        lastSide = side.clone();
-        lastTrade = trade.clone();
-    }
+        lastPrice = price;
+        lastTs = (*ts).clone();
+        lastSide = (*side).clone();
+        lastTrade = Value::from(&trade);
     }
     return Value::Bool(true);
-
-    Value::Null
 }

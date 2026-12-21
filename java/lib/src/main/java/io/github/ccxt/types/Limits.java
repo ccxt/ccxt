@@ -3,8 +3,6 @@
 
 package io.github.ccxt.types;
 
-import java.util.Map;
-
 public final class Limits extends TypedMap {
     public MinMax amount;
     public MinMax cost;
@@ -15,11 +13,10 @@ public final class Limits extends TypedMap {
     @SuppressWarnings("unchecked")
     public Limits(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.amount = data.containsKey("amount") && data.get("amount") != null ? new MinMax(data.get("amount")) : null;
-        this.cost = data.containsKey("cost") && data.get("cost") != null ? new MinMax(data.get("cost")) : null;
-        this.leverage = data.containsKey("leverage") && data.get("leverage") != null ? new MinMax(data.get("leverage")) : null;
-        this.price = data.containsKey("price") && data.get("price") != null ? new MinMax(data.get("price")) : null;
-        this.market = data.containsKey("market") && data.get("market") != null ? new MinMax(data.get("market")) : null;
+        this.amount = this.raw.containsKey("amount") && this.raw.get("amount") != null ? new MinMax(this.raw.get("amount")) : null;
+        this.cost = this.raw.containsKey("cost") && this.raw.get("cost") != null ? new MinMax(this.raw.get("cost")) : null;
+        this.leverage = this.raw.containsKey("leverage") && this.raw.get("leverage") != null ? new MinMax(this.raw.get("leverage")) : null;
+        this.price = this.raw.containsKey("price") && this.raw.get("price") != null ? new MinMax(this.raw.get("price")) : null;
+        this.market = this.raw.containsKey("market") && this.raw.get("market") != null ? new MinMax(this.raw.get("market")) : null;
     }
 }

@@ -6,7 +6,7 @@ import Exchange from './abstract/cryptocom.js';
 import { Precise } from './base/Precise.js';
 import { AuthenticationError, ArgumentsRequired, ExchangeError, InsufficientFunds, DDoSProtection, InvalidNonce, PermissionDenied, BadRequest, BadSymbol, NotSupported, AccountNotEnabled, OnMaintenance, InvalidOrder, RequestTimeout, OrderNotFound, RateLimitExceeded } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Int, OrderSide, OrderType, Trade, OHLCV, Order, FundingRateHistory, Str, Ticker, OrderRequest, Balances, Transaction, OrderBook, Tickers, Strings, Currency, CurrencyInterface, Currencies, List, Market, Num, Fee, Bool, Account, CancellationRequest, Dict, int, TradingFeeInterface, TradingFees, LedgerEntry, DepositAddress, Position, FundingRate, NullableDict, DepositWithdrawFees, Endpoint, DepositAddresses } from './base/types.js';
+import type { Int, OrderSide, OrderType, Trade, OHLCV, Order, FundingRateHistory, Str, Ticker, OrderRequest, BalanceAccount, Balances, Transaction, OrderBook, Tickers, Strings, Currency, CurrencyInterface, Currencies, List, Market, Num, Fee, Bool, Account, CancellationRequest, Dict, int, TradingFeeInterface, TradingFees, LedgerEntry, DepositAddress, Position, FundingRate, NullableDict, DepositWithdrawFees, Endpoint, DepositAddresses } from './base/types.js';
 
 /**
  * @class cryptocom
@@ -567,9 +567,16 @@ export default class cryptocom extends Exchange {
             // sub-accounts can't access this endpoint
             return {};
         }
-        let response = {};
+        const response: Dict = await this.requestCurrencyNetworks (paramsSkipFetchCurrencies);
+        const resultData = this.safeDict (response, 'result', {});
+        const currencyMap = this.safeDict (resultData, 'currency_map', {});
+        const enhancedArray = this.addKeyInArrayItems (currencyMap, '_coin_id');
+        return this.parseCurrencies (enhancedArray);
+    }
+
+    async requestCurrencyNetworks (params: Dict = {}): Promise<Dict> {
         try {
-            response = await this.v1PrivatePostPrivateGetCurrencyNetworks (paramsSkipFetchCurrencies);
+            return await this.v1PrivatePostPrivateGetCurrencyNetworks (params);
         } catch (e) {
             const erString = this.exceptionMessage (e);
             if (erString.indexOf ('SYS_ERROR') >= 0) {
@@ -623,10 +630,6 @@ export default class cryptocom extends Exchange {
         //        }
         //    }
         //
-        const resultData = this.safeDict (response, 'result', {});
-        const currencyMap = this.safeDict (resultData, 'currency_map', {});
-        const enhancedArray = this.addKeyInArrayItems (currencyMap, '_coin_id');
-        return this.parseCurrencies (enhancedArray);
     }
 
     override parseCurrency (currency: Dict): CurrencyInterface {
@@ -893,15 +896,11 @@ export default class cryptocom extends Exchange {
         const request: Dict = {};
         if (symbols !== undefined) {
             let symbol: Str = undefined;
-            if (Array.isArray (symbols)) {
-                const symbolsLength = symbols.length;
-                if (symbolsLength > 1) {
-                    throw new BadRequest (this.id + ' fetchTickers() symbols argument cannot contain more than 1 symbol');
-                }
-                symbol = this.safeString (symbols, 0);
-            } else {
-                symbol = symbols;
+            const symbolsLength = symbols.length;
+            if (symbolsLength > 1) {
+                throw new BadRequest (this.id + ' fetchTickers() symbols argument cannot contain more than 1 symbol');
             }
+            symbol = this.safeString (symbols, 0);
             market = this.market (symbol);
             request['instrument_name'] = market['id'];
         }
@@ -1217,7 +1216,7 @@ export default class cryptocom extends Exchange {
         //
         const result = this.safeDict (response, 'result', {});
         const data = this.safeList (result, 'data', []);
-        const orderBook = this.safeDict (data, 0);
+        const orderBook = this.safeDict (data, 0, {});
         const timestamp = this.safeInteger (orderBook, 't');
         return this.parseOrderBook (orderBook, symbol, timestamp);
     }
@@ -1231,7 +1230,7 @@ export default class cryptocom extends Exchange {
             const balance = this.safeDict (positionBalances, i);
             const currencyId = this.safeString (balance, 'instrument_name');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['total'] = this.safeString (balance, 'quantity');
             account['used'] = this.safeString (balance, 'reserved_qty');
             if (code !== undefined) {
@@ -1356,7 +1355,7 @@ export default class cryptocom extends Exchange {
         //     }
         //
         const order = this.safeDict (response, 'result', {});
-        return this.parseOrder (order as Dict, market);
+        return this.parseOrder (this.extend ({}, order), market);
     }
 
     createOrderRequest (symbol: string, type: string, side: string, amount: number, price: Num = undefined, params: Dict = {}): Dict {
@@ -1492,7 +1491,7 @@ export default class cryptocom extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        return this.parseOrder (result as Dict, market);
+        return this.parseOrder (this.extend ({}, result), market);
     }
 
     /**
@@ -1568,13 +1567,17 @@ export default class cryptocom extends Exchange {
         //       } ]
         //   }
         //
-        const result = this.safeValue (response, 'result', []);
+        const ordersList = this.safeList (response, 'result');
+        if (ordersList !== undefined) {
+            return this.parseOrders (ordersList);
+        }
+        const result = this.safeDict (response, 'result', {});
         const listId = this.safeString (result, 'list_id');
         if (listId !== undefined) {
             const ocoOrders = [ { 'order_id': listId } ];
             return this.parseOrders (ocoOrders);
         }
-        return this.parseOrders (result);
+        return this.parseOrders (this.addKeyInArrayItems (result, 'id'));
     }
 
     createAdvancedOrderRequest (symbol: Str, type: Str, side: Str, amount: Num, price: Num = undefined, params: Dict = {}): Dict {
@@ -1720,10 +1723,10 @@ export default class cryptocom extends Exchange {
         const request = this.editOrderRequest (id, symbol, amount, price, params);
         const response = await this.v1PrivatePostPrivateAmendOrder (request);
         const result = this.safeDict (response, 'result', {});
-        return this.parseOrder (result as Dict);
+        return this.parseOrder (this.extend ({}, result));
     }
 
-    editOrderRequest (id: Str, symbol: string, amount: Num, price: Num = undefined, params: Dict = {}): Dict {
+    editOrderRequest (id: Str, symbol: string, amount: Num = undefined, price: Num = undefined, params: Dict = {}): Dict {
         const request: Dict = {};
         if (id !== undefined) {
             request['order_id'] = id;
@@ -1802,7 +1805,7 @@ export default class cryptocom extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        return this.parseOrder (result as Dict, market);
+        return this.parseOrder (this.extend ({}, result), market);
     }
 
     /**
@@ -2018,7 +2021,8 @@ export default class cryptocom extends Exchange {
             const address = addressParts[0];
             const rawTag = addressParts[1];
             const splitted = rawTag.split ('=');
-            return [ address, splitted[1] ];
+            const tag = this.safeString (splitted, 1);
+            return [ address, tag ];
         }
         return [ addressString, undefined ];
     }
@@ -2121,7 +2125,7 @@ export default class cryptocom extends Exchange {
         }
         const result: Dict = {};
         for (let i = 0; i < addressesLength; i++) {
-            const value = this.safeDict (addresses, i);
+            const value = this.safeDict (addresses, i, {});
             const addressString = this.safeString (value, 'address');
             const currencyId = this.safeString (value, 'currency');
             const responseCode = this.safeCurrencyCode (currencyId);
@@ -2162,7 +2166,8 @@ export default class cryptocom extends Exchange {
                 return this.safeDict (depositAddresses, network) as DepositAddress;
             }
         }
-        const keys = Object.keys (depositAddresses);
+        const addressesCopy: Dict = this.extend ({}, depositAddresses);
+        const keys = Object.keys (addressesCopy);
         return this.safeDict (depositAddresses, this.safeString (keys, 0)) as DepositAddress;
     }
 
@@ -2329,15 +2334,24 @@ export default class cryptocom extends Exchange {
         const marketId = this.safeString (ticker, 'i');
         const marketResolved: Market = this.safeMarket (marketId, market, '_');
         const last = this.safeString (ticker, 'a');
+        const symbol = marketResolved['symbol'];
+        const datetime = this.iso8601 (timestamp);
+        const high = this.safeNumber (ticker, 'h');
+        const low = this.safeNumber (ticker, 'l');
+        const bid = this.safeNumber (ticker, 'b');
+        const ask = this.safeNumber (ticker, 'k');
+        const percentage = Precise.stringMul (this.safeString (ticker, 'c'), '100');
+        const baseVolume = this.safeString (ticker, 'v');
+        const quoteVolume = (marketResolved['quote'] === 'USD') ? this.safeString (ticker, 'vv') : undefined;
         return this.safeTicker ({
-            'symbol': marketResolved['symbol'],
+            'symbol': symbol,
             'timestamp': timestamp,
-            'datetime': this.iso8601 (timestamp),
-            'high': this.safeNumber (ticker, 'h'),
-            'low': this.safeNumber (ticker, 'l'),
-            'bid': this.safeNumber (ticker, 'b'),
+            'datetime': datetime,
+            'high': high,
+            'low': low,
+            'bid': bid,
             'bidVolume': undefined,
-            'ask': this.safeNumber (ticker, 'k'),
+            'ask': ask,
             'askVolume': undefined,
             'vwap': undefined,
             'open': undefined,
@@ -2345,10 +2359,10 @@ export default class cryptocom extends Exchange {
             'last': last,
             'previousClose': undefined,
             'change': undefined,
-            'percentage': this.safeString (ticker, 'c'),
+            'percentage': percentage,
             'average': undefined,
-            'baseVolume': this.safeString (ticker, 'v'),
-            'quoteVolume': (marketResolved['quote'] === 'USD') ? this.safeString (ticker, 'vv') : undefined,
+            'baseVolume': baseVolume,
+            'quoteVolume': quoteVolume,
             'info': ticker,
         }, marketResolved);
     }
@@ -2413,7 +2427,7 @@ export default class cryptocom extends Exchange {
         }, marketResolved);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //     {
         //         "o": "26949.89",
@@ -2690,7 +2704,7 @@ export default class cryptocom extends Exchange {
         return [ marginMode, paramsMarginMode ];
     }
 
-    override parseDepositWithdrawFee (fee: NullableDict, currency: Currency = undefined): any {
+    override parseDepositWithdrawFee (fee: NullableDict, currency: Currency = undefined): Dict {
         //
         //    {
         //        "full_name": "Alchemix",
@@ -2958,7 +2972,7 @@ export default class cryptocom extends Exchange {
         //
         const result = this.safeDict (response, 'result', {});
         const masterAccount = this.safeDict (result, 'master_account', {});
-        const accounts = this.safeList (result, 'sub_account_list', []);
+        const accounts: Dict[] = this.safeList (result, 'sub_account_list', []);
         accounts.push (masterAccount);
         return this.parseAccounts (accounts, params);
     }
@@ -3072,7 +3086,7 @@ export default class cryptocom extends Exchange {
         };
     }
 
-    parseSettlements (settlements: any[], market: Market = undefined): Dict[] {
+    parseSettlements (settlements: List, market: Market = undefined): Dict[] {
         //
         //     [
         //         {
@@ -3085,7 +3099,8 @@ export default class cryptocom extends Exchange {
         //
         const result: Dict[] = [];
         for (let i = 0; i < settlements.length; i++) {
-            result.push (this.parseSettlement (this.safeDict (settlements, i, {}), market));
+            const settlementRow: Dict = this.extend ({}, settlements[i]);
+            result.push (this.parseSettlement (settlementRow, market));
         }
         return result;
     }
@@ -3099,12 +3114,12 @@ export default class cryptocom extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
-    override async fetchFundingRate (symbol: string, params: Dict = {}) {
+    override async fetchFundingRate (symbol: string, params: Dict = {}): Promise<FundingRate> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadSymbol (this.id + ' fetchFundingRate() supports swap contracts only');
         }
         const request: Dict = {
@@ -3135,7 +3150,7 @@ export default class cryptocom extends Exchange {
         return this.parseFundingRate (entry, market);
     }
 
-    override parseFundingRate (contract: any, market: Market = undefined): FundingRate {
+    override parseFundingRate (contract: NullableDict, market: Market = undefined): FundingRate {
         //
         //                 {
         //                     "v": "-0.000001884",
@@ -3194,7 +3209,7 @@ export default class cryptocom extends Exchange {
             return await this.fetchPaginatedCallDynamic ('fetchFundingRateHistory', symbol, since, limit, paramsPaginate, 1000) as FundingRateHistory[];
         }
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadSymbol (this.id + ' fetchFundingRateHistory() supports swap contracts only');
         }
         const request: Dict = {
@@ -3245,7 +3260,7 @@ export default class cryptocom extends Exchange {
             });
         }
         const sorted = this.sortBy (rates, 'timestamp');
-        return this.filterBySymbolSinceLimit (sorted, this.safeString (market, 'symbol'), since, limit) as FundingRateHistory[];
+        return this.filterBySymbolSinceLimit (sorted, market['symbol'], since, limit) as FundingRateHistory[];
     }
 
     /**
@@ -3290,7 +3305,7 @@ export default class cryptocom extends Exchange {
         //
         const result = this.safeDict (response, 'result', {});
         const data = this.safeList (result, 'data', []);
-        return this.parsePosition (this.safeDict (data, 0) as Dict, market);
+        return this.parsePosition (this.safeDict (data, 0, {}), market);
     }
 
     /**
@@ -3310,16 +3325,11 @@ export default class cryptocom extends Exchange {
         const request: Dict = {};
         let market: Market = undefined;
         if (symbolsNormalized !== undefined) {
-            let symbol: Str = undefined;
-            if (Array.isArray (symbolsNormalized)) {
-                const symbolsLength = symbolsNormalized.length;
-                if (symbolsLength > 1) {
-                    throw new BadRequest (this.id + ' fetchPositions() symbols argument cannot contain more than 1 symbol');
-                }
-                symbol = symbolsNormalized[0];
-            } else {
-                symbol = symbolsNormalized;
+            const symbolsLength = symbolsNormalized.length;
+            if (symbolsLength > 1) {
+                throw new BadRequest (this.id + ' fetchPositions() symbols argument cannot contain more than 1 symbol');
             }
+            const symbol = this.safeString (symbolsNormalized, 0);
             market = this.market (symbol);
             request['instrument_name'] = market['id'];
         }
@@ -3350,10 +3360,10 @@ export default class cryptocom extends Exchange {
         const positions: Dict[] = this.safeList (responseResult, 'data', []);
         const result: Position[] = [];
         for (let i = 0; i < positions.length; i++) {
-            const entry = positions[i];
-            const marketId = this.safeString (entry, 'instrument_name');
+            const marketId = this.safeString (positions[i], 'instrument_name');
             const marketInner = this.safeMarket (marketId, undefined, undefined, 'contract');
-            result.push (this.parsePosition (entry, marketInner));
+            const position = this.parsePosition (this.safeDict (positions, i, {}), marketInner);
+            result.push (position);
         }
         return this.filterByArrayPositions (result, 'symbol', undefined);
     }
@@ -3377,14 +3387,16 @@ export default class cryptocom extends Exchange {
         const symbol = this.safeSymbol (marketId, marketResolved, undefined, 'contract');
         const timestamp = this.safeInteger (position, 'update_timestamp_ms');
         const amount = this.safeString (position, 'quantity');
+        const datetime = this.iso8601 (timestamp);
+        const side = Precise.stringGt (amount, '0') ? 'long' : 'short';
         return this.safePosition ({
             'info': position,
             'id': undefined,
             'symbol': symbol,
             'timestamp': timestamp,
-            'datetime': this.iso8601 (timestamp),
+            'datetime': datetime,
             'hedged': undefined,
-            'side': Precise.stringGt (amount, '0') ? 'long' : 'short',
+            'side': side,
             'contracts': this.parseNumber (Precise.stringAbs (amount)),
             'contractSize': marketResolved['contractSize'],
             'entryPrice': undefined,
@@ -3410,35 +3422,48 @@ export default class cryptocom extends Exchange {
         return this.milliseconds ();
     }
 
-    paramsToString (object: any, level: number): string {
+    paramsToString (object: unknown, level: number): string {
         const maxLevel = 3;
         const depth: int = this.parseToInt (level);
-        if (depth >= maxLevel) {
-            return object.toString ();
-        }
-        if (typeof object === 'string') {
-            return object;
-        }
         let returnString: string = '';
-        let paramsKeys: Strings = undefined;
-        if (Array.isArray (object)) {
-            paramsKeys = object;
-        } else {
-            const objectKeys = Object.keys (object);
-            paramsKeys = this.sort (objectKeys);
+        if (typeof object === 'string') {
+            // only an empty string item reaches here, the caller's loop appends the others
+            return returnString;
         }
-        for (let i = 0; i < (paramsKeys as string[]).length; i++) {
-            const key = this.safeString (paramsKeys, i, '');
+        if (depth >= maxLevel) {
+            returnString += this.json (object);
+            return returnString;
+        }
+        const objectDict: Dict = this.extend ({}, object);
+        const objectKeys = Object.keys (objectDict);
+        const paramsKeys: string[] = this.sort (objectKeys);
+        for (let i = 0; i < paramsKeys.length; i++) {
+            const key: string = this.safeString (paramsKeys, i, '');
             returnString += key;
-            const value = object[key];
-            if (value === 'undefined') {
-                returnString += 'null';
-            } else if (Array.isArray (value)) {
+            const value = this.safeList (objectDict, key);
+            if (value !== undefined) {
                 for (let j = 0; j < value.length; j++) {
-                    returnString += this.paramsToString (value[j], depth + 1);
+                    const itemString: string = this.safeString (value, j, '');
+                    if (itemString !== '') {
+                        returnString += itemString;
+                    } else {
+                        returnString += this.paramsToString (value[j], depth + 1);
+                    }
                 }
             } else {
-                returnString += value.toString ();
+                const valueString: Str = this.safeString (objectDict, key);
+                if (valueString !== undefined) {
+                    if (valueString === 'undefined') {
+                        returnString += 'null';
+                    } else {
+                        returnString += valueString;
+                    }
+                } else {
+                    const jsonValue: string = this.json (objectDict[key]);
+                    if (jsonValue !== '""') {
+                        returnString += jsonValue;
+                    }
+                }
             }
         }
         return returnString;
@@ -3463,6 +3488,7 @@ export default class cryptocom extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        const precisionSymbol: string = market['symbol'];
         const request: Dict = {
             'instrument_name': market['id'],
             'type': 'MARKET',
@@ -3473,7 +3499,7 @@ export default class cryptocom extends Exchange {
             request['type'] = type;
         }
         if (price !== undefined) {
-            request['price'] = this.priceToPrecision (market['symbol'], price);
+            request['price'] = this.priceToPrecision (precisionSymbol, price);
         }
         const response = await this.v1PrivatePostPrivateClosePosition (this.extend (request, params));
         //
@@ -3488,7 +3514,7 @@ export default class cryptocom extends Exchange {
         //    }
         //
         const result = this.safeDict (response, 'result');
-        return this.parseOrder (result as Dict, market);
+        return this.parseOrder (this.extend ({}, result), market);
     }
 
     /**
@@ -3576,7 +3602,7 @@ export default class cryptocom extends Exchange {
         for (let i = 0; i < this.symbols.length; i++) {
             const symbol = this.safeString (this.symbols, i, '');
             const market = this.market (symbol);
-            const isSwap = this.safeBool (market, 'swap', false);
+            const isSwap = market['swap'];
             let takerFeeKey: Str = 'effective_spot_taker_rate_bps';
             if (isSwap) {
                 takerFeeKey = 'effective_deriv_taker_rate_bps';
@@ -3642,7 +3668,7 @@ export default class cryptocom extends Exchange {
             const payload = path + nonce + this.apiKey + strSortKey + nonce;
             const signature = this.hmac (this.encode (payload), this.encode (this.secret), sha256);
             const paramsKeysLength = paramsKeys.length;
-            requestBody = this.json ({
+            let jsonBody: string = this.json ({
                 'id': nonce,
                 'method': path,
                 'params': params,
@@ -3658,8 +3684,9 @@ export default class cryptocom extends Exchange {
             if (paramsKeysLength === 0) {
                 const paramsString = '{}';
                 const arrayString = '[]';
-                requestBody = requestBody.replace (arrayString, paramsString);
+                jsonBody = jsonBody.replace (arrayString, paramsString);
             }
+            requestBody = jsonBody;
             requestHeaders = {
                 'Content-Type': 'application/json',
             };
@@ -3667,7 +3694,7 @@ export default class cryptocom extends Exchange {
         return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         const errorCode = this.safeString (response, 'code');
         if (errorCode !== '0') {
             const feedback = this.id + ' ' + body;

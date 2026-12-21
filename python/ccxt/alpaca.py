@@ -5,15 +5,15 @@
 
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.alpaca import ImplicitAPI
-from ccxt.base.types import Balances, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction
-from ccxt.base.errors import ExchangeError
+from ccxt.base.types import Balances, Bool, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction
 from ccxt.base.errors import PermissionDenied
+from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import BadRequest
+from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import BadSymbol
 from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import NotSupported
-from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -165,130 +165,322 @@ class alpaca(Exchange, ImplicitAPI):
                 'broker': {
                     'private': {
                         'get': {
-                            'v1/accounts/{account_id}/tokenization/requests': {'cost': 1},
-                            'v1/accounts/{account_id}/tokenization/requests/{tokenization_request_id}': {'cost': 1},
-                            'v1/accounts/{account_id}/tokenization/requests:by_client_request_id': {'cost': 1},
-                            'v1/accounts/{account_id}/tokenization/requests:by_issuer_request_id': {'cost': 1},
-                            'v1/fpsl/analytics/{account_id}/loans': {'cost': 1},
-                            'v1/ipos': {'cost': 1},
-                            'v1/ipos/{offering_reference}': {'cost': 1},
-                            'v1/wallets/travel-rule/vasps': {'cost': 1},
-                            'v1beta1/acats': {'cost': 1},
-                            'v1beta1/acats/contrabrokers': {'cost': 1},
-                            'v1beta1/acats/{account_id}': {'cost': 1},
-                            'v1beta1/acats/{account_id}/{acats_id}': {'cost': 1},
-                            'v1beta1/acats/{account_id}/{acats_id}/assets': {'cost': 1},
+                            'v1/accounts/{account_id}/tokenization/requests': {
+                                'cost': 1,
+                            },
+                            'v1/accounts/{account_id}/tokenization/requests/{tokenization_request_id}': {
+                                'cost': 1,
+                            },
+                            'v1/accounts/{account_id}/tokenization/requests:by_client_request_id': {
+                                'cost': 1,
+                            },
+                            'v1/accounts/{account_id}/tokenization/requests:by_issuer_request_id': {
+                                'cost': 1,
+                            },
+                            'v1/fpsl/analytics/{account_id}/loans': {
+                                'cost': 1,
+                            },
+                            'v1/ipos': {
+                                'cost': 1,
+                            },
+                            'v1/ipos/{offering_reference}': {
+                                'cost': 1,
+                            },
+                            'v1/wallets/travel-rule/vasps': {
+                                'cost': 1,
+                            },
+                            'v1beta1/acats': {
+                                'cost': 1,
+                            },
+                            'v1beta1/acats/contrabrokers': {
+                                'cost': 1,
+                            },
+                            'v1beta1/acats/{account_id}': {
+                                'cost': 1,
+                            },
+                            'v1beta1/acats/{account_id}/{acats_id}': {
+                                'cost': 1,
+                            },
+                            'v1beta1/acats/{account_id}/{acats_id}/assets': {
+                                'cost': 1,
+                            },
                         },
                         'post': {
-                            'v1beta1/acats/{account_id}': {'cost': 1},
+                            'v1beta1/acats/{account_id}': {
+                                'cost': 1,
+                            },
                         },
                         'patch': {
-                            'v1/accounts/{account_id}/wallets/whitelists/{whitelisted_address_id}/travel-rule-info': {'cost': 1},
+                            'v1/accounts/{account_id}/wallets/whitelists/{whitelisted_address_id}/travel-rule-info': {
+                                'cost': 1,
+                            },
                         },
                     },
                 },
                 'trader': {
                     'private': {
                         'get': {
-                            'v2/account': {'cost': 1},
-                            'v2/orders': {'cost': 1},
-                            'v2/orders/{order_id}': {'cost': 1},
-                            'v2/positions': {'cost': 1},
-                            'v2/positions/{symbol_or_asset_id}': {'cost': 1},
-                            'v2/account/portfolio/history': {'cost': 1},
-                            'v2/watchlists': {'cost': 1},
-                            'v2/watchlists/{watchlist_id}': {'cost': 1},
-                            'v2/watchlists:by_name': {'cost': 1},
-                            'v2/account/configurations': {'cost': 1},
-                            'v2/account/activities': {'cost': 1},
-                            'v2/account/activities/{activity_type}': {'cost': 1},
-                            'v2/calendar': {'cost': 1},
-                            'v2/clock': {'cost': 1},
-                            'v2/assets': {'cost': 1},
-                            'v2/assets/{symbol_or_asset_id}': {'cost': 1},
-                            'v2/corporate_actions/announcements/{id}': {'cost': 1},
-                            'v2/corporate_actions/announcements': {'cost': 1},
-                            'v2/wallets': {'cost': 1},
-                            'v2/wallets/transfers': {'cost': 1},
-                            'v1/locates': {'cost': 1},
-                            'v1/locates/{locate_id}': {'cost': 1},
-                            'v1/locates/quotes': {'cost': 1},
-                            'v2/tokenization/requests': {'cost': 1},
-                            'v2/tokenization/requests/{tokenization_request_id}': {'cost': 1},
-                            'v2/tokenization/requests:by_client_request_id': {'cost': 1},
-                            'v2/wallets/travel-rule/vasps': {'cost': 1},
+                            'v2/account': {
+                                'cost': 1,
+                            },
+                            'v2/orders': {
+                                'cost': 1,
+                            },
+                            'v2/orders/{order_id}': {
+                                'cost': 1,
+                            },
+                            'v2/positions': {
+                                'cost': 1,
+                            },
+                            'v2/positions/{symbol_or_asset_id}': {
+                                'cost': 1,
+                            },
+                            'v2/account/portfolio/history': {
+                                'cost': 1,
+                            },
+                            'v2/watchlists': {
+                                'cost': 1,
+                            },
+                            'v2/watchlists/{watchlist_id}': {
+                                'cost': 1,
+                            },
+                            'v2/watchlists:by_name': {
+                                'cost': 1,
+                            },
+                            'v2/account/configurations': {
+                                'cost': 1,
+                            },
+                            'v2/account/activities': {
+                                'cost': 1,
+                            },
+                            'v2/account/activities/{activity_type}': {
+                                'cost': 1,
+                            },
+                            'v2/calendar': {
+                                'cost': 1,
+                            },
+                            'v2/clock': {
+                                'cost': 1,
+                            },
+                            'v2/assets': {
+                                'cost': 1,
+                            },
+                            'v2/assets/{symbol_or_asset_id}': {
+                                'cost': 1,
+                            },
+                            'v2/corporate_actions/announcements/{id}': {
+                                'cost': 1,
+                            },
+                            'v2/corporate_actions/announcements': {
+                                'cost': 1,
+                            },
+                            'v2/wallets': {
+                                'cost': 1,
+                            },
+                            'v2/wallets/transfers': {
+                                'cost': 1,
+                            },
+                            'v1/locates': {
+                                'cost': 1,
+                            },
+                            'v1/locates/{locate_id}': {
+                                'cost': 1,
+                            },
+                            'v1/locates/quotes': {
+                                'cost': 1,
+                            },
+                            'v2/tokenization/requests': {
+                                'cost': 1,
+                            },
+                            'v2/tokenization/requests/{tokenization_request_id}': {
+                                'cost': 1,
+                            },
+                            'v2/tokenization/requests:by_client_request_id': {
+                                'cost': 1,
+                            },
+                            'v2/wallets/travel-rule/vasps': {
+                                'cost': 1,
+                            },
                         },
                         'post': {
-                            'v2/orders': {'cost': 1},
-                            'v2/watchlists': {'cost': 1},
-                            'v2/watchlists/{watchlist_id}': {'cost': 1},
-                            'v2/watchlists:by_name': {'cost': 1},
-                            'v2/wallets/transfers': {'cost': 1},
-                            'v1/locates': {'cost': 1},
+                            'v2/orders': {
+                                'cost': 1,
+                            },
+                            'v2/watchlists': {
+                                'cost': 1,
+                            },
+                            'v2/watchlists/{watchlist_id}': {
+                                'cost': 1,
+                            },
+                            'v2/watchlists:by_name': {
+                                'cost': 1,
+                            },
+                            'v2/wallets/transfers': {
+                                'cost': 1,
+                            },
+                            'v1/locates': {
+                                'cost': 1,
+                            },
                         },
                         'put': {
-                            'v2/orders/{order_id}': {'cost': 1},
-                            'v2/watchlists/{watchlist_id}': {'cost': 1},
-                            'v2/watchlists:by_name': {'cost': 1},
+                            'v2/orders/{order_id}': {
+                                'cost': 1,
+                            },
+                            'v2/watchlists/{watchlist_id}': {
+                                'cost': 1,
+                            },
+                            'v2/watchlists:by_name': {
+                                'cost': 1,
+                            },
                         },
                         'patch': {
-                            'v2/orders/{order_id}': {'cost': 1},
-                            'v2/account/configurations': {'cost': 1},
-                            'v2/wallets/whitelists/{whitelisted_address_id}/travel-rule-info': {'cost': 1},
+                            'v2/orders/{order_id}': {
+                                'cost': 1,
+                            },
+                            'v2/account/configurations': {
+                                'cost': 1,
+                            },
+                            'v2/wallets/whitelists/{whitelisted_address_id}/travel-rule-info': {
+                                'cost': 1,
+                            },
                         },
                         'delete': {
-                            'v2/orders': {'cost': 1},
-                            'v2/orders/{order_id}': {'cost': 1},
-                            'v2/positions': {'cost': 1},
-                            'v2/positions/{symbol_or_asset_id}': {'cost': 1},
-                            'v2/watchlists/{watchlist_id}': {'cost': 1},
-                            'v2/watchlists:by_name': {'cost': 1},
-                            'v2/watchlists/{watchlist_id}/{symbol}': {'cost': 1},
+                            'v2/orders': {
+                                'cost': 1,
+                            },
+                            'v2/orders/{order_id}': {
+                                'cost': 1,
+                            },
+                            'v2/positions': {
+                                'cost': 1,
+                            },
+                            'v2/positions/{symbol_or_asset_id}': {
+                                'cost': 1,
+                            },
+                            'v2/watchlists/{watchlist_id}': {
+                                'cost': 1,
+                            },
+                            'v2/watchlists:by_name': {
+                                'cost': 1,
+                            },
+                            'v2/watchlists/{watchlist_id}/{symbol}': {
+                                'cost': 1,
+                            },
                         },
                     },
                 },
                 'market': {
                     'public': {
                         'get': {
-                            'v1beta3/crypto/{loc}/bars': {'cost': 1},
-                            'v1beta3/crypto/{loc}/latest/bars': {'cost': 1},
-                            'v1beta3/crypto/{loc}/latest/orderbooks': {'cost': 1},
-                            'v1beta3/crypto/{loc}/latest/quotes': {'cost': 1},
-                            'v1beta3/crypto/{loc}/latest/trades': {'cost': 1},
-                            'v1beta3/crypto/{loc}/quotes': {'cost': 1},
-                            'v1beta3/crypto/{loc}/snapshots': {'cost': 1},
-                            'v1beta3/crypto/{loc}/trades': {'cost': 1},
+                            'v1beta3/crypto/{loc}/bars': {
+                                'cost': 1,
+                            },
+                            'v1beta3/crypto/{loc}/latest/bars': {
+                                'cost': 1,
+                            },
+                            'v1beta3/crypto/{loc}/latest/orderbooks': {
+                                'cost': 1,
+                            },
+                            'v1beta3/crypto/{loc}/latest/quotes': {
+                                'cost': 1,
+                            },
+                            'v1beta3/crypto/{loc}/latest/trades': {
+                                'cost': 1,
+                            },
+                            'v1beta3/crypto/{loc}/quotes': {
+                                'cost': 1,
+                            },
+                            'v1beta3/crypto/{loc}/snapshots': {
+                                'cost': 1,
+                            },
+                            'v1beta3/crypto/{loc}/trades': {
+                                'cost': 1,
+                            },
                         },
                     },
                     'private': {
                         'get': {
-                            'v1beta1/corporate-actions': {'cost': 1},
-                            'v1beta1/fixed_income/latest/prices': {'cost': 1},
-                            'v1beta1/fixed_income/latest/quotes': {'cost': 1},
-                            'v1beta1/forex/latest/rates': {'cost': 1},
-                            'v1beta1/forex/rates': {'cost': 1},
-                            'v1beta1/logos/{symbol}': {'cost': 1},
-                            'v1beta1/news': {'cost': 1},
-                            'v1beta1/screener/stocks/most-actives': {'cost': 1},
-                            'v1beta1/screener/{market_type}/movers': {'cost': 1},
-                            'v2/stocks/auctions': {'cost': 1},
-                            'v2/stocks/bars': {'cost': 1},
-                            'v2/stocks/bars/latest': {'cost': 1},
-                            'v2/stocks/meta/conditions/{ticktype}': {'cost': 1},
-                            'v2/stocks/meta/exchanges': {'cost': 1},
-                            'v2/stocks/quotes': {'cost': 1},
-                            'v2/stocks/quotes/latest': {'cost': 1},
-                            'v2/stocks/snapshots': {'cost': 1},
-                            'v2/stocks/trades': {'cost': 1},
-                            'v2/stocks/trades/latest': {'cost': 1},
-                            'v2/stocks/{symbol}/auctions': {'cost': 1},
-                            'v2/stocks/{symbol}/bars': {'cost': 1},
-                            'v2/stocks/{symbol}/bars/latest': {'cost': 1},
-                            'v2/stocks/{symbol}/quotes': {'cost': 1},
-                            'v2/stocks/{symbol}/quotes/latest': {'cost': 1},
-                            'v2/stocks/{symbol}/snapshot': {'cost': 1},
-                            'v2/stocks/{symbol}/trades': {'cost': 1},
-                            'v2/stocks/{symbol}/trades/latest': {'cost': 1},
+                            'v1beta1/corporate-actions': {
+                                'cost': 1,
+                            },
+                            'v1beta1/fixed_income/latest/prices': {
+                                'cost': 1,
+                            },
+                            'v1beta1/fixed_income/latest/quotes': {
+                                'cost': 1,
+                            },
+                            'v1beta1/forex/latest/rates': {
+                                'cost': 1,
+                            },
+                            'v1beta1/forex/rates': {
+                                'cost': 1,
+                            },
+                            'v1beta1/logos/{symbol}': {
+                                'cost': 1,
+                            },
+                            'v1beta1/news': {
+                                'cost': 1,
+                            },
+                            'v1beta1/screener/stocks/most-actives': {
+                                'cost': 1,
+                            },
+                            'v1beta1/screener/{market_type}/movers': {
+                                'cost': 1,
+                            },
+                            'v2/stocks/auctions': {
+                                'cost': 1,
+                            },
+                            'v2/stocks/bars': {
+                                'cost': 1,
+                            },
+                            'v2/stocks/bars/latest': {
+                                'cost': 1,
+                            },
+                            'v2/stocks/meta/conditions/{ticktype}': {
+                                'cost': 1,
+                            },
+                            'v2/stocks/meta/exchanges': {
+                                'cost': 1,
+                            },
+                            'v2/stocks/quotes': {
+                                'cost': 1,
+                            },
+                            'v2/stocks/quotes/latest': {
+                                'cost': 1,
+                            },
+                            'v2/stocks/snapshots': {
+                                'cost': 1,
+                            },
+                            'v2/stocks/trades': {
+                                'cost': 1,
+                            },
+                            'v2/stocks/trades/latest': {
+                                'cost': 1,
+                            },
+                            'v2/stocks/{symbol}/auctions': {
+                                'cost': 1,
+                            },
+                            'v2/stocks/{symbol}/bars': {
+                                'cost': 1,
+                            },
+                            'v2/stocks/{symbol}/bars/latest': {
+                                'cost': 1,
+                            },
+                            'v2/stocks/{symbol}/quotes': {
+                                'cost': 1,
+                            },
+                            'v2/stocks/{symbol}/quotes/latest': {
+                                'cost': 1,
+                            },
+                            'v2/stocks/{symbol}/snapshot': {
+                                'cost': 1,
+                            },
+                            'v2/stocks/{symbol}/trades': {
+                                'cost': 1,
+                            },
+                            'v2/stocks/{symbol}/trades/latest': {
+                                'cost': 1,
+                            },
                         },
                     },
                 },
@@ -349,16 +541,11 @@ class alpaca(Exchange, ImplicitAPI):
                 'APCA-PARTNER-ID': 'ccxt',
             },
             'options': {
-                'minCostUSD': 10,  # alpaca floors USD-quoted crypto buy orders at 10 USD notional, a venue parameter that has changed before
+                'minCostUSD': 10,
                 'defaultExchange': 'CBSE',
-                'exchanges': [
-                    'CBSE',  # Coinbase
-                    'FTX',  # FTXUS
-                    'GNSS',  # Genesis
-                    'ERSX',  # ErisX
-                ],
+                'exchanges': ['CBSE', 'FTX', 'GNSS', 'ERSX'],
                 'createOrder': {
-                    'timeInForce': 'gtc',  # fok, gtc, ioc
+                    'timeInForce': 'gtc',
                 },
                 'clientOrderId': 'ccxt_{id}',
             },
@@ -370,8 +557,8 @@ class alpaca(Exchange, ImplicitAPI):
                         'triggerPrice': True,
                         'triggerPriceType': None,
                         'triggerDirection': False,
-                        'stopLossPrice': False,  # todo
-                        'takeProfitPrice': False,  # todo
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': {
                             'triggerPriceType': {
                                 'last': True,
@@ -382,12 +569,12 @@ class alpaca(Exchange, ImplicitAPI):
                         },
                         'timeInForce': {
                             'IOC': True,
-                            'FOK': False,  # {"code":42210000,"message":"invalid crypto time_in_force"} — verified live 2026-09-13
-                            'PO': False,  # {"code":40010001,"message":"invalid time_in_force for crypto order"} — verified live 2026-09-13
+                            'FOK': False,
+                            'PO': False,
                             'GTD': False,
                         },
                         'hedged': False,
-                        'trailing': True,  # todo: implementation
+                        'trailing': True,
                         'leverage': False,
                         'marketBuyRequiresPrice': False,
                         'marketBuyByCost': False,
@@ -449,19 +636,19 @@ class alpaca(Exchange, ImplicitAPI):
             },
             'exceptions': {
                 'exact': {
-                    'forbidden.': PermissionDenied,  # {"message": "forbidden."}
-                    '40410000': InvalidOrder,  # { "code": 40410000, "message": "order is not found."}
-                    '40010001': BadRequest,  # {"code":40010001,"message":"invalid order type for crypto order"}
-                    '40110000': PermissionDenied,  # { "code": 40110000, "message": "request is not authorized"}
-                    '42210000': BadRequest,  # {"code":42210000,"message":"invalid crypto time_in_force"}
-                    '42910000': RateLimitExceeded,  # {"code":42910000,"message":"rate limit exceeded"}
+                    'forbidden.': PermissionDenied,
+                    '40410000': InvalidOrder,
+                    '40010001': BadRequest,
+                    '40110000': PermissionDenied,
+                    '42210000': BadRequest,
+                    '42910000': RateLimitExceeded,
                 },
                 'broad': {
-                    'Invalid format for parameter': BadRequest,  # {"message":"Invalid format for parameter start: error parsing '0' as RFC3339 or 2006-01-02 time: parsing time \"0\" as \"2006-01-02\": cannot parse \"0\" as \"2006\""}
-                    'Invalid symbol': BadSymbol,  # {"message":"Invalid symbol(s): BTC/USDdsda does not match ^[A-Z]+/[A-Z]+$"}
-                    'cost basis must be': InvalidOrder,  # {"code":40310000,"message":"cost basis must be >= minimal amount of order 10"}
-                    'insufficient balance for': InsufficientFunds,  # {"available":"0","balance":"0","code":40310000,"message":"insufficient balance for USDT (requested: 221.63, available: 0)","symbol":"USDT"}
-                    'orders are rejected by user request': PermissionDenied,  # {"code":40310000,"message":"new orders are rejected by user request"} — the account has suspend_trade enabled
+                    'Invalid format for parameter': BadRequest,
+                    'Invalid symbol': BadSymbol,
+                    'cost basis must be': InvalidOrder,
+                    'insufficient balance for': InsufficientFunds,
+                    'orders are rejected by user request': PermissionDenied,
                 },
             },
         })
@@ -490,7 +677,7 @@ class alpaca(Exchange, ImplicitAPI):
         """
         retrieves data on all markets for alpaca
 
-        https://docs.alpaca.markets/reference/get-v2-assets
+        https://docs.alpaca.markets/reference/get-v2-assets-1
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: an array of objects representing market data
@@ -625,8 +812,8 @@ class alpaca(Exchange, ImplicitAPI):
         """
         get the list of most recent trades for a particular symbol
 
-        https://docs.alpaca.markets/reference/cryptotrades
-        https://docs.alpaca.markets/reference/cryptolatesttrades
+        https://docs.alpaca.markets/reference/cryptotrades-1
+        https://docs.alpaca.markets/reference/cryptolatesttrades-1
 
         :param str symbol: unified symbol of the market to fetch trades for
         :param int [since]: timestamp in ms of the earliest trade to fetch
@@ -639,7 +826,7 @@ class alpaca(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        marketId = self.safe_string(market, 'id')
+        marketId = market['id']
         loc = self.safe_string(params, 'loc', 'us')
         method = self.safe_string(params, 'method', 'marketPublicGetV1beta3CryptoLocTrades')
         request = {
@@ -699,9 +886,9 @@ class alpaca(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
-        https://docs.alpaca.markets/reference/cryptolatestorderbooks
+        https://docs.alpaca.markets/reference/cryptolatestorderbooks-1
 
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
@@ -712,7 +899,7 @@ class alpaca(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        id = self.safe_string(market, 'id')
+        id = market['id']
         loc = self.safe_string(params, 'loc', 'us')
         request = {
             'symbols': id,
@@ -765,16 +952,17 @@ class alpaca(Exchange, ImplicitAPI):
         """
         fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
 
-        https://docs.alpaca.markets/reference/cryptobars
-        https://docs.alpaca.markets/reference/cryptolatestbars
+        https://docs.alpaca.markets/reference/cryptobars-1
+        https://docs.alpaca.markets/reference/cryptolatestbars-1
 
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int [params.until]: timestamp in ms of the latest candle to fetch
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param int [params.until]: inclusive timestamp in ms of the latest candle to fetch
+        :param str [params.page_token]: Alpaca cursor for the first historical bars request
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :param int [params.paginationCalls]: the maximum number of requests while following next_page_token, default 10 — when the cap is reached the result is silently truncated to the pages already fetched, so raise it for long ranges, 10 requests cover roughly 30 days of 1h candles
         :param str [params.loc]: crypto location, default: us
         :param str [params.method]: method, default: marketPublicGetV1beta3CryptoLocBars
@@ -783,19 +971,16 @@ class alpaca(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        marketId = self.safe_string(market, 'id')
+        marketId = market['id']
         loc = self.safe_string(params, 'loc', 'us')
         method = self.safe_string(params, 'method', 'marketPublicGetV1beta3CryptoLocBars')
-        paginate = False
-        query = None
-        paginate, query = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
-        paginationCalls, queryPagination = self.handle_option_integer_and_params(query, 'fetchOHLCV', 'paginationCalls', 10)
-        query = queryPagination
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
+        paginationCalls, queryPagination = self.handle_option_integer_and_params(paramsPaginate, 'fetchOHLCV', 'paginationCalls', 10)
         request = {
             'symbols': marketId,
             'loc': loc,
         }
-        query = self.omit(query, ['loc', 'method'])
+        query = self.omit(queryPagination, ['loc', 'method'])
         ohlcvs = None
         if method == 'marketPublicGetV1beta3CryptoLocBars':
             if limit is not None:
@@ -807,7 +992,8 @@ class alpaca(Exchange, ImplicitAPI):
                 query = self.omit(query, 'until')
                 request['end'] = self.iso8601(until)
             request['timeframe'] = self.safe_string(self.timeframes, timeframe, timeframe)
-            response = self.marketPublicGetV1beta3CryptoLocBars(self.extend(request, query))
+            barsRequest = self.extend(request, query)
+            response = self.marketPublicGetV1beta3CryptoLocBars(barsRequest)
             #
             #    {
             #        "bars": {
@@ -846,14 +1032,14 @@ class alpaca(Exchange, ImplicitAPI):
                     ohlcvsLength = len(ohlcvs)
                     if (pageToken is None) or ((limit is not None) and (ohlcvsLength >= limit)):
                         break
-                    request['page_token'] = pageToken
-                    response = self.marketPublicGetV1beta3CryptoLocBars(self.extend(request, query))
+                    barsRequest['page_token'] = pageToken
+                    response = self.marketPublicGetV1beta3CryptoLocBars(barsRequest)
                     bars = self.safe_dict(response, 'bars', {})
                     page = self.safe_list(bars, marketId, [])
                     pageLength = len(page)
                     if pageLength == 0:
                         break
-                    ohlcvs = self.array_concat(ohlcvs, page)
+                    ohlcvs = ((ohlcvs or []) + page)
                     pageToken = self.safe_string(response, 'next_page_token')
         elif method == 'marketPublicGetV1beta3CryptoLocLatestBars':
             response = self.marketPublicGetV1beta3CryptoLocLatestBars(self.extend(request, query))
@@ -880,7 +1066,7 @@ class alpaca(Exchange, ImplicitAPI):
             raise NotSupported(self.id + ' fetchOHLCV() does not support ' + method + ', marketPublicGetV1beta3CryptoLocBars and marketPublicGetV1beta3CryptoLocLatestBars are supported')
         return self.parse_ohlcvs(ohlcvs, market, timeframe, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #     {
         #        "c":22895,
@@ -896,12 +1082,12 @@ class alpaca(Exchange, ImplicitAPI):
         datetime = self.safe_string(ohlcv, 't')
         timestamp = self.parse8601(datetime)
         return [
-            timestamp,  # timestamp
-            self.safe_number(ohlcv, 'o'),  # open
-            self.safe_number(ohlcv, 'h'),  # high
-            self.safe_number(ohlcv, 'l'),  # low
-            self.safe_number(ohlcv, 'c'),  # close
-            self.safe_number(ohlcv, 'v'),  # volume
+            timestamp,
+            self.safe_number(ohlcv, 'o'),
+            self.safe_number(ohlcv, 'h'),
+            self.safe_number(ohlcv, 'l'),
+            self.safe_number(ohlcv, 'c'),
+            self.safe_number(ohlcv, 'v'),
         ]
 
     def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
@@ -1042,9 +1228,10 @@ class alpaca(Exchange, ImplicitAPI):
         uuid = self.uuid()
         parts = uuid.split('-')
         random_id = ''.join(parts)
-        defaultClientId = self.implode_params(clientOrderIdprefix, {'id': random_id})
-        clientOrderId = self.safe_string(params, 'clientOrderId', defaultClientId)
-        return clientOrderId
+        defaultClientId = self.implode_params(clientOrderIdprefix, {
+            'id': random_id,
+        })
+        return self.safe_string(params, 'clientOrderId', defaultClientId)
 
     def create_market_order_with_cost(self, symbol: str, side: OrderSide, cost: float, params: dict = {}) -> Order:
         """
@@ -1121,11 +1308,11 @@ class alpaca(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        id = self.safe_string(market, 'id')
+        id = market['id']
         request = {
             'symbol': id,
             'side': side,
-            'type': type,  # market, limit, stop_limit
+            'type': type,
         }
         triggerPrice = self.safe_string_2(params, 'triggerPrice', 'stop_price')
         if triggerPrice is not None:
@@ -1146,7 +1333,10 @@ class alpaca(Exchange, ImplicitAPI):
         paramsCost = self.omit(params, 'cost') if (cost is not None) else params
         defaultTIF, paramsTimeInForce = self.handle_option_string_and_params(paramsCost, 'createOrder', 'timeInForce')
         # the venue only accepts lowercase values, normalize the unified uppercase spellings
-        request['time_in_force'] = defaultTIF.lower() if (defaultTIF is not None) else defaultTIF
+        if defaultTIF is not None:
+            request['time_in_force'] = defaultTIF.lower()
+        else:
+            request['time_in_force'] = None
         paramsOmitted = self.omit(paramsTimeInForce, ['timeInForce', 'triggerPrice'])
         request['client_order_id'] = self.generate_client_order_id(paramsOmitted)
         order = self.traderPrivatePostV2Orders(self.extend(request, self.omit(paramsOmitted, ['clientOrderId'])))
@@ -1192,7 +1382,7 @@ class alpaca(Exchange, ImplicitAPI):
         """
         cancels an open order
 
-        https://docs.alpaca.markets/reference/deleteorderbyorderid
+        https://docs.alpaca.markets/reference/deleteorderbyorderid-1
 
         :param str id: order id
         :param str symbol: unified symbol of the market the order was made in
@@ -1215,7 +1405,7 @@ class alpaca(Exchange, ImplicitAPI):
         """
         cancel all open orders in a market
 
-        https://docs.alpaca.markets/reference/deleteallorders
+        https://docs.alpaca.markets/reference/deleteallorders-1
 
         :param str [symbol]: alpaca cancelAllOrders cannot setting symbol, it will cancel all open orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -1224,20 +1414,13 @@ class alpaca(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         response = self.traderPrivateDeleteV2Orders(params)
-        if isinstance(response, list):
-            return self.parse_orders(response)
-        else:
-            return [
-                self.safe_order({
-                    'info': response,
-                }),
-            ]
+        return self.parse_orders(response)
 
     def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
         fetches information on an order made by the user
 
-        https://docs.alpaca.markets/reference/getorderbyorderid
+        https://docs.alpaca.markets/reference/getorderbyorderid-1
 
         :param str id: the order id
         :param str symbol: unified symbol of the market the order was made in
@@ -1258,7 +1441,7 @@ class alpaca(Exchange, ImplicitAPI):
         """
         fetches information on multiple orders made by the user
 
-        https://docs.alpaca.markets/reference/getallorders
+        https://docs.alpaca.markets/reference/getallorders-1
 
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
@@ -1336,7 +1519,7 @@ class alpaca(Exchange, ImplicitAPI):
         """
         fetch all unfilled currently open orders
 
-        https://docs.alpaca.markets/reference/getallorders
+        https://docs.alpaca.markets/reference/getallorders-1
 
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
@@ -1355,7 +1538,7 @@ class alpaca(Exchange, ImplicitAPI):
         """
         fetches information on multiple closed orders made by the user
 
-        https://docs.alpaca.markets/reference/getallorders
+        https://docs.alpaca.markets/reference/getallorders-1
 
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
@@ -1461,7 +1644,7 @@ class alpaca(Exchange, ImplicitAPI):
         if feeValue is not None:
             fee = {
                 'cost': feeValue,
-                'currency': 'USD',  # commission is denominated per the account currency; crypto fills omit the field entirely — their fee is taken from the received asset, verified live 2026-09-15
+                'currency': 'USD',
             }
         orderType = self.safe_string(order, 'order_type')
         if orderType is not None:
@@ -1475,7 +1658,7 @@ class alpaca(Exchange, ImplicitAPI):
             'clientOrderId': self.safe_string(order, 'client_order_id'),
             'timestamp': timestamp,
             'datetime': datetime,
-            'lastTradeTimestamp': self.parse8601(self.safe_string(order, 'filled_at')),  # set on complete fills only — per-fill timestamps for partials come from the account activities used by fetchMyTrades, and updated_at also moves on non-fill transitions so it is no substitute
+            'lastTradeTimestamp': self.parse8601(self.safe_string(order, 'filled_at')),
             'status': status,
             'symbol': symbol,
             'type': orderType,
@@ -1502,16 +1685,16 @@ class alpaca(Exchange, ImplicitAPI):
             'new': 'open',
             'partially_filled': 'open',
             'activated': 'open',
-            'done_for_day': 'open',  # no more executions on that day, the order itself stays live
-            'stopped': 'open',  # a fill is guaranteed at a stated price but has not occurred yet
+            'done_for_day': 'open',
+            'stopped': 'open',
             'suspended': 'open',
             'held': 'open',
             'pending_replace': 'open',
             'pending_cancel': 'canceling',
             'filled': 'closed',
-            'calculated': 'closed',  # completed for the day, settlement calculations are pending
+            'calculated': 'closed',
             'canceled': 'canceled',
-            'replaced': 'canceled',  # the venue closes the replaced id and opens a new order id for the replacement
+            'replaced': 'canceled',
             'expired': 'expired',
             'rejected': 'rejected',
         }
@@ -1519,7 +1702,7 @@ class alpaca(Exchange, ImplicitAPI):
 
     def parse_time_in_force(self, timeInForce: Str) -> Str:
         timeInForces = {
-            'day': 'Day',  # equities-only value kept as-is deliberately: crypto orders reject it with 42210000, verified live 2026-09-13, and the unified set has no day spelling either way
+            'day': 'Day',
             'gtc': 'GTC',
             'ioc': 'IOC',
             'fok': 'FOK',
@@ -1640,7 +1823,7 @@ class alpaca(Exchange, ImplicitAPI):
 
     def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://docs.alpaca.markets/reference/listcryptofundingwallets
 
@@ -1687,7 +1870,7 @@ class alpaca(Exchange, ImplicitAPI):
         """
         make a withdrawal
 
-        https://docs.alpaca.markets/reference/createcryptotransferforaccount
+        https://docs.alpaca.markets/reference/createcryptotransferforaccount-1
 
         :param str code: unified currency code
         :param float amount: the amount to withdraw
@@ -1701,10 +1884,9 @@ class alpaca(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         currency = self.currency(code)
-        addressValue = address
         tagSuffix = self.safe_string(params, 'tag', '')
-        if tagSuffix != '':
-            addressValue = address + ':' + tagSuffix
+        taggedAddress = address + ':' + tagSuffix
+        addressValue = taggedAddress if (tagSuffix != '') else address
         request = {
             'asset': currency['id'],
             'address': addressValue,
@@ -1734,7 +1916,7 @@ class alpaca(Exchange, ImplicitAPI):
         super(alpaca, self).set_sandbox_mode(enable)
         self.options['sandboxMode'] = enable
 
-    def fetch_transactions_helper(self, type: str, code: Str, since: Int, limit: Int, params: object) -> list[Transaction]:
+    def fetch_transactions_helper(self, type: str, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         if self.markets is None:
             self.load_markets()
         currency = None
@@ -1760,20 +1942,7 @@ class alpaca(Exchange, ImplicitAPI):
             #         }
             #     ]
             #
-            filtered = []
-            ledger = []
-            if isinstance(activities, list):
-                ledger = activities
-            for i in range(0, len(ledger)):
-                entry = ledger[i]
-                activityType = self.safe_string(entry, 'activity_type')
-                amount = self.safe_string(entry, 'net_amount')
-                isIncoming = (activityType == 'CSD') or ((activityType == 'TRANS') and not Precise.string_lt(amount, '0'))
-                entryDirection = 'OUTGOING'
-                if isIncoming:
-                    entryDirection = 'INCOMING'
-                if (type == 'BOTH') or (entryDirection == type):
-                    filtered.append(entry)
+            filtered = self.filter_transfer_entries(activities, type, True)
             return self.parse_transactions(filtered, currency, since, limit, params)
         response = self.traderPrivateGetV2WalletsTransfers(params)
         #
@@ -1793,18 +1962,24 @@ class alpaca(Exchange, ImplicitAPI):
         #         "fees": "0.1"
         #     }
         #
-        results = []
-        transfers = []
-        if isinstance(response, list):
-            transfers = response
-        for i in range(0, len(transfers)):
-            entry = transfers[i]
-            direction = self.safe_string(entry, 'direction')
-            if direction == type:
-                results.append(entry)
-            elif type == 'BOTH':
-                results.append(entry)
+        results = self.filter_transfer_entries(response, type, False)
         return self.parse_transactions(results, currency, since, limit, params)
+
+    def filter_transfer_entries(self, response: dict | list, type: str, fromLedger: bool) -> list[dict]:
+        filtered = []
+        if not isinstance(response, list):
+            return filtered
+        for i in range(0, len(response)):
+            entry = self.safe_dict(response, i, {})
+            direction = self.safe_string(entry, 'direction')
+            if fromLedger:
+                activityType = self.safe_string(entry, 'activity_type')
+                amount = self.safe_string(entry, 'net_amount')
+                isIncoming = (activityType == 'CSD') or ((activityType == 'TRANS') and not Precise.string_lt(amount, '0'))
+                direction = 'INCOMING' if isIncoming else 'OUTGOING'
+            if (type == 'BOTH') or (direction == type):
+                filtered.append(entry)
+        return filtered
 
     def fetch_deposits_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
@@ -1978,7 +2153,7 @@ class alpaca(Exchange, ImplicitAPI):
             'INCOMING': 'deposit',
             'OUTGOING': 'withdrawal',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def fetch_balance(self, params: dict = {}) -> Balances:
         """
@@ -1989,8 +2164,8 @@ class alpaca(Exchange, ImplicitAPI):
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`. note that `info` is
- the composite `{account, positions}` wrapper of both raw venue payloads, not the bare account payload it was
- before crypto positions were included — read `info['account']['cash']` where `info['cash']` used to be read
+        the composite `{ account, positions }` wrapper of both raw venue payloads, not the bare account payload it was
+        before crypto positions were included — read `info['account']['cash']` where `info['cash']` used to be read
         """
         if self.markets is None:
             self.load_markets()
@@ -2077,7 +2252,9 @@ class alpaca(Exchange, ImplicitAPI):
         #
         account = self.safe_dict(response, 'account', {})
         positions = self.safe_list(response, 'positions', [])
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         currencyId = self.safe_string(account, 'currency')
         code = self.safe_currency_code(currencyId)
         if code is not None:
@@ -2115,7 +2292,7 @@ class alpaca(Exchange, ImplicitAPI):
         endpoint = '/' + self.implode_params(path, params)
         baseApiUrl = self.safe_string(self.urls['api'], api[0])
         if baseApiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         headersValue = {}
         if api[1] == 'private':
             self.check_required_credentials()
@@ -2131,9 +2308,14 @@ class alpaca(Exchange, ImplicitAPI):
                 headersValue['Content-Type'] = 'application/json'
         url = self.implode_hostname(baseApiUrl) + endpoint
         bodyResolved = bodyJson
-        return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersValue}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyResolved,
+            'headers': headersValue,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # default error handler
         # {
@@ -2153,5 +2335,4 @@ class alpaca(Exchange, ImplicitAPI):
             if (statusCode < 400) or not (codeAsString in self.httpExceptions):
                 # an error envelope must always throw — also for statuses the http-status handler has no entry for
                 raise ExchangeError(feedback)
-            # unmapped messages on the remaining error statuses fall through to the default http-status handler
         return None

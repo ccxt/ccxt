@@ -19,9 +19,9 @@ def test_is_dictionary():
         'id': 'sampleexchange',
     })
     # populated dict
-    assert(exchange.is_dictionary({
+    assert exchange.is_dictionary({
         'a': 1,
-    }))
+    })
     # populated list is not a dict
     assert not exchange.is_dictionary([1, 2, 3])
     # null is not a dict, in js typeof null is object so the explicit

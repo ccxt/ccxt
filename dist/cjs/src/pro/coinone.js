@@ -110,24 +110,19 @@ class coinone extends coinone$1["default"] {
         if ((base === undefined) || (quote === undefined)) {
             return;
         }
-        const symbol = this.symbol(base + '/' + quote);
+        const marketSymbol = base + '/' + quote;
+        const symbol = this.symbol(marketSymbol);
         const timestamp = this.safeInteger(data, 'timestamp');
-        let orderbook = this.safeValue(this.orderbooks, symbol);
-        if (orderbook === undefined) {
-            orderbook = this.orderBook();
+        if (!(symbol in this.orderbooks)) {
+            this.orderbooks[symbol] = this.orderBook();
         }
-        else {
-            orderbook.reset();
-        }
-        orderbook['symbol'] = symbol;
+        const orderbook = this.orderbooks[symbol];
+        orderbook.reset({ 'symbol': symbol, 'timestamp': timestamp });
         const asks = this.safeList(data, 'asks', []);
         const bids = this.safeList(data, 'bids', []);
         this.handleDeltas(orderbook['asks'], asks);
         this.handleDeltas(orderbook['bids'], bids);
-        orderbook['timestamp'] = timestamp;
-        orderbook['datetime'] = this.iso8601(timestamp);
         const messageHash = 'orderbook:' + symbol;
-        this.orderbooks[symbol] = orderbook;
         client.resolve(orderbook, messageHash);
     }
     handleDelta(bookside, delta) {
@@ -235,7 +230,8 @@ class coinone extends coinone$1["default"] {
         const quote = this.safeCurrencyCode(quoteId);
         let symbol = undefined;
         if ((base !== undefined) && (quote !== undefined)) {
-            symbol = this.symbol(base + '/' + quote);
+            const marketSymbol = base + '/' + quote;
+            symbol = this.symbol(marketSymbol);
         }
         return this.safeTicker({
             'symbol': symbol,
@@ -313,12 +309,11 @@ class coinone extends coinone$1["default"] {
         const data = this.safeDict(message, 'data', {});
         const trade = this.parseWsTrade(data);
         const symbol = this.safeString(trade, 'symbol', '');
-        let stored = this.safeValue(this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            stored = new Cache.ArrayCache(limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new Cache.ArrayCache(limit);
         }
+        const stored = this.trades[symbol];
         stored.append(trade);
         const messageHash = 'trade:' + symbol;
         client.resolve(stored, messageHash);
@@ -393,24 +388,14 @@ class coinone extends coinone$1["default"] {
         }
         if (type === 'DATA') {
             const topic = this.safeString(message, 'channel', '');
-            const methods = {
-                'ORDERBOOK': this.handleOrderBook,
-                'TICKER': this.handleTicker,
-                'TRADE': this.handleTrades,
-            };
-            const exacMethod = this.safeValue(methods, topic);
-            if (exacMethod !== undefined) {
-                exacMethod.call(this, client, message);
-                return;
+            if (topic.indexOf('ORDERBOOK') >= 0) {
+                this.handleOrderBook(client, message);
             }
-            const keys = Object.keys(methods);
-            for (let i = 0; i < keys.length; i++) {
-                const key = keys[i];
-                if (topic.indexOf(key) >= 0) {
-                    const method = methods[key];
-                    method.call(this, client, message);
-                    return;
-                }
+            else if (topic.indexOf('TICKER') >= 0) {
+                this.handleTicker(client, message);
+            }
+            else if (topic.indexOf('TRADE') >= 0) {
+                this.handleTrades(client, message);
             }
         }
     }

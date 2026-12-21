@@ -10,6 +10,8 @@ sys.path.append(root + '/python')
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 # ----------------------------------------------------------------------------
+import asyncio
+import ccxt.async_support as ccxt  # noqa: E402
 
 
 async def example():
@@ -18,7 +20,7 @@ async def example():
         'secret': 'MY_SECRET',
     })
     # exchange.setSandboxMode (true);
-    # exchange.verbose = true; # uncomment for debugging purposes if necessary
+    # exchange.verbose = true; // uncomment for debugging purposes if necessary
     await exchange.load_markets()
     symbol = 'BTC/USDT:USDT'
     order_type = 'market'
@@ -27,7 +29,7 @@ async def example():
     price = None
     reduce_only = True
     trailing_amount = 100
-    # const trailingTriggerPrice = undefined; # not supported on all exchanges
+    # const trailingTriggerPrice = undefined; // not supported on all exchanges
     params = {
         'reduceOnly': reduce_only,
         'trailingAmount': trailing_amount,
@@ -41,8 +43,6 @@ async def example():
         print(create_order)
     except Exception as e:
         print(str(e))
-
     await exchange.close()
-
 
 asyncio.run(example())

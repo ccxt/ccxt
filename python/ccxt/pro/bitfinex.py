@@ -4,13 +4,13 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
-from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
 import hashlib
-from ccxt.base.types import Balances, Int, Market, Order, OrderBook, Str, Ticker, Trade
+from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
+from ccxt.base.types import BalanceAccount, Balances, Int, Market, Order, OrderBook, Str, Ticker, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ChecksumError
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.precise import Precise
 
 
@@ -52,7 +52,7 @@ class bitfinex(ccxt.async_support.bitfinex):
             },
         })
 
-    async def subscribe(self, channel: str, symbol: str, params: dict = {}):
+    async def subscribe(self, channel: str, symbol: str, params: dict = {}) -> object:
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
@@ -65,20 +65,24 @@ class bitfinex(ccxt.async_support.bitfinex):
             'channel': channel,
             'symbol': marketId,
         }
-        result = await self.watch(url, messageHash, self.deep_extend(request, params), messageHash, {'checksum': False})
+        result = await self.watch(url, messageHash, self.deep_extend(request, params), messageHash, {
+            'checksum': False,
+        })
         checksum = self.safe_bool(self.options, 'checksum', True)
         if (checksum) and (channel == 'book'):
             sub = client.subscriptions[messageHash]
             subChecksum = self.safe_bool(sub, 'checksum', False)
             if (sub is not None) and not subChecksum:
-                client.subscriptions[messageHash]['checksum'] = True
+                subUpdated = self.extend({}, sub)
+                subUpdated['checksum'] = True
+                client.subscriptions[messageHash] = subUpdated
                 await client.send({
                     'event': 'conf',
                     'flags': 131072,
                 })
         return result
 
-    async def un_subscribe(self, channel: str, topic: str, symbol: str, params: dict = {}):
+    async def un_subscribe(self, channel: str, topic: str, symbol: str, params: dict = {}) -> object:
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
@@ -104,7 +108,7 @@ class bitfinex(ccxt.async_support.bitfinex):
         }
         return await self.watch(url, messageHash, self.deep_extend(request, params), messageHash, subscription)
 
-    async def subscribe_private(self, messageHash: str):
+    async def subscribe_private(self, messageHash: str) -> object:
         if self.markets is None:
             await self.load_markets()
         await self.authenticate()
@@ -143,7 +147,7 @@ class bitfinex(ccxt.async_support.bitfinex):
             limitResolved = ohlcv.getLimit(symbolValue, limit)
         return self.filter_by_since_limit(ohlcv, since, limitResolved, 0, True)
 
-    async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params: dict = {}):
+    async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params: dict = {}) -> object:
         """
         unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
         :param str symbol: unified symbol of the market to fetch OHLCV data for
@@ -179,7 +183,7 @@ class bitfinex(ccxt.async_support.bitfinex):
         }
         return await self.watch(url, messageHash, self.deep_extend(request, params), messageHash, subscription)
 
-    def handle_ohlcv(self, client: Client, message: list[object], subscription: dict):
+    def handle_ohlcv(self, client: Client, message: list, subscription: dict):
         #
         # initial snapshot
         #   [
@@ -226,14 +230,7 @@ class bitfinex(ccxt.async_support.bitfinex):
         #   ]
         #
         data = self.safe_list(message, 1, [])
-        ohlcvs = []
         first = self.safe_list(data, 0)
-        if first is not None:
-            # snapshot
-            ohlcvs = data
-        else:
-            # update
-            ohlcvs = [data]
         channel = self.safe_string(subscription, 'channel', '')
         key = self.safe_string(subscription, 'key', '')
         keyParts = key.split(':')
@@ -241,18 +238,25 @@ class bitfinex(ccxt.async_support.bitfinex):
         marketId = self.safe_string(keyParts, 2, '')
         market = self.safe_market(marketId)
         timeframe = self.find_timeframe(interval)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         messageHash = channel + ':' + interval + ':' + marketId
-        self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
-        stored = self.safe_value(self.ohlcvs[symbol], timeframe)
-        if stored is None:
+        if timeframe is None:
+            return
+        symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
+        if not (timeframe in symbolOhlcvs):
             limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
-            stored = ArrayCacheByTimestamp(limit)
-            self.ohlcvs[symbol][timeframe] = stored
-        ohlcvsLength = len(ohlcvs)
-        for i in range(0, ohlcvsLength):
-            parsed = self.parse_ohlcv(self.safe_list(ohlcvs, ohlcvsLength - i - 1), market)
-            stored.append(parsed)
+            self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+            self.ohlcvs[symbol][timeframe] = ArrayCacheByTimestamp(limit)
+        stored = self.ohlcvs[symbol][timeframe]
+        if first is not None:
+            # snapshot
+            dataLength = len(data)
+            for i in range(0, dataLength):
+                parsed = self.parse_ohlcv(self.safe_list(data, dataLength - i - 1), market)
+                stored.append(parsed)
+        else:
+            # update
+            stored.append(self.parse_ohlcv(data, market))
         client.resolve(stored, messageHash)
 
     async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
@@ -270,14 +274,14 @@ class bitfinex(ccxt.async_support.bitfinex):
             limitResolved = trades.getLimit(symbol, limit)
         return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
 
-    def un_watch_trades(self, symbol: str, params={}) -> object:
+    async def un_watch_trades(self, symbol: str, params: dict = {}) -> object:
         """
         unWatches the list of most recent trades for a particular symbol
         :param str symbol: unified symbol of the market to fetch trades for
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
-        return self.un_subscribe('trades', 'trades', symbol, params)
+        return await self.un_subscribe('trades', 'trades', symbol, params)
 
     async def watch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -301,25 +305,25 @@ class bitfinex(ccxt.async_support.bitfinex):
             limitResolved = trades.getLimit(symbol, limit)
         return self.filter_by_symbol_since_limit(trades, symbol, since, limitResolved, True)
 
-    def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
+    async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
         watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
         :param str symbol: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        return self.subscribe('ticker', symbol, params)
+        return await self.subscribe('ticker', symbol, params)
 
-    def un_watch_ticker(self, symbol: str, params={}) -> object:
+    async def un_watch_ticker(self, symbol: str, params: dict = {}) -> object:
         """
         unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
         :param str symbol: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        return self.un_subscribe('ticker', 'ticker', symbol, params)
+        return await self.un_subscribe('ticker', 'ticker', symbol, params)
 
-    def handle_my_trade(self, client: Client, message: list[object], subscription: dict = {}):
+    def handle_my_trade(self, client: Client, message: list, subscription: dict = {}):
         #
         # trade execution
         # [
@@ -343,7 +347,9 @@ class bitfinex(ccxt.async_support.bitfinex):
         #
         name = 'myTrade'
         data = self.safe_list(message, 2)
-        trade = self.parse_ws_trade({'result': data})
+        trade = self.parse_ws_trade({
+            'result': data,
+        })
         symbol = trade['symbol']
         market = self.market(symbol)
         marketId = self.safe_string(market, 'id', '')
@@ -359,7 +365,7 @@ class bitfinex(ccxt.async_support.bitfinex):
         # specific subscription
         client.resolve(tradesArray, messageHash)
 
-    def handle_trades(self, client: Client, message: list[object], subscription: dict):
+    def handle_trades(self, client: Client, message: list, subscription: dict):
         #
         # initial snapshot
         #
@@ -394,11 +400,10 @@ class bitfinex(ccxt.async_support.bitfinex):
         marketId = self.safe_string(subscription, 'symbol', '')
         market = self.safe_market(marketId)
         tradesLimit = self.safe_integer(self.options, 'tradesLimit', 1000)
-        symbol = market['symbol']
-        stored = self.safe_value(self.trades, symbol)
-        if stored is None:
-            stored = ArrayCache(tradesLimit)
-            self.trades[symbol] = stored
+        symbol = self.safe_string(market, 'symbol', '')
+        if not (symbol in self.trades):
+            self.trades[symbol] = ArrayCache(tradesLimit)
+        stored = self.trades[symbol]
         messageLength = len(message)
         if messageLength == 2:
             # initial snapshot
@@ -407,7 +412,9 @@ class bitfinex(ccxt.async_support.bitfinex):
             length = len(trades)
             for i in range(0, length):
                 index = length - i - 1
-                parsed = self.parse_ws_trade({'result': self.safe_list(trades, index)}, market)
+                parsed = self.parse_ws_trade({
+                    'result': self.safe_list(trades, index),
+                }, market)
                 stored.append(parsed)
         else:
             # update
@@ -417,7 +424,9 @@ class bitfinex(ccxt.async_support.bitfinex):
                 # since te and tu updates are duplicated on the public stream
                 return
             trade = self.safe_list(message, 2, [])
-            parsed = self.parse_ws_trade({'result': trade}, market)
+            parsed = self.parse_ws_trade({
+                'result': trade,
+            }, market)
             stored.append(parsed)
         if channel is not None:
             messageHash = channel + ':' + marketId
@@ -524,7 +533,7 @@ class bitfinex(ccxt.async_support.bitfinex):
             'fee': fee,
         }, marketResolved)
 
-    def handle_ticker(self, client: Client, message: list[object], subscription: dict):
+    def handle_ticker(self, client: Client, message: list, subscription: dict):
         #
         # [
         #    340432, // channel ID
@@ -568,7 +577,7 @@ class bitfinex(ccxt.async_support.bitfinex):
         #     ]
         #
         marketResolved = self.safe_market(None, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol', '')
         last = self.safe_string(ticker, 6)
         change = self.safe_string(ticker, 4)
         return self.safe_ticker({
@@ -596,7 +605,7 @@ class bitfinex(ccxt.async_support.bitfinex):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -604,20 +613,20 @@ class bitfinex(ccxt.async_support.bitfinex):
         """
         if limit is not None:
             if (limit != 25) and (limit != 100):
-                raise ExchangeError(self.id + ' watchOrderBook limit argument must be None, 25 or 100')
-        options = self.safe_dict(self.options, 'watchOrderBook', {})
+                raise ExchangeError(self.id + ' watchOrderBook limit argument must be undefined, 25 or 100')
+        options = self.options['watchOrderBook']
         prec = self.safe_string(options, 'prec', 'P0')
         freq = self.safe_string(options, 'freq', 'F0')
         request = {
-            'prec': prec,  # string, level of price aggregation, 'P0', 'P1', 'P2', 'P3', 'P4', default P0
-            'freq': freq,  # string, frequency of updates 'F0' = realtime, 'F1' = 2 seconds, default is 'F0'
+            'prec': prec,
+            'freq': freq,
         }
         if limit is not None:
             request['len'] = limit  # string, number of price points, '25', '100', default = '25'
         orderbook = await self.subscribe('book', symbol, self.deep_extend(request, params))
         return orderbook.limit()
 
-    def handle_order_book(self, client: Client, message: list[object], subscription: dict):
+    def handle_order_book(self, client: Client, message: list, subscription: dict):
         #
         # first message (snapshot)
         #
@@ -663,13 +672,13 @@ class bitfinex(ccxt.async_support.bitfinex):
             if isRaw:
                 deltas = self.safe_list(message, 1, [])
                 for i in range(0, len(deltas)):
-                    delta = deltas[i]
-                    delta2 = self.safe_number(delta, 2)
+                    rawDelta = deltas[i]
+                    delta2 = self.safe_number(rawDelta, 2)
                     size = -delta2 if (delta2 is not None and delta2 < 0) else delta2
                     side = 'asks' if (delta2 is not None and delta2 < 0) else 'bids'
                     bookside = orderbook[side]
-                    idString = self.safe_string(delta, 0)
-                    price = self.safe_float(delta, 1)
+                    idString = self.safe_string(rawDelta, 0)
+                    price = self.safe_float(rawDelta, 1)
                     bookside.storeArray([price, size, idString])
             else:
                 deltas = self.safe_list(message, 1, [])
@@ -688,7 +697,7 @@ class bitfinex(ccxt.async_support.bitfinex):
             client.resolve(orderbook, messageHash)
         else:
             orderbook = self.orderbooks[symbol]
-            deltas = self.safe_value(message, 1)
+            deltas = self.safe_list(message, 1)
             orderbookItem = self.orderbooks[symbol]
             if isRaw:
                 price = self.safe_string(deltas, 1)
@@ -710,7 +719,7 @@ class bitfinex(ccxt.async_support.bitfinex):
                 bookside.storeArray([self.parse_number(price), self.parse_number(size), self.parse_number(counter)])
             client.resolve(orderbook, messageHash)
 
-    def handle_checksum(self, client: Client, message: list[object], subscription: dict):
+    def handle_checksum(self, client: Client, message: list, subscription: dict):
         #
         # [ 173904, "cs", -890884919 ]
         #
@@ -718,9 +727,9 @@ class bitfinex(ccxt.async_support.bitfinex):
         symbol = self.safe_symbol(marketId)
         channel = 'book'
         messageHash = channel + ':' + marketId
-        book = self.safe_dict(self.orderbooks, symbol)
-        if book is None:
+        if not (symbol in self.orderbooks):
             return
+        book = self.orderbooks[symbol]
         depth = 25  # covers the first 25 bids and asks
         stringArray = []
         bids = book['bids']
@@ -733,13 +742,21 @@ class bitfinex(ccxt.async_support.bitfinex):
             bid = self.safe_list(bids, i)
             ask = self.safe_list(asks, i)
             if bid is not None:
-                stringArray.append(self.number_to_string(self.safe_number(bid, idToCheck)))
-                stringArray.append(self.number_to_string(self.safe_number(bid, 1)))
+                bidId = self.number_to_string(self.safe_number(bid, idToCheck))
+                if bidId is not None:
+                    stringArray.append(bidId)
+                bidAmount = self.number_to_string(self.safe_number(bid, 1))
+                if bidAmount is not None:
+                    stringArray.append(bidAmount)
             if ask is not None:
-                stringArray.append(self.number_to_string(self.safe_number(ask, idToCheck)))
+                askId = self.number_to_string(self.safe_number(ask, idToCheck))
+                if askId is not None:
+                    stringArray.append(askId)
                 aski1 = self.safe_number(ask, 1)
                 if aski1 is not None:
-                    stringArray.append(self.number_to_string(-aski1))
+                    askAmount = self.number_to_string(-aski1)
+                    if askAmount is not None:
+                        stringArray.append(askAmount)
         payload = ':'.join(stringArray)
         localChecksum = self.crc32(payload, True)
         responseChecksum = self.safe_integer(message, 2)
@@ -755,7 +772,7 @@ class bitfinex(ccxt.async_support.bitfinex):
         """
         watch balance and get the amount of funds available for trading or funds locked in orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: spot or contract if not provided self.options['defaultType'] is used
+        :param str [params.type]: spot or contract if not provided this.options['defaultType'] is used
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
         if self.markets is None:
@@ -764,7 +781,7 @@ class bitfinex(ccxt.async_support.bitfinex):
         messageHash = 'balance:' + balanceType
         return await self.subscribe_private(messageHash)
 
-    def handle_balance(self, client: Client, message: list[object], subscription: dict):
+    def handle_balance(self, client: Client, message: list, subscription: dict):
         #
         # snapshot (exchange + margin together)
         #   [
@@ -828,14 +845,15 @@ class bitfinex(ccxt.async_support.bitfinex):
         #   ]
         #
         updateType = self.safe_string(message, 1)
-        data = []
-        if updateType == 'ws':
-            data = self.safe_list(message, 2)
-        else:
-            data = [self.safe_list(message, 2)]
+        payload = self.safe_list(message, 2, [])
+        isSnapshot = (updateType == 'ws')
+        snapshotLength = len(payload)
+        balancesLength = snapshotLength if isSnapshot else 1
         updatedTypes = {}
-        for i in range(0, len(data)):
-            rawBalance = data[i]
+        for i in range(0, balancesLength):
+            rawBalance = self.safe_list(message, 2, [])
+            if isSnapshot:
+                rawBalance = self.safe_list(payload, i, [])
             currencyId = self.safe_string(rawBalance, 1)
             code = self.safe_currency_code(currencyId)
             balance = self.parse_ws_balance(rawBalance)
@@ -844,15 +862,15 @@ class bitfinex(ccxt.async_support.bitfinex):
             if code is not None:
                 oldBalance[code] = balance
             oldBalance['info'] = message
-            self.balance[balanceType] = self.safe_balance(oldBalance)
-            updatedTypes[balanceType] = True
+            self.balance[(balanceType)] = self.safe_balance(oldBalance)
+            updatedTypes[(balanceType)] = True
         updatesKeys = list(updatedTypes.keys())
         for i in range(0, len(updatesKeys)):
             type = updatesKeys[i]
             messageHash = 'balance:' + type
             client.resolve(self.balance[type], messageHash)
 
-    def parse_ws_balance(self, balance: list):
+    def parse_ws_balance(self, balance: list) -> BalanceAccount:
         #
         #     [
         #         "exchange",
@@ -896,12 +914,13 @@ class bitfinex(ccxt.async_support.bitfinex):
         subMessageHash = self.safe_string(client.subscriptions, unSubChannel, '')
         subscription = self.safe_dict(client.subscriptions, 'unsubscribe:' + subMessageHash)
         del client.subscriptions[unSubChannel]
-        messageHashes = self.safe_list(subscription, 'messageHashes', [])
+        messageHashes = self.safe_string_list(subscription, ['messageHashes'])
         subMessageHashes = self.safe_list(subscription, 'subMessageHashes', [])
-        for i in range(0, len(messageHashes)):
-            messageHash = messageHashes[i]
-            subHash = subMessageHashes[i]
-            self.clean_unsubscription(client, subHash, messageHash)
+        if messageHashes is not None:
+            for i in range(0, len(messageHashes)):
+                messageHash = messageHashes[i]
+                subHash = self.safe_string(subMessageHashes, i)
+                self.clean_unsubscription(client, subHash, messageHash)
         self.clean_cache(subscription)
         return True
 
@@ -926,7 +945,7 @@ class bitfinex(ccxt.async_support.bitfinex):
         #  }
         #
         channelId = self.safe_string(message, 'chanId', '')
-        client.subscriptions[channelId] = message
+        client.subscriptions[(channelId)] = message
         # store the opposite direction too for unWatch
         mappings = {
             'book': 'orderbook',
@@ -948,13 +967,12 @@ class bitfinex(ccxt.async_support.bitfinex):
                 client.subscriptions[subId] = channelId
         return message
 
-    async def authenticate(self, params: dict = {}):
+    async def authenticate(self, params: dict = {}) -> bool:
         url = self.urls['api']['ws']['private']
         client = self.client(url)
         messageHash = 'authenticated'
         future = client.reusableFuture(messageHash)
-        authenticated = self.safe_value(client.subscriptions, messageHash)
-        if authenticated is None:
+        if self.safe_bool(client.subscriptions, messageHash) is None:
             # the auth nonce shares the increasing-nonce requirement (and the counter) with REST requests signed by the same key
             nonce = self.incrementing_nonce()
             payload = 'AUTH' + str(nonce)
@@ -976,7 +994,7 @@ class bitfinex(ccxt.async_support.bitfinex):
         status = self.safe_string(message, 'status')
         if status == 'OK':
             # we resolve the future here permanently so authentication only happens once
-            future = self.safe_value(client.futures, messageHash)
+            future = client.futures[messageHash]
             future.resolve(True)
         else:
             error = AuthenticationError(self.json(message))
@@ -1007,7 +1025,7 @@ class bitfinex(ccxt.async_support.bitfinex):
             limitResolved = orders.getLimit(symbol, limit)
         return self.filter_by_symbol_since_limit(orders, symbol, since, limitResolved, True)
 
-    def handle_orders(self, client: Client, message: list[object], subscription: dict):
+    def handle_orders(self, client: Client, message: list, subscription: dict):
         #
         # limit order
         #    [
@@ -1060,13 +1078,12 @@ class bitfinex(ccxt.async_support.bitfinex):
             if snapshotLength == 0:
                 return
             for i in range(0, len(data)):
-                value = data[i]
-                parsed = self.parse_ws_order(value)
+                parsed = self.parse_ws_order_row(self.safe_list(data, i, []))
                 symbol = self.safe_string(parsed, 'symbol', '')
                 symbolIds[symbol] = True
                 orders.append(parsed)
         else:
-            parsed = self.parse_ws_order(data)
+            parsed = self.parse_ws_order_row(data)
             orders.append(parsed)
             symbol = self.safe_string(parsed, 'symbol', '')
             symbolIds[symbol] = True
@@ -1089,7 +1106,7 @@ class bitfinex(ccxt.async_support.bitfinex):
         }
         return self.safe_string(statuses, status, status)
 
-    def parse_ws_order(self, order: list, market: Market = None) -> Order:
+    def parse_ws_order_row(self, order: list, market: Market = None) -> Order:
         #
         #   [
         #       97084883506, // order id
@@ -1181,29 +1198,23 @@ class bitfinex(ccxt.async_support.bitfinex):
         subscription = self.safe_dict(client.subscriptions, channelId, {})
         channel = self.safe_string(subscription, 'channel')
         name = self.safe_string(message, 1)
-        publicMethods = {
-            'book': self.handle_order_book,
-            'cs': self.handle_checksum,
-            'candles': self.handle_ohlcv,
-            'ticker': self.handle_ticker,
-            'trades': self.handle_trades,
-        }
-        privateMethods = {
-            'os': self.handle_orders,
-            'ou': self.handle_orders,
-            'on': self.handle_orders,
-            'oc': self.handle_orders,
-            'wu': self.handle_balance,
-            'ws': self.handle_balance,
-            'tu': self.handle_my_trade,
-        }
-        method = None
         if channelId == '0':
-            method = self.safe_value(privateMethods, name)
-        else:
-            method = self.safe_value_2(publicMethods, name, channel)
-        if method is not None:
-            method(client, message, subscription)
+            if (name == 'os') or (name == 'ou') or (name == 'on') or (name == 'oc'):
+                self.handle_orders(client, message, subscription)
+            elif (name == 'wu') or (name == 'ws'):
+                self.handle_balance(client, message, subscription)
+            elif name == 'tu':
+                self.handle_my_trade(client, message, subscription)
+        elif name == 'cs':
+            self.handle_checksum(client, message, subscription)
+        elif channel == 'book':
+            self.handle_order_book(client, message, subscription)
+        elif channel == 'candles':
+            self.handle_ohlcv(client, message, subscription)
+        elif channel == 'ticker':
+            self.handle_ticker(client, message, subscription)
+        elif channel == 'trades':
+            self.handle_trades(client, message, subscription)
 
     def handle_message(self, client: Client, message: dict):
         #
@@ -1239,6 +1250,6 @@ class bitfinex(ccxt.async_support.bitfinex):
                 'unsubscribed': self.handle_unsubscription_status,
                 'auth': self.handle_authentication_message,
             }
-            method = self.safe_value(methods, event)
-            if method is not None:
+            if event in methods:
+                method = methods[event]
                 method(client, message)

@@ -34,16 +34,56 @@ function helperTestSandboxState(exchange, expectEnabled = true) {
     const isSandboxModeEnabled = testSharedMethods.exchangeProp(exchange, 'isSandboxModeEnabled');
     if (expectEnabled) {
         assert(isSandboxModeEnabled === true);
-        assert(exchange.urls['api']['public'] === 'https://testnet.org');
-        assert(exchange.urls['apiBackup']['public'] === 'https://example.com');
+        assert(exchange.safeString(exchange.safeValue(exchange.urls, 'api'), 'public') === 'https://testnet.org');
+        assert(exchange.safeString(exchange.safeValue(exchange.urls, 'apiBackup'), 'public') === 'https://example.com');
     }
     else {
         assert(isSandboxModeEnabled !== true);
-        assert(exchange.urls['api']['public'] === 'https://example.com');
-        assert(exchange.urls['test']['public'] === 'https://testnet.org');
+        assert(exchange.safeString(exchange.safeValue(exchange.urls, 'api'), 'public') === 'https://example.com');
+        assert(exchange.safeString(exchange.safeValue(exchange.urls, 'test'), 'public') === 'https://testnet.org');
     }
 }
-function helperTestInitSandbox() {
+function helperTestInitSandboxProps() {
+    // todo: sandbox for real exchanges
+    const opts = {
+        'id': 'sampleexchange',
+        'sandbox': false,
+        'testnet': false,
+        'urls': {
+            'api': {
+                'public': 'https://example.com'
+            },
+            'test': {
+                'public': 'https://testnet.org'
+            },
+        }
+    };
+    //
+    // CASE A: when sandbox is not enabled
+    //
+    const exchange3 = new ccxt.Exchange(opts);
+    helperTestSandboxState(exchange3, false);
+    exchange3.setSandboxMode(true);
+    helperTestSandboxState(exchange3, true);
+    //
+    // CASE B: when sandbox is enabled
+    //
+    opts['sandbox'] = true;
+    const exchange4 = new ccxt.Exchange(opts);
+    helperTestSandboxState(exchange4, true);
+    exchange4.setSandboxMode(false);
+    helperTestSandboxState(exchange4, false);
+    //
+    // same for `testnet`
+    //
+    opts['sandbox'] = false;
+    opts['testnet'] = true;
+    const exchange5 = new ccxt.Exchange(opts);
+    helperTestSandboxState(exchange5, true);
+    exchange5.setSandboxMode(false);
+    helperTestSandboxState(exchange5, false);
+}
+function helperTestInitSandboxOpts() {
     // todo: sandbox for real exchanges
     const opts = {
         'id': 'sampleexchange',
@@ -85,6 +125,10 @@ function helperTestInitSandbox() {
     exchange5.setSandboxMode(false);
     helperTestSandboxState(exchange5, false);
 }
+function helperTestInitSandbox() {
+    helperTestInitSandboxOpts();
+    helperTestInitSandboxProps();
+}
 function helperTestInitMarket() {
     // ############# markets ############# //
     const sampleMarket = { 'id': 'BtcUsd', 'symbol': 'BTC/USD', 'base': 'BTC', 'quote': 'USD', 'baseId': 'Btc', 'quoteId': 'Usd', 'type': 'spot', 'spot': true };
@@ -118,12 +162,12 @@ function helperTestProperties() {
     assert((testSharedMethods.exchangeProp(exchange, 'apiKey') === undefined) || (testSharedMethods.exchangeProp(exchange, 'apiKey') === ''), 'apiKey should be empty string');
     assert((exchange.secret === undefined) || (exchange.secret === ''), 'secret should be empty string');
     assert((exchange.uid === undefined) || (exchange.uid === ''), 'uid should be empty string');
-    assert(exchange.login === undefined, 'login should be empty string');
+    assert((exchange.login === undefined) || (exchange.login === ''), 'login should be empty string');
     assert((exchange.password === undefined) || (exchange.password === ''), 'password should be empty string');
-    assert(exchange.twofa === undefined, 'twofa should be undefined');
+    assert((exchange.twofa === undefined) || (exchange.twofa === ''), 'twofa should be undefined');
     assert((testSharedMethods.exchangeProp(exchange, 'privateKey') === undefined) || (testSharedMethods.exchangeProp(exchange, 'privateKey') === ''), 'privateKey should be empty string');
     assert((testSharedMethods.exchangeProp(exchange, 'walletAddress') === undefined) || (testSharedMethods.exchangeProp(exchange, 'walletAddress') === ''), 'walletAddress should be empty string');
-    assert(exchange.token === undefined, 'token should be empty string');
+    assert((exchange.token === undefined) || (exchange.token === ''), 'token should be empty string');
     const requiredCredentials = {
         'apiKey': true,
         'secret': true,

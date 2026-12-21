@@ -6,33 +6,33 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.okx import ImplicitAPI
 import hashlib
-from ccxt.base.types import Account, Balances, BorrowInterest, Conversion, CrossBorrowRate, Currencies, Currency, CurrencyInterface, DepositAddress, DepositAddresses, FundingHistory, Greeks, AllGreeks, Int, LedgerEntry, Leverage, LeverageTier, LongShortRatio, MarginModification, MarginLoan, Market, Num, Option, OptionChain, Order, OrderBook, OrderRequest, CancellationRequest, OrderSide, OrderType, Position, PositionModeInfo, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OpenInterests, Trade, TradingFeeInterface, DepositWithdrawFees, Transaction, FundingRateHistory, MarketInterface, TransferEntry
+from ccxt.base.types import Account, AllGreeks, Balances, Bool, BorrowInterest, CancellationRequest, Conversion, CrossBorrowRate, CrossBorrowRates, Currencies, Currency, DepositAddress, DepositAddresses, DepositWithdrawFees, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Greeks, Int, LedgerEntry, Leverage, LeverageTier, LongShortRatio, MarginLoan, MarginModification, Market, MarketInterface, Num, OpenInterest, OpenInterests, Option, OptionChain, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Status, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry
 from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import AccountNotEnabled
-from ccxt.base.errors import AccountSuspended
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import OperationRejected
 from ccxt.base.errors import ManualInteractionNeeded
-from ccxt.base.errors import RestrictedLocation
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidAddress
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import OnMaintenance
+from ccxt.base.errors import RequestTimeout
+from ccxt.base.errors import ExchangeNotAvailable
+from ccxt.base.errors import AccountSuspended
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import PermissionDenied
+from ccxt.base.errors import InvalidNonce
+from ccxt.base.errors import BadSymbol
 from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import AccountNotEnabled
 from ccxt.base.errors import ContractUnavailable
-from ccxt.base.errors import NotSupported
+from ccxt.base.errors import RestrictedLocation
+from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import CancelPending
+from ccxt.base.errors import InvalidAddress
+from ccxt.base.errors import OperationRejected
 from ccxt.base.errors import NetworkError
 from ccxt.base.errors import DDoSProtection
-from ccxt.base.errors import RateLimitExceeded
-from ccxt.base.errors import ExchangeNotAvailable
-from ccxt.base.errors import OnMaintenance
-from ccxt.base.errors import InvalidNonce
-from ccxt.base.errors import RequestTimeout
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import NotSupported
 from ccxt.base.errors import NullResponse
-from ccxt.base.errors import CancelPending
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -45,7 +45,7 @@ class okx(Exchange, ImplicitAPI):
             'name': 'OKX',
             'countries': ['CN', 'US'],
             'version': 'v5',
-            'rateLimit': 110,  # 100 plus 10% tolerance because of #26973
+            'rateLimit': 110,
             'pro': True,
             'certified': True,
             'has': {
@@ -199,7 +199,7 @@ class okx(Exchange, ImplicitAPI):
                 '1M': '1M',
                 '3M': '3M',
             },
-            'hostname': 'www.okx.com',  # or aws.okx.com
+            'hostname': 'www.okx.com',
             'urls': {
                 'logo': 'https://user-images.githubusercontent.com/1294454/152485636-38b19e4a-bece-4dec-979a-5982859ffc04.jpg',
                 'api': {
@@ -222,520 +222,1471 @@ class okx(Exchange, ImplicitAPI):
                 'public': {
                     'get': {
                         # market
-                        'market/tickers': {'cost': 1},
-                        'market/ticker': {'cost': 1},
-                        'market/books': {'cost': 1 / 2},
-                        'market/books-full': {'cost': 2},
-                        'market/books-rpi': {'cost': 1 / 2},
-                        'market/candles': {'cost': 1 / 2},
-                        'market/history-candles': {'cost': 1},
-                        'market/trades': {'cost': 1 / 5},
-                        'market/history-trades': {'cost': 2},
-                        'market/option/instrument-family-trades': {'cost': 1},
-                        'market/platform-24-volume': {'cost': 10},
-                        'market/call-auction-detail': {'cost': 1},  # deprecated, use call-auction-details
-                        'market/call-auction-details': {'cost': 1},
-                        'market/books-sbe': {'cost': 10},
-                        'market/block-tickers': {'cost': 1},
-                        'market/block-ticker': {'cost': 1},
-                        'market/sprd-ticker': {'cost': 1},
-                        'market/sprd-candles': {'cost': 1 / 2},
-                        'market/sprd-history-candles': {'cost': 1},
-                        'market/index-tickers': {'cost': 1},
-                        'market/index-candles': {'cost': 1},
-                        'market/history-index-candles': {'cost': 2},
-                        'market/mark-price-candles': {'cost': 1},
-                        'market/history-mark-price-candles': {'cost': 1},
-                        'market/exchange-rate': {'cost': 20},
-                        'market/index-components': {'cost': 1},
-                        'market/open-oracle': {'cost': 50},  # not documented
-                        'market/books-lite': {'cost': 5 / 3},  # deprecated
+                        'market/tickers': {
+                            'cost': 1,
+                        },
+                        'market/ticker': {
+                            'cost': 1,
+                        },
+                        'market/books': {
+                            'cost': 1 / 2,
+                        },
+                        'market/books-full': {
+                            'cost': 2,
+                        },
+                        'market/books-rpi': {
+                            'cost': 1 / 2,
+                        },
+                        'market/candles': {
+                            'cost': 1 / 2,
+                        },
+                        'market/history-candles': {
+                            'cost': 1,
+                        },
+                        'market/trades': {
+                            'cost': 1 / 5,
+                        },
+                        'market/history-trades': {
+                            'cost': 2,
+                        },
+                        'market/option/instrument-family-trades': {
+                            'cost': 1,
+                        },
+                        'market/platform-24-volume': {
+                            'cost': 10,
+                        },
+                        'market/call-auction-detail': {
+                            'cost': 1,
+                        },
+                        'market/call-auction-details': {
+                            'cost': 1,
+                        },
+                        'market/books-sbe': {
+                            'cost': 10,
+                        },
+                        'market/block-tickers': {
+                            'cost': 1,
+                        },
+                        'market/block-ticker': {
+                            'cost': 1,
+                        },
+                        'market/sprd-ticker': {
+                            'cost': 1,
+                        },
+                        'market/sprd-candles': {
+                            'cost': 1 / 2,
+                        },
+                        'market/sprd-history-candles': {
+                            'cost': 1,
+                        },
+                        'market/index-tickers': {
+                            'cost': 1,
+                        },
+                        'market/index-candles': {
+                            'cost': 1,
+                        },
+                        'market/history-index-candles': {
+                            'cost': 2,
+                        },
+                        'market/mark-price-candles': {
+                            'cost': 1,
+                        },
+                        'market/history-mark-price-candles': {
+                            'cost': 1,
+                        },
+                        'market/exchange-rate': {
+                            'cost': 20,
+                        },
+                        'market/index-components': {
+                            'cost': 1,
+                        },
+                        'market/open-oracle': {
+                            'cost': 50,
+                        },
+                        'market/books-lite': {
+                            'cost': 5 / 3,
+                        },
                         # public
-                        'public/option-trades': {'cost': 1},
-                        'public/block-trades': {'cost': 1},
-                        'public/instruments': {'cost': 1},
-                        'public/estimated-price': {'cost': 2},
-                        'public/delivery-exercise-history': {'cost': 1 / 2},
-                        'public/estimated-settlement-info': {'cost': 2},
-                        'public/settlement-history': {'cost': 1 / 2},
-                        'public/funding-rate': {'cost': 2},
-                        'public/funding-rate-history': {'cost': 2},
-                        'public/open-interest': {'cost': 1},
-                        'public/price-limit': {'cost': 1},
-                        'public/opt-summary': {'cost': 1},
-                        'public/discount-rate-interest-free-quota': {'cost': 10},
-                        'public/time': {'cost': 2},
-                        'public/mark-price': {'cost': 2},
-                        'public/position-tiers': {'cost': 2},
-                        'public/interest-rate-loan-quota': {'cost': 10},
-                        'public/underlying': {'cost': 1},
-                        'public/insurance-fund': {'cost': 2},
-                        'public/convert-contract-coin': {'cost': 2},
-                        'public/instrument-tick-bands': {'cost': 4},
-                        'public/premium-history': {'cost': 1},
-                        'public/economic-calendar': {'cost': 50},
-                        'public/market-data-history': {'cost': 4},
-                        'public/event-contract/events': {'cost': 1},
-                        'public/event-contract/markets': {'cost': 1},
-                        'public/event-contract/series': {'cost': 1},
-                        'public/vip-interest-rate-loan-quota': {'cost': 10},  # not documented
-                        'public/mm-instrument-types': {'cost': 4},
-                        'public/delta-hedge-currencies': {'cost': 1},
-                        'public/corporate-actions': {'cost': 1},
+                        'public/option-trades': {
+                            'cost': 1,
+                        },
+                        'public/block-trades': {
+                            'cost': 1,
+                        },
+                        'public/instruments': {
+                            'cost': 1,
+                        },
+                        'public/estimated-price': {
+                            'cost': 2,
+                        },
+                        'public/delivery-exercise-history': {
+                            'cost': 1 / 2,
+                        },
+                        'public/estimated-settlement-info': {
+                            'cost': 2,
+                        },
+                        'public/settlement-history': {
+                            'cost': 1 / 2,
+                        },
+                        'public/funding-rate': {
+                            'cost': 2,
+                        },
+                        'public/funding-rate-history': {
+                            'cost': 2,
+                        },
+                        'public/open-interest': {
+                            'cost': 1,
+                        },
+                        'public/price-limit': {
+                            'cost': 1,
+                        },
+                        'public/opt-summary': {
+                            'cost': 1,
+                        },
+                        'public/discount-rate-interest-free-quota': {
+                            'cost': 10,
+                        },
+                        'public/time': {
+                            'cost': 2,
+                        },
+                        'public/mark-price': {
+                            'cost': 2,
+                        },
+                        'public/position-tiers': {
+                            'cost': 2,
+                        },
+                        'public/interest-rate-loan-quota': {
+                            'cost': 10,
+                        },
+                        'public/underlying': {
+                            'cost': 1,
+                        },
+                        'public/insurance-fund': {
+                            'cost': 2,
+                        },
+                        'public/convert-contract-coin': {
+                            'cost': 2,
+                        },
+                        'public/instrument-tick-bands': {
+                            'cost': 4,
+                        },
+                        'public/premium-history': {
+                            'cost': 1,
+                        },
+                        'public/economic-calendar': {
+                            'cost': 50,
+                        },
+                        'public/market-data-history': {
+                            'cost': 4,
+                        },
+                        'public/event-contract/events': {
+                            'cost': 1,
+                        },
+                        'public/event-contract/markets': {
+                            'cost': 1,
+                        },
+                        'public/event-contract/series': {
+                            'cost': 1,
+                        },
+                        'public/vip-interest-rate-loan-quota': {
+                            'cost': 10,
+                        },
+                        'public/mm-instrument-types': {
+                            'cost': 4,
+                        },
+                        'public/delta-hedge-currencies': {
+                            'cost': 1,
+                        },
+                        'public/corporate-actions': {
+                            'cost': 1,
+                        },
                         # rubik
-                        'rubik/stat/trading-data/support-coin': {'cost': 4},
-                        'rubik/stat/contracts/open-interest-history': {'cost': 2},
-                        'rubik/stat/taker-volume': {'cost': 4},
-                        'rubik/stat/taker-volume-contract': {'cost': 4},
-                        'rubik/stat/margin/loan-ratio': {'cost': 4},
-                        'rubik/stat/contracts/long-short-account-ratio-contract-top-trader': {'cost': 4},
-                        'rubik/stat/contracts/long-short-position-ratio-contract-top-trader': {'cost': 4},
-                        'rubik/stat/contracts/long-short-account-ratio-contract': {'cost': 4},
-                        'rubik/stat/contracts/long-short-account-ratio': {'cost': 4},
-                        'rubik/stat/contracts/open-interest-volume': {'cost': 4},
-                        'rubik/stat/option/open-interest-volume': {'cost': 4},
-                        'rubik/stat/option/open-interest-volume-ratio': {'cost': 4},
-                        'rubik/stat/option/open-interest-volume-expiry': {'cost': 4},
-                        'rubik/stat/option/open-interest-volume-strike': {'cost': 4},
-                        'rubik/stat/option/taker-block-volume': {'cost': 4},
+                        'rubik/stat/trading-data/support-coin': {
+                            'cost': 4,
+                        },
+                        'rubik/stat/contracts/open-interest-history': {
+                            'cost': 2,
+                        },
+                        'rubik/stat/taker-volume': {
+                            'cost': 4,
+                        },
+                        'rubik/stat/taker-volume-contract': {
+                            'cost': 4,
+                        },
+                        'rubik/stat/margin/loan-ratio': {
+                            'cost': 4,
+                        },
+                        'rubik/stat/contracts/long-short-account-ratio-contract-top-trader': {
+                            'cost': 4,
+                        },
+                        'rubik/stat/contracts/long-short-position-ratio-contract-top-trader': {
+                            'cost': 4,
+                        },
+                        'rubik/stat/contracts/long-short-account-ratio-contract': {
+                            'cost': 4,
+                        },
+                        'rubik/stat/contracts/long-short-account-ratio': {
+                            'cost': 4,
+                        },
+                        'rubik/stat/contracts/open-interest-volume': {
+                            'cost': 4,
+                        },
+                        'rubik/stat/option/open-interest-volume': {
+                            'cost': 4,
+                        },
+                        'rubik/stat/option/open-interest-volume-ratio': {
+                            'cost': 4,
+                        },
+                        'rubik/stat/option/open-interest-volume-expiry': {
+                            'cost': 4,
+                        },
+                        'rubik/stat/option/open-interest-volume-strike': {
+                            'cost': 4,
+                        },
+                        'rubik/stat/option/taker-block-volume': {
+                            'cost': 4,
+                        },
                         # system
-                        'system/status': {'cost': 50},
+                        'system/status': {
+                            'cost': 50,
+                        },
                         # sprd
-                        'sprd/spreads': {'cost': 1},
-                        'sprd/books': {'cost': 1},
-                        'sprd/public-trades': {'cost': 1},
-                        'sprd/ticker': {'cost': 1},  # not documented
-                        'tradingBot/grid/ai-param': {'cost': 1},
-                        'tradingBot/grid/min-investment': {'cost': 1},
-                        'tradingBot/public/rsi-back-testing': {'cost': 1},
-                        'tradingBot/grid/grid-quantity': {'cost': 4},
-                        'asset/exchange-list': {'cost': 5 / 3},
-                        'finance/staking-defi/eth/apy-history': {'cost': 5 / 3},
-                        'finance/staking-defi/sol/apy-history': {'cost': 5 / 3},
-                        'finance/savings/lending-rate-summary': {'cost': 5 / 3},
-                        'finance/savings/lending-rate-history': {'cost': 5 / 3},
-                        'finance/fixed-loan/lending-offers': {'cost': 10 / 3},  # not documented
-                        'finance/fixed-loan/lending-apy-history': {'cost': 10 / 3},  # not documented
-                        'finance/fixed-loan/pending-lending-volume': {'cost': 10 / 3},  # not documented
+                        'sprd/spreads': {
+                            'cost': 1,
+                        },
+                        'sprd/books': {
+                            'cost': 1,
+                        },
+                        'sprd/public-trades': {
+                            'cost': 1,
+                        },
+                        'sprd/ticker': {
+                            'cost': 1,
+                        },
+                        'tradingBot/grid/ai-param': {
+                            'cost': 1,
+                        },
+                        'tradingBot/grid/min-investment': {
+                            'cost': 1,
+                        },
+                        'tradingBot/public/rsi-back-testing': {
+                            'cost': 1,
+                        },
+                        'tradingBot/grid/grid-quantity': {
+                            'cost': 4,
+                        },
+                        'asset/exchange-list': {
+                            'cost': 5 / 3,
+                        },
+                        'finance/staking-defi/eth/apy-history': {
+                            'cost': 5 / 3,
+                        },
+                        'finance/staking-defi/sol/apy-history': {
+                            'cost': 5 / 3,
+                        },
+                        'finance/savings/lending-rate-summary': {
+                            'cost': 5 / 3,
+                        },
+                        'finance/savings/lending-rate-history': {
+                            'cost': 5 / 3,
+                        },
+                        'finance/fixed-loan/lending-offers': {
+                            'cost': 10 / 3,
+                        },
+                        'finance/fixed-loan/lending-apy-history': {
+                            'cost': 10 / 3,
+                        },
+                        'finance/fixed-loan/pending-lending-volume': {
+                            'cost': 10 / 3,
+                        },
                         # public broker
-                        'finance/sfp/dcd/products': {'cost': 2 / 3},  # not documented
+                        'finance/sfp/dcd/products': {
+                            'cost': 2 / 3,
+                        },
                         # copytrading
-                        'copytrading/public-config': {'cost': 4},
-                        'copytrading/public-lead-traders': {'cost': 4},
-                        'copytrading/public-weekly-pnl': {'cost': 4},
-                        'copytrading/public-pnl': {'cost': 4},
-                        'copytrading/public-stats': {'cost': 4},
-                        'copytrading/public-preference-currency': {'cost': 4},
-                        'copytrading/public-current-subpositions': {'cost': 4},
-                        'copytrading/public-subpositions-history': {'cost': 4},
-                        'copytrading/public-copy-traders': {'cost': 4},
-                        'support/announcements': {'cost': 4},
-                        'support/announcements-types': {'cost': 20},  # typo, use announcement-types
-                        'support/announcement-types': {'cost': 20},
+                        'copytrading/public-config': {
+                            'cost': 4,
+                        },
+                        'copytrading/public-lead-traders': {
+                            'cost': 4,
+                        },
+                        'copytrading/public-weekly-pnl': {
+                            'cost': 4,
+                        },
+                        'copytrading/public-pnl': {
+                            'cost': 4,
+                        },
+                        'copytrading/public-stats': {
+                            'cost': 4,
+                        },
+                        'copytrading/public-preference-currency': {
+                            'cost': 4,
+                        },
+                        'copytrading/public-current-subpositions': {
+                            'cost': 4,
+                        },
+                        'copytrading/public-subpositions-history': {
+                            'cost': 4,
+                        },
+                        'copytrading/public-copy-traders': {
+                            'cost': 4,
+                        },
+                        'support/announcements': {
+                            'cost': 4,
+                        },
+                        'support/announcements-types': {
+                            'cost': 20,
+                        },
+                        'support/announcement-types': {
+                            'cost': 20,
+                        },
                     },
                     'post': {
-                        'tradingBot/grid/min-investment': {'cost': 1},  # public
+                        'tradingBot/grid/min-investment': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
                         # rfq
-                        'rfq/counterparties': {'cost': 4},
-                        'rfq/maker-instrument-settings': {'cost': 4},
-                        'rfq/mmp-config': {'cost': 4},
-                        'rfq/rfqs': {'cost': 10},
-                        'rfq/quotes': {'cost': 10},
-                        'rfq/trades': {'cost': 4},
-                        'rfq/public-trades': {'cost': 4},
+                        'rfq/counterparties': {
+                            'cost': 4,
+                        },
+                        'rfq/maker-instrument-settings': {
+                            'cost': 4,
+                        },
+                        'rfq/mmp-config': {
+                            'cost': 4,
+                        },
+                        'rfq/rfqs': {
+                            'cost': 10,
+                        },
+                        'rfq/quotes': {
+                            'cost': 10,
+                        },
+                        'rfq/trades': {
+                            'cost': 4,
+                        },
+                        'rfq/public-trades': {
+                            'cost': 4,
+                        },
                         # sprd
-                        'sprd/order': {'cost': 1},
-                        'sprd/orders-pending': {'cost': 2},
-                        'sprd/orders-history': {'cost': 1},
-                        'sprd/orders-history-archive': {'cost': 1},
-                        'sprd/trades': {'cost': 1},
+                        'sprd/order': {
+                            'cost': 1,
+                        },
+                        'sprd/orders-pending': {
+                            'cost': 2,
+                        },
+                        'sprd/orders-history': {
+                            'cost': 1,
+                        },
+                        'sprd/orders-history-archive': {
+                            'cost': 1,
+                        },
+                        'sprd/trades': {
+                            'cost': 1,
+                        },
                         # trade
-                        'trade/order': {'cost': 1 / 3},
-                        'trade/orders-pending': {'cost': 1 / 3},
-                        'trade/orders-history': {'cost': 1 / 2},
-                        'trade/orders-history-archive': {'cost': 1},
-                        'trade/fills': {'cost': 1 / 3},
-                        'trade/fills-history': {'cost': 2},
-                        'trade/fills-archive': {'cost': 2},  # not documented
-                        'trade/order-algo': {'cost': 1},
-                        'trade/orders-algo-pending': {'cost': 1},
-                        'trade/orders-algo-history': {'cost': 1},
-                        'trade/easy-convert-currency-list': {'cost': 20},
-                        'trade/easy-convert-history': {'cost': 20},
-                        'trade/one-click-repay-currency-list': {'cost': 20},
-                        'trade/one-click-repay-currency-list-v2': {'cost': 20},
-                        'trade/one-click-repay-history': {'cost': 20},
-                        'trade/one-click-repay-history-v2': {'cost': 20},
-                        'trade/account-rate-limit': {'cost': 1},
+                        'trade/order': {
+                            'cost': 1 / 3,
+                        },
+                        'trade/orders-pending': {
+                            'cost': 1 / 3,
+                        },
+                        'trade/orders-history': {
+                            'cost': 1 / 2,
+                        },
+                        'trade/orders-history-archive': {
+                            'cost': 1,
+                        },
+                        'trade/fills': {
+                            'cost': 1 / 3,
+                        },
+                        'trade/fills-history': {
+                            'cost': 2,
+                        },
+                        'trade/fills-archive': {
+                            'cost': 2,
+                        },
+                        'trade/order-algo': {
+                            'cost': 1,
+                        },
+                        'trade/orders-algo-pending': {
+                            'cost': 1,
+                        },
+                        'trade/orders-algo-history': {
+                            'cost': 1,
+                        },
+                        'trade/easy-convert-currency-list': {
+                            'cost': 20,
+                        },
+                        'trade/easy-convert-history': {
+                            'cost': 20,
+                        },
+                        'trade/one-click-repay-currency-list': {
+                            'cost': 20,
+                        },
+                        'trade/one-click-repay-currency-list-v2': {
+                            'cost': 20,
+                        },
+                        'trade/one-click-repay-history': {
+                            'cost': 20,
+                        },
+                        'trade/one-click-repay-history-v2': {
+                            'cost': 20,
+                        },
+                        'trade/account-rate-limit': {
+                            'cost': 1,
+                        },
                         # asset
-                        'asset/currencies': {'cost': 5 / 3},
-                        'asset/balances': {'cost': 5 / 3},
-                        'asset/non-tradable-assets': {'cost': 5 / 3},
-                        'asset/asset-valuation': {'cost': 10},
-                        'asset/transfer-state': {'cost': 1},
-                        'asset/bills': {'cost': 5 / 3},
-                        'asset/bills-history': {'cost': 10},
-                        'asset/deposit-lightning': {'cost': 5},  # not documented
-                        'asset/deposit-address': {'cost': 5 / 3},
-                        'asset/deposit-history': {'cost': 5 / 3},
-                        'asset/withdrawal-history': {'cost': 5 / 3},
-                        'asset/deposit-withdraw-status': {'cost': 20},
-                        'asset/monthly-statement': {'cost': 2},
-                        'asset/convert/currencies': {'cost': 5 / 3},
-                        'asset/convert/currency-pair': {'cost': 5 / 3},
-                        'asset/convert/history': {'cost': 5 / 3},
+                        'asset/currencies': {
+                            'cost': 5 / 3,
+                        },
+                        'asset/balances': {
+                            'cost': 5 / 3,
+                        },
+                        'asset/non-tradable-assets': {
+                            'cost': 5 / 3,
+                        },
+                        'asset/asset-valuation': {
+                            'cost': 10,
+                        },
+                        'asset/transfer-state': {
+                            'cost': 1,
+                        },
+                        'asset/bills': {
+                            'cost': 5 / 3,
+                        },
+                        'asset/bills-history': {
+                            'cost': 10,
+                        },
+                        'asset/deposit-lightning': {
+                            'cost': 5,
+                        },
+                        'asset/deposit-address': {
+                            'cost': 5 / 3,
+                        },
+                        'asset/deposit-history': {
+                            'cost': 5 / 3,
+                        },
+                        'asset/withdrawal-history': {
+                            'cost': 5 / 3,
+                        },
+                        'asset/deposit-withdraw-status': {
+                            'cost': 20,
+                        },
+                        'asset/travel-rule/get-locked': {
+                            'cost': 10 / 3,
+                        },
+                        'asset/monthly-statement': {
+                            'cost': 2,
+                        },
+                        'asset/convert/currencies': {
+                            'cost': 5 / 3,
+                        },
+                        'asset/convert/currency-pair': {
+                            'cost': 5 / 3,
+                        },
+                        'asset/convert/history': {
+                            'cost': 5 / 3,
+                        },
                         # fiat
-                        'fiat/deposit-payment-methods': {'cost': 10 / 3},
-                        'fiat/withdrawal-payment-methods': {'cost': 10 / 3},
-                        'fiat/deposit-order-history': {'cost': 10 / 3},
-                        'fiat/deposit': {'cost': 10 / 3},
-                        'fiat/withdrawal-order-history': {'cost': 10 / 3},
-                        'fiat/withdrawal': {'cost': 10 / 3},
-                        'fiat/buy-sell/currencies': {'cost': 5 / 3},
-                        'fiat/buy-sell/currency-pair': {'cost': 5 / 3},
-                        'fiat/buy-sell/history': {'cost': 5 / 3},
+                        'fiat/deposit-payment-methods': {
+                            'cost': 10 / 3,
+                        },
+                        'fiat/withdrawal-payment-methods': {
+                            'cost': 10 / 3,
+                        },
+                        'fiat/deposit-order-history': {
+                            'cost': 10 / 3,
+                        },
+                        'fiat/deposit': {
+                            'cost': 10 / 3,
+                        },
+                        'fiat/withdrawal-order-history': {
+                            'cost': 10 / 3,
+                        },
+                        'fiat/withdrawal': {
+                            'cost': 10 / 3,
+                        },
+                        'fiat/buy-sell/currencies': {
+                            'cost': 5 / 3,
+                        },
+                        'fiat/buy-sell/currency-pair': {
+                            'cost': 5 / 3,
+                        },
+                        'fiat/buy-sell/history': {
+                            'cost': 5 / 3,
+                        },
                         # account
-                        'account/instruments': {'cost': 1},
-                        'account/balance': {'cost': 2},
-                        'account/positions': {'cost': 2},
-                        'account/positions-history': {'cost': 2},
-                        'account/account-position-risk': {'cost': 2},
-                        'account/bills': {'cost': 2},
-                        'account/bills-archive': {'cost': 4},
-                        'account/bills-history-archive': {'cost': 2},
-                        'account/config': {'cost': 4},
-                        'account/subtypes': {'cost': 4},
-                        'account/max-size': {'cost': 1},
-                        'account/max-avail-size': {'cost': 1},
-                        'account/leverage-info': {'cost': 1},
-                        'account/adjust-leverage-info': {'cost': 4},
-                        'account/max-loan': {'cost': 1},
-                        'account/trade-fee': {'cost': 4},
-                        'account/interest-accrued': {'cost': 4},
-                        'account/interest-rate': {'cost': 4},
-                        'account/max-withdrawal': {'cost': 1},
-                        'account/risk-state': {'cost': 2},
-                        'account/interest-limits': {'cost': 4},
-                        'account/spot-borrow-repay-history': {'cost': 4},
-                        'account/greeks': {'cost': 2},
-                        'account/position-tiers': {'cost': 2},
-                        'account/set-account-switch-precheck': {'cost': 4},
-                        'account/collateral-assets': {'cost': 4},
-                        'account/mmp-config': {'cost': 4},
-                        'account/move-positions-history': {'cost': 10},
-                        'account/precheck-set-delta-neutral': {'cost': 20},
-                        'account/quick-margin-borrow-repay-history': {'cost': 4},
-                        'account/borrow-repay-history': {'cost': 4},
-                        'account/vip-interest-accrued': {'cost': 4},  # not documented
-                        'account/vip-interest-deducted': {'cost': 4},  # not documented
-                        'account/vip-loan-order-list': {'cost': 4},  # not documented
-                        'account/vip-loan-order-detail': {'cost': 4},  # not documented
-                        'account/fixed-loan/borrowing-limit': {'cost': 4},  # not documented
-                        'account/fixed-loan/borrowing-quote': {'cost': 5},  # not documented
-                        'account/fixed-loan/borrowing-orders-list': {'cost': 5},  # not documented
-                        'account/spot-manual-borrow-repay': {'cost': 30},  # not documented
-                        'account/set-auto-repay': {'cost': 4},  # not documented
+                        'account/instruments': {
+                            'cost': 1,
+                        },
+                        'account/balance': {
+                            'cost': 2,
+                        },
+                        'account/positions': {
+                            'cost': 2,
+                        },
+                        'account/positions-history': {
+                            'cost': 2,
+                        },
+                        'account/account-position-risk': {
+                            'cost': 2,
+                        },
+                        'account/bills': {
+                            'cost': 2,
+                        },
+                        'account/bills-archive': {
+                            'cost': 4,
+                        },
+                        'account/bills-history-archive': {
+                            'cost': 2,
+                        },
+                        'account/config': {
+                            'cost': 4,
+                        },
+                        'account/subtypes': {
+                            'cost': 4,
+                        },
+                        'account/max-size': {
+                            'cost': 1,
+                        },
+                        'account/max-avail-size': {
+                            'cost': 1,
+                        },
+                        'account/leverage-info': {
+                            'cost': 1,
+                        },
+                        'account/adjust-leverage-info': {
+                            'cost': 4,
+                        },
+                        'account/max-loan': {
+                            'cost': 1,
+                        },
+                        'account/trade-fee': {
+                            'cost': 4,
+                        },
+                        'account/interest-accrued': {
+                            'cost': 4,
+                        },
+                        'account/interest-rate': {
+                            'cost': 4,
+                        },
+                        'account/max-withdrawal': {
+                            'cost': 1,
+                        },
+                        'account/risk-state': {
+                            'cost': 2,
+                        },
+                        'account/interest-limits': {
+                            'cost': 4,
+                        },
+                        'account/spot-borrow-repay-history': {
+                            'cost': 4,
+                        },
+                        'account/greeks': {
+                            'cost': 2,
+                        },
+                        'account/position-tiers': {
+                            'cost': 2,
+                        },
+                        'account/set-account-switch-precheck': {
+                            'cost': 4,
+                        },
+                        'account/collateral-assets': {
+                            'cost': 4,
+                        },
+                        'account/mmp-config': {
+                            'cost': 4,
+                        },
+                        'account/move-positions-history': {
+                            'cost': 10,
+                        },
+                        'account/precheck-set-delta-neutral': {
+                            'cost': 20,
+                        },
+                        'account/quick-margin-borrow-repay-history': {
+                            'cost': 4,
+                        },
+                        'account/borrow-repay-history': {
+                            'cost': 4,
+                        },
+                        'account/vip-interest-accrued': {
+                            'cost': 4,
+                        },
+                        'account/vip-interest-deducted': {
+                            'cost': 4,
+                        },
+                        'account/vip-loan-order-list': {
+                            'cost': 4,
+                        },
+                        'account/vip-loan-order-detail': {
+                            'cost': 4,
+                        },
+                        'account/fixed-loan/borrowing-limit': {
+                            'cost': 4,
+                        },
+                        'account/fixed-loan/borrowing-quote': {
+                            'cost': 5,
+                        },
+                        'account/fixed-loan/borrowing-orders-list': {
+                            'cost': 5,
+                        },
+                        'account/spot-manual-borrow-repay': {
+                            'cost': 30,
+                        },
+                        'account/set-auto-repay': {
+                            'cost': 4,
+                        },
                         # subaccount
-                        'users/subaccount/list': {'cost': 10},
-                        'account/subaccount/balances': {'cost': 10 / 3},
-                        'asset/subaccount/balances': {'cost': 10 / 3},
-                        'account/subaccount/max-withdrawal': {'cost': 1},
-                        'asset/subaccount/bills': {'cost': 5 / 3},
-                        'asset/subaccount/managed-subaccount-bills': {'cost': 5 / 3},
-                        'users/entrust-subaccount-list': {'cost': 10},
-                        'account/subaccount/interest-limits': {'cost': 4},
-                        'users/subaccount/apikey': {'cost': 10},
+                        'users/subaccount/list': {
+                            'cost': 10,
+                        },
+                        'account/subaccount/balances': {
+                            'cost': 10 / 3,
+                        },
+                        'asset/subaccount/balances': {
+                            'cost': 10 / 3,
+                        },
+                        'account/subaccount/max-withdrawal': {
+                            'cost': 1,
+                        },
+                        'asset/subaccount/bills': {
+                            'cost': 5 / 3,
+                        },
+                        'asset/subaccount/managed-subaccount-bills': {
+                            'cost': 5 / 3,
+                        },
+                        'users/entrust-subaccount-list': {
+                            'cost': 10,
+                        },
+                        'account/subaccount/interest-limits': {
+                            'cost': 4,
+                        },
+                        'users/subaccount/apikey': {
+                            'cost': 10,
+                        },
                         # grid trading
-                        'tradingBot/grid/orders-algo-pending': {'cost': 1},
-                        'tradingBot/grid/orders-algo-history': {'cost': 1},
-                        'tradingBot/grid/orders-algo-details': {'cost': 1},
-                        'tradingBot/grid/sub-orders': {'cost': 1},
-                        'tradingBot/grid/positions': {'cost': 1},
-                        'tradingBot/grid/ai-param': {'cost': 1},
-                        'tradingBot/signal/signals': {'cost': 1},
-                        'tradingBot/signal/orders-algo-details': {'cost': 1},
-                        'tradingBot/signal/orders-algo-pending': {'cost': 1},
-                        'tradingBot/signal/orders-algo-history': {'cost': 1},
-                        'tradingBot/signal/positions': {'cost': 1},
-                        'tradingBot/signal/positions-history': {'cost': 2},
-                        'tradingBot/signal/sub-orders': {'cost': 1},
-                        'tradingBot/signal/event-history': {'cost': 1},
-                        'tradingBot/recurring/orders-algo-pending': {'cost': 1},
-                        'tradingBot/recurring/orders-algo-history': {'cost': 1},
-                        'tradingBot/recurring/orders-algo-details': {'cost': 1},
-                        'tradingBot/recurring/sub-orders': {'cost': 1},
-                        'tradingBot/dca/ongoing-list': {'cost': 1},
-                        'tradingBot/dca/history-list': {'cost': 1},
-                        'tradingBot/dca/orders': {'cost': 1},
-                        'tradingBot/dca/position-details': {'cost': 1},
-                        'tradingBot/dca/cycle-list': {'cost': 1},
+                        'tradingBot/grid/orders-algo-pending': {
+                            'cost': 1,
+                        },
+                        'tradingBot/grid/orders-algo-history': {
+                            'cost': 1,
+                        },
+                        'tradingBot/grid/orders-algo-details': {
+                            'cost': 1,
+                        },
+                        'tradingBot/grid/sub-orders': {
+                            'cost': 1,
+                        },
+                        'tradingBot/grid/positions': {
+                            'cost': 1,
+                        },
+                        'tradingBot/grid/ai-param': {
+                            'cost': 1,
+                        },
+                        'tradingBot/signal/signals': {
+                            'cost': 1,
+                        },
+                        'tradingBot/signal/orders-algo-details': {
+                            'cost': 1,
+                        },
+                        'tradingBot/signal/orders-algo-pending': {
+                            'cost': 1,
+                        },
+                        'tradingBot/signal/orders-algo-history': {
+                            'cost': 1,
+                        },
+                        'tradingBot/signal/positions': {
+                            'cost': 1,
+                        },
+                        'tradingBot/signal/positions-history': {
+                            'cost': 2,
+                        },
+                        'tradingBot/signal/sub-orders': {
+                            'cost': 1,
+                        },
+                        'tradingBot/signal/event-history': {
+                            'cost': 1,
+                        },
+                        'tradingBot/recurring/orders-algo-pending': {
+                            'cost': 1,
+                        },
+                        'tradingBot/recurring/orders-algo-history': {
+                            'cost': 1,
+                        },
+                        'tradingBot/recurring/orders-algo-details': {
+                            'cost': 1,
+                        },
+                        'tradingBot/recurring/sub-orders': {
+                            'cost': 1,
+                        },
+                        'tradingBot/dca/ongoing-list': {
+                            'cost': 1,
+                        },
+                        'tradingBot/dca/history-list': {
+                            'cost': 1,
+                        },
+                        'tradingBot/dca/orders': {
+                            'cost': 1,
+                        },
+                        'tradingBot/dca/position-details': {
+                            'cost': 1,
+                        },
+                        'tradingBot/dca/cycle-list': {
+                            'cost': 1,
+                        },
                         # earn
-                        'finance/savings/balance': {'cost': 5 / 3},
-                        'finance/savings/lending-history': {'cost': 5 / 3},
-                        'finance/staking-defi/offers': {'cost': 10 / 3},
-                        'finance/staking-defi/orders-active': {'cost': 10 / 3},
-                        'finance/staking-defi/orders-history': {'cost': 10 / 3},
+                        'finance/savings/balance': {
+                            'cost': 5 / 3,
+                        },
+                        'finance/savings/lending-history': {
+                            'cost': 5 / 3,
+                        },
+                        'finance/staking-defi/offers': {
+                            'cost': 10 / 3,
+                        },
+                        'finance/staking-defi/orders-active': {
+                            'cost': 10 / 3,
+                        },
+                        'finance/staking-defi/orders-history': {
+                            'cost': 10 / 3,
+                        },
                         # eth staking
-                        'finance/staking-defi/eth/product-info': {'cost': 10 / 3},
-                        'finance/staking-defi/eth/balance': {'cost': 5 / 3},
-                        'finance/staking-defi/eth/purchase-redeem-history': {'cost': 5 / 3},
-                        'finance/staking-defi/sol/product-info': {'cost': 10 / 3},
-                        'finance/staking-defi/sol/balance': {'cost': 5 / 3},
-                        'finance/staking-defi/sol/purchase-redeem-history': {'cost': 5 / 3},
-                        'finance/flexible-loan/borrow-currencies': {'cost': 4},
-                        'finance/flexible-loan/collateral-assets': {'cost': 4},
-                        'finance/flexible-loan/max-collateral-redeem-amount': {'cost': 4},
-                        'finance/flexible-loan/loan-info': {'cost': 4},
-                        'finance/flexible-loan/loan-history': {'cost': 4},
-                        'finance/flexible-loan/interest-accrued': {'cost': 4},
-                        'finance/flexible-loan/emode-info': {'cost': 4},
+                        'finance/staking-defi/eth/product-info': {
+                            'cost': 10 / 3,
+                        },
+                        'finance/staking-defi/eth/balance': {
+                            'cost': 5 / 3,
+                        },
+                        'finance/staking-defi/eth/purchase-redeem-history': {
+                            'cost': 5 / 3,
+                        },
+                        'finance/staking-defi/sol/product-info': {
+                            'cost': 10 / 3,
+                        },
+                        'finance/staking-defi/sol/balance': {
+                            'cost': 5 / 3,
+                        },
+                        'finance/staking-defi/sol/purchase-redeem-history': {
+                            'cost': 5 / 3,
+                        },
+                        'finance/flexible-loan/borrow-currencies': {
+                            'cost': 4,
+                        },
+                        'finance/flexible-loan/collateral-assets': {
+                            'cost': 4,
+                        },
+                        'finance/flexible-loan/max-collateral-redeem-amount': {
+                            'cost': 4,
+                        },
+                        'finance/flexible-loan/loan-info': {
+                            'cost': 4,
+                        },
+                        'finance/flexible-loan/loan-history': {
+                            'cost': 4,
+                        },
+                        'finance/flexible-loan/interest-accrued': {
+                            'cost': 4,
+                        },
+                        'finance/flexible-loan/emode-info': {
+                            'cost': 4,
+                        },
                         # okusd
-                        'finance/okusd/limits': {'cost': 10},
-                        'finance/okusd/account': {'cost': 10},
-                        'finance/okusd/subscribe/history': {'cost': 4},
-                        'finance/okusd/redeem/history': {'cost': 4},
-                        'finance/okusd/rewards/history': {'cost': 4},
-                        'finance/okusd/rate/history': {'cost': 4},
+                        'finance/okusd/limits': {
+                            'cost': 10,
+                        },
+                        'finance/okusd/account': {
+                            'cost': 10,
+                        },
+                        'finance/okusd/subscribe/history': {
+                            'cost': 4,
+                        },
+                        'finance/okusd/redeem/history': {
+                            'cost': 4,
+                        },
+                        'finance/okusd/rewards/history': {
+                            'cost': 4,
+                        },
+                        'finance/okusd/rate/history': {
+                            'cost': 4,
+                        },
                         # stable rewards
-                        'finance/stable-rewards/product-info': {'cost': 4},
-                        'finance/stable-rewards/balance': {'cost': 4},
-                        'finance/stable-rewards/apy-history': {'cost': 5 / 3},
+                        'finance/stable-rewards/product-info': {
+                            'cost': 4,
+                        },
+                        'finance/stable-rewards/balance': {
+                            'cost': 4,
+                        },
+                        'finance/stable-rewards/apy-history': {
+                            'cost': 5 / 3,
+                        },
                         # glp
-                        'users/glp/todayperformance': {'cost': 4},
-                        'users/glp/historicalperformance': {'cost': 4},
+                        'users/glp/todayperformance': {
+                            'cost': 4,
+                        },
+                        'users/glp/historicalperformance': {
+                            'cost': 4,
+                        },
                         # copytrading
-                        'copytrading/current-subpositions': {'cost': 1},
-                        'copytrading/subpositions-history': {'cost': 1},
-                        'copytrading/instruments': {'cost': 4},
-                        'copytrading/profit-sharing-details': {'cost': 4},
-                        'copytrading/total-profit-sharing': {'cost': 4},
-                        'copytrading/unrealized-profit-sharing-details': {'cost': 4},
-                        'copytrading/total-unrealized-profit-sharing': {'cost': 4},
-                        'copytrading/config': {'cost': 4},
-                        'copytrading/copy-settings': {'cost': 4},
-                        'copytrading/current-lead-traders': {'cost': 4},
-                        'copytrading/batch-leverage-info': {'cost': 4},  # not documented
-                        'copytrading/lead-traders-history': {'cost': 4},  # not documented
+                        'copytrading/current-subpositions': {
+                            'cost': 1,
+                        },
+                        'copytrading/subpositions-history': {
+                            'cost': 1,
+                        },
+                        'copytrading/instruments': {
+                            'cost': 4,
+                        },
+                        'copytrading/profit-sharing-details': {
+                            'cost': 4,
+                        },
+                        'copytrading/total-profit-sharing': {
+                            'cost': 4,
+                        },
+                        'copytrading/unrealized-profit-sharing-details': {
+                            'cost': 4,
+                        },
+                        'copytrading/total-unrealized-profit-sharing': {
+                            'cost': 4,
+                        },
+                        'copytrading/config': {
+                            'cost': 4,
+                        },
+                        'copytrading/copy-settings': {
+                            'cost': 4,
+                        },
+                        'copytrading/current-lead-traders': {
+                            'cost': 4,
+                        },
+                        'copytrading/batch-leverage-info': {
+                            'cost': 4,
+                        },
+                        'copytrading/lead-traders-history': {
+                            'cost': 4,
+                        },
                         # broker
-                        'broker/dma/subaccount-info': {'cost': 2},
-                        'broker/dma/subaccount-trade-fee': {'cost': 10},
-                        'broker/dma/subaccount/apikey': {'cost': 10},
-                        'broker/dma/rebate-per-orders': {'cost': 300},
-                        'broker/fd/rebate-per-orders': {'cost': 300},
-                        'broker/fd/if-rebate': {'cost': 5},
-                        'broker/nd/info': {'cost': 10},  # not documented
-                        'broker/nd/subaccount-info': {'cost': 10},  # not documented
-                        'broker/nd/subaccount/apikey': {'cost': 10},  # not documented
-                        'asset/broker/nd/subaccount-deposit-address': {'cost': 5 / 3},  # not documented
-                        'asset/broker/nd/subaccount-deposit-history': {'cost': 4},  # not documented
-                        'asset/broker/nd/subaccount-withdrawal-history': {'cost': 4},  # not documented
-                        'broker/nd/rebate-daily': {'cost': 100},  # not documented
-                        'broker/nd/rebate-per-orders': {'cost': 300},  # not documented
-                        'finance/sfp/dcd/order': {'cost': 2},  # not documented
-                        'finance/sfp/dcd/orders': {'cost': 2},  # not documented
-                        'finance/sfp/dcd/currency-pair': {'cost': 2},
-                        'finance/sfp/dcd/order-status': {'cost': 2},
-                        'finance/sfp/dcd/order-history': {'cost': 2},
+                        'broker/dma/subaccount-info': {
+                            'cost': 2,
+                        },
+                        'broker/dma/subaccount-trade-fee': {
+                            'cost': 10,
+                        },
+                        'broker/dma/subaccount/apikey': {
+                            'cost': 10,
+                        },
+                        'broker/dma/rebate-per-orders': {
+                            'cost': 300,
+                        },
+                        'broker/fd/rebate-per-orders': {
+                            'cost': 300,
+                        },
+                        'broker/fd/if-rebate': {
+                            'cost': 5,
+                        },
+                        'broker/nd/info': {
+                            'cost': 10,
+                        },
+                        'broker/nd/subaccount-info': {
+                            'cost': 10,
+                        },
+                        'broker/nd/subaccount/apikey': {
+                            'cost': 10,
+                        },
+                        'asset/broker/nd/subaccount-deposit-address': {
+                            'cost': 5 / 3,
+                        },
+                        'asset/broker/nd/subaccount-deposit-history': {
+                            'cost': 4,
+                        },
+                        'asset/broker/nd/subaccount-withdrawal-history': {
+                            'cost': 4,
+                        },
+                        'broker/nd/rebate-daily': {
+                            'cost': 100,
+                        },
+                        'broker/nd/rebate-per-orders': {
+                            'cost': 300,
+                        },
+                        'finance/sfp/dcd/order': {
+                            'cost': 2,
+                        },
+                        'finance/sfp/dcd/orders': {
+                            'cost': 2,
+                        },
+                        'finance/sfp/dcd/currency-pair': {
+                            'cost': 2,
+                        },
+                        'finance/sfp/dcd/order-status': {
+                            'cost': 2,
+                        },
+                        'finance/sfp/dcd/order-history': {
+                            'cost': 2,
+                        },
                         # affiliate
-                        'affiliate/invitee/detail': {'cost': 1},
-                        'affiliate/performance/summary': {'cost': 10 / 3},
-                        'affiliate/invitee/list': {'cost': 10 / 3},
-                        'affiliate/link/list': {'cost': 10 / 3},
-                        'affiliate/co-inviter/list': {'cost': 10 / 3},
-                        'affiliate/sub-affiliate/list': {'cost': 10 / 3},
-                        'users/partner/if-rebate': {'cost': 1},  # not documented
-                        'support/announcements': {'cost': 4},
+                        'affiliate/invitee/detail': {
+                            'cost': 1,
+                        },
+                        'affiliate/performance/summary': {
+                            'cost': 10 / 3,
+                        },
+                        'affiliate/invitee/list': {
+                            'cost': 10 / 3,
+                        },
+                        'affiliate/invitee/relation': {
+                            'cost': 10 / 3,
+                        },
+                        'affiliate/link/list': {
+                            'cost': 10 / 3,
+                        },
+                        'affiliate/co-inviter/list': {
+                            'cost': 10 / 3,
+                        },
+                        'affiliate/sub-affiliate/list': {
+                            'cost': 10 / 3,
+                        },
+                        'users/partner/if-rebate': {
+                            'cost': 1,
+                        },
+                        'support/announcements': {
+                            'cost': 4,
+                        },
                     },
                     'post': {
                         # rfq
-                        'rfq/create-rfq': {'cost': 4},
-                        'rfq/cancel-rfq': {'cost': 4},
-                        'rfq/cancel-batch-rfqs': {'cost': 10},
-                        'rfq/cancel-all-rfqs': {'cost': 10},
-                        'rfq/execute-quote': {'cost': 15},
-                        'rfq/maker-instrument-settings': {'cost': 4},
-                        'rfq/mmp-reset': {'cost': 4},
-                        'rfq/mmp-config': {'cost': 100},
-                        'rfq/create-quote': {'cost': 0.4},
-                        'rfq/cancel-quote': {'cost': 0.4},
-                        'rfq/cancel-batch-quotes': {'cost': 10},
-                        'rfq/cancel-all-quotes': {'cost': 10},
-                        'rfq/cancel-all-after': {'cost': 10},
+                        'rfq/create-rfq': {
+                            'cost': 4,
+                        },
+                        'rfq/cancel-rfq': {
+                            'cost': 4,
+                        },
+                        'rfq/cancel-batch-rfqs': {
+                            'cost': 10,
+                        },
+                        'rfq/cancel-all-rfqs': {
+                            'cost': 10,
+                        },
+                        'rfq/execute-quote': {
+                            'cost': 15,
+                        },
+                        'rfq/maker-instrument-settings': {
+                            'cost': 4,
+                        },
+                        'rfq/mmp-reset': {
+                            'cost': 4,
+                        },
+                        'rfq/mmp-config': {
+                            'cost': 100,
+                        },
+                        'rfq/create-quote': {
+                            'cost': 0.4,
+                        },
+                        'rfq/cancel-quote': {
+                            'cost': 0.4,
+                        },
+                        'rfq/cancel-batch-quotes': {
+                            'cost': 10,
+                        },
+                        'rfq/cancel-all-quotes': {
+                            'cost': 10,
+                        },
+                        'rfq/cancel-all-after': {
+                            'cost': 10,
+                        },
                         # sprd
-                        'sprd/order': {'cost': 1},
-                        'sprd/cancel-order': {'cost': 1},
-                        'sprd/mass-cancel': {'cost': 1},
-                        'sprd/amend-order': {'cost': 1},
-                        'sprd/cancel-all-after': {'cost': 10},
+                        'sprd/order': {
+                            'cost': 1,
+                        },
+                        'sprd/cancel-order': {
+                            'cost': 1,
+                        },
+                        'sprd/mass-cancel': {
+                            'cost': 1,
+                        },
+                        'sprd/amend-order': {
+                            'cost': 1,
+                        },
+                        'sprd/cancel-all-after': {
+                            'cost': 10,
+                        },
                         # trade
-                        'trade/order': {'cost': 1 / 3},
-                        'trade/batch-orders': {'cost': 1 / 15},
-                        'trade/cancel-order': {'cost': 1 / 3},
-                        'trade/cancel-batch-orders': {'cost': 1 / 15},
-                        'trade/amend-order': {'cost': 1 / 3},
-                        'trade/amend-batch-orders': {'cost': 1 / 150},
-                        'trade/close-position': {'cost': 1},
-                        'trade/fills-archive': {'cost': 172800},  # not documented
-                        'trade/cancel-advance-algos': {'cost': 1},  # not documented
-                        'trade/easy-convert': {'cost': 20},
-                        'trade/one-click-repay': {'cost': 20},
-                        'trade/one-click-repay-v2': {'cost': 20},
-                        'trade/mass-cancel': {'cost': 4},
-                        'trade/cancel-all-after': {'cost': 10},
-                        'trade/order-precheck': {'cost': 4},
-                        'trade/order-algo': {'cost': 1},
-                        'trade/cancel-algos': {'cost': 1},
-                        'trade/amend-algos': {'cost': 1},
+                        'trade/order': {
+                            'cost': 1 / 3,
+                        },
+                        'trade/batch-orders': {
+                            'cost': 1 / 15,
+                        },
+                        'trade/cancel-order': {
+                            'cost': 1 / 3,
+                        },
+                        'trade/cancel-batch-orders': {
+                            'cost': 1 / 15,
+                        },
+                        'trade/amend-order': {
+                            'cost': 1 / 3,
+                        },
+                        'trade/amend-batch-orders': {
+                            'cost': 1 / 150,
+                        },
+                        'trade/close-position': {
+                            'cost': 1,
+                        },
+                        'trade/fills-archive': {
+                            'cost': 172800,
+                        },
+                        'trade/cancel-advance-algos': {
+                            'cost': 1,
+                        },
+                        'trade/easy-convert': {
+                            'cost': 20,
+                        },
+                        'trade/one-click-repay': {
+                            'cost': 20,
+                        },
+                        'trade/one-click-repay-v2': {
+                            'cost': 20,
+                        },
+                        'trade/mass-cancel': {
+                            'cost': 4,
+                        },
+                        'trade/cancel-all-after': {
+                            'cost': 10,
+                        },
+                        'trade/order-precheck': {
+                            'cost': 4,
+                        },
+                        'trade/order-algo': {
+                            'cost': 1,
+                        },
+                        'trade/cancel-algos': {
+                            'cost': 1,
+                        },
+                        'trade/amend-algos': {
+                            'cost': 1,
+                        },
                         # asset
-                        'asset/transfer': {'cost': 5},
-                        'asset/withdrawal': {'cost': 5 / 3},
-                        'asset/withdrawal-lightning': {'cost': 5},  # not documented
-                        'asset/cancel-withdrawal': {'cost': 5 / 3},
-                        'asset/convert-dust-assets': {'cost': 10},
-                        'asset/monthly-statement': {'cost': 1296000},  # 20 req/month, 10/20*30*24*60*60 = 1296000
-                        'asset/convert/estimate-quote': {'cost': 50},
-                        'asset/convert/trade': {'cost': 1},
+                        'asset/transfer': {
+                            'cost': 5,
+                        },
+                        'asset/withdrawal': {
+                            'cost': 5 / 3,
+                        },
+                        'asset/withdrawal-lightning': {
+                            'cost': 5,
+                        },
+                        'asset/cancel-withdrawal': {
+                            'cost': 5 / 3,
+                        },
+                        'asset/travel-rule/unlock': {
+                            'cost': 10 / 3,
+                        },
+                        'asset/convert-dust-assets': {
+                            'cost': 10,
+                        },
+                        'asset/monthly-statement': {
+                            'cost': 1296000,
+                        },
+                        'asset/convert/estimate-quote': {
+                            'cost': 50,
+                        },
+                        'asset/convert/trade': {
+                            'cost': 1,
+                        },
                         # fiat
-                        'fiat/create-withdrawal': {'cost': 10 / 3},
-                        'fiat/cancel-withdrawal': {'cost': 10 / 3},
-                        'fiat/buy-sell/quote': {'cost': 50},
-                        'fiat/buy-sell/trade': {'cost': 50},
+                        'fiat/create-withdrawal': {
+                            'cost': 10 / 3,
+                        },
+                        'fiat/cancel-withdrawal': {
+                            'cost': 10 / 3,
+                        },
+                        'fiat/buy-sell/quote': {
+                            'cost': 50,
+                        },
+                        'fiat/buy-sell/trade': {
+                            'cost': 50,
+                        },
                         # account
-                        'account/bills-history-archive': {'cost': 72000},  # 12 req/day
-                        'account/set-position-mode': {'cost': 4},
-                        'account/set-leverage': {'cost': 1},
-                        'account/position/margin-balance': {'cost': 1},
-                        'account/set-fee-type': {'cost': 4},
-                        'account/set-greeks': {'cost': 4},
-                        'account/set-isolated-mode': {'cost': 4},
-                        'account/spot-manual-borrow-repay': {'cost': 30},
-                        'account/set-auto-repay': {'cost': 4},
-                        'account/quick-margin-borrow-repay': {'cost': 4},  # not documented
-                        'account/borrow-repay': {'cost': 5 / 3},  # not documented
-                        'account/simulated_margin': {'cost': 10},  # not documented
-                        'account/position-builder': {'cost': 10},
-                        'account/position-builder-graph': {'cost': 50},
-                        'account/set-riskOffset-type': {'cost': 2},
-                        'account/set-riskOffset-amt': {'cost': 2},
-                        'account/activate-option': {'cost': 4},
-                        'account/set-auto-loan': {'cost': 4},
-                        'account/account-level-switch-preset': {'cost': 4},
-                        'account/set-account-level': {'cost': 4},
-                        'account/set-collateral-assets': {'cost': 4},
-                        'account/mmp-reset': {'cost': 4},
-                        'account/mmp-config': {'cost': 50},
-                        'account/fixed-loan/borrowing-order': {'cost': 5},  # not documented
-                        'account/fixed-loan/amend-borrowing-order': {'cost': 5},  # not documented
-                        'account/fixed-loan/manual-reborrow': {'cost': 5},  # not documented
-                        'account/fixed-loan/repay-borrowing-order': {'cost': 5},  # not documented
-                        'account/move-positions': {'cost': 10},
-                        'account/set-auto-earn': {'cost': 10},
-                        'account/set-settle-currency': {'cost': 1},
-                        'account/set-trading-config': {'cost': 20},
-                        'account/demo-adjust-balance': {'cost': 20},  # 3 requests per day but we don't use that weight for now, set to 20 to be safe
+                        'account/bills-history-archive': {
+                            'cost': 72000,
+                        },
+                        'account/set-position-mode': {
+                            'cost': 4,
+                        },
+                        'account/set-leverage': {
+                            'cost': 1,
+                        },
+                        'account/position/margin-balance': {
+                            'cost': 1,
+                        },
+                        'account/set-fee-type': {
+                            'cost': 4,
+                        },
+                        'account/set-greeks': {
+                            'cost': 4,
+                        },
+                        'account/set-isolated-mode': {
+                            'cost': 4,
+                        },
+                        'account/spot-manual-borrow-repay': {
+                            'cost': 30,
+                        },
+                        'account/set-auto-repay': {
+                            'cost': 4,
+                        },
+                        'account/quick-margin-borrow-repay': {
+                            'cost': 4,
+                        },
+                        'account/borrow-repay': {
+                            'cost': 5 / 3,
+                        },
+                        'account/simulated_margin': {
+                            'cost': 10,
+                        },
+                        'account/position-builder': {
+                            'cost': 10,
+                        },
+                        'account/position-builder-graph': {
+                            'cost': 50,
+                        },
+                        'account/set-riskOffset-type': {
+                            'cost': 2,
+                        },
+                        'account/set-riskOffset-amt': {
+                            'cost': 2,
+                        },
+                        'account/activate-option': {
+                            'cost': 4,
+                        },
+                        'account/set-auto-loan': {
+                            'cost': 4,
+                        },
+                        'account/account-level-switch-preset': {
+                            'cost': 4,
+                        },
+                        'account/set-account-level': {
+                            'cost': 4,
+                        },
+                        'account/set-collateral-assets': {
+                            'cost': 4,
+                        },
+                        'account/mmp-reset': {
+                            'cost': 4,
+                        },
+                        'account/mmp-config': {
+                            'cost': 50,
+                        },
+                        'account/fixed-loan/borrowing-order': {
+                            'cost': 5,
+                        },
+                        'account/fixed-loan/amend-borrowing-order': {
+                            'cost': 5,
+                        },
+                        'account/fixed-loan/manual-reborrow': {
+                            'cost': 5,
+                        },
+                        'account/fixed-loan/repay-borrowing-order': {
+                            'cost': 5,
+                        },
+                        'account/move-positions': {
+                            'cost': 10,
+                        },
+                        'account/set-auto-earn': {
+                            'cost': 10,
+                        },
+                        'account/set-settle-currency': {
+                            'cost': 1,
+                        },
+                        'account/set-trading-config': {
+                            'cost': 20,
+                        },
+                        'account/demo-adjust-balance': {
+                            'cost': 20,
+                        },
                         # subaccount
-                        'asset/subaccount/transfer': {'cost': 10},
-                        'account/subaccount/set-loan-allocation': {'cost': 4},  # not documented
-                        'users/subaccount/create-subaccount': {'cost': 10},
-                        'users/subaccount/apikey': {'cost': 10},
-                        'users/subaccount/modify-apikey': {'cost': 10},
-                        'users/subaccount/subaccount-apikey': {'cost': 10},  # not documented
-                        'users/subaccount/delete-apikey': {'cost': 10},
-                        'users/subaccount/set-transfer-out': {'cost': 10},
+                        'asset/subaccount/transfer': {
+                            'cost': 10,
+                        },
+                        'account/subaccount/set-loan-allocation': {
+                            'cost': 4,
+                        },
+                        'users/subaccount/create-subaccount': {
+                            'cost': 10,
+                        },
+                        'users/subaccount/apikey': {
+                            'cost': 10,
+                        },
+                        'users/subaccount/modify-apikey': {
+                            'cost': 10,
+                        },
+                        'users/subaccount/subaccount-apikey': {
+                            'cost': 10,
+                        },
+                        'users/subaccount/delete-apikey': {
+                            'cost': 10,
+                        },
+                        'users/subaccount/set-transfer-out': {
+                            'cost': 10,
+                        },
                         # grid trading
-                        'tradingBot/grid/order-algo': {'cost': 1},
-                        'tradingBot/grid/copy-order-algo': {'cost': 1},
-                        'tradingBot/grid/amend-algo-basic-param': {'cost': 1},
-                        'tradingBot/grid/amend-order-algo': {'cost': 1},
-                        'tradingBot/grid/stop-order-algo': {'cost': 1},
-                        'tradingBot/grid/close-position': {'cost': 1},
-                        'tradingBot/grid/cancel-close-order': {'cost': 1},
-                        'tradingBot/grid/order-instant-trigger': {'cost': 1},
-                        'tradingBot/grid/withdraw-income': {'cost': 1},
-                        'tradingBot/grid/compute-margin-balance': {'cost': 1},
-                        'tradingBot/grid/margin-balance': {'cost': 1},
-                        'tradingBot/grid/min-investment': {'cost': 1},  # public
-                        'tradingBot/grid/adjust-investment': {'cost': 1},
-                        'tradingBot/signal/create-signal': {'cost': 1},
-                        'tradingBot/signal/order-algo': {'cost': 1},
-                        'tradingBot/signal/stop-order-algo': {'cost': 1},
-                        'tradingBot/signal/margin-balance': {'cost': 1},
-                        'tradingBot/signal/amendTPSL': {'cost': 1},
-                        'tradingBot/signal/set-instruments': {'cost': 1},
-                        'tradingBot/signal/close-position': {'cost': 1},
-                        'tradingBot/signal/sub-order': {'cost': 1},
-                        'tradingBot/signal/cancel-sub-order': {'cost': 1},
-                        'tradingBot/recurring/order-algo': {'cost': 1},
-                        'tradingBot/recurring/amend-order-algo': {'cost': 1},
-                        'tradingBot/recurring/stop-order-algo': {'cost': 1},
-                        'tradingBot/dca/create': {'cost': 1},
-                        'tradingBot/dca/amend-order-algo': {'cost': 1},
-                        'tradingBot/dca/stop': {'cost': 1},
-                        'tradingBot/dca/orders/manual-buy': {'cost': 1},
-                        'tradingBot/dca/settings/reinvestment': {'cost': 1},
-                        'tradingBot/dca/settings/take-profit': {'cost': 1},
-                        'tradingBot/dca/margin/add': {'cost': 1},
-                        'tradingBot/dca/margin/reduce': {'cost': 1},
-                        'tradingBot/recurring/add-investment': {'cost': 1},
-                        'tradingBot/recurring/amend-price-range': {'cost': 1},
-                        'tradingBot/recurring/amend-recurring-amount': {'cost': 1},
-                        'tradingBot/recurring/amend-recurring-time': {'cost': 1},
-                        'tradingBot/recurring/pause': {'cost': 1},
-                        'tradingBot/recurring/restart': {'cost': 1},
+                        'tradingBot/grid/order-algo': {
+                            'cost': 1,
+                        },
+                        'tradingBot/grid/copy-order-algo': {
+                            'cost': 1,
+                        },
+                        'tradingBot/grid/amend-algo-basic-param': {
+                            'cost': 1,
+                        },
+                        'tradingBot/grid/amend-order-algo': {
+                            'cost': 1,
+                        },
+                        'tradingBot/grid/stop-order-algo': {
+                            'cost': 1,
+                        },
+                        'tradingBot/grid/close-position': {
+                            'cost': 1,
+                        },
+                        'tradingBot/grid/cancel-close-order': {
+                            'cost': 1,
+                        },
+                        'tradingBot/grid/order-instant-trigger': {
+                            'cost': 1,
+                        },
+                        'tradingBot/grid/withdraw-income': {
+                            'cost': 1,
+                        },
+                        'tradingBot/grid/compute-margin-balance': {
+                            'cost': 1,
+                        },
+                        'tradingBot/grid/margin-balance': {
+                            'cost': 1,
+                        },
+                        'tradingBot/grid/min-investment': {
+                            'cost': 1,
+                        },
+                        'tradingBot/grid/adjust-investment': {
+                            'cost': 1,
+                        },
+                        'tradingBot/signal/create-signal': {
+                            'cost': 1,
+                        },
+                        'tradingBot/signal/order-algo': {
+                            'cost': 1,
+                        },
+                        'tradingBot/signal/stop-order-algo': {
+                            'cost': 1,
+                        },
+                        'tradingBot/signal/margin-balance': {
+                            'cost': 1,
+                        },
+                        'tradingBot/signal/amendTPSL': {
+                            'cost': 1,
+                        },
+                        'tradingBot/signal/set-instruments': {
+                            'cost': 1,
+                        },
+                        'tradingBot/signal/close-position': {
+                            'cost': 1,
+                        },
+                        'tradingBot/signal/sub-order': {
+                            'cost': 1,
+                        },
+                        'tradingBot/signal/cancel-sub-order': {
+                            'cost': 1,
+                        },
+                        'tradingBot/recurring/order-algo': {
+                            'cost': 1,
+                        },
+                        'tradingBot/recurring/amend-order-algo': {
+                            'cost': 1,
+                        },
+                        'tradingBot/recurring/stop-order-algo': {
+                            'cost': 1,
+                        },
+                        'tradingBot/dca/create': {
+                            'cost': 1,
+                        },
+                        'tradingBot/dca/amend-order-algo': {
+                            'cost': 1,
+                        },
+                        'tradingBot/dca/stop': {
+                            'cost': 1,
+                        },
+                        'tradingBot/dca/orders/manual-buy': {
+                            'cost': 1,
+                        },
+                        'tradingBot/dca/settings/reinvestment': {
+                            'cost': 1,
+                        },
+                        'tradingBot/dca/settings/take-profit': {
+                            'cost': 1,
+                        },
+                        'tradingBot/dca/margin/add': {
+                            'cost': 1,
+                        },
+                        'tradingBot/dca/margin/reduce': {
+                            'cost': 1,
+                        },
+                        'tradingBot/recurring/add-investment': {
+                            'cost': 1,
+                        },
+                        'tradingBot/recurring/amend-price-range': {
+                            'cost': 1,
+                        },
+                        'tradingBot/recurring/amend-recurring-amount': {
+                            'cost': 1,
+                        },
+                        'tradingBot/recurring/amend-recurring-time': {
+                            'cost': 1,
+                        },
+                        'tradingBot/recurring/pause': {
+                            'cost': 1,
+                        },
+                        'tradingBot/recurring/restart': {
+                            'cost': 1,
+                        },
                         # earn
-                        'finance/savings/purchase-redempt': {'cost': 5 / 3},
-                        'finance/savings/set-lending-rate': {'cost': 5 / 3},
-                        'finance/staking-defi/purchase': {'cost': 5},
-                        'finance/staking-defi/redeem': {'cost': 5},
-                        'finance/staking-defi/cancel': {'cost': 5},
+                        'finance/savings/purchase-redempt': {
+                            'cost': 5 / 3,
+                        },
+                        'finance/savings/set-lending-rate': {
+                            'cost': 5 / 3,
+                        },
+                        'finance/staking-defi/purchase': {
+                            'cost': 5,
+                        },
+                        'finance/staking-defi/redeem': {
+                            'cost': 5,
+                        },
+                        'finance/staking-defi/cancel': {
+                            'cost': 5,
+                        },
                         # eth staking
-                        'finance/staking-defi/eth/purchase': {'cost': 5},
-                        'finance/staking-defi/eth/redeem': {'cost': 5},
-                        'finance/staking-defi/eth/cancel-redeem': {'cost': 5},
-                        'finance/staking-defi/sol/purchase': {'cost': 5},
-                        'finance/staking-defi/sol/redeem': {'cost': 5},
-                        'finance/staking-defi/sol/cancel-redeem': {'cost': 5},
-                        'finance/flexible-loan/max-loan': {'cost': 4},
-                        'finance/flexible-loan/adjust-collateral': {'cost': 4},
-                        'finance/flexible-loan/borrow': {'cost': 10},
-                        'finance/flexible-loan/repay': {'cost': 10},
+                        'finance/staking-defi/eth/purchase': {
+                            'cost': 5,
+                        },
+                        'finance/staking-defi/eth/redeem': {
+                            'cost': 5,
+                        },
+                        'finance/staking-defi/eth/cancel-redeem': {
+                            'cost': 5,
+                        },
+                        'finance/staking-defi/sol/purchase': {
+                            'cost': 5,
+                        },
+                        'finance/staking-defi/sol/redeem': {
+                            'cost': 5,
+                        },
+                        'finance/staking-defi/sol/cancel-redeem': {
+                            'cost': 5,
+                        },
+                        'finance/flexible-loan/max-loan': {
+                            'cost': 4,
+                        },
+                        'finance/flexible-loan/adjust-collateral': {
+                            'cost': 4,
+                        },
+                        'finance/flexible-loan/borrow': {
+                            'cost': 10,
+                        },
+                        'finance/flexible-loan/repay': {
+                            'cost': 10,
+                        },
                         # okusd
-                        'finance/okusd/subscribe': {'cost': 20},
-                        'finance/okusd/redeem': {'cost': 20},
+                        'finance/okusd/subscribe': {
+                            'cost': 20,
+                        },
+                        'finance/okusd/redeem': {
+                            'cost': 20,
+                        },
                         # copytrading
-                        'copytrading/algo-order': {'cost': 1},
-                        'copytrading/close-subposition': {'cost': 1},
-                        'copytrading/set-instruments': {'cost': 4},
-                        'copytrading/amend-profit-sharing-ratio': {'cost': 4},
-                        'copytrading/first-copy-settings': {'cost': 4},
-                        'copytrading/amend-copy-settings': {'cost': 4},
-                        'copytrading/stop-copy-trading': {'cost': 4},
-                        'copytrading/batch-set-leverage': {'cost': 4},  # not documented
+                        'copytrading/algo-order': {
+                            'cost': 1,
+                        },
+                        'copytrading/close-subposition': {
+                            'cost': 1,
+                        },
+                        'copytrading/set-instruments': {
+                            'cost': 4,
+                        },
+                        'copytrading/amend-profit-sharing-ratio': {
+                            'cost': 4,
+                        },
+                        'copytrading/first-copy-settings': {
+                            'cost': 4,
+                        },
+                        'copytrading/amend-copy-settings': {
+                            'cost': 4,
+                        },
+                        'copytrading/stop-copy-trading': {
+                            'cost': 4,
+                        },
+                        'copytrading/batch-set-leverage': {
+                            'cost': 4,
+                        },
                         # broker
-                        'broker/nd/create-subaccount': {'cost': 0.25},  # not documented
-                        'broker/nd/delete-subaccount': {'cost': 1},  # not documented
-                        'broker/nd/subaccount/apikey': {'cost': 0.25},  # not documented
-                        'broker/nd/subaccount/modify-apikey': {'cost': 1},  # not documented
-                        'broker/nd/subaccount/delete-apikey': {'cost': 1},  # not documented
-                        'broker/nd/set-subaccount-level': {'cost': 4},  # not documented
-                        'broker/nd/set-subaccount-fee-rate': {'cost': 4},  # not documented
-                        'broker/nd/set-subaccount-assets': {'cost': 0.25},  # not documented
-                        'asset/broker/nd/subaccount-deposit-address': {'cost': 1},  # not documented
-                        'asset/broker/nd/modify-subaccount-deposit-address': {'cost': 5 / 3},  # not documented
-                        'broker/nd/rebate-per-orders': {'cost': 36000},  # not documented
-                        'finance/sfp/dcd/quote': {'cost': 10},  # not documented
-                        'finance/sfp/dcd/order': {'cost': 10},  # not documented
-                        'finance/sfp/dcd/trade': {'cost': 10},
-                        'finance/sfp/dcd/redeem-quote': {'cost': 10},
-                        'finance/sfp/dcd/redeem': {'cost': 10},
-                        'broker/nd/report-subaccount-ip': {'cost': 0.25},  # not documented
-                        'broker/dma/subaccount/apikey': {'cost': 1 / 4},
-                        'broker/dma/trades': {'cost': 36000},
-                        'broker/fd/rebate-per-orders': {'cost': 36000},
+                        'broker/nd/create-subaccount': {
+                            'cost': 0.25,
+                        },
+                        'broker/nd/delete-subaccount': {
+                            'cost': 1,
+                        },
+                        'broker/nd/subaccount/apikey': {
+                            'cost': 0.25,
+                        },
+                        'broker/nd/subaccount/modify-apikey': {
+                            'cost': 1,
+                        },
+                        'broker/nd/subaccount/delete-apikey': {
+                            'cost': 1,
+                        },
+                        'broker/nd/set-subaccount-level': {
+                            'cost': 4,
+                        },
+                        'broker/nd/set-subaccount-fee-rate': {
+                            'cost': 4,
+                        },
+                        'broker/nd/set-subaccount-assets': {
+                            'cost': 0.25,
+                        },
+                        'asset/broker/nd/subaccount-deposit-address': {
+                            'cost': 1,
+                        },
+                        'asset/broker/nd/modify-subaccount-deposit-address': {
+                            'cost': 5 / 3,
+                        },
+                        'broker/nd/rebate-per-orders': {
+                            'cost': 36000,
+                        },
+                        'finance/sfp/dcd/quote': {
+                            'cost': 10,
+                        },
+                        'finance/sfp/dcd/order': {
+                            'cost': 10,
+                        },
+                        'finance/sfp/dcd/trade': {
+                            'cost': 10,
+                        },
+                        'finance/sfp/dcd/redeem-quote': {
+                            'cost': 10,
+                        },
+                        'finance/sfp/dcd/redeem': {
+                            'cost': 10,
+                        },
+                        'broker/nd/report-subaccount-ip': {
+                            'cost': 0.25,
+                        },
+                        'broker/dma/subaccount/apikey': {
+                            'cost': 1 / 4,
+                        },
+                        'broker/dma/trades': {
+                            'cost': 36000,
+                        },
+                        'broker/fd/rebate-per-orders': {
+                            'cost': 36000,
+                        },
                     },
                 },
             },
@@ -766,424 +1717,435 @@ class okx(Exchange, ImplicitAPI):
                 'exact': {
                     # Public error codes from 50000-53999
                     # General Class
-                    '1': ExchangeError,  # Operation failed
-                    '2': ExchangeError,  # Bulk operation partially succeeded
-                    '4088': ManualInteractionNeeded,  # {"code":"4088","data":[],"msg":"You can’t trade or deposit until you’ve verified your identity again. Head to Identity Verification to complete it."}
-                    '50000': BadRequest,  # Body can not be empty
-                    '50001': OnMaintenance,  # Matching engine upgrading. Please try again later
-                    '50002': BadRequest,  # Json data format error
-                    '50004': RequestTimeout,  # Endpoint request timeout (does not indicate success or failure of order, please check order status)
-                    '50005': ExchangeNotAvailable,  # API is offline or unavailable
-                    '50006': BadRequest,  # Invalid Content_Type, please use "application/json" format
-                    '50007': AccountSuspended,  # Account blocked
-                    '50008': AuthenticationError,  # User does not exist
-                    '50009': AccountSuspended,  # Account is suspended due to ongoing liquidation
-                    '50010': ExchangeError,  # User ID can not be empty
-                    '50011': RateLimitExceeded,  # Request too frequent
-                    '50012': ExchangeError,  # Account status invalid
-                    '50013': ExchangeNotAvailable,  # System is busy, please try again later
-                    '50014': BadRequest,  # Parameter {0} can not be empty
-                    '50015': ExchangeError,  # Either parameter {0} or {1} is required
-                    '50016': ExchangeError,  # Parameter {0} does not match parameter {1}
-                    '50017': ExchangeError,  # The position is frozen due to ADL. Operation restricted
-                    '50018': ExchangeError,  # Currency {0} is frozen due to ADL. Operation restricted
-                    '50019': ExchangeError,  # The account is frozen due to ADL. Operation restricted
-                    '50020': ExchangeError,  # The position is frozen due to liquidation. Operation restricted
-                    '50021': ExchangeError,  # Currency {0} is frozen due to liquidation. Operation restricted
-                    '50022': ExchangeError,  # The account is frozen due to liquidation. Operation restricted
-                    '50023': ExchangeError,  # Funding fee frozen. Operation restricted
-                    '50024': BadRequest,  # Parameter {0} and {1} can not exist at the same time
-                    '50025': ExchangeError,  # Parameter {0} count exceeds the limit {1}
-                    '50026': ExchangeNotAvailable,  # System error, please try again later.
-                    '50027': PermissionDenied,  # The account is restricted from trading
-                    '50028': ExchangeError,  # Unable to take the order, please reach out to support center for details
-                    '50044': BadRequest,  # Must select one broker type
-                    '50061': ExchangeError,  # You've reached the maximum order rate limit for this account.
-                    '50062': ExchangeError,  # This feature is currently unavailable.
+                    '1': ExchangeError,
+                    '2': ExchangeError,
+                    '4088': ManualInteractionNeeded,
+                    '50000': BadRequest,
+                    '50001': OnMaintenance,
+                    '50002': BadRequest,
+                    '50004': RequestTimeout,
+                    '50005': ExchangeNotAvailable,
+                    '50006': BadRequest,
+                    '50007': AccountSuspended,
+                    '50008': AuthenticationError,
+                    '50009': AccountSuspended,
+                    '50010': ExchangeError,
+                    '50011': RateLimitExceeded,
+                    '50012': ExchangeError,
+                    '50013': ExchangeNotAvailable,
+                    '50014': BadRequest,
+                    '50015': ExchangeError,
+                    '50016': ExchangeError,
+                    '50017': ExchangeError,
+                    '50018': ExchangeError,
+                    '50019': ExchangeError,
+                    '50020': ExchangeError,
+                    '50021': ExchangeError,
+                    '50022': ExchangeError,
+                    '50023': ExchangeError,
+                    '50024': BadRequest,
+                    '50025': ExchangeError,
+                    '50026': ExchangeNotAvailable,
+                    '50027': PermissionDenied,
+                    '50028': ExchangeError,
+                    '50030': PermissionDenied,
+                    '50040': RateLimitExceeded,
+                    '50044': BadRequest,
+                    '50061': RateLimitExceeded,
+                    '50062': ExchangeError,
                     # API Class
-                    '50100': ExchangeError,  # API frozen, please contact customer service
-                    '50101': AuthenticationError,  # Broker id of APIKey does not match current environment
-                    '50102': InvalidNonce,  # Timestamp request expired
-                    '50103': AuthenticationError,  # Request header "OK_ACCESS_KEY" can not be empty
-                    '50104': AuthenticationError,  # Request header "OK_ACCESS_PASSPHRASE" can not be empty
-                    '50105': AuthenticationError,  # Request header "OK_ACCESS_PASSPHRASE" incorrect
-                    '50106': AuthenticationError,  # Request header "OK_ACCESS_SIGN" can not be empty
-                    '50107': AuthenticationError,  # Request header "OK_ACCESS_TIMESTAMP" can not be empty
-                    '50108': ExchangeError,  # Exchange ID does not exist
-                    '50109': ExchangeError,  # Exchange domain does not exist
-                    '50110': PermissionDenied,  # Invalid IP
-                    '50111': AuthenticationError,  # Invalid OK_ACCESS_KEY
-                    '50112': AuthenticationError,  # Invalid OK_ACCESS_TIMESTAMP
-                    '50113': AuthenticationError,  # Invalid signature
-                    '50114': AuthenticationError,  # Invalid authorization
-                    '50115': BadRequest,  # Invalid request method
+                    '50100': ExchangeError,
+                    '50101': AuthenticationError,
+                    '50102': InvalidNonce,
+                    '50103': AuthenticationError,
+                    '50104': AuthenticationError,
+                    '50105': AuthenticationError,
+                    '50106': AuthenticationError,
+                    '50107': AuthenticationError,
+                    '50108': ExchangeError,
+                    '50109': ExchangeError,
+                    '50110': PermissionDenied,
+                    '50111': AuthenticationError,
+                    '50112': AuthenticationError,
+                    '50113': AuthenticationError,
+                    '50114': AuthenticationError,
+                    '50115': BadRequest,
+                    '50120': PermissionDenied,
+                    '50123': PermissionDenied,
                     # Trade Class
-                    '51000': BadRequest,  # Parameter {0} error
-                    '51001': BadSymbol,  # Instrument ID does not exist
-                    '51002': BadSymbol,  # Instrument ID does not match underlying index
-                    '51003': BadRequest,  # Either client order ID or order ID is required
-                    '51004': InvalidOrder,  # Order amount exceeds current tier limit
-                    '51005': InvalidOrder,  # Order amount exceeds the limit
-                    '51006': InvalidOrder,  # Order price out of the limit
-                    '51007': InvalidOrder,  # Order placement failed. Order amount should be at least 1 contract (showing up when placing an order with less than 1 contract)
-                    '51008': InsufficientFunds,  # Order placement failed due to insufficient balance or margin
-                    '51009': AccountSuspended,  # Order placement function is blocked by the platform
-                    '51010': AccountNotEnabled,  # Account level too low {"code":"1","data":[{"clOrdId":"uJrfGFth9F","ordId":"","sCode":"51010","sMsg":"The current account mode does not support this API interface. ","tag":""}],"msg":"Operation failed."}
-                    '51011': InvalidOrder,  # Duplicated order ID
-                    '51012': BadSymbol,  # Token does not exist
-                    '51014': BadSymbol,  # Index does not exist
-                    '51015': BadSymbol,  # Instrument ID does not match instrument type
-                    '51016': InvalidOrder,  # Duplicated client order ID
-                    '51017': ExchangeError,  # Borrow amount exceeds the limit
-                    '51018': ExchangeError,  # User with option account can not hold net short positions
-                    '51019': ExchangeError,  # No net long positions can be held under isolated margin mode in options
-                    '51020': InvalidOrder,  # Order amount should be greater than the min available amount
-                    '51021': ContractUnavailable,  # Contract to be listed
-                    '51022': ContractUnavailable,  # Contract suspended
-                    '51023': ExchangeError,  # Position does not exist
-                    '51024': AccountSuspended,  # Unified accountblocked
-                    '51025': ExchangeError,  # Order count exceeds the limit
-                    '51026': BadSymbol,  # Instrument type does not match underlying index
-                    '51027': ContractUnavailable,  # Contract expired
-                    '51028': ContractUnavailable,  # Contract under delivery
-                    '51029': ContractUnavailable,  # Contract is being settled
-                    '51030': ContractUnavailable,  # Funding fee is being settled
-                    '51031': InvalidOrder,  # This order price is not within the closing price range
-                    '51046': InvalidOrder,  # The take profit trigger price must be higher than the order price
-                    '51047': InvalidOrder,  # The stop loss trigger price must be lower than the order price
-                    '51051': InvalidOrder,  # Your SL price should be lower than the primary order price
-                    '51072': InvalidOrder,  # As a spot lead trader, you need to set tdMode to 'spot_isolated' when configured buying lead trade pairs
-                    '51073': InvalidOrder,  # As a spot lead trader, you need to use '/copytrading/close-subposition' for selling assets through lead trades
-                    '51074': InvalidOrder,  # Only the tdMode for lead trade pairs configured by spot lead traders can be set to 'spot_isolated'
-                    '51090': InvalidOrder,  # You can't modify the amount of an SL order placed with a TP limit order.
-                    '51091': InvalidOrder,  # All TP orders in one order must be of the same type.
-                    '51092': InvalidOrder,  # TP order prices (tpOrdPx) in one order must be different.
-                    '51093': InvalidOrder,  # TP limit order prices (tpOrdPx) in one order can't be –1 (market price).
-                    '51094': InvalidOrder,  # You can't place TP limit orders in spot, margin, or options trading.
-                    '51095': InvalidOrder,  # To place TP limit orders at this endpoint, you must place an SL order at the same time.
-                    '51096': InvalidOrder,  # cxlOnClosePos needs to be true to place a TP limit order
-                    '51098': InvalidOrder,  # You can't add a new TP order to an SL order placed with a TP limit order.
-                    '51099': InvalidOrder,  # You can't place TP limit orders as a lead trader.
-                    '51100': InvalidOrder,  # Trading amount does not meet the min tradable amount
-                    '51101': InvalidOrder,  # Entered amount exceeds the max pending order amount (Cont) per transaction
-                    '51102': InvalidOrder,  # Entered amount exceeds the max pending count
-                    '51103': InvalidOrder,  # Entered amount exceeds the max pending order count of the underlying asset
-                    '51104': InvalidOrder,  # Entered amount exceeds the max pending order amount (Cont) of the underlying asset
-                    '51105': InvalidOrder,  # Entered amount exceeds the max order amount (Cont) of the contract
-                    '51106': InvalidOrder,  # Entered amount exceeds the max order amount (Cont) of the underlying asset
-                    '51107': InvalidOrder,  # Entered amount exceeds the max holding amount (Cont)
-                    '51108': InvalidOrder,  # Positions exceed the limit for closing out with the market price
-                    '51109': InvalidOrder,  # No available offer
-                    '51110': InvalidOrder,  # You can only place a limit order after Call Auction has started
-                    '51111': BadRequest,  # Maximum {0} orders can be placed in bulk
-                    '51112': InvalidOrder,  # Close order size exceeds your available size
-                    '51113': RateLimitExceeded,  # Market-price liquidation requests too frequent
-                    '51115': InvalidOrder,  # Cancel all pending close-orders before liquidation
-                    '51116': InvalidOrder,  # Order price or trigger price exceeds {0}
-                    '51117': InvalidOrder,  # Pending close-orders count exceeds limit
-                    '51118': InvalidOrder,  # Total amount should exceed the min amount per order
-                    '51119': InsufficientFunds,  # Order placement failed due to insufficient balance
-                    '51120': InvalidOrder,  # Order quantity is less than {0}, please try again
-                    '51121': InvalidOrder,  # Order count should be the integer multiples of the lot size
-                    '51122': InvalidOrder,  # Order price should be higher than the min price {0}
-                    '51124': InvalidOrder,  # You can only place limit orders during call auction
-                    '51125': InvalidOrder,  # Currently there are reduce + reverse position pending orders in margin trading. Please cancel all reduce + reverse position pending orders and continue
-                    '51126': InvalidOrder,  # Currently there are reduce only pending orders in margin trading.Please cancel all reduce only pending orders and continue
-                    '51127': InsufficientFunds,  # Available balance is 0
-                    '51128': InvalidOrder,  # Multi-currency margin account can not do cross-margin trading
-                    '51129': InvalidOrder,  # The value of the position and buy order has reached the position limit, and no further buying is allowed
-                    '51130': BadSymbol,  # Fixed margin currency error
-                    '51131': InsufficientFunds,  # Insufficient balance
-                    '51132': InvalidOrder,  # Your position amount is negative and less than the minimum trading amount
-                    '51133': InvalidOrder,  # Reduce-only feature is unavailable for the spot transactions by multi-currency margin account
-                    '51134': InvalidOrder,  # Closing failed. Please check your holdings and pending orders
-                    '51135': InvalidOrder,  # Your closing price has triggered the limit price, and the max buy price is {0}
-                    '51136': InvalidOrder,  # Your closing price has triggered the limit price, and the min sell price is {0}
-                    '51137': InvalidOrder,  # Your opening price has triggered the limit price, and the max buy price is {0}
-                    '51138': InvalidOrder,  # Your opening price has triggered the limit price, and the min sell price is {0}
-                    '51139': InvalidOrder,  # Reduce-only feature is unavailable for the spot transactions by simple account
-                    '51155': RestrictedLocation,  # {"code":"1","data":[{"clOrdId":"e847xxx","ordId":"","sCode":"51155","sMsg":"You can't trade this pair or borrow this crypto due to local compliance restrictions. ","tag":"e847xxx","ts":"1753979177157"}],"inTime":"1753979177157408","msg":"All operations failed","outTime":"1753979177157874"}
-                    '51156': BadRequest,  # You're leading trades in long/short mode and can't use this API endpoint to close positions
-                    '51159': BadRequest,  # You're leading trades in buy/sell mode. If you want to place orders using this API endpoint, the orders must be in the same direction as your existing positions and open orders.
-                    '51162': InvalidOrder,  # You have {instrument} open orders. Cancel these orders and try again
-                    '51163': InvalidOrder,  # You hold {instrument} positions. Close these positions and try again
-                    '51166': InvalidOrder,  # Currently, we don't support leading trades with this instrument
-                    '51174': InvalidOrder,  # The number of {param0} pending orders reached the upper limit of {param1} (orders).
-                    '51185': InvalidOrder,  # The maximum value allowed per order is {maxOrderValue} USD
-                    '51201': InvalidOrder,  # Value of per market order cannot exceed 100,000 USDT
-                    '51202': InvalidOrder,  # Market - order amount exceeds the max amount
-                    '51203': InvalidOrder,  # Order amount exceeds the limit {0}
-                    '51204': InvalidOrder,  # The price for the limit order can not be empty
-                    '51205': InvalidOrder,  # Reduce-Only is not available
-                    '51250': InvalidOrder,  # Algo order price is out of the available range
-                    '51251': InvalidOrder,  # Algo order type error (when user place an iceberg order)
-                    '51252': InvalidOrder,  # Algo order price is out of the available range
-                    '51253': InvalidOrder,  # Average amount exceeds the limit of per iceberg order
-                    '51254': InvalidOrder,  # Iceberg average amount error (when user place an iceberg order)
-                    '51255': InvalidOrder,  # Limit of per iceberg order: Total amount/1000 < x <= Total amount
-                    '51256': InvalidOrder,  # Iceberg order price variance error
-                    '51257': InvalidOrder,  # Trail order callback rate error
-                    '51258': InvalidOrder,  # Trail - order placement failed. The trigger price of a sell order should be higher than the last transaction price
-                    '51259': InvalidOrder,  # Trail - order placement failed. The trigger price of a buy order should be lower than the last transaction price
-                    '51260': InvalidOrder,  # Maximum {0} pending trail - orders can be held at the same time
-                    '51261': InvalidOrder,  # Each user can hold up to {0} pending stop - orders at the same time
-                    '51262': InvalidOrder,  # Maximum {0} pending iceberg orders can be held at the same time
-                    '51263': InvalidOrder,  # Maximum {0} pending time-weighted orders can be held at the same time
-                    '51264': InvalidOrder,  # Average amount exceeds the limit of per time-weighted order
-                    '51265': InvalidOrder,  # Time-weighted order limit error
-                    '51267': InvalidOrder,  # Time-weighted order strategy initiative rate error
-                    '51268': InvalidOrder,  # Time-weighted order strategy initiative range error
-                    '51269': InvalidOrder,  # Time-weighted order interval error, the interval should be {0}<= x<={1}
-                    '51270': InvalidOrder,  # The limit of time-weighted order price variance is 0 < x <= 1%
-                    '51271': InvalidOrder,  # Sweep ratio should be 0 < x <= 100%
-                    '51272': InvalidOrder,  # Price variance should be 0 < x <= 1%
-                    '51273': InvalidOrder,  # Total amount should be more than {0}
-                    '51274': InvalidOrder,  # Total quantity of time-weighted order must be larger than single order limit
-                    '51275': InvalidOrder,  # The amount of single stop-market order can not exceed the upper limit
-                    '51276': InvalidOrder,  # Stop - Market orders cannot specify a price
-                    '51277': InvalidOrder,  # TP trigger price can not be higher than the last price
-                    '51278': InvalidOrder,  # SL trigger price can not be lower than the last price
-                    '51279': InvalidOrder,  # TP trigger price can not be lower than the last price
-                    '51280': InvalidOrder,  # SL trigger price can not be higher than the last price
-                    '51321': InvalidOrder,  # You're leading trades. Currently, we don't support leading trades with arbitrage, iceberg, or TWAP bots
-                    '51322': InvalidOrder,  # You're leading trades that have been filled at market price. We've canceled your open stop orders to close your positions
-                    '51323': BadRequest,  # You're already leading trades with take profit or stop loss settings. Cancel your existing stop orders to proceed
-                    '51324': BadRequest,  # As a lead trader, you hold positions in {instrument}. To close your positions, place orders in the amount that equals the available amount for closing
-                    '51325': InvalidOrder,  # As a lead trader, you must use market price when placing stop orders
-                    '51327': InvalidOrder,  # closeFraction is only available for futures and perpetual swaps
-                    '51328': InvalidOrder,  # closeFraction is only available for reduceOnly orders
-                    '51329': InvalidOrder,  # closeFraction is only available in NET mode
-                    '51330': InvalidOrder,  # closeFraction is only available for stop market orders
-                    '51400': OrderNotFound,  # Cancellation failed as the order does not exist
-                    '51401': OrderNotFound,  # Cancellation failed as the order is already canceled
-                    '51402': OrderNotFound,  # Cancellation failed as the order is already completed
-                    '51403': InvalidOrder,  # Cancellation failed as the order type does not support cancellation
-                    '51404': InvalidOrder,  # Order cancellation unavailable during the second phase of call auction
-                    '51405': ExchangeError,  # Cancellation failed as you do not have any pending orders
-                    '51406': ExchangeError,  # Canceled - order count exceeds the limit {0}
-                    '51407': BadRequest,  # Either order ID or client order ID is required
-                    '51408': ExchangeError,  # Pair ID or name does not match the order info
-                    '51409': ExchangeError,  # Either pair ID or pair name ID is required
-                    '51410': CancelPending,  # Cancellation failed as the order is already under cancelling status
-                    '51500': ExchangeError,  # Either order price or amount is required
-                    '51501': ExchangeError,  # Maximum {0} orders can be modified
-                    '51502': InsufficientFunds,  # Order modification failed for insufficient margin or balance
-                    '51503': OrderNotFound,  # Order modification failed as the order does not exist
-                    '51506': ExchangeError,  # Order modification unavailable for the order type
-                    '51508': ExchangeError,  # Orders are not allowed to be modified during the call auction
-                    '51509': OrderNotFound,  # Modification failed as the order has been canceled
-                    '51510': ExchangeError,  # Modification failed as the order has been completed
-                    '51511': ExchangeError,  # Modification failed as the order price did not meet the requirement for Post Only
-                    '51600': ExchangeError,  # Status not found
-                    '51601': ExchangeError,  # Order status and order ID cannot exist at the same time
-                    '51602': ExchangeError,  # Either order status or order ID is required
-                    '51603': OrderNotFound,  # Order does not exist
-                    '51732': AuthenticationError,  # Required user KYC level not met
-                    '51733': AuthenticationError,  # User is under risk control
-                    '51734': AuthenticationError,  # User KYC Country is not supported
-                    '51735': ExchangeError,  # Sub-account is not supported
-                    '51736': InsufficientFunds,  # Insufficient {ccy} balance
-                    '51763': AccountNotEnabled,  # Your account does not meet the VIP tier requirement for this product
-                    '51764': InsufficientFunds,  # Insufficient balance
-                    '51765': BadRequest,  # Exceed your remaining daily quota of {x} USDT
-                    '51766': ExchangeError,  # Platform daily subscription limit reached
-                    '51767': OnMaintenance,  # System maintenance, please retry
-                    '51768': BadRequest,  # Exceed your remaining fast redemption quota of {x} OKUSD
-                    '51769': ExchangeError,  # Platform fast redemption limit reached
-                    '51770': BadRequest,  # Exceed your remaining standard redemption quota of {x} OKUSD
-                    '51771': ExchangeError,  # Platform standard redemption limit reached
-                    '51772': InsufficientFunds,  # Instant redemption pool insufficient
-                    '51773': PermissionDenied,  # Feature not available in your region
-                    '51774': OnMaintenance,  # OKUSD API is under maintenance
+                    '51000': BadRequest,
+                    '51001': BadSymbol,
+                    '51002': BadSymbol,
+                    '51003': BadRequest,
+                    '51004': InvalidOrder,
+                    '51005': InvalidOrder,
+                    '51006': InvalidOrder,
+                    '51007': InvalidOrder,
+                    '51008': InsufficientFunds,
+                    '51009': AccountSuspended,
+                    '51010': AccountNotEnabled,
+                    '51011': InvalidOrder,
+                    '51012': BadSymbol,
+                    '51014': BadSymbol,
+                    '51015': BadSymbol,
+                    '51016': InvalidOrder,
+                    '51017': ExchangeError,
+                    '51018': ExchangeError,
+                    '51019': ExchangeError,
+                    '51020': InvalidOrder,
+                    '51021': ContractUnavailable,
+                    '51022': ContractUnavailable,
+                    '51023': ExchangeError,
+                    '51024': AccountSuspended,
+                    '51025': ExchangeError,
+                    '51026': BadSymbol,
+                    '51027': ContractUnavailable,
+                    '51028': ContractUnavailable,
+                    '51029': ContractUnavailable,
+                    '51030': ContractUnavailable,
+                    '51031': InvalidOrder,
+                    '51046': InvalidOrder,
+                    '51047': InvalidOrder,
+                    '51051': InvalidOrder,
+                    '51072': InvalidOrder,
+                    '51073': InvalidOrder,
+                    '51074': InvalidOrder,
+                    '51090': InvalidOrder,
+                    '51091': InvalidOrder,
+                    '51092': InvalidOrder,
+                    '51093': InvalidOrder,
+                    '51094': InvalidOrder,
+                    '51095': InvalidOrder,
+                    '51096': InvalidOrder,
+                    '51098': InvalidOrder,
+                    '51099': InvalidOrder,
+                    '51100': InvalidOrder,
+                    '51101': InvalidOrder,
+                    '51102': InvalidOrder,
+                    '51103': InvalidOrder,
+                    '51104': InvalidOrder,
+                    '51105': InvalidOrder,
+                    '51106': InvalidOrder,
+                    '51107': InvalidOrder,
+                    '51108': InvalidOrder,
+                    '51109': InvalidOrder,
+                    '51110': InvalidOrder,
+                    '51111': BadRequest,
+                    '51112': InvalidOrder,
+                    '51113': RateLimitExceeded,
+                    '51115': InvalidOrder,
+                    '51116': InvalidOrder,
+                    '51117': InvalidOrder,
+                    '51118': InvalidOrder,
+                    '51119': InsufficientFunds,
+                    '51120': InvalidOrder,
+                    '51121': InvalidOrder,
+                    '51122': InvalidOrder,
+                    '51124': InvalidOrder,
+                    '51125': InvalidOrder,
+                    '51126': InvalidOrder,
+                    '51127': InsufficientFunds,
+                    '51128': InvalidOrder,
+                    '51129': InvalidOrder,
+                    '51130': BadSymbol,
+                    '51131': InsufficientFunds,
+                    '51132': InvalidOrder,
+                    '51133': InvalidOrder,
+                    '51134': InvalidOrder,
+                    '51135': InvalidOrder,
+                    '51136': InvalidOrder,
+                    '51137': InvalidOrder,
+                    '51138': InvalidOrder,
+                    '51139': InvalidOrder,
+                    '51155': RestrictedLocation,
+                    '51156': BadRequest,
+                    '51159': BadRequest,
+                    '51162': InvalidOrder,
+                    '51163': InvalidOrder,
+                    '51166': InvalidOrder,
+                    '51169': InvalidOrder,
+                    '51170': InvalidOrder,
+                    '51174': InvalidOrder,
+                    '51185': InvalidOrder,
+                    '51201': InvalidOrder,
+                    '51202': InvalidOrder,
+                    '51203': InvalidOrder,
+                    '51204': InvalidOrder,
+                    '51205': InvalidOrder,
+                    '51250': InvalidOrder,
+                    '51251': InvalidOrder,
+                    '51252': InvalidOrder,
+                    '51253': InvalidOrder,
+                    '51254': InvalidOrder,
+                    '51255': InvalidOrder,
+                    '51256': InvalidOrder,
+                    '51257': InvalidOrder,
+                    '51258': InvalidOrder,
+                    '51259': InvalidOrder,
+                    '51260': InvalidOrder,
+                    '51261': InvalidOrder,
+                    '51262': InvalidOrder,
+                    '51263': InvalidOrder,
+                    '51264': InvalidOrder,
+                    '51265': InvalidOrder,
+                    '51267': InvalidOrder,
+                    '51268': InvalidOrder,
+                    '51269': InvalidOrder,
+                    '51270': InvalidOrder,
+                    '51271': InvalidOrder,
+                    '51272': InvalidOrder,
+                    '51273': InvalidOrder,
+                    '51274': InvalidOrder,
+                    '51275': InvalidOrder,
+                    '51276': InvalidOrder,
+                    '51277': InvalidOrder,
+                    '51278': InvalidOrder,
+                    '51279': InvalidOrder,
+                    '51280': InvalidOrder,
+                    '51321': InvalidOrder,
+                    '51322': InvalidOrder,
+                    '51323': BadRequest,
+                    '51324': BadRequest,
+                    '51325': InvalidOrder,
+                    '51327': InvalidOrder,
+                    '51328': InvalidOrder,
+                    '51329': InvalidOrder,
+                    '51330': InvalidOrder,
+                    '51400': OrderNotFound,
+                    '51401': OrderNotFound,
+                    '51402': OrderNotFound,
+                    '51403': InvalidOrder,
+                    '51404': InvalidOrder,
+                    '51405': ExchangeError,
+                    '51406': ExchangeError,
+                    '51407': BadRequest,
+                    '51408': ExchangeError,
+                    '51409': ExchangeError,
+                    '51410': CancelPending,
+                    '51500': ExchangeError,
+                    '51501': ExchangeError,
+                    '51502': InsufficientFunds,
+                    '51503': OrderNotFound,
+                    '51506': ExchangeError,
+                    '51508': ExchangeError,
+                    '51509': OrderNotFound,
+                    '51510': ExchangeError,
+                    '51511': ExchangeError,
+                    '51600': ExchangeError,
+                    '51601': ExchangeError,
+                    '51602': ExchangeError,
+                    '51603': OrderNotFound,
+                    '51732': AuthenticationError,
+                    '51733': AuthenticationError,
+                    '51734': AuthenticationError,
+                    '51735': ExchangeError,
+                    '51736': InsufficientFunds,
+                    '51763': AccountNotEnabled,
+                    '51764': InsufficientFunds,
+                    '51765': BadRequest,
+                    '51766': ExchangeError,
+                    '51767': OnMaintenance,
+                    '51768': BadRequest,
+                    '51769': ExchangeError,
+                    '51770': BadRequest,
+                    '51771': ExchangeError,
+                    '51772': InsufficientFunds,
+                    '51773': PermissionDenied,
+                    '51774': OnMaintenance,
                     # Data class
-                    '52000': ExchangeError,  # No updates
+                    '52000': ExchangeError,
                     # SPOT/MARGIN error codes 54000-54999
-                    '54000': ExchangeError,  # Margin transactions unavailable
-                    '54001': ExchangeError,  # Only Multi-currency margin account can be set to borrow coins automatically
-                    '54008': InvalidOrder,  # This operation is disabled by the 'mass cancel order' endpoint. Please enable it using this endpoint.
-                    '54009': InvalidOrder,  # The range of {param0} should be [{param1}, {param2}].
-                    '54011': InvalidOrder,  # 200 Pre-market trading contracts are only allowed to reduce the number of positions within 1 hour before delivery. Please modify or cancel the order.
-                    '54051': InvalidOrder,  # RPI order rejected. The order value is below the minimum required
-                    '54072': ExchangeError,  # This contract is currently view-only and not tradable.
-                    '54073': BadRequest,  # Couldn’t place order, as {param0} is at risk of depegging. Switch settlement currencies and try again.
-                    '54074': ExchangeError,  # Your settings failed as you have positions, bot or open orders for USD contracts.
-                    '54094': InvalidOrder,  # Order rejected. The cool-off period is active for the current instId.
+                    '54000': ExchangeError,
+                    '54001': ExchangeError,
+                    '54008': InvalidOrder,
+                    '54009': InvalidOrder,
+                    '54011': InvalidOrder,
+                    '54051': InvalidOrder,
+                    '54072': ExchangeError,
+                    '54073': BadRequest,
+                    '54074': ExchangeError,
+                    '54094': InvalidOrder,
                     # Trading bot Error Code from 55100 to 55999
-                    '55100': InvalidOrder,  # Take profit % should be within the range of {parameter1}-{parameter2}
-                    '55101': InvalidOrder,  # Stop loss % should be within the range of {parameter1}-{parameter2}
-                    '55102': InvalidOrder,  # Take profit % should be greater than the current bot’s PnL%
-                    '55103': InvalidOrder,  # Stop loss % should be less than the current bot’s PnL%
-                    '55104': InvalidOrder,  # Only futures grid supports take profit or stop loss based on profit percentage
-                    '55111': InvalidOrder,  # This signal name is in use, please try a new name
-                    '55112': InvalidOrder,  # This signal does not exist
-                    '55113': InvalidOrder,  # Create signal strategies with leverage greater than the maximum leverage of the instruments
+                    '55100': InvalidOrder,
+                    '55101': InvalidOrder,
+                    '55102': InvalidOrder,
+                    '55103': InvalidOrder,
+                    '55104': InvalidOrder,
+                    '55111': InvalidOrder,
+                    '55112': InvalidOrder,
+                    '55113': InvalidOrder,
                     # FUNDING error codes 58000-58999
-                    '58000': ExchangeError,  # Account type {0} does not supported when getting the sub-account balance
-                    '58001': AuthenticationError,  # Incorrect trade password
-                    '58002': PermissionDenied,  # Please activate Savings Account first
-                    '58003': ExchangeError,  # Currency type is not supported by Savings Account
-                    '58004': AccountSuspended,  # Account blocked (transfer & withdrawal endpoint: either end of the account does not authorize the transfer)
-                    '58005': ExchangeError,  # The redeemed amount must be no greater than {0}
-                    '58006': ExchangeError,  # Service unavailable for token {0}
-                    '58007': ExchangeError,  # Abnormal Assets interface. Please try again later
-                    '58100': ExchangeError,  # The trading product triggers risk control, and the platform has suspended the fund transfer-out function with related users. Please wait patiently
-                    '58101': AccountSuspended,  # Transfer suspended (transfer endpoint: either end of the account does not authorize the transfer)
-                    '58102': RateLimitExceeded,  # Too frequent transfer (transfer too frequently)
-                    '58103': ExchangeError,  # Parent account user id does not match sub-account user id
-                    '58104': ExchangeError,  # Since your P2P transaction is abnormal, you are restricted from making fund transfers. Please contact customer support to remove the restriction
-                    '58105': ExchangeError,  # Since your P2P transaction is abnormal, you are restricted from making fund transfers. Please transfer funds on our website or app to complete identity verification
-                    '58106': ExchangeError,  # Please enable the account for spot contract
-                    '58107': ExchangeError,  # Please enable the account for futures contract
-                    '58108': ExchangeError,  # Please enable the account for option contract
-                    '58109': ExchangeError,  # Please enable the account for swap contract
-                    '58110': ExchangeError,  # The contract triggers risk control, and the platform has suspended the fund transfer function of it. Please wait patiently
-                    '58111': ExchangeError,  # Funds transfer unavailable as the perpetual contract is charging the funding fee. Please try again later
-                    '58112': ExchangeError,  # Your fund transfer failed. Please try again later
-                    '58114': ExchangeError,  # Transfer amount must be more than 0
-                    '58115': ExchangeError,  # Sub-account does not exist
-                    '58116': ExchangeError,  # Transfer amount exceeds the limit
-                    '58117': ExchangeError,  # Account assets are abnormal, please deal with negative assets before transferring
-                    '58125': BadRequest,  # Non-tradable assets can only be transferred from sub-accounts to main accounts
-                    '58126': BadRequest,  # Non-tradable assets can only be transferred between funding accounts
-                    '58127': BadRequest,  # Main account API Key does not support current transfer 'type' parameter. Please refer to the API documentation.
-                    '58128': BadRequest,  # Sub-account API Key does not support current transfer 'type' parameter. Please refer to the API documentation.
-                    '58200': ExchangeError,  # Withdrawal from {0} to {1} is unavailable for this currency
-                    '58201': ExchangeError,  # Withdrawal amount exceeds the daily limit
-                    '58202': ExchangeError,  # The minimum withdrawal amount for NEO is 1, and the amount must be an integer
-                    '58203': InvalidAddress,  # Please add a withdrawal address
-                    '58204': AccountSuspended,  # Withdrawal suspended
-                    '58205': ExchangeError,  # Withdrawal amount exceeds the upper limit
-                    '58206': ExchangeError,  # Withdrawal amount is lower than the lower limit
-                    '58207': InvalidAddress,  # Withdrawal failed due to address error
-                    '58208': ExchangeError,  # Withdrawal failed. Please link your email
-                    '58209': ExchangeError,  # Withdrawal failed. Withdraw feature is not available for sub-accounts
-                    '58210': ExchangeError,  # Withdrawal fee exceeds the upper limit
-                    '58211': ExchangeError,  # Withdrawal fee is lower than the lower limit (withdrawal endpoint: incorrect fee)
-                    '58212': ExchangeError,  # Withdrawal fee should be {0}% of the withdrawal amount
-                    '58213': AuthenticationError,  # Please set trading password before withdrawal
-                    '58221': BadRequest,  # Missing label of withdrawal address.
-                    '58222': BadRequest,  # Illegal withdrawal address.
-                    '58224': BadRequest,  # This type of crypto does not support on-chain withdrawing to OKX addresses. Please withdraw through internal transfers.
-                    '58227': BadRequest,  # Withdrawal of non-tradable assets can be withdrawn all at once only
-                    '58228': BadRequest,  # Withdrawal of non-tradable assets requires that the API Key must be bound to an IP
-                    '58229': InsufficientFunds,  # Insufficient funding account balance to pay fees {fee} USDT
-                    '58300': ExchangeError,  # Deposit-address count exceeds the limit
-                    '58350': InsufficientFunds,  # Insufficient balance
+                    '58000': ExchangeError,
+                    '58001': AuthenticationError,
+                    '58002': PermissionDenied,
+                    '58003': ExchangeError,
+                    '58004': AccountSuspended,
+                    '58005': ExchangeError,
+                    '58006': ExchangeError,
+                    '58007': ExchangeError,
+                    '58100': ExchangeError,
+                    '58101': AccountSuspended,
+                    '58102': RateLimitExceeded,
+                    '58103': ExchangeError,
+                    '58104': ExchangeError,
+                    '58105': ExchangeError,
+                    '58106': ExchangeError,
+                    '58107': ExchangeError,
+                    '58108': ExchangeError,
+                    '58109': ExchangeError,
+                    '58110': ExchangeError,
+                    '58111': ExchangeError,
+                    '58112': ExchangeError,
+                    '58114': ExchangeError,
+                    '58115': ExchangeError,
+                    '58116': ExchangeError,
+                    '58117': ExchangeError,
+                    '58125': BadRequest,
+                    '58126': BadRequest,
+                    '58127': BadRequest,
+                    '58128': BadRequest,
+                    '58200': ExchangeError,
+                    '58201': ExchangeError,
+                    '58202': ExchangeError,
+                    '58203': InvalidAddress,
+                    '58204': AccountSuspended,
+                    '58205': ExchangeError,
+                    '58206': ExchangeError,
+                    '58207': InvalidAddress,
+                    '58208': ExchangeError,
+                    '58209': ExchangeError,
+                    '58210': ExchangeError,
+                    '58211': ExchangeError,
+                    '58212': ExchangeError,
+                    '58213': AuthenticationError,
+                    '58221': BadRequest,
+                    '58222': BadRequest,
+                    '58224': BadRequest,
+                    '58227': BadRequest,
+                    '58228': BadRequest,
+                    '58229': InsufficientFunds,
+                    '58300': ExchangeError,
+                    '58350': InsufficientFunds,
+                    '58385': BadRequest,
+                    '58386': BadRequest,
+                    '58387': BadRequest,
+                    '58388': ManualInteractionNeeded,
+                    '58389': OperationRejected,
                     # Account error codes 59000-59999
-                    '59000': ExchangeError,  # Your settings failed as you have positions or open orders
-                    '59001': ExchangeError,  # Switching unavailable as you have borrowings
-                    '59100': ExchangeError,  # You have open positions. Please cancel all open positions before changing the leverage
-                    '59101': ExchangeError,  # You have pending orders with isolated positions. Please cancel all the pending orders and adjust the leverage
-                    '59102': ExchangeError,  # Leverage exceeds the maximum leverage. Please adjust the leverage
-                    '59103': InsufficientFunds,  # Leverage is too low and no sufficient margin in your account. Please adjust the leverage
-                    '59104': ExchangeError,  # The leverage is too high. The borrowed position has exceeded the maximum position of this leverage. Please adjust the leverage
-                    '59105': ExchangeError,  # Leverage can not be less than {0}. Please adjust the leverage
-                    '59106': ExchangeError,  # The max available margin corresponding to your order tier is {0}. Please adjust your margin and place a new order
-                    '59107': ExchangeError,  # You have pending orders under the service, please modify the leverage after canceling all pending orders
-                    '59108': InsufficientFunds,  # Low leverage and insufficient margin, please adjust the leverage
-                    '59109': ExchangeError,  # Account equity less than the required margin amount after adjustment. Please adjust the leverage
-                    '59113': AuthenticationError,  # KYC level 2 or above is required for placing orders
-                    '59128': InvalidOrder,  # As a lead trader, you can't lead trades in {instrument} with leverage higher than {num}
-                    '59200': InsufficientFunds,  # Insufficient account balance
-                    '59201': InsufficientFunds,  # Negative account balance
-                    '59216': BadRequest,  # The position doesn't exist. Please try again
-                    '59260': PermissionDenied,  # You are not a spot lead trader yet. Complete the application on our website or app first.
-                    '59262': PermissionDenied,  # You are not a contract lead trader yet. Complete the application on our website or app first.
-                    '59300': ExchangeError,  # Margin call failed. Position does not exist
-                    '59301': ExchangeError,  # Margin adjustment failed for exceeding the max limit
-                    '59313': ExchangeError,  # Unable to repay. You haven't borrowed any {ccy} {ccyPair} in Quick margin mode.
-                    '59401': ExchangeError,  # Holdings already reached the limit
-                    '59410': OperationRejected,  # You can only borrow this crypto if it supports borrowing and borrowing is enabled.
-                    '59411': InsufficientFunds,  # Manual borrowing failed. Your account's free margin is insufficient
-                    '59412': OperationRejected,  # Manual borrowing failed. The amount exceeds your borrowing limit.
-                    '59413': OperationRejected,  # You didn't borrow this crypto. No repayment needed.
-                    '59414': BadRequest,  # Manual borrowing failed. The minimum borrowing limit is {param0}.needed.
-                    '59500': ExchangeError,  # Only the APIKey of the main account has permission
-                    '59501': ExchangeError,  # Only 50 APIKeys can be created per account
-                    '59502': ExchangeError,  # Note name cannot be duplicate with the currently created APIKey note name
-                    '59503': ExchangeError,  # Each APIKey can bind up to 20 IP addresses
-                    '59504': ExchangeError,  # The sub account does not support the withdrawal function
-                    '59505': ExchangeError,  # The passphrase format is incorrect
-                    '59506': ExchangeError,  # APIKey does not exist
-                    '59507': ExchangeError,  # The two accounts involved in a transfer must be two different sub accounts under the same parent account
-                    '59508': AccountSuspended,  # The sub account of {0} is suspended
-                    '59515': ExchangeError,  # You are currently not on the custody whitelist. Please contact customer service for assistance.
-                    '59516': ExchangeError,  # Please create the Copper custody funding account first.
-                    '59517': ExchangeError,  # Please create the Komainu custody funding account first.
-                    '59518': ExchangeError,  # You can’t create a sub-account using the API; please use the app or web.
-                    '59519': ExchangeError,  # You can’t use this function/feature while it's frozen, due to: {freezereason}
-                    '59642': BadRequest,  # Lead and copy traders can only use margin-free or single-currency margin account modes
-                    '59643': ExchangeError,  # Couldn’t switch account modes as you’re currently copying spot trades
-                    '59683': ExchangeError,  # Set this crypto as your collateral crypto before selecting it as your settlement currency.
-                    '59684': BadRequest,  # Borrowing isn’t supported for this currency.
-                    '59686': BadRequest,  # This crypto can’t be set as a settlement currency.
+                    '59000': ExchangeError,
+                    '59001': ExchangeError,
+                    '59100': ExchangeError,
+                    '59101': ExchangeError,
+                    '59102': ExchangeError,
+                    '59103': InsufficientFunds,
+                    '59104': ExchangeError,
+                    '59105': ExchangeError,
+                    '59106': ExchangeError,
+                    '59107': ExchangeError,
+                    '59108': InsufficientFunds,
+                    '59109': ExchangeError,
+                    '59113': AuthenticationError,
+                    '59128': InvalidOrder,
+                    '59200': InsufficientFunds,
+                    '59201': InsufficientFunds,
+                    '59216': BadRequest,
+                    '59260': PermissionDenied,
+                    '59262': PermissionDenied,
+                    '59300': ExchangeError,
+                    '59301': ExchangeError,
+                    '59313': ExchangeError,
+                    '59401': ExchangeError,
+                    '59410': OperationRejected,
+                    '59411': InsufficientFunds,
+                    '59412': OperationRejected,
+                    '59413': OperationRejected,
+                    '59414': BadRequest,
+                    '59500': ExchangeError,
+                    '59501': ExchangeError,
+                    '59502': ExchangeError,
+                    '59503': ExchangeError,
+                    '59504': ExchangeError,
+                    '59505': ExchangeError,
+                    '59506': ExchangeError,
+                    '59507': ExchangeError,
+                    '59508': AccountSuspended,
+                    '59515': ExchangeError,
+                    '59516': ExchangeError,
+                    '59517': ExchangeError,
+                    '59518': ExchangeError,
+                    '59519': ExchangeError,
+                    '59642': BadRequest,
+                    '59643': ExchangeError,
+                    '59683': ExchangeError,
+                    '59684': BadRequest,
+                    '59686': BadRequest,
                     # WebSocket error Codes from 60000-63999
-                    '60001': AuthenticationError,  # "OK_ACCESS_KEY" can not be empty
-                    '60002': AuthenticationError,  # "OK_ACCESS_SIGN" can not be empty
-                    '60003': AuthenticationError,  # "OK_ACCESS_PASSPHRASE" can not be empty
-                    '60004': AuthenticationError,  # Invalid OK_ACCESS_TIMESTAMP
-                    '60005': AuthenticationError,  # Invalid OK_ACCESS_KEY
-                    '60006': InvalidNonce,  # Timestamp request expired
-                    '60007': AuthenticationError,  # Invalid sign
-                    '60008': AuthenticationError,  # Login is not supported for public channels
-                    '60009': AuthenticationError,  # Login failed
-                    '60010': AuthenticationError,  # Already logged in
-                    '60011': AuthenticationError,  # Please log in
-                    '60012': BadRequest,  # Illegal request
-                    '60013': BadRequest,  # Invalid args
-                    '60014': RateLimitExceeded,  # Requests too frequent
-                    '60015': NetworkError,  # Connection closed as there was no data transmission in the last 30 seconds
-                    '60016': ExchangeNotAvailable,  # Buffer is full, cannot write data
-                    '60017': BadRequest,  # Invalid url path
-                    '60018': BadRequest,  # The {0} {1} {2} {3} {4} does not exist
-                    '60019': BadRequest,  # Invalid op {op}
-                    '60020': ExchangeError,  # APIKey subscription amount exceeds the limit
-                    '60021': AccountNotEnabled,  # This operation does not support multiple accounts login
-                    '60022': AuthenticationError,  # Bulk login partially succeeded
-                    '60023': DDoSProtection,  # Bulk login requests too frequent
-                    '60024': AuthenticationError,  # Wrong passphrase
-                    '60025': ExchangeError,  # Token subscription amount exceeds the limit
-                    '60026': AuthenticationError,  # Batch login by APIKey and token simultaneously is not supported
-                    '60027': ArgumentsRequired,  # Parameter {0} can not be empty
-                    '60028': NotSupported,  # The current operation is not supported by this URL
-                    '60029': AccountNotEnabled,  # Only users who are VIP5 and above in trading fee tier are allowed to subscribe to books-l2-tbt channel
-                    '60030': AccountNotEnabled,  # Only users who are VIP4 and above in trading fee tier are allowed to subscribe to books50-l2-tbt channel
-                    '60031': AuthenticationError,  # The WebSocket endpoint does not support multiple account batch login,
-                    '60032': AuthenticationError,  # API key doesn't exist,
-                    '63999': ExchangeError,  # Internal system error
-                    '64000': BadRequest,  # Subscription parameter uly is unavailable anymore, please replace uly with instFamily. More details can refer to: https://www.okx.com/help-center/changes-to-v5-api-websocket-subscription-parameter-and-url,
-                    '64001': BadRequest,  # This channel has been migrated to the business URL. Please subscribe using the new URL. More details can refer to: https://www.okx.com/help-center/changes-to-v5-api-websocket-subscription-parameter-and-url,
-                    '64002': BadRequest,  # This channel is not supported by business URL. Please use "/private" URL(for private channels), or "/public" URL(for public channels). More details can refer to: https://www.okx.com/help-center/changes-to-v5-api-websocket-subscription-parameter-and-url,
-                    '64003': AccountNotEnabled,  # Your trading fee tier doesnt meet the requirement to access this channel
-                    '64004': BadRequest,  # Subscribe to both {channelName} and books-l2-tbt for {instId} is not allowed. Unsubscribe books-l2-tbt first.
-                    '64008': NetworkError,  # The connection will soon be closed for a service upgrade. Please reconnect.
-                    '70010': BadRequest,  # Timestamp parameters need to be in Unix timestamp format in milliseconds.
-                    '70013': BadRequest,  # endTs needs to be bigger than or equal to beginTs.
-                    '70016': BadRequest,  # Please specify your instrument settings for at least one instType.
-                    '70060': BadRequest,  # The account doesn’t exist or the position side is incorrect. To and from accounts must be under the same main account.
-                    '70061': BadRequest,  # To move position, please enter a position that’s opposite to your current side and is smaller than or equal to your current size.
-                    '70062': BadRequest,  # account has reached the maximum number of position transfers allowed per day.
-                    '70064': BadRequest,  # Position does not exist.
-                    '70065': BadRequest,  # Couldn’t move position. Execution price cannot be determined
-                    '70066': BadRequest,  # Moving positions isn't supported in spot mode. Switch to any other account mode and try again.
-                    '70067': BadRequest,  # Moving positions isn't supported in margin trading.
-                    '1009': BadRequest,  # Request message exceeds the maximum frame length
-                    '4001': AuthenticationError,  # Login Failed
-                    '4002': BadRequest,  # Invalid Request
-                    '4003': RateLimitExceeded,  # APIKey subscription amount exceeds the limit 100
-                    '4004': NetworkError,  # No data received in 30s
-                    '4005': ExchangeNotAvailable,  # Buffer is full, cannot write data
-                    '4006': BadRequest,  # Abnormal disconnection
-                    '4007': AuthenticationError,  # API key has been updated or deleted. Please reconnect.
-                    '4008': RateLimitExceeded,  # The number of subscribed channels exceeds the maximum limit.
+                    '60001': AuthenticationError,
+                    '60002': AuthenticationError,
+                    '60003': AuthenticationError,
+                    '60004': AuthenticationError,
+                    '60005': AuthenticationError,
+                    '60006': InvalidNonce,
+                    '60007': AuthenticationError,
+                    '60008': AuthenticationError,
+                    '60009': AuthenticationError,
+                    '60010': AuthenticationError,
+                    '60011': AuthenticationError,
+                    '60012': BadRequest,
+                    '60013': BadRequest,
+                    '60014': RateLimitExceeded,
+                    '60015': NetworkError,
+                    '60016': ExchangeNotAvailable,
+                    '60017': BadRequest,
+                    '60018': BadRequest,
+                    '60019': BadRequest,
+                    '60020': ExchangeError,
+                    '60021': AccountNotEnabled,
+                    '60022': AuthenticationError,
+                    '60023': DDoSProtection,
+                    '60024': AuthenticationError,
+                    '60025': ExchangeError,
+                    '60026': AuthenticationError,
+                    '60027': ArgumentsRequired,
+                    '60028': NotSupported,
+                    '60029': AccountNotEnabled,
+                    '60030': AccountNotEnabled,
+                    '60031': AuthenticationError,
+                    '60032': AuthenticationError,
+                    '63999': ExchangeError,
+                    '64000': BadRequest,
+                    '64001': BadRequest,
+                    '64002': BadRequest,
+                    '64003': AccountNotEnabled,
+                    '64004': BadRequest,
+                    '64008': NetworkError,
+                    '70010': BadRequest,
+                    '70013': BadRequest,
+                    '70016': BadRequest,
+                    '70060': BadRequest,
+                    '70061': BadRequest,
+                    '70062': BadRequest,
+                    '70064': BadRequest,
+                    '70065': BadRequest,
+                    '70066': BadRequest,
+                    '70067': BadRequest,
+                    '1009': BadRequest,
+                    '4001': AuthenticationError,
+                    '4002': BadRequest,
+                    '4003': RateLimitExceeded,
+                    '4004': NetworkError,
+                    '4005': ExchangeNotAvailable,
+                    '4006': BadRequest,
+                    '4007': AuthenticationError,
+                    '4008': RateLimitExceeded,
                 },
                 'broad': {
-                    'Internal Server Error': ExchangeNotAvailable,  # {"code":500,"data":{},"detailMsg":"","error_code":"500","error_message":"Internal Server Error","msg":"Internal Server Error"}
-                    'server error': ExchangeNotAvailable,  # {"code":500,"data":{},"detailMsg":"","error_code":"500","error_message":"server error 1236805249","msg":"server error 1236805249"}
+                    'Internal Server Error': ExchangeNotAvailable,
+                    'server error': ExchangeNotAvailable,
                 },
             },
             'httpExceptions': {
-                '429': ExchangeNotAvailable,  # https://github.com/ccxt/ccxt/issues/9612
+                '429': ExchangeNotAvailable,
             },
             'precisionMode': TICK_SIZE,
             'options': {
@@ -1230,7 +2192,7 @@ class okx(Exchange, ImplicitAPI):
                     'DGB': 'Digibyte',
                     'DOGE': 'Dogecoin',
                     'EGLD': 'Elrond',
-                    'CFX': 'Conflux',  # CFX_EVM is different
+                    'CFX': 'Conflux',
                     'EOS': 'EOS',
                     'CORE': 'CORE',
                     'ETC': 'Ethereum Classic',
@@ -1255,7 +2217,7 @@ class okx(Exchange, ImplicitAPI):
                     'NULS': 'NULS',
                     'OASYS': 'OASYS',
                     'ONT': 'Ontology',
-                    'OP': 'Optimism',  # TBD: OPTIMISM vs OPTIMISM (V2)
+                    'OP': 'Optimism',
                     'DOT': 'Polkadot',
                     'MATIC': 'Polygon',
                     'RVN': 'Ravencoin',
@@ -1289,20 +2251,6 @@ class okx(Exchange, ImplicitAPI):
                     # tbd Story(IP)
                     'MONAD': 'Monad',
                     'PLASMA': 'Plasma',
-                    # tbd OKTC
-                    # tbd Enjin Relay Chain
-                    # others:
-                    # "Polygon (Bridged)",
-                    # "Cortex",
-                    # "FEVM",
-                    # "Gravity Alpha Mainnet",
-                    # "Terra",
-                    # "Terra Classic",
-                    # "Terra Classic (USTC)",
-                    # "Layer 3",
-                    # "Celestia",
-                    # "Venom",
-                    # "ZetaChain",
                 },
                 'networksById': {
                     'ERC20': 'ERC20',
@@ -1323,48 +2271,48 @@ class okx(Exchange, ImplicitAPI):
                 },
                 'fetchOHLCV': {
                     # 'type': 'Candles', // Candles or HistoryCandles, IndexCandles, MarkPriceCandles
-                    'timezone': 'UTC',  # UTC, HK
+                    'timezone': 'UTC',
                 },
                 'fetchPositions': {
-                    'method': 'privateGetAccountPositions',  # privateGetAccountPositions or privateGetAccountPositionsHistory
+                    'method': 'privateGetAccountPositions',
                 },
-                'createOrder': 'privatePostTradeBatchOrders',  # or 'privatePostTradeOrder' or 'privatePostTradeOrderAlgo'
+                'createOrder': 'privatePostTradeBatchOrders',
                 'createMarketBuyOrderRequiresPrice': False,
                 'fetchMarkets': {
-                    'types': ['spot', 'future', 'swap', 'option'],  # spot, future, swap, option
+                    'types': ['spot', 'future', 'swap', 'option'],
                 },
-                'timeDifference': 0,  # the difference between system clock and exchange server clock
-                'adjustForTimeDifference': False,  # controls the adjustment logic upon instantiation
-                'defaultType': 'spot',  # 'funding', 'spot', 'margin', 'future', 'swap', 'option'
+                'timeDifference': 0,
+                'adjustForTimeDifference': False,
+                'defaultType': 'spot',
                 # 'fetchBalance': {
                 #     'type': 'spot', // 'funding', 'trading', 'spot'
                 # },
                 'fetchLedger': {
-                    'method': 'privateGetAccountBills',  # privateGetAccountBills, privateGetAccountBillsArchive, privateGetAssetBills
+                    'method': 'privateGetAccountBills',
                 },
                 # 6: Funding account, 18: Trading account
                 'fetchOrder': {
-                    'method': 'privateGetTradeOrder',  # privateGetTradeOrdersAlgoHistory
+                    'method': 'privateGetTradeOrder',
                 },
                 'fetchOpenOrders': {
-                    'method': 'privateGetTradeOrdersPending',  # privateGetTradeOrdersAlgoPending
+                    'method': 'privateGetTradeOrdersPending',
                 },
                 'cancelOrders': {
-                    'method': 'privatePostTradeCancelBatchOrders',  # privatePostTradeCancelAlgos
+                    'method': 'privatePostTradeCancelBatchOrders',
                 },
                 'fetchCanceledOrders': {
-                    'method': 'privateGetTradeOrdersHistory',  # privateGetTradeOrdersAlgoHistory
+                    'method': 'privateGetTradeOrdersHistory',
                     'paginationDirection': 'forward',
                 },
                 'fetchClosedOrders': {
-                    'method': 'privateGetTradeOrdersHistory',  # privateGetTradeOrdersAlgoHistory
+                    'method': 'privateGetTradeOrdersHistory',
                     'paginationDirection': 'forward',
                 },
                 'withdraw': {
                     # a funding password credential is required by the exchange for the
                     # withdraw call (not to be confused with the api password credential)
                     'password': None,
-                    'pwd': None,  # password or pwd both work
+                    'pwd': None,
                 },
                 'algoOrderTypes': {
                     'conditional': True,
@@ -1376,7 +2324,7 @@ class okx(Exchange, ImplicitAPI):
                 },
                 'accountsByType': {
                     'funding': '6',
-                    'trading': '18',  # unified trading account
+                    'trading': '18',
                     'spot': '18',
                     'future': '18',
                     'futures': '18',
@@ -1386,14 +2334,14 @@ class okx(Exchange, ImplicitAPI):
                 },
                 'accountsById': {
                     '6': 'funding',
-                    '18': 'trading',  # unified trading account
+                    '18': 'trading',
                 },
                 'exchangeType': {
                     'spot': 'SPOT',
                     'margin': 'MARGIN',
                     'swap': 'SWAP',
                     'future': 'FUTURES',
-                    'futures': 'FUTURES',  # deprecated
+                    'futures': 'FUTURES',
                     'option': 'OPTION',
                     'SPOT': 'SPOT',
                     'MARGIN': 'MARGIN',
@@ -1433,13 +2381,13 @@ class okx(Exchange, ImplicitAPI):
                         },
                         'hedged': True,
                         'trailing': True,
-                        'iceberg': True,  # todo implement
+                        'iceberg': True,
                         'leverage': False,
                         'selfTradePrevention': {
                             'EXPIRE_MAKER': True,
                             'EXPIRE_TAKER': True,
                             'EXPIRE_BOTH': True,
-                            'NONE': False,  # okx enforces stp at the account level, it cannot be turned off
+                            'NONE': False,
                         },
                         'marketBuyByCost': True,
                         'marketBuyRequiresPrice': False,
@@ -1467,19 +2415,19 @@ class okx(Exchange, ImplicitAPI):
                         'trailing': True,
                         'symbolRequired': False,
                     },
-                    'fetchOrders': None,  # not supported
+                    'fetchOrders': None,
                     'fetchClosedOrders': {
                         'marginMode': False,
                         'limit': 100,
-                        'daysBack': 90,  # 3 months
-                        'daysBackCanceled': 1 / 12,  # 2 hour
+                        'daysBack': 90,
+                        'daysBackCanceled': 1 / 12,
                         'untilDays': None,
                         'trigger': True,
                         'trailing': True,
                         'symbolRequired': False,
                     },
                     'fetchOHLCV': {
-                        'limit': 300,  # regular candles (recent & historical) both have 300 max
+                        'limit': 300,
                         'mark': 100,
                         'index': 100,
                     },
@@ -1508,17 +2456,37 @@ class okx(Exchange, ImplicitAPI):
                 },
             },
             'currencies': {
-                'USD': self.safe_currency_structure({'id': 'USD', 'code': 'USD', 'precision': self.parse_number('0.0001')}),
-                'EUR': self.safe_currency_structure({'id': 'EUR', 'code': 'EUR', 'precision': self.parse_number('0.0001')}),
-                'AED': self.safe_currency_structure({'id': 'AED', 'code': 'AED', 'precision': self.parse_number('0.0001')}),
-                'GBP': self.safe_currency_structure({'id': 'GBP', 'code': 'GBP', 'precision': self.parse_number('0.0001')}),
-                'AUD': self.safe_currency_structure({'id': 'AUD', 'code': 'AUD', 'precision': self.parse_number('0.0001')}),
+                'USD': self.safe_currency_structure({
+                    'id': 'USD',
+                    'code': 'USD',
+                    'precision': self.parse_number('0.0001'),
+                }),
+                'EUR': self.safe_currency_structure({
+                    'id': 'EUR',
+                    'code': 'EUR',
+                    'precision': self.parse_number('0.0001'),
+                }),
+                'AED': self.safe_currency_structure({
+                    'id': 'AED',
+                    'code': 'AED',
+                    'precision': self.parse_number('0.0001'),
+                }),
+                'GBP': self.safe_currency_structure({
+                    'id': 'GBP',
+                    'code': 'GBP',
+                    'precision': self.parse_number('0.0001'),
+                }),
+                'AUD': self.safe_currency_structure({
+                    'id': 'AUD',
+                    'code': 'AUD',
+                    'precision': self.parse_number('0.0001'),
+                }),
             },
             'commonCurrencies': {
                 # the exchange refers to ERC20 version of Aeternity (AEToken)
-                'AE': 'AET',  # https://github.com/ccxt/ccxt/issues/4981
+                'AE': 'AET',
             },
-            'rollingWindowSize': 0.0,  # okx always receives rateLimitExceeded with rolling window
+            'rollingWindowSize': 0,
         })
 
     def handle_market_type_and_params(self, methodName: str, market: Market = None, params: dict = {}, defaultValue: Str = None) -> list:
@@ -1530,8 +2498,8 @@ class okx(Exchange, ImplicitAPI):
         return super(okx, self).handle_market_type_and_params(methodName, market, paramsOmitted, defaultValue)
 
     def convert_to_instrument_type(self, type: Str) -> Str:
-        exchangeTypes = self.safe_dict(self.options, 'exchangeType', {})
-        return self.safe_string(exchangeTypes, type, type)
+        exchangeTypes = self.options['exchangeType']
+        return self.safe_string(exchangeTypes, (type), type)
 
     def create_expired_option_market(self, symbol: str) -> MarketInterface:
         # support expired option contracts
@@ -1546,6 +2514,7 @@ class okx(Exchange, ImplicitAPI):
         optionType = self.safe_string(optionParts, 4, '')
         datetime = None if (expiry == '') else self.convert_expire_date(expiry)
         timestamp = self.parse8601(datetime)
+        optionTypeValue = 'call' if (optionType == 'C') else 'put'
         return {
             'id': base + '-' + quote + '-' + expiry + '-' + strike + '-' + optionType,
             'symbol': base + '/' + quote + ':' + base + '-' + expiry + '-' + strike + '-' + optionType,
@@ -1568,7 +2537,7 @@ class okx(Exchange, ImplicitAPI):
             'contractSize': self.parse_number('1'),
             'expiry': timestamp,
             'expiryDatetime': datetime,
-            'optionType': 'call' if (optionType == 'C') else 'put',
+            'optionType': optionTypeValue,
             'strike': self.parse_number(strike),
             'precision': {
                 'amount': None,
@@ -1640,9 +2609,10 @@ class okx(Exchange, ImplicitAPI):
         #
         data = self.safe_list(response, 'data', [])
         dataLength = len(data)
+        status = 'ok' if (dataLength == 0) else 'maintenance'
         update = {
             'updated': None,
-            'status': 'ok' if (dataLength == 0) else 'maintenance',
+            'status': status,
             'eta': None,
             'url': None,
             'info': response,
@@ -1766,7 +2736,7 @@ class okx(Exchange, ImplicitAPI):
         if self.safe_bool(self.options, 'adjustForTimeDifference', False):
             self.load_time_difference()
         types = ['spot', 'future', 'swap', 'option']
-        fetchMarketsOption = self.safe_dict(self.options, 'fetchMarkets')
+        fetchMarketsOption = self.options['fetchMarkets']
         if fetchMarketsOption is not None:
             types = self.safe_list(fetchMarketsOption, 'types', types)
         else:
@@ -1777,7 +2747,7 @@ class okx(Exchange, ImplicitAPI):
             promises.append(self.fetch_markets_by_type(self.safe_string(types, i, ''), params))
         responses = promises
         for i in range(0, len(responses)):
-            result = self.array_concat(result, responses[i])
+            result = (result + (responses[i] or []))
         return result
 
     def parse_market(self, market: dict) -> Market:
@@ -1855,7 +2825,7 @@ class okx(Exchange, ImplicitAPI):
             parts = underlying.split('-')
             baseId = self.safe_string(parts, 0, '')
             quoteId = self.safe_string(parts, 1, '')
-        if ((baseId == '') or (quoteId == '')) and spot:  # to fix weird preopen markets
+        if ((baseId == '') or (quoteId == '')) and spot:
             instId = self.safe_string(market, 'instId', '')
             parts = instId.split('-')
             baseId = self.safe_string(parts, 0, '')
@@ -1886,18 +2856,24 @@ class okx(Exchange, ImplicitAPI):
                 strikePrice = self.safe_string(market, 'stk')
                 optionType = self.safe_string(market, 'optType')
                 if expiry is not None:
-                    symbol = settledSymbol + '-' + self.yymmdd(expiry) + '-' + strikePrice + '-' + optionType
+                    if (strikePrice is not None) and (optionType is not None):
+                        symbol = settledSymbol + '-' + self.yymmdd(expiry) + '-' + strikePrice + '-' + optionType
                     optionType = 'put' if (optionType == 'P') else 'call'
         feesType = '' if (type is None) else type
         fees = self.safe_dict_2(self.fees, feesType, 'trading', {})
         maxLeverage = self.safe_string(market, 'lever', '1')
         maxLeverage = Precise.string_max(maxLeverage, '1')
         maxSpotCost = self.safe_number(market, 'maxMktSz')
+        if contract:
+            maxSpotCost = None
         leverageAboveOne = Precise.string_gt(maxLeverage, '1')
         quoteEqualSettle = (quoteId == settleId)
         baseEqualSettle = (baseId == settleId)
         status = self.safe_string(market, 'state')
         instIdCode = self.safe_integer(market, 'instIdCode')
+        linear = quoteEqualSettle if contract else None
+        inverse = baseEqualSettle if contract else None
+        contractSize = self.safe_number(market, 'ctVal') if contract else None
         return self.extend(fees, {
             'id': id,
             'instIdCode': instIdCode,
@@ -1916,14 +2892,14 @@ class okx(Exchange, ImplicitAPI):
             'option': option,
             'active': status == 'live',
             'contract': contract,
-            'linear': quoteEqualSettle if contract else None,
-            'inverse': baseEqualSettle if contract else None,
-            'contractSize': self.safe_number(market, 'ctVal') if contract else None,
+            'linear': linear,
+            'inverse': inverse,
+            'contractSize': contractSize,
             'expiry': expiry,
             'expiryDatetime': self.iso8601(expiry),
             'strike': self.parse_number(strikePrice),
             'optionType': optionType,
-            'created': self.safe_integer_2(market, 'contTdSwTime', 'listTime'),  # contTdSwTime is public trading start time, while listTime considers pre-trading too
+            'created': self.safe_integer_2(market, 'contTdSwTime', 'listTime'),
             'precision': {
                 'amount': self.safe_number(market, 'lotSz'),
                 'price': self.safe_number(market, 'tickSz'),
@@ -1943,7 +2919,7 @@ class okx(Exchange, ImplicitAPI):
                 },
                 'cost': {
                     'min': None,
-                    'max': None if contract else maxSpotCost,
+                    'max': maxSpotCost,
                 },
             },
             'info': market,
@@ -1957,15 +2933,14 @@ class okx(Exchange, ImplicitAPI):
             optionsUnderlying = self.safe_list(self.options, 'defaultUnderlying', ['BTC-USD', 'ETH-USD'])
             promises = []
             for i in range(0, len(optionsUnderlying)):
-                underlying = optionsUnderlying[i]
-                request['uly'] = underlying
+                request['uly'] = self.safe_string(optionsUnderlying, i)
                 promises.append(self.publicGetPublicInstruments(self.extend(request, params)))
             promisesResult = promises
             markets = []
             for i in range(0, len(promisesResult)):
                 res = self.safe_dict(promisesResult, i, {})
                 options = self.safe_list(res, 'data', [])
-                markets = self.array_concat(markets, options)
+                markets = (markets + options)
             return self.parse_markets(markets)
         response = self.publicGetPublicInstruments(self.extend(request, params))
         #
@@ -2082,69 +3057,70 @@ class okx(Exchange, ImplicitAPI):
         #
         data = self.safe_list(response, 'data', [])
         dataByCurrencyId = self.group_by(data, 'ccy')
-        currencies = list(dataByCurrencyId.values())
-        return self.parse_currencies(currencies)
-
-    def parse_currency(self, currency: dict) -> CurrencyInterface:
-        chains = currency
-        # currencies are grouped by chain entries, so there is at least one entry
-        firstChain = self.safe_dict(chains, 0, {})
-        currencyId = self.safe_string(firstChain, 'ccy')
-        code = self.safe_currency_code(currencyId)
-        networks = {}
-        type = 'crypto'
-        chainsLength = len(chains)
-        for j in range(0, chainsLength):
-            chain = self.safe_dict(chains, j)
-            # allow empty string for rare fiat-currencies, e.g. TRY
-            networkId = self.safe_string(chain, 'chain', '')  # USDT-BEP20, USDT-Avalance-C, etc
-            if networkId == '':
-                # only happens for fiat 'TRY' currency
-                type = 'fiat'
-            idParts = networkId.split('-')
-            parts = self.array_slice(idParts, 1)
-            chainPart = '-'.join(parts)
-            networkCode = self.network_id_to_code(chainPart, code)
-            if networkCode is not None:
-                networks[networkCode] = {
-                    'id': networkId,
-                    'network': networkCode,
+        keys = list(dataByCurrencyId.keys())
+        result = {}
+        for i in range(0, len(keys)):
+            key = keys[i]
+            chains = dataByCurrencyId[key]
+            firstChain = self.safe_dict(chains, 0, {})
+            currencyId = self.safe_string(firstChain, 'ccy')
+            code = self.safe_currency_code(currencyId)
+            networks = {}
+            currencyType = 'crypto'
+            chainsLength = len(chains)
+            for j in range(0, chainsLength):
+                chain = self.safe_dict(chains, j)
+                # allow empty string for rare fiat-currencies, e.g. TRY
+                networkId = self.safe_string(chain, 'chain', '')  # USDT-BEP20, USDT-Avalance-C, etc
+                if networkId == '':
+                    # only happens for fiat 'TRY' currency
+                    currencyType = 'fiat'
+                idParts = networkId.split('-')
+                parts = idParts[1:]
+                chainPart = '-'.join(parts)
+                networkCode = self.network_id_to_code(chainPart, code)
+                if networkCode is not None:
+                    networks[networkCode] = {
+                        'id': networkId,
+                        'network': networkCode,
+                        'active': None,
+                        'deposit': self.safe_bool(chain, 'canDep'),
+                        'withdraw': self.safe_bool(chain, 'canWd'),
+                        'fee': self.safe_number(chain, 'fee'),
+                        'precision': self.parse_number(self.parse_precision(self.safe_string(chain, 'wdTickSz'))),
+                        'limits': {
+                            'withdraw': {
+                                'min': self.safe_number(chain, 'minWd'),
+                                'max': self.safe_number(chain, 'maxWd'),
+                            },
+                        },
+                        'info': chain,
+                    }
+            if code is not None:
+                result[code] = self.safe_currency_structure({
+                    'info': chains,
+                    'code': code,
+                    'id': currencyId,
+                    'name': self.safe_string(firstChain, 'name'),
                     'active': None,
-                    'deposit': self.safe_bool(chain, 'canDep'),
-                    'withdraw': self.safe_bool(chain, 'canWd'),
-                    'fee': self.safe_number(chain, 'fee'),
-                    'precision': self.parse_number(self.parse_precision(self.safe_string(chain, 'wdTickSz'))),
+                    'deposit': None,
+                    'withdraw': None,
+                    'fee': None,
+                    'precision': None,
                     'limits': {
-                        'withdraw': {
-                            'min': self.safe_number(chain, 'minWd'),
-                            'max': self.safe_number(chain, 'maxWd'),
+                        'amount': {
+                            'min': None,
+                            'max': None,
                         },
                     },
-                    'info': chain,
-                }
-        return self.safe_currency_structure({
-            'info': chains,
-            'code': code,
-            'id': currencyId,
-            'name': self.safe_string(firstChain, 'name'),
-            'active': None,
-            'deposit': None,
-            'withdraw': None,
-            'fee': None,
-            'precision': None,
-            'limits': {
-                'amount': {
-                    'min': None,
-                    'max': None,
-                },
-            },
-            'type': type,
-            'networks': networks,
-        })
+                    'type': currencyType,
+                    'networks': networks,
+                })
+        return result
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://www.okx.com/docs-v5/en/#order-book-trading-market-data-get-order-book
         https://www.okx.com/docs-v5/en/#order-book-trading-market-data-get-full-order-book
@@ -2173,13 +3149,7 @@ class okx(Exchange, ImplicitAPI):
         largeLimit = ((limit is None) and isFullBook) or ((limit is not None) and (limit > 400))
         limitResolved = 400 if (rpi and largeLimit) else requestedLimit
         request['sz'] = limitResolved  # max 400
-        response: dict
-        if rpi:
-            response = self.publicGetMarketBooksRpi(self.extend(request, paramsMethod))
-        elif isFullBook or largeLimit:
-            response = self.publicGetMarketBooksFull(self.extend(request, paramsMethod))
-        else:
-            response = self.publicGetMarketBooks(self.extend(request, paramsMethod))
+        response = self.fetch_order_book_by_type(rpi, isFullBook or largeLimit, self.extend(request, paramsMethod))
         #
         #     {
         #         "code": "0",
@@ -2209,6 +3179,13 @@ class okx(Exchange, ImplicitAPI):
         first = self.safe_dict(data, 0, {})
         timestamp = self.safe_integer(first, 'ts')
         return self.parse_order_book(first, symbol, timestamp)
+
+    def fetch_order_book_by_type(self, rpi: bool, fullBook: bool, request: dict) -> dict:
+        if rpi:
+            return self.publicGetMarketBooksRpi(request)
+        if fullBook:
+            return self.publicGetMarketBooksFull(request)
+        return self.publicGetMarketBooks(request)
 
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
@@ -2249,10 +3226,10 @@ class okx(Exchange, ImplicitAPI):
         timestamp = self.safe_integer(ticker, 'ts')
         marketId = self.safe_string(ticker, 'instId')
         marketResolved = self.safe_market(marketId, market, '-', marketType)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         last = self.safe_string(ticker, 'last')
         open = self.safe_string(ticker, 'open24h')
-        spot = self.safe_bool(marketResolved, 'spot', False)
+        spot = marketResolved['spot']
         quoteVolume = self.safe_string(ticker, 'volCcy24h') if (spot) else None
         baseVolume = self.safe_string(ticker, 'vol24h')
         high = self.safe_string(ticker, 'high24h')
@@ -2416,7 +3393,7 @@ class okx(Exchange, ImplicitAPI):
         # }
         #
         data = self.safe_list(response, 'data')
-        return self.parse_ticker(self.safe_dict(data, 0), market)
+        return self.parse_ticker(self.safe_dict(data, 0, {}), market)
 
     def fetch_mark_prices(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
@@ -2500,7 +3477,7 @@ class okx(Exchange, ImplicitAPI):
         id = self.safe_string(trade, 'tradeId')
         marketId = self.safe_string(trade, 'instId')
         marketResolved = self.safe_market(marketId, market, '-')
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer(trade, 'ts')
         price = self.safe_string_2(trade, 'fillPx', 'px')
         amount = self.safe_string_2(trade, 'fillSz', 'sz')
@@ -2550,7 +3527,7 @@ class okx(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of trades to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.method]: 'publicGetMarketTrades' or 'publicGetMarketHistoryTrades' default is 'publicGetMarketTrades'
-        :param boolean [params.paginate]: *only applies to publicGetMarketHistoryTrades* default False, when True will automatically paginate by calling self endpoint multiple times
+        :param boolean [params.paginate]: *only applies to publicGetMarketHistoryTrades* default False, when True will automatically paginate by calling this endpoint multiple times
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
         if self.markets is None:
@@ -2562,17 +3539,17 @@ class okx(Exchange, ImplicitAPI):
         request = {
             'instId': market['id'],
         }
-        response = None
-        if self.safe_bool(market, 'option', False):
-            response = self.publicGetPublicOptionTrades(self.extend(request, paramsPaginate))
-        else:
-            if limit is not None:
-                request['limit'] = limit  # default 100
-            method, paramsMethod = self.handle_option_string_and_params(paramsPaginate, 'fetchTrades', 'method', 'publicGetMarketTrades')
-            if method == 'publicGetMarketTrades':
-                response = self.publicGetMarketTrades(self.extend(request, paramsMethod))
-            elif method == 'publicGetMarketHistoryTrades':
-                response = self.publicGetMarketHistoryTrades(self.extend(request, paramsMethod))
+        if market['option']:
+            optionResponse = self.publicGetPublicOptionTrades(self.extend(request, paramsPaginate))
+            optionTrades = self.safe_list(optionResponse, 'data', [])
+            return self.parse_trades(optionTrades, market, since, limit)
+        if limit is not None:
+            request['limit'] = limit  # default 100
+        method, paramsMethod = self.handle_option_string_and_params(paramsPaginate, 'fetchTrades', 'method', 'publicGetMarketTrades')
+        if (method != 'publicGetMarketTrades') and (method != 'publicGetMarketHistoryTrades'):
+            return self.parse_trades([], market, since, limit)
+        query = self.extend(request, paramsMethod)
+        response = self.publicGetMarketTrades(query) if (method == 'publicGetMarketTrades') else self.publicGetMarketHistoryTrades(query)
         #
         #     {
         #         "code": "0",
@@ -2610,7 +3587,7 @@ class okx(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_trades(data, market, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: list, market: Market = None) -> list:
         #
         #     [
         #         "1678928760000", // timestamp
@@ -2655,31 +3632,32 @@ class okx(Exchange, ImplicitAPI):
         :param str [params.price]: "mark" or "index" for mark price and index price candles
         :param int [params.until]: timestamp in ms of the latest candle to fetch
         :param str [params.type]: "Candles" or "HistoryCandles", default is "Candles" for recent candles, "HistoryCandles" for older candles
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
-        if paginate:
-            return self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, 200)
         priceType = self.safe_string(paramsPaginate, 'price')
-        isMarkOrIndex = self.in_array(priceType, ['mark', 'index'])
+        isMarkOrIndex = (priceType in ['mark', 'index'])
+        if paginate:
+            maxEntriesPerRequest = 100 if (isMarkOrIndex) else 200
+            return self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, maxEntriesPerRequest)
         paramsPrice = self.omit(paramsPaginate, 'price')
-        options = self.safe_dict(self.options, 'fetchOHLCV', {})
+        options = self.options['fetchOHLCV']
         timezone = self.safe_string(options, 'timezone', 'UTC')
         limitIsUndefined = (limit is None)
         # default 100, max 300, only 100 if 'mark' or 'index'
         requestMaxLimit = 300
         if isMarkOrIndex:
             requestMaxLimit = 100
-        limitResolved = 100
+        limitResolved = self.parse_to_int(100)
         if limit is not None:
-            limitResolved = min(limit, requestMaxLimit)
+            limitResolved = self.parse_to_int(min(limit, requestMaxLimit))
         duration = self.parse_timeframe(timeframe)
         bar = self.safe_string(self.timeframes, timeframe, timeframe)
-        if (timezone == 'UTC') and (duration >= 21600):  # if utc and timeframe >= 6h
+        if (timezone == 'UTC') and (duration >= 21600):
             bar += timezone.lower()
         request = {
             'instId': market['id'],
@@ -2697,36 +3675,24 @@ class okx(Exchange, ImplicitAPI):
                 defaultType = 'HistoryCandles'
             startTime = (since - 1) if (since > 1) else 0
             request['before'] = startTime
-            request['after'] = self.sum(since, durationInMilliseconds * limitResolved)
+            request['after'] = (since + (durationInMilliseconds * limitResolved))
         until = self.safe_integer(paramsPrice, 'until')
         if until is not None:
-            request['after'] = until
+            afterSince = self.safe_integer(request, 'after')
+            if (afterSince is None) or (until < afterSince):
+                request['after'] = until
         paramsUntil = self.omit(paramsPrice, 'until') if (until is not None) else paramsPrice
         defaultType = self.safe_string(options, 'type', defaultType)  # Candles or HistoryCandles
         type = self.safe_string(paramsUntil, 'type', defaultType)
         paramsType = self.omit(paramsUntil, 'type')
         isHistoryCandles = (type == 'HistoryCandles')
-        response = None
-        if priceType == 'mark':
-            if isHistoryCandles:
-                response = self.publicGetMarketHistoryMarkPriceCandles(self.extend(request, paramsType))
-            else:
-                response = self.publicGetMarketMarkPriceCandles(self.extend(request, paramsType))
-        elif priceType == 'index':
+        if priceType == 'index':
             marketInfo = self.safe_dict(market, 'info', {})
             request['instId'] = marketInfo['instFamily']  # okx index candles require instFamily instead of instId
-            if isHistoryCandles:
-                response = self.publicGetMarketHistoryIndexCandles(self.extend(request, paramsType))
-            else:
-                response = self.publicGetMarketIndexCandles(self.extend(request, paramsType))
-        else:
-            if isHistoryCandles:
-                if limitIsUndefined and (limitResolved == 100):
-                    limitResolved = 300
-                    request['limit'] = 300  # reassign to 300, but this whole logic needs to be simplified...
-                response = self.publicGetMarketHistoryCandles(self.extend(request, paramsType))
-            else:
-                response = self.publicGetMarketCandles(self.extend(request, paramsType))
+        elif not isMarkOrIndex and isHistoryCandles and limitIsUndefined and (limitResolved == 100):
+            limitResolved = self.parse_to_int(300)
+            request['limit'] = 300
+        response = self.fetch_candles_by_type(priceType, isHistoryCandles, self.extend(request, paramsType))
         #
         #     {
         #         "code": "0",
@@ -2741,6 +3707,19 @@ class okx(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_ohlcvs(data, market, timeframe, since, limitResolved)
 
+    def fetch_candles_by_type(self, priceType: Str, isHistoryCandles: bool, request: dict) -> dict:
+        if priceType == 'mark':
+            if isHistoryCandles:
+                return self.publicGetMarketHistoryMarkPriceCandles(request)
+            return self.publicGetMarketMarkPriceCandles(request)
+        if priceType == 'index':
+            if isHistoryCandles:
+                return self.publicGetMarketHistoryIndexCandles(request)
+            return self.publicGetMarketIndexCandles(request)
+        if isHistoryCandles:
+            return self.publicGetMarketHistoryCandles(request)
+        return self.publicGetMarketCandles(request)
+
     def fetch_funding_rate_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingRateHistory]:
         """
         fetches historical funding rate prices
@@ -2752,7 +3731,7 @@ class okx(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>` to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest funding rate
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
         if symbol is None:
@@ -2810,7 +3789,7 @@ class okx(Exchange, ImplicitAPI):
                 'datetime': self.iso8601(timestamp),
             })
         sorted = self.sort_by(rates, 'timestamp')
-        return self.filter_by_symbol_since_limit(sorted, self.safe_string(market, 'symbol'), since, limit)
+        return self.filter_by_symbol_since_limit(sorted, market['symbol'], since, limit)
 
     def parse_balance_by_type(self, type: Str, response: dict) -> Balances:
         if type == 'funding':
@@ -2819,15 +3798,16 @@ class okx(Exchange, ImplicitAPI):
             return self.parse_trading_balance(response)
 
     def parse_trading_balance(self, response: dict) -> Balances:
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         data = self.safe_list(response, 'data', [])
         first = self.safe_dict(data, 0, {})
         timestamp = self.safe_integer(first, 'uTime')
         details = self.safe_list(first, 'details', [])
         for i in range(0, len(details)):
             balance = self.safe_dict(details, i)
-            currencyId = self.safe_string(balance, 'ccy')
-            code = self.safe_currency_code(currencyId)
+            code = self.safe_currency_code(self.safe_string(balance, 'ccy'))
             account = self.account()
             # it may be incorrect to use total, free and used for swap accounts
             eq = self.safe_string(balance, 'eq')
@@ -2845,12 +3825,13 @@ class okx(Exchange, ImplicitAPI):
         return self.safe_balance(result)
 
     def parse_funding_balance(self, response: dict) -> Balances:
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         data = self.safe_list(response, 'data', [])
         for i in range(0, len(data)):
             balance = self.safe_dict(data, i)
-            currencyId = self.safe_string(balance, 'ccy')
-            code = self.safe_currency_code(currencyId)
+            code = self.safe_currency_code(self.safe_string(balance, 'ccy'))
             account = self.account()
             # it may be incorrect to use total, free and used for swap accounts
             account['total'] = self.safe_string(balance, 'bal')
@@ -2898,14 +3879,11 @@ class okx(Exchange, ImplicitAPI):
             self.load_markets()
         market = self.market(symbol)
         request = {
-            'instType': self.convert_to_instrument_type(market['type']),  # SPOT, MARGIN, SWAP, FUTURES, OPTION
-            # "instId": market["id"], // only applicable to SPOT/MARGIN
-            # "uly": market["id"], // only applicable to FUTURES/SWAP/OPTION
-            # "category": "1", // 1 = Class A, 2 = Class B, 3 = Class C, 4 = Class D
+            'instType': self.convert_to_instrument_type(market['type']),
         }
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             request['instId'] = market['id']
-        elif (self.safe_bool(market, 'swap', False)) or (self.safe_bool(market, 'future', False)) or (self.safe_bool(market, 'option', False)):
+        elif (market['swap']) or (market['future']) or (market['option']):
             request['uly'] = self.safe_string(market, 'baseId', '') + '-' + self.safe_string(market, 'quoteId', '')
         else:
             raise NotSupported(self.id + ' fetchTradingFee() supports spot, swap, future or option markets only')
@@ -2946,14 +3924,9 @@ class okx(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         marketType, query = self.handle_market_type_and_params('fetchBalance', None, params)
-        request = {
-            # 'ccy': 'BTC,ETH', // comma-separated list of currency ids
-        }
-        response: dict
-        if marketType == 'funding':
-            response = self.privateGetAssetBalances(self.extend(request, query))
-        else:
-            response = self.privateGetAccountBalance(self.extend(request, query))
+        request = {}
+        payload = self.extend(request, query)
+        response = self.privateGetAssetBalances(payload) if (marketType == 'funding') else self.privateGetAccountBalance(payload)
         #
         #     {
         #         "code": "0",
@@ -3072,7 +4045,7 @@ class okx(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'spot', False):
+        if not market['spot']:
             raise NotSupported(self.id + ' createMarketBuyOrderWithCost() supports spot markets only')
         req = {
             'createMarketBuyOrderRequiresPrice': False,
@@ -3094,7 +4067,7 @@ class okx(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'spot', False):
+        if not market['spot']:
             raise NotSupported(self.id + ' createMarketSellOrderWithCost() supports spot markets only')
         req = {
             'createMarketBuyOrderRequiresPrice': False,
@@ -3108,8 +4081,8 @@ class okx(Exchange, ImplicitAPI):
         if side is None:
             raise ArgumentsRequired(self.id + ' requires a side argument')
         market = self.market(symbol)
-        takeProfitPrice = self.safe_value_2(params, 'takeProfitPrice', 'tpTriggerPx')
-        stopLossPrice = self.safe_value_2(params, 'stopLossPrice', 'slTriggerPx')
+        takeProfitPrice = self.safe_string_2(params, 'takeProfitPrice', 'tpTriggerPx')
+        stopLossPrice = self.safe_string_2(params, 'stopLossPrice', 'slTriggerPx')
         conditional = (stopLossPrice is not None) or (takeProfitPrice is not None) or (type == 'conditional')
         request = {
             'instId': market['id'],
@@ -3119,32 +4092,15 @@ class okx(Exchange, ImplicitAPI):
             'side': side,
             # 'posSide': 'long', // long, short, // required in the long/short mode, and can only be long or short (only for future or swap)
             'ordType': type,
-            # 'ordType': type, // privatePostTradeOrder: market, limit, post_only, fok, ioc, optimal_limit_ioc
-            # 'ordType': type, // privatePostTradeOrderAlgo: conditional, oco, trigger, move_order_stop, iceberg, twap
-            # 'sz': this.amountToPrecision (symbol, amount),
-            # 'px': this.priceToPrecision (symbol, price), // limit orders only
-            # 'reduceOnly': false,
-            #
-            # 'triggerPx': 10, // stopPrice (trigger orders)
-            # 'orderPx': 10, // Order price if -1, the order will be executed at the market price. (trigger orders)
-            # 'triggerPxType': 'last', // Conditional default is last, mark or index (trigger orders)
-            #
-            # 'tpTriggerPx': 10, // takeProfitPrice (conditional orders)
-            # 'tpTriggerPxType': 'last', // Conditional default is last, mark or index (conditional orders)
-            # 'tpOrdPx': 10, // Order price for Take-Profit orders, if -1 will be executed at market price (conditional orders)
-            #
-            # 'slTriggerPx': 10, // stopLossPrice (conditional orders)
-            # 'slTriggerPxType': 'last', // Conditional default is last, mark or index (conditional orders)
-            # 'slOrdPx': 10, // Order price for Stop-Loss orders, if -1 will be executed at market price (conditional orders)
         }
         isConditionalOrOCO = conditional or (type == 'oco')
         closeFraction = self.safe_string(params, 'closeFraction')
         shouldOmitSize = isConditionalOrOCO and closeFraction is not None
         if not shouldOmitSize:
             request['sz'] = self.amount_to_precision(symbol, amount)
-        spot = self.safe_bool(market, 'spot', False)
-        contract = self.safe_bool(market, 'contract')
-        triggerPrice = self.safe_value_n(params, ['triggerPrice', 'stopPrice', 'triggerPx'])
+        spot = market['spot']
+        contract = market['contract']
+        triggerPrice = self.safe_string_n(params, ['triggerPrice', 'stopPrice', 'triggerPx'])
         timeInForce = self.safe_string(params, 'timeInForce', 'GTC')
         # const takeProfitPrice = this.safeValue2 (params, 'takeProfitPrice', 'tpTriggerPx');
         tpOrdPx = self.safe_number(params, 'tpOrdPx', price)
@@ -3188,28 +4144,44 @@ class okx(Exchange, ImplicitAPI):
         if spot:
             if margin:
                 defaultCurrency = market['quote'] if (side == 'buy') else market['base']
-                currency = self.safe_string(params, 'ccy', defaultCurrency)
-                request['ccy'] = self.safe_currency_code(currency)
+                request['ccy'] = self.safe_currency_code(self.safe_string(params, 'ccy', defaultCurrency))
             tradeMode = marginMode if (margin) else 'cash'
             request['tdMode'] = tradeMode
         elif contract is True:
-            if (self.safe_bool(market, 'swap', False)) or (self.safe_bool(market, 'future', False)):
+            if (market['swap']) or (market['future']):
                 if positionSide is not None:
                     request['posSide'] = positionSide
-                else:
-                    if hedged is True:
-                        isBuy = (side == 'buy')
-                        isProtective = (takeProfitPrice is not None) or (stopLossPrice is not None) or isReduceOnly
-                        if isProtective:
-                            # in case of protective orders, the posSide should be opposite of position side
-                            # reduceOnly is emulated and not natively supported by the exchange
-                            request['posSide'] = 'short' if isBuy else 'long'
-                        else:
-                            request['posSide'] = 'long' if isBuy else 'short'
+                elif hedged is True:
+                    isBuy = (side == 'buy')
+                    isProtective = (takeProfitPrice is not None) or (stopLossPrice is not None) or isReduceOnly
+                    if isProtective:
+                        # in case of protective orders, the posSide should be opposite of position side
+                        # reduceOnly is emulated and not natively supported by the exchange
+                        request['posSide'] = 'short' if isBuy else 'long'
+                    else:
+                        request['posSide'] = 'long' if isBuy else 'short'
             request['tdMode'] = marginMode
         isMarketOrder = type == 'market'
         postOnly, paramsPostOnly = self.handle_post_only(isMarketOrder, type == 'post_only', paramsReduceOnly)
-        orderParams = self.omit(paramsPostOnly, ['currency', 'ccy', 'marginMode', 'timeInForce', 'stopPrice', 'triggerPrice', 'clientOrderId', 'stopLossPrice', 'takeProfitPrice', 'slOrdPx', 'tpOrdPx', 'margin', 'stopLoss', 'takeProfit', 'trailingPercent', 'trailingAmount', 'trailingPrice'])
+        orderParams = self.omit(paramsPostOnly, [
+            'currency',
+            'ccy',
+            'marginMode',
+            'timeInForce',
+            'stopPrice',
+            'triggerPrice',
+            'clientOrderId',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'slOrdPx',
+            'tpOrdPx',
+            'margin',
+            'stopLoss',
+            'takeProfit',
+            'trailingPercent',
+            'trailingAmount',
+            'trailingPrice',
+        ])
         ioc = (timeInForce == 'IOC') or (type == 'ioc')
         fok = (timeInForce == 'FOK') or (type == 'fok')
         # const conditional = (stopLossPrice !== undefined) || (takeProfitPrice !== undefined) || (type === 'conditional');
@@ -3227,25 +4199,25 @@ class okx(Exchange, ImplicitAPI):
                 if tgtCcy == 'quote_ccy':
                     # quote_ccy: sz refers to units of quote currency
                     createMarketBuyOrderRequiresPrice, paramsRequiresPrice = self.handle_option_bool_and_params(orderParams, 'createOrder', 'createMarketBuyOrderRequiresPrice', True)
-                    notional = self.safe_number_2(paramsRequiresPrice, 'cost', 'sz')
+                    notionalParam = self.safe_number_2(paramsRequiresPrice, 'cost', 'sz')
+                    notional = notionalParam
                     orderParams = self.omit(paramsRequiresPrice, ['cost', 'sz'])
                     if createMarketBuyOrderRequiresPrice:
                         if price is not None:
-                            if notional is None:
+                            if notionalParam is None:
                                 amountString = self.number_to_string(amount)
                                 priceString = self.number_to_string(price)
                                 quoteAmount = Precise.string_mul(amountString, priceString)
                                 notional = self.parse_number(quoteAmount)
-                        elif notional is None:
-                            raise InvalidOrder(self.id + " createOrder() requires the price argument with market buy orders to calculate total order cost (amount to spend), where cost = amount * price. Supply a price argument to createOrder() call if you want the cost to be calculated for you from price and amount, or, alternatively, add .options['createMarketBuyOrderRequiresPrice'] = False and supply the total cost value in the 'amount' argument or in the 'cost' unified extra parameter or in exchange-specific 'sz' extra parameter (the exchange-specific behaviour)")
+                        elif notionalParam is None:
+                            raise InvalidOrder(self.id + ' createOrder() requires the price argument with market buy orders to calculate total order cost (amount to spend), where cost = amount * price. Supply a price argument to createOrder() call if you want the cost to be calculated for you from price and amount, or, alternatively, add .options[\'createMarketBuyOrderRequiresPrice\'] = false and supply the total cost value in the \'amount\' argument or in the \'cost\' unified extra parameter or in exchange-specific \'sz\' extra parameter (the exchange-specific behaviour)')
                     else:
-                        notional = amount if (notional is None) else notional
+                        notional = amount if (notionalParam is None) else notionalParam
                     request['sz'] = self.cost_to_precision(symbol, notional)
             if marketIOC and (contract is True):
                 request['ordType'] = 'optimal_limit_ioc'
-        else:
-            if (not trigger) and (not conditional):
-                request['px'] = self.price_to_precision(symbol, price)
+        elif (not trigger) and (not conditional):
+            request['px'] = self.price_to_precision(symbol, price)
         if postOnly:
             request['ordType'] = 'post_only'
         elif ioc and not marketIOC:
@@ -3262,13 +4234,13 @@ class okx(Exchange, ImplicitAPI):
         elif hasStopLoss or hasTakeProfit:
             attachAlgoOrd = {}
             if hasStopLoss:
-                stopLossTriggerPrice = self.safe_value_n(stopLoss, ['triggerPrice', 'stopPrice', 'slTriggerPx'])
+                stopLossTriggerPrice = self.safe_string_n(stopLoss, ['triggerPrice', 'stopPrice', 'slTriggerPx'])
                 if stopLossTriggerPrice is None:
                     raise InvalidOrder(self.id + ' createOrder() requires a trigger price in params["stopLoss"]["triggerPrice"], or params["stopLoss"]["stopPrice"], or params["stopLoss"]["slTriggerPx"] for a stop loss order')
                 slTriggerPx = self.price_to_precision(symbol, stopLossTriggerPrice)
                 slOrder = {}
                 slOrder['slTriggerPx'] = slTriggerPx
-                stopLossLimitPrice = self.safe_value_n(stopLoss, ['price', 'stopLossPrice', 'slOrdPx'])
+                stopLossLimitPrice = self.safe_string_n(stopLoss, ['price', 'stopLossPrice', 'slOrdPx'])
                 stopLossOrderType = self.safe_string(stopLoss, 'type')
                 if stopLossOrderType is not None:
                     stopLossLimitOrderType = (stopLossOrderType == 'limit')
@@ -3293,12 +4265,12 @@ class okx(Exchange, ImplicitAPI):
                     slOrder['slTriggerPxType'] = stopLossTriggerPriceType
                 attachAlgoOrd = self.extend(attachAlgoOrd, slOrder)
             if hasTakeProfit:
-                takeProfitTriggerPrice = self.safe_value_n(takeProfit, ['triggerPrice', 'stopPrice', 'tpTriggerPx'])
+                takeProfitTriggerPrice = self.safe_string_n(takeProfit, ['triggerPrice', 'stopPrice', 'tpTriggerPx'])
                 if takeProfitTriggerPrice is None:
                     raise InvalidOrder(self.id + ' createOrder() requires a trigger price in params["takeProfit"]["triggerPrice"], or params["takeProfit"]["stopPrice"], or params["takeProfit"]["tpTriggerPx"] for a take profit order')
                 tpOrder = {}
                 tpOrder['tpTriggerPx'] = self.price_to_precision(symbol, takeProfitTriggerPrice)
-                takeProfitLimitPrice = self.safe_value_n(takeProfit, ['price', 'takeProfitPrice', 'tpOrdPx'])
+                takeProfitLimitPrice = self.safe_string_n(takeProfit, ['price', 'takeProfitPrice', 'tpOrdPx'])
                 takeProfitOrderType = self.safe_string_2(takeProfit, 'type', 'tpOrdKind')
                 if takeProfitOrderType is not None:
                     takeProfitLimitOrderType = (takeProfitOrderType == 'limit')
@@ -3372,7 +4344,7 @@ class okx(Exchange, ImplicitAPI):
             if selfTradePreventionUpper == 'NONE':
                 raise NotSupported(self.id + ' createOrder() does not support NONE for selfTradePrevention, okx enforces self trade prevention at the account level and it cannot be turned off per order')
             stpMode = self.safe_string(stpModes, selfTradePreventionUpper, selfTradePrevention.lower())
-            algoOrderTypes = self.safe_dict(self.options, 'algoOrderTypes', {})
+            algoOrderTypes = self.options['algoOrderTypes']
             requestOrdType = self.safe_string(request, 'ordType')
             if (requestOrdType is not None) and (requestOrdType in algoOrderTypes):
                 raise NotSupported(self.id + ' createOrder() selfTradePrevention is not supported for algo orders, the venue silently ignores stpMode on that endpoint')
@@ -3405,11 +4377,11 @@ class okx(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param bool [params.reduceOnly]: a mark to reduce the position size for margin, swap and future orders
         :param bool [params.postOnly]: True to place a post only order
-        :param dict [params.takeProfit]: *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered(perpetual swap markets only)
+        :param dict [params.takeProfit]: *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered (perpetual swap markets only)
         :param float [params.takeProfit.triggerPrice]: take profit trigger price
         :param float [params.takeProfit.price]: used for take profit limit orders, not used for take profit market price orders
         :param str [params.takeProfit.type]: 'market' or 'limit' used to specify the take profit price type
-        :param dict [params.stopLoss]: *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered(perpetual swap markets only)
+        :param dict [params.stopLoss]: *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered (perpetual swap markets only)
         :param float [params.stopLoss.triggerPrice]: stop loss trigger price
         :param float [params.stopLoss.price]: used for stop loss limit orders, not used for stop loss market price orders
         :param str [params.stopLoss.type]: 'market' or 'limit' used to specify the stop loss price type
@@ -3418,7 +4390,7 @@ class okx(Exchange, ImplicitAPI):
         :param str [params.tpOrdKind]: 'condition' or 'limit', the default is 'condition'
         :param bool [params.hedged]: *swap and future only* True for hedged mode, False for one way mode
         :param str [params.marginMode]: 'cross' or 'isolated', the default is 'cross'
-        :param bool [params.rpiTakerAccess]: True to a taker order match against retail price improvement liquidity
+        :param bool [params.rpiTakerAccess]: True to let a taker order match against retail price improvement liquidity
         :param bool [params.rpiPxRound]: *rpi orders only* True to round the price outward to the nearest placeable non-crossing level
         :param str [params.selfTradePrevention]: set unified value for stp, EXPIRE_MAKER, EXPIRE_TAKER or EXPIRE_BOTH, other values are forwarded as-is, NONE is not supported, not supported for algo orders, and EXPIRE_BOTH is not supported for fok orders
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
@@ -3431,26 +4403,23 @@ class okx(Exchange, ImplicitAPI):
         requestOrdType = self.safe_string(request, 'ordType')
         if (requestOrdType == 'trigger') or (requestOrdType == 'conditional') or (requestOrdType == 'move_order_stop') or (requestOrdType == 'oco') or (type == 'move_order_stop') or (type == 'oco') or (type == 'iceberg') or (type == 'twap'):
             method = 'privatePostTradeOrderAlgo'
-        if (method != 'privatePostTradeOrder') and (method != 'privatePostTradeOrderAlgo') and (method != 'privatePostTradeBatchOrders'):
-            raise ExchangeError(self.id + ' createOrder() self.options["createOrder"] must be either privatePostTradeBatchOrders or privatePostTradeOrder or privatePostTradeOrderAlgo')
-        if method == 'privatePostTradeBatchOrders':
-            # keep the request body the same
-            # submit a single order in an array to the batch order endpoint
-            # because it has a lower ratelimit
-            request = [request]
-        response: dict
-        if method == 'privatePostTradeOrder':
-            response = self.privatePostTradeOrder(request)
-        elif method == 'privatePostTradeOrderAlgo':
-            response = self.privatePostTradeOrderAlgo(request)
-        else:
-            response = self.privatePostTradeBatchOrders(request)
+        response = self.create_order_by_method(method, request)
         data = self.safe_list(response, 'data', [])
         first = self.safe_dict(data, 0, {})
         order = self.parse_order(first, market)
         order['type'] = type
         order['side'] = side
         return order
+
+    def create_order_by_method(self, method: str, request: dict) -> dict:
+        if method == 'privatePostTradeOrder':
+            return self.privatePostTradeOrder(request)
+        if method == 'privatePostTradeOrderAlgo':
+            return self.privatePostTradeOrderAlgo(request)
+        if method == 'privatePostTradeBatchOrders':
+            # Submit a single order in an array to the batch endpoint for the lower rate limit.
+            return self.privatePostTradeBatchOrders([request])
+        raise ExchangeError(self.id + ' createOrder() this.options["createOrder"] must be either privatePostTradeBatchOrders or privatePostTradeOrder or privatePostTradeOrderAlgo')
 
     def create_orders(self, orders: list[OrderRequest], params: dict = {}) -> list[Order]:
         """
@@ -3468,10 +4437,14 @@ class okx(Exchange, ImplicitAPI):
         for i in range(0, len(orders)):
             rawOrder = self.safe_dict(orders, i)
             marketId = self.safe_string(rawOrder, 'symbol')
-            if marketId is None:
-                raise ArgumentsRequired(self.id + ' createOrders() requires a symbol for each order')
             type = self.safe_string(rawOrder, 'type', '')
             side = self.safe_string(rawOrder, 'side')
+            if (marketId is None) or (side is None):
+                # a missing side is the createOrderRequest () error
+                reason = ' requires a side argument'
+                if marketId is None:
+                    reason = ' createOrders() requires a symbol for each order'
+                raise ArgumentsRequired(self.id + reason)
             amount = self.safe_number(rawOrder, 'amount')
             price = self.safe_number(rawOrder, 'price')
             orderParams = self.safe_dict(rawOrder, 'params', {})
@@ -3518,11 +4491,10 @@ class okx(Exchange, ImplicitAPI):
                 request['algoClOrdId'] = clientOrderId
             else:
                 request['clOrdId'] = clientOrderId
+        elif isAlgoOrder:
+            request['algoId'] = id
         else:
-            if isAlgoOrder:
-                request['algoId'] = id
-            else:
-                request['ordId'] = id
+            request['ordId'] = id
         stopLossTriggerPrice = self.safe_number_2(params, 'stopLossPrice', 'newSlTriggerPx')
         stopLossPrice = self.safe_number(params, 'newSlOrdPx')
         stopLossTriggerPriceType = self.safe_string(params, 'newSlTriggerPxType', 'last')
@@ -3582,7 +4554,16 @@ class okx(Exchange, ImplicitAPI):
         if not isAlgoOrder:
             if price is not None:
                 request['newPx'] = self.price_to_precision(symbol, price)
-        paramsOmitted = self.omit(params, ['clOrdId', 'clientOrderId', 'takeProfitPrice', 'stopLossPrice', 'stopLoss', 'takeProfit', 'postOnly', 'triggerPrice'])
+        paramsOmitted = self.omit(params, [
+            'clOrdId',
+            'clientOrderId',
+            'takeProfitPrice',
+            'stopLossPrice',
+            'stopLoss',
+            'takeProfit',
+            'postOnly',
+            'triggerPrice',
+        ])
         return self.extend(request, paramsOmitted)
 
     def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
@@ -3624,11 +4605,8 @@ class okx(Exchange, ImplicitAPI):
         isAlgoOrder = None
         if (type == 'trigger') or (type == 'conditional') or (type == 'move_order_stop') or (type == 'oco') or (type == 'iceberg') or (type == 'twap'):
             isAlgoOrder = True
-        response: dict
-        if isAlgoOrder:
-            response = self.privatePostTradeAmendAlgos(self.extend(request, params))
-        else:
-            response = self.privatePostTradeAmendOrder(self.extend(request, params))
+        query = self.extend(request, params)
+        response = self.privatePostTradeAmendAlgos(query) if (isAlgoOrder) else self.privatePostTradeAmendOrder(query)
         #
         #     {
         #        "code": "0",
@@ -3733,8 +4711,6 @@ class okx(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'instId': market['id'],
-            # 'ordId': id, // either ordId or clOrdId is required
-            # 'clOrdId': clientOrderId,
         }
         clientOrderId = self.safe_string_2(params, 'clOrdId', 'clientOrderId')
         if clientOrderId is not None:
@@ -3745,19 +4721,18 @@ class okx(Exchange, ImplicitAPI):
         response = self.privatePostTradeCancelOrder(self.extend(request, query))
         # {"code":"0","data":[{"clOrdId":"","ordId":"317251910906576896","sCode":"0","sMsg":""}],"msg":""}
         data = self.safe_list(response, 'data', [])
-        order = self.safe_dict(data, 0)
-        return self.parse_order(order, market)
+        return self.parse_order(self.safe_dict(data, 0, {}), market)
 
-    def parse_ids(self, ids: object):
+    def parse_ids(self, ids: Str | list[str]) -> Strings:
         """
- @ignore
-        :param string[]|str ids: order ids
+        @ignore
+        :param str[]|str ids: order ids
         :returns str[]: list of order ids
         """
         if (ids is not None) and isinstance(ids, str):
             return ids.split(',')
         else:
-            return ids
+            return self.safe_string_list([ids], [0])
 
     def cancel_orders(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -3779,11 +4754,15 @@ class okx(Exchange, ImplicitAPI):
             self.load_markets()
         market = self.market(symbol)
         request = []
-        options = self.safe_dict(self.options, 'cancelOrders', {})
+        options = self.options['cancelOrders']
         defaultMethod = self.safe_string(options, 'method', 'privatePostTradeCancelBatchOrders')
         method = self.safe_string(params, 'method', defaultMethod)
-        clientOrderIds = self.parse_ids(self.safe_value_2(params, 'clOrdId', 'clientOrderId'))
-        algoIds = self.parse_ids(self.safe_value(params, 'algoId'))
+        clientOrderIds = self.safe_list_n(params, ['clOrdId', 'clientOrderId'])
+        if clientOrderIds is None:
+            clientOrderIds = self.parse_ids(self.safe_string_2(params, 'clOrdId', 'clientOrderId'))
+        algoIds = self.safe_list(params, 'algoId')
+        if algoIds is None:
+            algoIds = self.parse_ids(self.safe_string(params, 'algoId'))
         trigger = self.safe_bool_2(params, 'stop', 'trigger')
         trailing = self.safe_bool(params, 'trailing', False)
         isTrigger = (trigger is True)
@@ -3797,17 +4776,18 @@ class okx(Exchange, ImplicitAPI):
                         'algoId': self.safe_string(algoIds, i),
                         'instId': market['id'],
                     })
-            for i in range(0, len(orderIds)):
-                if (trailing) or isTrigger:
-                    request.append({
-                        'algoId': self.safe_string(orderIds, i),
-                        'instId': market['id'],
-                    })
-                else:
-                    request.append({
-                        'ordId': self.safe_string(orderIds, i),
-                        'instId': market['id'],
-                    })
+            if orderIds is not None:
+                for i in range(0, len(orderIds)):
+                    if (trailing) or isTrigger:
+                        request.append({
+                            'algoId': self.safe_string(orderIds, i),
+                            'instId': market['id'],
+                        })
+                    else:
+                        request.append({
+                            'ordId': self.safe_string(orderIds, i),
+                            'instId': market['id'],
+                        })
         else:
             for i in range(0, len(clientOrderIds)):
                 if (trailing) or isTrigger:
@@ -3820,11 +4800,8 @@ class okx(Exchange, ImplicitAPI):
                         'instId': market['id'],
                         'clOrdId': self.safe_string(clientOrderIds, i),
                     })
-        response: dict
-        if method == 'privatePostTradeCancelAlgos':
-            response = self.privatePostTradeCancelAlgos(request)  # * dont extend with params, otherwise ARRAY will be turned into OBJECT
-        else:
-            response = self.privatePostTradeCancelBatchOrders(request)  # * dont extend with params, otherwise ARRAY will be turned into OBJECT
+        # Do not extend the request with params: the body must stay an array.
+        response = self.privatePostTradeCancelAlgos(request) if (method == 'privatePostTradeCancelAlgos') else self.privatePostTradeCancelBatchOrders(request)
         #
         #     {
         #         "code": "0",
@@ -3857,7 +4834,15 @@ class okx(Exchange, ImplicitAPI):
         ordersData = self.safe_list(response, 'data', [])
         # the request-only keys must not be merged onto every parsed order: a clientOrderId[]
         # request would otherwise come back as a list under the unified string field
-        orderParams = self.omit(params, ['clOrdId', 'clientOrderId', 'algoId', 'stop', 'trigger', 'trailing', 'method'])
+        orderParams = self.omit(params, [
+            'clOrdId',
+            'clientOrderId',
+            'algoId',
+            'stop',
+            'trigger',
+            'trailing',
+            'method',
+        ])
         return self.parse_orders(ordersData, market, None, None, orderParams)
 
     def cancel_orders_for_symbols(self, orders: list[CancellationRequest], params: dict = {}) -> list[Order]:
@@ -3876,7 +4861,7 @@ class okx(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         request = []
-        options = self.safe_dict(self.options, 'cancelOrders', {})
+        options = self.options['cancelOrders']
         defaultMethod = self.safe_string(options, 'method', 'privatePostTradeCancelBatchOrders')
         method = self.safe_string(params, 'method', defaultMethod)
         trigger = self.safe_bool_2(params, 'stop', 'trigger')
@@ -3902,11 +4887,8 @@ class okx(Exchange, ImplicitAPI):
             }
             requestItem[idKey] = clientOrderId if (clientOrderId is not None) else id
             request.append(requestItem)
-        response: dict
-        if method == 'privatePostTradeCancelAlgos':
-            response = self.privatePostTradeCancelAlgos(request)  # * dont extend with params, otherwise ARRAY will be turned into OBJECT
-        else:
-            response = self.privatePostTradeCancelBatchOrders(request)  # * dont extend with params, otherwise ARRAY will be turned into OBJECT
+        # Do not extend the request with params: the body must stay an array.
+        response = self.privatePostTradeCancelAlgos(request) if (method == 'privatePostTradeCancelAlgos') else self.privatePostTradeCancelBatchOrders(request)
         #
         #     {
         #         "code": "0",
@@ -4224,8 +5206,7 @@ class okx(Exchange, ImplicitAPI):
         fee = None
         if feeCostString is not None:
             feeCostSigned = Precise.string_neg(feeCostString)
-            feeCurrencyId = self.safe_string(order, 'feeCcy')
-            feeCurrencyCode = self.safe_currency_code(feeCurrencyId)
+            feeCurrencyCode = self.safe_currency_code(self.safe_string(order, 'feeCcy'))
             fee = {
                 'cost': self.parse_number(feeCostSigned),
                 'currency': feeCurrencyCode,
@@ -4295,12 +5276,9 @@ class okx(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'instId': market['id'],
-            # 'clOrdId': 'abcdef12345', // optional, [a-z0-9]{1,32}
-            # 'ordId': id,
-            # 'instType': // spot, swap, futures, margin
         }
         clientOrderId = self.safe_string_2(params, 'clOrdId', 'clientOrderId')
-        options = self.safe_dict(self.options, 'fetchOrder', {})
+        options = self.options['fetchOrder']
         defaultMethod = self.safe_string(options, 'method', 'privateGetTradeOrder')
         method = self.safe_string(params, 'method', defaultMethod)
         trigger = self.safe_bool_2(params, 'stop', 'trigger', False)
@@ -4311,17 +5289,13 @@ class okx(Exchange, ImplicitAPI):
                 request['algoClOrdId'] = clientOrderId
             else:
                 request['algoId'] = id
+        elif clientOrderId is not None:
+            request['clOrdId'] = clientOrderId
         else:
-            if clientOrderId is not None:
-                request['clOrdId'] = clientOrderId
-            else:
-                request['ordId'] = id
+            request['ordId'] = id
         query = self.omit(params, ['method', 'clOrdId', 'clientOrderId', 'stop', 'trigger', 'trailing'])
-        response: dict
-        if method == 'privateGetTradeOrderAlgo':
-            response = self.privateGetTradeOrderAlgo(self.extend(request, query))
-        else:
-            response = self.privateGetTradeOrder(self.extend(request, query))
+        payload = self.extend(request, query)
+        response = self.privateGetTradeOrderAlgo(payload) if (method == 'privateGetTradeOrderAlgo') else self.privateGetTradeOrder(payload)
         #
         # Spot and Swap
         #
@@ -4419,8 +5393,7 @@ class okx(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        order = self.safe_dict(data, 0)
-        return self.parse_order(order, market)
+        return self.parse_order(self.safe_dict(data, 0, {}), market)
 
     def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -4436,7 +5409,7 @@ class okx(Exchange, ImplicitAPI):
         :param bool [params.trigger]: True if fetching trigger or conditional orders
         :param str [params.ordType]: market, limit, post_only, fok, ioc and stop orders: conditional, oco, trigger, move_order_stop, iceberg, or twap
         :param str [params.algoId]: Algo ID "'433845797218942976'"
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :param boolean [params.trailing]: set to True if you want to fetch trailing orders
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -4446,24 +5419,15 @@ class okx(Exchange, ImplicitAPI):
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOpenOrders', 'paginate', False)
         if paginate:
             return self.fetch_paginated_call_dynamic('fetchOpenOrders', symbol, since, limit, paramsPaginate, maxLimit)
-        request = {
-            # 'instType': 'SPOT', // SPOT, MARGIN, SWAP, FUTURES, OPTION
-            # 'uly': currency['id'],
-            # 'instId': market['id'],
-            # 'ordType': 'limit', // market, limit, post_only, fok, ioc, comma-separated, stop orders: conditional, oco, trigger, move_order_stop, iceberg, or twap
-            # 'state': 'live', // live, partially_filled
-            # 'after': orderId,
-            # 'before': orderId,
-            # 'limit': limit, // default 100, max 100
-        }
+        request = {}
         market = None
         if symbol is not None:
             market = self.market(symbol)
             request['instId'] = market['id']
         if limit is not None:
             request['limit'] = min(limit, maxLimit)  # default 100, max 100
-        options = self.safe_dict(self.options, 'fetchOpenOrders', {})
-        algoOrderTypes = self.safe_dict(self.options, 'algoOrderTypes', {})
+        options = self.options['fetchOpenOrders']
+        algoOrderTypes = self.options['algoOrderTypes']
         defaultMethod = self.safe_string(options, 'method', 'privateGetTradeOrdersPending')
         method = self.safe_string(paramsPaginate, 'method', defaultMethod)
         ordType = self.safe_string(paramsPaginate, 'ordType')
@@ -4477,11 +5441,8 @@ class okx(Exchange, ImplicitAPI):
         elif isTrigger and (ordType is None):
             request['ordType'] = 'trigger'
         query = self.omit(paramsPaginate, ['method', 'stop', 'trigger', 'trailing'])
-        response: dict
-        if method == 'privateGetTradeOrdersAlgoPending':
-            response = self.privateGetTradeOrdersAlgoPending(self.extend(request, query))
-        else:
-            response = self.privateGetTradeOrdersPending(self.extend(request, query))
+        payload = self.extend(request, query)
+        response = self.privateGetTradeOrdersAlgoPending(payload) if (method == 'privateGetTradeOrdersAlgoPending') else self.privateGetTradeOrdersPending(payload)
         #
         #     {
         #         "code": "0",
@@ -4600,30 +5561,20 @@ class okx(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        request = {
-            # 'instType': type.toUpperCase (), // SPOT, MARGIN, SWAP, FUTURES, OPTION
-            # 'uly': currency['id'],
-            # 'instId': market['id'],
-            # 'ordType': 'limit', // market, limit, post_only, fok, ioc, comma-separated stop orders: conditional, oco, trigger, move_order_stop, iceberg, or twap
-            # 'state': 'canceled', // filled, canceled
-            # 'after': orderId,
-            # 'before': orderId,
-            # 'limit': limit, // default 100, max 100
-            # 'algoId': "'433845797218942976'", // Algo order
-        }
+        request = {}
         market = None
         if symbol is not None:
             market = self.market(symbol)
             request['instId'] = market['id']
         type = None
-        query: dict
+        query = None
         type, query = self.handle_market_type_and_params('fetchCanceledOrders', market, params)
         request['instType'] = self.convert_to_instrument_type(type)
         if limit is not None:
             request['limit'] = limit  # default 100, max 100
         request['state'] = 'canceled'
-        options = self.safe_dict(self.options, 'fetchCanceledOrders', {})
-        algoOrderTypes = self.safe_dict(self.options, 'algoOrderTypes', {})
+        options = self.options['fetchCanceledOrders']
+        algoOrderTypes = self.options['algoOrderTypes']
         defaultMethod = self.safe_string(options, 'method', 'privateGetTradeOrdersHistory')
         method = self.safe_string(params, 'method', defaultMethod)
         ordType = self.safe_string(params, 'ordType')
@@ -4649,11 +5600,7 @@ class okx(Exchange, ImplicitAPI):
                 request['end'] = until
                 query = self.omit(query, ['until'])
         send = self.omit(query, ['method', 'stop', 'trigger', 'trailing'])
-        response: dict
-        if method == 'privateGetTradeOrdersAlgoHistory':
-            response = self.privateGetTradeOrdersAlgoHistory(self.extend(request, send))
-        else:
-            response = self.privateGetTradeOrdersHistory(self.extend(request, send))
+        response = self.fetch_order_history_by_method(method, self.extend(request, send), False)
         #
         #     {
         #         "code": "0",
@@ -4772,7 +5719,7 @@ class okx(Exchange, ImplicitAPI):
         :param str [params.ordType]: "conditional", "oco", "trigger", "move_order_stop", "iceberg", or "twap"
         :param str [params.algoId]: Algo ID "'433845797218942976'"
         :param int [params.until]: timestamp in ms to fetch orders for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :param str [params.method]: method to be used, either 'privateGetTradeOrdersHistory', 'privateGetTradeOrdersHistoryArchive' or 'privateGetTradeOrdersAlgoHistory' default is 'privateGetTradeOrdersHistory'
         :param boolean [params.trailing]: set to True if you want to fetch trailing orders
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
@@ -4783,29 +5730,19 @@ class okx(Exchange, ImplicitAPI):
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchClosedOrders', 'paginate', False)
         if paginate:
             return self.fetch_paginated_call_dynamic('fetchClosedOrders', symbol, since, limit, paramsPaginate, maxLimit)
-        request = {
-            # 'instType': type.toUpperCase (), // SPOT, MARGIN, SWAP, FUTURES, OPTION
-            # 'uly': currency['id'],
-            # 'instId': market['id'],
-            # 'ordType': 'limit', // market, limit, post_only, fok, ioc, comma-separated stop orders: conditional, oco, trigger, move_order_stop, iceberg, or twap
-            # 'state': 'filled', // filled, effective
-            # 'after': orderId,
-            # 'before': orderId,
-            # 'limit': limit, // default 100, max 100
-            # 'algoId': "'433845797218942976'", // Algo order
-        }
+        request = {}
         market = None
         if symbol is not None:
             market = self.market(symbol)
             request['instId'] = market['id']
         type = None
-        query: dict
+        query = None
         type, query = self.handle_market_type_and_params('fetchClosedOrders', market, paramsPaginate)
         request['instType'] = self.convert_to_instrument_type(type)
         if limit is not None:
             request['limit'] = min(limit, maxLimit)  # default 100, max 100
-        options = self.safe_dict(self.options, 'fetchClosedOrders', {})
-        algoOrderTypes = self.safe_dict(self.options, 'algoOrderTypes', {})
+        options = self.options['fetchClosedOrders']
+        algoOrderTypes = self.options['algoOrderTypes']
         defaultMethod = self.safe_string(options, 'method', 'privateGetTradeOrdersHistory')
         method = self.safe_string(paramsPaginate, 'method', defaultMethod)
         ordType = self.safe_string(paramsPaginate, 'ordType')
@@ -4828,13 +5765,7 @@ class okx(Exchange, ImplicitAPI):
                 query = self.omit(query, ['until'])
             request['state'] = 'filled'
         send = self.omit(query, ['method', 'stop', 'trigger', 'trailing'])
-        response: dict
-        if method == 'privateGetTradeOrdersAlgoHistory':
-            response = self.privateGetTradeOrdersAlgoHistory(self.extend(request, send))
-        elif method == 'privateGetTradeOrdersHistoryArchive':
-            response = self.privateGetTradeOrdersHistoryArchive(self.extend(request, send))
-        else:
-            response = self.privateGetTradeOrdersHistory(self.extend(request, send))
+        response = self.fetch_order_history_by_method(method, self.extend(request, send), True)
         #
         #     {
         #         "code": "0",
@@ -4933,6 +5864,13 @@ class okx(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_orders(data, market, since, limit)
 
+    def fetch_order_history_by_method(self, method: str, request: dict, allowArchive: bool) -> dict:
+        if method == 'privateGetTradeOrdersAlgoHistory':
+            return self.privateGetTradeOrdersAlgoHistory(request)
+        if allowArchive and (method == 'privateGetTradeOrdersHistoryArchive'):
+            return self.privateGetTradeOrdersHistoryArchive(request)
+        return self.privateGetTradeOrdersHistory(request)
+
     def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         fetch all trades made by the user
@@ -4944,7 +5882,7 @@ class okx(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of trades structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: Timestamp in ms of the latest time to retrieve trades for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
         if self.markets is None:
@@ -4952,15 +5890,7 @@ class okx(Exchange, ImplicitAPI):
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchMyTrades', 'paginate', False)
         if paginate:
             return self.fetch_paginated_call_dynamic('fetchMyTrades', symbol, since, limit, paramsPaginate)
-        request = {
-            # 'instType': 'SPOT', // SPOT, MARGIN, SWAP, FUTURES, OPTION
-            # 'uly': currency['id'],
-            # 'instId': market['id'],
-            # 'ordId': orderId,
-            # 'after': billId,
-            # 'before': billId,
-            # 'limit': limit, // default 100, max 100
-        }
+        request = {}
         market = None
         if symbol is not None:
             market = self.market(symbol)
@@ -4970,7 +5900,7 @@ class okx(Exchange, ImplicitAPI):
         requestUntil, paramsUntil = self.handle_until_option('end', request, paramsPaginate)
         type, query = self.handle_market_type_and_params('fetchMyTrades', market, paramsUntil)
         requestUntil['instType'] = self.convert_to_instrument_type(type)
-        if (limit is not None) and (since is None):  # let limit = n, okx will return the n most recent results, instead of the n results after limit, so limit should only be sent when since is undefined
+        if (limit is not None) and (since is None):
             requestUntil['limit'] = limit  # default 100, max 100
         response = self.privateGetTradeFillsHistory(self.extend(requestUntil, query))
         #
@@ -5017,9 +5947,6 @@ class okx(Exchange, ImplicitAPI):
         request = {
             # 'instrument_id': market['id'],
             'ordId': id,
-            # 'after': '1', // return the page after the specified page number
-            # 'before': '1', // return the page before the specified page number
-            # 'limit': limit, // optional, number of results per request, default = maximum = 100
         }
         return self.fetch_my_trades(symbol, since, limit, self.extend(request, params))
 
@@ -5037,7 +5964,7 @@ class okx(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.marginMode]: 'cross' or 'isolated'
         :param int [params.until]: the latest time in ms to fetch entries for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict: a `ledger structure <https://docs.ccxt.com/?id=ledger-entry-structure>`
         """
         if self.markets is None:
@@ -5045,23 +5972,11 @@ class okx(Exchange, ImplicitAPI):
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchLedger', 'paginate', False)
         if paginate:
             return self.fetch_paginated_call_dynamic('fetchLedger', code, since, limit, paramsPaginate)
-        options = self.safe_dict(self.options, 'fetchLedger', {})
+        options = self.options['fetchLedger']
         method = self.safe_string(options, 'method')
         method = self.safe_string(paramsPaginate, 'method', method)
         paramsOmitted = self.omit(paramsPaginate, 'method')
-        request = {
-            # 'instType': undefined, // 'SPOT', 'MARGIN', 'SWAP', 'FUTURES", 'OPTION'
-            # 'ccy': undefined, // currency['id'],
-            # 'mgnMode': undefined, // 'isolated', 'cross'
-            # 'ctType': undefined, // 'linear', 'inverse', only applicable to FUTURES/SWAP
-            # 'type': varies depending the 'method' endpoint :
-            #     - https://www.okx.com/docs-v5/en/#rest-api-account-get-bills-details-last-7-days
-            #     - https://www.okx.com/docs-v5/en/#rest-api-funding-asset-bills-details
-            #     - https://www.okx.com/docs-v5/en/#rest-api-account-get-bills-details-last-3-months
-            # 'after': 'id', // return records earlier than the requested bill id
-            # 'before': 'id', // return records newer than the requested bill id
-            # 'limit': 100, // default 100, max 100
-        }
+        request = {}
         marginModeOption, paramsMarginMode = self.handle_margin_mode_and_params('fetchLedger', paramsOmitted)
         marginMode = marginModeOption
         if marginMode is None:
@@ -5079,13 +5994,7 @@ class okx(Exchange, ImplicitAPI):
             currency = self.currency(code)
             request['ccy'] = currency['id']
         requestUntil = self.handle_until_option('end', request, paramsMarginMode)[0]
-        response: dict
-        if method == 'privateGetAccountBillsArchive':
-            response = self.privateGetAccountBillsArchive(self.extend(requestUntil, query))
-        elif method == 'privateGetAssetBills':
-            response = self.privateGetAssetBills(self.extend(requestUntil, query))
-        else:
-            response = self.privateGetAccountBills(self.extend(requestUntil, query))
+        response = self.fetch_bills_by_method(method, self.extend(requestUntil, query))
         #
         # privateGetAccountBills, privateGetAccountBillsArchive
         #
@@ -5137,21 +6046,28 @@ class okx(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_ledger(data, currency, since, limit)
 
+    def fetch_bills_by_method(self, method: Str, request: dict) -> dict:
+        if method == 'privateGetAccountBillsArchive':
+            return self.privateGetAccountBillsArchive(request)
+        if method == 'privateGetAssetBills':
+            return self.privateGetAssetBills(request)
+        return self.privateGetAccountBills(request)
+
     def parse_ledger_entry_type(self, type: Str) -> Str:
         types = {
-            '1': 'transfer',  # transfer
-            '2': 'trade',  # trade
-            '3': 'trade',  # delivery
-            '4': 'rebate',  # auto token conversion
-            '5': 'trade',  # liquidation
-            '6': 'transfer',  # margin transfer
-            '7': 'trade',  # interest deduction
-            '8': 'fee',  # funding rate
-            '9': 'trade',  # adl
-            '10': 'trade',  # clawback
-            '11': 'trade',  # system token conversion
+            '1': 'transfer',
+            '2': 'trade',
+            '3': 'trade',
+            '4': 'rebate',
+            '5': 'trade',
+            '6': 'transfer',
+            '7': 'trade',
+            '8': 'fee',
+            '9': 'trade',
+            '10': 'trade',
+            '11': 'trade',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def parse_ledger_entry(self, item: dict, currency: Currency = None) -> LedgerEntry:
         #
@@ -5257,7 +6173,7 @@ class okx(Exchange, ImplicitAPI):
             tag = self.safe_string(addrEx, 'comment')
         currencyId = self.safe_string(depositAddress, 'ccy')
         currencyResolved = self.safe_currency(currencyId, currency)
-        code = currencyResolved['code']
+        code = self.safe_string(currencyResolved, 'code')
         chain = self.safe_string(depositAddress, 'chain')
         networks = self.safe_dict(currencyResolved, 'networks', {})
         networksById = self.index_by(networks, 'id')
@@ -5361,7 +6277,7 @@ class okx(Exchange, ImplicitAPI):
 
     def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://www.okx.com/docs-v5/en/#funding-account-rest-api-get-deposit-address
 
@@ -5387,7 +6303,8 @@ class okx(Exchange, ImplicitAPI):
         if (codeNetwork is not None) and (codeNetwork in response):
             return self.safe_dict(response, codeNetwork)
         # if the network is not specified, return the first address
-        keys = list(response.keys())
+        responseDict = self.extend({}, response)
+        keys = list(responseDict.keys())
         first = self.safe_string(keys, 0, '')
         return self.safe_dict(response, first)
 
@@ -5409,30 +6326,30 @@ class okx(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         currency = self.currency(code)
-        hasTag = (tagWithdrawTag is not None) and (len(tagWithdrawTag) > 0)
+        hasTag = (tagWithdrawTag is not None) and (tagWithdrawTag != '')
         addressWithTag = address
         if hasTag:
             addressWithTag = address + ':' + tagWithdrawTag
         request = {
             'ccy': currency['id'],
             'toAddr': addressWithTag,
-            'dest': '4',  # 2 = OKCoin International, 3 = OKX 4 = others
+            'dest': '4',
             'amt': self.number_to_string(amount),
         }
         network = self.safe_string(paramsWithdrawTag, 'network')  # this line allows the user to specify either ERC20 or ETH
         if network is not None:
-            networks = self.safe_dict(self.options, 'networks', {})
+            networks = self.options['networks']
             networkUpper = network.upper()
             networkKey = self.safe_string(self.networkAliases, networkUpper, networkUpper)
             network = self.safe_string(networks, networkKey, network)  # resolve aliases to the unified key
-            request['chain'] = currency['id'] + '-' + network
+            request['chain'] = self.safe_string(currency, 'id', '') + '-' + network
         omitKeys = ['fee']
         if network is not None:
             omitKeys.append('network')
         fee = self.safe_string(paramsWithdrawTag, 'fee')
         if fee is None:
             # the network fee comes from currencies cached by loadMarkets, the endpoint does not require it
-            networkCodeResolved = self.network_id_to_code(network, self.safe_string(currency, 'code'))
+            networkCodeResolved = self.network_id_to_code(network, currency['code'])
             targetNetwork = {} if (networkCodeResolved is None) else self.safe_dict(self.safe_dict(currency, 'networks', {}), networkCodeResolved, {})
             fee = self.safe_string(targetNetwork, 'fee')
         if fee is not None:
@@ -5453,7 +6370,7 @@ class okx(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        transaction = self.safe_dict(data, 0)
+        transaction = self.safe_dict(data, 0, {})
         return self.parse_transaction(transaction, currency)
 
     def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
@@ -5467,7 +6384,7 @@ class okx(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of deposits structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch entries for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
         if self.markets is None:
@@ -5475,13 +6392,7 @@ class okx(Exchange, ImplicitAPI):
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchDeposits', 'paginate', False)
         if paginate:
             return self.fetch_paginated_call_dynamic('fetchDeposits', code, since, limit, paramsPaginate)
-        request = {
-            # 'ccy': currency['id'],
-            # 'state': 2, // 0 waiting for confirmation, 1 deposit credited, 2 deposit successful
-            # 'after': since,
-            # 'before' this.milliseconds (),
-            # 'limit': limit, // default 100, max 100
-        }
+        request = {}
         currency = None
         if code is not None:
             currency = self.currency(code)
@@ -5569,7 +6480,7 @@ class okx(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of withdrawals structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch entries for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
         if self.markets is None:
@@ -5577,13 +6488,7 @@ class okx(Exchange, ImplicitAPI):
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchWithdrawals', 'paginate', False)
         if paginate:
             return self.fetch_paginated_call_dynamic('fetchWithdrawals', code, since, limit, paramsPaginate)
-        request = {
-            # 'ccy': currency['id'],
-            # 'state': 2, // -3: pending cancel, -2 canceled, -1 failed, 0, pending, 1 sending, 2 sent, 3 awaiting email verification, 4 awaiting manual verification, 5 awaiting identity verification
-            # 'after': since,
-            # 'before': this.milliseconds (),
-            # 'limit': limit, // default 100, max 100
-        }
+        request = {}
         currency = None
         if code is not None:
             currency = self.currency(code)
@@ -5784,7 +6689,7 @@ class okx(Exchange, ImplicitAPI):
         chain = self.safe_string(transaction, 'chain')
         if chain is not None:
             chainParts = chain.split('-')
-            networkParts = self.array_slice(chainParts, 1)
+            networkParts = chainParts[1:]
             networkId = '-'.join(networkParts)
             network = self.network_id_to_code(networkId, code)
         amount = self.safe_number(transaction, 'amt')
@@ -5862,25 +6767,39 @@ class okx(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        return self.parse_leverage(data, market)
-
-    def parse_leverage(self, leverage: dict, market: Market = None) -> Leverage:
         marketId = None
-        marginMode = None
+        rowMarginMode = None
         longLeverage = None
         shortLeverage = None
-        for i in range(0, len(leverage)):
-            entry = self.safe_dict(leverage, i)
-            marginMode = self.safe_string_lower(entry, 'mgnMode')
+        for i in range(0, len(data)):
+            entry = self.safe_dict(data, i)
+            rowMarginMode = self.safe_string_lower(entry, 'mgnMode')
             marketId = self.safe_string(entry, 'instId')
             positionSide = self.safe_string_lower(entry, 'posSide')
-            if positionSide == 'long':
-                longLeverage = self.safe_integer(entry, 'lever')
-            elif positionSide == 'short':
-                shortLeverage = self.safe_integer(entry, 'lever')
-            else:
-                longLeverage = self.safe_integer(entry, 'lever')
-                shortLeverage = self.safe_integer(entry, 'lever')
+            lever = self.safe_integer(entry, 'lever')
+            if positionSide != 'short':
+                longLeverage = lever
+            if positionSide != 'long':
+                shortLeverage = lever
+        return {
+            'info': data,
+            'symbol': self.safe_symbol(marketId, market),
+            'marginMode': rowMarginMode,
+            'longLeverage': longLeverage,
+            'shortLeverage': shortLeverage,
+        }
+
+    def parse_leverage(self, leverage: dict, market: Market = None) -> Leverage:
+        marketId = self.safe_string(leverage, 'instId')
+        positionSide = self.safe_string_lower(leverage, 'posSide')
+        lever = self.safe_integer(leverage, 'lever')
+        marginMode = self.safe_string_lower(leverage, 'mgnMode')
+        longLeverage = None
+        shortLeverage = None
+        if positionSide != 'short':
+            longLeverage = lever
+        if positionSide != 'long':
+            shortLeverage = lever
         return {
             'info': leverage,
             'symbol': self.safe_symbol(marketId, market),
@@ -5907,7 +6826,6 @@ class okx(Exchange, ImplicitAPI):
         request = {
             # instType String No Instrument type, MARGIN, SWAP, FUTURES, OPTION
             'instId': market['id'],
-            # posId String No Single position ID or multiple position IDs (no more than 20) separated with comma
         }
         if type is not None:
             request['instType'] = self.convert_to_instrument_type(type)
@@ -5959,14 +6877,14 @@ class okx(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        position = self.safe_dict(data, 0)
-        if position is None:
+        position = self.safe_dict(data, 0, {})
+        numPositions = len(data)
+        if numPositions == 0:
             raise NullResponse(self.id + ' fetchPosition() could not find a position for ' + symbol)
         return self.parse_position(position, market)
 
     def fetch_positions(self, symbols: Strings = None, params: dict = {}) -> list[Position]:
         """
-
         https://www.okx.com/docs-v5/en/#rest-api-account-get-positions
         https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-positions-history history
 
@@ -5978,27 +6896,20 @@ class okx(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        request = {
-            # 'instType': 'MARGIN', // optional string, MARGIN, SWAP, FUTURES, OPTION
-            # 'instId': market['id'], // optional string, e.g. 'BTC-USD-190927-5000-C'
-            # 'posId': '307173036051017730', // optional string, Single or multiple position IDs (no more than 20) separated with commas
-        }
+        request = {}
         if symbols is not None:
             marketIds = []
             for i in range(0, len(symbols)):
                 entry = symbols[i]
                 market = self.market(entry)
-                marketIds.append(market['id'])
+                marketIds.append(self.safe_string(market, 'id', ''))
             marketIdsLength = len(marketIds)
             if marketIdsLength > 0:
                 request['instId'] = ','.join(marketIds)
-        fetchPositionsOptions = self.safe_dict(self.options, 'fetchPositions', {})
+        fetchPositionsOptions = self.options['fetchPositions']
         method = self.safe_string(fetchPositionsOptions, 'method', 'privateGetAccountPositions')
-        response: dict
-        if method == 'privateGetAccountPositionsHistory':
-            response = self.privateGetAccountPositionsHistory(self.extend(request, params))
-        else:
-            response = self.privateGetAccountPositions(self.extend(request, params))
+        query = self.extend(request, params)
+        response = self.privateGetAccountPositionsHistory(query) if (method == 'privateGetAccountPositionsHistory') else self.privateGetAccountPositions(query)
         #
         #     {
         #         "code": "0",
@@ -6048,18 +6959,17 @@ class okx(Exchange, ImplicitAPI):
         positions = self.safe_list(response, 'data', [])
         result = []
         for i in range(0, len(positions)):
-            result.append(self.parse_position(positions[i]))
+            result.append(self.parse_position(self.safe_dict(positions, i, {})))
         return self.filter_by_array_positions(result, 'symbol', self.market_symbols(symbols))
 
     def fetch_positions_for_symbol(self, symbol: str, params: dict = {}) -> list[Position]:
         """
-
         https://www.okx.com/docs-v5/en/#rest-api-account-get-positions
 
         fetch all open positions for specific symbol
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.instType]: MARGIN(if needed)
+        :param str [params.instType]: MARGIN (if needed)
         :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>`
         """
         return self.fetch_positions([symbol], params)
@@ -6133,35 +7043,34 @@ class okx(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(position, 'instId')
         marketResolved = self.safe_market(marketId, market, None, 'contract')
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         pos = self.safe_string(position, 'pos')  # 'pos' field: One way mode: 0 if position is not open, 1 if open | Two way (hedge) mode: -1 if short, 1 if long, 0 if position is not open
         contractsAbs = Precise.string_abs(pos)
         side = self.safe_string_2(position, 'posSide', 'direction')
         hedged = side != 'net'
         contracts = self.parse_number(contractsAbs)
-        if self.safe_bool(marketResolved, 'margin', False):
+        if marketResolved['margin']:
             # margin position
             if side == 'net':
                 posCcy = self.safe_string(position, 'posCcy')
                 parsedCurrency = self.safe_currency_code(posCcy)
                 if parsedCurrency is not None:
-                    side = 'long' if (marketResolved['base'] == parsedCurrency) else 'short'
+                    side = 'long' if (self.safe_string(marketResolved, 'base') == parsedCurrency) else 'short'
             if side is None:
                 side = self.safe_string(position, 'direction')
-        else:
-            if pos is not None:
-                if side == 'net':
-                    if Precise.string_gt(pos, '0'):
-                        side = 'long'
-                    elif Precise.string_lt(pos, '0'):
-                        side = 'short'
-                    else:
-                        side = None
+        elif pos is not None:
+            if side == 'net':
+                if Precise.string_gt(pos, '0'):
+                    side = 'long'
+                elif Precise.string_lt(pos, '0'):
+                    side = 'short'
+                else:
+                    side = None
         contractSize = self.safe_number(marketResolved, 'contractSize')
         contractSizeString = self.number_to_string(contractSize)
         markPriceString = self.safe_string(position, 'markPx')
         notionalString = self.safe_string(position, 'notionalUsd')
-        if self.safe_bool(marketResolved, 'inverse', False):
+        if marketResolved['inverse']:
             notionalString = Precise.string_div(Precise.string_mul(contractsAbs, contractSizeString), markPriceString)
         notional = self.parse_number(notionalString)
         marginMode = self.safe_string(position, 'mgnMode')
@@ -6188,7 +7097,7 @@ class okx(Exchange, ImplicitAPI):
         if initialMarginPercentage is None:
             initialMarginPercentage = self.parse_number(Precise.string_div(initialMarginString, notionalString, 4))
         elif initialMarginString is None:
-            if self.safe_bool(marketResolved, 'linear', False):
+            if marketResolved['linear']:
                 initialMarginPercentageString = self.number_to_string(initialMarginPercentage)
                 initialMarginString = Precise.string_mul(initialMarginPercentageString, notionalString)
             else:
@@ -6250,19 +7159,15 @@ class okx(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         currency = self.currency(code)
-        accountsByType = self.safe_dict(self.options, 'accountsByType', {})
+        accountsByType = self.options['accountsByType']
         fromId = self.safe_string(accountsByType, fromAccount, fromAccount)
         toId = self.safe_string(accountsByType, toAccount, toAccount)
         request = {
             'ccy': currency['id'],
             'amt': self.currency_to_precision(code, amount),
-            'type': '0',  # 0 = transfer within account by default, 1 = master account to sub-account, 2 = sub-account to master account, 3 = sub-account to master account (Only applicable to APIKey from sub-account), 4 = sub-account to sub-account
-            'from': fromId,  # remitting account, 6: Funding account, 18: Trading account
-            'to': toId,  # beneficiary account, 6: Funding account, 18: Trading account
-            # 'subAcct': 'sub-account-name', // optional, only required when type is 1, 2 or 4
-            # 'loanTrans': false, // Whether or not borrowed coins can be transferred out under Multi-currency margin and Portfolio margin. The default is false
-            # 'clientId': 'client-supplied id', // A combination of case-sensitive alphanumerics, all numbers, or all letters of up to 32 characters
-            # 'omitPosRisk': false, // Ignore position risk. Default is false. Applicable to Portfolio margin
+            'type': '0',
+            'from': fromId,
+            'to': toId,
         }
         if fromId == 'master':
             request['type'] = '1'
@@ -6353,20 +7258,23 @@ class okx(Exchange, ImplicitAPI):
         amount = self.safe_number(transfer, 'amt')
         fromAccountId = self.safe_string(transfer, 'from')
         toAccountId = self.safe_string(transfer, 'to')
-        accountsById = self.safe_dict(self.options, 'accountsById', {})
+        accountsById = self.options['accountsById']
         timestamp = self.safe_integer(transfer, 'ts')
         balanceChange = self.safe_string(transfer, 'sz')
         if balanceChange is not None:
             amount = self.parse_number(Precise.string_abs(balanceChange))
+        datetime = self.iso8601(timestamp)
+        fromAccount = None if (fromAccountId is None) else self.safe_string(accountsById, fromAccountId)
+        toAccount = None if (toAccountId is None) else self.safe_string(accountsById, toAccountId)
         return {
             'info': transfer,
             'id': id,
             'timestamp': timestamp,
-            'datetime': self.iso8601(timestamp),
+            'datetime': datetime,
             'currency': code,
             'amount': amount,
-            'fromAccount': None if (fromAccountId is None) else self.safe_string(accountsById, fromAccountId),
-            'toAccount': None if (toAccountId is None) else self.safe_string(accountsById, toAccountId),
+            'fromAccount': fromAccount,
+            'toAccount': toAccount,
             'status': self.parse_transfer_status(self.safe_string(transfer, 'state')),
         }
 
@@ -6393,7 +7301,6 @@ class okx(Exchange, ImplicitAPI):
             self.load_markets()
         request = {
             'transId': id,
-            # 'type': 0, // default is 0 transfer within account, 1 master to sub, 2 sub to master
         }
         response = self.privateGetAssetTransferState(self.extend(request, params))
         #
@@ -6417,7 +7324,7 @@ class okx(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        transfer = self.safe_dict(data, 0)
+        transfer = self.safe_dict(data, 0, {})
         return self.parse_transfer(transfer)
 
     def fetch_transfers(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[TransferEntry]:
@@ -6436,7 +7343,7 @@ class okx(Exchange, ImplicitAPI):
             self.load_markets()
         currency = None
         request = {
-            'type': '1',  # https://www.okx.com/docs-v5/en/#rest-api-account-get-bills-details-last-3-months
+            'type': '1',
         }
         if code is not None:
             currency = self.currency(code)
@@ -6486,13 +7393,14 @@ class okx(Exchange, ImplicitAPI):
         isArray = isinstance(params, list)
         request = '/api/' + self.version + '/' + self.implode_params(path, params)
         query = self.omit(params, self.extract_params(path))
-        baseApiUrl = self.safe_string(self.urls['api'], 'rest')
+        baseApiUrl = self.urls['api']['rest']
         if baseApiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = self.implode_hostname(baseApiUrl) + request
         privateHeaders = None
         hasJsonBody = False
-        jsonBody = None
+        jsonBody = ''
+        batchBody = ''
         # const type = this.getPathAuthenticationType (path);
         if apiName == 'public':
             if not self.is_empty(query):
@@ -6503,28 +7411,37 @@ class okx(Exchange, ImplicitAPI):
             if method == 'POST' and (path == 'trade/batch-orders' or path == 'trade/order-algo' or path == 'trade/order'):
                 brokerId = self.safe_string(self.options, 'brokerId', '6b9ad766b55dBCDE')
                 if isinstance(params, list):
+                    taggedOrders = []
                     for i in range(0, len(params)):
                         entry = params[i]
                         clientOrderId = self.safe_string(entry, 'clOrdId')
                         if clientOrderId is None:
-                            entry['clOrdId'] = brokerId + self.uuid16()
-                            entry['tag'] = brokerId
-                            params[i] = entry
+                            taggedEntry = self.extend({}, entry)
+                            taggedEntry['clOrdId'] = brokerId + self.uuid16()
+                            taggedEntry['tag'] = brokerId
+                            taggedOrders.append(taggedEntry)
+                        else:
+                            taggedOrders.append(entry)
+                    batchBody = self.json(taggedOrders)
                 else:
                     clientOrderId = self.safe_string(params, 'clOrdId')
                     if clientOrderId is None:
-                        params['clOrdId'] = brokerId + self.uuid16()
-                        params['tag'] = brokerId
+                        taggedOrder = self.extend({}, query)
+                        taggedOrder['clOrdId'] = brokerId + self.uuid16()
+                        taggedOrder['tag'] = brokerId
+                        batchBody = self.json(taggedOrder)
             hasJsonBody = (method != 'GET') and (isArray or (not self.is_empty(query)))
-            jsonBody = self.json(query) if hasJsonBody else None
+            if hasJsonBody:
+                jsonBody = self.json(query)
+                if batchBody != '':
+                    jsonBody = batchBody
             timestamp = self.iso8601(self.nonce())
+            if timestamp is None:
+                raise ExchangeError(self.id + ' sign() could not format the request timestamp')
             privateHeaders = {
                 'OK-ACCESS-KEY': self.apiKey,
                 'OK-ACCESS-PASSPHRASE': self.password,
                 'OK-ACCESS-TIMESTAMP': timestamp,
-                # 'OK-FROM': '',
-                # 'OK-TO': '',
-                # 'OK-LIMIT': '',
             }
             auth = timestamp + method + request
             if method == 'GET':
@@ -6542,9 +7459,14 @@ class okx(Exchange, ImplicitAPI):
         if hasJsonBody:
             requestBody = jsonBody
         requestHeaders = privateHeaders if (apiName == 'private') else None
-        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         #    {
         #        "fundingRate": "0.00027815",
@@ -6643,7 +7565,7 @@ class okx(Exchange, ImplicitAPI):
         marketInfo = self.safe_dict(market, 'info', {})
         ruleType = self.safe_string(marketInfo, 'ruleType')
         isExtendedPerpetual = (ruleType == 'xperp')  # long-dated futures that still pay funding, e.g. ETH-USD_UM_XPERP-310404
-        if (not self.safe_bool(market, 'swap', False)) and not isExtendedPerpetual:
+        if (not market['swap']) and not isExtendedPerpetual:
             raise ExchangeError(self.id + ' fetchFundingRate() is only valid for swap markets or XPERP futures')
         request = {
             'instId': market['id'],
@@ -6684,13 +7606,15 @@ class okx(Exchange, ImplicitAPI):
         symbolsNormalized = self.market_symbols(symbols, None, True)
         if symbolsNormalized is not None:
             for i in range(0, len(symbolsNormalized)):
-                market = self.market(symbolsNormalized[i])
+                market = self.market(self.safe_string(symbolsNormalized, i))
                 marketInfo = self.safe_dict(market, 'info', {})
                 ruleType = self.safe_string(marketInfo, 'ruleType')
                 isExtendedPerpetual = (ruleType == 'xperp')  # long-dated futures that still pay funding, e.g. ETH-USD_UM_XPERP-310404
-                if (not self.safe_bool(market, 'swap', False)) and not isExtendedPerpetual:
+                if (not market['swap']) and not isExtendedPerpetual:
                     raise BadRequest(self.id + ' fetchFundingRates() symbols must be swap markets or XPERP futures, ' + self.safe_string(symbolsNormalized, i, '') + ' is not')
-        request = {'instId': 'ANY'}
+        request = {
+            'instId': 'ANY',
+        }
         response = self.publicGetPublicFundingRate(self.extend(request, params))
         #
         #    {
@@ -6713,7 +7637,7 @@ class okx(Exchange, ImplicitAPI):
 
     def fetch_funding_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingHistory]:
         """
-        fetch the history of funding payments paid and received on self account
+        fetch the history of funding payments paid and received on this account
 
         https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-bills-details-last-3-months
 
@@ -6732,75 +7656,6 @@ class okx(Exchange, ImplicitAPI):
             # 'mgnMode': 'isolated', // isolated, cross
             # 'ctType': 'linear', // linear, inverse, only applicable to FUTURES/SWAP
             'type': '8',
-            #
-            # supported values for type
-            #
-            #     1 Transfer
-            #     2 Trade
-            #     3 Delivery
-            #     4 Auto token conversion
-            #     5 Liquidation
-            #     6 Margin transfer
-            #     7 Interest deduction
-            #     8 Funding fee
-            #     9 ADL
-            #     10 Clawback
-            #     11 System token conversion
-            #     12 Strategy transfer
-            #     13 ddh
-            #
-            # 'subType': '',
-            #
-            # supported values for subType
-            #
-            #     1 Buy
-            #     2 Sell
-            #     3 Open long
-            #     4 Open short
-            #     5 Close long
-            #     6 Close short
-            #     9 Interest deduction
-            #     11 Transfer in
-            #     12 Transfer out
-            #     160 Manual margin increase
-            #     161 Manual margin decrease
-            #     162 Auto margin increase
-            #     110 Auto buy
-            #     111 Auto sell
-            #     118 System token conversion transfer in
-            #     119 System token conversion transfer out
-            #     100 Partial liquidation close long
-            #     101 Partial liquidation close short
-            #     102 Partial liquidation buy
-            #     103 Partial liquidation sell
-            #     104 Liquidation long
-            #     105 Liquidation short
-            #     106 Liquidation buy
-            #     107 Liquidation sell
-            #     110 Liquidation transfer in
-            #     111 Liquidation transfer out
-            #     125 ADL close long
-            #     126 ADL close short
-            #     127 ADL buy
-            #     128 ADL sell
-            #     131 ddh buy
-            #     132 ddh sell
-            #     170 Exercised
-            #     171 Counterparty exercised
-            #     172 Expired OTM
-            #     112 Delivery long
-            #     113 Delivery short
-            #     117 Delivery/Exercise clawback
-            #     173 Funding fee expense
-            #     174 Funding fee income
-            #     200 System transfer in
-            #     201 Manually transfer in
-            #     202 System transfer out
-            #     203 Manually transfer out
-            #
-            # "after": "id", // earlier than the requested bill ID
-            # "before": "id", // newer than the requested bill ID
-            # "limit": "100", // default 100, max 100
         }
         if limit is not None:
             request['limit'] = self.number_to_string(limit)  # default 100, max 100
@@ -6808,8 +7663,8 @@ class okx(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
             request['instId'] = market['id']
-            if self.safe_bool(market, 'contract', False):
-                if self.safe_bool(market, 'linear', False):
+            if market['contract']:
+                if market['linear']:
                     request['ctType'] = 'linear'
                     request['ccy'] = market['quoteId']
                 else:
@@ -6818,7 +7673,7 @@ class okx(Exchange, ImplicitAPI):
         if since is not None:
             request['begin'] = since
         requestUntil, paramsUntil = self.handle_until_option('end', request, params)
-        symbolResolved = self.safe_string(market, 'symbol') if (market is not None) else symbol
+        symbolResolved = market['symbol'] if (market is not None) else None
         type, query = self.handle_market_type_and_params('fetchFundingHistory', market, paramsUntil)
         if type == 'swap':
             requestUntil['instType'] = self.convert_to_instrument_type(type)
@@ -6932,7 +7787,6 @@ class okx(Exchange, ImplicitAPI):
 
     def fetch_position_mode(self, symbol: Str = None, params: dict = {}) -> PositionModeInfo:
         """
-
         https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-account-configuration
 
         fetchs the position mode, hedged or one way, hedged for binance is set identically for all linear markets or all inverse markets
@@ -6943,18 +7797,20 @@ class okx(Exchange, ImplicitAPI):
         """
         accounts = self.fetch_accounts()
         length = len(accounts)
-        selectedAccount: dict
+        selectedAccount = None
         if length > 1:
             accountId = self.safe_string(params, 'accountId')
             if accountId is None:
-                accountIds = self.get_list_from_object_values(accounts, 'id')
+                accountIds = []
+                for i in range(0, length):
+                    accountIds.append(self.safe_string(self.safe_dict(accounts, i), 'id', ''))
                 raise ExchangeError(self.id + ' fetchPositionMode() can not detect position mode, because you have multiple accounts. Set params["accountId"] to desired id from: ' + ', '.join(accountIds))
             else:
                 accountsById = self.index_by(accounts, 'id')
                 selectedAccount = self.safe_dict(accountsById, accountId)
-        else:
+        elif length > 0:
             selectedAccount = accounts[0]
-        mainAccount = selectedAccount['info']
+        mainAccount = self.extend({}, self.safe_dict(selectedAccount, 'info'))
         posMode = self.safe_string(mainAccount, 'posMode')  # long_short_mode, net_mode
         isHedged = posMode == 'long_short_mode'
         return {
@@ -7043,7 +7899,7 @@ class okx(Exchange, ImplicitAPI):
         #
         return response
 
-    def fetch_cross_borrow_rates(self, params: dict = {}):
+    def fetch_cross_borrow_rates(self, params: dict = {}) -> CrossBorrowRates:
         """
         fetch the borrow interest rates of all currencies
 
@@ -7111,7 +7967,7 @@ class okx(Exchange, ImplicitAPI):
         rate = self.safe_dict(data, 0, {})
         return self.parse_borrow_rate(rate)
 
-    def parse_borrow_rate(self, info: object, currency: Currency = None):
+    def parse_borrow_rate(self, info: dict | list | None, currency: Currency = None) -> CrossBorrowRate:
         #
         #    {
         #        "amt": "992.10341195",
@@ -7125,7 +7981,7 @@ class okx(Exchange, ImplicitAPI):
         return {
             'currency': self.safe_currency_code(ccy),
             'rate': self.safe_number_2(info, 'interestRate', 'rate'),
-            'period': 3600000,  # GET /api/v5/account/interest-rate returns the hourly borrowing interest rate
+            'period': 3600000,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'info': info,
@@ -7147,7 +8003,7 @@ class okx(Exchange, ImplicitAPI):
         for i in range(0, len(response)):
             item = self.safe_dict(response, i)
             code = self.safe_currency_code(self.safe_string(item, 'ccy'))
-            if (code is not None) and (codes is None or self.in_array(code, codes)):
+            if (code is not None) and (codes is None or (code in codes)):
                 if not (code in borrowRateHistories):
                     borrowRateHistories[code] = []
                 borrowRateStructure = self.parse_borrow_rate(item)
@@ -7175,12 +8031,7 @@ class okx(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        request = {
-            # 'ccy': currency['id'],
-            # 'after': this.milliseconds (), // Pagination of data to return records earlier than the requested ts,
-            # 'before': since, // Pagination of data to return records newer than the requested ts,
-            # 'limit': limit, // default is 100 and maximum is 100
-        }
+        request = {}
         if since is not None:
             request['before'] = since
         if limit is not None:
@@ -7220,9 +8071,6 @@ class okx(Exchange, ImplicitAPI):
         currency = self.currency(code)
         request = {
             'ccy': currency['id'],
-            # 'after': this.milliseconds (), // Pagination of data to return records earlier than the requested ts,
-            # 'before': since, // Pagination of data to return records newer than the requested ts,
-            # 'limit': limit, // default is 100 and maximum is 100
         }
         if since is not None:
             request['before'] = since
@@ -7246,7 +8094,7 @@ class okx(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_borrow_rate_history(data, code, since, limit)
 
-    def modify_margin_helper(self, symbol: str, amount: object, type: object, params: dict = {}) -> MarginModification:
+    def modify_margin_helper(self, symbol: str, amount: float, type: object, params: dict = {}) -> MarginModification:
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
@@ -7276,8 +8124,9 @@ class okx(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         entry = self.safe_dict(data, 0, {})
         errorCode = self.safe_string(response, 'code')
+        status = 'ok' if (errorCode == '0') else 'failed'
         return self.extend(self.parse_margin_modification(entry, market), {
-            'status': 'ok' if (errorCode == '0') else 'failed',
+            'status': status,
         })
 
     def parse_margin_modification(self, data: dict, market: Market = None) -> MarginModification:
@@ -7339,13 +8188,13 @@ class okx(Exchange, ImplicitAPI):
         amount = Precise.string_abs(amountRaw)
         marketId = self.safe_string(data, 'instId')
         responseMarket = self.safe_market(marketId, market)
-        code = responseMarket['base'] if (self.safe_bool(responseMarket, 'inverse', False)) else responseMarket['quote']
+        code = responseMarket['base'] if (responseMarket['inverse']) else responseMarket['quote']
         timestamp = self.safe_integer(data, 'ts')
         return {
             'info': data,
             'symbol': responseMarket['symbol'],
             # unified values are 'add'|'reduce'|'set'; ledger '6' is mapped above; pass through otherwise
-            'type': type['type'],
+            'type': type,
             'marginMode': 'isolated',
             'amount': self.parse_number(amount),
             'code': code,
@@ -7395,7 +8244,7 @@ class okx(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        type = 'MARGIN' if (self.safe_bool(market, 'spot', False)) else self.convert_to_instrument_type(market['type'])
+        type = 'MARGIN' if (market['spot']) else self.convert_to_instrument_type(market['type'])
         instFamily = self.safe_string(market['info'], 'instFamily')
         if (instFamily is None) or (instFamily == ''):
             if type != 'MARGIN':
@@ -7435,9 +8284,9 @@ class okx(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_market_leverage_tiers(data, market)
 
-    def parse_market_leverage_tiers(self, info: object, market: Market = None) -> list[LeverageTier]:
+    def parse_market_leverage_tiers(self, info: list, market: Market = None) -> list[LeverageTier]:
         """
- @ignore
+        @ignore
         :param dict info: Exchange response for 1 market
         :param dict market: CCXT market
         """
@@ -7545,13 +8394,13 @@ class okx(Exchange, ImplicitAPI):
             'interestRate': self.safe_number(info, 'interestRate'),
             'amountBorrowed': self.safe_number(info, 'liab'),
             'marginMode': self.safe_string(info, 'mgnMode'),
-            'timestamp': timestamp,  # Interest accrued time
+            'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
         }
 
     def borrow_cross_margin(self, code: str, amount: float, params: dict = {}) -> MarginLoan:
         """
-        create a loan to borrow margin(need to be VIP 5 and above)
+        create a loan to borrow margin (need to be VIP 5 and above)
 
         https://www.okx.com/docs-v5/en/#trading-account-rest-api-vip-loans-borrow-and-repay
 
@@ -7664,12 +8513,12 @@ class okx(Exchange, ImplicitAPI):
 
         :param str symbol: Unified CCXT market symbol
         :param dict [params]: exchange specific parameters
-        :returns dict} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure:
+        :returns dict: an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
         """
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if not self.safe_bool(market, 'contract', False):
+        if not market['contract']:
             raise BadRequest(self.id + ' fetchOpenInterest() supports contract markets only')
         type = self.convert_to_instrument_type(market['type'])
         uly = self.safe_string(market['info'], 'uly')
@@ -7715,7 +8564,9 @@ class okx(Exchange, ImplicitAPI):
         symbolsNormalized = self.market_symbols(symbols, None, True, True)
         market = None
         if symbolsNormalized is not None:
-            market = self.market(symbolsNormalized[0])
+            normalizedLength = len(symbolsNormalized)
+            if normalizedLength > 0:
+                market = self.market(self.safe_string(symbolsNormalized, 0))
         marketType = None
         paramsSubType = {}
         marketType, paramsSubType = self.handle_sub_type_and_params('fetchOpenInterests', market, params, 'swap')
@@ -7724,7 +8575,9 @@ class okx(Exchange, ImplicitAPI):
             instType = 'FUTURES'
         elif instType == 'option':
             instType = 'OPTION'
-        request = {'instType': instType}
+        request = {
+            'instType': instType,
+        }
         uly = self.safe_string(paramsSubType, 'uly')
         if uly is not None:
             request['uly'] = uly
@@ -7752,7 +8605,7 @@ class okx(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_open_interests(data, symbolsNormalized)
 
-    def fetch_open_interest_history(self, symbol: str, timeframe: str = '1d', since: Int = None, limit: Int = None, params: dict = {}):
+    def fetch_open_interest_history(self, symbol: str, timeframe: str = '1d', since: Int = None, limit: Int = None, params: dict = {}) -> list[OpenInterest]:
         """
         Retrieves the open interest history of a swap or future market, or of a currency when a currency code is given
 
@@ -7768,9 +8621,8 @@ class okx(Exchange, ImplicitAPI):
         :param int [params.until]: The time in ms of the latest record to retrieve as a unix timestamp
         :returns: An array of `open interest structures <https://docs.ccxt.com/?id=open-interest-structure>`
         """
-        options = self.safe_dict(self.options, 'fetchOpenInterestHistory', {})
-        timeframes = self.safe_dict(options, 'timeframes', {})
-        timeframeValue = self.safe_string(timeframes, timeframe, timeframe)
+        options = self.options['fetchOpenInterestHistory']
+        timeframeValue = self.safe_string(self.safe_dict(options, 'timeframes', {}), timeframe, timeframe)
         if timeframeValue != '5m' and timeframeValue != '1H' and timeframeValue != '1D':
             raise BadRequest(self.id + ' fetchOpenInterestHistory cannot only use the 5m, 1h, and 1d timeframe')
         if self.markets is None:
@@ -7788,15 +8640,14 @@ class okx(Exchange, ImplicitAPI):
             'ccy': currencyId,
             'period': timeframeValue,
         }
-        response: dict
         type, paramsMarketType = self.handle_market_type_and_params('fetchOpenInterestHistory', market, params)
-        if (market is not None) and ((self.safe_bool(market, 'swap', False)) or (self.safe_bool(market, 'future', False))):
+        if (market is not None) and ((market['swap']) or (market['future'])):
             instrumentRequest = {
                 'instId': market['id'],
                 'period': timeframeValue,
             }
             instrumentRequestWindow, paramsWindow = self.handle_trading_statistics_window(instrumentRequest, timeframeValue, since, limit, paramsMarketType)
-            response = self.publicGetRubikStatContractsOpenInterestHistory(self.extend(instrumentRequestWindow, paramsWindow))
+            instrumentResponse = self.publicGetRubikStatContractsOpenInterestHistory(self.extend(instrumentRequestWindow, paramsWindow))
             #
             #    {
             #        "code": "0",
@@ -7812,18 +8663,17 @@ class okx(Exchange, ImplicitAPI):
             #        "msg": ""
             #    }
             #
-            instrumentData = self.safe_list(response, 'data', [])
-            return self.parse_open_interests_history(instrumentData, market, since, limit)
+            return self.parse_open_interest_history_rows(instrumentResponse, market, since, limit)
         if type == 'option':
-            response = self.publicGetRubikStatOptionOpenInterestVolume(self.extend(request, paramsMarketType))
-        else:
-            if since is not None:
-                request['begin'] = since
-            until = self.safe_integer(paramsMarketType, 'until')
-            if until is not None:
-                request['end'] = until
-            paramsOmitted = self.omit(paramsMarketType, ['until']) if (until is not None) else paramsMarketType
-            response = self.publicGetRubikStatContractsOpenInterestVolume(self.extend(request, paramsOmitted))
+            optionResponse = self.publicGetRubikStatOptionOpenInterestVolume(self.extend(request, paramsMarketType))
+            return self.parse_open_interest_history_rows(optionResponse, None, since, limit)
+        if since is not None:
+            request['begin'] = since
+        until = self.safe_integer(paramsMarketType, 'until')
+        if until is not None:
+            request['end'] = until
+        paramsOmitted = self.omit(paramsMarketType, ['until']) if (until is not None) else paramsMarketType
+        response = self.publicGetRubikStatContractsOpenInterestVolume(self.extend(request, paramsOmitted))
         #
         #    {
         #        "code": "0",
@@ -7838,56 +8688,16 @@ class okx(Exchange, ImplicitAPI):
         #        "msg": ''
         #    }
         #
+        return self.parse_open_interest_history_rows(response, None, since, limit)
+
+    def parse_open_interest_history_rows(self, response: dict, market: Market, since: Int, limit: Int) -> list[OpenInterest]:
         data = self.safe_list(response, 'data', [])
-        return self.parse_open_interests_history(data, None, since, limit)
+        interests = []
+        for i in range(0, len(data)):
+            interests.append(self.parse_open_interest_row(self.safe_list(data, i, []), market))
+        return self.filter_by_symbol_since_limit(self.sort_by(interests, 'timestamp'), self.safe_string(market, 'symbol'), since, limit)
 
-    def handle_trading_statistics_window(self, request: dict, period: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[dict]:
-        """
- @ignore
-        sets begin, end and limit of a trading statistics history request: okx treats both bounds as exclusive and returns the latest entries first, while since and until are inclusive and since with a limit asks for the earliest entries from since on
-        :param dict request: the request of the history endpoint
-        :param str period: the okx period of the request, e.g. 5m, 1H, 2D, 1M or 6Hutc
-        :param int [since]: the earliest time in ms of the entries to fetch
-        :param int [limit]: the maximum number of entries to fetch, at most 100
-        :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int [params.until]: the latest time in ms of the entries to fetch
-        :returns dict[]: the request and the remaining params
-        """
-        maxLimit = 100
-        effectiveLimit = self.parse_to_int(100)
-        if (limit is not None) and (100 > limit):
-            effectiveLimit = self.parse_to_int(limit)
-        if limit is not None:
-            request['limit'] = effectiveLimit
-        if since is not None:
-            request['begin'] = since - 1
-        until = self.safe_integer(params, 'until')
-        paramsOmitted = self.omit(params, 'until')
-        end = None
-        if until is not None:
-            end = self.sum(until, 1)
-        if since is not None:
-            # end the window after limit periods, so that the earliest entries from since on come back
-            # okx periods are 5m, 1H, 2D, 1W, 1M, 3M and so on, optionally with a utc suffix that only moves the opening time
-            unitPeriod = period[0:-3] if period.endswith('utc') else period
-            unit = unitPeriod[-1:]
-            windowDuration = None
-            if unit == 'M':
-                # calendar months last 28 to 31 days: the window spans limit of the longest months, but no more than 100 of the shortest,
-                # all entries in it are requested and the caller keeps the earliest limit of them
-                months = self.parse_to_int(unitPeriod[0:-1])
-                day = 86400000
-                windowDuration = min(effectiveLimit * months * 31 * day, maxLimit * months * 28 * day)
-                request['limit'] = maxLimit
-            else:
-                windowDuration = effectiveLimit * self.parse_timeframe(unitPeriod.lower()) * 1000
-            windowEnd = self.sum(since, windowDuration)
-            end = windowEnd if (end is None) else min(end, windowEnd)
-        if end is not None:
-            request['end'] = end
-        return [request, paramsOmitted]
-
-    def parse_open_interest(self, interest: object, market: Market = None) -> OpenInterest:
+    def parse_open_interest_row(self, interest: list, market: Market = None) -> OpenInterest:
         #
         # fetchOpenInterestHistory
         #
@@ -7906,6 +8716,83 @@ class okx(Exchange, ImplicitAPI):
         #        "2360916466.88",  // open interest (USD)
         #    ]
         #
+        marketResolved = self.safe_market(None, market)
+        timestamp = self.safe_integer(interest, 0)
+        baseVolume = None
+        quoteVolume = None
+        openInterestAmount = None
+        openInterestValue = None
+        type = self.safe_string(self.options, 'defaultType')
+        numFields = len(interest)
+        if numFields > 3:
+            openInterestAmount = self.safe_number(interest, 1)
+            baseVolume = self.safe_number(interest, 2)
+            openInterestValue = self.safe_number(interest, 3)
+        elif type == 'option':
+            openInterestAmount = self.safe_number(interest, 1)
+            baseVolume = self.safe_number(interest, 2)
+        else:
+            openInterestValue = self.safe_number(interest, 1)
+            quoteVolume = self.safe_number(interest, 2)
+        return self.safe_open_interest({
+            'symbol': self.safe_symbol(None),
+            'baseVolume': baseVolume,
+            'quoteVolume': quoteVolume,
+            'openInterestAmount': openInterestAmount,
+            'openInterestValue': openInterestValue,
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
+            'info': interest,
+        }, marketResolved)
+
+    def handle_trading_statistics_window(self, request: dict, period: str, since: Int = None, limit: Int = None, params: dict = {}) -> list:
+        """
+        @ignore
+        sets begin, end and limit of a trading statistics history request: okx treats both bounds as exclusive and returns the latest entries first, while since and until are inclusive and since with a limit asks for the earliest entries from since on
+        :param dict request: the request of the history endpoint
+        :param str period: the okx period of the request, e.g. 5m, 1H, 2D, 1M or 6Hutc
+        :param int [since]: the earliest time in ms of the entries to fetch
+        :param int [limit]: the maximum number of entries to fetch, at most 100
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param int [params.until]: the latest time in ms of the entries to fetch
+        :returns dict[]: the request and the remaining params
+        """
+        maxLimit = 100
+        effectiveLimit = 100
+        if (limit is not None) and (100 > limit):
+            effectiveLimit = self.parse_to_int(limit)
+        if limit is not None:
+            request['limit'] = effectiveLimit
+        if since is not None:
+            request['begin'] = since - 1
+        until = self.safe_integer(params, 'until')
+        paramsOmitted = self.omit(params, 'until')
+        end = None
+        if until is not None:
+            end = self.parse_to_int((until + 1))
+        if since is not None:
+            # end the window after limit periods, so that the earliest entries from since on come back
+            # okx periods are 5m, 1H, 2D, 1W, 1M, 3M and so on, optionally with a utc suffix that only moves the opening time
+            unitPeriod = period[0:-3] if period.endswith('utc') else period
+            unit = unitPeriod[-1:]
+            windowDuration = None
+            if unit == 'M':
+                # calendar months last 28 to 31 days: the window spans limit of the longest months, but no more than 100 of the shortest,
+                # all entries in it are requested and the caller keeps the earliest limit of them
+                months = self.parse_to_int(unitPeriod[0:-1])
+                day = 86400000
+                windowDuration = min(effectiveLimit * months * 31 * day, maxLimit * months * 28 * day)
+                request['limit'] = maxLimit
+            else:
+                windowDuration = effectiveLimit * self.parse_timeframe(unitPeriod.lower()) * 1000
+            windowEnd = self.parse_to_int((since + (windowDuration if isinstance(windowDuration, (int, float)) else 0)))
+            end = windowEnd if (end is None) else self.parse_to_int(min(end, windowEnd))
+        if end is not None:
+            request['end'] = end
+        return [request, paramsOmitted]
+
+    def parse_open_interest(self, interest: dict, market: Market = None) -> OpenInterest:
+        #
         # fetchOpenInterest
         #
         #     {
@@ -7919,35 +8806,13 @@ class okx(Exchange, ImplicitAPI):
         #
         id = self.safe_string(interest, 'instId')
         marketResolved = self.safe_market(id, market)
-        time = self.safe_integer(interest, 'ts')
-        timestamp = self.safe_integer(interest, 0, time)
-        baseVolume = None
-        quoteVolume = None
-        openInterestAmount = None
-        openInterestValue = None
-        type = self.safe_string(self.options, 'defaultType')
-        if isinstance(interest, list):
-            numFields = len(interest)
-            if numFields > 3:
-                openInterestAmount = self.safe_number(interest, 1)
-                baseVolume = self.safe_number(interest, 2)
-                openInterestValue = self.safe_number(interest, 3)
-            elif type == 'option':
-                openInterestAmount = self.safe_number(interest, 1)
-                baseVolume = self.safe_number(interest, 2)
-            else:
-                openInterestValue = self.safe_number(interest, 1)
-                quoteVolume = self.safe_number(interest, 2)
-        else:
-            baseVolume = self.safe_number(interest, 'oiCcy')
-            openInterestAmount = self.safe_number(interest, 'oi')
-            openInterestValue = self.safe_number(interest, 'oiUsd')
+        timestamp = self.safe_integer(interest, 'ts')
         return self.safe_open_interest({
             'symbol': self.safe_symbol(id),
-            'baseVolume': baseVolume,  # deprecated
-            'quoteVolume': quoteVolume,  # deprecated
-            'openInterestAmount': openInterestAmount,
-            'openInterestValue': openInterestValue,
+            'baseVolume': self.safe_number(interest, 'oiCcy'),
+            'quoteVolume': None,
+            'openInterestAmount': self.safe_number(interest, 'oi'),
+            'openInterestValue': self.safe_number(interest, 'oiUsd'),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'info': interest,
@@ -8024,7 +8889,7 @@ class okx(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data')
         return self.parse_deposit_withdraw_fees(data, codes)
 
-    def parse_deposit_withdraw_fees(self, response: object, codes: Strings = None, currencyIdKey: Str = None) -> object:
+    def parse_deposit_withdraw_fees(self, response: list | None, codes: Strings = None, currencyIdKey: Str = None) -> DepositWithdrawFees:
         #
         # [
         #   {
@@ -8048,36 +8913,45 @@ class okx(Exchange, ImplicitAPI):
         #
         depositWithdrawFees = {}
         codesValue = self.market_codes(codes)
-        for i in range(0, len(response)):
-            feeInfo = response[i]
-            currencyId = self.safe_string(feeInfo, 'ccy')
-            code = self.safe_currency_code(currencyId)
-            if (code is not None) and ((codesValue is None) or (self.in_array(code, codesValue))):
-                depositWithdrawFee = self.safe_dict(depositWithdrawFees, code)
-                if depositWithdrawFee is None:
-                    depositWithdrawFees[code] = self.deposit_withdraw_fee({})
-                if currencyId is not None:
-                    depositWithdrawFees[code]['info'][currencyId] = feeInfo
-                chain = self.safe_string(feeInfo, 'chain')
-                if chain is None:
-                    continue
-                chainSplit = chain.split('-')
-                networkId = self.safe_string(chainSplit, 1)
-                withdrawFee = self.safe_number(feeInfo, 'fee')
-                withdrawResult = {
-                    'fee': withdrawFee,
-                    'percentage': False if (withdrawFee is not None) else None,
-                }
-                depositResult = {
-                    'fee': None,
-                    'percentage': None,
-                }
-                networkCode = self.network_id_to_code(networkId, code)
-                if networkCode is not None:
-                    depositWithdrawFees[code]['networks'][networkCode] = {
-                        'withdraw': withdrawResult,
-                        'deposit': depositResult,
+        if isinstance(response, list):
+            for i in range(0, len(response)):
+                feeInfo = self.extend({}, self.safe_dict(response, i))
+                currencyId = self.safe_string(feeInfo, 'ccy')
+                code = self.safe_currency_code(currencyId)
+                if (code is not None) and ((codesValue is None) or ((code in codesValue))):
+                    depositWithdrawFee = self.safe_dict(depositWithdrawFees, code)
+                    if depositWithdrawFee is None:
+                        depositWithdrawFees[code] = self.deposit_withdraw_fee({})
+                    feeEntry = self.safe_dict(depositWithdrawFees, code, {})
+                    if currencyId is not None:
+                        feeEntryInfo = self.safe_dict(feeEntry, 'info', {})
+                        feeEntryInfo[currencyId] = feeInfo
+                        feeEntry['info'] = feeEntryInfo
+                    depositWithdrawFees[code] = feeEntry
+                    chain = self.safe_string(feeInfo, 'chain')
+                    if chain is None:
+                        continue
+                    chainSplit = chain.split('-')
+                    networkId = self.safe_string(chainSplit, 1)
+                    withdrawFee = self.safe_number(feeInfo, 'fee')
+                    withdrawPercentage = False if (withdrawFee is not None) else None
+                    withdrawResult = {
+                        'fee': withdrawFee,
+                        'percentage': withdrawPercentage,
                     }
+                    depositResult = {
+                        'fee': None,
+                        'percentage': None,
+                    }
+                    networkCode = self.network_id_to_code(networkId, code)
+                    if networkCode is not None:
+                        feeEntryNetworks = self.safe_dict(feeEntry, 'networks', {})
+                        feeEntryNetworks[networkCode] = {
+                            'withdraw': withdrawResult,
+                            'deposit': depositResult,
+                        }
+                        feeEntry['networks'] = feeEntryNetworks
+                        depositWithdrawFees[code] = feeEntry
         depositWithdrawCodes = list(depositWithdrawFees.keys())
         for i in range(0, len(depositWithdrawCodes)):
             code = depositWithdrawCodes[i]
@@ -8149,7 +9023,7 @@ class okx(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms
         :param int [limit]: number of records, max 100
         :param dict [params]: exchange specific params
-        :param str [params.method]: 'privateGetAccountBillsArchive'(default, last 3 months) or 'privateGetAccountBills'(last 7 days)
+        :param str [params.method]: 'privateGetAccountBillsArchive' (default, last 3 months) or 'privateGetAccountBills' (last 7 days)
         :param int [params.until]: timestamp in ms of the latest record to fetch
         :returns dict[]: a list of `settlement history objects <https://docs.ccxt.com/?id=settlement-history-structure>`
         """
@@ -8157,7 +9031,7 @@ class okx(Exchange, ImplicitAPI):
             self.load_markets()
         market = None
         request = {
-            'type': '3',  # delivery
+            'type': '3',
         }
         if symbol is not None:
             symbolMarket = self.market(symbol)
@@ -8173,15 +9047,12 @@ class okx(Exchange, ImplicitAPI):
         if until is not None:
             request['end'] = until
         query = self.omit(paramsMethod, 'until')
-        response = {}
-        if method == 'privateGetAccountBills':
-            response = self.privateGetAccountBills(self.extend(request, query))
-        else:
-            response = self.privateGetAccountBillsArchive(self.extend(request, query))
+        payload = self.extend(request, query)
+        response = self.privateGetAccountBills(payload) if (method == 'privateGetAccountBills') else self.privateGetAccountBillsArchive(payload)
         data = self.safe_list(response, 'data', [])
         result = []
         for i in range(0, len(data)):
-            result.append(self.parse_settlement(data[i], market))
+            result.append(self.parse_settlement(self.extend({}, data[i]), market))
         sorted = self.sort_by(result, 'timestamp')
         return self.filter_by_symbol_since_limit(sorted, self.safe_string(market, 'symbol'), since, limit)
 
@@ -8237,7 +9108,7 @@ class okx(Exchange, ImplicitAPI):
             timestamp = self.safe_integer(entry, 'ts')
             details = self.safe_list(entry, 'details', [])
             for j in range(0, len(details)):
-                settlement = self.parse_settlement(details[j], market)
+                settlement = self.parse_settlement(self.extend({}, details[j]), market)
                 result.append(self.extend(settlement, {
                     'timestamp': timestamp,
                     'datetime': self.iso8601(timestamp),
@@ -8280,7 +9151,13 @@ class okx(Exchange, ImplicitAPI):
         #     }
         #
         underlyings = self.safe_list(response, 'data', [])
-        return self.to_array(self.safe_list(underlyings, 0, []))
+        first = self.safe_list(underlyings, 0, [])
+        result = []
+        for i in range(0, len(first)):
+            item = self.safe_string(first, i)
+            if item is not None:
+                result.append(item)
+        return result
 
     def fetch_greeks(self, symbol: str, params: dict = {}) -> Greeks:
         """
@@ -8335,7 +9212,7 @@ class okx(Exchange, ImplicitAPI):
         #
         data = self.safe_list(response, 'data', [])
         for i in range(0, len(data)):
-            entry = data[i]
+            entry = self.safe_dict(data, i, {})
             entryMarketId = self.safe_string(entry, 'instId')
             if entryMarketId == marketId:
                 return self.parse_greeks(entry, market)
@@ -8370,7 +9247,7 @@ class okx(Exchange, ImplicitAPI):
         market = None
         if symbolsNormalized is not None:
             if symbolsLength == 1:
-                market = self.market(symbolsNormalized[0])
+                market = self.market(self.safe_string(symbolsNormalized, 0))
                 marketId = self.safe_string(market, 'id', '')
                 optionParts = marketId.split('-')
                 marketInfo = self.safe_dict(market, 'info', {})
@@ -8470,10 +9347,10 @@ class okx(Exchange, ImplicitAPI):
         :param str [side]: 'buy' or 'sell', leave as None in net mode
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.clientOrderId]: a unique identifier for the order
-        :param str [params.marginMode]: 'cross' or 'isolated', default is 'cross
+        :param str [params.marginMode]: 'cross' or 'isolated', default is 'cross;
         :param str [params.code]: *required in the case of closing cross MARGIN position for Single-currency margin* margin currency
 
- EXCHANGE SPECIFIC PARAMETERS
+        EXCHANGE SPECIFIC PARAMETERS
         :param boolean [params.autoCxl]: whether any pending orders for closing out needs to be automatically canceled when close position via a market order. False or True, the default is False
         :param str [params.tag]: order tag a combination of case-sensitive alphanumerics, all numbers, or all letters of up to 16 characters
         :returns dict[]: `A list of position structures <https://docs.ccxt.com/?id=position-structure>`
@@ -8519,8 +9396,7 @@ class okx(Exchange, ImplicitAPI):
         #    }
         #
         data = self.safe_list(response, 'data', [])
-        order = self.safe_dict(data, 0)
-        return self.parse_order(order, market)
+        return self.parse_order(self.safe_dict(data, 0, {}), market)
 
     def fetch_option(self, symbol: str, params: dict = {}) -> Option:
         """
@@ -8577,7 +9453,7 @@ class okx(Exchange, ImplicitAPI):
 
         :param str code: base currency to fetch an option chain for
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.uly]: the underlying asset, can be obtained from fetchUnderlyingAssets()
+        :param str [params.uly]: the underlying asset, can be obtained from fetchUnderlyingAssets ()
         :returns dict: a list of `option chain structures <https://docs.ccxt.com/?id=option-chain-structure>`
         """
         if self.markets is None:
@@ -8861,8 +9737,7 @@ class okx(Exchange, ImplicitAPI):
         #         "msg": ""
         #     }
         #
-        rows = self.safe_list(response, 'data', [])
-        return self.parse_conversions(rows, code, 'baseCcy', 'quoteCcy', since, limit)
+        return self.parse_conversions(self.safe_list(response, 'data', []), code, 'baseCcy', 'quoteCcy', since, limit)
 
     def parse_conversion(self, conversion: dict, fromCurrency: Currency = None, toCurrency: Currency = None) -> Conversion:
         #
@@ -8997,7 +9872,7 @@ class okx(Exchange, ImplicitAPI):
                 }
         return result
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #
@@ -9021,7 +9896,7 @@ class okx(Exchange, ImplicitAPI):
         #    }
         #
         codeError = self.safe_string(response, 'code')
-        if (codeError != '0') and (codeError != '2'):  # 2 means that bulk operation partially succeeded
+        if (codeError != '0') and (codeError != '2'):
             feedback = self.id + ' ' + body
             data = self.safe_list(response, 'data', [])
             for i in range(0, len(data)):
@@ -9034,7 +9909,7 @@ class okx(Exchange, ImplicitAPI):
             raise ExchangeError(feedback)  # unknown message
         return None
 
-    def fetch_margin_adjustment_history(self, symbol: Str = None, type: Str = None, since: Num = None, limit: Num = None, params: dict = {}) -> list[MarginModification]:
+    def fetch_margin_adjustment_history(self, symbol: Str = None, type: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[MarginModification]:
         """
         fetches the history of margin added or reduced from contract isolated positions
 
@@ -9073,16 +9948,14 @@ class okx(Exchange, ImplicitAPI):
             request['limit'] = limit
         if until is not None:
             request['endTime'] = until
-        response: dict
         now = self.milliseconds()
         oneWeekAgo = now - 604800000
         threeMonthsAgo = now - 7776000000
-        if (since is None) or (since > oneWeekAgo):
-            response = self.privateGetAccountBills(self.extend(request, paramsOmitted))
-        elif since > threeMonthsAgo:
-            response = self.privateGetAccountBillsArchive(self.extend(request, paramsOmitted))
-        else:
+        if (since is not None) and not (since > threeMonthsAgo):
             raise BadRequest(self.id + ' fetchMarginAdjustmentHistory () cannot fetch margin adjustments older than 3 months')
+        recent = (since is None) or (since > oneWeekAgo)
+        query = self.extend(request, paramsOmitted)
+        response = self.privateGetAccountBills(query) if (recent) else self.privateGetAccountBillsArchive(query)
         #
         #    {
         #        code: '0',
@@ -9141,7 +10014,7 @@ class okx(Exchange, ImplicitAPI):
         :param dict params: extra parameters specific to the exchange API endpoint
         :param str [params.marginMode]: "cross" or "isolated"
 
- EXCHANGE SPECIFIC PARAMETERS
+        EXCHANGE SPECIFIC PARAMETERS
         :param str [params.instType]: margin, swap, futures or option
         :param str [params.type]: the type of latest close position 1: close position partially, 2：close all, 3：liquidation, 4：partial liquidation; 5：adl, is it is the latest type if there are several types for the same position
         :param str [params.posId]: position id, there is attribute expiration, the posid will be expired if it is more than 30 days after the last full close position, then position will use new posid
@@ -9258,7 +10131,7 @@ class okx(Exchange, ImplicitAPI):
         timestamp = self.safe_integer(info, 'timestamp')
         symbol = None
         if market is not None:
-            symbol = market['symbol']
+            symbol = self.safe_string(market, 'symbol')
         return {
             'info': info,
             'symbol': symbol,

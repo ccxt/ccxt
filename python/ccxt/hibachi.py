@@ -6,11 +6,11 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.hibachi import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currencies, Currency, DepositAddress, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, FundingRate, OpenInterest, Trade, TradingFees, Transaction, FundingRateHistory
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.types import Balances, Bool, Currencies, Currency, DepositAddress, FundingRate, FundingRateHistory, Int, LedgerEntry, Market, Num, OpenInterest, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Trade, TradingFees, Transaction
 from ccxt.base.errors import BadRequest
 from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import ExchangeError
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -142,44 +142,100 @@ class hibachi(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'market/exchange-info': {'cost': 1},
-                        'market/inventory': {'cost': 1},
-                        'market/data/prices': {'cost': 1},
-                        'market/data/stats': {'cost': 1},
-                        'market/data/trades': {'cost': 1},
-                        'market/data/klines': {'cost': 1},
-                        'market/data/open-interest': {'cost': 1},
-                        'market/data/orderbook': {'cost': 1},
-                        'market/data/funding-rates': {'cost': 1},
-                        'exchange/utc-timestamp': {'cost': 1},
+                        'market/exchange-info': {
+                            'cost': 1,
+                        },
+                        'market/inventory': {
+                            'cost': 1,
+                        },
+                        'market/data/prices': {
+                            'cost': 1,
+                        },
+                        'market/data/stats': {
+                            'cost': 1,
+                        },
+                        'market/data/trades': {
+                            'cost': 1,
+                        },
+                        'market/data/klines': {
+                            'cost': 1,
+                        },
+                        'market/data/open-interest': {
+                            'cost': 1,
+                        },
+                        'market/data/orderbook': {
+                            'cost': 1,
+                        },
+                        'market/data/funding-rates': {
+                            'cost': 1,
+                        },
+                        'exchange/utc-timestamp': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'capital/balance': {'cost': 1},
-                        'capital/history': {'cost': 1},
-                        'capital/deposit-info': {'cost': 1},
-                        'trade/account/info': {'cost': 1},
-                        'trade/account/trades': {'cost': 1},
-                        'trade/account/trading_history': {'cost': 1},  # not in current docs, used by fetchLedger
-                        'trade/account/settlements_history': {'cost': 1},
-                        'trade/orders': {'cost': 1},
-                        'trade/order': {'cost': 1},
-                        'trade/orders/history': {'cost': 1},
+                        'capital/balance': {
+                            'cost': 1,
+                        },
+                        'capital/history': {
+                            'cost': 1,
+                        },
+                        'capital/deposit-info': {
+                            'cost': 1,
+                        },
+                        'trade/account/info': {
+                            'cost': 1,
+                        },
+                        'trade/account/trades': {
+                            'cost': 1,
+                        },
+                        'trade/account/trading_history': {
+                            'cost': 1,
+                        },
+                        'trade/account/settlements_history': {
+                            'cost': 1,
+                        },
+                        'trade/orders': {
+                            'cost': 1,
+                        },
+                        'trade/order': {
+                            'cost': 1,
+                        },
+                        'trade/orders/history': {
+                            'cost': 1,
+                        },
                     },
                     'put': {
-                        'trade/order': {'cost': 1},
+                        'trade/order': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'trade/order': {'cost': 1},
-                        'trade/orders': {'cost': 1},
+                        'trade/order': {
+                            'cost': 1,
+                        },
+                        'trade/orders': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'trade/order': {'cost': 1},
-                        'trade/orders': {'cost': 1},
-                        'capital/withdraw': {'cost': 1},
-                        'capital/transfer': {'cost': 1},
-                        'trade/account/leverage': {'cost': 1},
+                        'trade/order': {
+                            'cost': 1,
+                        },
+                        'trade/orders': {
+                            'cost': 1,
+                        },
+                        'capital/withdraw': {
+                            'cost': 1,
+                        },
+                        'capital/transfer': {
+                            'cost': 1,
+                        },
+                        'trade/account/leverage': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -198,8 +254,7 @@ class hibachi(Exchange, ImplicitAPI):
                 },
             },
             'currencies': self.hardcoded_currencies(),
-            'options': {
-            },
+            'options': {},
             'features': {
                 'default': {
                     'sandbox': False,
@@ -268,17 +323,16 @@ class hibachi(Exchange, ImplicitAPI):
             'commonCurrencies': {},
             'exceptions': {
                 'exact': {
-                    '2': BadRequest,  # {"errorCode":2,"message":"Invalid signature: Failed to verify signature"}
-                    '3': OrderNotFound,  # {"errorCode":3,"message":"Not found: order ID 33","status":"failed"}
-                    '4': BadRequest,  # {"errorCode":4,"message":"Missing accountId","status":"failed"}
+                    '2': BadRequest,
+                    '3': OrderNotFound,
+                    '4': BadRequest,
                 },
-                'broad': {
-                },
+                'broad': {},
             },
             'precisionMode': TICK_SIZE,
         })
 
-    def get_account_id(self) -> float:
+    def get_account_id(self) -> Int:
         self.check_required_credentials()
         id = self.parse_to_int(self.accountId)
         return id
@@ -383,7 +437,7 @@ class hibachi(Exchange, ImplicitAPI):
         #     "underlyingDecimals": 9,
         #     "underlyingSymbol": "ETH"
         # },
-        rows = self.safe_list(response, 'futureContracts')
+        rows = self.safe_list(response, 'futureContracts', [])
         return self.parse_markets(rows)
 
     def hardcoded_currencies(self) -> Currencies:
@@ -540,7 +594,7 @@ class hibachi(Exchange, ImplicitAPI):
         #      }
         marketId = self.safe_string(trade, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         id = self.safe_string(trade, 'id')
         price = self.safe_string(trade, 'price')
         amount = self.safe_string(trade, 'quantity')
@@ -558,7 +612,10 @@ class hibachi(Exchange, ImplicitAPI):
         else:
             # private trades
             side = self.safe_string_lower(trade, 'side')
-            fee = {'cost': self.safe_string(trade, 'fee'), 'currency': 'USDT'}
+            fee = {
+                'cost': self.safe_string(trade, 'fee'),
+                'currency': 'USDT',
+            }
             orderType = self.safe_string_lower(trade, 'orderType')
             if side == 'buy':
                 orderId = self.safe_string(trade, 'bidOrderId')
@@ -588,7 +645,7 @@ class hibachi(Exchange, ImplicitAPI):
 
         :param str symbol: unified market symbol
         :param int [since]: timestamp in ms of the earliest trade to fetch
-        :param int [limit]: the maximum amount of trades to fetch(maximum value is 100)
+        :param int [limit]: the maximum amount of trades to fetch (maximum value is 100)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of recent [trade structures]
         """
@@ -619,7 +676,6 @@ class hibachi(Exchange, ImplicitAPI):
 
     def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
-
         https://api-doc.hibachi.xyz/#bca696ca-b9b2-4072-8864-5d6b8c09807e
         https://api-doc.hibachi.xyz/#0064ca53-a2d0-41b9-8ade-6b2abf4ccb12
 
@@ -798,7 +854,7 @@ class hibachi(Exchange, ImplicitAPI):
             }
         return result
 
-    def order_message(self, market: Market, nonce: float, feeRate: float, type: Str, side: Str, amount: Num, price: Num = None):
+    def order_message(self, market: Market, nonce: Int, feeRate: float, type: Str, side: Str, amount: Num, price: Num = None) -> bytes:
         sideInternal = 0
         if side == 'sell':
             sideInternal = 0
@@ -833,18 +889,17 @@ class hibachi(Exchange, ImplicitAPI):
         feeRateInternal16 = self.int_to_base16(self.parse_to_int(feeRateInternal))
         feeRatePadded = feeRateInternal16.rjust(16, '0')
         encodedFeeRate = self.base16_to_binary(feeRatePadded)
-        encodedPrice = self.binary_concat()
+        encodedPrice = b''
         if type == 'limit':
             priceStr = self.price_to_precision(self.safe_string(market, 'symbol'), price)
             priceInternal = Precise.string_div(Precise.string_div(Precise.string_mul(Precise.string_mul(priceStr, priceFactor), '1e' + self.safe_string(info, 'settlementDecimals', '')), underlying), one, 0)
             price16 = self.int_to_base16(self.parse_to_int(priceInternal))
             pricePadded = price16.rjust(16, '0')
-            # @ts-expect-error
             encodedPrice = self.base16_to_binary(pricePadded)
-        message = self.binary_concat(encodedNonce, encodedMarketId, encodedQuantity, encodedSide, encodedPrice, encodedFeeRate)
+        message = (encodedNonce + encodedMarketId + encodedQuantity + encodedSide + encodedPrice + encodedFeeRate)
         return message
 
-    def create_order_request(self, nonce: float, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
+    def create_order_request(self, nonce: Int, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
         if type is None:
             raise ArgumentsRequired(self.id + ' requires a type argument')
         if side is None:
@@ -866,7 +921,7 @@ class hibachi(Exchange, ImplicitAPI):
         message = self.order_message(market, nonce, feeRate, type, side, amount, price)
         signature = self.sign_message(message, self.privateKey)
         request = {
-            'symbol': self.safe_string(market, 'id'),
+            'symbol': market['id'],
             'nonce': nonce,
             'side': sideInternal,
             'orderType': type.upper(),
@@ -875,7 +930,7 @@ class hibachi(Exchange, ImplicitAPI):
             'signature': signature,
             'maxFeesPercent': self.number_to_string(feeRate),
         }
-        postOnly = self.is_post_only(type.upper() == 'MARKET', None, params)
+        postOnly = self.is_post_only(type.upper() == 'MARKET', False, params)
         reduceOnly = self.safe_bool_2(params, 'reduceOnly', 'reduce_only')
         timeInForce = self.safe_string_lower(params, 'timeInForce')
         triggerPrice = self.safe_string_2(params, 'triggerPrice', 'stopPrice')
@@ -965,7 +1020,7 @@ class hibachi(Exchange, ImplicitAPI):
             }))
         return ret
 
-    def edit_order_request(self, nonce: float, id: Str, symbol: Str, type: Str, side: Str, amount: Num = None, price: Num = None, params: dict = {}) -> dict:
+    def edit_order_request(self, nonce: Int, id: Str, symbol: Str, type: Str, side: Str, amount: Num = None, price: Num = None, params: dict = {}) -> dict:
         if type is None:
             raise ArgumentsRequired(self.id + ' requires a type argument')
         if side is None:
@@ -973,9 +1028,7 @@ class hibachi(Exchange, ImplicitAPI):
         market = self.market(symbol)
         takerFee = self.safe_number(market, 'taker', 0)
         makerFee = self.safe_number(market, 'maker', 0)
-        takerFeeValue = 0 if (takerFee is None) else takerFee
-        makerFeeValue = 0 if (makerFee is None) else makerFee
-        feeRate = self.parse_number(Precise.string_max(self.number_to_string(takerFeeValue), self.number_to_string(makerFeeValue)))
+        feeRate = self.parse_number(Precise.string_max(self.number_to_string(takerFee), self.number_to_string(makerFee)))
         message = self.order_message(market, nonce, feeRate, type, side, amount, price)
         signature = self.sign_message(message, self.privateKey)
         request = {
@@ -1077,7 +1130,6 @@ class hibachi(Exchange, ImplicitAPI):
 
     def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
-
         https://api-doc.hibachi.xyz/#e99c4f48-e610-4b7c-b7f6-1b4bb7af0271
 
         cancels an open order
@@ -1136,7 +1188,6 @@ class hibachi(Exchange, ImplicitAPI):
 
     def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
-
         https://api-doc.hibachi.xyz/#8ed24695-016e-49b2-a72d-7511ca921fee
 
         cancel all open orders in a market
@@ -1170,7 +1221,7 @@ class hibachi(Exchange, ImplicitAPI):
             }),
         ]
 
-    def encode_withdraw_message(self, amount: Num, maxFees: Num, address: str):
+    def encode_withdraw_message(self, amount: Num, maxFees: Num, address: str) -> bytes:
         # Converting them to internal representation:
         # - Quantity: Internal = External * (10^6)
         # - maxFees: Internal = External * (10^6)
@@ -1193,7 +1244,7 @@ class hibachi(Exchange, ImplicitAPI):
         maxFeesPadded = maxFees16.rjust(16, '0')
         encodedMaxFees = self.base16_to_binary(maxFeesPadded)
         encodedAddress = self.base16_to_binary(address)
-        message = self.binary_concat(encodedAssetId, encodedQuantity, encodedMaxFees, encodedAddress)
+        message = (encodedAssetId + encodedQuantity + encodedMaxFees + encodedAddress)
         return message
 
     def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
@@ -1257,7 +1308,10 @@ class hibachi(Exchange, ImplicitAPI):
             'amount': amount,
             'currency': code,
             'status': 'pending',
-            'fee': {'currency': 'USDT', 'cost': maxFees},
+            'fee': {
+                'currency': 'USDT',
+                'cost': maxFees,
+            },
             'network': 'ARBITRUM',
             'updated': None,
             'comment': None,
@@ -1267,7 +1321,7 @@ class hibachi(Exchange, ImplicitAPI):
     def nonce(self) -> int:
         return self.milliseconds()
 
-    def sign_message(self, message: object, privateKey: str) -> str:
+    def sign_message(self, message: bytes, privateKey: str) -> str:
         if len(privateKey) == 44:
             # For Exchange Managed account, the key length is 44 and we use HMAC to sign the message
             return self.hmac(message, self.encode(privateKey), hashlib.sha256, 'hex')
@@ -1343,7 +1397,6 @@ class hibachi(Exchange, ImplicitAPI):
 
     def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
         https://api-doc.hibachi.xyz/#0adbf143-189f-40e0-afdc-88af4cba3c79
 
         fetch all trades made by the user
@@ -1358,7 +1411,9 @@ class hibachi(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        request = {'accountId': self.get_account_id()}
+        request = {
+            'accountId': self.get_account_id(),
+        }
         response = self.privateGetTradeAccountTrades(self.extend(request, params))
         #
         # {
@@ -1387,7 +1442,7 @@ class hibachi(Exchange, ImplicitAPI):
             tradesList = trades
         return self.parse_trades(tradesList, market, since, limit, params)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         # [
         #     {
@@ -1463,7 +1518,7 @@ class hibachi(Exchange, ImplicitAPI):
 
     def fetch_orders_by_status(self, status: Str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
- @ignore
+        @ignore
         fetch orders filtered by terminal status
 
         https://api-doc.hibachi.xyz/#0ca35e79-a80e-4a91-bd32-de3fc2b0b1fa
@@ -1474,7 +1529,7 @@ class hibachi(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of orders to return
         :param dict [params]: extra parameters
         :param int [params.until]: timestamp in ms of the latest order
-        :param str [params.cursorOrderId]: pagination cursor, returns orders with orderId strictly less than self value
+        :param str [params.cursorOrderId]: pagination cursor, returns orders with orderId strictly less than this value
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -1534,7 +1589,7 @@ class hibachi(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of closed order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest order
-        :param str [params.cursorOrderId]: pagination cursor, returns orders with orderId strictly less than self value
+        :param str [params.cursorOrderId]: pagination cursor, returns orders with orderId strictly less than this value
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         orders = self.fetch_orders_by_status('filled', symbol, since, limit, params)
@@ -1552,7 +1607,7 @@ class hibachi(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of canceled order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest order
-        :param str [params.cursorOrderId]: pagination cursor, returns orders with orderId strictly less than self value
+        :param str [params.cursorOrderId]: pagination cursor, returns orders with orderId strictly less than this value
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         orders = self.fetch_orders_by_status(None, symbol, since, limit, params)
@@ -1561,7 +1616,6 @@ class hibachi(Exchange, ImplicitAPI):
 
     def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
-
         https://api-doc.hibachi.xyz/#4f0eacec-c61e-4d51-afb3-23c51c2c6bac
 
         fetches historical candlestick data containing the close, high, low, open prices, interval and the volumeNotional
@@ -1716,9 +1770,11 @@ class hibachi(Exchange, ImplicitAPI):
         endpoint = '/' + self.implode_params(path, params)
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + endpoint
-        headersValue = {'Hibachi-Client': 'HibachiCCXT/unversioned'}
+        headersValue = {
+            'Hibachi-Client': 'HibachiCCXT/unversioned',
+        }
         if method == 'GET':
             request = self.omit(params, self.extract_params(path))
             query = self.urlencode(request)
@@ -1733,9 +1789,14 @@ class hibachi(Exchange, ImplicitAPI):
         if apiName == 'private':
             self.check_required_credentials()
             headersValue['Authorization'] = self.apiKey
-        return {'url': url, 'method': method, 'body': bodyResult, 'headers': headersValue}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyResult,
+            'headers': headersValue,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         status = self.safe_string(response, 'status')
@@ -1760,7 +1821,7 @@ class hibachi(Exchange, ImplicitAPI):
             'transfer-in': 'transfer',
             'transfer-out': 'transfer',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
@@ -1792,7 +1853,10 @@ class hibachi(Exchange, ImplicitAPI):
             else:
                 direction = 'in'
             amount = self.parse_number(amountStr)
-            fee = {'currency': 'USDT', 'cost': self.safe_number(item, 'fee')}
+            fee = {
+                'currency': 'USDT',
+                'cost': self.safe_number(item, 'fee'),
+            }
             status = 'ok'
         else:
             # response from CapitalHistory
@@ -1808,7 +1872,7 @@ class hibachi(Exchange, ImplicitAPI):
             referenceId = self.safe_string(item, 'transactionHash')
         return self.safe_ledger_entry({
             'id': self.safe_string(item, 'id'),
-            'currency': self.currency('USDT'),
+            'currency': 'USDT',
             'account': self.number_to_string(self.accountId),
             'referenceAccount': referenceAccount,
             'referenceId': referenceId,
@@ -1839,7 +1903,9 @@ class hibachi(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         currency = self.currency('USDT')
-        request = {'accountId': self.get_account_id()}
+        request = {
+            'accountId': self.get_account_id(),
+        }
         rawPromises = [
             self.privateGetCapitalHistory(self.extend(request, params)),
             self.privateGetTradeAccountTradingHistory(self.extend(request, params)),
@@ -1928,7 +1994,7 @@ class hibachi(Exchange, ImplicitAPI):
         # }
         #
         rowsTradingHistory = self.safe_list(responseTradingHistory, 'tradingHistory', [])
-        rows = self.array_concat(rowsCapitalHistory, rowsTradingHistory)
+        rows = (rowsCapitalHistory + rowsTradingHistory)
         return self.parse_ledger(rows, currency, since, limit, params)
 
     def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
@@ -1970,7 +2036,7 @@ class hibachi(Exchange, ImplicitAPI):
             'txid': self.safe_string(transaction, 'transactionHash'),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'network': 'ARBITRUM',  # Currently the exchange only exists on Arbitrum,
+            'network': 'ARBITRUM',
             'address': address,
             'addressTo': address,
             'addressFrom': None,
@@ -2045,7 +2111,7 @@ class hibachi(Exchange, ImplicitAPI):
         https://api-doc.hibachi.xyz/#35125e3f-d154-4bfd-8276-a48bb1c62020
 
         :param str [code]: unified currency code
-        :param int [since]: filter by earliest timestamp(ms)
+        :param int [since]: filter by earliest timestamp (ms)
         :param int [limit]: maximum number of deposits to be returned
         :param dict [params]: extra parameters to be passed to API
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
@@ -2061,7 +2127,7 @@ class hibachi(Exchange, ImplicitAPI):
         https://api-doc.hibachi.xyz/#35125e3f-d154-4bfd-8276-a48bb1c62020
 
         :param str [code]: unified currency code
-        :param int [since]: filter by earliest timestamp(ms)
+        :param int [since]: filter by earliest timestamp (ms)
         :param int [limit]: maximum number of deposits to be returned
         :param dict [params]: extra parameters to be passed to API
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
@@ -2092,10 +2158,11 @@ class hibachi(Exchange, ImplicitAPI):
             'datetime': self.iso8601(timestamp),
         }
 
-    def parse_settlements(self, settlements: list[object], market: Market = None) -> list[dict]:
+    def parse_settlements(self, settlements: list[dict], market: Market = None) -> list[dict]:
         result = []
         for i in range(0, len(settlements)):
-            result.append(self.parse_settlement(settlements[i], market))
+            settlementRow = self.extend({}, settlements[i])
+            result.append(self.parse_settlement(settlementRow, market))
         return result
 
     def fetch_my_settlement_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[dict]:
@@ -2120,7 +2187,7 @@ class hibachi(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
             request['contractId'] = market['numericId']
-            symbolResolved = self.safe_string(market, 'symbol')
+            symbolResolved = market['symbol']
         if since is not None:
             request['startTime'] = self.parse_to_int(since / 1000)
         if limit is not None:
@@ -2172,7 +2239,7 @@ class hibachi(Exchange, ImplicitAPI):
 
         :param str symbol: unified CCXT market symbol
         :param dict [params]: exchange specific parameters
-        :returns dict} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure:
+        :returns dict: an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
         """
         if self.markets is None:
             self.load_markets()
@@ -2222,17 +2289,18 @@ class hibachi(Exchange, ImplicitAPI):
         #     "markPrice": "3514.288858",
         #     "spotPrice": "3514.715000",
         #     "symbol": "ETH/USDT-P",
+        #     "timestampMs": 1712707190000,
         #     "tradePrice": "2372.746570"
         # }
         #
         funding = self.safe_dict(response, 'fundingRateEstimation', {})
-        timestamp = self.milliseconds()
+        timestamp = self.safe_integer(response, 'timestampMs')
         nextFundingTimestamp = self.safe_integer_product(funding, 'nextFundingTimestamp', 1000)
         return {
-            'info': funding,
+            'info': response,
             'symbol': market['symbol'],
-            'markPrice': None,
-            'indexPrice': None,
+            'markPrice': self.safe_number(response, 'markPrice'),
+            'indexPrice': self.safe_number(response, 'spotPrice'),
             'interestRate': self.parse_number('0'),
             'estimatedSettlePrice': None,
             'timestamp': timestamp,
@@ -2246,7 +2314,7 @@ class hibachi(Exchange, ImplicitAPI):
             'previousFundingRate': None,
             'previousFundingTimestamp': None,
             'previousFundingDatetime': None,
-            'interval': '8h',
+            'interval': '1h',
         }
 
     def fetch_funding_rate_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingRateHistory]:

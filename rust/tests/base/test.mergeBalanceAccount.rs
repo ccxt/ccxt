@@ -2,63 +2,44 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testMergeBalanceAccount() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    // isolated margin hands one account per market; the same code across two
-    // markets is summed into a single flat entry, missing fields stay undefined.
-    // the helper returns the merged dict and callers reassign it: PHP arrays are
-    // passed by value, so mutating the argument alone is invisible there.
-    // accounts and the result are map literals; extend keeps the reassigned local a dictionary
-    let mut btcAccount: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("free".to_string(), Value::Str("1".into()));
-            m.insert("used".to_string(), Value::Str("0.5".into()));
-            m.insert("debt".to_string(), Value::Str("0.1".into()));
-        m
-    });
-    let mut result: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-        m
-    });
-    result = exchange.extend(exchange.merge_balance_account(result.clone(), Value::Str("BTC".into()), btcAccount.clone()), &[]);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string(result.as_map().and_then(|__m| __m.get("BTC")).cloned().unwrap_or(Value::Null), Value::Str("free".into()), &[]).as_str() == Some("1")))));
-    let mut btcAccount2: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("free".to_string(), Value::Str("2".into()));
-            m.insert("used".to_string(), Value::Str("0.25".into()));
-            m.insert("total".to_string(), Value::Str("2.25".into()));
-        m
-    });
-    result = exchange.extend(exchange.merge_balance_account(result.clone(), Value::Str("BTC".into()), btcAccount2.clone()), &[]);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string(result.as_map().and_then(|__m| __m.get("BTC")).cloned().unwrap_or(Value::Null), Value::Str("free".into()), &[]).as_str() == Some("3")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string(result.as_map().and_then(|__m| __m.get("BTC")).cloned().unwrap_or(Value::Null), Value::Str("used".into()), &[]).as_str() == Some("0.75")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string(result.as_map().and_then(|__m| __m.get("BTC")).cloned().unwrap_or(Value::Null), Value::Str("total".into()), &[]).as_str() == Some("2.25")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string(result.as_map().and_then(|__m| __m.get("BTC")).cloned().unwrap_or(Value::Null), Value::Str("debt".into()), &[]).as_str() == Some("0.1")))));
-    let mut usdtAccount: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("free".to_string(), Value::Str("5".into()));
-        m
-    });
-    result = exchange.extend(exchange.merge_balance_account(result.clone(), Value::Str("USDT".into()), usdtAccount.clone()), &[]);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string(result.as_map().and_then(|__m| __m.get("USDT")).cloned().unwrap_or(Value::Null), Value::Str("free".into()), &[]).as_str() == Some("5")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_string(result.as_map().and_then(|__m| __m.get("USDT")).cloned().unwrap_or(Value::Null), Value::Str("used".into()), &[]) == Value::Null))));
-    let mut keys: Value = object_keys(&result);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(Value::Int(keys.len() as i64).as_f64() == Some(2.0)))));
-    // the merged dict is a regular safeBalance input. safeBalance parses to a number,
-    // and each port spells that number differently (JS "3", PHP "3.0"), so assert on
-    // the parsed value rather than on its string form
-    let mut balance: Value = exchange.safe_balance(result.clone());
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_number(balance.as_map().and_then(|__m| __m.get("BTC")).cloned().unwrap_or(Value::Null), Value::Str("free".into()), &[]).as_f64() == exchange.parse_number(Value::Str("3".into()), &[]).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_number(balance.as_map().and_then(|__m| __m.get("free")).cloned().unwrap_or(Value::Null), Value::Str("USDT".into()), &[]).as_f64() == exchange.parse_number(Value::Str("5".into()), &[]).as_f64()))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.safe_number(balance.as_map().and_then(|__m| __m.get("debt")).cloned().unwrap_or(Value::Null), Value::Str("BTC".into()), &[]).as_f64() == exchange.parse_number(Value::Str("0.1".into()), &[]).as_f64()))));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let btcAccount = Arc::new(IndexMap::from([("free".to_string(), Value::Str("1".into())), ("used".to_string(), Value::Str("0.5".into())), ("debt".to_string(), Value::Str("0.1".into()))]));
+    let mut result = Value::Map(IndexMap::new());
+    result = exchange.extend(Value::Dict(exchange.merge_balance_account(if let Value::Dict(d) = result { d } else { Default::default() }, Value::Str("BTC".into()), Value::Dict(btcAccount))), &[]);
+    assert!((exchange.safe_string_opt(&result.key_read("BTC"), "free", &[]).as_deref() == Some("1")));
+    let btcAccount2 = Arc::new(IndexMap::from([("free".to_string(), Value::Str("2".into())), ("used".to_string(), Value::Str("0.25".into())), ("total".to_string(), Value::Str("2.25".into()))]));
+    result = exchange.extend(Value::Dict(exchange.merge_balance_account(if let Value::Dict(d) = result { d } else { Default::default() }, Value::Str("BTC".into()), Value::Dict(btcAccount2))), &[]);
+    assert!((exchange.safe_string_opt(&result.key_read("BTC"), "free", &[]).as_deref() == Some("3")));
+    assert!((exchange.safe_string_opt(&result.key_read("BTC"), "used", &[]).as_deref() == Some("0.75")));
+    assert!((exchange.safe_string_opt(&result.key_read("BTC"), "total", &[]).as_deref() == Some("2.25")));
+    assert!((exchange.safe_string_opt(&result.key_read("BTC"), "debt", &[]).as_deref() == Some("0.1")));
+    let usdtAccount = Arc::new(IndexMap::from([("free".to_string(), Value::Str("5".into()))]));
+    result = exchange.extend(Value::Dict(exchange.merge_balance_account(if let Value::Dict(d) = result { d } else { Default::default() }, Value::Str("USDT".into()), Value::Dict(usdtAccount))), &[]);
+    assert!((exchange.safe_string_opt(&result.key_read("USDT"), "free", &[]).as_deref() == Some("5")));
+    assert!(exchange.safe_string_opt(&result.key_read("USDT"), "used", &[]).is_none());
+    let keys = Arc::new(result.as_map().into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+    assert!(((keys.len() as i64) == 2i64));
+    let balance = exchange.safe_balance(result);
+    assert!((exchange.safe_number(balance.get("BTC").unwrap_or(&NULL), Value::Str("free".into()), &[]) == exchange.parse_number("3", &[])));
+    assert!((exchange.safe_number(balance.get("free").unwrap_or(&NULL), Value::Str("USDT".into()), &[]) == exchange.parse_number("5", &[])));
+    assert!((exchange.safe_number(balance.get("debt").unwrap_or(&NULL), Value::Str("BTC".into()), &[]) == exchange.parse_number("0.1", &[])));
 }

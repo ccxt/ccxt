@@ -13,9 +13,9 @@ export type IndexType = number | string;
 export type NullableIndexType = IndexType | undefined;
 export type OrderSide = 'buy' | 'sell' | string;
 export type OrderType = 'limit' | 'market' | string;
-export type MarketType = 'spot' | 'margin' | 'swap' | 'future' | 'option' | 'delivery' | 'index' | 'prediction';
+export type MarketType = 'spot' | 'margin' | 'swap' | 'cfd' | 'future' | 'option' | 'delivery' | 'index' | 'prediction';
 export type SubType = 'linear' | 'inverse' | undefined;
-export type DefaultType = 'spot' | 'margin' | 'option' | 'swap' | 'future';
+export type DefaultType = 'spot' | 'margin' | 'option' | 'swap' | 'cfd' | 'future';
 export type DefaultSubType = 'linear' | 'inverse';
 
 export interface ExchangeOptions extends Dictionary<any> {
@@ -120,6 +120,8 @@ export interface MarketInterface {
     future: boolean;
     option: boolean;
     index?: Bool;
+    cfd?: Bool;
+    tokenized?: Bool;
     stock?: Bool;
     prediction?: Bool;
     contract: boolean;
@@ -150,6 +152,7 @@ export interface MarketInterface {
     created: Int;
     baseName?: Str;               // venue coin name used on the wire (dydx, hyperliquid)
     id2?: Str;                    // venue alternate market id (apex)
+    product?: Str;                // asset class of the underlying: crypto, forex, stock, etf, bond, commodity, fiat, other, undefined
     instIdCode?: Int;             // venue numeric instrument code (okx)
     tiers?: Dict;                 // fee tiers (weex)
     info: any;
@@ -161,6 +164,7 @@ export interface MarketInterface {
     resolved?: Bool;
     resolvedOutcome?: Str;
     outcomes?: PredictionOutcome[];
+    marketId?: Str; // raw exchange id, set by safeMarket on rows it builds for an unknown market
 }
 
 // Prediction-market structures (ccxt.prediction namespace).
@@ -282,9 +286,16 @@ export interface PredictionOutcome {
     negRisk?: Bool;              // polymarket neg-risk exchange flag, read by createOrder
 }
 
+// what safeOutcome / loadOutcome hand back: a cached outcome token, or the market the caller
+// passed in as the fallback (which may carry no outcome identity keys)
+export interface PredictionOutcomeHandle extends MarketInterface {
+    outcome?: Str;
+    outcomeId?: Str;
+}
+
 // a cached outcome token as held in ex.outcomes: market-shaped so it can be passed where a
 // Market is expected, plus the outcome identity keys
-export interface PredictionOutcomeMarket extends MarketInterface {
+export interface PredictionOutcomeMarket extends PredictionOutcomeHandle {
     outcome: string;
     outcomeId: string;
     label?: Str;

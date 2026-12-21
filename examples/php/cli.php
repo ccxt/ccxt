@@ -109,7 +109,8 @@ $main = function() use ($argv) {
                 foreach ($exchange->requiredCredentials as $credential => $is_required) {
                     if ($is_required && !$exchange->$credential ) {
                         $credential_var = strtoupper($id . '_' . $credential); // example: KRAKEN_SECRET
-                        $credential_value = getenv($credential_var);
+                        // CCXT_-prefixed name takes precedence, example: CCXT_KRAKEN_SECRET
+                        $credential_value = getenv('CCXT_' . $credential_var) ?: getenv($credential_var);
                         if ($credential_value) {
                             if (str_contains($credential_value, "---BEGIN")) {
                                 $credential_value = str_replace('\n', "\n", $credential_value);

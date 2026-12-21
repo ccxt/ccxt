@@ -691,6 +691,17 @@
                 ]
             }
         ],
+        "fetchL3OrderBook": [
+            {
+                "description": "spot level 3 orderbook",
+                "method": "fetchL3OrderBook",
+                "url": "https://api.kraken.com/0/private/Level3",
+                "input": [
+                    "BTC/USDT"
+                ],
+                "output": "nonce=1723801422087&pair=XBTUSDT"
+            }
+        ],
         "fetchTicker": [
             {
                 "description": "spot ticker",

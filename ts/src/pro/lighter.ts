@@ -2,11 +2,12 @@
 
 import Precise from '../base/Precise.js';
 import { ExchangeError, NotSupported, UnsubscribeError } from '../base/errors.js';
-import type { Balances, Dict, FeeString, Int, Liquidation, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade, Market, OrderType, OrderSide, Num } from '../base/types.js';
-import { ArrayCache } from '../base/ws/Cache.js';
+import type { Balances, Dict, FeeString, Int, Liquidation, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade, Market, OrderType, OrderSide, Num, int, BalanceAccount } from '../base/types.js';
+import { ArrayCache, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
 import Client from '../base/ws/Client.js';
 import lighterRest from '../lighter.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -75,7 +76,7 @@ export default class lighter extends lighterRest {
         return hash;
     }
 
-    async subscribePublic (messageHash: string, params: Dict = {}) {
+    async subscribePublic (messageHash: string, params: Dict = {}): Promise<unknown> {
         const url = this.urls['api']['ws'];
         const request: Dict = {
             'type': 'subscribe',
@@ -87,7 +88,7 @@ export default class lighter extends lighterRest {
         return await this.watch (url, messageHash, this.extend (request, params), messageHash, subscription);
     }
 
-    async subscribePublicMultiple (messageHashes: string[], params: Dict = {}) {
+    async subscribePublicMultiple (messageHashes: string[], params: Dict = {}): Promise<Ticker> {
         const url = this.urls['api']['ws'];
         const request: Dict = {
             'type': 'subscribe',
@@ -99,7 +100,7 @@ export default class lighter extends lighterRest {
         return await this.watchMultiple (url, messageHashes, this.extend (request, params), messageHashes, subscription);
     }
 
-    async unsubscribe (messageHash: string, params: Dict = {}) {
+    async unsubscribe (messageHash: string, params: Dict = {}): Promise<unknown> {
         const url = this.urls['api']['ws'];
         const request: Dict = {
             'type': 'unsubscribe',
@@ -111,25 +112,25 @@ export default class lighter extends lighterRest {
         return await this.watch (url, messageHash, this.extend (request, params), messageHash, subscription);
     }
 
-    async subscribePrivate (messageHash: string, params: Dict = {}) {
+    async subscribePrivate (messageHash: string, params: Dict = {}): Promise<unknown> {
         await this.preLoadLighterLibrary ();
-        params['auth'] = this.createAuth (params);
-        return await this.subscribePublic (messageHash, params);
+        const request: Dict = this.extend (params, { 'auth': this.createAuth (params) });
+        return await this.subscribePublic (messageHash, request);
     }
 
-    override handleDelta (bookside: any, delta: any) {
+    override handleDelta (bookside: OrderBookSide, delta: Dict): void {
         const price = this.safeFloat (delta, 'price');
         const amount = this.safeFloat (delta, 'size');
         bookside.store (price, amount);
     }
 
-    override handleDeltas (bookside: any, deltas: any[]) {
+    override handleDeltas (bookside: OrderBookSide, deltas: Dict[]): void {
         for (let i = 0; i < deltas.length; i++) {
             this.handleDelta (bookside, deltas[i]);
         }
     }
 
-    handleOrderBookMessage (client: Client, message: Dict, orderbook: WsOrderBook) {
+    handleOrderBookMessage (client: Client, message: Dict, orderbook: WsOrderBook): WsOrderBook {
         const data = this.safeDict (message, 'order_book', {});
         this.handleDeltas (orderbook['asks'], this.safeList (data, 'asks', []));
         this.handleDeltas (orderbook['bids'], this.safeList (data, 'bids', []));
@@ -140,7 +141,7 @@ export default class lighter extends lighterRest {
         return orderbook;
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         // {
         //     "channel": "order_book:0",
@@ -171,7 +172,7 @@ export default class lighter extends lighterRest {
         const parts = channel.split (':');
         const marketId = this.safeString (parts, 1);
         const market = this.safeMarket (marketId);
-        const symbol = market['symbol'];
+        const symbol: string = this.safeString (market, 'symbol', '');
         const timestamp = this.safeInteger (message, 'timestamp');
         if (!(symbol in this.orderbooks)) {
             this.orderbooks[symbol] = this.orderBook ();
@@ -209,7 +210,7 @@ export default class lighter extends lighterRest {
             'channel': 'order_book/' + this.safeString (market, 'id', ''),
         };
         const messageHash = this.getMessageHash ('orderbook', symbolValue);
-        const orderbook: WsOrderBook = await this.subscribePublic (messageHash, this.extend (request, params));
+        const orderbook = await this.subscribePublic (messageHash, this.extend (request, params)) as WsOrderBook;
         return orderbook.limit ();
     }
 
@@ -222,7 +223,7 @@ export default class lighter extends lighterRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -236,7 +237,7 @@ export default class lighter extends lighterRest {
         return await this.unsubscribe (messageHash, this.extend (request, params));
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         // watchTicker
         //     {
@@ -296,7 +297,7 @@ export default class lighter extends lighterRest {
                 const marketId = marketIds[i];
                 const market = this.safeMarket (marketId);
                 const symbol = market['symbol'];
-                const ticker = this.parseTicker (data[marketId], market);
+                const ticker = this.parseTicker (this.safeDict (data, marketId, {}), market);
                 this.tickers[symbol] = ticker;
                 client.resolve (ticker, this.getMessageHash ('ticker', symbol));
                 client.resolve (ticker, this.getMessageHash ('ticker'));
@@ -326,14 +327,14 @@ export default class lighter extends lighterRest {
         }
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new NotSupported (this.id + ' watchTicker() is only supported for swap markets');
         }
         const request: Dict = {
             'channel': 'market_stats/' + this.safeString (market, 'id', ''),
         };
         const messageHash = this.getMessageHash ('ticker', symbolValue);
-        return await this.subscribePublic (messageHash, this.extend (request, params));
+        return await this.subscribePublic (messageHash, this.extend (request, params)) as Ticker;
     }
 
     /**
@@ -345,13 +346,13 @@ export default class lighter extends lighterRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new NotSupported (this.id + ' unWatchTicker() is only supported for swap markets');
         }
         const request: Dict = {
@@ -417,7 +418,7 @@ export default class lighter extends lighterRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -443,8 +444,8 @@ export default class lighter extends lighterRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override watchMarkPrice (symbol: string, params: Dict = {}): Promise<Ticker> {
-        return this.watchTicker (symbol, params);
+    override async watchMarkPrice (symbol: string, params: Dict = {}): Promise<Ticker> {
+        return await this.watchTicker (symbol, params);
     }
 
     /**
@@ -456,8 +457,8 @@ export default class lighter extends lighterRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override watchMarkPrices (symbols: Strings = undefined, params: Dict = {}): Promise<Tickers> {
-        return this.watchTickers (symbols, params);
+    override async watchMarkPrices (symbols: Strings = undefined, params: Dict = {}): Promise<Tickers> {
+        return await this.watchTickers (symbols, params);
     }
 
     /**
@@ -469,8 +470,8 @@ export default class lighter extends lighterRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override unWatchMarkPrice (symbol: string, params = {}): Promise<any> {
-        return this.unWatchTicker (symbol, params);
+    override async unWatchMarkPrice (symbol: string, params: Dict = {}): Promise<unknown> {
+        return await this.unWatchTicker (symbol, params);
     }
 
     /**
@@ -482,8 +483,8 @@ export default class lighter extends lighterRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override unWatchMarkPrices (symbols: Strings = undefined, params = {}): Promise<any> {
-        return this.unWatchTickers (symbols, params);
+    override async unWatchMarkPrices (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
+        return await this.unWatchTickers (symbols, params);
     }
 
     override parseWsTrade (trade: Dict, market: Market = undefined): Trade {
@@ -541,7 +542,7 @@ export default class lighter extends lighterRest {
         }, market);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         //
         //     {
         //         "channel": "trade:0",
@@ -588,17 +589,18 @@ export default class lighter extends lighterRest {
         const parts = channel.split (':');
         const marketId = this.safeString (parts, 1);
         const market = this.safeMarket (marketId);
-        const symbol = market['symbol'];
-        let stored = this.safeValue (this.trades, symbol);
-        if (stored === undefined) {
+        const symbol: string = this.safeString (market, 'symbol', '');
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            // keyed by trade id so a trade resent by the exchange (e.g. in the
+            // subscribed/trade snapshot after a resubscribe) is not stored twice
+            this.trades[symbol] = new ArrayCacheBySymbolById (limit);
         }
+        const stored = this.trades[symbol];
         const dataLength = data.length;
         for (let i = 0; i < dataLength; i++) {
             const iReversed = this.parseToInt (dataLength - 1 - i);
-            const trade = this.parseWsTrade (data[iReversed], market);
+            const trade = this.parseWsTrade (this.safeDict (data, iReversed, {}), market);
             stored.append (trade);
         }
         const messageHash = this.getMessageHash ('trade', symbol);
@@ -621,12 +623,17 @@ export default class lighter extends lighterRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        const symbolValue: string = market['symbol'];
         const request: Dict = {
             'channel': 'trade/' + this.safeString (market, 'id', ''),
         };
-        const messageHash = this.getMessageHash ('trade', this.safeString (market, 'symbol'));
-        const trades = await this.subscribePublic (messageHash, this.extend (request, params));
-        return this.filterBySinceLimit (trades, since, limit, 'timestamp', true);
+        const messageHash = this.getMessageHash ('trade', symbolValue);
+        const trades = await this.subscribePublic (messageHash, this.extend (request, params)) as ArrayCacheBySymbolById;
+        let limitResolved: Int = limit;
+        if (this.newUpdates) {
+            limitResolved = trades.getLimit (symbolValue, limit);
+        }
+        return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
     /**
@@ -638,7 +645,7 @@ export default class lighter extends lighterRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -646,7 +653,7 @@ export default class lighter extends lighterRest {
         const request: Dict = {
             'channel': 'trade/' + this.safeString (market, 'id', ''),
         };
-        const subMessageHash = this.getMessageHash ('trade', this.safeString (market, 'symbol'));
+        const subMessageHash = this.getMessageHash ('trade', market['symbol']);
         const messageHash = 'unsubscribe:' + subMessageHash;
         return await this.unsubscribe (messageHash, this.extend (request, params));
     }
@@ -797,12 +804,12 @@ export default class lighter extends lighterRest {
             const trades: Dict[] = this.safeList (data, marketId, []);
             const tradesLength = trades.length;
             for (let j = 0; j < tradesLength; j++) {
-                const jReversed = tradesLength - 1 - j;
-                const tradeRaw = this.safeDict (trades, jReversed, {});
+                const jReversed: int = tradesLength - 1 - j;
+                const tradeRaw: Dict = this.safeDict (trades, jReversed, {});
                 tradeRaw['accountIndex'] = accountIndex;
                 const trade = this.parseWsOrderTrade (tradeRaw, market);
                 stored.append (trade);
-                const symbol = this.safeString (trade, 'symbol');
+                const symbol = trade['symbol'];
                 if (symbol !== undefined) {
                     const symbolSpecificMessageHash = this.getMessageHash ('myTrades', symbol);
                     client.resolve (stored, symbolSpecificMessageHash);
@@ -833,13 +840,13 @@ export default class lighter extends lighterRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
+            symbolResolved = market['symbol'];
             messageHash = this.getMessageHash ('myTrades', symbolResolved);
         }
         const request: Dict = {
             'channel': 'account_all_trades/' + this.numberToString (accountIndex),
         };
-        const trades = await this.subscribePublic (messageHash, this.extend (request, paramsAccountIndex));
+        const trades = await this.subscribePublic (messageHash, this.extend (request, paramsAccountIndex)) as ArrayCache;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbolResolved, limit);
@@ -857,7 +864,7 @@ export default class lighter extends lighterRest {
      * @param {string} [params.accountIndex] account index
      * @returns {any} status of the unwatch request
      */
-    override async unWatchMyTrades (symbol: Str = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchMyTrades (symbol: Str = undefined, params: Dict = {}): Promise<unknown> {
         if (symbol !== undefined) {
             throw new NotSupported (this.id + ' unWatchMyTrades() does not support a symbol argument, the account trades channel covers every market, unWatch from all markets only');
         }
@@ -870,7 +877,7 @@ export default class lighter extends lighterRest {
         return await this.unsubscribe (messageHash, this.extend (request, paramsAccountIndex));
     }
 
-    parseWsLiquidation (liquidation: Dict, market: Market = undefined) {
+    parseWsLiquidation (liquidation: Dict, market: Market = undefined): Liquidation | undefined {
         //
         //     {
         //         "trade_id": 526801155,
@@ -927,7 +934,7 @@ export default class lighter extends lighterRest {
         });
     }
 
-    handleLiquidation (client: Client, message: Dict) {
+    handleLiquidation (client: Client, message: Dict): void {
         //
         //     {
         //         "channel": "trade:0",
@@ -969,17 +976,16 @@ export default class lighter extends lighterRest {
         const parts = channel.split (':');
         const marketId = this.safeString (parts, 1);
         const market = this.safeMarket (marketId);
-        const symbol = market['symbol'];
-        let stored = this.safeValue (this.liquidations, symbol);
-        if (stored === undefined) {
-            const limit = this.safeInteger (this.options, 'liquidationsLimit', 1000);
-            this.liquidations = new ArrayCache (limit);
-            stored = this.liquidations;
-        }
+        const symbol = this.safeString (market, 'symbol');
+        // watchLiquidations returns the batch directly, without filtering other symbols.
+        const limit = this.safeInteger (this.options, 'liquidationsLimit', 1000);
+        this.liquidations = new ArrayCache (limit);
+        const stored = this.liquidations;
         const dataLength = data.length;
         for (let i = 0; i < dataLength; i++) {
             const iReversed = this.parseToInt (dataLength - 1 - i);
-            const liquidation = this.parseWsLiquidation (data[iReversed], market);
+            const raw = this.safeDict (data, iReversed, {});
+            const liquidation = this.parseWsLiquidation (raw, market) as Liquidation;
             stored.append (liquidation);
         }
         const messageHash = this.getMessageHash ('liquidations', symbol);
@@ -1006,7 +1012,7 @@ export default class lighter extends lighterRest {
             'channel': 'trade/' + this.safeString (market, 'id', ''),
         };
         const messageHash = this.getMessageHash ('liquidations', symbol);
-        return await this.subscribePublic (messageHash, this.extend (request, params));
+        return await this.subscribePublic (messageHash, this.extend (request, params)) as Liquidation[];
     }
 
     /**
@@ -1029,10 +1035,10 @@ export default class lighter extends lighterRest {
         const request: Dict = {};
         if (type === 'spot') {
             request['channel'] = 'account_all_assets/' + this.numberToString (accountIndex);
-            return await this.subscribePrivate (messageHash, this.extend (request, paramsAccountIndex));
+            return await this.subscribePrivate (messageHash, this.extend (request, paramsAccountIndex)) as Balances;
         } else {
             request['channel'] = 'user_stats/' + this.numberToString (accountIndex);
-            return await this.subscribePublic (messageHash, this.extend (request, paramsAccountIndex));
+            return await this.subscribePublic (messageHash, this.extend (request, paramsAccountIndex)) as Balances;
         }
     }
 
@@ -1102,10 +1108,10 @@ export default class lighter extends lighterRest {
             const assetIds = Object.keys (assets);
             for (let i = 0; i < assetIds.length; i++) {
                 const assetId = assetIds[i];
-                const asset = this.safeDict (assets, assetId);
+                const asset = this.safeDict (assets, assetId, {});
                 const codeId = this.safeString (asset, 'symbol');
                 const code = this.safeCurrencyCode (codeId);
-                const account = this.account ();
+                const account: BalanceAccount = this.account ();
                 account['used'] = this.safeString (asset, 'locked_balance');
                 account['total'] = this.safeString (asset, 'balance');
                 if (code !== undefined) {
@@ -1114,7 +1120,7 @@ export default class lighter extends lighterRest {
             }
         } else {
             const stats = this.safeDict (message, 'stats', {});
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['free'] = this.safeString (stats, 'available_balance');
             account['total'] = this.safeString (stats, 'collateral');
             account['info'] = stats;
@@ -1148,13 +1154,13 @@ export default class lighter extends lighterRest {
         const request: Dict = {};
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            messageHash = this.getMessageHash ('orders', this.safeString (market, 'symbol'));
+            messageHash = this.getMessageHash ('orders', market['symbol']);
             request['channel'] = 'account_orders/' + this.safeString (market, 'id', '') + '/' + this.numberToString (accountIndex);
         } else {
             messageHash = this.getMessageHash ('orders');
             request['channel'] = 'account_all_orders/' + this.numberToString (accountIndex);
         }
-        const orders = await this.subscribePrivate (messageHash, this.extend (request, paramsAccountIndex));
+        const orders = await this.subscribePrivate (messageHash, this.extend (request, paramsAccountIndex)) as ArrayCache;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbol, limit);
@@ -1171,7 +1177,7 @@ export default class lighter extends lighterRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    override async unWatchOrders (symbol: Str = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchOrders (symbol: Str = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1180,7 +1186,7 @@ export default class lighter extends lighterRest {
         const request: Dict = {};
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            subMessageHash = this.getMessageHash ('orders', this.safeString (market, 'symbol'));
+            subMessageHash = this.getMessageHash ('orders', market['symbol']);
             request['channel'] = 'account_orders/' + this.safeString (market, 'id', '') + '/' + this.numberToString (accountIndex);
         } else {
             subMessageHash = this.getMessageHash ('orders');
@@ -1190,12 +1196,13 @@ export default class lighter extends lighterRest {
         return await this.unsubscribe (messageHash, this.extend (request, paramsAccountIndex));
     }
 
-    requestId (url: string): string {
-        const options = this.safeDict (this.options, 'requestId', this.createSafeDictionary ());
+    requestId (url: string): int {
+        const options: Dict = this.safeDict (this.options, 'requestId', {});
         const previousValue = this.safeInteger (options, url, 0);
-        const newValue = this.sum (previousValue, 1);
-        this.options['requestId'][url] = newValue;
-        return this.numberToString (newValue) as string;
+        const newValue: int = this.sum (previousValue, 1);
+        options[url] = newValue;
+        this.options['requestId'] = options;
+        return newValue;
     }
 
     /**
@@ -1221,11 +1228,13 @@ export default class lighter extends lighterRest {
      */
     override async createOrderWs (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
         const url = this.urls['api']['ws'];
-        const requestId = this.requestId (url);
+        const nextId: int = this.requestId (url);
+        // the venue takes a string request id
+        const requestId: string = nextId.toString ();
         const messageHash = 'jsonapi/sendtx:' + requestId;
         const [ txType, txInfo, order ] = await this.signAndCreateOrder ('createOrderWs', symbol, type, side, amount, price, params);
         const market = this.market (symbol);
-        const parsedTx = this.parseJson (txInfo);
+        const parsedTx: Dict = this.parseJson (txInfo);
         const message: Dict = {
             'type': 'jsonapi/sendtx',
             'data': {
@@ -1238,7 +1247,7 @@ export default class lighter extends lighterRest {
             'id': requestId,
         };
         const rawMessage = await this.watch (url, messageHash, message, messageHash, subscription);
-        return this.parseOrder (this.deepExtend (rawMessage, order), market);
+        return this.parseOrder (this.extend ({}, this.deepExtend (rawMessage, order)), market);
     }
 
     /**
@@ -1255,11 +1264,13 @@ export default class lighter extends lighterRest {
      */
     override async cancelOrderWs (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
         const url = this.urls['api']['ws'];
-        const requestId = this.requestId (url);
+        const nextId: int = this.requestId (url);
+        // the venue takes a string request id
+        const requestId: string = nextId.toString ();
         const messageHash = 'jsonapi/sendtx:' + requestId;
         const [ txType, txInfo ] = await this.signAndCancelOrder ('cancelOrderWs', id, symbol, params);
         const market = this.market (symbol);
-        const parsedTx = this.parseJson (txInfo);
+        const parsedTx: Dict = this.parseJson (txInfo);
         const message: Dict = {
             'type': 'jsonapi/sendtx',
             'data': {
@@ -1272,7 +1283,7 @@ export default class lighter extends lighterRest {
             'id': requestId,
         };
         const rawMessage = await this.watch (url, messageHash, message, messageHash, subscription);
-        return this.parseOrder (rawMessage, market);
+        return this.parseOrder (this.extend ({}, rawMessage), market);
     }
 
     /**
@@ -1288,10 +1299,12 @@ export default class lighter extends lighterRest {
      */
     override async cancelAllOrdersWs (symbol: Str = undefined, params: Dict = {}): Promise<Order[]> {
         const url = this.urls['api']['ws'];
-        const requestId = this.requestId (url);
+        const nextId: int = this.requestId (url);
+        // the venue takes a string request id
+        const requestId: string = nextId.toString ();
         const messageHash = 'jsonapi/sendtx:' + requestId;
         const [ txType, txInfo ] = await this.signAndCancelAllOrders ('cancelAllOrdersWs', symbol, params);
-        const parsedTx = this.parseJson (txInfo);
+        const parsedTx: Dict = this.parseJson (txInfo);
         const message: Dict = {
             'type': 'jsonapi/sendtx',
             'data': {
@@ -1307,11 +1320,11 @@ export default class lighter extends lighterRest {
         return this.parseOrders ([ rawMessage ]);
     }
 
-    handleWsSendtxApi (client: Client, message: Dict) {
+    handleWsSendtxApi (client: Client, message: Dict): void {
         //
         //     {"code":200,"id":"1786459718284","predicted_execution_time_ms":1786459719662,"tx_hash":"9959d3feb30d0a89fcfd4532f071ac99a98ee1202aa2a7f2c1299932b1e540b6ecdabd2b92616a14","type":"jsonapi/sendtx"}
         //
-        const id = this.safeString (message, 'id');
+        const id = this.safeString (message, 'id', '');
         client.resolve (message, 'jsonapi/sendtx:' + id);
     }
 
@@ -1352,7 +1365,7 @@ export default class lighter extends lighterRest {
             const market = this.safeMarket (marketId);
             const orders: Dict[] = this.safeList (data, marketId, []);
             for (let j = 0; j < orders.length; j++) {
-                const order = this.parseOrder (orders[j], market);
+                const order = this.parseOrder (this.safeDict (orders, j, {}), market);
                 stored.append (order);
                 const symbol = order['symbol'];
                 if (symbol !== undefined) {
@@ -1429,7 +1442,8 @@ export default class lighter extends lighterRest {
             const id = this.safeString (message, 'id');
             let handled = false;
             if (id !== undefined) {
-                const subscriptionKeys = Object.keys (client.subscriptions);
+                const subscriptionsByHash: Dict = client.subscriptions;
+                const subscriptionKeys = Object.keys (subscriptionsByHash);
                 for (let i = 0; i < subscriptionKeys.length; i++) {
                     const subscriptionHash = subscriptionKeys[i];
                     const subscriptionId = this.safeString (client.subscriptions[subscriptionHash], 'id');
@@ -1450,7 +1464,7 @@ export default class lighter extends lighterRest {
         return true;
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         if (!this.handleErrorMessage (client, message)) {
             return;
         }
@@ -1515,7 +1529,7 @@ export default class lighter extends lighterRest {
         return message;
     }
 
-    handleUnSubscription (client: Client, message: Dict) {
+    handleUnSubscription (client: Client, message: Dict): void {
         //
         //     {
         //         "type": "unsubscribed",
@@ -1545,7 +1559,7 @@ export default class lighter extends lighterRest {
         }
     }
 
-    handleOrderBookUnSubscription (client: Client, marketId: Str) {
+    handleOrderBookUnSubscription (client: Client, marketId: Str): void {
         const symbol = this.safeSymbol (marketId);
         const subMessageHash = this.getMessageHash ('orderbook', symbol);
         const messageHash = 'unsubscribe:' + subMessageHash;
@@ -1555,7 +1569,7 @@ export default class lighter extends lighterRest {
         }
     }
 
-    handleTickerUnSubscription (client: Client, marketId: Str) {
+    handleTickerUnSubscription (client: Client, marketId: Str): void {
         if (marketId === 'all') {
             // a ticker hash is served by the one wire channel that created its subscription
             // record, so sweep by owner instead of by name prefix: a ticker::<symbol> hash
@@ -1563,12 +1577,13 @@ export default class lighter extends lighterRest {
             // it here would make the next watchTicker re-subscribe a channel the venue still
             // considers subscribed, and its "30003 Already Subscribed" frame carries no id,
             // so handleErrorMessage rejects every future on the socket
-            const subscriptionHashes = Object.keys (client.subscriptions);
+            const subscriptionsByHash: Dict = client.subscriptions;
+            const subscriptionHashes = Object.keys (subscriptionsByHash);
             for (let i = 0; i < subscriptionHashes.length; i++) {
                 const subscriptionHash = subscriptionHashes[i];
                 if (subscriptionHash.startsWith ('ticker')) {
-                    const subscription = this.safeDict (client.subscriptions, subscriptionHash);
-                    const subscriptionParams = this.safeDict (subscription, 'params');
+                    const subscription = this.safeDict (client.subscriptions, subscriptionHash, {});
+                    const subscriptionParams = this.safeDict (subscription, 'params', {});
                     const subscribedChannel = this.safeString (subscriptionParams, 'channel');
                     if (subscribedChannel === 'market_stats/all') {
                         delete client.subscriptions[subscriptionHash];
@@ -1599,7 +1614,7 @@ export default class lighter extends lighterRest {
         }
     }
 
-    handleTradesUnSubscription (client: Client, marketId: Str) {
+    handleTradesUnSubscription (client: Client, marketId: Str): void {
         const symbol = this.safeSymbol (marketId);
         const subMessageHash = this.getMessageHash ('trade', symbol);
         const messageHash = 'unsubscribe:' + subMessageHash;
@@ -1609,7 +1624,7 @@ export default class lighter extends lighterRest {
         }
     }
 
-    handleMyTradesUnSubscription (client: Client) {
+    handleMyTradesUnSubscription (client: Client): void {
         // one account-wide channel feeds the plural hash and every per-symbol hash
         const messageHash = 'unsubscribe:' + this.getMessageHash ('myTrades');
         this.cleanUnsubscription (client, 'myTrades', messageHash, true);
@@ -1619,14 +1634,14 @@ export default class lighter extends lighterRest {
         this.cleanCache (myTradesStructure);
     }
 
-    handleOrdersUnSubscription (client: Client, marketId: Str) {
+    handleOrdersUnSubscription (client: Client, marketId: Str): void {
         const symbol = this.safeSymbol (marketId);
         const subMessageHash = this.getMessageHash ('orders', symbol);
         const messageHash = 'unsubscribe:' + subMessageHash;
         this.cleanUnsubscription (client, subMessageHash, messageHash);
     }
 
-    handleAllOrdersUnSubscription (client: Client) {
+    handleAllOrdersUnSubscription (client: Client): void {
         // only the plural hash is awaited on this channel, per-symbol order hashes
         // belong to the account_orders/<marketId> channels and stay untouched here
         const subMessageHash = this.getMessageHash ('orders');
@@ -1638,14 +1653,14 @@ export default class lighter extends lighterRest {
         this.cleanCache (ordersStructure);
     }
 
-    handlePing (client: Client, message: Dict) {
+    handlePing (client: Client, message: Dict): void {
         //
         //     { "type": "ping" }
         //
         this.spawn (this.pong, client, message);
     }
 
-    async pong (client: Client, message: any) {
+    async pong (client: Client, message: Dict): Promise<void> {
         const request: Dict = {
             'type': 'pong',
         };

@@ -422,8 +422,9 @@ export default class ndax extends Exchange {
         //     }
         //
         const message = this.safeString(response, 'msg');
+        const status = (message === 'PONG') ? 'ok' : 'error';
         return {
-            'status': (message === 'PONG') ? 'ok' : 'error',
+            'status': status,
             'updated': undefined,
             'eta': undefined,
             'url': undefined,
@@ -695,7 +696,7 @@ export default class ndax extends Exchange {
         const bids = [];
         const asks = [];
         for (let i = 0; i < orderbook.length; i++) {
-            const level = this.safeValue(orderbook, i);
+            const level = this.safeList(orderbook, i);
             const newTimestamp = this.safeInteger(level, 2);
             if ((newTimestamp !== undefined) && ((latestTimestamp === undefined) || (newTimestamp > latestTimestamp))) {
                 latestTimestamp = newTimestamp;
@@ -880,8 +881,7 @@ export default class ndax extends Exchange {
         //         }
         //     ]
         //
-        const tickers = this.parseTickers(response);
-        return this.filterByArrayTickers(tickers, 'symbol', symbolsNormalized);
+        return this.filterByArrayTickers(this.parseTickers(response), 'symbol', symbolsNormalized);
     }
     /**
      * @method
@@ -985,7 +985,8 @@ export default class ndax extends Exchange {
         const now = this.milliseconds();
         if (since === undefined) {
             if (limit !== undefined) {
-                request['FromDate'] = this.ymdhms(now - duration * limit * 1000);
+                const fromMs = now - duration * limit * 1000;
+                request['FromDate'] = this.ymdhms(fromMs);
                 request['ToDate'] = this.ymdhms(now);
             }
         }
@@ -995,7 +996,8 @@ export default class ndax extends Exchange {
                 request['ToDate'] = this.ymdhms(now);
             }
             else {
-                request['ToDate'] = this.ymdhms(this.sum(since, duration * limit * 1000));
+                const toMs = this.sum(since, duration * limit * 1000);
+                request['ToDate'] = this.ymdhms(toMs);
             }
         }
         const response = await this.publicGetGetTickerHistory(this.extend(request, params));
@@ -1006,11 +1008,7 @@ export default class ndax extends Exchange {
         //         [1607299380000,19069.32,19069.32,19069.32,19069.32,0,19069.31,19069.32,8,1607299320000],
         //     ]
         //
-        let candles = [];
-        if (Array.isArray(response)) {
-            candles = response;
-        }
-        return this.parseOHLCVs(candles, market, timeframe, since, limit);
+        return this.parseOHLCVs(response, market, timeframe, since, limit);
     }
     parseTrade(trade, market = undefined) {
         //
@@ -1589,7 +1587,7 @@ export default class ndax extends Exchange {
         const defaultAccountId = this.safeInteger2(this.options, 'accountId', 'AccountId', this.parseToInt(this.safeString(this.safeDict(this.accounts, 0), 'id')));
         const accountId = this.safeInteger2(params, 'accountId', 'AccountId', defaultAccountId);
         const clientOrderId = this.safeInteger2(params, 'ClientOrderId', 'clientOrderId');
-        let orderType = this.safeInteger(this.safeDict(this.options, 'orderTypes', {}), this.capitalize(type));
+        let orderType = this.safeInteger(this.options['orderTypes'], this.capitalize(type));
         const triggerPrice = this.safeString(params, 'triggerPrice');
         if (triggerPrice !== undefined) {
             if (type === 'market') {
@@ -1603,8 +1601,10 @@ export default class ndax extends Exchange {
         const market = this.market(symbol);
         const orderSide = (side === 'buy') ? 0 : 1;
         const amountString = this.amountToPrecision(symbol, amount);
+        const instrumentId = this.parseToInt(market['id']);
+        const quantity = (amountString === undefined) ? undefined : this.parseNumber(amountString);
         const request = {
-            'InstrumentId': this.parseToInt(market['id']),
+            'InstrumentId': instrumentId,
             'omsId': omsId,
             'AccountId': accountId,
             'TimeInForce': 1, // 0 Unknown, 1 GTC by default, 2 OPG execute as close to opening price as possible, 3 IOC immediate or canceled,  4 FOK fill-or-kill, 5 GTX good 'til executed, 6 GTD good 'til date
@@ -1616,7 +1616,7 @@ export default class ndax extends Exchange {
             // 'OrderIdOCO': 0, // The order ID if One Cancels the Other.
             // 'UseDisplayQuantity': false, // If you enter a Limit order with a reserve, you must set UseDisplayQuantity to true
             'Side': orderSide, // 0 Buy, 1 Sell, 2 Short, 3 unknown an error condition
-            'Quantity': (amountString === undefined) ? undefined : this.parseNumber(amountString),
+            'Quantity': quantity,
             'OrderType': orderType, // 0 Unknown, 1 Market, 2 Limit, 3 StopMarket, 4 StopLimit, 5 TrailingStopMarket, 6 TrailingStopLimit, 7 BlockTrade
             // 'PegPriceType': 3, // 1 Last, 2 Bid, 3 Ask, 4 Midpoint
             // 'LimitPrice': parseFloat (this.priceToPrecision (symbol, price)),
@@ -1668,9 +1668,12 @@ export default class ndax extends Exchange {
         const market = this.market(symbol);
         const orderSide = (side === 'buy') ? 0 : 1;
         const amountString = this.amountToPrecision(symbol, amount);
+        const orderIdToReplace = this.parseToInt(id);
+        const instrumentId = this.parseToInt(market['id']);
+        const quantity = (amountString === undefined) ? undefined : this.parseNumber(amountString);
         const request = {
-            'OrderIdToReplace': this.parseToInt(id),
-            'InstrumentId': this.parseToInt(market['id']),
+            'OrderIdToReplace': orderIdToReplace,
+            'InstrumentId': instrumentId,
             'omsId': omsId,
             'AccountId': accountId,
             'TimeInForce': 1, // 0 Unknown, 1 GTC by default, 2 OPG execute as close to opening price as possible, 3 IOC immediate or canceled,  4 FOK fill-or-kill, 5 GTX good 'til executed, 6 GTD good 'til date
@@ -1682,8 +1685,8 @@ export default class ndax extends Exchange {
             // 'OrderIdOCO': 0, // The order ID if One Cancels the Other.
             // 'UseDisplayQuantity': false, // If you enter a Limit order with a reserve, you must set UseDisplayQuantity to true
             'Side': orderSide, // 0 Buy, 1 Sell, 2 Short, 3 unknown an error condition
-            'Quantity': (amountString === undefined) ? undefined : this.parseNumber(amountString),
-            'OrderType': this.safeInteger(this.safeDict(this.options, 'orderTypes', {}), this.capitalize(type)), // 0 Unknown, 1 Market, 2 Limit, 3 StopMarket, 4 StopLimit, 5 TrailingStopMarket, 6 TrailingStopLimit, 7 BlockTrade
+            'Quantity': quantity,
+            'OrderType': this.safeInteger(this.options['orderTypes'], this.capitalize(type)), // 0 Unknown, 1 Market, 2 Limit, 3 StopMarket, 4 StopLimit, 5 TrailingStopMarket, 6 TrailingStopLimit, 7 BlockTrade
             // 'PegPriceType': 3, // 1 Last, 2 Bid, 3 Ask, 4 Midpoint
             // 'LimitPrice': parseFloat (this.priceToPrecision (symbol, price)),
         };
@@ -2366,8 +2369,11 @@ export default class ndax extends Exchange {
         //        ...
         //    ]"
         //
+        return this.parseDepositsResponse(response, currency, since, limit);
+    }
+    parseDepositsResponse(response, currency, since, limit) {
         if (typeof response === 'string') {
-            return this.parseTransactions(JSON.parse(response), currency, since, limit);
+            return this.parseTransactions(this.toArray(JSON.parse(response)), currency, since, limit);
         }
         return this.parseTransactions(response, currency, since, limit);
     }
@@ -2541,7 +2547,7 @@ export default class ndax extends Exchange {
                 type = 'withdrawal';
             }
         }
-        const templateForm = this.parseJson(this.safeValue2(transaction, 'TemplateForm', 'DepositInfo'));
+        const templateForm = this.parseJson(this.safeString2(transaction, 'TemplateForm', 'DepositInfo'));
         let updated = this.safeInteger(transaction, 'LastUpdateTimeStamp');
         if (templateForm !== undefined) {
             updated = this.safeInteger(templateForm, 'LastUpdated', updated);
@@ -2653,7 +2659,7 @@ export default class ndax extends Exchange {
         if (template === undefined) {
             throw new ExchangeError(this.id + ' withdraw() could not find a withdraw template for ' + currency['code']);
         }
-        const withdrawTemplate = JSON.parse(template);
+        const withdrawTemplate = this.extend({}, JSON.parse(template));
         withdrawTemplate['ExternalAddress'] = address;
         if (tagWithdrawTag !== undefined) {
             if ('Memo' in withdrawTemplate) {

@@ -46,7 +46,6 @@ def test_fetch_trades(exchange, skipped_properties, symbol):
         helper_test_fetch_trades_side_sequence(exchange, skipped_properties, symbol, method, trades)
     return True
 
-
 def helper_test_fetch_trades_side_sequence(exchange, skipped_properties, symbol, method, trades):
     #
     # Check whether returned trades are sorted correctly by side - multi-trade orders at the same
@@ -66,7 +65,7 @@ def helper_test_fetch_trades_side_sequence(exchange, skipped_properties, symbol,
     last_side = None
     last_trade = None
     for i in range(0, len(trades)):
-        trade = trades[i]
+        trade = exchange.safe_dict(trades, i, {})
         ts = trade['timestamp']
         price = exchange.safe_string(trade, 'price')
         side = trade['side']

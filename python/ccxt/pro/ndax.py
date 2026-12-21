@@ -4,8 +4,8 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
-from ccxt.async_support.base.ws.cache import ArrayCache
 import json
+from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheByTimestamp
 from ccxt.base.types import Int, OrderBook, Ticker, Trade
 from ccxt.async_support.base.ws.client import Client
 
@@ -30,15 +30,10 @@ class ndax(ccxt.async_support.ndax):
                     'ws': 'wss://api.ndax.io/WSGateway',
                 },
             },
-            # 'options': {
-            #     'tradesLimit': 1000,
-            #     'ordersLimit': 1000,
-            #     'OHLCVLimit': 1000,
-            # },
         })
 
-    def request_id(self) -> float:
-        requestId = self.sum(self.safe_integer(self.options, 'requestId', 0), 1)
+    def request_id(self) -> int:
+        requestId = (self.safe_integer(self.options, 'requestId', 0) + 1)
         self.options['requestId'] = requestId
         return requestId
 
@@ -59,18 +54,17 @@ class ndax(ccxt.async_support.ndax):
         marketId = self.safe_string(market, 'id', '')
         name = 'SubscribeLevel1'
         messageHash = name + ':' + marketId
-        url = self.safe_string(self.safe_dict(self.urls, 'api', {}), 'ws')
+        url = self.urls['api']['ws']
         requestId = self.request_id()
         payload = {
             'OMSId': omsId,
-            'InstrumentId': self.safe_integer(market, 'id'),  # conditionally optional
-            # 'Symbol': market['info']['symbol'], // conditionally optional
+            'InstrumentId': self.safe_integer(market, 'id'),
         }
         request = {
-            'm': 0,  # message type, 0 request, 1 reply, 2 subscribe, 3 event, unsubscribe, 5 error
-            'i': requestId,  # sequence number identifies an individual request or request-and-response pair, to your application
-            'n': name,  # function name is the name of the function being called or that the server is responding to, the server echoes your call
-            'o': self.json(payload),  # JSON-formatted string containing the data being sent with the message
+            'm': 0,
+            'i': requestId,
+            'n': name,
+            'o': self.json(payload),
         }
         message = self.extend(request, params)
         return await self.watch(url, messageHash, message, messageHash)
@@ -103,7 +97,7 @@ class ndax(ccxt.async_support.ndax):
         #     }
         #
         ticker = self.parse_ticker(payload)
-        symbol = self.safe_string(ticker, 'symbol')
+        symbol = ticker['symbol']
         market = self.market(symbol)
         if symbol is not None:
             self.tickers[symbol] = ticker
@@ -128,22 +122,22 @@ class ndax(ccxt.async_support.ndax):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
+        symbolValue = market['symbol']
         marketId = self.safe_string(market, 'id', '')
         name = 'SubscribeTrades'
         messageHash = name + ':' + marketId
-        url = self.safe_string(self.safe_dict(self.urls, 'api', {}), 'ws')
+        url = self.urls['api']['ws']
         requestId = self.request_id()
         payload = {
             'OMSId': omsId,
-            'InstrumentId': self.safe_integer(market, 'id'),  # conditionally optional
-            'IncludeLastCount': 100,  # the number of previous trades to retrieve in the immediate snapshot, 100 by default
+            'InstrumentId': self.safe_integer(market, 'id'),
+            'IncludeLastCount': 100,
         }
         request = {
-            'm': 0,  # message type, 0 request, 1 reply, 2 subscribe, 3 event, unsubscribe, 5 error
-            'i': requestId,  # sequence number identifies an individual request or request-and-response pair, to your application
-            'n': name,  # function name is the name of the function being called or that the server is responding to, the server echoes your call
-            'o': self.json(payload),  # JSON-formatted string containing the data being sent with the message
+            'm': 0,
+            'i': requestId,
+            'n': name,
+            'o': self.json(payload),
         }
         message = self.extend(request, params)
         trades = await self.watch(url, messageHash, message, messageHash)
@@ -151,6 +145,16 @@ class ndax(ccxt.async_support.ndax):
         if self.newUpdates:
             limitResolved = trades.getLimit(symbolValue, limit)
         return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
+
+    def last_update_by_market(self, payload: list, marketIdIndex: int) -> dict:
+        # Resolve once per market, after all of its rows have reached the cache.
+        updates = {}
+        for i in range(0, len(payload)):
+            row = self.safe_list(payload, i)
+            marketId = self.safe_string(row, marketIdIndex, '')
+            if marketId != '':
+                updates[marketId] = i
+        return updates
 
     def handle_trades(self, client: Client, message: dict):
         payload = self.safe_list(message, 'o', [])
@@ -174,27 +178,22 @@ class ndax(ccxt.async_support.ndax):
         #     ]
         #
         name = 'SubscribeTrades'
-        updates = {}
+        updates = self.last_update_by_market(payload, 1)
         for i in range(0, len(payload)):
             trade = self.parse_trade(payload[i])
-            symbol = self.safe_string(trade, 'symbol')
-            tradesArray = None if (symbol is None) else self.safe_value(self.trades, symbol)
-            if tradesArray is None:
+            symbol = trade['symbol']
+            if symbol is None:
+                continue
+            if not (symbol in self.trades):
                 limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-                tradesArray = ArrayCache(limit)
+                self.trades[symbol] = ArrayCache(limit)
+            tradesArray = self.trades[symbol]
             tradesArray.append(trade)
-            if symbol is not None:
-                self.trades[symbol] = tradesArray
-            if symbol is not None:
-                updates[symbol] = True
-        symbols = list(updates.keys())
-        for i in range(0, len(symbols)):
-            symbol = symbols[i]
-            market = self.market(symbol)
-            marketId = self.safe_string(market, 'id', '')
-            messageHash = name + ':' + marketId
-            tradesArray = self.safe_value(self.trades, symbol)
-            client.resolve(tradesArray, messageHash)
+            marketId = self.safe_string(payload[i], 1, '')
+            lastIndex = self.safe_integer(updates, marketId)
+            if (lastIndex is not None) and (i >= lastIndex):
+                messageHash = name + ':' + marketId
+                client.resolve(tradesArray, messageHash)
 
     async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
@@ -213,23 +212,23 @@ class ndax(ccxt.async_support.ndax):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
+        symbolValue = market['symbol']
         marketId = self.safe_string(market, 'id', '')
         name = 'SubscribeTicker'
         messageHash = name + ':' + timeframe + ':' + marketId
-        url = self.safe_string(self.safe_dict(self.urls, 'api', {}), 'ws')
+        url = self.urls['api']['ws']
         requestId = self.request_id()
         payload = {
             'OMSId': omsId,
-            'InstrumentId': self.safe_integer(market, 'id'),  # conditionally optional
+            'InstrumentId': self.safe_integer(market, 'id'),
             'Interval': self.parse_to_int(self.safe_string(self.timeframes, timeframe, timeframe)),
-            'IncludeLastCount': 100,  # the number of previous candles to retrieve in the immediate snapshot, 100 by default
+            'IncludeLastCount': 100,
         }
         request = {
-            'm': 0,  # message type, 0 request, 1 reply, 2 subscribe, 3 event, unsubscribe, 5 error
-            'i': requestId,  # sequence number identifies an individual request or request-and-response pair, to your application
-            'n': name,  # function name is the name of the function being called or that the server is responding to, the server echoes your call
-            'o': self.json(payload),  # JSON-formatted string containing the data being sent with the message
+            'm': 0,
+            'i': requestId,
+            'n': name,
+            'o': self.json(payload),
         }
         message = self.extend(request, params)
         ohlcv = await self.watch(url, messageHash, message, messageHash)
@@ -264,15 +263,15 @@ class ndax(ccxt.async_support.ndax):
         #         ]
         #     ]
         #
-        updates = {}
+        updates = self.last_update_by_market(payload, 8)
+        keys = list(self.timeframes.keys())
         for i in range(0, len(payload)):
             ohlcv = self.safe_list(payload, i)
             marketId = self.safe_string(ohlcv, 8)
             market = self.safe_market(marketId)
             symbol = self.safe_string(market, 'symbol', '')
-            marketUpdates = {}
-            self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
-            keys = list(self.timeframes.keys())
+            lastIndex = self.safe_integer(updates, marketId)
+            symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
             for j in range(0, len(keys)):
                 timeframe = keys[j]
                 interval = self.safe_string(self.timeframes, timeframe, timeframe)
@@ -280,7 +279,7 @@ class ndax(ccxt.async_support.ndax):
                 timestamp = self.safe_integer(ohlcv, 0)
                 if timestamp is None:
                     continue
-                candleTimestamp = self.parse_to_int((timestamp / duration) * duration)
+                candleTimestamp = self.parse_to_int(timestamp / duration) * duration
                 parsed = [
                     candleTimestamp,
                     self.safe_float(ohlcv, 3),
@@ -289,9 +288,15 @@ class ndax(ccxt.async_support.ndax):
                     self.safe_float(ohlcv, 4),
                     self.safe_float(ohlcv, 5),
                 ]
-                stored = self.safe_value(self.ohlcvs[symbol], timeframe, [])
-                length = len(stored)
-                previous = self.safe_value(stored, length - 1)
+                if not (timeframe in symbolOhlcvs):
+                    limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
+                    self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+                    self.ohlcvs[symbol][timeframe] = ArrayCacheByTimestamp(limit)
+                current = self.safe_dict(self.ohlcvs, symbol, {})
+                stored = current[timeframe]
+                candles = stored
+                length = len(candles)
+                previous = self.safe_list(candles, length - 1, parsed)
                 previousTimestamp = self.safe_integer(previous, 0)
                 if (length > 0) and (previousTimestamp is not None) and (previousTimestamp == candleTimestamp):
                     parsedHigh = self.safe_float(ohlcv, 1)
@@ -308,45 +313,26 @@ class ndax(ccxt.async_support.ndax):
                         low = parsedLow
                         if (previousLow is not None) and (parsedLow > previousLow):
                             low = previousLow
-                    stored[length - 1] = [
+                    stored.append([
                         candleTimestamp,
                         self.safe_float(previous, 1),
                         high,
                         low,
                         self.safe_float(ohlcv, 4),
-                        self.sum(self.safe_float(ohlcv, 5), self.safe_float(previous, 5)),
-                    ]
-                    if marketId is not None:
-                        marketUpdates[timeframe] = True
+                        sum(x for x in (self.safe_float(ohlcv, 5), self.safe_float(previous, 5)) if isinstance(x, (int, float))),
+                    ])
                 else:
                     if length > 0:
                         if (previousTimestamp is not None) and (previousTimestamp > candleTimestamp):
                             continue
                     stored.append(parsed)
-                    limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
-                    if length >= limit:
-                        stored.pop(0)
-                    if marketId is not None:
-                        marketUpdates[timeframe] = True
-                self.ohlcvs[symbol][timeframe] = stored
-            if marketId is not None:
-                updates[marketId] = marketUpdates
-        name = 'SubscribeTicker'
-        marketIds = list(updates.keys())
-        for i in range(0, len(marketIds)):
-            marketId = marketIds[i]
-            timeframes = list(updates[marketId].keys())
-            for j in range(0, len(timeframes)):
-                timeframe = timeframes[j]
-                messageHash = name + ':' + timeframe + ':' + marketId
-                market = self.safe_market(marketId)
-                symbol = self.safe_string(market, 'symbol', '')
-                stored = self.safe_list(self.safe_value(self.ohlcvs, symbol), timeframe, [])
-                client.resolve(stored, messageHash)
+                if (marketId is not None) and (lastIndex is not None) and (i >= lastIndex):
+                    messageHash = 'SubscribeTicker:' + timeframe + ':' + marketId
+                    client.resolve(stored, messageHash)
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://apidoc.ndax.io/#subscribelevel2
 
@@ -359,24 +345,24 @@ class ndax(ccxt.async_support.ndax):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
+        symbolValue = market['symbol']
         marketId = self.safe_string(market, 'id', '')
         name = 'SubscribeLevel2'
         messageHash = name + ':' + marketId
-        url = self.safe_string(self.safe_dict(self.urls, 'api', {}), 'ws')
+        url = self.urls['api']['ws']
         requestId = self.request_id()
         limitValue = 100 if (limit is None) else limit
         payload = {
             'OMSId': omsId,
-            'InstrumentId': self.safe_integer(market, 'id'),  # conditionally optional
+            'InstrumentId': self.safe_integer(market, 'id'),
             # 'Symbol': market['info']['symbol'], // conditionally optional
-            'Depth': limitValue,  # default 100
+            'Depth': limitValue,
         }
         request = {
-            'm': 0,  # message type, 0 request, 1 reply, 2 subscribe, 3 event, unsubscribe, 5 error
-            'i': requestId,  # sequence number identifies an individual request or request-and-response pair, to your application
-            'n': name,  # function name is the name of the function being called or that the server is responding to, the server echoes your call
-            'o': self.json(payload),  # JSON-formatted string containing the data being sent with the message
+            'm': 0,
+            'i': requestId,
+            'n': name,
+            'o': self.json(payload),
         }
         subscription = {
             'id': requestId,
@@ -422,9 +408,16 @@ class ndax(ccxt.async_support.ndax):
             return
         market = self.safe_market(marketId)
         symbol = self.safe_string(market, 'symbol', '')
-        orderbook = self.safe_value(self.orderbooks, symbol)
-        if orderbook is None:
+        if not (symbol in self.orderbooks):
             return
+        orderbook = self.orderbooks[symbol]
+        self.handle_book_deltas(orderbook, payload)
+        messageHash = 'SubscribeLevel2:' + marketId
+        client.resolve(orderbook, messageHash)
+
+    def handle_book_deltas(self, orderbook: object, payload: list[list]):
+        firstBidAsk = self.safe_list(payload, 0, [])
+        sides = orderbook
         # seeded from the first entry so the locals keep a typed initializer (the loop re-reads it as a no-op)
         timestamp = self.safe_integer(firstBidAsk, 2)
         nonce = self.safe_integer(firstBidAsk, 0)
@@ -447,22 +440,21 @@ class ndax(ccxt.async_support.ndax):
             price = self.safe_float(bidask, 6)
             amount = self.safe_float(bidask, 8)
             side = self.safe_integer(bidask, 9)
+            size = amount
+            if type == 2:
+                size = 0
+            elif (type != 0) and (type != 1):
+                continue
             # 0 buy, 1 sell, 2 short reserved for future use, 3 unknown
-            orderbookSide = orderbook['bids'] if (side == 0) else orderbook['asks']
-            # 0 new, 1 update, 2 remove
-            if type == 0:
-                orderbookSide.store(price, amount)
-            elif type == 1:
-                orderbookSide.store(price, amount)
-            elif type == 2:
-                orderbookSide.store(price, 0)
-        orderbook['nonce'] = nonce
-        orderbook['timestamp'] = timestamp
-        orderbook['datetime'] = self.iso8601(timestamp)
-        name = 'SubscribeLevel2'
-        messageHash = name + ':' + marketId
-        self.orderbooks[symbol] = orderbook
-        client.resolve(orderbook, messageHash)
+            if side == 0:
+                bids = sides['bids']
+                bids.store(price, size)
+            else:
+                asks = sides['asks']
+                asks.store(price, size)
+        sides['nonce'] = nonce
+        sides['timestamp'] = timestamp
+        sides['datetime'] = self.iso8601(timestamp)
 
     def handle_order_book_subscription(self, client: Client, message: dict, subscription: dict):
         #
@@ -516,11 +508,9 @@ class ndax(ccxt.async_support.ndax):
         #
         subscriptionsById = self.index_by(client.subscriptions, 'id')
         id = self.safe_integer(message, 'i')
-        subscription = None if (id is None) else self.safe_dict(subscriptionsById, id)
-        if subscription is not None:
-            method = self.safe_value(subscription, 'method')
-            if method is not None:
-                method(client, message, subscription)
+        subscription = self.safe_dict(subscriptionsById, id, {})
+        if 'method' in subscription:
+            self.handle_order_book_subscription(client, message, subscription)
 
     def handle_message(self, client: Client, message: dict):
         #
@@ -560,6 +550,6 @@ class ndax(ccxt.async_support.ndax):
             'TickerDataUpdateEvent': self.handle_ohlcv,
         }
         event = self.safe_string(message, 'n')
-        method = self.safe_value(methods, event)
-        if method is not None:
+        if (event is not None) and (event in methods):
+            method = methods[event]
             method(client, message)

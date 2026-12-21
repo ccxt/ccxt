@@ -13,7 +13,7 @@ class hibachi extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'hibachi',
             'name' => 'Hibachi',
-            'countries' => array( 'US' ),
+            'countries' => array('US'),
             'rateLimit' => 100,
             'userAgent' => $this->userAgents['chrome'],
             'certified' => false,
@@ -134,44 +134,100 @@ class hibachi extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'market/exchange-info' => array( 'cost' => 1 ),
-                        'market/inventory' => array( 'cost' => 1 ),
-                        'market/data/prices' => array( 'cost' => 1 ),
-                        'market/data/stats' => array( 'cost' => 1 ),
-                        'market/data/trades' => array( 'cost' => 1 ),
-                        'market/data/klines' => array( 'cost' => 1 ),
-                        'market/data/open-interest' => array( 'cost' => 1 ),
-                        'market/data/orderbook' => array( 'cost' => 1 ),
-                        'market/data/funding-rates' => array( 'cost' => 1 ),
-                        'exchange/utc-timestamp' => array( 'cost' => 1 ),
+                        'market/exchange-info' => array(
+                            'cost' => 1,
+                        ),
+                        'market/inventory' => array(
+                            'cost' => 1,
+                        ),
+                        'market/data/prices' => array(
+                            'cost' => 1,
+                        ),
+                        'market/data/stats' => array(
+                            'cost' => 1,
+                        ),
+                        'market/data/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'market/data/klines' => array(
+                            'cost' => 1,
+                        ),
+                        'market/data/open-interest' => array(
+                            'cost' => 1,
+                        ),
+                        'market/data/orderbook' => array(
+                            'cost' => 1,
+                        ),
+                        'market/data/funding-rates' => array(
+                            'cost' => 1,
+                        ),
+                        'exchange/utc-timestamp' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'capital/balance' => array( 'cost' => 1 ),
-                        'capital/history' => array( 'cost' => 1 ),
-                        'capital/deposit-info' => array( 'cost' => 1 ),
-                        'trade/account/info' => array( 'cost' => 1 ),
-                        'trade/account/trades' => array( 'cost' => 1 ),
-                        'trade/account/trading_history' => array( 'cost' => 1 ), // not in current docs, used by fetchLedger
-                        'trade/account/settlements_history' => array( 'cost' => 1 ),
-                        'trade/orders' => array( 'cost' => 1 ),
-                        'trade/order' => array( 'cost' => 1 ),
-                        'trade/orders/history' => array( 'cost' => 1 ),
+                        'capital/balance' => array(
+                            'cost' => 1,
+                        ),
+                        'capital/history' => array(
+                            'cost' => 1,
+                        ),
+                        'capital/deposit-info' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/account/info' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/account/trades' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/account/trading_history' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/account/settlements_history' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/order' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/orders/history' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'put' => array(
-                        'trade/order' => array( 'cost' => 1 ),
+                        'trade/order' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'trade/order' => array( 'cost' => 1 ),
-                        'trade/orders' => array( 'cost' => 1 ),
+                        'trade/order' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/orders' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'trade/order' => array( 'cost' => 1 ),
-                        'trade/orders' => array( 'cost' => 1 ),
-                        'capital/withdraw' => array( 'cost' => 1 ),
-                        'capital/transfer' => array( 'cost' => 1 ),
-                        'trade/account/leverage' => array( 'cost' => 1 ),
+                        'trade/order' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'capital/withdraw' => array(
+                            'cost' => 1,
+                        ),
+                        'capital/transfer' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/account/leverage' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -190,8 +246,7 @@ class hibachi extends Exchange {
                 ),
             ),
             'currencies' => $this->hardcoded_currencies(),
-            'options' => array(
-            ),
+            'options' => array(),
             'features' => array(
                 'default' => array(
                     'sandbox' => false,
@@ -260,24 +315,23 @@ class hibachi extends Exchange {
             'commonCurrencies' => array(),
             'exceptions' => array(
                 'exact' => array(
-                    '2' => '\\ccxt\\BadRequest', // {"errorCode":2,"message":"Invalid signature: Failed to verify signature"}
-                    '3' => '\\ccxt\\OrderNotFound', // {"errorCode":3,"message":"Not found: order ID 33","status":"failed"}
-                    '4' => '\\ccxt\\BadRequest', // {"errorCode":4,"message":"Missing accountId","status":"failed"}
+                    '2' => '\\ccxt\\BadRequest',
+                    '3' => '\\ccxt\\OrderNotFound',
+                    '4' => '\\ccxt\\BadRequest',
                 ),
-                'broad' => array(
-                ),
+                'broad' => array(),
             ),
             'precisionMode' => TICK_SIZE,
         ));
     }
 
-    public function get_account_id(): float {
+    public function get_account_id(): ?int {
         $this->check_required_credentials();
         $id = $this->parse_to_int($this->accountId);
         return $id;
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $marketId = $this->safe_string($market, 'symbol');
         $numericId = $this->safe_number($market, 'id');
         $marketType = 'swap';
@@ -379,7 +433,7 @@ class hibachi extends Exchange {
         //     "underlyingDecimals": 9,
         //     "underlyingSymbol": "ETH"
         // },
-        $rows = $this->safe_list($response, 'futureContracts');
+        $rows = $this->safe_list($response, 'futureContracts', array());
         return $this->parse_markets($rows);
     }
 
@@ -458,7 +512,7 @@ class hibachi extends Exchange {
          * @see https://api-doc.hibachi.xyz/#69aafedb-8274-4e21-bbaf-91dace8b8f31
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         $request = array(
             'accountId' => $this->get_account_id(),
@@ -543,7 +597,7 @@ class hibachi extends Exchange {
         //      }
         $marketId = $this->safe_string($trade, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $id = $this->safe_string($trade, 'id');
         $price = $this->safe_string($trade, 'price');
         $amount = $this->safe_string($trade, 'quantity');
@@ -561,7 +615,10 @@ class hibachi extends Exchange {
         } else {
             // private trades
             $side = $this->safe_string_lower($trade, 'side');
-            $fee = array( 'cost' => $this->safe_string($trade, 'fee'), 'currency' => 'USDT' );
+            $fee = array(
+                'cost' => $this->safe_string($trade, 'fee'),
+                'currency' => 'USDT',
+            );
             $orderType = $this->safe_string_lower($trade, 'orderType');
             if ($side === 'buy') {
                 $orderId = $this->safe_string($trade, 'bidOrderId');
@@ -588,13 +645,13 @@ class hibachi extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://api-doc.hibachi.xyz/#86a53bc1-d3bb-4b93-8a11-7034d4698caa
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch (maximum value is 100)
+         * @param {int} [$limit] the maximum amount of trades to fetch (maximum value is 100)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of recent [trade structures]
          */
@@ -628,14 +685,13 @@ class hibachi extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         *
          * @see https://api-doc.hibachi.xyz/#bca696ca-b9b2-4072-8864-5d6b8c09807e
          * @see https://api-doc.hibachi.xyz/#0064ca53-a2d0-41b9-8ade-6b2abf4ccb12
          *
-         * fetches a price $ticker and the related information for the past 24h
-         * @param {string} $symbol unified $symbol of the $market
+         * fetches a price ticker and the related information for the past 24h
+         * @param {string} $symbol unified symbol of the market
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -765,10 +821,10 @@ class hibachi extends Exchange {
          *
          * @see https://api-doc.hibachi.xyz/#096a8854-b918-4de8-8731-b2a28d26b96d
          *
-         * @param {string} $id the order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id the order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -792,7 +848,7 @@ class hibachi extends Exchange {
          * @see https://api-doc.hibachi.xyz/#69aafedb-8274-4e21-bbaf-91dace8b8f31
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a map of market $symbols to ~@link https://docs.ccxt.com/?id=fee-structure fee structures~
+         * @return {array} a map of market symbols to {@link https://docs.ccxt.com/?id=fee-structure fee structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -822,7 +878,7 @@ class hibachi extends Exchange {
         return $result;
     }
 
-    public function order_message(array $market, float $nonce, float $feeRate, ?string $type, ?string $side, ?float $amount, ?float $price = null) {
+    public function order_message(?array $market, ?int $nonce, float $feeRate, ?string $type, ?string $side, ?float $amount, ?float $price = null): string {
         $sideInternal = 0;
         if ($side === 'sell') {
             $sideInternal = 0;
@@ -858,20 +914,19 @@ class hibachi extends Exchange {
         $feeRateInternal16 = $this->int_to_base16($this->parse_to_int($feeRateInternal));
         $feeRatePadded = str_pad($feeRateInternal16, 16, '0', STR_PAD_LEFT);
         $encodedFeeRate = $this->base16_to_binary($feeRatePadded);
-        $encodedPrice = $this->binary_concat();
+        $encodedPrice = '';
         if ($type === 'limit') {
             $priceStr = $this->price_to_precision($this->safe_string($market, 'symbol'), $price);
             $priceInternal = Precise::string_div(Precise::string_div(Precise::string_mul(Precise::string_mul($priceStr, $priceFactor), '1e' . $this->safe_string($info, 'settlementDecimals', '')), $underlying), $one, 0);
             $price16 = $this->int_to_base16($this->parse_to_int($priceInternal));
             $pricePadded = str_pad($price16, 16, '0', STR_PAD_LEFT);
-            // @ts-expect-error
             $encodedPrice = $this->base16_to_binary($pricePadded);
         }
-        $message = $this->binary_concat($encodedNonce, $encodedMarketId, $encodedQuantity, $encodedSide, $encodedPrice, $encodedFeeRate);
+        $message = ($encodedNonce . $encodedMarketId . $encodedQuantity . $encodedSide . $encodedPrice . $encodedFeeRate);
         return $message;
     }
 
-    public function create_order_request(float $nonce, ?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
+    public function create_order_request(?int $nonce, ?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
         if ($type === null) {
             throw new ArgumentsRequired($this->id . ' requires a type argument');
         }
@@ -891,13 +946,13 @@ class hibachi extends Exchange {
             $sideInternal = 'BID';
         }
         $priceInternal = '';
-        if (($price !== null) && ($price !== 0)) {
+        if (($price !== null) && (!in_array($price, array(0, 0.0), true))) {
             $priceInternal = $this->price_to_precision($symbol, $price);
         }
         $message = $this->order_message($market, $nonce, $feeRate, $type, $side, $amount, $price);
         $signature = $this->sign_message($message, $this->privateKey);
         $request = array(
-            'symbol' => $this->safe_string($market, 'id'),
+            'symbol' => $market['id'],
             'nonce' => $nonce,
             'side' => $sideInternal,
             'orderType' => strtoupper($type),
@@ -906,7 +961,7 @@ class hibachi extends Exchange {
             'signature' => $signature,
             'maxFeesPercent' => $this->number_to_string($feeRate),
         );
-        $postOnly = $this->is_post_only(strtoupper($type) === 'MARKET', null, $params);
+        $postOnly = $this->is_post_only(strtoupper($type) === 'MARKET', false, $params);
         $reduceOnly = $this->safe_bool_2($params, 'reduceOnly', 'reduce_only');
         $timeInForce = $this->safe_string_lower($params, 'timeInForce');
         $triggerPrice = $this->safe_string_2($params, 'triggerPrice', 'stopPrice');
@@ -920,7 +975,7 @@ class hibachi extends Exchange {
         if ($triggerPrice !== null) {
             $request['triggerPrice'] = $triggerPrice;
         }
-        $paramsOmitted = $this->omit($params, array( 'reduceOnly', 'reduce_only', 'postOnly', 'timeInForce', 'stopPrice', 'triggerPrice' ));
+        $paramsOmitted = $this->omit($params, array('reduceOnly', 'reduce_only', 'postOnly', 'timeInForce', 'stopPrice', 'triggerPrice'));
         return $this->extend($request, $paramsOmitted);
     }
 
@@ -930,13 +985,13 @@ class hibachi extends Exchange {
          *
          * @see https://api-doc.hibachi.xyz/#00f6d5ad-5275-41cb-a1a8-19ed5d142124
          *
-         * @param {string} $symbol unified $symbol of the market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -958,13 +1013,13 @@ class hibachi extends Exchange {
 
     public function create_orders(array $orders, $params = array()): array {
         /**
-         * *contract only* create a list of trade $orders
+         * *contract only* create a list of trade orders
          *
          * @see https://api-doc.hibachi.xyz/#c2840b9b-f02c-44ed-937d-dc2819f135b4
          *
-         * @param {Array} $orders list of $orders to create, each object should contain the parameters required by createOrder, namely $symbol, $type, $side, $amount, $price and $params
+         * @param {Array} $orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -980,7 +1035,7 @@ class hibachi extends Exchange {
             $amount = $this->safe_number($rawOrder, 'amount');
             $price = $this->safe_number($rawOrder, 'price');
             $orderParams = $this->safe_dict($rawOrder, 'params', array());
-            $orderRequest = $this->create_order_request($nonce . $i, $symbol, $type, $side, $amount, $price, $orderParams);
+            $orderRequest = $this->create_order_request($nonce + $i, $symbol, $type, $side, $amount, $price, $orderParams);
             $orderRequest['action'] = 'place';
             $requestOrders[] = $orderRequest;
         }
@@ -1005,7 +1060,7 @@ class hibachi extends Exchange {
         return $ret;
     }
 
-    public function edit_order_request(float $nonce, ?string $id, ?string $symbol, ?string $type, ?string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
+    public function edit_order_request(?int $nonce, ?string $id, ?string $symbol, ?string $type, ?string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
         if ($type === null) {
             throw new ArgumentsRequired($this->id . ' requires a type argument');
         }
@@ -1015,9 +1070,7 @@ class hibachi extends Exchange {
         $market = $this->market($symbol);
         $takerFee = $this->safe_number($market, 'taker', 0);
         $makerFee = $this->safe_number($market, 'maker', 0);
-        $takerFeeValue = ($takerFee === null) ? 0 : $takerFee;
-        $makerFeeValue = ($makerFee === null) ? 0 : $makerFee;
-        $feeRate = $this->parse_number(Precise::string_max($this->number_to_string($takerFeeValue), $this->number_to_string($makerFeeValue)));
+        $feeRate = $this->parse_number(Precise::string_max($this->number_to_string($takerFee), $this->number_to_string($makerFee)));
         $message = $this->order_message($market, $nonce, $feeRate, $type, $side, $amount, $price);
         $signature = $this->sign_message($message, $this->privateKey);
         $request = array(
@@ -1037,14 +1090,14 @@ class hibachi extends Exchange {
          *
          * @see https://api-doc.hibachi.xyz/#94d2cdaf-1c71-440f-a981-da1112824810
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the market to create an order in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type must be 'limit'
-         * @param {string} $side 'buy' or 'sell', should stay the same with original $side
+         * @param {string} $side 'buy' or 'sell', should stay the same with original side
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1065,13 +1118,13 @@ class hibachi extends Exchange {
 
     public function edit_orders(array $orders, $params = array()): array {
         /**
-         * edit a list of trade $orders
+         * edit a list of trade orders
          *
          * @see https://api-doc.hibachi.xyz/#c2840b9b-f02c-44ed-937d-dc2819f135b4
          *
-         * @param {Array} $orders list of $orders to edit, each object should contain the parameters required by editOrder, namely $id, $symbol, $type, $side, $amount, $price and $params
+         * @param {Array} $orders list of orders to edit, each object should contain the parameters required by editOrder, namely id, symbol, type, side, amount, price and params
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1088,7 +1141,7 @@ class hibachi extends Exchange {
             $amount = $this->safe_number($rawOrder, 'amount');
             $price = $this->safe_number($rawOrder, 'price');
             $orderParams = $this->safe_dict($rawOrder, 'params', array());
-            $orderRequest = $this->edit_order_request($nonce . $i, $id, $symbol, $type, $side, $amount, $price, $orderParams);
+            $orderRequest = $this->edit_order_request($nonce + $i, $id, $symbol, $type, $side, $amount, $price, $orderParams);
             $orderRequest['action'] = 'modify';
             $requestOrders[] = $orderRequest;
         }
@@ -1127,14 +1180,13 @@ class hibachi extends Exchange {
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
-         *
          * @see https://api-doc.hibachi.xyz/#e99c4f48-e610-4b7c-b7f6-1b4bb7af0271
          *
          * cancels an open order
-         * @param {string} $id order $id
+         * @param {string} $id order id
          * @param {string} $symbol is unused
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         $request = $this->cancel_order_request($id);
         $request['accountId'] = $this->get_account_id();
@@ -1152,14 +1204,14 @@ class hibachi extends Exchange {
 
     public function cancel_orders(array $ids, ?string $symbol = null, $params = array()): array {
         /**
-         * cancel multiple $orders
+         * cancel multiple orders
          *
          * @see https://api-doc.hibachi.xyz/#c2840b9b-f02c-44ed-937d-dc2819f135b4
          *
-         * @param {string[]} $ids order $ids
-         * @param {string} [$symbol] unified market $symbol, unused
+         * @param {string[]} $ids order ids
+         * @param {string} [$symbol] unified market symbol, unused
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $orders = array();
         for ($i = 0; $i < count($ids); $i++) {
@@ -1190,13 +1242,12 @@ class hibachi extends Exchange {
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): array {
         /**
-         *
          * @see https://api-doc.hibachi.xyz/#8ed24695-016e-49b2-a72d-7511ca921fee
          *
-         * cancel all open orders in a $market
-         * @param {string} [$symbol] unified $market $symbol
+         * cancel all open orders in a market
+         * @param {string} [$symbol] unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1227,7 +1278,7 @@ class hibachi extends Exchange {
         );
     }
 
-    public function encode_withdraw_message(?float $amount, ?float $maxFees, string $address) {
+    public function encode_withdraw_message(?float $amount, ?float $maxFees, string $address): string {
         // Converting them to internal representation:
         // - Quantity: Internal = External * (10^6)
         // - maxFees: Internal = External * (10^6)
@@ -1250,7 +1301,7 @@ class hibachi extends Exchange {
         $maxFeesPadded = str_pad($maxFees16, 16, '0', STR_PAD_LEFT);
         $encodedMaxFees = $this->base16_to_binary($maxFeesPadded);
         $encodedAddress = $this->base16_to_binary($address);
-        $message = $this->binary_concat($encodedAssetId, $encodedQuantity, $encodedMaxFees, $encodedAddress);
+        $message = ($encodedAssetId . $encodedQuantity . $encodedMaxFees . $encodedAddress);
         return $message;
     }
 
@@ -1260,12 +1311,12 @@ class hibachi extends Exchange {
          *
          * @see https://api-doc.hibachi.xyz/#6421625d-3e45-45fa-be9b-d2a0e780c090
          *
-         * @param {string} $code unified currency $code, only support USDT
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code, only support USDT
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         $withdrawAddress = mb_substr($address, -40);
         // Get the withdraw fees
@@ -1315,7 +1366,10 @@ class hibachi extends Exchange {
             'amount' => $amount,
             'currency' => $code,
             'status' => 'pending',
-            'fee' => array( 'currency' => 'USDT', 'cost' => $maxFees ),
+            'fee' => array(
+                'currency' => 'USDT',
+                'cost' => $maxFees,
+            ),
             'network' => 'ARBITRUM',
             'updated' => null,
             'comment' => null,
@@ -1327,8 +1381,8 @@ class hibachi extends Exchange {
         return $this->milliseconds();
     }
 
-    public function sign_message(mixed $message, string $privateKey): string {
-        if (strlen($privateKey) === 44) {
+    public function sign_message(string $message, string $privateKey): string {
+        if (mb_strlen($privateKey) === 44) {
             // For Exchange Managed account, the key length is 44 and we use HMAC to sign the message
             return $this->hmac($message, $this->encode($privateKey), 'sha256', 'hex');
         } else {
@@ -1348,10 +1402,10 @@ class hibachi extends Exchange {
          *
          * @see https://api-doc.hibachi.xyz/#c7a64b0d-9e37-4009-93e5-2aa12e8d7e9b
          *
-         * @param {string} $symbol unified $symbol of the $market
+         * @param {string} $symbol unified symbol of the market
          * @param {int} [$limit] currently unused
          * @param {array} [$params] extra parameters to be passed -- see documentation link above
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1407,15 +1461,14 @@ class hibachi extends Exchange {
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://api-doc.hibachi.xyz/#0adbf143-189f-40e0-afdc-88af4cba3c79
          *
-         * fetch all $trades made by the user
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
-         * @param {int} [$limit] the maximum number of $trades structures to retrieve
+         * fetch all trades made by the user
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch trades for
+         * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1424,7 +1477,9 @@ class hibachi extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $request = array( 'accountId' => $this->get_account_id() );
+        $request = array(
+            'accountId' => $this->get_account_id(),
+        );
         $response = $this->privateGetTradeAccountTrades($this->extend($request, $params));
         //
         // {
@@ -1485,11 +1540,11 @@ class hibachi extends Exchange {
          *
          * @see https://api-doc.hibachi.xyz/#3243f8a0-086c-44c5-ab8a-71bbb7bab403
          *
-         * @param {string} [$symbol] unified $market $symbol to filter by
+         * @param {string} [$symbol] unified market symbol to filter by
          * @param {int} [$since] millisecond timestamp of the earliest order
          * @param {int} [$limit] the maximum number of open orders to return
          * @param {array} [$params] extra parameters
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1536,18 +1591,18 @@ class hibachi extends Exchange {
     public function fetch_orders_by_status(?string $status, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
          * @ignore
-         * fetch $orders filtered by terminal $status
+         * fetch orders filtered by terminal status
          *
          * @see https://api-doc.hibachi.xyz/#0ca35e79-a80e-4a91-bd32-de3fc2b0b1fa
          *
-         * @param {string} $status exchange specific terminal $status
-         * @param {string} [$symbol] unified $market $symbol to filter by
+         * @param {string} $status exchange specific terminal status
+         * @param {string} [$symbol] unified market symbol to filter by
          * @param {int} [$since] timestamp in ms of the earliest order
-         * @param {int} [$limit] the maximum number of $orders to return
+         * @param {int} [$limit] the maximum number of orders to return
          * @param {array} [$params] extra parameters
-         * @param {int} [$params->until] timestamp in ms of the latest order
-         * @param {string} [$params->cursorOrderId] pagination cursor, returns $orders with orderId strictly less than this value
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {int} [$params.until] timestamp in ms of the latest order
+         * @param {string} [$params.cursorOrderId] pagination cursor, returns orders with orderId strictly less than this value
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1603,17 +1658,17 @@ class hibachi extends Exchange {
 
     public function fetch_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches information on multiple closed $orders made by the user
+         * fetches information on multiple closed orders made by the user
          *
          * @see https://api-doc.hibachi.xyz/#0ca35e79-a80e-4a91-bd32-de3fc2b0b1fa
          *
-         * @param {string} [$symbol] unified market $symbol of the $orders
+         * @param {string} [$symbol] unified market symbol of the orders
          * @param {int} [$since] timestamp in ms of the earliest order
          * @param {int} [$limit] the maximum number of closed order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest order
-         * @param {string} [$params->cursorOrderId] pagination cursor, returns $orders with orderId strictly less than this value
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {int} [$params.until] timestamp in ms of the latest order
+         * @param {string} [$params.cursorOrderId] pagination cursor, returns orders with orderId strictly less than this value
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $orders = $this->fetch_orders_by_status('filled', $symbol, $since, $limit, $params);
         $filtered = $this->filter_by($orders, 'status', 'closed');
@@ -1622,17 +1677,17 @@ class hibachi extends Exchange {
 
     public function fetch_canceled_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches information on multiple canceled $orders made by the user
+         * fetches information on multiple canceled orders made by the user
          *
          * @see https://api-doc.hibachi.xyz/#0ca35e79-a80e-4a91-bd32-de3fc2b0b1fa
          *
-         * @param {string} [$symbol] unified market $symbol of the $orders
+         * @param {string} [$symbol] unified market symbol of the orders
          * @param {int} [$since] timestamp in ms of the earliest order
          * @param {int} [$limit] the maximum number of canceled order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest order
-         * @param {string} [$params->cursorOrderId] pagination cursor, returns $orders with orderId strictly less than this value
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {int} [$params.until] timestamp in ms of the latest order
+         * @param {string} [$params.cursorOrderId] pagination cursor, returns orders with orderId strictly less than this value
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         $orders = $this->fetch_orders_by_status(null, $symbol, $since, $limit, $params);
         $filtered = $this->filter_by($orders, 'status', 'canceled');
@@ -1641,16 +1696,15 @@ class hibachi extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://api-doc.hibachi.xyz/#4f0eacec-c61e-4d51-afb3-23c51c2c6bac
          *
          * fetches historical candlestick data containing the close, high, low, open prices, interval and the volumeNotional
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -1693,9 +1747,9 @@ class hibachi extends Exchange {
          *
          * @see https://api-doc.hibachi.xyz/#69aafedb-8274-4e21-bbaf-91dace8b8f31
          *
-         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {string[]} [$symbols] list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1806,11 +1860,13 @@ class hibachi extends Exchange {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
         $url = $apiUrl . $endpoint;
-        $headersValue = array( 'Hibachi-Client' => 'HibachiCCXT/unversioned' );
+        $headersValue = array(
+            'Hibachi-Client' => 'HibachiCCXT/unversioned',
+        );
         if ($method === 'GET') {
             $request = $this->omit($params, $this->extract_params($path));
             $query = $this->urlencode($request);
-            if (strlen($query) !== 0) {
+            if (mb_strlen($query) !== 0) {
                 $url .= '?' . $query;
             }
         }
@@ -1826,10 +1882,15 @@ class hibachi extends Exchange {
             $this->check_required_credentials();
             $headersValue['Authorization'] = $this->apiKey;
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResult, 'headers' => $headersValue );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyResult,
+            'headers' => $headersValue,
+        );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }
@@ -1858,7 +1919,7 @@ class hibachi extends Exchange {
             'transfer-in' => 'transfer',
             'transfer-out' => 'transfer',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function parse_transaction_status(?string $status): ?string {
@@ -1893,7 +1954,10 @@ class hibachi extends Exchange {
                 $direction = 'in';
             }
             $amount = $this->parse_number($amountStr);
-            $fee = array( 'currency' => 'USDT', 'cost' => $this->safe_number($item, 'fee') );
+            $fee = array(
+                'currency' => 'USDT',
+                'cost' => $this->safe_number($item, 'fee'),
+            );
             $status = 'ok';
         } else {
             // response from CapitalHistory
@@ -1911,7 +1975,7 @@ class hibachi extends Exchange {
         }
         return $this->safe_ledger_entry(array(
             'id' => $this->safe_string($item, 'id'),
-            'currency' => $this->currency('USDT'),
+            'currency' => 'USDT',
             'account' => $this->number_to_string($this->accountId),
             'referenceAccount' => $referenceAccount,
             'referenceId' => $referenceId,
@@ -1934,17 +1998,19 @@ class hibachi extends Exchange {
          *
          * @see https://api-doc.hibachi.xyz/#35125e3f-d154-4bfd-8276-a48bb1c62020
          *
-         * @param {string} [$code] unified $currency $code, default is null
-         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is null
-         * @param {int} [$limit] max number of ledger entries to return, default is null
+         * @param {string} [$code] unified currency code, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is undefined
+         * @param {int} [$limit] max number of ledger entries to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $currency = $this->currency('USDT');
-        $request = array( 'accountId' => $this->get_account_id() );
+        $request = array(
+            'accountId' => $this->get_account_id(),
+        );
         $rawPromises = array(
             $this->privateGetCapitalHistory($this->extend($request, $params)),
             $this->privateGetTradeAccountTradingHistory($this->extend($request, $params)),
@@ -2033,20 +2099,20 @@ class hibachi extends Exchange {
         // }
         //
         $rowsTradingHistory = $this->safe_list($responseTradingHistory, 'tradingHistory', array());
-        $rows = $this->array_concat($rowsCapitalHistory, $rowsTradingHistory);
+        $rows = array_merge($rowsCapitalHistory, $rowsTradingHistory);
         return $this->parse_ledger($rows, $currency, $since, $limit, $params);
     }
 
     public function fetch_deposit_address(string $code, $params = array()): array {
         /**
-         * fetch deposit address for given currency and chain. currently, we have a single EVM address across multiple EVM chains. Note => This method is currently only supported for trustless accounts
+         * fetch deposit address for given currency and chain. currently, we have a single EVM address across multiple EVM chains. Note: This method is currently only supported for trustless accounts
          *
          * @see https://api-doc.hibachi.xyz/#6fa35580-3d45-4b59-854d-c9326db06af5
          *
-         * @param {string} $code unified currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters for API
-         * @param {string} [$params->publicKey] your public key, you can get it from UI after creating API key
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @param {string} [$params.publicKey] your public key, you can get it from UI after creating API key
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         $request = array(
             'publicKey' => $this->safe_string($params, 'publicKey'),
@@ -2078,7 +2144,7 @@ class hibachi extends Exchange {
             'txid' => $this->safe_string($transaction, 'transactionHash'),
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
-            'network' => 'ARBITRUM', // Currently the exchange only exists on Arbitrum,
+            'network' => 'ARBITRUM',
             'address' => $address,
             'addressTo' => $address,
             'addressFrom' => null,
@@ -2102,11 +2168,11 @@ class hibachi extends Exchange {
          *
          * @see https://api-doc.hibachi.xyz/#35125e3f-d154-4bfd-8276-a48bb1c62020
          *
-         * @param {string} [$code] unified $currency $code
+         * @param {string} [$code] unified currency code
          * @param {int} [$since] timestamp in ms of the earliest transaction
-         * @param {int} [$limit] the maximum number of $transactions to return
+         * @param {int} [$limit] the maximum number of transactions to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         $currency = $this->safe_currency($code);
         $request = array(
@@ -2150,15 +2216,15 @@ class hibachi extends Exchange {
 
     public function fetch_deposits(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch $deposits made to account
+         * fetch deposits made to account
          *
          * @see https://api-doc.hibachi.xyz/#35125e3f-d154-4bfd-8276-a48bb1c62020
          *
-         * @param {string} [$code] unified currency $code
+         * @param {string} [$code] unified currency code
          * @param {int} [$since] filter by earliest timestamp (ms)
-         * @param {int} [$limit] maximum number of $deposits to be returned
+         * @param {int} [$limit] maximum number of deposits to be returned
          * @param {array} [$params] extra parameters to be passed to API
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         $transactions = $this->fetch_deposits_withdrawals($code, $since, null, $params);
         $deposits = $this->filter_by($transactions, 'type', 'deposit');
@@ -2167,15 +2233,15 @@ class hibachi extends Exchange {
 
     public function fetch_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch $withdrawals made from account
+         * fetch withdrawals made from account
          *
          * @see https://api-doc.hibachi.xyz/#35125e3f-d154-4bfd-8276-a48bb1c62020
          *
-         * @param {string} [$code] unified currency $code
+         * @param {string} [$code] unified currency code
          * @param {int} [$since] filter by earliest timestamp (ms)
          * @param {int} [$limit] maximum number of deposits to be returned
          * @param {array} [$params] extra parameters to be passed to API
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         $transactions = $this->fetch_deposits_withdrawals($code, $since, null, $params);
         $withdrawals = $this->filter_by($transactions, 'type', 'withdrawal');
@@ -2208,7 +2274,8 @@ class hibachi extends Exchange {
     public function parse_settlements(array $settlements, ?array $market = null): array {
         $result = array();
         for ($i = 0; $i < count($settlements); $i++) {
-            $result[] = $this->parse_settlement($settlements[$i], $market);
+            $settlementRow = $this->extend(array(), $settlements[$i]);
+            $result[] = $this->parse_settlement($settlementRow, $market);
         }
         return $result;
     }
@@ -2219,12 +2286,12 @@ class hibachi extends Exchange {
          *
          * @see https://api-doc.hibachi.xyz/#28185336-04b7-4480-bcc8-a33516ad458b
          *
-         * @param {string} [$symbol] unified $market $symbol of the settlement history
+         * @param {string} [$symbol] unified market symbol of the settlement history
          * @param {int} [$since] timestamp in ms of the earliest settlement
-         * @param {int} [$limit] the maximum number of $settlements to retrieve
+         * @param {int} [$limit] the maximum number of settlements to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest settlement
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=settlement-history-structure settlement history objects~
+         * @param {int} [$params.until] timestamp in ms of the latest settlement
+         * @return {array[]} a list of {@link https://docs.ccxt.com/#/?id=settlement-history-structure settlement history objects}
          */
         $this->load_markets();
         $market = null;
@@ -2235,7 +2302,7 @@ class hibachi extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
             $request['contractId'] = $market['numericId'];
-            $symbolResolved = $this->safe_string($market, 'symbol');
+            $symbolResolved = $market['symbol'];
         }
         if ($since !== null) {
             $request['startTime'] = $this->parse_to_int($since / 1000);
@@ -2291,9 +2358,9 @@ class hibachi extends Exchange {
          *
          * @see https://api-doc.hibachi.xyz/#bc34e8ae-e094-4802-8d56-3efe3a7bad49
          *
-         * @param {string} $symbol unified CCXT $market $symbol
+         * @param {string} $symbol unified CCXT market symbol
          * @param {array} [$params] exchange specific parameters
-         * @return {array} an open interest structurearray(@link https://docs.ccxt.com/?id=open-interest-structure)
+         * @return {array} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2319,13 +2386,13 @@ class hibachi extends Exchange {
 
     public function fetch_funding_rate(string $symbol, $params = array()): array {
         /**
-         * fetch the current $funding rate
+         * fetch the current funding rate
          *
          * @see https://api-doc.hibachi.xyz/#bca696ca-b9b2-4072-8864-5d6b8c09807e
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$funding-rate-structure $funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2346,17 +2413,18 @@ class hibachi extends Exchange {
         //     "markPrice": "3514.288858",
         //     "spotPrice": "3514.715000",
         //     "symbol": "ETH/USDT-P",
+        //     "timestampMs": 1712707190000,
         //     "tradePrice": "2372.746570"
         // }
         //
         $funding = $this->safe_dict($response, 'fundingRateEstimation', array());
-        $timestamp = $this->milliseconds();
+        $timestamp = $this->safe_integer($response, 'timestampMs');
         $nextFundingTimestamp = $this->safe_integer_product($funding, 'nextFundingTimestamp', 1000);
         return array(
-            'info' => $funding,
+            'info' => $response,
             'symbol' => $market['symbol'],
-            'markPrice' => null,
-            'indexPrice' => null,
+            'markPrice' => $this->safe_number($response, 'markPrice'),
+            'indexPrice' => $this->safe_number($response, 'spotPrice'),
             'interestRate' => $this->parse_number('0'),
             'estimatedSettlePrice' => null,
             'timestamp' => $timestamp,
@@ -2370,7 +2438,7 @@ class hibachi extends Exchange {
             'previousFundingRate' => null,
             'previousFundingTimestamp' => null,
             'previousFundingDatetime' => null,
-            'interval' => '8h',
+            'interval' => '1h',
         );
     }
 
@@ -2380,11 +2448,11 @@ class hibachi extends Exchange {
          *
          * @see https://api-doc.hibachi.xyz/#079586af-0d94-41ea-99bb-7afcd93bf438
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding rate history for
-         * @param {int} [$since] $timestamp in ms of the earliest funding rate to fetch
-         * @param {int} [$limit] the maximum amount of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~ to fetch
+         * @param {string} $symbol unified symbol of the market to fetch the funding rate history for
+         * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch
+         * @param {int} [$limit] the maximum amount of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures} to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($this->markets === null) {
             $this->load_markets();

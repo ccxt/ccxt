@@ -7,9 +7,9 @@ import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCacheByTimestamp
 from ccxt.base.types import Int, Strings, Ticker, Tickers
 from ccxt.async_support.base.ws.client import Client
-from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import NotSupported
 from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import ExchangeError
 
 
 class mudrex(ccxt.async_support.mudrex):
@@ -36,20 +36,20 @@ class mudrex(ccxt.async_support.mudrex):
             },
         })
 
-    def ping(self, client: Client):
+    def ping(self, client: Client) -> dict:
         return {
             'id': self.request_id(),
             'method': 'PING',
         }
 
-    def request_id(self) -> float:
-        reqid = self.sum(self.safe_integer(self.options, 'correlationId', 0), 1)
+    def request_id(self) -> int:
+        reqid = (self.safe_integer(self.options, 'correlationId', 0) + 1)
         self.options['correlationId'] = reqid
         return reqid
 
     def set_broker_headers(self):
         """
- @ignore
+        @ignore
         injects the broker Partner-Id into the websocket connection headers
         """
         brokerId = self.safe_string(self.options, 'broker')
@@ -180,7 +180,7 @@ class mudrex(ccxt.async_support.mudrex):
         tf = self.find_timeframe(interval)
         data = self.safe_dict(message, 'data', {})
         s = self.safe_string(data, 's')
-        if s is None:
+        if (s is None) or (tf is None):
             return
         market = self.safe_market(s.upper())
         symbol = market['symbol']
@@ -192,13 +192,12 @@ class mudrex(ccxt.async_support.mudrex):
             self.safe_number(data, 'c'),
             self.safe_number(data, 'v'),
         ]
-        self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
-        stored = self.safe_value(self.safe_dict(self.ohlcvs, symbol), tf)
-        if stored is None:
+        symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
+        if not (tf in symbolOhlcvs):
             limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
-            stored = ArrayCacheByTimestamp(limit)
-            if symbol is not None and tf is not None:
-                self.ohlcvs[symbol][tf] = stored
+            self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+            self.ohlcvs[symbol][tf] = ArrayCacheByTimestamp(limit)
+        stored = self.ohlcvs[symbol][tf]
         stored.append(parsed)
         messageHash = stream
         client.resolve(stored, messageHash)

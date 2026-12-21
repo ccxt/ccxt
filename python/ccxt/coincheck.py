@@ -6,11 +6,11 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.coincheck import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currency, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Status, Str, Ticker, Trade, TradingFees, Transaction
-from ccxt.base.errors import ExchangeError
+from ccxt.base.types import Balances, Bool, Currency, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Status, Str, Ticker, Trade, TradingFees, Transaction
 from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import ExchangeError
 from ccxt.base.decimal_to_precision import TICK_SIZE
 
 
@@ -117,65 +117,162 @@ class coincheck(Exchange, ImplicitAPI):
                 },
                 'www': 'https://coincheck.com',
                 'doc': 'https://coincheck.com/documents/exchange/api',
-                'fees': [
-                    'https://coincheck.com/exchange/fee',
-                    'https://coincheck.com/info/fee',
-                ],
+                'fees': ['https://coincheck.com/exchange/fee', 'https://coincheck.com/info/fee'],
             },
             'api': {
                 'public': {
                     'get': {
-                        'exchange/orders/rate': {'cost': 1},
-                        'exchange_status': {'cost': 1},
-                        'order_books': {'cost': 1},
-                        'rate/{pair}': {'cost': 1},
-                        'ticker': {'cost': 1},
-                        'trades': {'cost': 1},
+                        'exchange/orders/rate': {
+                            'cost': 1,
+                        },
+                        'exchange_status': {
+                            'cost': 1,
+                        },
+                        'order_books': {
+                            'cost': 1,
+                        },
+                        'rate/{pair}': {
+                            'cost': 1,
+                        },
+                        'ticker': {
+                            'cost': 1,
+                        },
+                        'trades': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'accounts': {'cost': 1},
-                        'accounts/balance': {'cost': 1},
-                        'accounts/leverage_balance': {'cost': 1},
-                        'bank_accounts': {'cost': 1},
-                        'deposit_money': {'cost': 1},
-                        'exchange/orders/{id}': {'cost': 1},
-                        'exchange/orders/opens': {'cost': 1},
-                        'exchange/orders/cancel_status': {'cost': 1},
-                        'exchange/orders/transactions': {'cost': 1},
-                        'exchange/orders/transactions_pagination': {'cost': 1},
-                        'exchange/leverage/positions': {'cost': 1},
-                        'lending/borrows/matches': {'cost': 1},
-                        'send_money': {'cost': 1},
-                        'withdraws': {'cost': 1},
+                        'accounts': {
+                            'cost': 1,
+                        },
+                        'accounts/balance': {
+                            'cost': 1,
+                        },
+                        'accounts/leverage_balance': {
+                            'cost': 1,
+                        },
+                        'bank_accounts': {
+                            'cost': 1,
+                        },
+                        'deposit_money': {
+                            'cost': 1,
+                        },
+                        'exchange/orders/{id}': {
+                            'cost': 1,
+                        },
+                        'exchange/orders/opens': {
+                            'cost': 1,
+                        },
+                        'exchange/orders/cancel_status': {
+                            'cost': 1,
+                        },
+                        'exchange/orders/transactions': {
+                            'cost': 1,
+                        },
+                        'exchange/orders/transactions_pagination': {
+                            'cost': 1,
+                        },
+                        'exchange/leverage/positions': {
+                            'cost': 1,
+                        },
+                        'lending/borrows/matches': {
+                            'cost': 1,
+                        },
+                        'send_money': {
+                            'cost': 1,
+                        },
+                        'withdraws': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'bank_accounts': {'cost': 1},
-                        'deposit_money/{id}/fast': {'cost': 1},
-                        'exchange/orders': {'cost': 1},
-                        'exchange/transfers/to_leverage': {'cost': 1},
-                        'exchange/transfers/from_leverage': {'cost': 1},
-                        'lending/borrows': {'cost': 1},
-                        'lending/borrows/{id}/repay': {'cost': 1},
-                        'send_money': {'cost': 1},
-                        'withdraws': {'cost': 1},
+                        'bank_accounts': {
+                            'cost': 1,
+                        },
+                        'deposit_money/{id}/fast': {
+                            'cost': 1,
+                        },
+                        'exchange/orders': {
+                            'cost': 1,
+                        },
+                        'exchange/transfers/to_leverage': {
+                            'cost': 1,
+                        },
+                        'exchange/transfers/from_leverage': {
+                            'cost': 1,
+                        },
+                        'lending/borrows': {
+                            'cost': 1,
+                        },
+                        'lending/borrows/{id}/repay': {
+                            'cost': 1,
+                        },
+                        'send_money': {
+                            'cost': 1,
+                        },
+                        'withdraws': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'bank_accounts/{id}': {'cost': 1},
-                        'exchange/orders/{id}': {'cost': 1},
-                        'withdraws/{id}': {'cost': 1},
+                        'bank_accounts/{id}': {
+                            'cost': 1,
+                        },
+                        'exchange/orders/{id}': {
+                            'cost': 1,
+                        },
+                        'withdraws/{id}': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
             'markets': {
-                'BTC/JPY': self.safe_market_structure({'id': 'btc_jpy', 'symbol': 'BTC/JPY', 'base': 'BTC', 'quote': 'JPY', 'baseId': 'btc', 'quoteId': 'jpy', 'type': 'spot', 'spot': True}),  # the only real pair
+                'BTC/JPY': self.safe_market_structure({
+                    'id': 'btc_jpy',
+                    'symbol': 'BTC/JPY',
+                    'base': 'BTC',
+                    'quote': 'JPY',
+                    'baseId': 'btc',
+                    'quoteId': 'jpy',
+                    'type': 'spot',
+                    'spot': True,
+                }),
                 # 'ETH/JPY': { 'id': 'eth_jpy', 'symbol': 'ETH/JPY', 'base': 'ETH', 'quote': 'JPY', 'baseId': 'eth', 'quoteId': 'jpy' },
-                'ETC/JPY': self.safe_market_structure({'id': 'etc_jpy', 'symbol': 'ETC/JPY', 'base': 'ETC', 'quote': 'JPY', 'baseId': 'etc', 'quoteId': 'jpy', 'type': 'spot', 'spot': True}),
+                'ETC/JPY': self.safe_market_structure({
+                    'id': 'etc_jpy',
+                    'symbol': 'ETC/JPY',
+                    'base': 'ETC',
+                    'quote': 'JPY',
+                    'baseId': 'etc',
+                    'quoteId': 'jpy',
+                    'type': 'spot',
+                    'spot': True,
+                }),
                 # 'DAO/JPY': { 'id': 'dao_jpy', 'symbol': 'DAO/JPY', 'base': 'DAO', 'quote': 'JPY', 'baseId': 'dao', 'quoteId': 'jpy' },
                 # 'LSK/JPY': { 'id': 'lsk_jpy', 'symbol': 'LSK/JPY', 'base': 'LSK', 'quote': 'JPY', 'baseId': 'lsk', 'quoteId': 'jpy' },
-                'FCT/JPY': self.safe_market_structure({'id': 'fct_jpy', 'symbol': 'FCT/JPY', 'base': 'FCT', 'quote': 'JPY', 'baseId': 'fct', 'quoteId': 'jpy', 'type': 'spot', 'spot': True}),
-                'MONA/JPY': self.safe_market_structure({'id': 'mona_jpy', 'symbol': 'MONA/JPY', 'base': 'MONA', 'quote': 'JPY', 'baseId': 'mona', 'quoteId': 'jpy', 'type': 'spot', 'spot': True}),
+                'FCT/JPY': self.safe_market_structure({
+                    'id': 'fct_jpy',
+                    'symbol': 'FCT/JPY',
+                    'base': 'FCT',
+                    'quote': 'JPY',
+                    'baseId': 'fct',
+                    'quoteId': 'jpy',
+                    'type': 'spot',
+                    'spot': True,
+                }),
+                'MONA/JPY': self.safe_market_structure({
+                    'id': 'mona_jpy',
+                    'symbol': 'MONA/JPY',
+                    'base': 'MONA',
+                    'quote': 'JPY',
+                    'baseId': 'mona',
+                    'quoteId': 'jpy',
+                    'type': 'spot',
+                    'spot': True,
+                }),
                 # 'XMR/JPY': { 'id': 'xmr_jpy', 'symbol': 'XMR/JPY', 'base': 'XMR', 'quote': 'JPY', 'baseId': 'xmr', 'quoteId': 'jpy' },
                 # 'REP/JPY': { 'id': 'rep_jpy', 'symbol': 'REP/JPY', 'base': 'REP', 'quote': 'JPY', 'baseId': 'rep', 'quoteId': 'jpy' },
                 # 'XRP/JPY': { 'id': 'xrp_jpy', 'symbol': 'XRP/JPY', 'base': 'XRP', 'quote': 'JPY', 'baseId': 'xrp', 'quoteId': 'jpy' },
@@ -184,27 +281,27 @@ class coincheck(Exchange, ImplicitAPI):
                 # 'LTC/JPY': { 'id': 'ltc_jpy', 'symbol': 'LTC/JPY', 'base': 'LTC', 'quote': 'JPY', 'baseId': 'ltc', 'quoteId': 'jpy' },
                 # 'DASH/JPY': { 'id': 'dash_jpy', 'symbol': 'DASH/JPY', 'base': 'DASH', 'quote': 'JPY', 'baseId': 'dash', 'quoteId': 'jpy' },
                 # 'ETH/BTC': { 'id': 'eth_btc', 'symbol': 'ETH/BTC', 'base': 'ETH', 'quote': 'BTC', 'baseId': 'eth', 'quoteId': 'btc' },
-                'ETC/BTC': self.safe_market_structure({'id': 'etc_btc', 'symbol': 'ETC/BTC', 'base': 'ETC', 'quote': 'BTC', 'baseId': 'etc', 'quoteId': 'btc', 'type': 'spot', 'spot': True}),
-                # 'LSK/BTC': { 'id': 'lsk_btc', 'symbol': 'LSK/BTC', 'base': 'LSK', 'quote': 'BTC', 'baseId': 'lsk', 'quoteId': 'btc' },
-                # 'FCT/BTC': { 'id': 'fct_btc', 'symbol': 'FCT/BTC', 'base': 'FCT', 'quote': 'BTC', 'baseId': 'fct', 'quoteId': 'btc' },
-                # 'XMR/BTC': { 'id': 'xmr_btc', 'symbol': 'XMR/BTC', 'base': 'XMR', 'quote': 'BTC', 'baseId': 'xmr', 'quoteId': 'btc' },
-                # 'REP/BTC': { 'id': 'rep_btc', 'symbol': 'REP/BTC', 'base': 'REP', 'quote': 'BTC', 'baseId': 'rep', 'quoteId': 'btc' },
-                # 'XRP/BTC': { 'id': 'xrp_btc', 'symbol': 'XRP/BTC', 'base': 'XRP', 'quote': 'BTC', 'baseId': 'xrp', 'quoteId': 'btc' },
-                # 'ZEC/BTC': { 'id': 'zec_btc', 'symbol': 'ZEC/BTC', 'base': 'ZEC', 'quote': 'BTC', 'baseId': 'zec', 'quoteId': 'btc' },
-                # 'XEM/BTC': { 'id': 'xem_btc', 'symbol': 'XEM/BTC', 'base': 'XEM', 'quote': 'BTC', 'baseId': 'xem', 'quoteId': 'btc' },
-                # 'LTC/BTC': { 'id': 'ltc_btc', 'symbol': 'LTC/BTC', 'base': 'LTC', 'quote': 'BTC', 'baseId': 'ltc', 'quoteId': 'btc' },
-                # 'DASH/BTC': { 'id': 'dash_btc', 'symbol': 'DASH/BTC', 'base': 'DASH', 'quote': 'BTC', 'baseId': 'dash', 'quoteId': 'btc' },
+                'ETC/BTC': self.safe_market_structure({
+                    'id': 'etc_btc',
+                    'symbol': 'ETC/BTC',
+                    'base': 'ETC',
+                    'quote': 'BTC',
+                    'baseId': 'etc',
+                    'quoteId': 'btc',
+                    'type': 'spot',
+                    'spot': True,
+                }),
             },
             'features': {
                 'spot': {
                     'sandbox': False,
                     'createOrder': {
                         'marginMode': False,
-                        'triggerPrice': False,  # todo
+                        'triggerPrice': False,
                         'triggerPriceType': None,
                         'triggerDirection': False,
-                        'stopLossPrice': False,  # todo
-                        'takeProfitPrice': False,  # todo
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
                         'timeInForce': {
                             'IOC': False,
@@ -260,15 +357,17 @@ class coincheck(Exchange, ImplicitAPI):
             'precisionMode': TICK_SIZE,
             'exceptions': {
                 'exact': {
-                    'disabled API Key': AuthenticationError,  # {"success":false,"error":"disabled API Key"}'
-                    'invalid authentication': AuthenticationError,  # {"success":false,"error":"invalid authentication"}
+                    'disabled API Key': AuthenticationError,
+                    'invalid authentication': AuthenticationError,
                 },
                 'broad': {},
             },
         })
 
     def parse_balance(self, response: dict) -> Balances:
-        result = {'info': response}
+        result = {
+            'info': response,
+        }
         codes = list(self.currencies.keys())
         for i in range(0, len(codes)):
             code = codes[i]
@@ -364,7 +463,9 @@ class coincheck(Exchange, ImplicitAPI):
         parsedOrders = self.parse_orders(rawOrders, market, since, limit)
         result = []
         for i in range(0, len(parsedOrders)):
-            result.append(self.extend(parsedOrders[i], {'status': 'open'}))
+            result.append(self.extend(parsedOrders[i], {
+                'status': 'open',
+            }))
         return result
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
@@ -388,7 +489,6 @@ class coincheck(Exchange, ImplicitAPI):
         amount = self.safe_string(order, 'pending_amount')
         remaining = self.safe_string(order, 'pending_amount')
         price = self.safe_string(order, 'rate')
-        status = None
         marketId = self.safe_string(order, 'pair')
         symbol = self.safe_symbol(marketId, market, '_')
         return self.safe_order({
@@ -404,7 +504,7 @@ class coincheck(Exchange, ImplicitAPI):
             'type': None,
             'timeInForce': None,
             'postOnly': None,
-            'status': status,
+            'status': None,
             'symbol': symbol,
             'price': price,
             'triggerPrice': None,
@@ -417,7 +517,7 @@ class coincheck(Exchange, ImplicitAPI):
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://coincheck.com/documents/exchange/api#order-book
 
@@ -541,9 +641,9 @@ class coincheck(Exchange, ImplicitAPI):
         priceString = self.safe_string(trade, 'rate')
         marketId = self.safe_string(trade, 'pair')
         marketResolved = self.safe_market(marketId, market, '_')
-        baseId = marketResolved['baseId']
-        quoteId = marketResolved['quoteId']
-        symbol = marketResolved['symbol']
+        baseId = self.safe_string(marketResolved, 'baseId')
+        quoteId = self.safe_string(marketResolved, 'quoteId')
+        symbol = self.safe_string(marketResolved, 'symbol')
         takerOrMaker = None
         amountString = None
         costString = None
@@ -759,7 +859,7 @@ class coincheck(Exchange, ImplicitAPI):
         https://coincheck.com/documents/exchange/api#order-cancel
 
         :param str id: order id
-        :param str symbol: not used by cancelOrder()
+        :param str symbol: not used by cancelOrder ()
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -821,7 +921,9 @@ class coincheck(Exchange, ImplicitAPI):
         #   ]
         # }
         data = self.safe_list(response, 'deposits', [])
-        return self.parse_transactions(data, currency, since, limit, {'type': 'deposit'})
+        return self.parse_transactions(data, currency, since, limit, {
+            'type': 'deposit',
+        })
 
     def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
@@ -866,7 +968,9 @@ class coincheck(Exchange, ImplicitAPI):
         #   ]
         # }
         data = self.safe_list(response, 'data', [])
-        return self.parse_transactions(data, currency, since, limit, {'type': 'withdrawal'})
+        return self.parse_transactions(data, currency, since, limit, {
+            'type': 'withdrawal',
+        })
 
     def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
@@ -953,9 +1057,9 @@ class coincheck(Exchange, ImplicitAPI):
         apiName = api[0]
         bodySigned = None
         headersSigned = None
-        apiUrl = self.safe_string(self.urls['api'], 'rest')
+        apiUrl = self.urls['api']['rest']
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + '/' + self.implode_params(path, params)
         query = self.omit(params, self.extract_params(path))
         hasQuery = len(query) > 0
@@ -969,10 +1073,9 @@ class coincheck(Exchange, ImplicitAPI):
             if method == 'GET':
                 if hasQuery:
                     url += '?' + self.urlencode(self.keysort(query))
-            else:
-                if hasQuery:
-                    queryString = self.urlencode(self.keysort(query))
-                    bodySigned = queryString
+            elif hasQuery:
+                queryString = self.urlencode(self.keysort(query))
+                bodySigned = queryString
             auth = nonce + url + queryString
             headersSigned = {
                 'Content-Type': 'application/x-www-form-urlencoded',
@@ -982,9 +1085,14 @@ class coincheck(Exchange, ImplicitAPI):
             }
         headersResolved = headersSigned
         bodyResolved = bodySigned
-        return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved}
+        return {
+            'url': url,
+            'method': method,
+            'body': bodyResolved,
+            'headers': headersResolved,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         #

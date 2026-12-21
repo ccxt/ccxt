@@ -487,7 +487,7 @@ class alpaca extends alpaca$1["default"] {
      * @method
      * @name alpaca#fetchMarkets
      * @description retrieves data on all markets for alpaca
-     * @see https://docs.alpaca.markets/reference/get-v2-assets
+     * @see https://docs.alpaca.markets/reference/get-v2-assets-1
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of objects representing market data
      */
@@ -626,8 +626,8 @@ class alpaca extends alpaca$1["default"] {
      * @method
      * @name alpaca#fetchTrades
      * @description get the list of most recent trades for a particular symbol
-     * @see https://docs.alpaca.markets/reference/cryptotrades
-     * @see https://docs.alpaca.markets/reference/cryptolatesttrades
+     * @see https://docs.alpaca.markets/reference/cryptotrades-1
+     * @see https://docs.alpaca.markets/reference/cryptolatesttrades-1
      * @param {string} symbol unified symbol of the market to fetch trades for
      * @param {int} [since] timestamp in ms of the earliest trade to fetch
      * @param {int} [limit] the maximum amount of trades to fetch
@@ -641,7 +641,7 @@ class alpaca extends alpaca$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const marketId = this.safeString(market, 'id');
+        const marketId = market['id'];
         const loc = this.safeString(params, 'loc', 'us');
         const method = this.safeString(params, 'method', 'marketPublicGetV1beta3CryptoLocTrades');
         const request = {
@@ -709,7 +709,7 @@ class alpaca extends alpaca$1["default"] {
      * @method
      * @name alpaca#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-     * @see https://docs.alpaca.markets/reference/cryptolatestorderbooks
+     * @see https://docs.alpaca.markets/reference/cryptolatestorderbooks-1
      * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] the maximum amount of order book entries to return
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -721,7 +721,7 @@ class alpaca extends alpaca$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const id = this.safeString(market, 'id');
+        const id = market['id'];
         const loc = this.safeString(params, 'loc', 'us');
         const request = {
             'symbols': id,
@@ -774,14 +774,15 @@ class alpaca extends alpaca$1["default"] {
      * @method
      * @name alpaca#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @see https://docs.alpaca.markets/reference/cryptobars
-     * @see https://docs.alpaca.markets/reference/cryptolatestbars
+     * @see https://docs.alpaca.markets/reference/cryptobars-1
+     * @see https://docs.alpaca.markets/reference/cryptolatestbars-1
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents
      * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] the maximum amount of candles to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+     * @param {int} [params.until] inclusive timestamp in ms of the latest candle to fetch
+     * @param {string} [params.page_token] Alpaca cursor for the first historical bars request
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @param {int} [params.paginationCalls] the maximum number of requests while following next_page_token, default 10 — when the cap is reached the result is silently truncated to the pages already fetched, so raise it for long ranges, 10 requests cover roughly 30 days of 1h candles
      * @param {string} [params.loc] crypto location, default: us
@@ -793,19 +794,16 @@ class alpaca extends alpaca$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const marketId = this.safeString(market, 'id');
+        const marketId = market['id'];
         const loc = this.safeString(params, 'loc', 'us');
         const method = this.safeString(params, 'method', 'marketPublicGetV1beta3CryptoLocBars');
-        let paginate = false;
-        let query = undefined;
-        [paginate, query] = this.handleOptionBoolAndParams(params, 'fetchOHLCV', 'paginate', false);
-        const [paginationCalls, queryPagination] = this.handleOptionIntegerAndParams(query, 'fetchOHLCV', 'paginationCalls', 10);
-        query = queryPagination;
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchOHLCV', 'paginate', false);
+        const [paginationCalls, queryPagination] = this.handleOptionIntegerAndParams(paramsPaginate, 'fetchOHLCV', 'paginationCalls', 10);
         const request = {
             'symbols': marketId,
             'loc': loc,
         };
-        query = this.omit(query, ['loc', 'method']);
+        let query = this.omit(queryPagination, ['loc', 'method']);
         let ohlcvs = undefined;
         if (method === 'marketPublicGetV1beta3CryptoLocBars') {
             if (limit !== undefined) {
@@ -820,7 +818,8 @@ class alpaca extends alpaca$1["default"] {
                 request['end'] = this.iso8601(until);
             }
             request['timeframe'] = this.safeString(this.timeframes, timeframe, timeframe);
-            let response = await this.marketPublicGetV1beta3CryptoLocBars(this.extend(request, query));
+            const barsRequest = this.extend(request, query);
+            let response = await this.marketPublicGetV1beta3CryptoLocBars(barsRequest);
             //
             //    {
             //        "bars": {
@@ -860,8 +859,8 @@ class alpaca extends alpaca$1["default"] {
                     if ((pageToken === undefined) || ((limit !== undefined) && (ohlcvsLength >= limit))) {
                         break;
                     }
-                    request['page_token'] = pageToken;
-                    response = await this.marketPublicGetV1beta3CryptoLocBars(this.extend(request, query));
+                    barsRequest['page_token'] = pageToken;
+                    response = await this.marketPublicGetV1beta3CryptoLocBars(barsRequest);
                     bars = this.safeDict(response, 'bars', {});
                     const page = this.safeList(bars, marketId, []);
                     const pageLength = page.length;
@@ -1066,8 +1065,7 @@ class alpaca extends alpaca$1["default"] {
         const parts = uuid.split('-');
         const random_id = parts.join('');
         const defaultClientId = this.implodeParams(clientOrderIdprefix, { 'id': random_id });
-        const clientOrderId = this.safeString(params, 'clientOrderId', defaultClientId);
-        return clientOrderId;
+        return this.safeString(params, 'clientOrderId', defaultClientId);
     }
     /**
      * @method
@@ -1148,7 +1146,7 @@ class alpaca extends alpaca$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const id = this.safeString(market, 'id');
+        const id = market['id'];
         const request = {
             'symbol': id,
             'side': side,
@@ -1179,7 +1177,12 @@ class alpaca extends alpaca$1["default"] {
         const paramsCost = (cost !== undefined) ? this.omit(params, 'cost') : params;
         const [defaultTIF, paramsTimeInForce] = this.handleOptionStringAndParams(paramsCost, 'createOrder', 'timeInForce');
         // the venue only accepts lowercase values, normalize the unified uppercase spellings
-        request['time_in_force'] = (defaultTIF !== undefined) ? defaultTIF.toLowerCase() : defaultTIF;
+        if (defaultTIF !== undefined) {
+            request['time_in_force'] = defaultTIF.toLowerCase();
+        }
+        else {
+            request['time_in_force'] = undefined;
+        }
         const paramsOmitted = this.omit(paramsTimeInForce, ['timeInForce', 'triggerPrice']);
         request['client_order_id'] = this.generateClientOrderId(paramsOmitted);
         const order = await this.traderPrivatePostV2Orders(this.extend(request, this.omit(paramsOmitted, ['clientOrderId'])));
@@ -1225,7 +1228,7 @@ class alpaca extends alpaca$1["default"] {
      * @method
      * @name alpaca#cancelOrder
      * @description cancels an open order
-     * @see https://docs.alpaca.markets/reference/deleteorderbyorderid
+     * @see https://docs.alpaca.markets/reference/deleteorderbyorderid-1
      * @param {string} id order id
      * @param {string} symbol unified symbol of the market the order was made in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -1248,7 +1251,7 @@ class alpaca extends alpaca$1["default"] {
      * @method
      * @name alpaca#cancelAllOrders
      * @description cancel all open orders in a market
-     * @see https://docs.alpaca.markets/reference/deleteallorders
+     * @see https://docs.alpaca.markets/reference/deleteallorders-1
      * @param {string} [symbol] alpaca cancelAllOrders cannot setting symbol, it will cancel all open orders
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
@@ -1258,22 +1261,13 @@ class alpaca extends alpaca$1["default"] {
             await this.loadMarkets();
         }
         const response = await this.traderPrivateDeleteV2Orders(params);
-        if (Array.isArray(response)) {
-            return this.parseOrders(response);
-        }
-        else {
-            return [
-                this.safeOrder({
-                    'info': response,
-                }),
-            ];
-        }
+        return this.parseOrders(response);
     }
     /**
      * @method
      * @name alpaca#fetchOrder
      * @description fetches information on an order made by the user
-     * @see https://docs.alpaca.markets/reference/getorderbyorderid
+     * @see https://docs.alpaca.markets/reference/getorderbyorderid-1
      * @param {string} id the order id
      * @param {string} symbol unified symbol of the market the order was made in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -1295,7 +1289,7 @@ class alpaca extends alpaca$1["default"] {
      * @method
      * @name alpaca#fetchOrders
      * @description fetches information on multiple orders made by the user
-     * @see https://docs.alpaca.markets/reference/getallorders
+     * @see https://docs.alpaca.markets/reference/getallorders-1
      * @param {string} symbol unified market symbol of the market orders were made in
      * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve
@@ -1379,7 +1373,7 @@ class alpaca extends alpaca$1["default"] {
      * @method
      * @name alpaca#fetchOpenOrders
      * @description fetch all unfilled currently open orders
-     * @see https://docs.alpaca.markets/reference/getallorders
+     * @see https://docs.alpaca.markets/reference/getallorders-1
      * @param {string} symbol unified market symbol of the market orders were made in
      * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve
@@ -1398,7 +1392,7 @@ class alpaca extends alpaca$1["default"] {
      * @method
      * @name alpaca#fetchClosedOrders
      * @description fetches information on multiple closed orders made by the user
-     * @see https://docs.alpaca.markets/reference/getallorders
+     * @see https://docs.alpaca.markets/reference/getallorders-1
      * @param {string} symbol unified market symbol of the market orders were made in
      * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve
@@ -1748,7 +1742,7 @@ class alpaca extends alpaca$1["default"] {
      * @method
      * @name alpaca#withdraw
      * @description make a withdrawal
-     * @see https://docs.alpaca.markets/reference/createcryptotransferforaccount
+     * @see https://docs.alpaca.markets/reference/createcryptotransferforaccount-1
      * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
@@ -1763,11 +1757,9 @@ class alpaca extends alpaca$1["default"] {
             await this.loadMarkets();
         }
         const currency = this.currency(code);
-        let addressValue = address;
         const tagSuffix = this.safeString(params, 'tag', '');
-        if (tagSuffix !== '') {
-            addressValue = address + ':' + tagSuffix;
-        }
+        const taggedAddress = address + ':' + tagSuffix;
+        const addressValue = (tagSuffix !== '') ? taggedAddress : address;
         const request = {
             'asset': currency['id'],
             'address': addressValue,
@@ -1797,7 +1789,7 @@ class alpaca extends alpaca$1["default"] {
         super.setSandboxMode(enable);
         this.options['sandboxMode'] = enable;
     }
-    async fetchTransactionsHelper(type, code, since, limit, params) {
+    async fetchTransactionsHelper(type, code = undefined, since = undefined, limit = undefined, params = {}) {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
@@ -1825,24 +1817,7 @@ class alpaca extends alpaca$1["default"] {
             //         }
             //     ]
             //
-            const filtered = [];
-            let ledger = [];
-            if (Array.isArray(activities)) {
-                ledger = activities;
-            }
-            for (let i = 0; i < ledger.length; i++) {
-                const entry = ledger[i];
-                const activityType = this.safeString(entry, 'activity_type');
-                const amount = this.safeString(entry, 'net_amount');
-                const isIncoming = (activityType === 'CSD') || ((activityType === 'TRANS') && !Precise["default"].stringLt(amount, '0'));
-                let entryDirection = 'OUTGOING';
-                if (isIncoming) {
-                    entryDirection = 'INCOMING';
-                }
-                if ((type === 'BOTH') || (entryDirection === type)) {
-                    filtered.push(entry);
-                }
-            }
+            const filtered = this.filterTransferEntries(activities, type, true);
             return this.parseTransactions(filtered, currency, since, limit, params);
         }
         const response = await this.traderPrivateGetV2WalletsTransfers(params);
@@ -1863,22 +1838,28 @@ class alpaca extends alpaca$1["default"] {
         //         "fees": "0.1"
         //     }
         //
-        const results = [];
-        let transfers = [];
-        if (Array.isArray(response)) {
-            transfers = response;
-        }
-        for (let i = 0; i < transfers.length; i++) {
-            const entry = transfers[i];
-            const direction = this.safeString(entry, 'direction');
-            if (direction === type) {
-                results.push(entry);
-            }
-            else if (type === 'BOTH') {
-                results.push(entry);
-            }
-        }
+        const results = this.filterTransferEntries(response, type, false);
         return this.parseTransactions(results, currency, since, limit, params);
+    }
+    filterTransferEntries(response, type, fromLedger) {
+        const filtered = [];
+        if (!Array.isArray(response)) {
+            return filtered;
+        }
+        for (let i = 0; i < response.length; i++) {
+            const entry = this.safeDict(response, i, {});
+            let direction = this.safeString(entry, 'direction');
+            if (fromLedger) {
+                const activityType = this.safeString(entry, 'activity_type');
+                const amount = this.safeString(entry, 'net_amount');
+                const isIncoming = (activityType === 'CSD') || ((activityType === 'TRANS') && !Precise["default"].stringLt(amount, '0'));
+                direction = isIncoming ? 'INCOMING' : 'OUTGOING';
+            }
+            if ((type === 'BOTH') || (direction === type)) {
+                filtered.push(entry);
+            }
+        }
+        return filtered;
     }
     /**
      * @method

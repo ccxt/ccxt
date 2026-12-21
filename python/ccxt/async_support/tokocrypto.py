@@ -7,30 +7,29 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.tokocrypto import ImplicitAPI
 import hashlib
 import json
-from ccxt.base.types import Balances, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction
+from ccxt.base.types import Balances, Bool, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction
+from ccxt.base.errors import OnMaintenance
 from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import AccountSuspended
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import MarginModeAlreadySet
-from ccxt.base.errors import InsufficientFunds
-from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import OrderImmediatelyFillable
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import ExchangeNotAvailable
+from ccxt.base.errors import DDoSProtection
+from ccxt.base.errors import AccountSuspended
+from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import BadResponse
+from ccxt.base.errors import RequestTimeout
+from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import InvalidNonce
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import OrderNotFound
 from ccxt.base.errors import OrderNotFillable
 from ccxt.base.errors import NotSupported
-from ccxt.base.errors import DDoSProtection
-from ccxt.base.errors import RateLimitExceeded
-from ccxt.base.errors import ExchangeNotAvailable
-from ccxt.base.errors import OnMaintenance
-from ccxt.base.errors import InvalidNonce
-from ccxt.base.errors import RequestTimeout
-from ccxt.base.errors import BadResponse
-from ccxt.base.decimal_to_precision import TRUNCATE
-from ccxt.base.decimal_to_precision import TICK_SIZE
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import MarginModeAlreadySet
+from ccxt.base.decimal_to_precision import TICK_SIZE, TRUNCATE
 from ccxt.base.precise import Precise
 
 
@@ -40,7 +39,7 @@ class tokocrypto(Exchange, ImplicitAPI):
         return self.deep_extend(super(tokocrypto, self).describe(), {
             'id': 'tokocrypto',
             'name': 'Tokocrypto',
-            'countries': ['ID'],  # Indonesia
+            'countries': ['ID'],
             'certified': False,
             'pro': False,
             'version': 'v1',
@@ -195,58 +194,138 @@ class tokocrypto(Exchange, ImplicitAPI):
             'api': {
                 'binance': {
                     'get': {
-                        'ping': {'cost': 1},
-                        'time': {'cost': 1},
-                        'depth': {'cost': 1, 'byLimit': [[100, 1], [500, 5], [1000, 10], [5000, 50]]},
-                        'trades': {'cost': 1},
-                        'aggTrades': {'cost': 1},
-                        'historicalTrades': {'cost': 5},
-                        'klines': {'cost': 1},
-                        'ticker/24hr': {'cost': 1, 'noSymbol': 40},
-                        'ticker/price': {'cost': 1, 'noSymbol': 2},
-                        'ticker/bookTicker': {'cost': 1, 'noSymbol': 2},
-                        'exchangeInfo': {'cost': 10},
-                        'executionRules': {'cost': 2, 'noSymbol': 40},
+                        'ping': {
+                            'cost': 1,
+                        },
+                        'time': {
+                            'cost': 1,
+                        },
+                        'depth': {
+                            'cost': 1,
+                            'byLimit': [
+                                [100, 1],
+                                [500, 5],
+                                [1000, 10],
+                                [5000, 50],
+                            ],
+                        },
+                        'trades': {
+                            'cost': 1,
+                        },
+                        'aggTrades': {
+                            'cost': 1,
+                        },
+                        'historicalTrades': {
+                            'cost': 5,
+                        },
+                        'klines': {
+                            'cost': 1,
+                        },
+                        'ticker/24hr': {
+                            'cost': 1,
+                            'noSymbol': 40,
+                        },
+                        'ticker/price': {
+                            'cost': 1,
+                            'noSymbol': 2,
+                        },
+                        'ticker/bookTicker': {
+                            'cost': 1,
+                            'noSymbol': 2,
+                        },
+                        'exchangeInfo': {
+                            'cost': 10,
+                        },
+                        'executionRules': {
+                            'cost': 2,
+                            'noSymbol': 40,
+                        },
                     },
                     'put': {
-                        'userDataStream': {'cost': 1},
+                        'userDataStream': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'userDataStream': {'cost': 1},
+                        'userDataStream': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'userDataStream': {'cost': 1},
+                        'userDataStream': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'public': {
                     'get': {
-                        'open/v1/common/time': {'cost': 1},
-                        'open/v1/common/symbols': {'cost': 1},
+                        'open/v1/common/time': {
+                            'cost': 1,
+                        },
+                        'open/v1/common/symbols': {
+                            'cost': 1,
+                        },
                         # all the actual symbols are type 1
-                        'open/v1/market/depth': {'cost': 1},  # when symbol type is not 1
-                        'open/v1/market/trades': {'cost': 1},  # when symbol type is not 1
-                        'open/v1/market/agg-trades': {'cost': 1},  # when symbol type is not 1
-                        'open/v1/market/klines': {'cost': 1},  # when symbol type is not 1
+                        'open/v1/market/depth': {
+                            'cost': 1,
+                        },
+                        'open/v1/market/trades': {
+                            'cost': 1,
+                        },
+                        'open/v1/market/agg-trades': {
+                            'cost': 1,
+                        },
+                        'open/v1/market/klines': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'open/v1/orders/detail': {'cost': 1},
-                        'open/v1/orders': {'cost': 1},
-                        'open/v1/account/spot': {'cost': 1},
-                        'open/v1/account/spot/asset': {'cost': 1},
-                        'open/v1/orders/trades': {'cost': 1},
-                        'open/v1/withdraws': {'cost': 1},
-                        'open/v1/deposits': {'cost': 1},
-                        'open/v1/deposits/address': {'cost': 1},
+                        'open/v1/orders/detail': {
+                            'cost': 1,
+                        },
+                        'open/v1/orders': {
+                            'cost': 1,
+                        },
+                        'open/v1/account/spot': {
+                            'cost': 1,
+                        },
+                        'open/v1/account/spot/asset': {
+                            'cost': 1,
+                        },
+                        'open/v1/orders/trades': {
+                            'cost': 1,
+                        },
+                        'open/v1/withdraws': {
+                            'cost': 1,
+                        },
+                        'open/v1/deposits': {
+                            'cost': 1,
+                        },
+                        'open/v1/deposits/address': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'open/v1/orders': {'cost': 1},
-                        'open/v1/orders/cancel': {'cost': 1},
-                        'open/v1/orders/oco': {'cost': 1},
-                        'open/v1/withdraws': {'cost': 1},
-                        'open/v1/user-data-stream': {'cost': 1},
-                        'open/v1/user-listen-token': {'cost': 1},
+                        'open/v1/orders': {
+                            'cost': 1,
+                        },
+                        'open/v1/orders/cancel': {
+                            'cost': 1,
+                        },
+                        'open/v1/orders/oco': {
+                            'cost': 1,
+                        },
+                        'open/v1/withdraws': {
+                            'cost': 1,
+                        },
+                        'open/v1/user-data-stream': {
+                            'cost': 1,
+                        },
+                        'open/v1/user-listen-token': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -254,27 +333,27 @@ class tokocrypto(Exchange, ImplicitAPI):
                 'trading': {
                     'tierBased': True,
                     'percentage': True,
-                    'taker': self.parse_number('0.0075'),  # 0.1% trading fee, zero fees for all trading pairs before November 1
-                    'maker': self.parse_number('0.0075'),  # 0.1% trading fee, zero fees for all trading pairs before November 1
+                    'taker': self.parse_number('0.0075'),
+                    'maker': self.parse_number('0.0075'),
                 },
             },
             'precisionMode': TICK_SIZE,
             'options': {
                 # 'fetchTradesMethod': 'binanceGetTrades', // binanceGetTrades, binanceGetAggTrades
                 'createMarketBuyOrderRequiresPrice': True,
-                'defaultTimeInForce': 'GTC',  # 'GTC' = Good To Cancel (default), 'IOC' = Immediate Or Cancel
+                'defaultTimeInForce': 'GTC',
                 # 'defaultType': 'spot', // 'spot', 'margin', 'swap', 'future'
                 'hasAlreadyAuthenticatedSuccessfully': False,
                 'warnOnFetchOpenOrdersWithoutSymbol': True,
                 # 'fetchPositions': 'positionRisk', // or 'account'
-                'recvWindow': 5 * 1000,  # 5 sec, binance default
-                'timeDifference': 0,  # the difference between system clock and exchange clock
-                'adjustForTimeDifference': False,  # controls the adjustment logic upon instantiation
+                'recvWindow': 5 * 1000,
+                'timeDifference': 0,
+                'adjustForTimeDifference': False,
                 'newOrderRespType': {
-                    'market': 'FULL',  # 'ACK' for order id, 'RESULT' for full order or 'FULL' for order with fills
-                    'limit': 'FULL',  # we change it from 'ACK' by default to 'FULL' (returns immediately if limit is not hit)
+                    'market': 'FULL',
+                    'limit': 'FULL',
                 },
-                'quoteOrderQty': False,  # whether market orders support amounts in quote currency
+                'quoteOrderQty': False,
                 'networks': {
                     'ERC20': 'ETH',
                     'TRC20': 'TRX',
@@ -379,8 +458,12 @@ class tokocrypto(Exchange, ImplicitAPI):
                     'explorer.zensystem.io': 'ZEN',
                 },
                 'impliedNetworks': {
-                    'ETH': {'ERC20': 'ETH'},
-                    'TRX': {'TRC20': 'TRX'},
+                    'ETH': {
+                        'ERC20': 'ETH',
+                    },
+                    'TRX': {
+                        'TRC20': 'TRX',
+                    },
                 },
                 'legalMoney': {
                     'MXN': True,
@@ -420,228 +503,228 @@ class tokocrypto(Exchange, ImplicitAPI):
             # https://binance-docs.github.io/apidocs/spot/en/#error-codes-2
             'exceptions': {
                 'exact': {
-                    'System is under maintenance.': OnMaintenance,  # {"code":1,"msg":"System is under maintenance."}
-                    'System abnormality': ExchangeError,  # {"code":-1000,"msg":"System abnormality"}
-                    'You are not authorized to execute self request.': PermissionDenied,  # {"msg":"You are not authorized to execute this request."}
+                    'System is under maintenance.': OnMaintenance,
+                    'System abnormality': ExchangeError,
+                    'You are not authorized to execute this request.': PermissionDenied,
                     'API key does not exist': AuthenticationError,
                     'Order would trigger immediately.': OrderImmediatelyFillable,
-                    'Stop price would trigger immediately.': OrderImmediatelyFillable,  # {"code":-2010,"msg":"Stop price would trigger immediately."}
-                    'Order would immediately match and take.': OrderImmediatelyFillable,  # {"code":-2010,"msg":"Order would immediately match and take."}
+                    'Stop price would trigger immediately.': OrderImmediatelyFillable,
+                    'Order would immediately match and take.': OrderImmediatelyFillable,
                     'Account has insufficient balance for requested action.': InsufficientFunds,
                     'Rest API trading is not enabled.': ExchangeNotAvailable,
-                    "You don't have permission.": PermissionDenied,  # {"msg":"You don't have permission.","success":false}
-                    'Market is closed.': ExchangeNotAvailable,  # {"code":-1013,"msg":"Market is closed."}
-                    'Too many requests. Please try again later.': DDoSProtection,  # {"msg":"Too many requests. Please try again later.","success":false}
-                    'This action disabled is on self account.': AccountSuspended,  # {"code":-2010,"msg":"This action disabled is on this account."}
-                    '-1000': ExchangeNotAvailable,  # {"code":-1000,"msg":"An unknown error occured while processing the request."}
-                    '-1001': ExchangeNotAvailable,  # {"code":-1001,"msg":"'Internal error; unable to process your request. Please try again.'"}
-                    '-1002': AuthenticationError,  # {"code":-1002,"msg":"'You are not authorized to execute this request.'"}
-                    '-1003': RateLimitExceeded,  # {"code":-1003,"msg":"Too much request weight used, current limit is 1200 request weight per 1 MINUTE. Please use the websocket for live updates to avoid polling the API."}
-                    '-1004': DDoSProtection,  # {"code":-1004,"msg":"Server is busy, please wait and try again"}
-                    '-1005': PermissionDenied,  # {"code":-1005,"msg":"No such IP has been white listed"}
-                    '-1006': BadResponse,  # {"code":-1006,"msg":"An unexpected response was received from the message bus. Execution status unknown."}
-                    '-1007': RequestTimeout,  # {"code":-1007,"msg":"Timeout waiting for response from backend server. Send status unknown; execution status unknown."}
-                    '-1010': BadResponse,  # {"code":-1010,"msg":"ERROR_MSG_RECEIVED."}
-                    '-1011': PermissionDenied,  # {"code":-1011,"msg":"This IP cannot access this route."}
-                    '-1013': InvalidOrder,  # {"code":-1013,"msg":"createOrder -> 'invalid quantity'/'invalid price'/MIN_NOTIONAL"}
-                    '-1014': InvalidOrder,  # {"code":-1014,"msg":"Unsupported order combination."}
-                    '-1015': RateLimitExceeded,  # {"code":-1015,"msg":"'Too many new orders; current limit is %s orders per %s.'"}
-                    '-1016': ExchangeNotAvailable,  # {"code":-1016,"msg":"'This service is no longer available.',"}
-                    '-1020': BadRequest,  # {"code":-1020,"msg":"'This operation is not supported.'"}
-                    '-1021': InvalidNonce,  # {"code":-1021,"msg":"'your time is ahead of server'"}
-                    '-1022': AuthenticationError,  # {"code":-1022,"msg":"Signature for this request is not valid."}
-                    '-1023': BadRequest,  # {"code":-1023,"msg":"Start time is greater than end time."}
-                    '-1099': AuthenticationError,  # {"code":-1099,"msg":"Not found, authenticated, or authorized"}
-                    '-1100': BadRequest,  # {"code":-1100,"msg":"createOrder(symbol, 1, asdf) -> 'Illegal characters found in parameter 'price'"}
-                    '-1101': BadRequest,  # {"code":-1101,"msg":"Too many parameters; expected %s and received %s."}
-                    '-1102': BadRequest,  # {"code":-1102,"msg":"Param %s or %s must be sent, but both were empty"}
-                    '-1103': BadRequest,  # {"code":-1103,"msg":"An unknown parameter was sent."}
-                    '-1104': BadRequest,  # {"code":-1104,"msg":"Not all sent parameters were read, read 8 parameters but was sent 9"}
-                    '-1105': BadRequest,  # {"code":-1105,"msg":"Parameter %s was empty."}
-                    '-1106': BadRequest,  # {"code":-1106,"msg":"Parameter %s sent when not required."}
-                    '-1108': BadRequest,  # {"code":-1108,"msg":"Invalid asset."}
-                    '-1109': AuthenticationError,  # {"code":-1109,"msg":"Invalid account."}
-                    '-1110': BadRequest,  # {"code":-1110,"msg":"Invalid symbolType."}
-                    '-1111': BadRequest,  # {"code":-1111,"msg":"Precision is over the maximum defined for this asset."}
-                    '-1112': InvalidOrder,  # {"code":-1112,"msg":"No orders on book for symbol."}
-                    '-1113': BadRequest,  # {"code":-1113,"msg":"Withdrawal amount must be negative."}
-                    '-1114': BadRequest,  # {"code":-1114,"msg":"TimeInForce parameter sent when not required."}
-                    '-1115': BadRequest,  # {"code":-1115,"msg":"Invalid timeInForce."}
-                    '-1116': BadRequest,  # {"code":-1116,"msg":"Invalid orderType."}
-                    '-1117': BadRequest,  # {"code":-1117,"msg":"Invalid side."}
-                    '-1118': BadRequest,  # {"code":-1118,"msg":"New client order ID was empty."}
-                    '-1119': BadRequest,  # {"code":-1119,"msg":"Original client order ID was empty."}
-                    '-1120': BadRequest,  # {"code":-1120,"msg":"Invalid interval."}
-                    '-1121': BadSymbol,  # {"code":-1121,"msg":"Invalid symbol."}
-                    '-1125': AuthenticationError,  # {"code":-1125,"msg":"This listenKey does not exist."}
-                    '-1127': BadRequest,  # {"code":-1127,"msg":"More than %s hours between startTime and endTime."}
-                    '-1128': BadRequest,  # {"code":-1128,"msg":"{"code":-1128,"msg":"Combination of optional parameters invalid."}"}
-                    '-1130': BadRequest,  # {"code":-1130,"msg":"Data sent for paramter %s is not valid."}
-                    '-1131': BadRequest,  # {"code":-1131,"msg":"recvWindow must be less than 60000"}
-                    '-1136': BadRequest,  # {"code":-1136,"msg":"Invalid newOrderRespType"}
-                    '-2008': AuthenticationError,  # {"code":-2008,"msg":"Invalid Api-Key ID."}
-                    '-2010': ExchangeError,  # {"code":-2010,"msg":"generic error code for createOrder -> 'Account has insufficient balance for requested action.', {"code":-2010,"msg":"Rest API trading is not enabled."}, etc..."}
-                    '-2011': OrderNotFound,  # {"code":-2011,"msg":"cancelOrder(1, 'BTC/USDT') -> 'UNKNOWN_ORDER'"}
-                    '-2013': OrderNotFound,  # {"code":-2013,"msg":"fetchOrder (1, 'BTC/USDT') -> 'Order does not exist'"}
-                    '-2014': AuthenticationError,  # {"code":-2014,"msg":"API-key format invalid."}
-                    '-2015': AuthenticationError,  # {"code":-2015,"msg":"Invalid API-key, IP, or permissions for action."}
-                    '-2016': BadRequest,  # {"code":-2016,"msg":"No trading window could be found for the symbol. Try ticker/24hrs instead."}
-                    '-2018': InsufficientFunds,  # {"code":-2018,"msg":"Balance is insufficient"}
-                    '-2019': InsufficientFunds,  # {"code":-2019,"msg":"Margin is insufficient."}
-                    '-2020': OrderNotFillable,  # {"code":-2020,"msg":"Unable to fill."}
-                    '-2021': OrderImmediatelyFillable,  # {"code":-2021,"msg":"Order would immediately trigger."}
-                    '-2022': InvalidOrder,  # {"code":-2022,"msg":"ReduceOnly Order is rejected."}
-                    '-2023': InsufficientFunds,  # {"code":-2023,"msg":"User in liquidation mode now."}
-                    '-2024': InsufficientFunds,  # {"code":-2024,"msg":"Position is not sufficient."}
-                    '-2025': InvalidOrder,  # {"code":-2025,"msg":"Reach max open order limit."}
-                    '-2026': InvalidOrder,  # {"code":-2026,"msg":"This OrderType is not supported when reduceOnly."}
-                    '-2027': InvalidOrder,  # {"code":-2027,"msg":"Exceeded the maximum allowable position at current leverage."}
-                    '-2028': InsufficientFunds,  # {"code":-2028,"msg":"Leverage is smaller than permitted: insufficient margin balance"}
-                    '-3000': ExchangeError,  # {"code":-3000,"msg":"Internal server error."}
-                    '-3001': AuthenticationError,  # {"code":-3001,"msg":"Please enable 2FA first."}
-                    '-3002': BadSymbol,  # {"code":-3002,"msg":"We don't have this asset."}
-                    '-3003': BadRequest,  # {"code":-3003,"msg":"Margin account does not exist."}
-                    '-3004': ExchangeError,  # {"code":-3004,"msg":"Trade not allowed."}
-                    '-3005': InsufficientFunds,  # {"code":-3005,"msg":"Transferring out not allowed. Transfer out amount exceeds max amount."}
-                    '-3006': InsufficientFunds,  # {"code":-3006,"msg":"Your borrow amount has exceed maximum borrow amount."}
-                    '-3007': ExchangeError,  # {"code":-3007,"msg":"You have pending transaction, please try again later.."}
-                    '-3008': InsufficientFunds,  # {"code":-3008,"msg":"Borrow not allowed. Your borrow amount has exceed maximum borrow amount."}
-                    '-3009': BadRequest,  # {"code":-3009,"msg":"This asset are not allowed to transfer into margin account currently."}
-                    '-3010': ExchangeError,  # {"code":-3010,"msg":"Repay not allowed. Repay amount exceeds borrow amount."}
-                    '-3011': BadRequest,  # {"code":-3011,"msg":"Your input date is invalid."}
-                    '-3012': ExchangeError,  # {"code":-3012,"msg":"Borrow is banned for this asset."}
-                    '-3013': BadRequest,  # {"code":-3013,"msg":"Borrow amount less than minimum borrow amount."}
-                    '-3014': AccountSuspended,  # {"code":-3014,"msg":"Borrow is banned for this account."}
-                    '-3015': ExchangeError,  # {"code":-3015,"msg":"Repay amount exceeds borrow amount."}
-                    '-3016': BadRequest,  # {"code":-3016,"msg":"Repay amount less than minimum repay amount."}
-                    '-3017': ExchangeError,  # {"code":-3017,"msg":"This asset are not allowed to transfer into margin account currently."}
-                    '-3018': AccountSuspended,  # {"code":-3018,"msg":"Transferring in has been banned for this account."}
-                    '-3019': AccountSuspended,  # {"code":-3019,"msg":"Transferring out has been banned for this account."}
-                    '-3020': InsufficientFunds,  # {"code":-3020,"msg":"Transfer out amount exceeds max amount."}
-                    '-3021': BadRequest,  # {"code":-3021,"msg":"Margin account are not allowed to trade this trading pair."}
-                    '-3022': AccountSuspended,  # {"code":-3022,"msg":"You account's trading is banned."}
-                    '-3023': BadRequest,  # {"code":-3023,"msg":"You can't transfer out/place order under current margin level."}
-                    '-3024': ExchangeError,  # {"code":-3024,"msg":"The unpaid debt is too small after this repayment."}
-                    '-3025': BadRequest,  # {"code":-3025,"msg":"Your input date is invalid."}
-                    '-3026': BadRequest,  # {"code":-3026,"msg":"Your input param is invalid."}
-                    '-3027': BadSymbol,  # {"code":-3027,"msg":"Not a valid margin asset."}
-                    '-3028': BadSymbol,  # {"code":-3028,"msg":"Not a valid margin pair."}
-                    '-3029': ExchangeError,  # {"code":-3029,"msg":"Transfer failed."}
-                    '-3036': AccountSuspended,  # {"code":-3036,"msg":"This account is not allowed to repay."}
-                    '-3037': ExchangeError,  # {"code":-3037,"msg":"PNL is clearing. Wait a second."}
-                    '-3038': BadRequest,  # {"code":-3038,"msg":"Listen key not found."}
-                    '-3041': InsufficientFunds,  # {"code":-3041,"msg":"Balance is not enough"}
-                    '-3042': BadRequest,  # {"code":-3042,"msg":"PriceIndex not available for this margin pair."}
-                    '-3043': BadRequest,  # {"code":-3043,"msg":"Transferring in not allowed."}
-                    '-3044': DDoSProtection,  # {"code":-3044,"msg":"System busy."}
-                    '-3045': ExchangeError,  # {"code":-3045,"msg":"The system doesn't have enough asset now."}
-                    '-3999': ExchangeError,  # {"code":-3999,"msg":"This function is only available for invited users."}
-                    '-4001': BadRequest,  # {"code":-4001 ,"msg":"Invalid operation."}
-                    '-4002': BadRequest,  # {"code":-4002 ,"msg":"Invalid get."}
-                    '-4003': BadRequest,  # {"code":-4003 ,"msg":"Your input email is invalid."}
-                    '-4004': AuthenticationError,  # {"code":-4004,"msg":"You don't login or auth."}
-                    '-4005': RateLimitExceeded,  # {"code":-4005 ,"msg":"Too many new requests."}
-                    '-4006': BadRequest,  # {"code":-4006 ,"msg":"Support main account only."}
-                    '-4007': BadRequest,  # {"code":-4007 ,"msg":"Address validation is not passed."}
-                    '-4008': BadRequest,  # {"code":-4008 ,"msg":"Address tag validation is not passed."}
-                    '-4010': BadRequest,  # {"code":-4010 ,"msg":"White list mail has been confirmed."} // [TODO] possible bug: it should probably be "has not been confirmed"
-                    '-4011': BadRequest,  # {"code":-4011 ,"msg":"White list mail is invalid."}
-                    '-4012': BadRequest,  # {"code":-4012 ,"msg":"White list is not opened."}
-                    '-4013': AuthenticationError,  # {"code":-4013 ,"msg":"2FA is not opened."}
-                    '-4014': PermissionDenied,  # {"code":-4014 ,"msg":"Withdraw is not allowed within 2 min login."}
-                    '-4015': ExchangeError,  # {"code":-4015 ,"msg":"Withdraw is limited."}
-                    '-4016': PermissionDenied,  # {"code":-4016 ,"msg":"Within 24 hours after password modification, withdrawal is prohibited."}
-                    '-4017': PermissionDenied,  # {"code":-4017 ,"msg":"Within 24 hours after the release of 2FA, withdrawal is prohibited."}
-                    '-4018': BadSymbol,  # {"code":-4018,"msg":"We don't have this asset."}
-                    '-4019': BadSymbol,  # {"code":-4019,"msg":"Current asset is not open for withdrawal."}
-                    '-4021': BadRequest,  # {"code":-4021,"msg":"Asset withdrawal must be an %s multiple of %s."}
-                    '-4022': BadRequest,  # {"code":-4022,"msg":"Not less than the minimum pick-up quantity %s."}
-                    '-4023': ExchangeError,  # {"code":-4023,"msg":"Within 24 hours, the withdrawal exceeds the maximum amount."}
-                    '-4024': InsufficientFunds,  # {"code":-4024,"msg":"You don't have this asset."}
-                    '-4025': InsufficientFunds,  # {"code":-4025,"msg":"The number of hold asset is less than zero."}
-                    '-4026': InsufficientFunds,  # {"code":-4026,"msg":"You have insufficient balance."}
-                    '-4027': ExchangeError,  # {"code":-4027,"msg":"Failed to obtain tranId."}
-                    '-4028': BadRequest,  # {"code":-4028,"msg":"The amount of withdrawal must be greater than the Commission."}
-                    '-4029': BadRequest,  # {"code":-4029,"msg":"The withdrawal record does not exist."}
-                    '-4030': ExchangeError,  # {"code":-4030,"msg":"Confirmation of successful asset withdrawal. [TODO] possible bug in docs"}
-                    '-4031': ExchangeError,  # {"code":-4031,"msg":"Cancellation failed."}
-                    '-4032': ExchangeError,  # {"code":-4032,"msg":"Withdraw verification exception."}
-                    '-4033': BadRequest,  # {"code":-4033,"msg":"Illegal address."}
-                    '-4034': ExchangeError,  # {"code":-4034,"msg":"The address is suspected of fake."}
-                    '-4035': PermissionDenied,  # {"code":-4035,"msg":"This address is not on the whitelist. Please join and try again."}
-                    '-4036': BadRequest,  # {"code":-4036,"msg":"The new address needs to be withdrawn in {0} hours."}
-                    '-4037': ExchangeError,  # {"code":-4037,"msg":"Re-sending Mail failed."}
-                    '-4038': ExchangeError,  # {"code":-4038,"msg":"Please try again in 5 minutes."}
-                    '-4039': BadRequest,  # {"code":-4039,"msg":"The user does not exist."}
-                    '-4040': BadRequest,  # {"code":-4040,"msg":"This address not charged."}
-                    '-4041': ExchangeError,  # {"code":-4041,"msg":"Please try again in one minute."}
-                    '-4042': ExchangeError,  # {"code":-4042,"msg":"This asset cannot get deposit address again."}
-                    '-4043': BadRequest,  # {"code":-4043,"msg":"More than 100 recharge addresses were used in 24 hours."}
-                    '-4044': BadRequest,  # {"code":-4044,"msg":"This is a blacklist country."}
-                    '-4045': ExchangeError,  # {"code":-4045,"msg":"Failure to acquire assets."}
-                    '-4046': AuthenticationError,  # {"code":-4046,"msg":"Agreement not confirmed."}
-                    '-4047': BadRequest,  # {"code":-4047,"msg":"Time interval must be within 0-90 days"}
-                    '-5001': BadRequest,  # {"code":-5001,"msg":"Don't allow transfer to micro assets."}
-                    '-5002': InsufficientFunds,  # {"code":-5002,"msg":"You have insufficient balance."}
-                    '-5003': InsufficientFunds,  # {"code":-5003,"msg":"You don't have this asset."}
-                    '-5004': BadRequest,  # {"code":-5004,"msg":"The residual balances of %s have exceeded 0.001BTC, Please re-choose."}
-                    '-5005': InsufficientFunds,  # {"code":-5005,"msg":"The residual balances of %s is too low, Please re-choose."}
-                    '-5006': BadRequest,  # {"code":-5006,"msg":"Only transfer once in 24 hours."}
-                    '-5007': BadRequest,  # {"code":-5007,"msg":"Quantity must be greater than zero."}
-                    '-5008': InsufficientFunds,  # {"code":-5008,"msg":"Insufficient amount of returnable assets."}
-                    '-5009': BadRequest,  # {"code":-5009,"msg":"Product does not exist."}
-                    '-5010': ExchangeError,  # {"code":-5010,"msg":"Asset transfer fail."}
-                    '-5011': BadRequest,  # {"code":-5011,"msg":"future account not exists."}
-                    '-5012': ExchangeError,  # {"code":-5012,"msg":"Asset transfer is in pending."}
-                    '-5013': InsufficientFunds,  # {"code":-5013,"msg":"Asset transfer failed: insufficient balance""} // undocumented
-                    '-5021': BadRequest,  # {"code":-5021,"msg":"This parent sub have no relation"}
-                    '-6001': BadRequest,  # {"code":-6001,"msg":"Daily product not exists."}
-                    '-6003': BadRequest,  # {"code":-6003,"msg":"Product not exist or you don't have permission"}
-                    '-6004': ExchangeError,  # {"code":-6004,"msg":"Product not in purchase status"}
-                    '-6005': InvalidOrder,  # {"code":-6005,"msg":"Smaller than min purchase limit"}
-                    '-6006': BadRequest,  # {"code":-6006,"msg":"Redeem amount error"}
-                    '-6007': BadRequest,  # {"code":-6007,"msg":"Not in redeem time"}
-                    '-6008': BadRequest,  # {"code":-6008,"msg":"Product not in redeem status"}
-                    '-6009': RateLimitExceeded,  # {"code":-6009,"msg":"Request frequency too high"}
-                    '-6011': BadRequest,  # {"code":-6011,"msg":"Exceeding the maximum num allowed to purchase per user"}
-                    '-6012': InsufficientFunds,  # {"code":-6012,"msg":"Balance not enough"}
-                    '-6013': ExchangeError,  # {"code":-6013,"msg":"Purchasing failed"}
-                    '-6014': BadRequest,  # {"code":-6014,"msg":"Exceed up-limit allowed to purchased"}
-                    '-6015': BadRequest,  # {"code":-6015,"msg":"Empty request body"}
-                    '-6016': BadRequest,  # {"code":-6016,"msg":"Parameter err"}
-                    '-6017': BadRequest,  # {"code":-6017,"msg":"Not in whitelist"}
-                    '-6018': BadRequest,  # {"code":-6018,"msg":"Asset not enough"}
-                    '-6019': AuthenticationError,  # {"code":-6019,"msg":"Need confirm"}
-                    '-6020': BadRequest,  # {"code":-6020,"msg":"Project not exists"}
-                    '-7001': BadRequest,  # {"code":-7001,"msg":"Date range is not supported."}
-                    '-7002': BadRequest,  # {"code":-7002,"msg":"Data request type is not supported."}
-                    '-9000': InsufficientFunds,  # {"code":-9000,"msg":"user have no avaliable amount"}"
-                    '-10017': BadRequest,  # {"code":-10017,"msg":"Repay amount should not be larger than liability."}
-                    '-11008': InsufficientFunds,  # {"code":-11008,"msg":"Exceeding the account's maximum borrowable limit."} // undocumented
-                    '-12014': RateLimitExceeded,  # {"code":-12014,"msg":"More than 1 request in 3 seconds"}
-                    '-13000': BadRequest,  # {"code":-13000,"msg":"Redeption of the token is forbiden now"}
-                    '-13001': BadRequest,  # {"code":-13001,"msg":"Exceeds individual 24h redemption limit of the token"}
-                    '-13002': BadRequest,  # {"code":-13002,"msg":"Exceeds total 24h redemption limit of the token"}
-                    '-13003': BadRequest,  # {"code":-13003,"msg":"Subscription of the token is forbiden now"}
-                    '-13004': BadRequest,  # {"code":-13004,"msg":"Exceeds individual 24h subscription limit of the token"}
-                    '-13005': BadRequest,  # {"code":-13005,"msg":"Exceeds total 24h subscription limit of the token"}
-                    '-13006': InvalidOrder,  # {"code":-13006,"msg":"Subscription amount is too small"}
-                    '-13007': AuthenticationError,  # {"code":-13007,"msg":"The Agreement is not signed"}
-                    '-21001': BadRequest,  # {"code":-21001,"msg":"USER_IS_NOT_UNIACCOUNT"}
-                    '-21002': BadRequest,  # {"code":-21002,"msg":"UNI_ACCOUNT_CANT_TRANSFER_FUTURE"}
-                    '-21003': BadRequest,  # {"code":-21003,"msg":"NET_ASSET_MUST_LTE_RATIO"}
-                    '100001003': BadRequest,  # {"code":100001003,"msg":"Verification failed"} // undocumented
-                    '2202': InsufficientFunds,  # {"code":2202,"msg":"Insufficient balance","data":{"code":-2010,"msg":"Account has insufficient balance for requested action."},"timestamp":1662733681161}
-                    '3210': InvalidOrder,  # {"code":3210,"msg":"The total volume is too low","data":{"code":-1013,"msg":"Filter failure: MIN_NOTIONAL"},"timestamp":1662734704462}
-                    '3203': InvalidOrder,  # {"code":3203,"msg":"Incorrect Order Quantity","timestamp":1662734809758}
-                    '3211': InvalidOrder,  # {"code":3211,"msg":"The total volume must be greater than 10","timestamp":1662739358179}
-                    '3207': InvalidOrder,  # {"code":3207,"msg":"The price cannot be lower than 12.18","timestamp":1662739502856}
-                    '3218': OrderNotFound,  # {"code":3218,"msg":"Order does not exist","timestamp":1662739749275}
-                    '1106': BadRequest,  # {"code":1106,"msg":"Incorrect Page number"} — an order book limit outside the 5, 10, 20, 50, 100, 500, 1000 ladder
+                    'You don\'t have permission.': PermissionDenied,
+                    'Market is closed.': ExchangeNotAvailable,
+                    'Too many requests. Please try again later.': DDoSProtection,
+                    'This action disabled is on this account.': AccountSuspended,
+                    '-1000': ExchangeNotAvailable,
+                    '-1001': ExchangeNotAvailable,
+                    '-1002': AuthenticationError,
+                    '-1003': RateLimitExceeded,
+                    '-1004': DDoSProtection,
+                    '-1005': PermissionDenied,
+                    '-1006': BadResponse,
+                    '-1007': RequestTimeout,
+                    '-1010': BadResponse,
+                    '-1011': PermissionDenied,
+                    '-1013': InvalidOrder,
+                    '-1014': InvalidOrder,
+                    '-1015': RateLimitExceeded,
+                    '-1016': ExchangeNotAvailable,
+                    '-1020': BadRequest,
+                    '-1021': InvalidNonce,
+                    '-1022': AuthenticationError,
+                    '-1023': BadRequest,
+                    '-1099': AuthenticationError,
+                    '-1100': BadRequest,
+                    '-1101': BadRequest,
+                    '-1102': BadRequest,
+                    '-1103': BadRequest,
+                    '-1104': BadRequest,
+                    '-1105': BadRequest,
+                    '-1106': BadRequest,
+                    '-1108': BadRequest,
+                    '-1109': AuthenticationError,
+                    '-1110': BadRequest,
+                    '-1111': BadRequest,
+                    '-1112': InvalidOrder,
+                    '-1113': BadRequest,
+                    '-1114': BadRequest,
+                    '-1115': BadRequest,
+                    '-1116': BadRequest,
+                    '-1117': BadRequest,
+                    '-1118': BadRequest,
+                    '-1119': BadRequest,
+                    '-1120': BadRequest,
+                    '-1121': BadSymbol,
+                    '-1125': AuthenticationError,
+                    '-1127': BadRequest,
+                    '-1128': BadRequest,
+                    '-1130': BadRequest,
+                    '-1131': BadRequest,
+                    '-1136': BadRequest,
+                    '-2008': AuthenticationError,
+                    '-2010': ExchangeError,
+                    '-2011': OrderNotFound,
+                    '-2013': OrderNotFound,
+                    '-2014': AuthenticationError,
+                    '-2015': AuthenticationError,
+                    '-2016': BadRequest,
+                    '-2018': InsufficientFunds,
+                    '-2019': InsufficientFunds,
+                    '-2020': OrderNotFillable,
+                    '-2021': OrderImmediatelyFillable,
+                    '-2022': InvalidOrder,
+                    '-2023': InsufficientFunds,
+                    '-2024': InsufficientFunds,
+                    '-2025': InvalidOrder,
+                    '-2026': InvalidOrder,
+                    '-2027': InvalidOrder,
+                    '-2028': InsufficientFunds,
+                    '-3000': ExchangeError,
+                    '-3001': AuthenticationError,
+                    '-3002': BadSymbol,
+                    '-3003': BadRequest,
+                    '-3004': ExchangeError,
+                    '-3005': InsufficientFunds,
+                    '-3006': InsufficientFunds,
+                    '-3007': ExchangeError,
+                    '-3008': InsufficientFunds,
+                    '-3009': BadRequest,
+                    '-3010': ExchangeError,
+                    '-3011': BadRequest,
+                    '-3012': ExchangeError,
+                    '-3013': BadRequest,
+                    '-3014': AccountSuspended,
+                    '-3015': ExchangeError,
+                    '-3016': BadRequest,
+                    '-3017': ExchangeError,
+                    '-3018': AccountSuspended,
+                    '-3019': AccountSuspended,
+                    '-3020': InsufficientFunds,
+                    '-3021': BadRequest,
+                    '-3022': AccountSuspended,
+                    '-3023': BadRequest,
+                    '-3024': ExchangeError,
+                    '-3025': BadRequest,
+                    '-3026': BadRequest,
+                    '-3027': BadSymbol,
+                    '-3028': BadSymbol,
+                    '-3029': ExchangeError,
+                    '-3036': AccountSuspended,
+                    '-3037': ExchangeError,
+                    '-3038': BadRequest,
+                    '-3041': InsufficientFunds,
+                    '-3042': BadRequest,
+                    '-3043': BadRequest,
+                    '-3044': DDoSProtection,
+                    '-3045': ExchangeError,
+                    '-3999': ExchangeError,
+                    '-4001': BadRequest,
+                    '-4002': BadRequest,
+                    '-4003': BadRequest,
+                    '-4004': AuthenticationError,
+                    '-4005': RateLimitExceeded,
+                    '-4006': BadRequest,
+                    '-4007': BadRequest,
+                    '-4008': BadRequest,
+                    '-4010': BadRequest,
+                    '-4011': BadRequest,
+                    '-4012': BadRequest,
+                    '-4013': AuthenticationError,
+                    '-4014': PermissionDenied,
+                    '-4015': ExchangeError,
+                    '-4016': PermissionDenied,
+                    '-4017': PermissionDenied,
+                    '-4018': BadSymbol,
+                    '-4019': BadSymbol,
+                    '-4021': BadRequest,
+                    '-4022': BadRequest,
+                    '-4023': ExchangeError,
+                    '-4024': InsufficientFunds,
+                    '-4025': InsufficientFunds,
+                    '-4026': InsufficientFunds,
+                    '-4027': ExchangeError,
+                    '-4028': BadRequest,
+                    '-4029': BadRequest,
+                    '-4030': ExchangeError,
+                    '-4031': ExchangeError,
+                    '-4032': ExchangeError,
+                    '-4033': BadRequest,
+                    '-4034': ExchangeError,
+                    '-4035': PermissionDenied,
+                    '-4036': BadRequest,
+                    '-4037': ExchangeError,
+                    '-4038': ExchangeError,
+                    '-4039': BadRequest,
+                    '-4040': BadRequest,
+                    '-4041': ExchangeError,
+                    '-4042': ExchangeError,
+                    '-4043': BadRequest,
+                    '-4044': BadRequest,
+                    '-4045': ExchangeError,
+                    '-4046': AuthenticationError,
+                    '-4047': BadRequest,
+                    '-5001': BadRequest,
+                    '-5002': InsufficientFunds,
+                    '-5003': InsufficientFunds,
+                    '-5004': BadRequest,
+                    '-5005': InsufficientFunds,
+                    '-5006': BadRequest,
+                    '-5007': BadRequest,
+                    '-5008': InsufficientFunds,
+                    '-5009': BadRequest,
+                    '-5010': ExchangeError,
+                    '-5011': BadRequest,
+                    '-5012': ExchangeError,
+                    '-5013': InsufficientFunds,
+                    '-5021': BadRequest,
+                    '-6001': BadRequest,
+                    '-6003': BadRequest,
+                    '-6004': ExchangeError,
+                    '-6005': InvalidOrder,
+                    '-6006': BadRequest,
+                    '-6007': BadRequest,
+                    '-6008': BadRequest,
+                    '-6009': RateLimitExceeded,
+                    '-6011': BadRequest,
+                    '-6012': InsufficientFunds,
+                    '-6013': ExchangeError,
+                    '-6014': BadRequest,
+                    '-6015': BadRequest,
+                    '-6016': BadRequest,
+                    '-6017': BadRequest,
+                    '-6018': BadRequest,
+                    '-6019': AuthenticationError,
+                    '-6020': BadRequest,
+                    '-7001': BadRequest,
+                    '-7002': BadRequest,
+                    '-9000': InsufficientFunds,
+                    '-10017': BadRequest,
+                    '-11008': InsufficientFunds,
+                    '-12014': RateLimitExceeded,
+                    '-13000': BadRequest,
+                    '-13001': BadRequest,
+                    '-13002': BadRequest,
+                    '-13003': BadRequest,
+                    '-13004': BadRequest,
+                    '-13005': BadRequest,
+                    '-13006': InvalidOrder,
+                    '-13007': AuthenticationError,
+                    '-21001': BadRequest,
+                    '-21002': BadRequest,
+                    '-21003': BadRequest,
+                    '100001003': BadRequest,
+                    '2202': InsufficientFunds,
+                    '3210': InvalidOrder,
+                    '3203': InvalidOrder,
+                    '3211': InvalidOrder,
+                    '3207': InvalidOrder,
+                    '3218': OrderNotFound,
+                    '1106': BadRequest,
                 },
                 'broad': {
                     'has no operation privilege': PermissionDenied,
-                    'MAX_POSITION': InvalidOrder,  # {"code":-2010,"msg":"Filter failure: MAX_POSITION"}
+                    'MAX_POSITION': InvalidOrder,
                 },
             },
             'features': {
@@ -652,8 +735,8 @@ class tokocrypto(Exchange, ImplicitAPI):
                         'triggerPrice': True,
                         'triggerDirection': False,
                         'triggerPriceType': None,
-                        'stopLossPrice': False,  # todo
-                        'takeProfitPrice': False,  # todo
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
                         'timeInForce': {
                             'IOC': True,
@@ -666,15 +749,15 @@ class tokocrypto(Exchange, ImplicitAPI):
                         'leverage': False,
                         'marketBuyByCost': True,
                         'marketBuyRequiresPrice': True,
-                        'selfTradePrevention': True,  # todo
-                        'iceberg': True,  # todo
+                        'selfTradePrevention': True,
+                        'iceberg': True,
                     },
                     'createOrders': None,
                     'fetchMyTrades': {
                         'marginMode': False,
                         'limit': 1000,
-                        'daysBack': 100000,  # todo
-                        'untilDays': 100000,  # todo
+                        'daysBack': 100000,
+                        'untilDays': 100000,
                         'symbolRequired': True,
                     },
                     'fetchOrder': {
@@ -702,9 +785,9 @@ class tokocrypto(Exchange, ImplicitAPI):
                     'fetchClosedOrders': {
                         'marginMode': False,
                         'limit': 1000,
-                        'daysBack': 100000,  # todo
-                        'daysBackCanceled': 1,  # todo
-                        'untilDays': 100000,  # todo
+                        'daysBack': 100000,
+                        'daysBackCanceled': 1,
+                        'untilDays': 100000,
                         'trigger': False,
                         'trailing': False,
                         'symbolRequired': True,
@@ -729,7 +812,6 @@ class tokocrypto(Exchange, ImplicitAPI):
 
     async def fetch_time(self, params: dict = {}) -> Int:
         """
-
         https://www.tokocrypto.com/apidocs/#check-server-time
 
         fetches the current integer timestamp in milliseconds from the exchange server
@@ -749,7 +831,6 @@ class tokocrypto(Exchange, ImplicitAPI):
 
     async def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
-
         https://www.tokocrypto.com/apidocs/#get-all-supported-trading-symbol
 
         retrieves data on all markets for tokocrypto
@@ -797,121 +878,119 @@ class tokocrypto(Exchange, ImplicitAPI):
             await self.load_time_difference()
         data = self.safe_dict(response, 'data', {})
         list = self.safe_list(data, 'list', [])
-        result = []
-        for i in range(0, len(list)):
-            market = list[i]
-            baseId = self.safe_string(market, 'baseAsset')
-            quoteId = self.safe_string(market, 'quoteAsset')
-            id = self.safe_string(market, 'symbol')
-            lowercaseId = self.safe_string_lower(market, 'symbol')
-            settleId = self.safe_string(market, 'marginAsset')
-            base = self.safe_currency_code(baseId)
-            quote = self.safe_currency_code(quoteId)
-            if (base is None) or (quote is None):
-                continue
-            settle = self.safe_currency_code(settleId)
-            symbol = base + '/' + quote
-            filters = self.safe_list(market, 'filters', [])
-            filtersByType = self.index_by(filters, 'filterType')
-            status = self.safe_string(market, 'spotTradingEnable')
-            active = (status == '1')
-            permissions = self.safe_list(market, 'permissions', [])
-            for j in range(0, len(permissions)):
-                if self.safe_string(permissions, j) == 'TRD_GRP_003':
-                    active = False
-                    break
-            marginTradingEnable = self.safe_string(market, 'marginTradingEnable')
-            costMin = None
-            precision = {
-                'amount': self.parse_number(self.parse_precision(self.safe_string(market, 'quantityPrecision'))),
-                'price': self.parse_number(self.parse_precision(self.safe_string(market, 'pricePrecision'))),
-                'base': self.parse_number(self.parse_precision(self.safe_string(market, 'basePrecision'))),
-                'quote': self.parse_number(self.parse_precision(self.safe_string(market, 'quotePrecision'))),
+        return self.parse_markets(list)
+
+    def parse_market(self, market: dict) -> Market:
+        baseId = self.safe_string(market, 'baseAsset')
+        quoteId = self.safe_string(market, 'quoteAsset')
+        id = self.safe_string(market, 'symbol')
+        lowercaseId = self.safe_string_lower(market, 'symbol')
+        settleId = self.safe_string(market, 'marginAsset')
+        base = self.safe_currency_code(baseId)
+        quote = self.safe_currency_code(quoteId)
+        if (base is None) or (quote is None):
+            return None
+        settle = self.safe_currency_code(settleId)
+        symbol = base + '/' + quote
+        filters = self.safe_list(market, 'filters', [])
+        filtersByType = self.index_by(filters, 'filterType')
+        status = self.safe_string(market, 'spotTradingEnable')
+        active = (status == '1')
+        permissions = self.safe_list(market, 'permissions', [])
+        for j in range(0, len(permissions)):
+            if self.safe_string(permissions, j) == 'TRD_GRP_003':
+                active = False
+                break
+        marginTradingEnable = self.safe_string(market, 'marginTradingEnable')
+        costMin = None
+        precision = {
+            'amount': self.parse_number(self.parse_precision(self.safe_string(market, 'quantityPrecision'))),
+            'price': self.parse_number(self.parse_precision(self.safe_string(market, 'pricePrecision'))),
+            'base': self.parse_number(self.parse_precision(self.safe_string(market, 'basePrecision'))),
+            'quote': self.parse_number(self.parse_precision(self.safe_string(market, 'quotePrecision'))),
+        }
+        limits = {
+            'leverage': {
+                'min': None,
+                'max': None,
+            },
+            'amount': {
+                'min': None,
+                'max': None,
+            },
+            'price': {
+                'min': None,
+                'max': None,
+            },
+            'cost': {
+                'min': costMin,
+                'max': None,
+            },
+        }
+        if 'PRICE_FILTER' in filtersByType:
+            filter = self.safe_dict(filtersByType, 'PRICE_FILTER', {})
+            # PRICE_FILTER reports zero values for maxPrice
+            # since they updated filter types in November 2018
+            # https://github.com/ccxt/ccxt/issues/4286
+            # therefore limits['price']['max'] doesn't have any meaningful value except undefined
+            limits['price'] = {
+                'min': self.safe_number(filter, 'minPrice'),
+                'max': self.safe_number(filter, 'maxPrice'),
             }
-            limits = {
-                'leverage': {
-                    'min': None,
-                    'max': None,
-                },
-                'amount': {
-                    'min': None,
-                    'max': None,
-                },
-                'price': {
-                    'min': None,
-                    'max': None,
-                },
-                'cost': {
-                    'min': costMin,
-                    'max': None,
-                },
+            precision['price'] = filter['tickSize']
+        if 'LOT_SIZE' in filtersByType:
+            filter = self.safe_dict(filtersByType, 'LOT_SIZE', {})
+            precision['amount'] = self.safe_number(filter, 'stepSize')
+            limits['amount'] = {
+                'min': self.safe_number(filter, 'minQty'),
+                'max': self.safe_number(filter, 'maxQty'),
             }
-            if 'PRICE_FILTER' in filtersByType:
-                filter = self.safe_dict(filtersByType, 'PRICE_FILTER', {})
-                # PRICE_FILTER reports zero values for maxPrice
-                # since they updated filter types in November 2018
-                # https://github.com/ccxt/ccxt/issues/4286
-                # therefore limits['price']['max'] doesn't have any meaningful value except undefined
-                limits['price'] = {
-                    'min': self.safe_number(filter, 'minPrice'),
-                    'max': self.safe_number(filter, 'maxPrice'),
-                }
-                precision['price'] = filter['tickSize']
-            if 'LOT_SIZE' in filtersByType:
-                filter = self.safe_dict(filtersByType, 'LOT_SIZE', {})
-                precision['amount'] = self.safe_number(filter, 'stepSize')
-                limits['amount'] = {
-                    'min': self.safe_number(filter, 'minQty'),
-                    'max': self.safe_number(filter, 'maxQty'),
-                }
-            if 'MARKET_LOT_SIZE' in filtersByType:
-                filter = self.safe_dict(filtersByType, 'MARKET_LOT_SIZE', {})
-                limits['market'] = {
-                    'min': self.safe_number(filter, 'minQty'),
-                    'max': self.safe_number(filter, 'maxQty'),
-                }
-            entry = {
-                'id': id,
-                'lowercaseId': lowercaseId,
-                'symbol': symbol,
-                'base': base,
-                'quote': quote,
-                'settle': settle,
-                'baseId': baseId,
-                'quoteId': quoteId,
-                'settleId': settleId,
-                'type': 'spot',
-                'spot': True,
-                'margin': (marginTradingEnable == '1'),
-                'swap': False,
-                'future': False,
-                'option': False,
-                'active': active,
-                'contract': False,
-                'linear': None,
-                'inverse': None,
-                'contractSize': None,
-                'expiry': None,
-                'expiryDatetime': None,
-                'strike': None,
-                'optionType': None,
-                'precision': precision,
-                'limits': limits,
-                'created': None,
-                'info': market,
+        if 'MARKET_LOT_SIZE' in filtersByType:
+            filter = self.safe_dict(filtersByType, 'MARKET_LOT_SIZE', {})
+            limits['market'] = {
+                'min': self.safe_number(filter, 'minQty'),
+                'max': self.safe_number(filter, 'maxQty'),
             }
-            if 'MIN_NOTIONAL' in filtersByType:
-                filter = self.safe_dict(filtersByType, 'MIN_NOTIONAL', {})
-                costMin = self.safe_number_2(filter, 'minNotional', 'notional')
-            result.append(entry)
-        return result
+        entry = {
+            'id': id,
+            'lowercaseId': lowercaseId,
+            'symbol': symbol,
+            'base': base,
+            'quote': quote,
+            'settle': settle,
+            'baseId': baseId,
+            'quoteId': quoteId,
+            'settleId': settleId,
+            'type': 'spot',
+            'spot': True,
+            'margin': (marginTradingEnable == '1'),
+            'swap': False,
+            'future': False,
+            'option': False,
+            'active': active,
+            'contract': False,
+            'linear': None,
+            'inverse': None,
+            'contractSize': None,
+            'expiry': None,
+            'expiryDatetime': None,
+            'strike': None,
+            'optionType': None,
+            'precision': precision,
+            'limits': limits,
+            'created': None,
+            'info': market,
+        }
+        if 'MIN_NOTIONAL' in filtersByType:
+            filter = self.safe_dict(filtersByType, 'MIN_NOTIONAL', {})
+            costMin = self.safe_number_2(filter, 'minNotional', 'notional')
+        return entry
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-
         https://www.tokocrypto.com/apidocs/#order-book
 
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return, symbol type 3 markets accept 5, 10, 20, 50, 100, 500 or 1000 only
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -925,11 +1004,8 @@ class tokocrypto(Exchange, ImplicitAPI):
         }
         if limit is not None:
             request['limit'] = limit  # default 100, max 5000, see https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#order-book
-        response: dict
-        if self.is_native_market(market):
-            response = await self.publicGetOpenV1MarketDepth(self.extend(request, params))
-        else:
-            response = await self.binanceGetDepth(self.extend(request, params))
+        query = self.extend(request, params)
+        response = await self.publicGetOpenV1MarketDepth(query) if (self.is_native_market(market)) else await self.binanceGetDepth(query)
         #
         # future
         #
@@ -1076,9 +1152,8 @@ class tokocrypto(Exchange, ImplicitAPI):
             takerOrMaker = 'taker'
         elif self.safe_string(trade, 'side') is not None:
             side = self.safe_string_lower(trade, 'side')
-        else:
-            if self.safe_string(trade, 'isBuyer') is not None:
-                side = 'buy' if (self.safe_bool(trade, 'isBuyer', False)) else 'sell'  # this is a true side
+        elif self.safe_string(trade, 'isBuyer') is not None:
+            side = 'buy' if (self.safe_bool(trade, 'isBuyer', False)) else 'sell'  # this is a true side
         fee = None
         if self.safe_string(trade, 'commission') is not None:
             fee = {
@@ -1107,7 +1182,6 @@ class tokocrypto(Exchange, ImplicitAPI):
 
     async def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
         https://www.tokocrypto.com/apidocs/#recent-trades-list
         https://www.tokocrypto.com/apidocs/#compressedaggregate-trades-list
 
@@ -1121,12 +1195,7 @@ class tokocrypto(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        request = {
-            # 'fromId': 123,    // ID to get aggregate trades from INCLUSIVE.
-            # 'startTime': 456, // Timestamp in ms to get aggregate trades from INCLUSIVE.
-            # 'endTime': 789,   // Timestamp in ms to get aggregate trades until INCLUSIVE.
-            # 'limit': 500,     // default = 500, maximum = 1000
-        }
+        request = {}
         # the venue routes market data by the symbol type reported by fetchMarkets,
         # not by the quote currency: type 1 markets are served by the binance host
         # with the underscore-less id, every other type by open/v1 with the raw id
@@ -1162,17 +1231,7 @@ class tokocrypto(Exchange, ImplicitAPI):
             return self.parse_trades(list, market, since, limit)
         if limit is not None:
             request['limit'] = limit  # default = 500, maximum = 1000
-        defaultMethod = 'binanceGetTrades'
-        method = self.safe_string(self.options, 'fetchTradesMethod', defaultMethod)
-        response = None
-        if (method == 'binanceGetAggTrades') and (since is not None):
-            request['startTime'] = since
-            # https://github.com/ccxt/ccxt/issues/6400
-            # https://github.com/binance-exchange/binance-official-api-docs/blob/master/rest-api.md#compressedaggregate-trades-list
-            request['endTime'] = self.sum(since, 3600000)
-            response = await self.binanceGetAggTrades(self.extend(request, params))
-        else:
-            response = await self.binanceGetTrades(self.extend(request, params))
+        response = await self.fetch_binance_trades(request, since, params)
         #
         # Caveats:
         # - default limit (500) applies only if no other parameters set, trades up
@@ -1213,6 +1272,19 @@ class tokocrypto(Exchange, ImplicitAPI):
         #
         responseList = self.to_array(response)
         return self.parse_trades(responseList, market, since, limit)
+
+    async def fetch_binance_trades(self, request: dict, since: Int, params: dict = {}) -> list:
+        method = self.safe_string(self.options, 'fetchTradesMethod', 'binanceGetTrades')
+        if (method == 'binanceGetAggTrades') and (since is not None):
+            # https://github.com/ccxt/ccxt/issues/6400
+            # https://github.com/binance-exchange/binance-official-api-docs/blob/master/rest-api.md#compressedaggregate-trades-list
+            timeRange = {
+                'startTime': since,
+                'endTime': (since + 3600000),
+            }
+            rangedRequest = self.extend(request, timeRange)
+            return await self.binanceGetAggTrades(self.extend(rangedRequest, params))
+        return await self.binanceGetTrades(self.extend(request, params))
 
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
@@ -1288,7 +1360,7 @@ class tokocrypto(Exchange, ImplicitAPI):
             'open': self.safe_string(ticker, 'openPrice'),
             'close': last,
             'last': last,
-            'previousClose': self.safe_string(ticker, 'prevClosePrice'),  # previous day close
+            'previousClose': self.safe_string(ticker, 'prevClosePrice'),
             'change': self.safe_string(ticker, 'priceChange'),
             'percentage': self.safe_string(ticker, 'priceChangePercent'),
             'average': None,
@@ -1299,7 +1371,6 @@ class tokocrypto(Exchange, ImplicitAPI):
 
     async def fetch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
-
         https://binance-docs.github.io/apidocs/spot/en/#24hr-ticker-price-change-statistics
 
         fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
@@ -1313,16 +1384,18 @@ class tokocrypto(Exchange, ImplicitAPI):
         # result omits the native markets instead of raising for them, unlike
         # the single symbol fetchTicker
         response = await self.binanceGetTicker24hr(params)
-        if not isinstance(response, list):
-            # a user-supplied symbol param makes the endpoint answer a single
-            # ticker object, the unified fetchTickers contract returns a
-            # symbol-keyed dict either way
-            return self.parse_tickers([response], symbols)
-        return self.parse_tickers(response, symbols)
+        return self.parse_tickers(self.parse_ticker_rows(response), symbols)
+
+    def parse_ticker_rows(self, response: dict | list) -> list:
+        # a user-supplied symbol param makes the endpoint answer a single
+        # ticker object, the unified fetchTickers contract returns a
+        # symbol-keyed dict either way
+        rows = response if (isinstance(response, list)) else [response]
+        return rows
 
     def is_native_market(self, market: Market) -> bool:
         """
- @ignore
+        @ignore
         whether a market is served by the tokocrypto native endpoints instead of the binance backed host
         :param dict market: a unified market structure
         :returns boolean: True when the symbol type of the market is known and is not 1
@@ -1333,11 +1406,11 @@ class tokocrypto(Exchange, ImplicitAPI):
         # host, the route that answers with data for every symbol type 1 market
         # and errors out loudly for the others, whereas open/v1 would answer an
         # empty list for them
-        return(symbolType is not None) and (symbolType != '1')
+        return (symbolType is not None) and (symbolType != '1')
 
     def get_market_id_by_type(self, market: Market) -> Str:
         """
- @ignore
+        @ignore
         the market id spelling expected by the host that serves the market
         :param dict market: a unified market structure
         :returns str: the raw market id for native markets, the id without the underscore separator otherwise
@@ -1348,7 +1421,6 @@ class tokocrypto(Exchange, ImplicitAPI):
 
     async def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
-
         https://binance-docs.github.io/apidocs/spot/en/#24hr-ticker-price-change-statistics
 
         fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
@@ -1365,14 +1437,16 @@ class tokocrypto(Exchange, ImplicitAPI):
             'symbol': self.get_market_id_by_type(market),
         }
         response = await self.binanceGetTicker24hr(self.extend(request, params))
+        return self.parse_ticker_response(response, market)
+
+    def parse_ticker_response(self, response: dict | list, market: Market) -> Ticker:
         if isinstance(response, list):
             firstTicker = self.safe_dict(response, 0, {})
             return self.parse_ticker(firstTicker, market)
-        return self.parse_ticker(response, market)
+        return self.parse_ticker(self.extend({}, response), market)
 
     async def fetch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
-
         https://binance-docs.github.io/apidocs/spot/en/#symbol-order-book-ticker
 
         fetches the bid and ask price and volume for multiple markets
@@ -1385,7 +1459,7 @@ class tokocrypto(Exchange, ImplicitAPI):
         response = await self.binanceGetTickerBookTicker(params)
         return self.parse_tickers(response, symbols)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: list, market: Market = None) -> list:
         # when api method = publicGetKlines || fapiPublicGetKlines || dapiPublicGetKlines
         #     [
         #         1591478520000, // open time
@@ -1431,7 +1505,6 @@ class tokocrypto(Exchange, ImplicitAPI):
 
     async def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
-
         https://binance-docs.github.io/apidocs/spot/en/#kline-candlestick-data
 
         fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
@@ -1462,7 +1535,7 @@ class tokocrypto(Exchange, ImplicitAPI):
             'limit': limitValue,
         }
         if price == 'index':
-            request['pair'] = market['id']   # Index price takes this argument instead of symbol
+            request['pair'] = market['id']  # Index price takes this argument instead of symbol
         else:
             request['symbol'] = self.get_market_id_by_type(market)
         # const duration = this.parseTimeframe (timeframe);
@@ -1470,11 +1543,6 @@ class tokocrypto(Exchange, ImplicitAPI):
             request['startTime'] = since
         if until is not None:
             request['endTime'] = until
-        response = None
-        if self.is_native_market(market):
-            response = await self.publicGetOpenV1MarketKlines(self.extend(request, paramsOmitted))
-        else:
-            response = await self.binanceGetKlines(self.extend(request, paramsOmitted))
         #
         # binanceGetKlines
         #
@@ -1508,27 +1576,27 @@ class tokocrypto(Exchange, ImplicitAPI):
         #         "timestamp": 1659492212507
         #     }
         #
-        data = []
-        if isinstance(response, list):
-            data = response
-        else:
-            dataList = self.safe_list(response, 'data')
-            if dataList is not None:
-                data = dataList
-            else:
-                dataDict = self.safe_dict(response, 'data', {})
-                data = self.safe_list(dataDict, 'list', [])
+        if self.is_native_market(market):
+            response = await self.publicGetOpenV1MarketKlines(self.extend(request, paramsOmitted))
+            return self.parse_ohlcvs(self.parse_market_klines(response), market, timeframe, since, limitValue)
+        data = await self.binanceGetKlines(self.extend(request, paramsOmitted))
         return self.parse_ohlcvs(data, market, timeframe, since, limitValue)
+
+    def parse_market_klines(self, response: dict) -> list:
+        dataList = self.safe_list(response, 'data')
+        if dataList is not None:
+            return dataList
+        dataDict = self.safe_dict(response, 'data', {})
+        return self.safe_list(dataDict, 'list', [])
 
     async def fetch_balance(self, params: dict = {}) -> Balances:
         """
-
         https://www.tokocrypto.com/apidocs/#account-information-signed
 
         query for balance and get the amount of funds available for trading or funds locked in orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.type]: 'spot', 'margin', 'swap', 'future', 'savings' or 'funding'
-        :param str [params.marginMode]: 'cross' or 'isolated', for margin trading, uses self.options.defaultMarginMode if not passed, defaults to None/None/None
+        :param str [params.marginMode]: 'cross' or 'isolated', for margin trading, uses this.options.defaultMarginMode if not passed, defaults to None
         :param str[]|None [params.symbols]: unified market symbols, only used in isolated margin mode
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
@@ -1589,18 +1657,18 @@ class tokocrypto(Exchange, ImplicitAPI):
     def parse_order_status(self, status: Str) -> Str:
         statuses = {
             '-2': 'open',
-            '0': 'open',  # NEW
-            '1': 'open',  # PARTIALLY_FILLED
-            '2': 'closed',  # FILLED
-            '3': 'canceled',  # CANCELED
-            '4': 'canceling',  # PENDING_CANCEL (currently unused)
-            '5': 'rejected',  # REJECTED
-            '6': 'expired',  # EXPIRED
+            '0': 'open',
+            '1': 'open',
+            '2': 'closed',
+            '3': 'canceled',
+            '4': 'canceling',
+            '5': 'rejected',
+            '6': 'expired',
             'NEW': 'open',
             'PARTIALLY_FILLED': 'open',
             'FILLED': 'closed',
             'CANCELED': 'canceled',
-            'PENDING_CANCEL': 'canceling',  # currently unused
+            'PENDING_CANCEL': 'canceling',
             'REJECTED': 'rejected',
             'EXPIRED': 'expired',
         }
@@ -1762,7 +1830,7 @@ class tokocrypto(Exchange, ImplicitAPI):
             '1': 'GTC',
             '2': 'IOC',
             '3': 'FOK',
-            '4': 'PO',  # GTX, good till crossing, the venue spelling of post only
+            '4': 'PO',
             'GTX': 'PO',
         }
         return self.safe_string(timeInForces, timeInForce, timeInForce)
@@ -1814,7 +1882,7 @@ class tokocrypto(Exchange, ImplicitAPI):
             timeInForceResolved = None
         initialUppercaseType = typeResolved.upper()
         uppercaseType = initialUppercaseType
-        triggerPrice = self.safe_value_2(params, 'triggerPrice', 'stopPrice')
+        triggerPrice = self.safe_string_2(params, 'triggerPrice', 'stopPrice')
         paramsRequest = self.omit(paramsPostOnly, ['clientId', 'clientOrderId', 'timeInForce'])
         if triggerPrice is not None:
             paramsRequest = self.omit(paramsRequest, ['triggerPrice', 'stopPrice'])
@@ -1824,8 +1892,8 @@ class tokocrypto(Exchange, ImplicitAPI):
                 uppercaseType = 'STOP_LOSS'
             elif uppercaseType == 'LIMIT':
                 uppercaseType = 'STOP_LOSS_LIMIT'
-        validOrderTypes = self.safe_value(market['info'], 'orderTypes')
-        if not self.in_array(uppercaseType, validOrderTypes):
+        validOrderTypes = self.safe_list(market['info'], 'orderTypes', [])
+        if (uppercaseType not in validOrderTypes):
             if initialUppercaseType != uppercaseType:
                 raise InvalidOrder(self.id + ' triggerPrice parameter is not allowed for ' + symbol + ' ' + typeResolved + ' orders')
             else:
@@ -1886,7 +1954,7 @@ class tokocrypto(Exchange, ImplicitAPI):
                     quoteAmount = cost
                 elif createMarketBuyOrderRequiresPrice:
                     if price is None:
-                        raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to False and pass the cost to spend (quote quantity) in the amount argument')
+                        raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend (quote quantity) in the amount argument')
                     else:
                         amountString = self.number_to_string(amount)
                         priceString = self.number_to_string(price)
@@ -1903,7 +1971,7 @@ class tokocrypto(Exchange, ImplicitAPI):
         elif (uppercaseType == 'STOP_LOSS') or (uppercaseType == 'TAKE_PROFIT'):
             triggerPriceIsRequired = True
             quantityIsRequired = True
-            if (self.safe_bool(market, 'linear', False)) or (self.safe_bool(market, 'inverse', False)):
+            if (market['linear']) or (market['inverse']):
                 priceIsRequired = True
         elif (uppercaseType == 'STOP_LOSS_LIMIT') or (uppercaseType == 'TAKE_PROFIT_LIMIT'):
             quantityIsRequired = True
@@ -1981,7 +2049,6 @@ class tokocrypto(Exchange, ImplicitAPI):
 
     async def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
-
         https://www.tokocrypto.com/apidocs/#query-order-signed
 
         fetches information on an order made by the user
@@ -2031,7 +2098,6 @@ class tokocrypto(Exchange, ImplicitAPI):
 
     async def fetch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-
         https://www.tokocrypto.com/apidocs/#all-orders-signed
 
         fetches information on multiple orders made by the user
@@ -2048,13 +2114,6 @@ class tokocrypto(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'symbol': market['id'],
-            # 'type': -1, // -1 = all, 1 = open, 2 = closed
-            # 'side': 1, // or 2
-            # 'startTime': since,
-            # 'endTime': this.milliseconds (),
-            # 'fromId': 'starting order ID', // if defined, the "direct" field becomes mandatory
-            # 'direct': 'prev', // prev, next
-            # 'limit': 500, // default 500, max 1000
         }
         if since is not None:
             request['startTime'] = since
@@ -2100,7 +2159,6 @@ class tokocrypto(Exchange, ImplicitAPI):
 
     async def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-
         https://www.tokocrypto.com/apidocs/#all-orders-signed
 
         fetch all unfilled currently open orders
@@ -2110,12 +2168,13 @@ class tokocrypto(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        request = {'type': 1}  # -1 = all, 1 = open, 2 = closed
+        request = {
+            'type': 1,
+        }  # -1 = all, 1 = open, 2 = closed
         return await self.fetch_orders(symbol, since, limit, self.extend(request, params))
 
     async def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-
         https://www.tokocrypto.com/apidocs/#all-orders-signed
 
         fetches information on multiple closed orders made by the user
@@ -2125,12 +2184,13 @@ class tokocrypto(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        request = {'type': 2}  # -1 = all, 1 = open, 2 = closed
+        request = {
+            'type': 2,
+        }  # -1 = all, 1 = open, 2 = closed
         return await self.fetch_orders(symbol, since, limit, self.extend(request, params))
 
     async def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
-
         https://www.tokocrypto.com/apidocs/#cancel-order-signed
 
         cancels an open order
@@ -2175,7 +2235,6 @@ class tokocrypto(Exchange, ImplicitAPI):
 
     async def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
         https://www.tokocrypto.com/apidocs/#account-trade-list-signed
 
         fetch all trades made by the user
@@ -2233,7 +2292,7 @@ class tokocrypto(Exchange, ImplicitAPI):
 
     async def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        fetch the deposit address for a currency associated with self account
+        fetch the deposit address for a currency associated with this account
 
         https://www.tokocrypto.com/apidocs/#deposit-address-signed
 
@@ -2246,9 +2305,8 @@ class tokocrypto(Exchange, ImplicitAPI):
         currency = self.currency(code)
         request = {
             'asset': currency['id'],
-            # 'network': 'ETH', // 'BSC', 'XMR', you can get network and isDefault in networkList in the response of sapiGetCapitalConfigDetail
         }
-        networks = self.safe_dict(self.options, 'networks', {})
+        networks = self.options['networks']
         network = self.safe_string_upper(params, 'network')  # this line allows the user to specify either ERC20 or ETH
         network = self.safe_string(networks, network, network)  # handle ERC20>ETH alias
         paramsOmitted = self.omit(params, 'network') if (network is not None) else params
@@ -2288,7 +2346,6 @@ class tokocrypto(Exchange, ImplicitAPI):
 
     async def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
-
         https://www.tokocrypto.com/apidocs/#deposit-history-signed
 
         fetch all deposits made to an account
@@ -2310,7 +2367,7 @@ class tokocrypto(Exchange, ImplicitAPI):
         if since is not None:
             request['startTime'] = since
             # max 3 months range https://github.com/ccxt/ccxt/issues/6495
-            endTime = self.sum(since, 7776000000)
+            endTime = (since + 7776000000)
             if until is not None:
                 endTime = min(endTime, until)
             request['endTime'] = endTime
@@ -2346,7 +2403,6 @@ class tokocrypto(Exchange, ImplicitAPI):
 
     async def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
-
         https://www.tokocrypto.com/apidocs/#withdraw-signed
 
         fetch all withdrawals made from an account
@@ -2366,7 +2422,7 @@ class tokocrypto(Exchange, ImplicitAPI):
         if since is not None:
             request['startTime'] = since
             # max 3 months range https://github.com/ccxt/ccxt/issues/6495
-            request['endTime'] = self.sum(since, 7776000000)
+            request['endTime'] = (since + 7776000000)
         if limit is not None:
             request['limit'] = limit
         response = await self.privateGetOpenV1Withdraws(self.extend(request, params))
@@ -2406,13 +2462,13 @@ class tokocrypto(Exchange, ImplicitAPI):
                 '1': 'ok',
             },
             'withdrawal': {
-                '0': 'pending',  # Email Sent
-                '1': 'canceled',  # Cancelled (different from 1 = ok in deposits)
-                '2': 'pending',  # Awaiting Approval
-                '3': 'failed',  # Rejected
-                '4': 'pending',  # Processing
-                '5': 'failed',  # Failure
-                '10': 'ok',  # Completed
+                '0': 'pending',
+                '1': 'canceled',
+                '2': 'pending',
+                '3': 'failed',
+                '4': 'pending',
+                '5': 'failed',
+                '10': 'ok',
             },
         }
         statuses = self.safe_dict(statusesByType, type, {})
@@ -2471,8 +2527,7 @@ class tokocrypto(Exchange, ImplicitAPI):
         txid = self.safe_string(transaction, 'txId')
         if (txid is not None) and (txid.find('Internal transfer ') >= 0):
             txid = txid[18:]
-        currencyId = self.safe_string_2(transaction, 'coin', 'fiatCurrency')
-        code = self.safe_currency_code(currencyId, currency)
+        code = self.safe_currency_code(self.safe_string_2(transaction, 'coin', 'fiatCurrency'), currency)
         timestamp = None
         insertTime = self.safe_integer(transaction, 'insertTime')
         createTime = self.safe_integer_2(transaction, 'createTime', 'timestamp')
@@ -2499,8 +2554,7 @@ class tokocrypto(Exchange, ImplicitAPI):
             internal = True
         id = self.safe_string(transaction, 'id')
         if id is None:
-            data = self.safe_dict(transaction, 'data', {})
-            id = self.safe_string(data, 'withdrawId')
+            id = self.safe_string(self.safe_dict(transaction, 'data', {}), 'withdrawId')
             type = 'withdrawal'
         return {
             'info': transaction,
@@ -2527,7 +2581,6 @@ class tokocrypto(Exchange, ImplicitAPI):
 
     async def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
-
         https://www.tokocrypto.com/apidocs/#withdraw-signed
 
         make a withdrawal
@@ -2577,7 +2630,7 @@ class tokocrypto(Exchange, ImplicitAPI):
             raise NotSupported(self.id + ' does not have a testnet/sandbox URL for ' + apiName + ' endpoints')
         baseApiUrl = self.safe_string(self.urls['api']['rest'], apiName)
         if baseApiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = baseApiUrl + '/' + path
         if apiName == 'wapi':
             url += '.html'
@@ -2590,7 +2643,12 @@ class tokocrypto(Exchange, ImplicitAPI):
                     'Content-Type': 'application/x-www-form-urlencoded',
                 }
                 bodyStream = self.urlencode(params) if (method != 'GET') else None
-                return {'url': url, 'method': method, 'body': bodyStream, 'headers': headersStream}
+                return {
+                    'url': url,
+                    'method': method,
+                    'body': bodyStream,
+                    'headers': headersStream,
+                }
             else:
                 raise AuthenticationError(self.id + ' userDataStream endpoint requires `apiKey` credential')
         elif (apiName == 'private') or (apiName == 'sapi' and path != 'system/status') or (apiName == 'sapiV3') or (apiName == 'wapi' and path != 'systemStatus') or (apiName == 'dapiPrivate') or (apiName == 'dapiPrivateV2') or (apiName == 'fapiPrivate') or (apiName == 'fapiPrivateV2'):
@@ -2623,13 +2681,22 @@ class tokocrypto(Exchange, ImplicitAPI):
             else:
                 bodySigned = query
                 headersSigned['Content-Type'] = 'application/x-www-form-urlencoded'
-            return {'url': url, 'method': method, 'body': bodySigned, 'headers': headersSigned}
-        else:
-            if len(params) > 0:
-                url += '?' + self.urlencode(params)
-        return {'url': url, 'method': method, 'body': None, 'headers': None}
+            return {
+                'url': url,
+                'method': method,
+                'body': bodySigned,
+                'headers': headersSigned,
+            }
+        elif len(params) > 0:
+            url += '?' + self.urlencode(params)
+        return {
+            'url': url,
+            'method': method,
+            'body': None,
+            'headers': None,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if (code == 418) or (code == 429):
             raise DDoSProtection(self.id + ' ' + str(code) + ' ' + reason + ' ' + body)
         # error response in a form: { "code": -1013, "msg": "Invalid quantity." }
@@ -2641,7 +2708,7 @@ class tokocrypto(Exchange, ImplicitAPI):
             if body.find('LOT_SIZE') >= 0:
                 raise InvalidOrder(self.id + ' order amount should be evenly divisible by lot size ' + body)
             if body.find('PRICE_FILTER') >= 0:
-                raise InvalidOrder(self.id + ' order price is invalid, i.e. exceeds allowed price precision, exceeds min price or max price limits or is invalid value in general, use self.price_to_precision (symbol, amount) ' + body)
+                raise InvalidOrder(self.id + ' order price is invalid, i.e. exceeds allowed price precision, exceeds min price or max price limits or is invalid value in general, use this.priceToPrecision (symbol, amount) ' + body)
         if response is None:
             return None  # fallback to default error handler
         # check success value for wapi endpoints
@@ -2686,7 +2753,7 @@ class tokocrypto(Exchange, ImplicitAPI):
             raise ExchangeError(self.id + ' ' + body)
         return None
 
-    def calculate_rate_limiter_cost(self, api: list[str], method: str, path: str, params: object, config: dict = {}):
+    def calculate_rate_limiter_cost(self, api: list[str], method: str, path: str, params: dict | list, config: dict = {}) -> Int:
         paramsDict = self.extend({}, params)
         byLimit = self.safe_list(config, 'byLimit', [])
         if ('noCoin' in paramsDict) and not ('coin' in paramsDict):

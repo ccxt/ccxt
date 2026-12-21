@@ -13,7 +13,7 @@ class lbank extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'lbank',
             'name' => 'LBank',
-            'countries' => array( 'CN' ),
+            'countries' => array('CN'),
             'version' => 'v2',
             // 50 per second for making and cancelling orders 1000ms / 50 = 20
             // 20 per second for all other requests, cost = 50 / 20 = 2.5
@@ -118,89 +118,217 @@ class lbank extends Exchange {
                 'spot' => array(
                     'public' => array(
                         'get' => array(
-                            'currencyPairs' => array( 'cost' => 2.5 ),
-                            'accuracy' => array( 'cost' => 2.5 ),
-                            'usdToCny' => array( 'cost' => 2.5 ),
-                            'assetConfigs' => array( 'cost' => 2.5 ),
-                            'withdrawConfigs' => array( 'cost' => 2.5 * 1.5 ), // frequently rate-limits, so increase this endpoint RL
-                            'timestamp' => array( 'cost' => 2.5 ),
-                            'ticker/24hr' => array( 'cost' => 2.5 ),
-                            'ticker' => array( 'cost' => 2.5 ),
-                            'depth' => array( 'cost' => 2.5 ),
-                            'incrDepth' => array( 'cost' => 2.5 ),
-                            'trades' => array( 'cost' => 2.5 ),
-                            'kline' => array( 'cost' => 2.5 ),
+                            'currencyPairs' => array(
+                                'cost' => 2.5,
+                            ),
+                            'accuracy' => array(
+                                'cost' => 2.5,
+                            ),
+                            'usdToCny' => array(
+                                'cost' => 2.5,
+                            ),
+                            'assetConfigs' => array(
+                                'cost' => 2.5,
+                            ),
+                            'withdrawConfigs' => array(
+                                'cost' => 2.5 * 1.5,
+                            ),
+                            'timestamp' => array(
+                                'cost' => 2.5,
+                            ),
+                            'ticker/24hr' => array(
+                                'cost' => 2.5,
+                            ),
+                            'ticker' => array(
+                                'cost' => 2.5,
+                            ),
+                            'depth' => array(
+                                'cost' => 2.5,
+                            ),
+                            'incrDepth' => array(
+                                'cost' => 2.5,
+                            ),
+                            'trades' => array(
+                                'cost' => 2.5,
+                            ),
+                            'kline' => array(
+                                'cost' => 2.5,
+                            ),
                             // new quote endpoints
-                            'supplement/system_ping' => array( 'cost' => 2.5 ),
-                            'supplement/incrDepth' => array( 'cost' => 2.5 ),
-                            'supplement/trades' => array( 'cost' => 2.5 ),
-                            'supplement/ticker/price' => array( 'cost' => 2.5 ),
-                            'supplement/ticker/bookTicker' => array( 'cost' => 2.5 ),
+                            'supplement/system_ping' => array(
+                                'cost' => 2.5,
+                            ),
+                            'supplement/incrDepth' => array(
+                                'cost' => 2.5,
+                            ),
+                            'supplement/trades' => array(
+                                'cost' => 2.5,
+                            ),
+                            'supplement/ticker/price' => array(
+                                'cost' => 2.5,
+                            ),
+                            'supplement/ticker/bookTicker' => array(
+                                'cost' => 2.5,
+                            ),
                         ),
                         'post' => array(
-                            'supplement/system_status' => array( 'cost' => 2.5 ),
+                            'supplement/system_status' => array(
+                                'cost' => 2.5,
+                            ),
                         ),
                     ),
                     'private' => array(
                         'post' => array(
                             // account
-                            'user_info' => array( 'cost' => 2.5 ),
-                            'subscribe/get_key' => array( 'cost' => 2.5 ),
-                            'subscribe/refresh_key' => array( 'cost' => 2.5 ),
-                            'subscribe/destroy_key' => array( 'cost' => 2.5 ),
-                            'get_deposit_address' => array( 'cost' => 2.5 ),
-                            'deposit_history' => array( 'cost' => 2.5 ),
+                            'user_info' => array(
+                                'cost' => 2.5,
+                            ),
+                            'subscribe/get_key' => array(
+                                'cost' => 2.5,
+                            ),
+                            'subscribe/refresh_key' => array(
+                                'cost' => 2.5,
+                            ),
+                            'subscribe/destroy_key' => array(
+                                'cost' => 2.5,
+                            ),
+                            'get_deposit_address' => array(
+                                'cost' => 2.5,
+                            ),
+                            'deposit_history' => array(
+                                'cost' => 2.5,
+                            ),
                             // order
-                            'create_order' => array( 'cost' => 1 ),
-                            'batch_create_order' => array( 'cost' => 1 ),
-                            'cancel_order' => array( 'cost' => 1 ),
-                            'cancel_clientOrders' => array( 'cost' => 1 ),
-                            'orders_info' => array( 'cost' => 2.5 ),
-                            'orders_info_history' => array( 'cost' => 2.5 ),
-                            'order_transaction_detail' => array( 'cost' => 2.5 ),
-                            'transaction_history' => array( 'cost' => 2.5 ),
-                            'orders_info_no_deal' => array( 'cost' => 2.5 ),
+                            'create_order' => array(
+                                'cost' => 1,
+                            ),
+                            'batch_create_order' => array(
+                                'cost' => 1,
+                            ),
+                            'cancel_order' => array(
+                                'cost' => 1,
+                            ),
+                            'cancel_clientOrders' => array(
+                                'cost' => 1,
+                            ),
+                            'orders_info' => array(
+                                'cost' => 2.5,
+                            ),
+                            'orders_info_history' => array(
+                                'cost' => 2.5,
+                            ),
+                            'order_transaction_detail' => array(
+                                'cost' => 2.5,
+                            ),
+                            'transaction_history' => array(
+                                'cost' => 2.5,
+                            ),
+                            'orders_info_no_deal' => array(
+                                'cost' => 2.5,
+                            ),
                             // withdraw
-                            'withdraw' => array( 'cost' => 2.5 ),
-                            'withdrawCancel' => array( 'cost' => 2.5 ),
-                            'withdraws' => array( 'cost' => 2.5 ),
-                            'supplement/user_info' => array( 'cost' => 2.5 ),
-                            'supplement/withdraw' => array( 'cost' => 2.5 ),
-                            'supplement/deposit_history' => array( 'cost' => 2.5 ),
-                            'supplement/withdraws' => array( 'cost' => 2.5 ),
-                            'supplement/get_deposit_address' => array( 'cost' => 2.5 ),
-                            'supplement/add_deposit_address' => array( 'cost' => 2.5 ),
-                            'supplement/asset_detail' => array( 'cost' => 2.5 ),
-                            'supplement/customer_trade_fee' => array( 'cost' => 2.5 ),
-                            'supplement/api_Restrictions' => array( 'cost' => 2.5 ),
+                            'withdraw' => array(
+                                'cost' => 2.5,
+                            ),
+                            'withdrawCancel' => array(
+                                'cost' => 2.5,
+                            ),
+                            'withdraws' => array(
+                                'cost' => 2.5,
+                            ),
+                            'supplement/user_info' => array(
+                                'cost' => 2.5,
+                            ),
+                            'supplement/withdraw' => array(
+                                'cost' => 2.5,
+                            ),
+                            'supplement/deposit_history' => array(
+                                'cost' => 2.5,
+                            ),
+                            'supplement/withdraws' => array(
+                                'cost' => 2.5,
+                            ),
+                            'supplement/get_deposit_address' => array(
+                                'cost' => 2.5,
+                            ),
+                            'supplement/add_deposit_address' => array(
+                                'cost' => 2.5,
+                            ),
+                            'supplement/asset_detail' => array(
+                                'cost' => 2.5,
+                            ),
+                            'supplement/customer_trade_fee' => array(
+                                'cost' => 2.5,
+                            ),
+                            'supplement/api_Restrictions' => array(
+                                'cost' => 2.5,
+                            ),
                             // new quote endpoints
-                            'supplement/system_ping' => array( 'cost' => 2.5 ),
+                            'supplement/system_ping' => array(
+                                'cost' => 2.5,
+                            ),
                             // new order endpoints
-                            'supplement/create_order_test' => array( 'cost' => 1 ),
-                            'supplement/create_order' => array( 'cost' => 1 ),
-                            'supplement/cancel_order' => array( 'cost' => 1 ),
-                            'supplement/cancel_order_by_symbol' => array( 'cost' => 1 ),
-                            'supplement/orders_info' => array( 'cost' => 2.5 ),
-                            'supplement/orders_info_no_deal' => array( 'cost' => 2.5 ),
-                            'supplement/orders_info_history' => array( 'cost' => 2.5 ),
-                            'supplement/user_info_account' => array( 'cost' => 2.5 ),
-                            'supplement/transaction_history' => array( 'cost' => 2.5 ),
+                            'supplement/create_order_test' => array(
+                                'cost' => 1,
+                            ),
+                            'supplement/create_order' => array(
+                                'cost' => 1,
+                            ),
+                            'supplement/cancel_order' => array(
+                                'cost' => 1,
+                            ),
+                            'supplement/cancel_order_by_symbol' => array(
+                                'cost' => 1,
+                            ),
+                            'supplement/orders_info' => array(
+                                'cost' => 2.5,
+                            ),
+                            'supplement/orders_info_no_deal' => array(
+                                'cost' => 2.5,
+                            ),
+                            'supplement/orders_info_history' => array(
+                                'cost' => 2.5,
+                            ),
+                            'supplement/user_info_account' => array(
+                                'cost' => 2.5,
+                            ),
+                            'supplement/transaction_history' => array(
+                                'cost' => 2.5,
+                            ),
                             // new spot/wallet, spot/trade endpoints
-                            'spot/wallet/withdraw' => array( 'cost' => 2.5 ),
-                            'spot/wallet/deposit_history' => array( 'cost' => 2.5 ),
-                            'spot/wallet/withdraws' => array( 'cost' => 2.5 ),
-                            'spot/trade/orders_info' => array( 'cost' => 2.5 ),
-                            'spot/trade/orders_info_history' => array( 'cost' => 2.5 ),
+                            'spot/wallet/withdraw' => array(
+                                'cost' => 2.5,
+                            ),
+                            'spot/wallet/deposit_history' => array(
+                                'cost' => 2.5,
+                            ),
+                            'spot/wallet/withdraws' => array(
+                                'cost' => 2.5,
+                            ),
+                            'spot/trade/orders_info' => array(
+                                'cost' => 2.5,
+                            ),
+                            'spot/trade/orders_info_history' => array(
+                                'cost' => 2.5,
+                            ),
                         ),
                     ),
                 ),
                 'contract' => array(
                     'public' => array(
                         'get' => array(
-                            'cfd/openApi/v1/pub/getTime' => array( 'cost' => 2.5 ),
-                            'cfd/openApi/v1/pub/instrument' => array( 'cost' => 2.5 ),
-                            'cfd/openApi/v1/pub/marketData' => array( 'cost' => 2.5 ),
-                            'cfd/openApi/v1/pub/marketOrder' => array( 'cost' => 2.5 ),
+                            'cfd/openApi/v1/pub/getTime' => array(
+                                'cost' => 2.5,
+                            ),
+                            'cfd/openApi/v1/pub/instrument' => array(
+                                'cost' => 2.5,
+                            ),
+                            'cfd/openApi/v1/pub/marketData' => array(
+                                'cost' => 2.5,
+                            ),
+                            'cfd/openApi/v1/pub/marketOrder' => array(
+                                'cost' => 2.5,
+                            ),
                         ),
                     ),
                 ),
@@ -215,7 +343,7 @@ class lbank extends Exchange {
                 ),
             ),
             'commonCurrencies' => array(
-                'XBT' => 'XBT', // not BTC!
+                'XBT' => 'XBT',
                 'HIT' => 'Hiver',
                 'VET_ERC20' => 'VEN',
                 'PNT' => 'Penta',
@@ -225,25 +353,25 @@ class lbank extends Exchange {
                 'cacheSecretAsPem' => true,
                 'createMarketBuyOrderRequiresPrice' => true,
                 'fetchTrades' => array(
-                    'method' => 'spotPublicGetTrades', // or 'spotPublicGetTradesSupplement'
+                    'method' => 'spotPublicGetTrades',
                 ),
-                'fetchTransactionFees' => array(   // DEPRECATED, please use fetchDepositWithdrawFees
-                    'method' => 'fetchPrivateTransactionFees', // or 'fetchPublicTransactionFees'
+                'fetchTransactionFees' => array(
+                    'method' => 'fetchPrivateTransactionFees',
                 ),
                 'fetchDepositWithdrawFees' => array(
-                    'method' => 'fetchPrivateDepositWithdrawFees', // or 'fetchPublicDepositWithdrawFees'
+                    'method' => 'fetchPrivateDepositWithdrawFees',
                 ),
                 'fetchDepositAddress' => array(
-                    'method' => 'fetchDepositAddressDefault', // or fetchDepositAddressSupplement
+                    'method' => 'fetchDepositAddressDefault',
                 ),
                 'createOrder' => array(
-                    'method' => 'spotPrivatePostSupplementCreateOrder', // or spotPrivatePostCreateOrder
+                    'method' => 'spotPrivatePostSupplementCreateOrder',
                 ),
                 'fetchOrder' => array(
-                    'method' => 'fetchOrderSupplement', // or fetchOrderDefault
+                    'method' => 'fetchOrderSupplement',
                 ),
                 'fetchBalance' => array(
-                    'method' => 'spotPrivatePostSupplementUserInfo', // or spotPrivatePostSupplementUserInfoAccount or spotPrivatePostUserInfo
+                    'method' => 'spotPrivatePostSupplementUserInfo',
                 ),
                 'networks' => array(
                     'ERC20' => 'erc20',
@@ -260,25 +388,6 @@ class lbank extends Exchange {
                     'OEC' => 'oec',
                     'BTCTRON' => 'btctron',
                     'XRP' => 'xrp',
-                    // other unusual chains with number of listed currencies supported
-                    //     'avax c-chain': 1,
-                    //     klay: 12,
-                    //     bta: 1,
-                    //     fantom: 1,
-                    //     celo: 1,
-                    //     sol: 2,
-                    //     zenith: 1,
-                    //     ftm: 5,
-                    //     bep20: 1, (single token with mis-named chain) SSS
-                    //     bitci: 1,
-                    //     sgb: 1,
-                    //     moonbeam: 1,
-                    //     ekta: 1,
-                    //     etl: 1,
-                    //     arbitrum: 1,
-                    //     tpc: 1,
-                    //     ptx: 1
-                    // }
                 ),
                 'networksById' => array(
                     'erc20' => 'ERC20',
@@ -316,11 +425,11 @@ class lbank extends Exchange {
                         'marketBuyRequiresPrice' => false,
                         'iceberg' => false,
                     ),
-                    'createOrders' => null, // todo
+                    'createOrders' => null,
                     'fetchMyTrades' => array(
                         'marginMode' => false,
                         'limit' => 100,
-                        'daysBack' => 100000, // todo
+                        'daysBack' => 100000,
                         'untilDays' => 2,
                         'symbolRequired' => true,
                     ),
@@ -346,7 +455,7 @@ class lbank extends Exchange {
                         'trailing' => false,
                         'symbolRequired' => true,
                     ),
-                    'fetchClosedOrders' => null, // todo: through fetchOrders "status" -1: Cancelled 0: Unfilled 1: Partially filled 2: Completely filled 3: Partially filled has been cancelled 4: Cancellation is being processed
+                    'fetchClosedOrders' => null,
                     'fetchOHLCV' => array(
                         'limit' => 2000,
                     ),
@@ -379,11 +488,7 @@ class lbank extends Exchange {
          * @return {int} the current integer timestamp in milliseconds from the exchange server
          */
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchTime', null, $params);
-        if ($type === 'swap') {
-            $response = $this->contractPublicGetCfdOpenApiV1PubGetTime($paramsMarketType);
-        } else {
-            $response = $this->spotPublicGetTimestamp($paramsMarketType);
-        }
+        $response = ($type === 'swap') ? $this->contractPublicGetCfdOpenApiV1PubGetTime($paramsMarketType) : $this->spotPublicGetTimestamp($paramsMarketType);
         //
         // spot
         //
@@ -449,67 +554,71 @@ class lbank extends Exchange {
         //
         $currenciesData = $this->safe_list($response, 'data', array());
         $grouped = $this->group_by($currenciesData, 'assetCode');
-        $values = is_array($grouped) ? array_values($grouped) : array();
-        return $this->parse_currencies($values);
-    }
-
-    public function parse_currency(array $rawCurrency): array {
-        $id = $this->safe_string($this->safe_dict($rawCurrency, 0, array()), 'assetCode'); // first member is guaranteed
-        $code = $this->safe_currency_code($id);
-        $networks = array();
-        for ($j = 0; $j < count($rawCurrency); $j++) {
-            $networkEntry = $this->safe_dict($rawCurrency, $j);
-            $networkId = $this->safe_string($networkEntry, 'chain');
-            if ($networkId === null) {
-                $networkId = $this->safe_string($networkEntry, 'assetCode'); // use type as fallback if networkId is not present
+        $keys = (is_array($grouped) ? array_keys($grouped) : array());
+        $result = array();
+        for ($i = 0; $i < count($keys); $i++) {
+            $key = $keys[$i];
+            $chains = $grouped[$key];
+            $id = $this->safe_string($this->safe_dict($chains, 0, array()), 'assetCode'); // first member is guaranteed
+            $code = $this->safe_currency_code($id);
+            $networks = array();
+            for ($j = 0; $j < count($chains); $j++) {
+                $networkEntry = $this->safe_dict($chains, $j);
+                $networkId = $this->safe_string($networkEntry, 'chain');
+                if ($networkId === null) {
+                    $networkId = $this->safe_string($networkEntry, 'assetCode'); // use type as fallback if networkId is not present
+                }
+                $networkCode = $this->network_id_to_code($networkId, $code);
+                if ($networkCode !== null) {
+                    $networks[$networkCode] = array(
+                        'id' => $networkId,
+                        'network' => $networkCode,
+                        'limits' => array(
+                            'withdraw' => array(
+                                'min' => $this->safe_number($networkEntry, 'min'),
+                                'max' => null,
+                            ),
+                            'deposit' => array(
+                                'min' => $this->safe_number($networkEntry, 'minTransfer'),
+                                'max' => null,
+                            ),
+                        ),
+                        'active' => null,
+                        'deposit' => null,
+                        'withdraw' => $this->safe_bool($networkEntry, 'canWithDraw'),
+                        'fee' => $this->safe_number($networkEntry, 'fee'),
+                        'precision' => $this->parse_number($this->parse_precision($this->safe_string($networkEntry, 'transferAmtScale'))),
+                        'info' => $networkEntry,
+                    );
+                }
             }
-            $networkCode = $this->network_id_to_code($networkId, $code);
-            if ($networkCode !== null) {
-                $networks[$networkCode] = array(
-                    'id' => $networkId,
-                    'network' => $networkCode,
+            if ($code !== null) {
+                $result[$code] = $this->safe_currency_structure(array(
+                    'id' => $id,
+                    'code' => $code,
+                    'precision' => null,
+                    'type' => null,
+                    'name' => null,
+                    'active' => null,
+                    'deposit' => null,
+                    'withdraw' => null,
+                    'fee' => null,
                     'limits' => array(
                         'withdraw' => array(
-                            'min' => $this->safe_number($networkEntry, 'min'),
+                            'min' => null,
                             'max' => null,
                         ),
                         'deposit' => array(
-                            'min' => $this->safe_number($networkEntry, 'minTransfer'),
+                            'min' => null,
                             'max' => null,
                         ),
                     ),
-                    'active' => null,
-                    'deposit' => null,
-                    'withdraw' => $this->safe_bool($networkEntry, 'canWithDraw'),
-                    'fee' => $this->safe_number($networkEntry, 'fee'),
-                    'precision' => $this->parse_number($this->parse_precision($this->safe_string($networkEntry, 'transferAmtScale'))),
-                    'info' => $networkEntry,
-                );
+                    'networks' => $networks,
+                    'info' => $chains,
+                ));
             }
         }
-        return $this->safe_currency_structure(array(
-            'id' => $id,
-            'code' => $code,
-            'precision' => null,
-            'type' => null,
-            'name' => null,
-            'active' => null,
-            'deposit' => null,
-            'withdraw' => null,
-            'fee' => null,
-            'limits' => array(
-                'withdraw' => array(
-                    'min' => null,
-                    'max' => null,
-                ),
-                'deposit' => array(
-                    'min' => null,
-                    'max' => null,
-                ),
-            ),
-            'networks' => $networks,
-            'info' => $rawCurrency,
-        ));
+        return $result;
     }
 
     public function fetch_markets($params = array()): array {
@@ -522,14 +631,11 @@ class lbank extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} an array of objects representing market data
          */
-        $marketsPromises = array(
-            $this->fetch_spot_markets($params),
-            $this->fetch_swap_markets($params),
-        );
+        $marketsPromises = array($this->fetch_spot_markets($params), $this->fetch_swap_markets($params));
         $resolvedMarkets = $marketsPromises;
-        $spotMarkets = $this->safe_value($resolvedMarkets, 0);
-        $swapMarkets = $this->safe_value($resolvedMarkets, 1);
-        return $this->array_concat($spotMarkets, $swapMarkets);
+        $spotMarkets = $this->safe_list($resolvedMarkets, 0, array());
+        $swapMarkets = $this->safe_list($resolvedMarkets, 1, array());
+        return array_merge($spotMarkets, $swapMarkets);
     }
 
     public function fetch_spot_markets($params = array()): array {
@@ -554,7 +660,7 @@ class lbank extends Exchange {
         for ($i = 0; $i < count($data); $i++) {
             $market = $data[$i];
             $marketId = $this->safe_string($market, 'symbol');
-            $parts = explode('_', $marketId);
+            $parts = explode('_', ($marketId));
             $baseId = $parts[0];
             $quoteId = $parts[1];
             $base = $this->safe_currency_code($baseId);
@@ -760,7 +866,7 @@ class lbank extends Exchange {
         $symbol = $this->safe_symbol($marketId, $market);
         $tickerData = $this->safe_dict($ticker, 'ticker', array());
         $marketResolved = $this->safe_market($marketId, $market);
-        $data = ($this->safe_bool($marketResolved, 'contract', false)) ? $ticker : $tickerData;
+        $data = ($marketResolved['contract']) ? $ticker : $tickerData;
         return $this->safe_ticker(array(
             'symbol' => $symbol,
             'timestamp' => $timestamp,
@@ -787,21 +893,22 @@ class lbank extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
-         * @see https://www.lbank.com/en-US/docs/index.html#query-current-$market-$data-new
+         * @see https://www.lbank.com/en-US/docs/index.html#query-current-market-data-new
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if ($this->safe_bool($market, 'swap', false)) {
-            $responseForSwap = $this->fetch_tickers(array( $market['symbol'] ), $params);
-            $swapTicker = $this->safe_dict($responseForSwap, $market['symbol']);
+        $marketSymbol = $market['symbol'];
+        if ($market['swap']) {
+            $responseForSwap = $this->fetch_tickers(array($marketSymbol), $params);
+            $swapTicker = $this->safe_dict($responseForSwap, $marketSymbol);
             return $swapTicker;
         }
         $request = array(
@@ -836,14 +943,14 @@ class lbank extends Exchange {
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
-         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each $market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
-         * @see https://www.lbank.com/en-US/docs/index.html#query-current-$market-$data-new
-         * @see https://www.lbank.com/en-US/docs/contract.html#query-contract-$market-list
+         * @see https://www.lbank.com/en-US/docs/index.html#query-current-market-data-new
+         * @see https://www.lbank.com/en-US/docs/contract.html#query-contract-market-list
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all $market tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -856,15 +963,14 @@ class lbank extends Exchange {
                 $market = $this->market($symbolsNormalized[0]);
             }
         }
-        $request = array();
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchTickers', $market, $params);
-        if ($type === 'swap') {
-            $request['productGroup'] = 'SwapU';
-            $response = $this->contractPublicGetCfdOpenApiV1PubMarketData($this->extend($request, $paramsMarketType));
-        } else {
-            $request['symbol'] = 'all';
-            $response = $this->spotPublicGetTicker24hr($this->extend($request, $paramsMarketType));
-        }
+        $request = ($type === 'swap') ? array(
+            'productGroup' => 'SwapU',
+        ) : array(
+            'symbol' => 'all',
+        );
+        $query = $this->extend($request, $paramsMarketType);
+        $response = ($type === 'swap') ? $this->contractPublicGetCfdOpenApiV1PubMarketData($query) : $this->spotPublicGetTicker24hr($query);
         //
         // spot
         //
@@ -918,13 +1024,13 @@ class lbank extends Exchange {
         /**
          * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
-         * @see https://www.lbank.com/en-US/docs/index.html#query-$market-depth
+         * @see https://www.lbank.com/en-US/docs/index.html#query-market-depth
          * @see https://www.lbank.com/en-US/docs/contract.html#get-handicap
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -935,13 +1041,10 @@ class lbank extends Exchange {
             'symbol' => $market['id'],
         );
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchOrderBook', $market, $params);
-        if ($type === 'swap') {
-            $request['depth'] = $limitResolved;
-            $response = $this->contractPublicGetCfdOpenApiV1PubMarketOrder($this->extend($request, $paramsMarketType));
-        } else {
-            $request['size'] = $limitResolved;
-            $response = $this->spotPublicGetDepth($this->extend($request, $paramsMarketType));
-        }
+        $limitKey = ($type === 'swap') ? 'depth' : 'size';
+        $request[$limitKey] = $limitResolved;
+        $query = $this->extend($request, $paramsMarketType);
+        $response = ($type === 'swap') ? $this->contractPublicGetCfdOpenApiV1PubMarketOrder($query) : $this->spotPublicGetDepth($query);
         //
         // spot
         //
@@ -992,7 +1095,7 @@ class lbank extends Exchange {
         //
         $orderbook = $this->safe_dict($response, 'data', array());
         $timestamp = $this->milliseconds();
-        if ($this->safe_bool($market, 'swap', false)) {
+        if ($market['swap']) {
             return $this->parse_order_book($orderbook, $market['symbol'], $timestamp, 'bids', 'asks', 'price', 'volume');
         }
         return $this->parse_order_book($orderbook, $market['symbol'], $timestamp, 'bids', 'asks');
@@ -1104,16 +1207,16 @@ class lbank extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://www.lbank.com/en-US/docs/index.html#query-historical-transactions
          * @see https://www.lbank.com/en-US/docs/index.html#recent-transactions-list
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1130,15 +1233,12 @@ class lbank extends Exchange {
         } else {
             $request['size'] = 600; // max
         }
-        $options = $this->safe_dict($this->options, 'fetchTrades', array());
+        $options = $this->options['fetchTrades'];
         $defaultMethod = $this->safe_string($options, 'method', 'spotPublicGetTrades');
         $method = $this->safe_string($params, 'method', $defaultMethod);
         $paramsOmitted = $this->omit($params, 'method');
-        if ($method === 'spotPublicGetSupplementTrades') {
-            $response = $this->spotPublicGetSupplementTrades($this->extend($request, $paramsOmitted));
-        } else {
-            $response = $this->spotPublicGetTrades($this->extend($request, $paramsOmitted));
-        }
+        $query = $this->extend($request, $paramsOmitted);
+        $response = ($method === 'spotPublicGetSupplementTrades') ? $this->spotPublicGetSupplementTrades($query) : $this->spotPublicGetTrades($query);
         //
         //      {
         //          "result":"true",
@@ -1171,22 +1271,22 @@ class lbank extends Exchange {
         //   ],
         //
         return array(
-            $this->safe_timestamp($ohlcv, 0), // timestamp
-            $this->safe_number($ohlcv, 1), // open
-            $this->safe_number($ohlcv, 2), // high
-            $this->safe_number($ohlcv, 3), // low
-            $this->safe_number($ohlcv, 4), // close
-            $this->safe_number($ohlcv, 5), // volume
+            $this->safe_timestamp($ohlcv, 0),
+            $this->safe_number($ohlcv, 1),
+            $this->safe_number($ohlcv, 2),
+            $this->safe_number($ohlcv, 3),
+            $this->safe_number($ohlcv, 4),
+            $this->safe_number($ohlcv, 5),
         );
     }
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
          * @see https://www.lbank.com/en-US/docs/index.html#query-k-bar-data
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
@@ -1198,7 +1298,8 @@ class lbank extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        $limitResolved = $this->parse_to_int(($limit === null) ? 100 : min($limit, 2000));
+        $cappedLimit = ($limit === null) ? 100 : min($limit, 2000);
+        $limitResolved = $this->parse_to_int($cappedLimit);
         $duration = $this->parse_timeframe($timeframe);
         $now = $this->milliseconds();
         $defaultSince = $now - ($duration * 1000 * $limitResolved);
@@ -1331,7 +1432,7 @@ class lbank extends Exchange {
         if ($toBtc !== null) {
             $used = $this->safe_dict($data, 'freeze', array());
             $free = $this->safe_dict($data, 'free', array());
-            $currencies = is_array($free) ? array_keys($free) : array();
+            $currencies = (is_array($free) ? array_keys($free) : array());
             for ($i = 0; $i < count($currencies); $i++) {
                 $currencyId = $currencies[$i];
                 $code = $this->safe_currency_code($currencyId);
@@ -1360,26 +1461,10 @@ class lbank extends Exchange {
             }
             return $this->safe_balance($result);
         }
-        // from spotPrivatePostSupplementUserInfo
-        $isArray = (gettype($data) === 'array' && array_keys($data) === array_keys(array_keys($data)));
-        if ($isArray) {
-            for ($i = 0; $i < count($data); $i++) {
-                $item = $this->safe_dict($data, $i);
-                $currencyId = $this->safe_string($item, 'coin');
-                $codeInner = $this->safe_currency_code($currencyId);
-                $account = $this->account();
-                $account['free'] = $this->safe_string($item, 'usableAmt');
-                $account['used'] = $this->safe_string($item, 'freezeAmt');
-                if ($codeInner !== null) {
-                    $result[$codeInner] = $account;
-                }
-            }
-            return $this->safe_balance($result);
-        }
         return $this->safe_balance($result);
     }
 
-    public function parse_funding_rate(mixed $ticker, ?array $market = null): array {
+    public function parse_funding_rate(?array $ticker, ?array $market = null): array {
         // {
         //     "symbol": "BTCUSDT",
         //     "highestPrice": "69495.5",
@@ -1405,7 +1490,7 @@ class lbank extends Exchange {
         $intervalString = null;
         if ($positionFeeTime !== null) {
             $interval = $this->parse_to_int($positionFeeTime / 60 / 60);
-            $intervalString = (string) $interval . 'h';
+            $intervalString = ((string) $interval) . 'h';
         }
         return array(
             'info' => $ticker,
@@ -1431,17 +1516,18 @@ class lbank extends Exchange {
         /**
          * fetch the current funding rate
          *
-         * @see https://www.lbank.com/en-US/docs/contract.html#query-contract-$market-list
+         * @see https://www.lbank.com/en-US/docs/contract.html#query-contract-market-list
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        $responseForSwap = $this->fetch_funding_rates(array( $market['symbol'] ), $params);
+        $marketSymbol = $market['symbol'];
+        $responseForSwap = $this->fetch_funding_rates(array($marketSymbol), $params);
         $fundingRate = $this->safe_dict($responseForSwap, $market['symbol']);
         return $fundingRate;
     }
@@ -1452,9 +1538,9 @@ class lbank extends Exchange {
          *
          * @see https://www.lbank.com/en-US/docs/contract.html#query-contract-market-list
          *
-         * @param {string[]|null} $symbols list of unified market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=funding-rates-structure funding rate structures~, indexed by market $symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=funding-rates-structure funding rate structures}, indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1500,21 +1586,15 @@ class lbank extends Exchange {
          * @see https://www.lbank.com/en-US/docs/index.html#get-all-coins-information
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $options = $this->safe_dict($this->options, 'fetchBalance', array());
+        $options = $this->options['fetchBalance'];
         $defaultMethod = $this->safe_string($options, 'method', 'spotPrivatePostSupplementUserInfo');
         $method = $this->safe_string($params, 'method', $defaultMethod);
-        if ($method === 'spotPrivatePostSupplementUserInfoAccount') {
-            $response = $this->spotPrivatePostSupplementUserInfoAccount();
-        } elseif ($method === 'spotPrivatePostUserInfo') {
-            $response = $this->spotPrivatePostUserInfo();
-        } else {
-            $response = $this->spotPrivatePostSupplementUserInfo();
-        }
+        $response = $this->fetch_balance_by_method($method);
         //
         //    {
         //        "result": "true",
@@ -1553,6 +1633,16 @@ class lbank extends Exchange {
         return $balanceResult;
     }
 
+    public function fetch_balance_by_method(string $method): array {
+        if ($method === 'spotPrivatePostSupplementUserInfoAccount') {
+            return $this->spotPrivatePostSupplementUserInfoAccount();
+        }
+        if ($method === 'spotPrivatePostUserInfo') {
+            return $this->spotPrivatePostUserInfo();
+        }
+        return $this->spotPrivatePostSupplementUserInfo();
+    }
+
     public function parse_trading_fee(array $fee, ?array $market = null): array {
         //
         //      {
@@ -1575,28 +1665,30 @@ class lbank extends Exchange {
 
     public function fetch_trading_fee(string $symbol, $params = array()): array {
         /**
-         * fetch the trading fees for a $market
+         * fetch the trading fees for a market
          *
-         * @see https://www.lbank.com/en-US/docs/index.html#transaction-$fee-rate-query
+         * @see https://www.lbank.com/en-US/docs/index.html#transaction-fee-rate-query
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$fee-structure $fee structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=fee-structure fee structure}
          */
         $market = $this->market($symbol);
-        $result = $this->fetch_trading_fees($this->extend($params, array( 'category' => $market['id'] )));
+        $result = $this->fetch_trading_fees($this->extend($params, array(
+            'category' => $market['id'],
+        )));
         $fee = $this->safe_dict($result, $symbol);
         return $fee;
     }
 
     public function fetch_trading_fees($params = array()): array {
         /**
-         * fetch the trading $fees for multiple markets
+         * fetch the trading fees for multiple markets
          *
-         * @see https://www.lbank.com/en-US/docs/index.html#transaction-$fee-rate-query
+         * @see https://www.lbank.com/en-US/docs/index.html#transaction-fee-rate-query
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$fee-structure $fee structures~ indexed by market symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1606,8 +1698,8 @@ class lbank extends Exchange {
         $fees = $this->safe_list($response, 'data', array());
         $result = array();
         for ($i = 0; $i < count($fees); $i++) {
-            $fee = $this->parse_trading_fee($fees[$i]);
-            $symbol = $fee['symbol'];
+            $fee = $this->parse_trading_fee($this->extend(array(), $fees[$i]));
+            $symbol = $this->safe_string($fee, 'symbol');
             if ($symbol !== null) {
                 $result[$symbol] = $fee;
             }
@@ -1617,21 +1709,21 @@ class lbank extends Exchange {
 
     public function create_market_buy_order_with_cost(string $symbol, float $cost, $params = array()): array {
         /**
-         * create a $market buy order by providing the $symbol and $cost
+         * create a market buy order by providing the symbol and cost
          *
          * @see https://www.lbank.com/en-US/docs/index.html#place-order
          * @see https://www.lbank.com/en-US/docs/index.html#place-an-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {float} $cost how much you want to trade in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'spot', false)) {
+        if (!$market['spot']) {
             throw new NotSupported($this->id . ' createMarketBuyOrderWithCost() supports spot orders only');
         }
         $params['createMarketBuyOrderRequiresPrice'] = false;
@@ -1645,13 +1737,13 @@ class lbank extends Exchange {
          * @see https://www.lbank.com/en-US/docs/index.html#place-order
          * @see https://www.lbank.com/en-US/docs/index.html#place-an-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1660,7 +1752,7 @@ class lbank extends Exchange {
         $clientOrderId = $this->safe_string_2($params, 'custom_id', 'clientOrderId');
         $postOnly = $this->safe_bool($params, 'postOnly', false);
         $timeInForce = $this->safe_string_upper($params, 'timeInForce');
-        $paramsRequest = $this->omit($params, array( 'custom_id', 'clientOrderId', 'timeInForce', 'postOnly' ));
+        $paramsRequest = $this->omit($params, array('custom_id', 'clientOrderId', 'timeInForce', 'postOnly'));
         $request = array(
             'symbol' => $market['id'],
         );
@@ -1713,15 +1805,12 @@ class lbank extends Exchange {
         if ($clientOrderId !== null) {
             $request['custom_id'] = $clientOrderId;
         }
-        $options = $this->safe_dict($this->options, 'createOrder', array());
+        $options = $this->options['createOrder'];
         $defaultMethod = $this->safe_string($options, 'method', 'spotPrivatePostSupplementCreateOrder');
         $method = $this->safe_string($paramsRequest, 'method', $defaultMethod);
         $paramsOmitted = $this->omit($paramsRequest, 'method');
-        if ($method === 'spotPrivatePostCreateOrder') {
-            $response = $this->spotPrivatePostCreateOrder($this->extend($request, $paramsOmitted));
-        } else {
-            $response = $this->spotPrivatePostSupplementCreateOrder($this->extend($request, $paramsOmitted));
-        }
+        $query = $this->extend($request, $paramsOmitted);
+        $response = ($method === 'spotPrivatePostCreateOrder') ? $this->spotPrivatePostCreateOrder($query) : $this->spotPrivatePostSupplementCreateOrder($query);
         //
         //      {
         //          "result":true,
@@ -1742,14 +1831,14 @@ class lbank extends Exchange {
 
     public function parse_order_status(?string $status): ?string {
         $statuses = array(
-            '-1' => 'canceled', // canceled
-            '0' => 'open', // not traded
-            '1' => 'open', // partial deal
-            '2' => 'closed', // complete deal
-            '3' => 'canceled', // filled partially and cancelled
-            '4' => 'closed', // disposal processing
+            '-1' => 'canceled',
+            '0' => 'open',
+            '1' => 'open',
+            '2' => 'closed',
+            '3' => 'canceled',
+            '4' => 'closed',
         );
-        return $this->safe_string($statuses, $status, $status);
+        return $this->safe_string($statuses, ($status), $status);
     }
 
     public function parse_order(array $order, ?array $market = null): array {
@@ -1850,7 +1939,7 @@ class lbank extends Exchange {
         $postOnly = false;
         $type = 'limit';
         $rawType = $this->safe_string_2($order, 'type', 'tradeType'); // buy, sell, buy_market, sell_market, buy_maker,sell_maker,buy_ioc,sell_ioc, buy_fok, sell_fok
-        $parts = explode('_', $rawType);
+        $parts = explode('_', ($rawType));
         $side = $this->safe_string($parts, 0);
         $typePart = $this->safe_string($parts, 1); // market, maker, ioc, fok or undefined (limit)
         if ($typePart === 'market') {
@@ -1905,17 +1994,17 @@ class lbank extends Exchange {
          * @see https://www.lbank.com/en-US/docs/index.html#query-order
          * @see https://www.lbank.com/en-US/docs/index.html#query-order-new
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $method = $this->safe_string($params, 'method');
         if ($method === null) {
-            $options = $this->safe_dict($this->options, 'fetchOrder', array());
+            $options = $this->options['fetchOrder'];
             $method = $this->safe_string($options, 'method', 'fetchOrderSupplement');
         }
         if ($method === 'fetchOrderSupplement') {
@@ -2001,27 +2090,21 @@ class lbank extends Exchange {
         if ($numOrders === 1) {
             return $this->parse_order($this->safe_dict($result, 0, array()));
         } else {
-            // const parsedOrders = [];
-            // for (let i = 0; i < numOrders; i++) {
-            //     const parsedOrder = this.parseOrder (result[i]);
-            //     parsedOrders.push (parsedOrder);
-            // }
-            // return parsedOrders;
             throw new BadRequest($this->id . ' fetchOrder() can only fetch one order at a time');
         }
     }
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all $trades made by the user
+         * fetch all trades made by the user
          *
          * @see https://www.lbank.com/en-US/docs/index.html#past-transaction-details
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol argument');
@@ -2034,19 +2117,14 @@ class lbank extends Exchange {
         $paramsOmitted = $this->omit($params, 'start_date');
         $request = array(
             'symbol' => $market['id'],
-            // 'start_date' Start time yyyy-mm-dd, the maximum is today, the default is yesterday
-            // 'end_date' Finish time yyyy-mm-dd, the maximum is today, the default is today
-            // 'The start': and end date of the query window is up to 2 days
-            // 'from' Initial transaction number inquiring
-            // 'direct' inquire direction,The default is the 'next' which is the positive sequence of dealing time，the 'prev' is inverted order of dealing time
-            // 'size' Query the number of defaults to 100
         );
         if ($limit !== null) {
             $request['size'] = $limit;
         }
         if ($sinceValue !== null) {
             $request['start_date'] = $this->ymd($sinceValue, '-'); // max query 2 days ago
-            $request['end_date'] = $this->ymd($sinceValue + 86400000, '-'); // will cover 2 days
+            $endValue = $sinceValue + 86400000;
+            $request['end_date'] = $this->ymd($endValue, '-'); // will cover 2 days
         }
         $response = $this->spotPrivatePostTransactionHistory($this->extend($request, $paramsOmitted));
         //
@@ -2075,15 +2153,15 @@ class lbank extends Exchange {
 
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches information on multiple $orders made by the user
+         * fetches information on multiple orders made by the user
          *
-         * @see https://www.lbank.com/en-US/docs/index.html#query-all-$orders
+         * @see https://www.lbank.com/en-US/docs/index.html#query-all-orders
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         // default query is for canceled and completely filled orders
         // does not return open orders unless specified explicitly
@@ -2099,7 +2177,6 @@ class lbank extends Exchange {
             'symbol' => $market['id'],
             'current_page' => 1,
             'page_length' => $limitResolved,
-            // 'status'  -1: Cancelled, 0: Unfilled, 1: Partially filled, 2: Completely filled, 3: Partially filled and cancelled, 4: Cancellation is being processed
         );
         $response = $this->spotPrivatePostSupplementOrdersInfoHistory($this->extend($request, $params));
         //
@@ -2136,15 +2213,15 @@ class lbank extends Exchange {
 
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all unfilled currently open $orders
+         * fetch all unfilled currently open orders
          *
          * @see https://www.lbank.com/en-US/docs/index.html#current-pending-order
          *
-         * @param {string} $symbol unified $market $symbol
-         * @param {int} [$since] the earliest time in ms to fetch open $orders for
+         * @param {string} $symbol unified market symbol
+         * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of open order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOpenOrders() requires a symbol argument');
@@ -2198,10 +2275,10 @@ class lbank extends Exchange {
          *
          * @see https://www.lbank.com/en-US/docs/index.html#cancel-order-new
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument');
@@ -2210,7 +2287,7 @@ class lbank extends Exchange {
             $this->load_markets();
         }
         $clientOrderId = $this->safe_string_2($params, 'origClientOrderId', 'clientOrderId');
-        $paramsOmitted = $this->omit($params, array( 'origClientOrderId', 'clientOrderId' ));
+        $paramsOmitted = $this->omit($params, array('origClientOrderId', 'clientOrderId'));
         $market = $this->market($symbol);
         $request = array(
             'symbol' => $market['id'],
@@ -2239,13 +2316,13 @@ class lbank extends Exchange {
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): array {
         /**
-         * cancel all open orders in a $market
+         * cancel all open orders in a market
          *
          * @see https://www.lbank.com/en-US/docs/index.html#cancel-all-pending-orders-for-a-single-trading-pair
          *
-         * @param {string} $symbol unified $market $symbol of the $market to cancel orders in
+         * @param {string} $symbol unified market symbol of the market to cancel orders in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelAllOrders() requires a symbol argument');
@@ -2280,9 +2357,9 @@ class lbank extends Exchange {
     }
 
     public function get_network_code_for_currency(?string $currencyCode, array $params): ?string {
-        $defaultNetworks = $this->safe_dict($this->options, 'defaultNetworks');
+        $defaultNetworks = $this->options['defaultNetworks'];
         $defaultNetwork = $this->safe_string_upper($defaultNetworks, $currencyCode);
-        $networks = $this->safe_dict($this->options, 'networks', array());
+        $networks = $this->options['networks'];
         $networkParam = $this->safe_string_upper($params, 'network', $defaultNetwork); // accepts unified codes and aliases
         $networkCode = ($networkParam !== null) ? $this->safe_string($this->networkAliases, $networkParam, $networkParam) : null;
         return $this->safe_string($networks, $networkCode, $networkCode);
@@ -2295,23 +2372,21 @@ class lbank extends Exchange {
          * @see https://www.lbank.com/en-US/docs/index.html#get-deposit-address
          * @see https://www.lbank.com/en-US/docs/index.html#the-user-obtains-the-deposit-address
          *
-         * @param {string} $code unified currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $options = $this->safe_dict($this->options, 'fetchDepositAddress', array());
+        $options = $this->options['fetchDepositAddress'];
         $defaultMethod = $this->safe_string($options, 'method', 'fetchDepositAddressDefault');
         $method = $this->safe_string($params, 'method', $defaultMethod);
         $paramsOmitted = $this->omit($params, 'method');
         if ($method === 'fetchDepositAddressSupplement') {
-            $response = $this->fetch_deposit_address_supplement($code, $paramsOmitted);
-        } else {
-            $response = $this->fetch_deposit_address_default($code, $paramsOmitted);
+            return $this->fetch_deposit_address_supplement($code, $paramsOmitted);
         }
-        return $response;
+        return $this->fetch_deposit_address_default($code, $paramsOmitted);
     }
 
     public function fetch_deposit_address_default(string $code, $params = array()): array {
@@ -2362,7 +2437,7 @@ class lbank extends Exchange {
         $request = array(
             'coin' => $currency['id'],
         );
-        $networks = $this->safe_dict($this->options, 'networks');
+        $networks = $this->options['networks'];
         $network = $this->safe_string_upper($params, 'network');
         if ($network !== null) {
             $network = $this->safe_string($this->networkAliases, $network, $network);
@@ -2403,12 +2478,12 @@ class lbank extends Exchange {
          *
          * @see https://www.lbank.com/en-US/docs/index.html#withdrawal
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         $this->check_address($address, $code, $tagWithdrawTag);
@@ -2424,13 +2499,7 @@ class lbank extends Exchange {
             'address' => $address,
             'coin' => $currency['id'],
             'amount' => $amount,
-            'fee' => $fee, // the correct coin-network fee must be supplied, which can be found by calling fetchDepositWithdrawFees (private)
-            // 'networkName': defaults to the defaultNetwork of the coin which can be found in the /supplement/user_info endpoint
-            // 'memo': memo: memo word of bts and dct
-            // 'mark': Withdrawal Notes
-            // 'name': Remarks of the address. After filling in this parameter, it will be added to the withdrawal address book of the currency.
-            // 'withdrawOrderId': withdrawOrderId
-            // 'type': type=1 is for intra-site transfer
+            'fee' => $fee,
         );
         if ($tagWithdrawTag !== null) {
             $request['memo'] = $tagWithdrawTag;
@@ -2439,8 +2508,8 @@ class lbank extends Exchange {
         if ($network !== null) {
             $network = $this->safe_string($this->networkAliases, $network, $network);
         }
-        $paramsOmitted2 = $this->omit($paramsOmitted, array( 'network', 'networkName' ));
-        $networks = $this->safe_dict($this->options, 'networks');
+        $paramsOmitted2 = $this->omit($paramsOmitted, array('network', 'networkName'));
+        $networks = $this->options['networks'];
         $networkId = $this->safe_string($networks, $network, $network);
         if ($networkId !== null) {
             $request['networkName'] = $networkId;
@@ -2480,7 +2549,7 @@ class lbank extends Exchange {
                 '4' => 'ok',
             ),
         );
-        return $this->safe_string($this->safe_dict($statuses, $type, array()), $status, $status);
+        return $this->safe_string($this->safe_dict($statuses, ($type), array()), $status, $status);
     }
 
     public function parse_transaction(array $transaction, ?array $currency = null): array {
@@ -2568,23 +2637,20 @@ class lbank extends Exchange {
 
     public function fetch_deposits(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch all $deposits made to an account
+         * fetch all deposits made to an account
          *
          * @see https://www.lbank.com/en-US/docs/index.html#get-recharge-history
          *
-         * @param {string} $code unified $currency $code
-         * @param {int} [$since] the earliest time in ms to fetch $deposits for
-         * @param {int} [$limit] the maximum number of $deposits structures to retrieve
+         * @param {string} $code unified currency code
+         * @param {int} [$since] the earliest time in ms to fetch deposits for
+         * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $request = array(
-            // 'status': Recharge status: ("1","Applying"),("2","Recharge successful"),("3","Recharge failed"),("4","Already Cancel"), ("5", "Transfer")
-            // 'endTime': end time, timestamp in milliseconds, default now
-        );
+        $request = array();
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -2628,20 +2694,16 @@ class lbank extends Exchange {
          *
          * @see https://www.lbank.com/en-US/docs/index.html#get-withdrawal-history
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $request = array(
-            // 'status': Recharge status: ("1","Applying"),("2","Recharge successful"),("3","Recharge failed"),("4","Already Cancel"), ("5", "Transfer")
-            // 'endTime': end time, timestamp in milliseconds, default now
-            // 'withdrawOrderId': Custom withdrawal id
-        );
+        $request = array();
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -2686,9 +2748,9 @@ class lbank extends Exchange {
         /**
          * @deprecated
          * please use fetchDepositWithdrawFees instead
-         * @param {string[]|null} $codes not used by fetchTransactionFees ()
+         * @param {string[]|undefined} $codes not used by fetchTransactionFees ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=fee-structure fee structures}
          */
         // private only returns information for currencies with non-zero balance
         if ($this->markets === null) {
@@ -2696,7 +2758,7 @@ class lbank extends Exchange {
         }
         $isAuthorized = $this->check_required_credentials(false);
         if ($isAuthorized) {
-            $options = $this->safe_dict($this->options, 'fetchTransactionFees', array());
+            $options = $this->options['fetchTransactionFees'];
             $defaultMethod = $this->safe_string($options, 'method', 'fetchPrivateTransactionFees');
             $method = $this->safe_string($params, 'method', $defaultMethod);
             $paramsOmitted = $this->omit($params, 'method');
@@ -2783,7 +2845,7 @@ class lbank extends Exchange {
             $this->load_markets();
         }
         $code = $this->safe_string_2($params, 'coin', 'assetCode');
-        $paramsOmitted = $this->omit($params, array( 'coin', 'assetCode' ));
+        $paramsOmitted = $this->omit($params, array('coin', 'assetCode'));
         $request = array();
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -2839,21 +2901,21 @@ class lbank extends Exchange {
 
     public function fetch_deposit_withdraw_fees(?array $codes = null, $params = array()): array {
         /**
-         * when using private endpoint, only returns information for currencies with non-zero balance, use public $method by specifying $this->options['fetchDepositWithdrawFees']['method'] = 'fetchPublicDepositWithdrawFees'
+         * when using private endpoint, only returns information for currencies with non-zero balance, use public method by specifying this.options['fetchDepositWithdrawFees']['method'] = 'fetchPublicDepositWithdrawFees'
          *
          * @see https://www.lbank.com/en-US/docs/index.html#get-all-coins-information
          * @see https://www.lbank.com/en-US/docs/index.html#withdrawal-configurations
          *
-         * @param {string[]} [$codes] array of unified currency $codes
+         * @param {string[]} [$codes] array of unified currency codes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=fee-structure fee structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $isAuthorized = $this->check_required_credentials(false);
         if ($isAuthorized) {
-            $options = $this->safe_dict($this->options, 'fetchDepositWithdrawFees', array());
+            $options = $this->options['fetchDepositWithdrawFees'];
             $defaultMethod = $this->safe_string($options, 'method', 'fetchPrivateDepositWithdrawFees');
             $method = $this->safe_string($params, 'method', $defaultMethod);
             $paramsOmitted = $this->omit($params, 'method');
@@ -2962,15 +3024,17 @@ class lbank extends Exchange {
             $canWithdraw = $this->safe_bool($fee, 'canWithDraw', false);
             if ($canWithdraw) {
                 $code = $this->safe_currency_code($this->safe_string($fee, 'assetCode'));
-                if (($code !== null) && ($codes === null || $this->in_array($code, $codes))) {
+                if (($code !== null) && ($codes === null || in_array($code, $codes, true))) {
                     $withdrawFee = $this->safe_number($fee, 'fee');
                     if ($withdrawFee !== null) {
                         $resultValue = $this->safe_dict($result, $code);
                         if ($resultValue === null) {
-                            $result[$code] = $this->deposit_withdraw_fee(array( $fee ));
+                            $result[$code] = $this->deposit_withdraw_fee(array($fee));
                         } else {
-                            $infoList = $this->array_concat($resultValue['info'], array( $fee ));
-                            $result[$code] = $this->extend($resultValue, array( 'info' => $infoList ));
+                            $infoList = array_merge(...array_filter(array($resultValue['info'], array($fee)), 'is_array'));
+                            $result[$code] = $this->extend($resultValue, array(
+                                'info' => $infoList,
+                            ));
                         }
                         $networkCode = $this->network_id_to_code($this->safe_string($fee, 'chain'), $code);
                         if ($networkCode !== null) {
@@ -2986,7 +3050,9 @@ class lbank extends Exchange {
                                 ),
                             );
                             $networks = $this->extend($this->safe_dict($this->safe_dict($result, $code, array()), 'networks', array()), $networkFees);
-                            $result[$code] = $this->extend($this->safe_dict($result, $code, array()), array( 'networks' => $networks ));
+                            $result[$code] = $this->extend($this->safe_dict($result, $code, array()), array(
+                                'networks' => $networks,
+                            ));
                         } else {
                             $result[$code] = $this->extend($this->safe_dict($result, $code, array()), array(
                                 'withdraw' => array(
@@ -3002,7 +3068,7 @@ class lbank extends Exchange {
         return $result;
     }
 
-    public function parse_deposit_withdraw_fee(?array $fee, ?array $currency = null): mixed {
+    public function parse_deposit_withdraw_fee(?array $fee, ?array $currency = null): array {
         //
         // * only used for fetchPrivateDepositWithdrawFees
         //
@@ -3065,7 +3131,7 @@ class lbank extends Exchange {
 
     public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $paramsOmitted = $this->omit($params, $this->extract_params($path));
-        $apiUrl = $this->safe_string($this->urls['api'], 'rest');
+        $apiUrl = $this->urls['api']['rest'];
         if ($apiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
@@ -3074,7 +3140,7 @@ class lbank extends Exchange {
         if ($api[0] === 'spot') {
             $url .= '.do';
         } else {
-            $contractUrl = $this->safe_string($this->urls['api'], 'contract');
+            $contractUrl = $this->urls['api']['contract'];
             if ($contractUrl === null) {
                 throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
             }
@@ -3086,13 +3152,13 @@ class lbank extends Exchange {
             }
         } else {
             $this->check_required_credentials();
-            $timestamp = (string) $this->milliseconds();
+            $timestamp = ((string) $this->milliseconds());
             $echostr = $this->uuid22() . $this->uuid16();
             $signedQuery = $this->extend(array(
                 'api_key' => $this->apiKey,
             ), $paramsOmitted);
             $signatureMethod = null;
-            if (strlen($this->secret) > 32) {
+            if (mb_strlen($this->secret) > 32) {
                 $signatureMethod = 'RSA';
             } else {
                 $signatureMethod = 'HmacSHA256';
@@ -3108,17 +3174,15 @@ class lbank extends Exchange {
             $sign = '';
             if ($signatureMethod === 'RSA') {
                 $cacheSecretAsPem = $this->safe_bool($this->options, 'cacheSecretAsPem', true);
+                $cachedPem = $this->safe_string($this->options, 'pem');
                 $pem = null;
-                if ($cacheSecretAsPem) {
-                    $cachedPem = $this->safe_string($this->options, 'pem');
-                    if ($cachedPem === null) {
-                        $pem = $this->convert_secret_to_pem($this->encode($this->secret));
-                        $this->options['pem'] = $pem;
-                    } else {
-                        $pem = $cachedPem;
-                    }
+                if ($cacheSecretAsPem && ($cachedPem !== null)) {
+                    $pem = $cachedPem;
                 } else {
-                    $pem = $this->convert_secret_to_pem($this->encode($this->secret));
+                    $pem = $this->convert_secret_to_pem($this->secret);
+                    if ($cacheSecretAsPem) {
+                        $this->options['pem'] = $pem;
+                    }
                 }
                 $sign = $this->rsa($uppercaseHash, $pem, 'sha256');
             } elseif ($signatureMethod === 'HmacSHA256') {
@@ -3132,24 +3196,34 @@ class lbank extends Exchange {
                 'signature_method' => $signatureMethod,
                 'echostr' => $echostr,
             );
-            return array( 'url' => $url, 'method' => $method, 'body' => $bodySigned, 'headers' => $headersSigned );
+            return array(
+                'url' => $url,
+                'method' => $method,
+                'body' => $bodySigned,
+                'headers' => $headersSigned,
+            );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => null,
+            'headers' => null,
+        );
     }
 
-    public function convert_secret_to_pem(mixed $secret): string {
-        $secretLength = count($secret);
+    public function convert_secret_to_pem(string $secret): string {
+        $secretLength = mb_strlen($secret) - 0;
         $fullLines = $this->parse_to_int($secretLength / 64);
         $pem = "-----BEGIN PRIVATE KEY-----\n"; // eslint-disable-line
         for ($i = 0; $i <= $fullLines; $i++) {
             $start = $i * 64;
-            $end = $this->sum($start, 64);
-            $pem .= mb_substr($this->secret, $start, $end - $start) . "\n"; // eslint-disable-line
+            $end = ($start + 64);
+            $pem .= mb_substr($secret, $start, $end - $start) . "\n"; // eslint-disable-line
         }
         return $pem . '-----END PRIVATE KEY-----';
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             throw new NullResponse($this->id . ' parseBalance() returned empty response');
         }
@@ -3210,7 +3284,7 @@ class lbank extends Exchange {
                 '10701' => 'invalid asset code',
                 '10702' => 'not allowed deposit',
             ), $errorCode, $this->json($response));
-            $ErrorClass = $this->safe_value(array(
+            $this->throw_exactly_matched_exception(array(
                 '10001' => '\\ccxt\\BadRequest',
                 '10002' => '\\ccxt\\AuthenticationError',
                 '10003' => '\\ccxt\\BadRequest',
@@ -3230,38 +3304,38 @@ class lbank extends Exchange {
                 '10019' => '\\ccxt\\BadRequest',
                 '10020' => '\\ccxt\\BadRequest',
                 '10021' => '\\ccxt\\InvalidOrder',
-                '10022' => '\\ccxt\\PermissionDenied', // 'Invalid authorization',
-                '10023' => '\\ccxt\\InvalidOrder', // 'Market Order is not supported yet',
-                '10024' => '\\ccxt\\PermissionDenied', // 'User cannot trade on this pair',
-                '10025' => '\\ccxt\\InvalidOrder', // 'Order has been filled',
-                '10026' => '\\ccxt\\InvalidOrder', // 'Order has been cancelled',
-                '10027' => '\\ccxt\\InvalidOrder', // 'Order is cancelling',
-                '10028' => '\\ccxt\\BadRequest', // 'Wrong query time',
-                '10029' => '\\ccxt\\BadRequest', // 'from is not in the query time',
-                '10030' => '\\ccxt\\BadRequest', // 'from do not match the transaction type of inqury',
-                '10031' => '\\ccxt\\InvalidNonce', // 'echostr length must be valid and length must be from 30 to 40',
-                '10033' => '\\ccxt\\ExchangeError', // 'Failed to create order',
-                '10036' => '\\ccxt\\DuplicateOrderId', // 'customID duplicated',
-                '10100' => '\\ccxt\\PermissionDenied', // 'Has no privilege to withdraw',
-                '10101' => '\\ccxt\\BadRequest', // 'Invalid fee rate to withdraw',
-                '10102' => '\\ccxt\\InsufficientFunds', // 'Too little to withdraw',
-                '10103' => '\\ccxt\\ExchangeError', // 'Exceed daily limitation of withdraw',
-                '10104' => '\\ccxt\\ExchangeError', // 'Cancel was rejected',
-                '10105' => '\\ccxt\\ExchangeError', // 'Request has been cancelled',
-                '10106' => '\\ccxt\\BadRequest', // 'None trade time',
-                '10107' => '\\ccxt\\BadRequest', // 'Start price exception',
-                '10108' => '\\ccxt\\ExchangeError', // 'can not create order',
-                '10109' => '\\ccxt\\InvalidAddress', // 'wallet address is not mapping',
-                '10110' => '\\ccxt\\ExchangeError', // 'transfer fee is not mapping',
-                '10111' => '\\ccxt\\BadRequest', // 'mount > 0',
-                '10112' => '\\ccxt\\BadRequest', // 'fee is too lower',
-                '10113' => '\\ccxt\\BadRequest', // 'transfer fee is 0',
-                '10600' => '\\ccxt\\BadRequest', // 'intercepted by replay attacks filter, check timestamp',
-                '10601' => '\\ccxt\\ExchangeError', // 'Interface closed unavailable',
-                '10701' => '\\ccxt\\BadSymbol', // 'invalid asset code',
-                '10702' => '\\ccxt\\PermissionDenied', // 'not allowed deposit',
-            ), $errorCode, '\\ccxt\\ExchangeError');
-            throw new $ErrorClass($message);
+                '10022' => '\\ccxt\\PermissionDenied',
+                '10023' => '\\ccxt\\InvalidOrder',
+                '10024' => '\\ccxt\\PermissionDenied',
+                '10025' => '\\ccxt\\InvalidOrder',
+                '10026' => '\\ccxt\\InvalidOrder',
+                '10027' => '\\ccxt\\InvalidOrder',
+                '10028' => '\\ccxt\\BadRequest',
+                '10029' => '\\ccxt\\BadRequest',
+                '10030' => '\\ccxt\\BadRequest',
+                '10031' => '\\ccxt\\InvalidNonce',
+                '10033' => '\\ccxt\\ExchangeError',
+                '10036' => '\\ccxt\\DuplicateOrderId',
+                '10100' => '\\ccxt\\PermissionDenied',
+                '10101' => '\\ccxt\\BadRequest',
+                '10102' => '\\ccxt\\InsufficientFunds',
+                '10103' => '\\ccxt\\ExchangeError',
+                '10104' => '\\ccxt\\ExchangeError',
+                '10105' => '\\ccxt\\ExchangeError',
+                '10106' => '\\ccxt\\BadRequest',
+                '10107' => '\\ccxt\\BadRequest',
+                '10108' => '\\ccxt\\ExchangeError',
+                '10109' => '\\ccxt\\InvalidAddress',
+                '10110' => '\\ccxt\\ExchangeError',
+                '10111' => '\\ccxt\\BadRequest',
+                '10112' => '\\ccxt\\BadRequest',
+                '10113' => '\\ccxt\\BadRequest',
+                '10600' => '\\ccxt\\BadRequest',
+                '10601' => '\\ccxt\\ExchangeError',
+                '10701' => '\\ccxt\\BadSymbol',
+                '10702' => '\\ccxt\\PermissionDenied',
+            ), $errorCode, $message);
+            throw new ExchangeError($message);
         }
         return null;
     }

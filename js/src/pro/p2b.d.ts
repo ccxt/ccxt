@@ -1,5 +1,5 @@
 import p2bRest from '../p2b.js';
-import type { Int, OHLCV, OrderBook, Trade, Ticker, Dict, Strings, Tickers, Bool } from '../base/types.js';
+import type { Int, List, OHLCV, OrderBook, Trade, Ticker, Dict, Strings, Tickers } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 export default class p2b extends p2bRest {
     describe(): Dict;
@@ -13,7 +13,7 @@ export default class p2b extends p2bRest {
      * @param {object} [params] extra parameters specific to the p2b api
      * @returns {object} data from the websocket stream
      */
-    subscribe(name: string, messageHash: string, request: any[], params?: Dict): Promise<any>;
+    subscribe(name: string, messageHash: string, request: List, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name p2b#watchOHLCV
@@ -83,7 +83,7 @@ export default class p2b extends p2bRest {
      * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] 1-100, default=100
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {float} [params.interval] 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0.001
+     * @param {string} [params.interval] 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     watchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
@@ -92,9 +92,10 @@ export default class p2b extends p2bRest {
     handleTicker(client: Client, message: Dict): Dict;
     handleOrderBook(client: Client, message: Dict): void;
     handleMessage(client: Client, message: Dict): void;
-    handleErrorMessage(client: Client, message: Dict): Bool;
+    handleErrorMessage(client: Client, message: Dict): boolean;
     ping(client: Client): Dict;
     handlePong(client: Client, message: Dict): Dict;
-    onError(client: Client, error: any): void;
-    onClose(client: Client, error: any): void;
+    resetTickerSubscriptions(): void;
+    onError(client: Client, error: unknown): void;
+    onClose(client: Client, error: unknown): void;
 }

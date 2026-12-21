@@ -104,7 +104,7 @@ export default class bingx extends bingxRest {
         let marketType = undefined;
         let subType = undefined;
         let url = undefined;
-        let query = undefined;
+        let query;
         [marketType, query] = this.handleMarketTypeAndParams(methodName, market, params);
         [subType, query] = this.handleSubTypeAndParams(methodName, market, query, 'linear');
         if (marketType === 'swap') {
@@ -154,16 +154,13 @@ export default class bingx extends bingxRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        let url = undefined;
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('watchTicker', market, params);
         const [subType, paramsSubType] = this.handleSubTypeAndParams('watchTicker', market, paramsMarketType, 'linear');
+        let url = this.safeString(this.urls['api']['ws'], marketType);
         if (marketType === 'swap') {
             url = this.safeString(this.urls['api']['ws'], subType);
         }
-        else {
-            url = this.safeString(this.urls['api']['ws'], marketType);
-        }
-        const messageHash = this.getMessageHash('ticker', this.safeString(market, 'symbol'));
+        const messageHash = this.getMessageHash('ticker', market['symbol']);
         const uuid = this.uuid();
         const request = {
             'id': uuid,
@@ -195,7 +192,7 @@ export default class bingx extends bingxRest {
         }
         const market = this.market(symbol);
         const dataType = this.safeString(market, 'id', '') + '@ticker';
-        const subMessageHash = this.getMessageHash('ticker', this.safeString(market, 'symbol'));
+        const subMessageHash = this.getMessageHash('ticker', market['symbol']);
         const messageHash = 'unsubscribe::' + subMessageHash;
         const topic = 'ticker';
         const methodName = 'unWatchTicker';
@@ -265,7 +262,7 @@ export default class bingx extends bingxRest {
             marketType = 'swap';
         }
         const market = this.safeMarket(marketId, undefined, undefined, marketType);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         // the Coin-M stream is a distinct endpoint, so it identifies an inverse
         // ticker even when the market id could not be resolved
         const inverseUrl = this.safeString(this.urls['api']['ws'], 'inverse');
@@ -376,14 +373,11 @@ export default class bingx extends bingxRest {
         }
         const market = this.market(symbol);
         const symbolValue = market['symbol'];
-        let url = undefined;
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('watchTrades', market, params);
         const [subType, paramsSubType] = this.handleSubTypeAndParams('watchTrades', market, paramsMarketType, 'linear');
+        let url = this.safeString(this.urls['api']['ws'], marketType);
         if (marketType === 'swap') {
             url = this.safeString(this.urls['api']['ws'], subType);
-        }
-        else {
-            url = this.safeString(this.urls['api']['ws'], marketType);
         }
         const messageHash = 'trade::' + symbolValue;
         const uuid = this.uuid();
@@ -404,7 +398,8 @@ export default class bingx extends bingxRest {
             limitResolved = trades.getLimit(symbolValue, limit);
         }
         const result = this.filterBySinceLimit(trades, since, limitResolved, 'timestamp', true);
-        if (this.handleOption('watchTrades', 'ignoreDuplicates', true) === true) {
+        const [ignoreDuplicates] = this.handleOptionBoolAndParams({}, 'watchTrades', 'ignoreDuplicates', true);
+        if (ignoreDuplicates) {
             let filtered = this.removeRepeatedTradesFromArray(result);
             filtered = this.sortBy(filtered, 'timestamp');
             return filtered;
@@ -428,7 +423,7 @@ export default class bingx extends bingxRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const subMessageHash = this.getMessageHash('trade', this.safeString(market, 'symbol'));
+        const subMessageHash = this.getMessageHash('trade', market['symbol']);
         const messageHash = 'unsubscribe::' + subMessageHash;
         const topic = 'trades';
         const methodName = 'unWatchTrades';
@@ -516,7 +511,7 @@ export default class bingx extends bingxRest {
         //         }
         //     }
         //
-        const data = this.safeValue(message, 'data', []);
+        const dataList = this.safeList(message, 'data', []);
         const rawHash = this.safeString(message, 'dataType', '');
         const hashParts = rawHash.split('@');
         const marketId = this.safeString(hashParts, 0);
@@ -526,21 +521,20 @@ export default class bingx extends bingxRest {
             marketType = 'swap';
         }
         const market = this.safeMarket(marketId, undefined, undefined, marketType);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const messageHash = 'trade::' + symbol;
         let trades;
-        if (Array.isArray(data)) {
-            trades = this.parseTrades(data, market);
+        if (this.safeDict(message, 'data') === undefined) {
+            trades = this.parseTrades(dataList, market);
         }
         else {
-            trades = [this.parseTrade(data, market)];
+            trades = [this.parseTrade(this.safeDict(message, 'data', {}), market)];
         }
-        let stored = this.safeValue(this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache(limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache(limit);
         }
+        const stored = this.trades[symbol];
         for (let j = 0; j < trades.length; j++) {
             stored.append(trades[j]);
         }
@@ -563,19 +557,16 @@ export default class bingx extends bingxRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        let url = undefined;
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('watchOrderBook', market, params);
         const [subType, paramsSubType] = this.handleSubTypeAndParams('watchOrderBook', market, paramsMarketType, 'linear');
+        let url = this.safeString(this.urls['api']['ws'], marketType);
         if (marketType === 'swap') {
             url = this.safeString(this.urls['api']['ws'], subType);
         }
-        else {
-            url = this.safeString(this.urls['api']['ws'], marketType);
-        }
-        const options = this.safeDict(this.options, 'watchOrderBook', {});
+        const options = this.options['watchOrderBook'];
         const depth = this.safeString(options, 'depth', '100');
         const subscriptionHash = this.safeString(market, 'id', '') + '@depth' + depth;
-        const messageHash = this.getMessageHash('orderbook', this.safeString(market, 'symbol'));
+        const messageHash = this.getMessageHash('orderbook', market['symbol']);
         const uuid = this.uuid();
         const request = {
             'id': uuid,
@@ -584,23 +575,12 @@ export default class bingx extends bingxRest {
         if (marketType === 'swap') {
             request['reqType'] = 'sub';
         }
-        let subscriptionArgs = {};
-        if (this.safeBool(market, 'inverse', false)) {
-            subscriptionArgs = {
-                'id': uuid,
-                'unsubscribe': false,
-                'count': limit,
-                'params': paramsSubType,
-            };
-        }
-        else {
-            subscriptionArgs = {
-                'id': uuid,
-                'unsubscribe': false,
-                'level': limit,
-                'params': paramsSubType,
-            };
-        }
+        const subscriptionArgs = {
+            'id': uuid,
+            'unsubscribe': false,
+            'limit': limit,
+            'params': paramsSubType,
+        };
         const orderbook = await this.watch(url, messageHash, this.deepExtend(request, paramsSubType), subscriptionHash, subscriptionArgs);
         return orderbook.limit();
     }
@@ -620,7 +600,7 @@ export default class bingx extends bingxRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const options = this.safeDict(this.options, 'watchOrderBook', {});
+        const options = this.options['watchOrderBook'];
         const depth = this.safeString(options, 'depth', '100');
         const subMessageHash = this.safeString(market, 'id', '') + '@depth' + depth;
         const messageHash = 'unsubscribe::' + subMessageHash;
@@ -713,9 +693,8 @@ export default class bingx extends bingxRest {
             marketType = 'swap';
         }
         const market = this.safeMarket(marketId, undefined, undefined, marketType);
-        const symbol = market['symbol'];
-        let orderbook = this.safeValue(this.orderbooks, symbol);
-        if (orderbook === undefined) {
+        const symbol = this.safeString(market, 'symbol', '');
+        if (!(symbol in this.orderbooks)) {
             // const limit = [ 5, 10, 20, 50, 100 ]
             const subscriptionHash = dataType;
             const subscription = this.safeDict(client.subscriptions, subscriptionHash);
@@ -724,11 +703,11 @@ export default class bingx extends bingxRest {
             const limit = this.safeInteger(subscription, 'limit', 100);
             this.orderbooks[symbol] = this.orderBook({}, limit);
         }
-        orderbook = this.orderbooks[symbol];
+        const orderbook = this.orderbooks[symbol];
         let snapshot;
         let timestamp = this.safeInteger2(message, 'timestamp', 'ts');
         timestamp = this.safeInteger2(data, 'timestamp', 'ts', timestamp);
-        if (this.safeBool(market, 'inverse', false)) {
+        if (market['inverse']) {
             snapshot = this.parseOrderBook(data, symbol, timestamp, 'bids', 'asks', 'p', 'a');
         }
         else {
@@ -855,7 +834,7 @@ export default class bingx extends bingxRest {
         const market = this.safeMarket(marketId, undefined, undefined, marketType);
         let candles = undefined;
         if (isSwap) {
-            if (this.safeBool(market, 'inverse', false)) {
+            if (market['inverse']) {
                 candles = [this.safeDict(message, 'data', {})];
             }
             else {
@@ -866,20 +845,23 @@ export default class bingx extends bingxRest {
             const data = this.safeDict(message, 'data', {});
             candles = [this.safeDict(data, 'K', {})];
         }
-        const symbol = market['symbol'];
-        this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+        const symbol = this.safeString(market, 'symbol', '');
         const timeframeParts = dataType.split('_');
         const rawTimeframe = this.safeString(timeframeParts, 1);
         const marketOptions = this.safeDict(this.options, marketType);
         const timeframes = this.safeDict(marketOptions, 'timeframes', {});
         const unifiedTimeframe = this.findTimeframe(rawTimeframe, timeframes);
-        if (this.safeValue(this.ohlcvs[symbol], unifiedTimeframe) === undefined) {
-            const subscriptionHash = dataType;
-            const subscription = this.safeDict(client.subscriptions, subscriptionHash);
+        if (unifiedTimeframe === undefined) {
+            return;
+        }
+        const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+        if (!(unifiedTimeframe in symbolOhlcvs)) {
+            const subscription = this.safeDict(client.subscriptions, dataType);
             // subscription.limit is only set when watchOHLCV registers the subscription;
             // when handleMessage routes a non-OHLCV-originated subscription here (or the
             // subscription dict was reset on reconnect), fall back to the OHLCVLimit option.
             const limit = this.safeInteger(subscription, 'limit', this.safeInteger(this.options, 'OHLCVLimit', 1000));
+            this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
             this.ohlcvs[symbol][unifiedTimeframe] = new ArrayCacheByTimestamp(limit);
         }
         const stored = this.ohlcvs[symbol][unifiedTimeframe];
@@ -916,14 +898,14 @@ export default class bingx extends bingxRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        let url = undefined;
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('watchOHLCV', market, params);
+        if (marketType === undefined) {
+            throw new BadRequest(this.id + ' watchOHLCV could not resolve the market type');
+        }
         const [subType, paramsSubType] = this.handleSubTypeAndParams('watchOHLCV', market, paramsMarketType, 'linear');
+        let url = this.safeString(this.urls['api']['ws'], marketType);
         if (marketType === 'swap') {
             url = this.safeString(this.urls['api']['ws'], subType);
-        }
-        else {
-            url = this.safeString(this.urls['api']['ws'], marketType);
         }
         if (url === undefined) {
             throw new BadRequest(this.id + ' watchOHLCV is not supported for ' + marketType + ' markets.');
@@ -931,7 +913,7 @@ export default class bingx extends bingxRest {
         const options = this.safeDict(this.options, marketType, {});
         const timeframes = this.safeDict(options, 'timeframes', {});
         const rawTimeframe = this.safeString(timeframes, timeframe, timeframe);
-        const messageHash = this.getMessageHash('ohlcv', this.safeString(market, 'symbol'), timeframe);
+        const messageHash = this.getMessageHash('ohlcv', market['symbol'], timeframe);
         const subscriptionHash = this.safeString(market, 'id', '') + '@kline_' + rawTimeframe;
         const uuid = this.uuid();
         const request = {
@@ -1005,7 +987,7 @@ export default class bingx extends bingxRest {
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
-        const symbolResolved = (market !== undefined) ? this.safeString(market, 'symbol') : symbol;
+        const symbolResolved = (market !== undefined) ? market['symbol'] : symbol;
         const [type, paramsMarketType] = this.handleMarketTypeAndParams('watchOrders', market, params);
         const [subType] = this.handleSubTypeAndParams('watchOrders', market, paramsMarketType, 'linear');
         const isSpot = (type === 'spot');
@@ -1023,10 +1005,10 @@ export default class bingx extends bingxRest {
         }
         if (market !== undefined) {
             if (isSpot) {
-                messageHash = spotMessageHash + ':' + this.safeString(market, 'symbol', '');
+                messageHash = spotMessageHash + ':' + market['symbol'];
             }
             else {
-                messageHash = swapMessageHash + ':' + this.safeString(market, 'symbol', '');
+                messageHash = swapMessageHash + ':' + market['symbol'];
             }
         }
         const uuid = this.uuid();
@@ -1084,7 +1066,7 @@ export default class bingx extends bingxRest {
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
-        const symbolResolved = (market !== undefined) ? this.safeString(market, 'symbol') : symbol;
+        const symbolResolved = (market !== undefined) ? market['symbol'] : symbol;
         const [type, paramsMarketType] = this.handleMarketTypeAndParams('watchMyTrades', market, params);
         const [subType] = this.handleSubTypeAndParams('watchMyTrades', market, paramsMarketType, 'linear');
         const isSpot = (type === 'spot');
@@ -1102,10 +1084,10 @@ export default class bingx extends bingxRest {
         }
         if (market !== undefined) {
             if (isSpot) {
-                messageHash = spotMessageHash + ':' + this.safeString(market, 'symbol', '');
+                messageHash = spotMessageHash + ':' + market['symbol'];
             }
             else {
-                messageHash = swapMessageHash + ':' + this.safeString(market, 'symbol', '');
+                messageHash = swapMessageHash + ':' + market['symbol'];
             }
         }
         const uuid = this.uuid();
@@ -1258,6 +1240,9 @@ export default class bingx extends bingxRest {
         }
         const [type, paramsMarketType] = this.handleMarketTypeAndParams('watchPositions', market, params, 'swap');
         const [subType, paramsSubType] = this.handleSubTypeAndParams('watchPositions', market, paramsMarketType, 'linear');
+        if (type === undefined) {
+            throw new NotSupported(this.id + ' watchPositions could not resolve the market type');
+        }
         if (type === 'spot') {
             throw new NotSupported(this.id + ' watchPositions is not supported for spot markets');
         }
@@ -1480,7 +1465,7 @@ export default class bingx extends bingxRest {
                 }
                 const url = baseUrl + '?listenKey=' + listenKey;
                 const client = this.client(url);
-                const messageHashes = Object.keys(client.futures);
+                const messageHashes = this.findMessageHashes(client, '');
                 for (let j = 0; j < messageHashes.length; j++) {
                     const messageHash = messageHashes[j];
                     client.reject(error, messageHash);
@@ -1553,16 +1538,17 @@ export default class bingx extends bingxRest {
         // Ping
         //
         try {
-            if (message === 'Ping') {
-                await client.send('Pong');
-            }
-            else {
+            if ('ping' in message) {
                 const ping = this.safeString(message, 'ping');
                 const time = this.safeString(message, 'time');
                 await client.send({
                     'pong': ping,
                     'time': time,
                 });
+            }
+            else {
+                // the swap text frame "Ping" carries no payload
+                await client.send('Pong');
             }
         }
         catch (e) {
@@ -1661,18 +1647,19 @@ export default class bingx extends bingxRest {
             this.orders = new ArrayCacheBySymbolById(limit);
         }
         const stored = this.orders;
-        const parsedOrder = this.parseOrder(data);
+        const orderRows = this.orders;
+        const parsedOrder = this.parseOrder(this.extend({}, data));
         if (!isSpot) {
             // The envelope T is the order update time; o.T is the trade time.
             const updateTimestamp = this.safeInteger(message, 'T');
             if ((updateTimestamp !== undefined) && (updateTimestamp > 0)) {
-                const orderId = this.safeString(parsedOrder, 'id');
+                const orderId = parsedOrder['id'];
                 if (orderId !== undefined) {
                     // Linear scan bounded by ordersLimit (default 1000), avoiding cache-specific maps.
                     // Match both id and symbol: several cached orders can share a symbol.
-                    for (let i = 0; i < stored.length; i++) {
-                        const previousOrder = stored[i];
-                        if ((this.safeString(previousOrder, 'id') === orderId) && (this.safeString(previousOrder, 'symbol') === this.safeString(parsedOrder, 'symbol'))) {
+                    for (let i = 0; i < orderRows.length; i++) {
+                        const previousOrder = orderRows[i];
+                        if ((this.safeString(previousOrder, 'id') === orderId) && (this.safeString(previousOrder, 'symbol') === parsedOrder['symbol'])) {
                             const previousTimestamp = this.safeInteger(previousOrder, 'lastUpdateTimestamp');
                             if ((previousTimestamp !== undefined) && (updateTimestamp < previousTimestamp)) {
                                 return;
@@ -1827,9 +1814,10 @@ export default class bingx extends bingxRest {
         if (!(type in this.balance)) {
             this.balance[type] = {};
         }
-        this.balance[type]['info'] = data;
-        this.balance[type]['timestamp'] = timestamp;
-        this.balance[type]['datetime'] = this.iso8601(timestamp);
+        const typeBalance = this.safeDict(this.balance, type, {});
+        typeBalance['info'] = this.safeList(a, 'B', []);
+        typeBalance['timestamp'] = timestamp;
+        typeBalance['datetime'] = this.iso8601(timestamp);
         for (let i = 0; i < data.length; i++) {
             const balance = data[i];
             const currencyId = this.safeString(balance, 'a');
@@ -1839,16 +1827,16 @@ export default class bingx extends bingxRest {
             account['used'] = this.safeString(balance, 'lk');
             account['free'] = this.safeString(balance, 'wb');
             if (code !== undefined) {
-                this.balance[type][code] = account;
+                typeBalance[code] = account;
             }
         }
-        this.balance[type] = this.safeBalance(this.balance[type]);
+        this.balance[type] = this.safeBalance(typeBalance);
         client.resolve(this.balance[type], type + ':balance');
     }
     // plain-text frames: only the swap 'Ping' needs an answer, the dict handlers never see them
     handleTextMessage(client, message) {
         if (message === 'Ping') {
-            this.spawn(this.pong, client, message);
+            this.spawn(this.pong, client, {});
         }
     }
     handleMessage(client, message) {

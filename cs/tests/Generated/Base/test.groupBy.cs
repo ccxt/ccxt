@@ -7,42 +7,42 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void testGroupBy()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
-            });
-            List<object> sampleArray = new List<object>() {new Dictionary<string, object>() {
-            { "foo", "a" },
-        }, new Dictionary<string, object>() {
-            { "foo", "b" },
-        }, new Dictionary<string, object>() {
-            { "foo", "c" },
-        }, new Dictionary<string, object>() {
-            { "foo", "b" },
-        }, new Dictionary<string, object>() {
-            { "foo", "c" },
-        }, new Dictionary<string, object>() {
-            { "foo", "c" },
+    public void testGroupBy()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+        });
+        List<object> sampleArray = new List<object> {new Dictionary<string, object> {
+            ["foo"] = "a",
+        }, new Dictionary<string, object> {
+            ["foo"] = "b",
+        }, new Dictionary<string, object> {
+            ["foo"] = "c",
+        }, new Dictionary<string, object> {
+            ["foo"] = "b",
+        }, new Dictionary<string, object> {
+            ["foo"] = "c",
+        }, new Dictionary<string, object> {
+            ["foo"] = "c",
         }};
-            Dictionary<string, object> currentValue = exchange.groupBy(sampleArray, "foo");
-            Dictionary<string, object> storedValue = new Dictionary<string, object>() {
-                { "a", new List<object>() {new Dictionary<string, object>() {
-            { "foo", "a" },
-        }} },
-                { "b", new List<object>() {new Dictionary<string, object>() {
-            { "foo", "b" },
-        }, new Dictionary<string, object>() {
-            { "foo", "b" },
-        }} },
-                { "c", new List<object>() {new Dictionary<string, object>() {
-            { "foo", "c" },
-        }, new Dictionary<string, object>() {
-            { "foo", "c" },
-        }, new Dictionary<string, object>() {
-            { "foo", "c" },
-        }} },
-            };
-            AssertDeepEqual(exchange, null, "testGroupBy", currentValue, storedValue);
-        }
+        Dictionary<string, object> currentValue = exchange.groupBy(sampleArray, "foo");
+        Dictionary<string, object> storedValue = new Dictionary<string, object> {
+            ["a"] = new List<object> {new Dictionary<string, object> {
+                ["foo"] = "a",
+            }},
+            ["b"] = new List<object> {new Dictionary<string, object> {
+                ["foo"] = "b",
+            }, new Dictionary<string, object> {
+                ["foo"] = "b",
+            }},
+            ["c"] = new List<object> {new Dictionary<string, object> {
+                ["foo"] = "c",
+            }, new Dictionary<string, object> {
+                ["foo"] = "c",
+            }, new Dictionary<string, object> {
+                ["foo"] = "c",
+            }},
+        };
+        AssertDeepEqual(exchange, null, "testGroupBy", currentValue, storedValue);
+    }
 }

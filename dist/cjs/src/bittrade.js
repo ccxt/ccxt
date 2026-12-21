@@ -443,14 +443,20 @@ class bittrade extends bittrade$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const symbolsResolved = (symbols === undefined) ? this.symbols : symbols;
+        let symbolsResolved = this.marketSymbols(symbols);
+        if (symbolsResolved === undefined) {
+            symbolsResolved = this.marketSymbols(this.symbols);
+        }
         if (symbolsResolved === undefined) {
             throw new errors.ExchangeError(this.id + ' markets not loaded');
         }
         const result = {};
         for (let i = 0; i < symbolsResolved.length; i++) {
-            const symbol = symbolsResolved[i];
-            result[symbol] = await this.fetchTradingLimitsById(this.marketId(symbol), params);
+            const symbol = this.safeString(symbolsResolved, i);
+            const limits = await this.fetchTradingLimitsById(this.marketId(symbol), params);
+            if (symbol !== undefined) {
+                result[symbol] = limits;
+            }
         }
         return result;
     }
@@ -516,13 +522,10 @@ class bittrade extends bittrade$1["default"] {
      */
     async fetchMarkets(params = {}) {
         const method = this.safeString(this.options['fetchMarkets'], 'method', 'publicGetCommonSymbols');
-        let response = undefined;
-        if (method === 'publicGetCommonSymbols') {
-            response = await this.publicGetCommonSymbols(params);
-        }
-        else {
+        if (method !== 'publicGetCommonSymbols') {
             throw new errors.NotSupported(this.id + ' fetchMarkets() does not support the ' + method + ' method');
         }
+        const response = await this.publicGetCommonSymbols(params);
         //
         //    {
         //        "status": "ok",
@@ -842,8 +845,8 @@ class bittrade extends bittrade$1["default"] {
         for (let i = 0; i < tickers.length; i++) {
             const marketId = this.safeString(tickers[i], 'symbol');
             const market = this.safeMarket(marketId);
-            const symbol = market['symbol'];
-            const ticker = this.parseTicker(tickers[i], market);
+            const symbol = this.safeString(market, 'symbol', '');
+            const ticker = this.parseTicker(this.safeDict(tickers, i, {}), market);
             ticker['timestamp'] = timestamp;
             ticker['datetime'] = this.iso8601(timestamp);
             result[symbol] = ticker;
@@ -1037,12 +1040,12 @@ class bittrade extends bittrade$1["default"] {
         for (let i = 0; i < data.length; i++) {
             const trades = this.safeList(data[i], 'data', []);
             for (let j = 0; j < trades.length; j++) {
-                const trade = this.parseTrade(trades[j], market);
+                const trade = this.parseTrade(this.safeDict(trades, j, {}), market);
                 result.push(trade);
             }
         }
         result = this.sortBy(result, 'timestamp');
-        return this.filterBySymbolSinceLimit(result, this.safeString(market, 'symbol'), since, limit);
+        return this.filterBySymbolSinceLimit(result, market['symbol'], since, limit);
     }
     parseOHLCV(ohlcv, market = undefined) {
         //
@@ -1254,14 +1257,11 @@ class bittrade extends bittrade$1["default"] {
         const request = {
             'id': account['id'],
         };
-        let response = undefined;
         if (method === 'privateGetAccountAccountsIdBalance') {
-            response = await this.privateGetAccountAccountsIdBalance(this.extend(request, params));
+            const balance = await this.privateGetAccountAccountsIdBalance(this.extend(request, params));
+            return this.parseBalance(balance);
         }
-        else {
-            throw new errors.NotSupported(this.id + ' fetchBalance() does not support the ' + method + ' method');
-        }
-        return this.parseBalance(response);
+        throw new errors.NotSupported(this.id + ' fetchBalance() does not support the ' + method + ' method');
     }
     async fetchOrdersByStates(states, symbol = undefined, since = undefined, limit = undefined, params = {}) {
         if (this.markets === undefined) {
@@ -1276,13 +1276,13 @@ class bittrade extends bittrade$1["default"] {
             request['symbol'] = market['id'];
         }
         const method = this.safeString(this.options['fetchOrdersByStates'], 'method', 'privateGetOrderOrders');
-        let response = undefined;
         if ((method === 'private_get_order_history') || (method === 'privateGetOrderHistory')) {
-            response = await this.privateGetOrderHistory(this.extend(request, params));
+            const historyResponse = await this.privateGetOrderHistory(this.extend(request, params));
+            const history = this.safeList(historyResponse, 'data', []);
+            return this.parseOrders(history, market, since, limit);
         }
-        else {
-            response = await this.privateGetOrderOrders(this.extend(request, params));
-        }
+        const response = await this.privateGetOrderOrders(this.extend(request, params));
+        const orders = this.safeList(response, 'data', []);
         //
         //     { "status":   "ok",
         //         "data": [ {                  id:  13997833016,
@@ -1300,7 +1300,7 @@ class bittrade extends bittrade$1["default"] {
         //                                 "state": "filled",
         //                         "canceled-at":  0                      }  ] }
         //
-        return this.parseOrders(this.safeList(response, 'data', []), market, since, limit);
+        return this.parseOrders(orders, market, since, limit);
     }
     /**
      * @method
@@ -1386,7 +1386,7 @@ class bittrade extends bittrade$1["default"] {
             // pick the first account
             await this.loadAccounts();
             for (let i = 0; i < this.accounts.length; i++) {
-                const account = this.accounts[i];
+                const account = this.safeDict(this.accounts, i);
                 if (this.safeString(account, 'type') === 'spot') {
                     accountId = this.safeString(account, 'id');
                     if (accountId !== undefined) {
@@ -1491,10 +1491,10 @@ class bittrade extends bittrade$1["default"] {
         if (feeCost !== undefined) {
             let feeCurrency = undefined;
             if (side === 'sell') {
-                feeCurrency = marketResolved['quote'];
+                feeCurrency = this.safeString(marketResolved, 'quote');
             }
             else {
-                feeCurrency = marketResolved['base'];
+                feeCurrency = this.safeString(marketResolved, 'base');
             }
             fee = {
                 'cost': feeCost,
@@ -1539,7 +1539,7 @@ class bittrade extends bittrade$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (!this.safeBool(market, 'spot', false)) {
+        if (!market['spot']) {
             throw new errors.NotSupported(this.id + ' createMarketBuyOrderWithCost() supports spot orders only');
         }
         params['createMarketBuyOrderRequiresPrice'] = false;
@@ -1615,13 +1615,10 @@ class bittrade extends bittrade$1["default"] {
             request['price'] = this.priceToPrecision(symbol, price);
         }
         const method = this.safeString(this.options['createOrder'], 'method', 'privatePostOrderOrdersPlace');
-        let response = undefined;
-        if (method === 'privatePostOrderOrdersPlace') {
-            response = await this.privatePostOrderOrdersPlace(this.extend(request, paramsOrder));
-        }
-        else {
+        if (method !== 'privatePostOrderOrdersPlace') {
             throw new errors.NotSupported(this.id + ' createOrder() does not support the ' + method + ' method');
         }
+        const response = await this.privatePostOrderOrdersPlace(this.extend(request, paramsOrder));
         const id = this.safeString(response, 'data');
         return this.safeOrder({
             'info': response,
@@ -1679,7 +1676,7 @@ class bittrade extends bittrade$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const clientOrderIds = this.safeValue2(params, 'clientOrderIds', 'client-order-ids');
+        const clientOrderIds = this.safeList2(params, 'clientOrderIds', 'client-order-ids');
         const paramsOmitted = this.omit(params, ['clientOrderIds', 'client-order-ids']);
         const request = {};
         if (clientOrderIds === undefined) {
@@ -1753,12 +1750,15 @@ class bittrade extends bittrade$1["default"] {
         //    }
         //
         const successes = this.safeString(orders, 'successes');
-        let success = undefined;
+        let success = [];
         if (successes !== undefined) {
             success = successes.split(',');
         }
         else {
-            success = this.safeList(orders, 'success', []);
+            const successList = this.safeStringList(orders, ['success']);
+            if (successList !== undefined) {
+                success = successList;
+            }
         }
         const failed = this.safeList2(orders, 'errors', 'failed', []);
         const result = [];
@@ -2052,7 +2052,8 @@ class bittrade extends bittrade$1["default"] {
         if (network !== undefined) {
             // possible chains - usdterc20, trc20usdt, hrc20usdt, usdt, algousdt
             if (network === 'erc20') {
-                request['chain'] = currency['id'] + network;
+                const currencyId = this.safeString(currency, 'id', '');
+                request['chain'] = currencyId + network;
             }
             else {
                 request['chain'] = network + currency['id'];
@@ -2086,7 +2087,8 @@ class bittrade extends bittrade$1["default"] {
         const query = this.omit(params, this.extractParams(path));
         if (apiName === 'private' || apiName === 'v2Private') {
             this.checkRequiredCredentials();
-            const timestamp = this.ymdhms(this.milliseconds(), 'T');
+            const signMs = this.milliseconds();
+            const timestamp = this.ymdhms(signMs, 'T');
             let request = {
                 'SignatureMethod': 'HmacSHA256',
                 'SignatureVersion': '2',
@@ -2096,8 +2098,7 @@ class bittrade extends bittrade$1["default"] {
             if (method !== 'POST') {
                 request = this.extend(request, query);
             }
-            const requestSorted = this.keysort(request);
-            let auth = this.urlencode(requestSorted);
+            let auth = this.urlencode(this.keysort(request));
             // unfortunately, PHP demands double quotes for the escaped newline symbol
             // eslint-disable-next-line quotes
             const payload = method + "\n" + this.hostname + "\n" + url + "\n" + auth;

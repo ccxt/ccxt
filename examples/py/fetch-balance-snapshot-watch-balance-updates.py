@@ -10,14 +10,7 @@ sys.path.append(root + '/python')
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 # ----------------------------------------------------------------------------
-import asyncio
 import ccxt.pro as ccxt  # noqa: E402
-
-
-'use strict'
-
-
-print('CCXT Version:', ccxt.version)  # eslint-disable-line import/no-named-as-default-member
 
 
 # This example will run silent and will return your balance only when the balance is updated.
@@ -46,18 +39,16 @@ async def watch_balance(exchange):
             print(e)
             break
 
-
 async def main():
     exchange = ccxt.binance({
         'apiKey': 'YOUR_API_KEY',
         'secret': 'YOUR_SECRET',
     })
     await exchange.load_markets()
-    # exchange.verbose = true # uncomment for debugging purposes if necessary
-        await exchange.close()
-
-asyncio.run(watch_balance(exchange))
+    # exchange.verbose = true // uncomment for debugging purposes if necessary
+    await watch_balance(exchange)
     await exchange.close()
 
+print('CCXT Version:', ccxt.version)  # eslint-disable-line import/no-named-as-default-member
 
 main()

@@ -110,7 +110,7 @@ trait ClientTrait {
         [ $httpProxy, $httpsProxy, $socksProxy ] = $this->check_ws_proxy_settings();
         $selected_proxy_address = $httpProxy ? $httpProxy : ($httpsProxy ? $httpsProxy : $socksProxy );
         $proxy_connector = $this->setProxyAgents($httpProxy, $httpsProxy, $socksProxy);
-        $client->set_ws_connector($selected_proxy_address, $proxy_connector);
+        $client->set_ws_connector($selected_proxy_address, $proxy_connector, $this->get_tls_connector_options());
     }
 
     public function watch_multiple($url, $message_hashes, $message = null, $subscribe_hashes = null, $subscription = null) {
@@ -221,6 +221,19 @@ trait ClientTrait {
             );
         }
         return $future;
+    }
+
+    public function send_ws_message($url, $message) {
+        return Async\async(function () use ($url, $message) {
+            $client = $this->client($url);
+            Async\await($client->connect(0));
+            if ($this->enableRateLimit) {
+                $options = $this->safe_value($this->options, 'ws');
+                $cost = $this->safe_value($options, 'cost', 1);
+                Async\await(\call_user_func($client->throttle, $cost));
+            }
+            Async\await($client->send($message));
+        }) ();
     }
 
     public function on_connected($client, $message = null) {

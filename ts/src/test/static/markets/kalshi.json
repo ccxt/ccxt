@@ -1,0 +1,464 @@
+{
+    "AAPL/USD:USD": {
+        "id": "KXAAPLPERP",
+        "lowercaseId": null,
+        "symbol": "AAPL/USD:USD",
+        "base": "AAPL",
+        "quote": "USD",
+        "settle": "USD",
+        "baseId": "AAPL",
+        "quoteId": "USD",
+        "settleId": "USD",
+        "type": "swap",
+        "spot": false,
+        "margin": false,
+        "swap": true,
+        "future": false,
+        "option": false,
+        "index": null,
+        "active": true,
+        "contract": true,
+        "linear": true,
+        "inverse": false,
+        "subType": "linear",
+        "taker": 0.0012,
+        "maker": 0.0002,
+        "contractSize": 0.02,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 0.01,
+            "price": 0.005
+        },
+        "limits": {
+            "amount": {
+                "min": 0.01,
+                "max": null
+            },
+            "price": {
+                "min": null,
+                "max": null
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": null,
+            "isolated": null
+        },
+        "created": null,
+        "info": {
+            "ticker": "KXAAPLPERP",
+            "asset_class": "Equities",
+            "underlying_ticker": "AAPL",
+            "contract_size": "0.020000",
+            "underlying_multiplier": "1.000000",
+            "tick_size": "0.0001",
+            "minimum_quantity": "0.01",
+            "fractional_trading_enabled": true,
+            "status": "active",
+            "market_version": 1
+        },
+        "product": "stock"
+    },
+    "BTC/USD:USD": {
+        "id": "KXBTCPERP",
+        "lowercaseId": null,
+        "symbol": "BTC/USD:USD",
+        "base": "BTC",
+        "quote": "USD",
+        "settle": "USD",
+        "baseId": "BTC",
+        "quoteId": "USD",
+        "settleId": "USD",
+        "type": "swap",
+        "spot": false,
+        "margin": false,
+        "swap": true,
+        "future": false,
+        "option": false,
+        "index": null,
+        "active": true,
+        "contract": true,
+        "linear": true,
+        "inverse": false,
+        "subType": "linear",
+        "taker": 0.0012,
+        "maker": 0.0002,
+        "contractSize": 0.0001,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 1,
+            "price": 1
+        },
+        "limits": {
+            "amount": {
+                "min": 1,
+                "max": null
+            },
+            "price": {
+                "min": null,
+                "max": null
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": null,
+            "isolated": null
+        },
+        "created": null,
+        "info": {
+            "ticker": "KXBTCPERP",
+            "asset_class": "Crypto",
+            "underlying_ticker": "BRTI",
+            "contract_size": "0.000100",
+            "underlying_multiplier": "1.000000",
+            "tick_size": "0.0001",
+            "minimum_quantity": "1.00",
+            "fractional_trading_enabled": false,
+            "status": "active",
+            "market_version": 1
+        },
+        "product": "crypto"
+    },
+    "COPPER/USD:USD": {
+        "id": "KXCOPPERPERP1",
+        "lowercaseId": null,
+        "symbol": "COPPER/USD:USD",
+        "base": "COPPER",
+        "quote": "USD",
+        "settle": "USD",
+        "baseId": "COPPER",
+        "quoteId": "USD",
+        "settleId": "USD",
+        "type": "swap",
+        "spot": false,
+        "margin": false,
+        "swap": true,
+        "future": false,
+        "option": false,
+        "index": null,
+        "active": true,
+        "contract": true,
+        "linear": true,
+        "inverse": false,
+        "subType": "linear",
+        "taker": 0.0012,
+        "maker": 0.0002,
+        "contractSize": 1,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 0.01,
+            "price": 0.0001
+        },
+        "limits": {
+            "amount": {
+                "min": 0.01,
+                "max": null
+            },
+            "price": {
+                "min": null,
+                "max": null
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": null,
+            "isolated": null
+        },
+        "created": null,
+        "info": {
+            "ticker": "KXCOPPERPERP1",
+            "asset_class": "Metals",
+            "underlying_ticker": "Commodities.Index.COPPER/USD",
+            "contract_size": "1.000000",
+            "underlying_multiplier": "1.000000",
+            "tick_size": "0.0001",
+            "minimum_quantity": "0.01",
+            "fractional_trading_enabled": true,
+            "status": "active",
+            "market_version": 1
+        },
+        "product": "commodity"
+    },
+    "SHIB/USD:USD": {
+        "id": "KXKSHIBPERP",
+        "lowercaseId": null,
+        "symbol": "SHIB/USD:USD",
+        "base": "SHIB",
+        "quote": "USD",
+        "settle": "USD",
+        "baseId": "SHIB",
+        "quoteId": "USD",
+        "settleId": "USD",
+        "type": "swap",
+        "spot": false,
+        "margin": false,
+        "swap": true,
+        "future": false,
+        "option": false,
+        "index": null,
+        "active": true,
+        "contract": true,
+        "linear": true,
+        "inverse": false,
+        "subType": "linear",
+        "taker": 0.0012,
+        "maker": 0.0002,
+        "contractSize": 1000000,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 0.01,
+            "price": 1e-10
+        },
+        "limits": {
+            "amount": {
+                "min": 0.01,
+                "max": null
+            },
+            "price": {
+                "min": null,
+                "max": null
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": null,
+            "isolated": null
+        },
+        "created": null,
+        "info": {
+            "ticker": "KXKSHIBPERP",
+            "asset_class": "Crypto",
+            "underlying_ticker": "SHIBUSD_RTI",
+            "contract_size": "1000.000000",
+            "underlying_multiplier": "1000.000000",
+            "tick_size": "0.0001",
+            "minimum_quantity": "0.01",
+            "fractional_trading_enabled": true,
+            "status": "active",
+            "market_version": 1
+        },
+        "product": "crypto"
+    },
+    "SPY/USD:USD": {
+        "id": "KXSPYPERP1",
+        "lowercaseId": null,
+        "symbol": "SPY/USD:USD",
+        "base": "SPY",
+        "quote": "USD",
+        "settle": "USD",
+        "baseId": "SPY",
+        "quoteId": "USD",
+        "settleId": "USD",
+        "type": "swap",
+        "spot": false,
+        "margin": false,
+        "swap": true,
+        "future": false,
+        "option": false,
+        "index": null,
+        "active": true,
+        "contract": true,
+        "linear": true,
+        "inverse": false,
+        "subType": "linear",
+        "taker": 0.0012,
+        "maker": 0.0002,
+        "contractSize": 0.02,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 0.01,
+            "price": 0.005
+        },
+        "limits": {
+            "amount": {
+                "min": 0.01,
+                "max": null
+            },
+            "price": {
+                "min": null,
+                "max": null
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": null,
+            "isolated": null
+        },
+        "created": null,
+        "info": {
+            "ticker": "KXSPYPERP1",
+            "asset_class": "Equities",
+            "underlying_ticker": "SPY",
+            "contract_size": "0.020000",
+            "underlying_multiplier": "1.000000",
+            "tick_size": "0.0001",
+            "minimum_quantity": "0.01",
+            "fractional_trading_enabled": true,
+            "status": "active",
+            "market_version": 1
+        },
+        "product": "etf"
+    },
+    "US500/USD:USD": {
+        "id": "KXUS500PERP",
+        "lowercaseId": null,
+        "symbol": "US500/USD:USD",
+        "base": "US500",
+        "quote": "USD",
+        "settle": "USD",
+        "baseId": "US500",
+        "quoteId": "USD",
+        "settleId": "USD",
+        "type": "swap",
+        "spot": false,
+        "margin": false,
+        "swap": true,
+        "future": false,
+        "option": false,
+        "index": null,
+        "active": true,
+        "contract": true,
+        "linear": true,
+        "inverse": false,
+        "subType": "linear",
+        "taker": 0.0012,
+        "maker": 0.0002,
+        "contractSize": 0.001,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 0.01,
+            "price": 0.1
+        },
+        "limits": {
+            "amount": {
+                "min": 0.01,
+                "max": null
+            },
+            "price": {
+                "min": null,
+                "max": null
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": null,
+            "isolated": null
+        },
+        "created": null,
+        "info": {
+            "ticker": "KXUS500PERP",
+            "asset_class": "Indices",
+            "underlying_ticker": "MQ5CT",
+            "contract_size": "0.001000",
+            "underlying_multiplier": "1.000000",
+            "tick_size": "0.0001",
+            "minimum_quantity": "0.01",
+            "fractional_trading_enabled": true,
+            "status": "active",
+            "market_version": 1
+        },
+        "product": "other"
+    },
+    "USDJPY/USD:USD": {
+        "id": "KXUSDJPYPERP",
+        "lowercaseId": null,
+        "symbol": "USDJPY/USD:USD",
+        "base": "USDJPY",
+        "quote": "USD",
+        "settle": "USD",
+        "baseId": "USDJPY",
+        "quoteId": "USD",
+        "settleId": "USD",
+        "type": "swap",
+        "spot": false,
+        "margin": false,
+        "swap": true,
+        "future": false,
+        "option": false,
+        "index": null,
+        "active": true,
+        "contract": true,
+        "linear": true,
+        "inverse": false,
+        "subType": "linear",
+        "taker": 0.0012,
+        "maker": 0.0002,
+        "contractSize": 0.01,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 0.01,
+            "price": 0.01
+        },
+        "limits": {
+            "amount": {
+                "min": 0.01,
+                "max": null
+            },
+            "price": {
+                "min": null,
+                "max": null
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": null,
+            "isolated": null
+        },
+        "created": null,
+        "info": {
+            "ticker": "KXUSDJPYPERP",
+            "asset_class": "FX",
+            "underlying_ticker": "FX.USD/JPY",
+            "contract_size": "0.010000",
+            "underlying_multiplier": "1.000000",
+            "tick_size": "0.0001",
+            "minimum_quantity": "0.01",
+            "fractional_trading_enabled": true,
+            "status": "active",
+            "market_version": 1
+        },
+        "product": "forex"
+    }
+}

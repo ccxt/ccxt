@@ -34,9 +34,12 @@
 * [createOrders](#createorders)
 * [createMarketBuyOrderWithCost](#createmarketbuyorderwithcost)
 * [editOrder](#editorder)
+* [editOrders](#editorders)
 * [fetchOrder](#fetchorder)
 * [fetchOpenOrders](#fetchopenorders)
 * [fetchClosedOrders](#fetchclosedorders)
+* [fetchCanceledAndClosedOrders](#fetchcanceledandclosedorders)
+* [fetchCanceledOrders](#fetchcanceledorders)
 * [cancelOrder](#cancelorder)
 * [cancelOrders](#cancelorders)
 * [cancelOrdersForSymbols](#cancelordersforsymbols)
@@ -69,32 +72,6 @@
 * [fetchOption](#fetchoption)
 * [fetchOptionChain](#fetchoptionchain)
 * [fetchPositionsHistory](#fetchpositionshistory)
-* [createOrderWs](#createorderws)
-* [createOrdersWs](#createordersws)
-* [cancelAllOrdersWs](#cancelallordersws)
-* [cancelOrderWs](#cancelorderws)
-* [editOrderWs](#editorderws)
-* [fetchOrderWs](#fetchorderws)
-* [fetchOpenOrdersWs](#fetchopenordersws)
-* [fetchClosedOrdersWs](#fetchclosedordersws)
-* [fetchOrdersWs](#fetchordersws)
-* [watchOrderBook](#watchorderbook)
-* [unWatchOrderBook](#unwatchorderbook)
-* [watchTicker](#watchticker)
-* [watchTickers](#watchtickers)
-* [watchBidsAsks](#watchbidsasks)
-* [watchTrades](#watchtrades)
-* [watchTradesForSymbols](#watchtradesforsymbols)
-* [unWatchTradesForSymbols](#unwatchtradesforsymbols)
-* [unWatchTrades](#unwatchtrades)
-* [watchOHLCV](#watchohlcv)
-* [unWatchOHLCV](#unwatchohlcv)
-* [watchMyTrades](#watchmytrades)
-* [watchBalance](#watchbalance)
-* [watchPositions](#watchpositions)
-* [watchOrders](#watchorders)
-* [watchMyLiquidations](#watchmyliquidations)
-* [watchMyLiquidationsForSymbols](#watchmyliquidationsforsymbols)
 
 <a name="loadUnifiedStatus" id="loadunifiedstatus"></a>
 
@@ -139,13 +116,14 @@ gate.fetchTime (params?)
 <a name="fetchMarkets" id="fetchmarkets"></a>
 
 ### fetchMarkets{docsify-ignore}
-retrieves data on all markets for gate
+retrieves Gate markets, with exchange-qualified symbols such as AAPL.US/USD for native stocks
 
 **Kind**: instance method of [<code>gate</code>](#gate)  
 **Returns**: <code>Array&lt;object&gt;</code> - an array of objects representing market data
 
 **See**
 
+- https://www.gate.com/docs/developers/apiv4/en/stock/
 - https://www.gate.com/docs/developers/apiv4/#query-all-supported-currency-pairs                                       // spot
 - https://www.gate.com/docs/developers/apiv4/en/#list-all-supported-currency-pairs-supported-in-margin-trading         // margin
 - https://www.gate.com/docs/developers/apiv4/en/#query-all-futures-contracts                                           // swap
@@ -156,6 +134,11 @@ retrieves data on all markets for gate
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.stock | <code>boolean</code> | No | load only native stocks and ETFs, or include 'stock' in options.fetchMarkets.types for mixed markets |
+| params.exchange | <code>string</code> | No | stock exchange code us, hk, jp or kr |
+| params.symbols | <code>string</code> | No | comma-separated stock symbols |
+| params.page | <code>int</code> | No | fetch a single stock page instead of all pages |
+| params.page_size | <code>int</code> | No | stock page size, maximum 500 |
 
 
 ```javascript
@@ -394,6 +377,7 @@ fetches information on open orders with bid (buy) and ask (sell) prices, volumes
 - https://www.gate.com/docs/developers/apiv4/en/#query-futures-market-depth-information
 - https://www.gate.com/docs/developers/apiv4/en/#query-futures-market-depth-information-2
 - https://www.gate.com/docs/developers/apiv4/en/#query-options-contract-order-book
+- https://www.gate.com/docs/developers/apiv4/en/stock/
 
 
 | Param | Type | Required | Description |
@@ -422,6 +406,7 @@ fetches a price ticker, a statistical calculation with the information calculate
 - https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics
 - https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics-2
 - https://www.gate.com/docs/developers/apiv4/en/#query-options-market-ticker-information
+- https://www.gate.com/docs/developers/apiv4/en/stock/
 
 
 | Param | Type | Required | Description |
@@ -449,12 +434,14 @@ fetches price tickers for multiple markets, statistical information calculated o
 - https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics
 - https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics-2
 - https://www.gate.com/docs/developers/apiv4/en/#query-options-market-ticker-information
+- https://www.gate.com/docs/developers/apiv4/en/stock/
 
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
 | symbols | <code>Array&lt;string&gt;</code>, <code>undefined</code> | Yes | unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.stock | <code>boolean</code> | No | fetch stock quotes for the specified symbols |
 
 
 ```javascript
@@ -477,6 +464,7 @@ gate.fetchTickers (symbols, params?)
 - https://www.gate.com/docs/developers/apiv4/en/#get-futures-account
 - https://www.gate.com/docs/developers/apiv4/en/#get-futures-account-2
 - https://www.gate.com/docs/developers/apiv4/en/#query-account-information
+- https://www.gate.com/docs/developers/apiv4/en/stock/
 
 
 | Param | Type | Required | Description |
@@ -487,6 +475,7 @@ gate.fetchTickers (symbols, params?)
 | params.marginMode | <code>string</code> | No | 'cross' or 'isolated' - marginMode for margin trading if not provided this.options['defaultMarginMode'] is used |
 | params.symbol | <code>string</code> | No | margin only - unified ccxt symbol |
 | params.unifiedAccount | <code>boolean</code> | No | default false, set to true for fetching the unified account balance |
+| params.stock | <code>boolean</code> | No | query the stock account |
 
 
 ```javascript
@@ -576,6 +565,7 @@ get the list of most recent trades for a particular symbol
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.until | <code>int</code> | No | timestamp in ms of the latest trade to fetch |
 | params.paginate | <code>boolean</code> | No | default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params) |
+| params.timeUnit | <code>string</code> | No | set to 'microsecond' for additional futures trade timestamps in info.create_time_us |
 
 
 ```javascript
@@ -597,6 +587,7 @@ fetch all the trades made from a single order
 - https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-by-time-range
 - https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-3
 - https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-4
+- https://www.gate.com/docs/developers/apiv4/en/stock/
 
 
 | Param | Type | Required | Description |
@@ -627,6 +618,7 @@ Fetch personal trading history
 - https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-by-time-range
 - https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-3
 - https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-4
+- https://www.gate.com/docs/developers/apiv4/en/stock/
 
 
 | Param | Type | Required | Description |
@@ -646,6 +638,7 @@ Fetch personal trading history
 | params.count_total | <code>int</code> | No | *contract only* whether to return total number matched, default to 0(no return) |
 | params.unifiedAccount | <code>bool</code> | No | set to true for fetching trades in a unified account |
 | params.paginate | <code>bool</code> | No | default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params) |
+| params.timeUnit | <code>string</code> | No | set to 'microsecond' for additional futures trade timestamps in info.create_time_us |
 
 
 ```javascript
@@ -744,6 +737,7 @@ Create an order on the exchange
 - https://www.gate.com/docs/developers/apiv4/en/#place-futures-order-2
 - https://www.gate.com/docs/developers/apiv4/en/#create-price-triggered-order-3
 - https://www.gate.com/docs/developers/apiv4/en/#create-an-options-order
+- https://www.gate.com/docs/developers/apiv4/en/stock/
 
 
 | Param | Type | Required | Description |
@@ -751,7 +745,7 @@ Create an order on the exchange
 | symbol | <code>string</code> | Yes | Unified CCXT market symbol |
 | type | <code>string</code> | Yes | 'limit' or 'market' *"market" is contract only* |
 | side | <code>string</code> | Yes | 'buy' or 'sell' |
-| amount | <code>float</code> | Yes | the amount of currency to trade |
+| amount | <code>float</code> | Yes | the amount of currency to trade, specified in shares for stock orders |
 | price | <code>float</code> | No | the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.triggerPrice | <code>float</code> | No | The price at which a trigger order is triggered at |
@@ -771,6 +765,7 @@ Create an order on the exchange
 | params.cost | <code>float</code> | No | *spot market buy only* the quote quantity that can be used as an alternative for the amount |
 | params.unifiedAccount | <code>bool</code> | No | set to true for creating an order in the unified account |
 | params.clientOrderId | <code>string</code> | No | the clientOrderId of the order |
+| params.trigger | <code>bool</code> | No | require a trigger price for this order |
 
 
 ```javascript
@@ -829,7 +824,7 @@ gate.createMarketBuyOrderWithCost (symbol, cost, params?)
 <a name="editOrder" id="editorder"></a>
 
 ### editOrder{docsify-ignore}
-edit a trade order, gate currently only supports the modification of the price or amount fields
+edit a spot or perpetual order
 
 **Kind**: instance method of [<code>gate</code>](#gate)  
 **Returns**: <code>object</code> - an [order structure](https://docs.ccxt.com/?id=order-structure)
@@ -838,6 +833,7 @@ edit a trade order, gate currently only supports the modification of the price o
 
 - https://www.gate.com/docs/developers/apiv4/en/#amend-single-order
 - https://www.gate.com/docs/developers/apiv4/en/#amend-single-order-2
+- https://www.gate.com/docs/developers/apiv4/en/stock/
 
 
 | Param | Type | Required | Description |
@@ -849,11 +845,38 @@ edit a trade order, gate currently only supports the modification of the price o
 | amount | <code>float</code> | Yes | how much of the currency you want to trade in units of the base currency |
 | price | <code>float</code> | No | the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.trigger | <code>bool</code> | No | amend a pending perpetual take-profit or stop-loss order |
+| params.triggerPrice | <code>float</code> | No | new trigger price for a perpetual trigger order |
 | params.unifiedAccount | <code>bool</code> | No | set to true for editing an order in a unified account |
 
 
 ```javascript
 gate.editOrder (id, symbol, type, side, amount, price?, params?)
+```
+
+
+<a name="editOrders" id="editorders"></a>
+
+### editOrders{docsify-ignore}
+amend up to five spot orders or ten perpetual orders with the same settlement currency
+
+**Kind**: instance method of [<code>gate</code>](#gate)  
+**Returns**: <code>Array&lt;object&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+
+**See**
+
+- https://www.gate.com/docs/developers/apiv4/en/spot/
+- https://www.gate.com/docs/developers/apiv4/en/futures/
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| orders | <code>Array&lt;object&gt;</code> | Yes | orders with id, symbol, type, side, amount or price and optional params |
+| params | <code>object</code> | No | extra parameters applied to each order |
+
+
+```javascript
+gate.editOrders (orders, params?)
 ```
 
 
@@ -874,6 +897,7 @@ Retrieves information on an order
 - https://www.gate.com/docs/developers/apiv4/en/#query-single-order-details-3
 - https://www.gate.com/docs/developers/apiv4/en/#query-single-auto-order-details-3
 - https://www.gate.com/docs/developers/apiv4/en/#query-single-order-details-4
+- https://www.gate.com/docs/developers/apiv4/en/stock/
 
 
 | Param | Type | Required | Description |
@@ -886,6 +910,7 @@ Retrieves information on an order
 | params.type | <code>string</code> | No | 'spot', 'swap', or 'future', if not provided this.options['defaultMarginMode'] is used |
 | params.settle | <code>string</code> | No | 'btc' or 'usdt' - settle currency for perpetual swap and future - market settle currency is used if symbol !== undefined, default="usdt" for swap and "btc" for future |
 | params.unifiedAccount | <code>bool</code> | No | set to true for fetching a unified account order |
+| params.stock | <code>boolean</code> | No | select the stock account when no symbol is supplied |
 
 
 ```javascript
@@ -901,7 +926,11 @@ fetch all unfilled currently open orders
 **Kind**: instance method of [<code>gate</code>](#gate)  
 **Returns**: <code>Array&lt;Order&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://www.gate.com/docs/developers/apiv4/en/#list-all-open-orders  
+**See**
+
+- https://www.gate.com/docs/developers/apiv4/en/#list-all-open-orders
+- https://www.gate.com/docs/developers/apiv4/en/stock/
+
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -913,6 +942,7 @@ fetch all unfilled currently open orders
 | params.type | <code>string</code> | No | spot, margin, swap or future, if not provided this.options['defaultType'] is used |
 | params.marginMode | <code>string</code> | No | 'cross' or 'isolated' - marginMode for type='margin', if not provided this.options['defaultMarginMode'] is used |
 | params.unifiedAccount | <code>bool</code> | No | set to true for fetching unified account orders |
+| params.stock | <code>boolean</code> | No | query the stock account when no symbol is supplied |
 
 
 ```javascript
@@ -923,7 +953,7 @@ gate.fetchOpenOrders (symbol, since?, limit?, params?)
 <a name="fetchClosedOrders" id="fetchclosedorders"></a>
 
 ### fetchClosedOrders{docsify-ignore}
-fetches information on multiple closed orders made by the user
+fetch Gate's finished history, including canceled and partially filled orders
 
 **Kind**: instance method of [<code>gate</code>](#gate)  
 **Returns**: <code>Array&lt;Order&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
@@ -938,6 +968,7 @@ fetches information on multiple closed orders made by the user
 - https://www.gate.com/docs/developers/apiv4/en/#query-auto-order-list-2
 - https://www.gate.com/docs/developers/apiv4/en/#list-options-orders
 - https://www.gate.com/docs/developers/apiv4/en/#query-futures-order-list-by-time-range
+- https://www.gate.com/docs/developers/apiv4/en/stock/
 
 
 | Param | Type | Required | Description |
@@ -952,10 +983,77 @@ fetches information on multiple closed orders made by the user
 | params.historical | <code>boolean</code> | No | *swap only* true for using historical endpoint |
 | params.unifiedAccount | <code>bool</code> | No | set to true for fetching unified account orders |
 | params.paginate | <code>boolean</code> | No | default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params) |
+| params.stock | <code>boolean</code> | No | query the stock account when no symbol is supplied |
 
 
 ```javascript
 gate.fetchClosedOrders (symbol, since?, limit?, params?)
+```
+
+
+<a name="fetchCanceledAndClosedOrders" id="fetchcanceledandclosedorders"></a>
+
+### fetchCanceledAndClosedOrders{docsify-ignore}
+fetch filled and canceled orders together
+
+**Kind**: instance method of [<code>gate</code>](#gate)  
+**Returns**: <code>Array&lt;object&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+
+**See**
+
+- https://www.gate.com/docs/developers/apiv4/en/spot/
+- https://www.gate.com/docs/developers/apiv4/en/futures/
+- https://www.gate.com/docs/developers/apiv4/en/stock/
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | No | unified market symbol |
+| since | <code>int</code> | No | earliest order timestamp in milliseconds |
+| limit | <code>int</code> | No | maximum number of finished orders to search |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.trigger | <code>bool</code> | No | fetch trigger orders |
+| params.until | <code>int</code> | No | latest order timestamp in milliseconds |
+| params.historical | <code>bool</code> | No | use perpetual order history by time range |
+| params.paginate | <code>bool</code> | No | paginate results |
+| params.stock | <code>boolean</code> | No | query the stock account when no symbol is supplied |
+
+
+```javascript
+gate.fetchCanceledAndClosedOrders (symbol?, since?, limit?, params?)
+```
+
+
+<a name="fetchCanceledOrders" id="fetchcanceledorders"></a>
+
+### fetchCanceledOrders{docsify-ignore}
+fetch canceled orders from Gate's finished order history
+
+**Kind**: instance method of [<code>gate</code>](#gate)  
+**Returns**: <code>Array&lt;object&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+
+**See**
+
+- https://www.gate.com/docs/developers/apiv4/en/spot/
+- https://www.gate.com/docs/developers/apiv4/en/futures/
+- https://www.gate.com/docs/developers/apiv4/en/stock/
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | No | unified market symbol |
+| since | <code>int</code> | No | earliest order timestamp in milliseconds |
+| limit | <code>int</code> | No | maximum number of finished orders to search |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.trigger | <code>bool</code> | No | fetch trigger orders |
+| params.until | <code>int</code> | No | latest order timestamp in milliseconds |
+| params.historical | <code>bool</code> | No | use perpetual order history by time range |
+| params.paginate | <code>bool</code> | No | paginate results |
+| params.stock | <code>boolean</code> | No | query the stock account when no symbol is supplied |
+
+
+```javascript
+gate.fetchCanceledOrders (symbol?, since?, limit?, params?)
 ```
 
 
@@ -976,6 +1074,7 @@ Cancels an open order
 - https://www.gate.com/docs/developers/apiv4/en/#cancel-single-order-3
 - https://www.gate.com/docs/developers/apiv4/en/#cancel-single-auto-order-3
 - https://www.gate.com/docs/developers/apiv4/en/#cancel-single-order-4
+- https://www.gate.com/docs/developers/apiv4/en/stock/
 
 
 | Param | Type | Required | Description |
@@ -985,6 +1084,7 @@ Cancels an open order
 | params | <code>object</code> | No | Parameters specified by the exchange api |
 | params.trigger | <code>bool</code> | No | True if the order to be cancelled is a trigger order |
 | params.unifiedAccount | <code>bool</code> | No | set to true for canceling unified account orders |
+| params.stock | <code>boolean</code> | No | select the stock account when no symbol is supplied |
 
 
 ```javascript
@@ -1059,6 +1159,7 @@ cancel all open orders
 - https://www.gate.com/docs/developers/apiv4/en/#cancel-all-orders-with-open-status-2
 - https://www.gate.com/docs/developers/apiv4/en/#cancel-all-auto-orders-3
 - https://www.gate.com/docs/developers/apiv4/en/#cancel-all-orders-with-open-status-3
+- https://www.gate.com/docs/developers/apiv4/en/stock/
 
 
 | Param | Type | Required | Description |
@@ -1066,6 +1167,7 @@ cancel all open orders
 | symbol | <code>string</code> | No | unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.unifiedAccount | <code>bool</code> | No | set to true for canceling unified account orders |
+| params.stock | <code>boolean</code> | No | cancel all orders in the stock account when no symbol is supplied |
 
 
 ```javascript
@@ -1137,6 +1239,7 @@ fetch data on an open contract position
 - https://www.gate.com/docs/developers/apiv4/en/#get-single-position-information
 - https://www.gate.com/docs/developers/apiv4/en/#get-single-position-information-2
 - https://www.gate.com/docs/developers/apiv4/en/#get-specified-contract-position
+- https://www.gate.com/docs/developers/apiv4/en/stock/
 
 
 | Param | Type | Required | Description |
@@ -1163,6 +1266,7 @@ fetch all open positions
 - https://www.gate.com/docs/developers/apiv4/en/#get-user-position-list
 - https://www.gate.com/docs/developers/apiv4/en/#get-user-position-list-2
 - https://www.gate.com/docs/developers/apiv4/en/#list-user-s-positions-of-specified-underlying
+- https://www.gate.com/docs/developers/apiv4/en/stock/
 
 
 | Param | Type | Required | Description |
@@ -1171,6 +1275,7 @@ fetch all open positions
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.settle | <code>string</code> | No | 'btc' or 'usdt' - settle currency for perpetual swap and future - default="usdt" for swap and "btc" for future |
 | params.type | <code>string</code> | No | swap, future or option, if not provided this.options['defaultType'] is used |
+| params.stock | <code>boolean</code> | No | query the stock account |
 
 
 ```javascript
@@ -1783,709 +1888,5 @@ fetches historical positions
 
 ```javascript
 gate.fetchPositionsHistory (symbols, since?, limit?, params)
-```
-
-
-<a name="createOrderWs" id="createorderws"></a>
-
-### createOrderWs{docsify-ignore}
-Create an order on the exchange
-
-**Kind**: instance method of [<code>gate</code>](#gate)  
-**Returns**: <code>object</code> \| <code>undefined</code> - [An order structure](https://docs.ccxt.com/?id=order-structure)
-
-**See**
-
-- https://www.gate.io/docs/developers/apiv4/ws/en/#order-place
-- https://www.gate.io/docs/developers/futures/ws/en/#order-place
-
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| symbol | <code>string</code> | Yes | Unified CCXT market symbol |
-| type | <code>string</code> | Yes | 'limit' or 'market' *"market" is contract only* |
-| side | <code>string</code> | Yes | 'buy' or 'sell' |
-| amount | <code>float</code> | Yes | the amount of currency to trade |
-| price | <code>float</code> | No | *ignored in "market" orders* the price at which the order is to be fulfilled at in units of the quote currency |
-| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.stopPrice | <code>float</code> | No | The price at which a trigger order is triggered at |
-| params.timeInForce | <code>string</code> | No | "GTC", "IOC", or "PO" |
-| params.stopLossPrice | <code>float</code> | No | The price at which a stop loss order is triggered at |
-| params.takeProfitPrice | <code>float</code> | No | The price at which a take profit order is triggered at |
-| params.marginMode | <code>string</code> | No | 'cross' or 'isolated' - marginMode for margin trading if not provided this.options['defaultMarginMode'] is used |
-| params.iceberg | <code>int</code> | No | Amount to display for the iceberg order, Null or 0 for normal orders, Set to -1 to hide the order completely |
-| params.text | <code>string</code> | No | User defined information |
-| params.account | <code>string</code> | No | *spot and margin only* "spot", "margin" or "cross_margin" |
-| params.auto_borrow | <code>bool</code> | No | *margin only* Used in margin or cross margin trading to allow automatic loan of insufficient amount if balance is not enough |
-| params.settle | <code>string</code> | No | *contract only* Unified Currency Code for settle currency |
-| params.reduceOnly | <code>bool</code> | No | *contract only* Indicates if this order is to reduce the size of a position |
-| params.close | <code>bool</code> | No | *contract only* Set as true to close the position, with size set to 0 |
-| params.auto_size | <code>bool</code> | No | *contract only* Set side to close dual-mode position, close_long closes the long side, while close_short the short one, size also needs to be set to 0 |
-| params.price_type | <code>int</code> | No | *contract only* 0 latest deal price, 1 mark price, 2 index price |
-| params.cost | <code>float</code> | No | *spot market buy only* the quote quantity that can be used as an alternative for the amount |
-
-
-```javascript
-gate.createOrderWs (symbol, type, side, amount, price?, params?)
-```
-
-
-<a name="createOrdersWs" id="createordersws"></a>
-
-### createOrdersWs{docsify-ignore}
-create a list of trade orders
-
-**Kind**: instance method of [<code>gate</code>](#gate)  
-**Returns**: <code>object</code> - an [order structure](https://docs.ccxt.com/?id=order-structure)
-
-**See**: https://www.gate.io/docs/developers/futures/ws/en/#order-batch-place  
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| orders | <code>Array</code> | Yes | list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params |
-| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-
-
-```javascript
-gate.createOrdersWs (orders, params?)
-```
-
-
-<a name="cancelAllOrdersWs" id="cancelallordersws"></a>
-
-### cancelAllOrdersWs{docsify-ignore}
-cancel all open orders
-
-**Kind**: instance method of [<code>gate</code>](#gate)  
-**Returns**: <code>Array&lt;object&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
-
-**See**
-
-- https://www.gate.com/docs/developers/futures/ws/en/#cancel-matched-open-orders
-- https://www.gate.io/docs/developers/apiv4/ws/en/#order-cancel-all-with-specified-currency-pair
-
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| symbol | <code>string</code> | Yes | unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined |
-| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.channel | <code>string</code> | No | the channel to use, defaults to spot.order_cancel_cp or futures.order_cancel_cp |
-
-
-```javascript
-gate.cancelAllOrdersWs (symbol, params?)
-```
-
-
-<a name="cancelOrderWs" id="cancelorderws"></a>
-
-### cancelOrderWs{docsify-ignore}
-Cancels an open order
-
-**Kind**: instance method of [<code>gate</code>](#gate)  
-**Returns**: An [order structure](https://docs.ccxt.com/?id=order-structure)
-
-**See**
-
-- https://www.gate.io/docs/developers/apiv4/ws/en/#order-cancel
-- https://www.gate.io/docs/developers/futures/ws/en/#order-cancel
-
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| id | <code>string</code> | Yes | Order id |
-| symbol | <code>string</code> | Yes | Unified market symbol |
-| params | <code>object</code> | No | Parameters specified by the exchange api |
-| params.trigger | <code>bool</code> | No | True if the order to be cancelled is a trigger order |
-
-
-```javascript
-gate.cancelOrderWs (id, symbol, params?)
-```
-
-
-<a name="editOrderWs" id="editorderws"></a>
-
-### editOrderWs{docsify-ignore}
-edit a trade order, gate currently only supports the modification of the price or amount fields
-
-**Kind**: instance method of [<code>gate</code>](#gate)  
-**Returns**: <code>object</code> - an [order structure](https://docs.ccxt.com/?id=order-structure)
-
-**See**
-
-- https://www.gate.io/docs/developers/apiv4/ws/en/#order-amend
-- https://www.gate.io/docs/developers/futures/ws/en/#order-amend
-
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| id | <code>string</code> | Yes | order id |
-| symbol | <code>string</code> | Yes | unified symbol of the market to create an order in |
-| type | <code>string</code> | Yes | 'market' or 'limit' |
-| side | <code>string</code> | Yes | 'buy' or 'sell' |
-| amount | <code>float</code> | Yes | how much of the currency you want to trade in units of the base currency |
-| price | <code>float</code> | No | the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders |
-| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-
-
-```javascript
-gate.editOrderWs (id, symbol, type, side, amount, price?, params?)
-```
-
-
-<a name="fetchOrderWs" id="fetchorderws"></a>
-
-### fetchOrderWs{docsify-ignore}
-Retrieves information on an order
-
-**Kind**: instance method of [<code>gate</code>](#gate)  
-**Returns**: An [order structure](https://docs.ccxt.com/?id=order-structure)
-
-**See**
-
-- https://www.gate.io/docs/developers/apiv4/ws/en/#order-status
-- https://www.gate.io/docs/developers/futures/ws/en/#order-status
-
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| id | <code>string</code> | Yes | Order id |
-| symbol | <code>string</code> | Yes | Unified market symbol, *required for spot and margin* |
-| params | <code>object</code> | No | Parameters specified by the exchange api |
-| params.trigger | <code>bool</code> | No | True if the order being fetched is a trigger order |
-| params.marginMode | <code>string</code> | No | 'cross' or 'isolated' - marginMode for margin trading if not provided this.options['defaultMarginMode'] is used |
-| params.type | <code>string</code> | No | 'spot', 'swap', or 'future', if not provided this.options['defaultMarginMode'] is used |
-| params.settle | <code>string</code> | No | 'btc' or 'usdt' - settle currency for perpetual swap and future - market settle currency is used if symbol !== undefined, default="usdt" for swap and "btc" for future |
-
-
-```javascript
-gate.fetchOrderWs (id, symbol, params?)
-```
-
-
-<a name="fetchOpenOrdersWs" id="fetchopenordersws"></a>
-
-### fetchOpenOrdersWs{docsify-ignore}
-fetch all unfilled currently open orders
-
-**Kind**: instance method of [<code>gate</code>](#gate)  
-**Returns**: <code>Array&lt;Order&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
-
-**See**: https://www.gate.io/docs/developers/futures/ws/en/#order-list  
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| symbol | <code>string</code> | Yes | unified market symbol |
-| since | <code>int</code> | No | the earliest time in ms to fetch open orders for |
-| limit | <code>int</code> | No | the maximum number of  open orders structures to retrieve |
-| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-
-
-```javascript
-gate.fetchOpenOrdersWs (symbol, since?, limit?, params?)
-```
-
-
-<a name="fetchClosedOrdersWs" id="fetchclosedordersws"></a>
-
-### fetchClosedOrdersWs{docsify-ignore}
-fetches information on multiple closed orders made by the user
-
-**Kind**: instance method of [<code>gate</code>](#gate)  
-**Returns**: <code>Array&lt;Order&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
-
-**See**: https://www.gate.io/docs/developers/futures/ws/en/#order-list  
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| symbol | <code>string</code> | Yes | unified market symbol of the market orders were made in |
-| since | <code>int</code> | No | the earliest time in ms to fetch orders for |
-| limit | <code>int</code> | No | the maximum number of order structures to retrieve |
-| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-
-
-```javascript
-gate.fetchClosedOrdersWs (symbol, since?, limit?, params?)
-```
-
-
-<a name="fetchOrdersWs" id="fetchordersws"></a>
-
-### fetchOrdersWs{docsify-ignore}
-fetches information on multiple orders made by the user by status
-
-**Kind**: instance method of [<code>gate</code>](#gate)  
-**Returns**: <code>Array&lt;object&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
-
-**See**: https://www.gate.io/docs/developers/futures/ws/en/#order-list  
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| status | <code>string</code> | Yes | requested order status |
-| symbol | <code>string</code> | Yes | unified market symbol of the market orders were made in |
-| since | <code>int</code>, <code>undefined</code> | No | the earliest time in ms to fetch orders for |
-| limit | <code>int</code>, <code>undefined</code> | No | the maximum number of order structures to retrieve |
-| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.orderId | <code>int</code> | No | order id to begin at |
-| params.limit | <code>int</code> | No | the maximum number of order structures to retrieve |
-
-
-```javascript
-gate.fetchOrdersWs (status, symbol, since?, limit?, params?)
-```
-
-
-<a name="watchOrderBook" id="watchorderbook"></a>
-
-### watchOrderBook{docsify-ignore}
-watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-
-**Kind**: instance method of [<code>gate</code>](#gate)  
-**Returns**: <code>object</code> - an [order book structure](https://docs.ccxt.com/?id=order-book-structure)
-
-**See**
-
-- https://www.gate.com/docs/developers/apiv4/ws/en/#order-book-channel
-- https://www.gate.com/docs/developers/apiv4/ws/en/#order-book-v2-api
-- https://www.gate.com/docs/developers/futures/ws/en/#order-book-api
-- https://www.gate.com/docs/developers/futures/ws/en/#order-book-v2-api
-- https://www.gate.com/docs/developers/delivery/ws/en/#order-book-api
-- https://www.gate.com/docs/developers/options/ws/en/#order-book-channel
-
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| symbol | <code>string</code> | Yes | unified symbol of the market to fetch the order book for |
-| limit | <code>int</code> | No | the maximum amount of order book entries to return |
-| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-
-
-```javascript
-gate.watchOrderBook (symbol, limit?, params?)
-```
-
-
-<a name="unWatchOrderBook" id="unwatchorderbook"></a>
-
-### unWatchOrderBook{docsify-ignore}
-unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-
-**Kind**: instance method of [<code>gate</code>](#gate)  
-**Returns**: <code>object</code> - A dictionary of [order book structures](https://docs.ccxt.com/?id=order-book-structure)
-
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| symbol | <code>string</code> | Yes | unified symbol of the market to fetch the order book for |
-| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-
-
-```javascript
-gate.unWatchOrderBook (symbol, params?)
-```
-
-
-<a name="watchTicker" id="watchticker"></a>
-
-### watchTicker{docsify-ignore}
-watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-
-**Kind**: instance method of [<code>gate</code>](#gate)  
-**Returns**: <code>object</code> - a [ticker structure](https://docs.ccxt.com/?id=ticker-structure)
-
-**See**
-
-- https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
-- https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
-- https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
-
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| symbol | <code>string</code> | Yes | unified symbol of the market to fetch the ticker for |
-| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-
-
-```javascript
-gate.watchTicker (symbol, params?)
-```
-
-
-<a name="watchTickers" id="watchtickers"></a>
-
-### watchTickers{docsify-ignore}
-watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
-
-**Kind**: instance method of [<code>gate</code>](#gate)  
-**Returns**: <code>object</code> - a [ticker structure](https://docs.ccxt.com/?id=ticker-structure)
-
-**See**
-
-- https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
-- https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
-- https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
-
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| symbols | <code>Array&lt;string&gt;</code> | Yes | unified symbol of the market to fetch the ticker for |
-| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-
-
-```javascript
-gate.watchTickers (symbols, params?)
-```
-
-
-<a name="watchBidsAsks" id="watchbidsasks"></a>
-
-### watchBidsAsks{docsify-ignore}
-watches best bid & ask for symbols
-
-**Kind**: instance method of [<code>gate</code>](#gate)  
-**Returns**: <code>object</code> - a [ticker structure](https://docs.ccxt.com/?id=ticker-structure)
-
-**See**
-
-- https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
-- https://www.gate.io/docs/developers/apiv4/ws/en/#order-book-channel
-- https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
-
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| symbols | <code>Array&lt;string&gt;</code> | Yes | unified symbol of the market to fetch the ticker for |
-| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-
-
-```javascript
-gate.watchBidsAsks (symbols, params?)
-```
-
-
-<a name="watchTrades" id="watchtrades"></a>
-
-### watchTrades{docsify-ignore}
-get the list of most recent trades for a particular symbol
-
-**Kind**: instance method of [<code>gate</code>](#gate)  
-**Returns**: <code>Array&lt;object&gt;</code> - a list of [trade structures](https://docs.ccxt.com/?id=public-trades)
-
-**See**
-
-- https://www.gate.com/docs/developers/apiv4/ws/en/#public-trades-channel
-- https://www.gate.com/docs/developers/futures/ws/en/#trades-api
-- https://www.gate.com/docs/developers/delivery/ws/en/#trades-api
-- https://www.gate.com/docs/developers/options/ws/en/#public-contract-trades-channel
-
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| symbol | <code>string</code> | Yes | unified symbol of the market to fetch trades for |
-| since | <code>int</code> | No | timestamp in ms of the earliest trade to fetch |
-| limit | <code>int</code> | No | the maximum amount of trades to fetch |
-| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-
-
-```javascript
-gate.watchTrades (symbol, since?, limit?, params?)
-```
-
-
-<a name="watchTradesForSymbols" id="watchtradesforsymbols"></a>
-
-### watchTradesForSymbols{docsify-ignore}
-get the list of most recent trades for a particular symbol
-
-**Kind**: instance method of [<code>gate</code>](#gate)  
-**Returns**: <code>Array&lt;object&gt;</code> - a list of [trade structures](https://docs.ccxt.com/?id=public-trades)
-
-**See**
-
-- https://www.gate.com/docs/developers/apiv4/ws/en/#public-trades-channel
-- https://www.gate.com/docs/developers/futures/ws/en/#trades-api
-- https://www.gate.com/docs/developers/delivery/ws/en/#trades-api
-- https://www.gate.com/docs/developers/options/ws/en/#public-contract-trades-channel
-
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| symbols | <code>Array&lt;string&gt;</code> | Yes | unified symbol of the market to fetch trades for |
-| since | <code>int</code> | No | timestamp in ms of the earliest trade to fetch |
-| limit | <code>int</code> | No | the maximum amount of trades to fetch |
-| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-
-
-```javascript
-gate.watchTradesForSymbols (symbols, since?, limit?, params?)
-```
-
-
-<a name="unWatchTradesForSymbols" id="unwatchtradesforsymbols"></a>
-
-### unWatchTradesForSymbols{docsify-ignore}
-get the list of most recent trades for a particular symbol
-
-**Kind**: instance method of [<code>gate</code>](#gate)  
-**Returns**: <code>Array&lt;object&gt;</code> - a list of [trade structures](https://docs.ccxt.com/?id=public-trades)
-
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| symbols | <code>Array&lt;string&gt;</code> | Yes | unified symbol of the market to fetch trades for |
-| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-
-
-```javascript
-gate.unWatchTradesForSymbols (symbols, params?)
-```
-
-
-<a name="unWatchTrades" id="unwatchtrades"></a>
-
-### unWatchTrades{docsify-ignore}
-get the list of most recent trades for a particular symbol
-
-**Kind**: instance method of [<code>gate</code>](#gate)  
-**Returns**: <code>Array&lt;object&gt;</code> - a list of [trade structures](https://docs.ccxt.com/?id=public-trades)
-
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| symbol | <code>string</code> | Yes | unified symbol of the market to fetch trades for |
-| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-
-
-```javascript
-gate.unWatchTrades (symbol, params?)
-```
-
-
-<a name="watchOHLCV" id="watchohlcv"></a>
-
-### watchOHLCV{docsify-ignore}
-watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-
-**Kind**: instance method of [<code>gate</code>](#gate)  
-**Returns**: <code>Array&lt;Array&lt;int&gt;&gt;</code> - A list of candles ordered as timestamp, open, high, low, close, volume
-
-**See**
-
-- https://www.gate.com/docs/developers/apiv4/ws/en/#candlesticks-channel
-- https://www.gate.com/docs/developers/futures/ws/en/#candlesticks-api
-- https://www.gate.com/docs/developers/delivery/ws/en/#candlesticks-api
-
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| symbol | <code>string</code> | Yes | unified symbol of the market to fetch OHLCV data for |
-| timeframe | <code>string</code> | Yes | the length of time each candle represents |
-| since | <code>int</code> | No | timestamp in ms of the earliest candle to fetch |
-| limit | <code>int</code> | No | the maximum amount of candles to fetch |
-| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-
-
-```javascript
-gate.watchOHLCV (symbol, timeframe, since?, limit?, params?)
-```
-
-
-<a name="unWatchOHLCV" id="unwatchohlcv"></a>
-
-### unWatchOHLCV{docsify-ignore}
-unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-
-**Kind**: instance method of [<code>gate</code>](#gate)  
-**Returns**: <code>any</code> - status of the unsubscription request
-
-**See**
-
-- https://www.gate.com/docs/developers/apiv4/ws/en/#candlesticks-channel
-- https://www.gate.com/docs/developers/futures/ws/en/#candlesticks-api
-- https://www.gate.com/docs/developers/delivery/ws/en/#candlesticks-api
-
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| symbol | <code>string</code> | Yes | unified symbol of the market to fetch OHLCV data for |
-| timeframe | <code>string</code> | Yes | the length of time each candle represents |
-| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-
-
-```javascript
-gate.unWatchOHLCV (symbol, timeframe, params?)
-```
-
-
-<a name="watchMyTrades" id="watchmytrades"></a>
-
-### watchMyTrades{docsify-ignore}
-watches information on multiple trades made by the user
-
-**Kind**: instance method of [<code>gate</code>](#gate)  
-**Returns**: <code>Array&lt;object&gt;</code> - a list of [trade structures](https://docs.ccxt.com/?id=trade-structure)
-
-**See**
-
-- https://www.gate.com/docs/developers/apiv4/ws/en/#user-trades-channel
-- https://www.gate.com/docs/developers/futures/ws/en/#user-trades-api
-- https://www.gate.com/docs/developers/delivery/ws/en/#user-trades-api
-- https://www.gate.com/docs/developers/options/ws/en/#user-trades-channel
-
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| symbol | <code>string</code> | Yes | unified market symbol of the market trades were made in |
-| since | <code>int</code> | No | the earliest time in ms to fetch trades for |
-| limit | <code>int</code> | No | the maximum number of trade structures to retrieve |
-| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-
-
-```javascript
-gate.watchMyTrades (symbol, since?, limit?, params?)
-```
-
-
-<a name="watchBalance" id="watchbalance"></a>
-
-### watchBalance{docsify-ignore}
-watch balance and get the amount of funds available for trading or funds locked in orders
-
-**Kind**: instance method of [<code>gate</code>](#gate)  
-**Returns**: <code>object</code> - a [balance structure](https://docs.ccxt.com/?id=balance-structure)
-
-**See**
-
-- https://www.gate.com/docs/developers/apiv4/ws/en/#spot-balance-channel
-- https://www.gate.com/docs/developers/futures/ws/en/#balances-api
-- https://www.gate.com/docs/developers/delivery/ws/en/#balances-api
-- https://www.gate.com/docs/developers/options/ws/en/#balances-channel
-
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-
-
-```javascript
-gate.watchBalance (params?)
-```
-
-
-<a name="watchPositions" id="watchpositions"></a>
-
-### watchPositions{docsify-ignore}
-watch all open positions
-
-**Kind**: instance method of [<code>gate</code>](#gate)  
-**Returns**: <code>Array&lt;object&gt;</code> - a list of [position structure](https://docs.ccxt.com/en/latest/manual.html#position-structure)
-
-**See**
-
-- https://www.gate.io/docs/developers/futures/ws/en/#positions-subscription
-- https://www.gate.io/docs/developers/delivery/ws/en/#positions-subscription
-- https://www.gate.io/docs/developers/options/ws/en/#positions-channel
-
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| symbols | <code>Array&lt;string&gt;</code> | No | list of unified market symbols to watch positions for |
-| since | <code>int</code> | No | the earliest time in ms to fetch positions for |
-| limit | <code>int</code> | No | the maximum number of positions to retrieve |
-| params | <code>object</code> | Yes | extra parameters specific to the exchange API endpoint |
-
-
-```javascript
-gate.watchPositions (symbols?, since?, limit?, params)
-```
-
-
-<a name="watchOrders" id="watchorders"></a>
-
-### watchOrders{docsify-ignore}
-watches information on multiple orders made by the user
-
-**Kind**: instance method of [<code>gate</code>](#gate)  
-**Returns**: <code>Array&lt;object&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
-
-**See**
-
-- https://www.gate.com/docs/developers/apiv4/ws/en/#orders-channel
-- https://www.gate.com/docs/developers/futures/ws/en/#orders-api
-- https://www.gate.com/docs/developers/delivery/ws/en/#orders-api
-- https://www.gate.com/docs/developers/options/ws/en/#orders-channel
-
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| symbol | <code>string</code> | Yes | unified market symbol of the market orders were made in |
-| since | <code>int</code> | No | the earliest time in ms to fetch orders for |
-| limit | <code>int</code> | No | the maximum number of order structures to retrieve |
-| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.type | <code>string</code> | No | spot, margin, swap, future, or option. Required if listening to all symbols. |
-| params.isInverse | <code>boolean</code> | No | if future, listen to inverse or linear contracts |
-| params.trigger | <code>boolean</code> | No | set to true to watch trigger orders, spot.priceorders and futures.autoorders channels, see https://github.com/ccxt/ccxt/issues/27202 |
-| params.stop | <code>boolean</code> | No | alias of params.trigger |
-
-
-```javascript
-gate.watchOrders (symbol, since?, limit?, params?)
-```
-
-
-<a name="watchMyLiquidations" id="watchmyliquidations"></a>
-
-### watchMyLiquidations{docsify-ignore}
-watch the public liquidations of a trading pair
-
-**Kind**: instance method of [<code>gate</code>](#gate)  
-**Returns**: <code>object</code> - an array of [liquidation structures](https://github.com/ccxt/ccxt/wiki/Manual#liquidation-structure)
-
-**See**
-
-- https://www.gate.io/docs/developers/futures/ws/en/#liquidates-api
-- https://www.gate.io/docs/developers/delivery/ws/en/#liquidates-api
-- https://www.gate.io/docs/developers/options/ws/en/#liquidates-channel
-
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| symbol | <code>string</code> | Yes | unified CCXT market symbol |
-| since | <code>int</code> | No | the earliest time in ms to fetch liquidations for |
-| limit | <code>int</code> | No | the maximum number of liquidation structures to retrieve |
-| params | <code>object</code> | No | exchange specific parameters for the bitmex api endpoint |
-
-
-```javascript
-gate.watchMyLiquidations (symbol, since?, limit?, params?)
-```
-
-
-<a name="watchMyLiquidationsForSymbols" id="watchmyliquidationsforsymbols"></a>
-
-### watchMyLiquidationsForSymbols{docsify-ignore}
-watch the private liquidations of a trading pair
-
-**Kind**: instance method of [<code>gate</code>](#gate)  
-**Returns**: <code>object</code> - an array of [liquidation structures](https://github.com/ccxt/ccxt/wiki/Manual#liquidation-structure)
-
-**See**
-
-- https://www.gate.io/docs/developers/futures/ws/en/#liquidates-api
-- https://www.gate.io/docs/developers/delivery/ws/en/#liquidates-api
-- https://www.gate.io/docs/developers/options/ws/en/#liquidates-channel
-
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| symbols | <code>Array&lt;string&gt;</code> | Yes | unified CCXT market symbols |
-| since | <code>int</code> | No | the earliest time in ms to fetch liquidations for |
-| limit | <code>int</code> | No | the maximum number of liquidation structures to retrieve |
-| params | <code>object</code> | No | exchange specific parameters for the gate api endpoint |
-
-
-```javascript
-gate.watchMyLiquidationsForSymbols (symbols, since?, limit?, params?)
 ```
 

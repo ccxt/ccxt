@@ -2,326 +2,224 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
-use ccxt::get_value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testMarket(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut market: Value) {
-    if (market == Value::Null) {
+pub fn testMarket(exchange: &Value, skippedProperties: Option<&Dict>, method: &str, market: Option<&Dict>) {
+    if market.is_none() {
         return;
     }
-    let mut format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("btcusd".into()));
-            m.insert("symbol".to_string(), Value::Str("BTC/USD".into()));
-            m.insert("base".to_string(), Value::Str("BTC".into()));
-            m.insert("quote".to_string(), Value::Str("USD".into()));
-            m.insert("taker".to_string(), exchange.parse_number(Value::Str("0.0011".into()), &[]));
-            m.insert("maker".to_string(), exchange.parse_number(Value::Str("0.0009".into()), &[]));
-            m.insert("baseId".to_string(), Value::Str("btc".into()));
-            m.insert("quoteId".to_string(), Value::Str("usd".into()));
-            m.insert("active".to_string(), Value::Bool(false));
-            m.insert("type".to_string(), Value::Str("spot".into()));
-            m.insert("linear".to_string(), Value::Bool(false));
-            m.insert("inverse".to_string(), Value::Bool(false));
-            m.insert("spot".to_string(), Value::Bool(false));
-            m.insert("swap".to_string(), Value::Bool(false));
-            m.insert("future".to_string(), Value::Bool(false));
-            m.insert("option".to_string(), Value::Bool(false));
-            m.insert("margin".to_string(), Value::Bool(false));
-            m.insert("contract".to_string(), Value::Bool(false));
-            m.insert("contractSize".to_string(), exchange.parse_number(Value::Str("0.001".into()), &[]));
-            m.insert("expiry".to_string(), Value::Int(1656057600000));
-            m.insert("expiryDatetime".to_string(), Value::Str("2022-06-24T08:00:00.000Z".into()));
-            m.insert("optionType".to_string(), Value::Str("put".into()));
-            m.insert("strike".to_string(), exchange.parse_number(Value::Str("56000".into()), &[]));
-            m.insert("settle".to_string(), Value::Str("XYZ".into()));
-            m.insert("settleId".to_string(), Value::Str("Xyz".into()));
-            m.insert("precision".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("price".to_string(), exchange.parse_number(Value::Str("0.001".into()), &[]));
-        m.insert("amount".to_string(), exchange.parse_number(Value::Str("0.001".into()), &[]));
-        m.insert("cost".to_string(), exchange.parse_number(Value::Str("0.001".into()), &[]));
-    m
-}));
-            m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("amount".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), exchange.parse_number(Value::Str("0.01".into()), &[]));
-        m.insert("max".to_string(), exchange.parse_number(Value::Str("1000".into()), &[]));
-    m
-}));
-        m.insert("price".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), exchange.parse_number(Value::Str("0.01".into()), &[]));
-        m.insert("max".to_string(), exchange.parse_number(Value::Str("1000".into()), &[]));
-    m
-}));
-        m.insert("cost".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), exchange.parse_number(Value::Str("0.01".into()), &[]));
-        m.insert("max".to_string(), exchange.parse_number(Value::Str("1000".into()), &[]));
-    m
-}));
-    m
-}));
-            m.insert("marginModes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cross".to_string(), Value::Bool(true));
-        m.insert("isolated".to_string(), Value::Bool(false));
-    m
-}));
-            m.insert("info".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-    m
-}));
-        m
-    });
-    // temporary: only test QUANTO markets where that prop exists (todo: add in type later)
-    if (matches!(&market, Value::Dict(__d) if __d.contains_key("quanto"))) {
-        add_element_to_object(&mut format, &Value::Str("quanto".into()), Value::Bool(false)); // whether the market is QUANTO or not
+    let mut format = Value::Map(IndexMap::from([("id".to_string(), Value::Str("btcusd".into())), ("symbol".to_string(), Value::Str("BTC/USD".into())), ("base".to_string(), Value::Str("BTC".into())), ("quote".to_string(), Value::Str("USD".into())), ("taker".to_string(), exchange.parse_number("0.0011", &[])), ("maker".to_string(), exchange.parse_number("0.0009", &[])), ("baseId".to_string(), Value::Str("btc".into())), ("quoteId".to_string(), Value::Str("usd".into())), ("active".to_string(), Value::Bool(false)), ("type".to_string(), Value::Str("spot".into())), ("linear".to_string(), Value::Bool(false)), ("inverse".to_string(), Value::Bool(false)), ("spot".to_string(), Value::Bool(false)), ("swap".to_string(), Value::Bool(false)), ("future".to_string(), Value::Bool(false)), ("option".to_string(), Value::Bool(false)), ("margin".to_string(), Value::Bool(false)), ("contract".to_string(), Value::Bool(false)), ("contractSize".to_string(), exchange.parse_number("0.001", &[])), ("expiry".to_string(), Value::Int(1656057600000i64)), ("expiryDatetime".to_string(), Value::Str("2022-06-24T08:00:00.000Z".into())), ("optionType".to_string(), Value::Str("put".into())), ("strike".to_string(), exchange.parse_number("56000", &[])), ("settle".to_string(), Value::Str("XYZ".into())), ("settleId".to_string(), Value::Str("Xyz".into())), ("precision".to_string(), Value::Map(IndexMap::from([("price".to_string(), exchange.parse_number("0.001", &[])), ("amount".to_string(), exchange.parse_number("0.001", &[])), ("cost".to_string(), exchange.parse_number("0.001", &[]))]))), ("limits".to_string(), Value::Map(IndexMap::from([("amount".to_string(), Value::Map(IndexMap::from([("min".to_string(), exchange.parse_number("0.01", &[])), ("max".to_string(), exchange.parse_number("1000", &[]))]))), ("price".to_string(), Value::Map(IndexMap::from([("min".to_string(), exchange.parse_number("0.01", &[])), ("max".to_string(), exchange.parse_number("1000", &[]))]))), ("cost".to_string(), Value::Map(IndexMap::from([("min".to_string(), exchange.parse_number("0.01", &[])), ("max".to_string(), exchange.parse_number("1000", &[]))])))]))), ("marginModes".to_string(), Value::Map(IndexMap::from([("cross".to_string(), Value::Bool(true)), ("isolated".to_string(), Value::Bool(false))]))), ("info".to_string(), Value::Map(IndexMap::new()))]));
+    if market.is_some_and(|d| d.contains_key("quanto")) {
+        { let __k = "quanto".to_string(); let __v = Value::Bool(false); if let Value::Dict(__d) = &mut format { Arc::make_mut(__d).insert(__k, __v); } };
     }
-    // define locals
-    let mut spot: Value = market.as_map().and_then(|__m| __m.get("spot")).cloned().unwrap_or(Value::Null);
-    let mut contract: Value = market.as_map().and_then(|__m| __m.get("contract")).cloned().unwrap_or(Value::Null);
-    let mut swap: Value = market.as_map().and_then(|__m| __m.get("swap")).cloned().unwrap_or(Value::Null);
-    let mut future: Value = market.as_map().and_then(|__m| __m.get("future")).cloned().unwrap_or(Value::Null);
-    let mut option: Value = market.as_map().and_then(|__m| __m.get("option")).cloned().unwrap_or(Value::Null);
-    let mut index: Value = exchange.safe_bool(market.clone(), Value::Str("index".into()), &[]); // todo: unify
-    let mut isIndex: Value = Value::Bool((index != Value::Null) && is_true(&index));
-    let mut linear: Value = market.as_map().and_then(|__m| __m.get("linear")).cloned().unwrap_or(Value::Null);
-    let mut inverse: Value = market.as_map().and_then(|__m| __m.get("inverse")).cloned().unwrap_or(Value::Null);
-    let mut quanto: Value = exchange.safe_bool(market.clone(), Value::Str("quanto".into()), &[]); // todo: unify
-    let mut isQuanto: bool = (quanto != Value::Null) && is_true(&quanto);
-    let mut isInactiveMarket: bool = market.as_map().and_then(|__m| __m.get("active")).cloned().unwrap_or(Value::Null).as_bool() == Some(false);
-    //
-    let mut emptyAllowedFor: Value = Value::from(vec![Value::Str("margin".into())]);
+    if market.is_some_and(|d| d.contains_key("cfd")) {
+        { let __k = "cfd".to_string(); let __v = Value::Bool(false); if let Value::Dict(__d) = &mut format { Arc::make_mut(__d).insert(__k, __v); } };
+    }
+    if market.is_some_and(|d| d.contains_key("product")) {
+        { let __k = "product".to_string(); let __v = Value::Str("crypto".into()); if let Value::Dict(__d) = &mut format { Arc::make_mut(__d).insert(__k, __v); } };
+    }
+    let spot = market.and_then(|d| d.get("spot")).unwrap_or(&NULL);
+    let contract = market.and_then(|d| d.get("contract")).unwrap_or(&NULL);
+    let swap = market.and_then(|d| d.get("swap")).unwrap_or(&NULL);
+    let future = market.and_then(|d| d.get("future")).unwrap_or(&NULL);
+    let option = market.and_then(|d| d.get("option")).unwrap_or(&NULL);
+    let cfd = exchange.safe_bool_opt(market, "cfd", &[]);
+    let isCfd = (cfd.is_some() && (cfd == Some(true)));
+    let index = exchange.safe_bool_opt(market, "index", &[]);
+    let isIndex = (index.is_some() && (index == Some(true)));
+    let linear = market.and_then(|d| d.get("linear")).unwrap_or(&NULL);
+    let inverse = market.and_then(|d| d.get("inverse")).unwrap_or(&NULL);
+    let quanto = exchange.safe_bool_opt(market, "quanto", &[]);
+    let isQuanto = (quanto.is_some() && (quanto == Some(true)));
+    let isInactiveMarket = (market.key_read("active") == Value::Bool(false));
+    let mut emptyAllowedFor = Arc::new(vec![Value::Str("margin".into())]);
     if (contract.as_bool() != Some(true)) {
-        append_to_array(&mut emptyAllowedFor, Value::Str("contractSize".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("linear".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("inverse".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("quanto".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("settle".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("settleId".into()));
+        { let item = Value::Str("contractSize".into()); Arc::make_mut(&mut emptyAllowedFor).push(item); };
+        { let item = Value::Str("linear".into()); Arc::make_mut(&mut emptyAllowedFor).push(item); };
+        { let item = Value::Str("inverse".into()); Arc::make_mut(&mut emptyAllowedFor).push(item); };
+        { let item = Value::Str("quanto".into()); Arc::make_mut(&mut emptyAllowedFor).push(item); };
+        { let item = Value::Str("settle".into()); Arc::make_mut(&mut emptyAllowedFor).push(item); };
+        { let item = Value::Str("settleId".into()); Arc::make_mut(&mut emptyAllowedFor).push(item); };
     }
-    if (future.as_bool() != Some(true)) && (option.as_bool() != Some(true)) {
-        append_to_array(&mut emptyAllowedFor, Value::Str("expiry".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("expiryDatetime".into()));
+    if ((future.as_bool() != Some(true)) && (option.as_bool() != Some(true))) {
+        { let item = Value::Str("expiry".into()); Arc::make_mut(&mut emptyAllowedFor).push(item); };
+        { let item = Value::Str("expiryDatetime".into()); Arc::make_mut(&mut emptyAllowedFor).push(item); };
     }
     if (option.as_bool() != Some(true)) {
-        append_to_array(&mut emptyAllowedFor, Value::Str("optionType".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("strike".into()));
+        { let item = Value::Str("optionType".into()); Arc::make_mut(&mut emptyAllowedFor).push(item); };
+        { let item = Value::Str("strike".into()); Arc::make_mut(&mut emptyAllowedFor).push(item); };
     }
     if isInactiveMarket {
-        append_to_array(&mut emptyAllowedFor, Value::Str("contractSize".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("settle".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("settleId".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("baseId".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("quoteId".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("base".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("quote".into()));
+        { let item = Value::Str("contractSize".into()); Arc::make_mut(&mut emptyAllowedFor).push(item); };
+        { let item = Value::Str("settle".into()); Arc::make_mut(&mut emptyAllowedFor).push(item); };
+        { let item = Value::Str("settleId".into()); Arc::make_mut(&mut emptyAllowedFor).push(item); };
+        { let item = Value::Str("baseId".into()); Arc::make_mut(&mut emptyAllowedFor).push(item); };
+        { let item = Value::Str("quoteId".into()); Arc::make_mut(&mut emptyAllowedFor).push(item); };
+        { let item = Value::Str("base".into()); Arc::make_mut(&mut emptyAllowedFor).push(item); };
+        { let item = Value::Str("quote".into()); Arc::make_mut(&mut emptyAllowedFor).push(item); };
     }
-    if (exchange.safe_string(market.clone(), Value::Str("type".into()), &[]).as_str() == Some("prediction")) {
-        // prediction market rows carry the unified 'market' handle, the
-        // deprecated 'symbol' key is intentionally absent from their structures
-        format = exchange.omit(format.clone(), Value::from(vec![Value::Str("symbol".into())]), &[]);
+    if (exchange.safe_string_opt(market, "type", &[]).as_deref() == Some("prediction")) {
+        format = exchange.omit(format, Value::Array(vec![Value::Str("symbol".into())]), &[]);
     }
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), format.clone(), emptyAllowedFor.clone()]);
-    // prediction market rows are keyed by `market`; `symbol` internally by setMarkets
-    if (market.as_map().and_then(|__m| __m.get("type")).cloned().unwrap_or(Value::Null).as_str() != Some("prediction")) {
-        crate::tests_support::shared::assert_symbol(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), Value::Str("symbol".into()).clone()]);
+    shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(market), format, Value::Arr(emptyAllowedFor)]);
+    if (market.key_read("type") != Value::Str("prediction".into())) {
+        shared::assert_symbol(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(market), Value::Str("symbol".into())]);
     }
-    let mut logText: Value = crate::tests_support::shared::log_template(exchange.clone(), method.clone(), market.clone());
-    // check taker/maker
-    // todo: check not all to be within 0-1.0
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), Value::Str("taker".into()).clone(), Value::Str("-100".into()).clone()]);
-    crate::tests_support::shared::assert_less(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), Value::Str("taker".into()).clone(), Value::Str("100".into()).clone()]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), Value::Str("maker".into()).clone(), Value::Str("-100".into()).clone()]);
-    crate::tests_support::shared::assert_less(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), Value::Str("maker".into()).clone(), Value::Str("100".into()).clone()]);
-    // validate type ('prediction' for prediction-market exchanges)
-    let mut validTypes: Value = Value::from(vec![Value::Str("spot".into()), Value::Str("margin".into()), Value::Str("swap".into()), Value::Str("future".into()), Value::Str("option".into()), Value::Str("index".into()), Value::Str("prediction".into()), Value::Str("other".into())]);
-    crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), Value::Str("type".into()).clone(), validTypes.clone()]);
-    // validate subTypes
-    let mut validSubTypes: Value = Value::from(vec![Value::Str("linear".into()), Value::Str("inverse".into()), Value::Str("quanto".into()), Value::Null]);
-    crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), Value::Str("subType".into()).clone(), validSubTypes.clone()]);
-    // check if 'type' is consistent
-    let mut checkedTypes: Value = Value::from(vec![Value::Str("spot".into()), Value::Str("swap".into()), Value::Str("future".into()), Value::Str("option".into())]);
-    {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1549: bool = true;
-        while { if !__for_first_1549 { i = (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-            } __for_first_1549 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(checkedTypes.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-        let mut type_var: Value = checkedTypes.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null);
-        if is_equal(&get_value(&market, &type_var), &Value::Bool(true)) {
-            assert!(ccxt::runtime::is_true(&((type_var.as_str() == market.as_map().and_then(|__m| __m.get("type")).cloned().unwrap_or(Value::Null).as_str()))));
+    let logText = shared::log_template(exchange, Value::from(method), Value::from(market));
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(market), Value::Str("taker".into()), Value::Str("-100".into())]);
+    shared::assert_less(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(market), Value::Str("taker".into()), Value::Str("100".into())]);
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(market), Value::Str("maker".into()), Value::Str("-100".into())]);
+    shared::assert_less(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(market), Value::Str("maker".into()), Value::Str("100".into())]);
+    let validTypes = Arc::new(vec![Value::Str("spot".into()), Value::Str("margin".into()), Value::Str("swap".into()), Value::Str("future".into()), Value::Str("option".into()), Value::Str("index".into()), Value::Str("prediction".into()), Value::Str("cfd".into()), Value::Str("other".into())]);
+    shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(market), Value::Str("type".into()), Value::Arr(validTypes)]);
+    let validProducts = Arc::new(vec![Value::Str("crypto".into()), Value::Str("forex".into()), Value::Str("stock".into()), Value::Str("etf".into()), Value::Str("bond".into()), Value::Str("commodity".into()), Value::Str("fiat".into()), Value::Str("other".into()), Value::Null]);
+    shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(market), Value::Str("product".into()), Value::Arr(validProducts)]);
+    let validSubTypes = Arc::new(vec![Value::Str("linear".into()), Value::Str("inverse".into()), Value::Str("quanto".into()), Value::Null]);
+    shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(market), Value::Str("subType".into()), Value::Arr(validSubTypes)]);
+    let checkedTypes = Arc::new(vec![Value::Str("spot".into()), Value::Str("swap".into()), Value::Str("cfd".into()), Value::Str("future".into()), Value::Str("option".into())]);
+    for i in 0i64..(checkedTypes.len() as i64) {
+        let type_var = checkedTypes.get(i as usize).and_then(Value::as_str);
+        if (exchange.safe_bool_opt(market, type_var, &[Value::Bool(false)]) == Some(true)) {
+            assert!((&Value::from(type_var) == &market.key_read("type")));
         }
     }
-    }
-    // check if 'subType' is consistent
-    if (swap.as_bool() == Some(true)) || (future.as_bool() == Some(true)) {
-        let mut checkedSubTypes: Value = Value::from(vec![Value::Str("linear".into()), Value::Str("inverse".into())]);
-        {
-                        let mut i: Value = Value::Int(0);
-            let mut __for_first_1550: bool = true;
-            while { if !__for_first_1550 { i = (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-                } __for_first_1550 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(checkedSubTypes.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-            let mut subType: Value = checkedSubTypes.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null);
-            if is_equal(&get_value(&market, &subType), &Value::Bool(true)) {
-                assert!(ccxt::runtime::is_true(&((subType.as_str() == market.as_map().and_then(|__m| __m.get("subType")).cloned().unwrap_or(Value::Null).as_str()))));
+    if ((swap.as_bool() == Some(true)) || (future.as_bool() == Some(true))) {
+        let checkedSubTypes = Arc::new(vec![Value::Str("linear".into()), Value::Str("inverse".into())]);
+        for i in 0i64..(checkedSubTypes.len() as i64) {
+            let subType = checkedSubTypes.get(i as usize).and_then(Value::as_str);
+            if (market.read(&Value::from(subType)) == Value::Bool(true)) {
+                assert!((&Value::from(subType) == &market.key_read("subType")));
             }
         }
-        }
     }
-    // margin check (todo: add margin as mandatory, instead of undefined)
     if (spot.as_bool() == Some(true)) {
-        // for spot market, 'margin' can be either true/false or undefined
-        crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), Value::Str("margin".into()).clone(), Value::from(vec![Value::Bool(true), Value::Bool(false), Value::Null]).clone()]);
-    }  else {
-        // otherwise, it must be false or undefined
-        crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), Value::Str("margin".into()).clone(), Value::from(vec![Value::Bool(false), Value::Null]).clone()]);
+        shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(market), Value::Str("margin".into()), Value::Array(vec![Value::Bool(true), Value::Bool(false), Value::Null])]);
+    } else {
+        shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(market), Value::Str("margin".into()), Value::Array(vec![Value::Bool(false), Value::Null])]);
     }
-    // check mutually exclusive fields
-    let mut isPrediction: bool = market.as_map().and_then(|__m| __m.get("type")).cloned().unwrap_or(Value::Null).as_str() == Some("prediction");
+    let isPrediction = (market.key_read("type") == Value::Str("prediction".into()));
     if isPrediction {
-        // prediction markets trade outcome shares — neither spot nor a derivative contract
-        assert!(ccxt::runtime::is_true(&(((spot.as_bool() != Some(true)) && (contract.as_bool() != Some(true)) && (future.as_bool() != Some(true)) && (swap.as_bool() != Some(true)) && (option.as_bool() != Some(true))))));
-    }  else if (spot.as_bool() == Some(true)) {
-        assert!(ccxt::runtime::is_true(&(((contract.as_bool() != Some(true)) && (linear == Value::Null) && (inverse == Value::Null) && (option.as_bool() != Some(true)) && (swap.as_bool() != Some(true)) && (future.as_bool() != Some(true))))));
-    }  else {
-        // if not spot, any of the below should be true
-        assert!(ccxt::runtime::is_true(&(((contract.as_bool() == Some(true)) && ((future.as_bool() == Some(true)) || (swap.as_bool() == Some(true)) || (option.as_bool() == Some(true)) || is_true(&(isIndex)))))));
+        assert!(((((((spot.as_bool() != Some(true)) && (contract.as_bool() != Some(true))) && (future.as_bool() != Some(true))) && (swap.as_bool() != Some(true))) && (option.as_bool() != Some(true))) && (cfd != Some(true))));
+    } else {
+        if (spot.as_bool() == Some(true)) {
+            assert!((((((((contract.as_bool() != Some(true)) && matches!(linear, Value::Null)) && matches!(inverse, Value::Null)) && (option.as_bool() != Some(true))) && (swap.as_bool() != Some(true))) && (future.as_bool() != Some(true))) && (cfd != Some(true))));
+        } else {
+            assert!(((contract.as_bool() == Some(true)) && (((((future.as_bool() == Some(true)) || (swap.as_bool() == Some(true))) || (option.as_bool() == Some(true))) || isIndex) || isCfd)));
+        }
     }
-    let mut contractSize: Value = exchange.safe_string(market.clone(), Value::Str("contractSize".into()), &[]);
-    // contract fields
-    if (contract.as_bool() == Some(true)) && !isInactiveMarket {
+    let contractSize = exchange.safe_string_opt(market, "contractSize", &[]);
+    if ((contract.as_bool() == Some(true)) && !(isInactiveMarket)) {
         if isQuanto {
-            assert!(ccxt::runtime::is_true(&((linear.as_bool() == Some(false)))));
-            assert!(ccxt::runtime::is_true(&((inverse.as_bool() == Some(false)))));
-        }  else {
-            // if false or undefined
-            assert!(ccxt::runtime::is_true(&((inverse != Value::Null))));
-            assert!(ccxt::runtime::is_true(&((linear != Value::Null))));
-            assert!(ccxt::runtime::is_true(&((linear.as_bool() != inverse.as_bool()))));
+            assert!((linear.as_bool() == Some(false)));
+            assert!((inverse.as_bool() == Some(false)));
+        } else {
+            assert!(!matches!(inverse, Value::Null));
+            assert!(!matches!(linear, Value::Null));
+            assert!((linear != inverse));
         }
-        // contract size should be defined
-        assert!(ccxt::runtime::is_true(&(((in_op(&skippedProperties, &Value::Str("contractSize".into()))) || (contractSize != Value::Null)))));
-        // contract size should be above zero
-        assert!(ccxt::runtime::is_true(&(Value::Bool((in_op(&skippedProperties, &Value::Str("contractSize".into()))) || is_true(&ccxt::precise::Precise::stringGt(&contractSize, &Value::Str("0".into())))))));
-        // settle should be defined
-        assert!(ccxt::runtime::is_true(&(((in_op(&skippedProperties, &Value::Str("settle".into()))) || ((market.as_map().and_then(|__m| __m.get("settle")).cloned().unwrap_or(Value::Null) != Value::Null) && (market.as_map().and_then(|__m| __m.get("settleId")).cloned().unwrap_or(Value::Null) != Value::Null))))));
-    }  else if (contract.as_bool() != Some(true)) {
-        // linear & inverse needs to be undefined
-        assert!(ccxt::runtime::is_true(&(((linear == Value::Null) && (inverse == Value::Null) && (quanto == Value::Null)))));
-        // contract size should be undefined
-        assert!(ccxt::runtime::is_true(&((contractSize == Value::Null))));
-        // settle should be undefined
-        assert!(ccxt::runtime::is_true(&(((market.as_map().and_then(|__m| __m.get("settle")).cloned().unwrap_or(Value::Null) == Value::Null) && (market.as_map().and_then(|__m| __m.get("settleId")).cloned().unwrap_or(Value::Null) == Value::Null)))));
+        assert!((skippedProperties.is_some_and(|d| d.contains_key("contractSize")) || contractSize.is_some()));
+        assert!((skippedProperties.is_some_and(|d| d.contains_key("contractSize")) || Truthy::truthy(&Precise::stringGt(&contractSize, "0"))));
+        assert!((skippedProperties.is_some_and(|d| d.contains_key("settle")) || (!matches!(market.and_then(|d| d.get("settle")).unwrap_or(&NULL), Value::Null) && !matches!(market.and_then(|d| d.get("settleId")).unwrap_or(&NULL), Value::Null))));
+    } else {
+        if (contract.as_bool() != Some(true)) {
+            assert!(((matches!(linear, Value::Null) && matches!(inverse, Value::Null)) && quanto.is_none()));
+            assert!(contractSize.is_none());
+            assert!((matches!(market.and_then(|d| d.get("settle")).unwrap_or(&NULL), Value::Null) && matches!(market.and_then(|d| d.get("settleId")).unwrap_or(&NULL), Value::Null)));
+        }
     }
-    // future, swap and option should be mutually exclusive
-    if (market.as_map().and_then(|__m| __m.get("future")).cloned().unwrap_or(Value::Null).as_bool() == Some(true)) {
-        assert!(ccxt::runtime::is_true(&(((market.as_map().and_then(|__m| __m.get("swap")).cloned().unwrap_or(Value::Null).as_bool() != Some(true)) && (market.as_map().and_then(|__m| __m.get("option")).cloned().unwrap_or(Value::Null).as_bool() != Some(true)) && (!is_true(&isIndex))))));
-    }  else if (market.as_map().and_then(|__m| __m.get("swap")).cloned().unwrap_or(Value::Null).as_bool() == Some(true)) {
-        assert!(ccxt::runtime::is_true(&(((future.as_bool() != Some(true)) && (option.as_bool() != Some(true))))));
-    }  else if (market.as_map().and_then(|__m| __m.get("option")).cloned().unwrap_or(Value::Null).as_bool() == Some(true)) {
-        assert!(ccxt::runtime::is_true(&(((future.as_bool() != Some(true)) && (swap.as_bool() != Some(true))))));
+    if Truthy::truthy(future) {
+        assert!((((!(Truthy::truthy(swap)) && !(Truthy::truthy(option))) && !(isIndex)) && !(isCfd)));
+    } else {
+        if Truthy::truthy(swap) {
+            assert!(((!(Truthy::truthy(future)) && !(Truthy::truthy(option))) && !(isCfd)));
+        } else {
+            if Truthy::truthy(option) {
+                assert!(((!(Truthy::truthy(future)) && !(Truthy::truthy(swap))) && !(isCfd)));
+            }
+        }
     }
-    // check specific fields for options & futures
-    if (option.as_bool() == Some(true)) || (future.as_bool() == Some(true)) {
-        // future or option markets need 'expiry' and 'expiryDatetime'
-        assert!(ccxt::runtime::is_true(&((market.as_map().and_then(|__m| __m.get("expiry")).cloned().unwrap_or(Value::Null) != Value::Null))));
-        assert!(ccxt::runtime::is_true(&((market.as_map().and_then(|__m| __m.get("expiryDatetime")).cloned().unwrap_or(Value::Null) != Value::Null))));
-        // expiry datetime should be correct
-        let mut isoString: Value = exchange.iso8601(market.as_map().and_then(|__m| __m.get("expiry")).cloned().unwrap_or(Value::Null));
-        assert!(ccxt::runtime::is_true(&((market.as_map().and_then(|__m| __m.get("expiryDatetime")).cloned().unwrap_or(Value::Null).as_str() == isoString.as_str()))));
-        crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), Value::Str("expiry".into()).clone(), Value::Str("0".into()).clone()]);
+    if ((option.as_bool() == Some(true)) || (future.as_bool() == Some(true))) {
+        assert!(!matches!(market.and_then(|d| d.get("expiry")).unwrap_or(&NULL), Value::Null));
+        assert!(!matches!(market.and_then(|d| d.get("expiryDatetime")).unwrap_or(&NULL), Value::Null));
+        let isoString = exchange.iso8601(market.and_then(|d| d.get("expiry")).unwrap_or(&NULL));
+        assert!((market.and_then(|d| d.get("expiryDatetime")).unwrap_or(&NULL) == &isoString));
+        shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(market), Value::Str("expiry".into()), Value::Str("0".into())]);
         if (option.as_bool() == Some(true)) {
-            // strike should be defined
-            assert!(ccxt::runtime::is_true(&(((in_op(&skippedProperties, &Value::Str("strike".into()))) || (market.as_map().and_then(|__m| __m.get("strike")).cloned().unwrap_or(Value::Null) != Value::Null)))));
-            crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), Value::Str("strike".into()).clone(), Value::Str("0".into()).clone()]);
-            // optionType should be defined
-            assert!(ccxt::runtime::is_true(&(((in_op(&skippedProperties, &Value::Str("optionType".into()))) || (market.as_map().and_then(|__m| __m.get("optionType")).cloned().unwrap_or(Value::Null) != Value::Null)))));
-            crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), Value::Str("optionType".into()).clone(), Value::from(vec![Value::Str("put".into()), Value::Str("call".into())]).clone()]);
-        }  else {
-            // if not option, then strike and optionType should be undefined
-            assert!(ccxt::runtime::is_true(&((market.as_map().and_then(|__m| __m.get("strike")).cloned().unwrap_or(Value::Null) == Value::Null))));
-            assert!(ccxt::runtime::is_true(&((market.as_map().and_then(|__m| __m.get("optionType")).cloned().unwrap_or(Value::Null) == Value::Null))));
+            assert!((skippedProperties.is_some_and(|d| d.contains_key("strike")) || !matches!(market.and_then(|d| d.get("strike")).unwrap_or(&NULL), Value::Null)));
+            shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(market), Value::Str("strike".into()), Value::Str("0".into())]);
+            assert!((skippedProperties.is_some_and(|d| d.contains_key("optionType")) || !matches!(market.and_then(|d| d.get("optionType")).unwrap_or(&NULL), Value::Null)));
+            shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(market), Value::Str("optionType".into()), Value::Array(vec![Value::Str("put".into()), Value::Str("call".into())])]);
+        } else {
+            assert!(matches!(market.and_then(|d| d.get("strike")).unwrap_or(&NULL), Value::Null));
+            assert!(matches!(market.and_then(|d| d.get("optionType")).unwrap_or(&NULL), Value::Null));
         }
-    }  else if (spot.as_bool() == Some(true)) {
-        // otherwise, expiry needs to be undefined
-        assert!(ccxt::runtime::is_true(&(((market.as_map().and_then(|__m| __m.get("expiry")).cloned().unwrap_or(Value::Null) == Value::Null) && (market.as_map().and_then(|__m| __m.get("expiryDatetime")).cloned().unwrap_or(Value::Null) == Value::Null)))));
+    } else {
+        if (spot.as_bool() == Some(true)) {
+            assert!((matches!(market.and_then(|d| d.get("expiry")).unwrap_or(&NULL), Value::Null) && matches!(market.and_then(|d| d.get("expiryDatetime")).unwrap_or(&NULL), Value::Null)));
+        }
     }
-    // check precisions
-    let mut precisionKeys: Value = object_keys(&market.as_map().and_then(|__m| __m.get("precision")).cloned().unwrap_or(Value::Null));
-    let mut precisionKeysLen: Value = Value::Int(precisionKeys.len() as i64);
-    assert!(ccxt::runtime::is_true(&((precisionKeysLen.as_f64().unwrap_or(f64::NAN) >= Value::Int(2).as_f64().unwrap_or(f64::NAN)))));
-    {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1551: bool = true;
-        while { if !__for_first_1551 { i = (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-            } __for_first_1551 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(precisionKeys.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-        let mut priceOrAmountKey: Value = precisionKeys.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null);
-        // only allow very high priced markets (wher coin costs around 100k) to have a 5$ price tickSize
-        let mut isExclusivePair: bool = market.as_map().and_then(|__m| __m.get("baseId")).cloned().unwrap_or(Value::Null).as_str() == Some("BTC");
-        let mut isNonSpot: bool = spot.as_bool() != Some(true); // such high precision is only allowed in contract markets
-        let mut isPrice: bool = priceOrAmountKey.as_str() == Some("price");
-        let mut isTickSize5: Value = ccxt::precise::Precise::stringEq(&Value::Str("5".into()), &exchange.safe_string(market.as_map().and_then(|__m| __m.get("precision")).cloned().unwrap_or(Value::Null), priceOrAmountKey.clone(), &[]));
-        if isNonSpot && isPrice && isExclusivePair && is_true(&isTickSize5) {
+    let precisionKeys = Arc::new(market.and_then(|d| d.get("precision")).unwrap_or(&NULL).as_map().into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+    let precisionKeysLen = (precisionKeys.len() as i64);
+    assert!((precisionKeysLen >= 2i64));
+    for i in 0i64..(precisionKeys.len() as i64) {
+        let priceOrAmountKey = precisionKeys.get(i as usize).and_then(Value::as_str);
+        let isExclusivePair = (market.key_read("baseId") == Value::Str("BTC".into()));
+        let isNonSpot = (spot.as_bool() != Some(true));
+        let isPrice = (priceOrAmountKey == Some("price"));
+        let isTickSize5 = Precise::stringEq("5", &Value::from(exchange.safe_string_opt(market.and_then(|d| d.get("precision")).unwrap_or(&NULL), priceOrAmountKey, &[])));
+        if (((isNonSpot && isPrice) && isExclusivePair) && Truthy::truthy(&isTickSize5)) {
             continue;
         }
-        if !(in_op(&skippedProperties, &Value::Str("precision".into()))) {
-            crate::tests_support::shared::check_precision_accuracy(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.as_map().and_then(|__m| __m.get("precision")).cloned().unwrap_or(Value::Null).clone(), priceOrAmountKey.clone()]);
+        if !(skippedProperties.is_some_and(|d| d.contains_key("precision"))) {
+            shared::check_precision_accuracy(exchange, &[Value::from(skippedProperties), Value::from(method), market.key_read("precision"), Value::from(priceOrAmountKey)]);
         }
     }
-    }
-    // check limits
-    let mut limitsKeys: Value = object_keys(&market.as_map().and_then(|__m| __m.get("limits")).cloned().unwrap_or(Value::Null));
-    let mut limitsKeysLength: Value = Value::Int(limitsKeys.len() as i64);
-    assert!(ccxt::runtime::is_true(&((limitsKeysLength.as_f64().unwrap_or(f64::NAN) >= Value::Int(3).as_f64().unwrap_or(f64::NAN)))));
-    {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1552: bool = true;
-        while { if !__for_first_1552 { i = (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-            } __for_first_1552 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(limitsKeys.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-        let mut key: Value = limitsKeys.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null);
-        let mut limitEntry: Value = get_value(&market.as_map().and_then(|__m| __m.get("limits")).cloned().unwrap_or(Value::Null), &key);
+    let limits = if let Value::Dict(__d) = exchange.safe_dict(market, Value::Str("limits".into()), &[Value::Map(IndexMap::new())]) { __d } else { Default::default() };
+    let limitsKeys = Arc::new(Some(limits.as_ref()).into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+    let limitsKeysLength = (limitsKeys.len() as i64);
+    assert!((limitsKeysLength >= 3i64));
+    for i in 0i64..(limitsKeys.len() as i64) {
+        let key = limitsKeys.get(i as usize).and_then(Value::as_str);
+        let limitEntry = (&limits).read(&Value::from(key));
         if isInactiveMarket {
             continue;
-        } // check limits
-        if !(in_op(&skippedProperties, &Value::Str("limits".into()))) {
-            // min >= 0
-            crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), limitEntry.clone(), Value::Str("min".into()).clone(), Value::Str("0".into()).clone()]);
-            // max >= 0
-            crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), limitEntry.clone(), Value::Str("max".into()).clone(), Value::Str("0".into()).clone()]);
-            // max >= min
-            let mut minString: Value = exchange.safe_string(limitEntry.clone(), Value::Str("min".into()), &[]);
-            if (minString != Value::Null) {
-                crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), limitEntry.clone(), Value::Str("max".into()).clone(), minString.clone()]);
+        }
+        if !(skippedProperties.is_some_and(|d| d.contains_key("limits"))) {
+            shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), limitEntry.clone(), Value::Str("min".into()), Value::Str("0".into())]);
+            shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), limitEntry.clone(), Value::Str("max".into()), Value::Str("0".into())]);
+            let minString = exchange.safe_string_opt(&limitEntry, "min", &[]);
+            if minString.is_some() {
+                shared::assert_greater_or_equal(exchange, &[Value::from(skippedProperties), Value::from(method), limitEntry, Value::Str("max".into()), Value::from(minString)]);
             }
         }
     }
+    if (!(isInactiveMarket) && !(isPrediction)) {
+        shared::assert_valid_currency_id_and_code(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(market), market.key_read("baseId"), market.key_read("base")]);
+        shared::assert_valid_currency_id_and_code(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(market), market.key_read("quoteId"), market.key_read("quote")]);
+        shared::assert_valid_currency_id_and_code(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(market), market.key_read("settleId"), market.key_read("settle")]);
     }
-    // check currencies (skip for prediction markets: the "base" is a tradeable outcome,
-    // not a currency, so baseId is the market/outcome id and won't map to a currency code)
-    if !isInactiveMarket && !isPrediction {
-        crate::tests_support::shared::assert_valid_currency_id_and_code(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), market.as_map().and_then(|__m| __m.get("baseId")).cloned().unwrap_or(Value::Null).clone(), market.as_map().and_then(|__m| __m.get("base")).cloned().unwrap_or(Value::Null).clone()]);
-        crate::tests_support::shared::assert_valid_currency_id_and_code(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), market.as_map().and_then(|__m| __m.get("quoteId")).cloned().unwrap_or(Value::Null).clone(), market.as_map().and_then(|__m| __m.get("quote")).cloned().unwrap_or(Value::Null).clone()]);
-        crate::tests_support::shared::assert_valid_currency_id_and_code(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), market.as_map().and_then(|__m| __m.get("settleId")).cloned().unwrap_or(Value::Null).clone(), market.as_map().and_then(|__m| __m.get("settle")).cloned().unwrap_or(Value::Null).clone()]);
-    }
-    // check ts
-    crate::tests_support::shared::assert_timestamp(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), Value::Null.clone(), Value::Str("created".into()).clone()]);
-    // margin modes
-    if !(in_op(&skippedProperties, &Value::Str("marginModes".into()))) {
-        let mut marginModes: Value = exchange.safe_dict(market.clone(), Value::Str("marginModes".into()), &[Value::Map({
-            let mut m = indexmap::IndexMap::new();
-            m
-        })]); // in future, remove safeDict
-        assert!(ccxt::runtime::is_true(&((matches!(&marginModes, Value::Dict(__d) if __d.contains_key("cross"))))));
-        assert!(ccxt::runtime::is_true(&((matches!(&marginModes, Value::Dict(__d) if __d.contains_key("isolated"))))));
-        crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), marginModes.clone(), Value::Str("cross".into()).clone(), Value::from(vec![Value::Bool(true), Value::Bool(false), Value::Null]).clone()]);
-        crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), marginModes.clone(), Value::Str("isolated".into()).clone(), Value::from(vec![Value::Bool(true), Value::Bool(false), Value::Null]).clone()]);
+    shared::assert_timestamp(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(market), Value::Null, Value::Str("created".into())]);
+    if !(skippedProperties.is_some_and(|d| d.contains_key("marginModes"))) {
+        let marginModes = if let Value::Dict(__d) = exchange.safe_dict(market, Value::Str("marginModes".into()), &[Value::Map(IndexMap::new())]) { __d } else { Default::default() };
+        assert!(marginModes.contains_key("cross"));
+        assert!(marginModes.contains_key("isolated"));
+        shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(&marginModes), Value::Str("cross".into()), Value::Array(vec![Value::Bool(true), Value::Bool(false), Value::Null])]);
+        shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::from(method), Value::Dict(marginModes), Value::Str("isolated".into()), Value::Array(vec![Value::Bool(true), Value::Bool(false), Value::Null])]);
     }
 }

@@ -4,14 +4,14 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
-from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
 import hashlib
-from ccxt.base.types import Balances, Int, Market, Order, OrderBook, Str, Strings, Ticker, Tickers, FundingRate, Trade
+from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
+from ccxt.base.types import Balances, FundingRate, Int, Market, MarketInterface, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import NotSupported
 
 
 class mexc(ccxt.async_support.mexc):
@@ -82,16 +82,15 @@ class mexc(ccxt.async_support.mexc):
                 'ping': self.ping,
                 'keepAlive': 8000,
             },
-            'exceptions': {
-            },
+            'exceptions': {},
         })
 
     async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
         watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
 
-        https://www.mexc.com/api-docs/spot-v3/websocket-market-streams/individual-symbol-book-ticker-streams  # spot
-        https://www.mexc.com/api-docs/futures/websocket-api/get-a-single-ticker  # swap
+        https://www.mexc.com/api-docs/spot-v3/websocket-market-streams/individual-symbol-book-ticker-streams // spot
+        https://www.mexc.com/api-docs/futures/websocket-api/get-a-single-ticker // swap
 
         :param str symbol: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -101,7 +100,7 @@ class mexc(ccxt.async_support.mexc):
             await self.load_markets()
         market = self.market(symbol)
         messageHash = 'ticker:' + market['symbol']
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             channel = 'spot@public.aggre.bookTicker.v3.api.pb@100ms@' + self.safe_string(market, 'id', '')
             return await self.watch_spot_public(channel, messageHash, params)
         else:
@@ -184,14 +183,14 @@ class mexc(ccxt.async_support.mexc):
         timestamp = self.safe_integer_2(message, 't', 'sendTime')
         market = self.safe_market(marketId)
         symbol = self.safe_string(market, 'symbol', '')
-        ticker: Ticker
-        if self.safe_bool(market, 'spot', False):
+        ticker = None
+        if market['spot']:
             self.handle_bid_ask(client, message)  # the bids-asks channel is spot only
-            ticker = self.parse_ws_ticker(rawTicker, market)
+            ticker = self.parse_ws_ticker(self.safe_dict_n(message, ['d', 'data', 'publicAggreBookTicker'], {}), market)
             ticker['timestamp'] = timestamp
             ticker['datetime'] = self.iso8601(timestamp)
         elif rawTicker is not None:
-            ticker = self.parse_ticker(rawTicker, market)
+            ticker = self.parse_ticker(self.extend({}, rawTicker), market)
         else:
             return
         self.tickers[symbol] = ticker
@@ -222,43 +221,11 @@ class mexc(ccxt.async_support.mexc):
         request = {}
         if isSpot:
             raise NotSupported(self.id + ' watchTickers does not support spot markets')
-            # let miniTicker = false;
-            # [ miniTicker, params ] = this.handleOptionAndParams (params, 'watchTickers', 'miniTicker');
-            # const topics = [];
-            # if (!miniTicker) {
-            #     if (symbols === undefined) {
-            #         throw new ArgumentsRequired (this.id + ' watchTickers required symbols argument for the bookTicker channel');
-            #     }
-            #     const marketIds = this.marketIds (symbols);
-            #     for (let i = 0; i < marketIds.length; i++) {
-            #         const marketId = marketIds[i];
-            #         messageHashes.push ('ticker:' + symbols[i]);
-            #         const channel = 'spot@public.bookTicker.v3.api@' + marketId;
-            #         topics.push (channel);
-            #     }
-            # } else {
-            #     topics.push ('spot@public.miniTickers.v3.api@UTC+8');
-            #     if (symbols === undefined) {
-            #         messageHashes.push ('spot:ticker');
-            #     } else {
-            #         for (let i = 0; i < symbols.length; i++) {
-            #             messageHashes.push ('ticker:' + symbols[i]);
-            #         }
-            #     }
-            # }
-            # request['method'] = 'SUBSCRIPTION';
-            # request['params'] = topics;
         else:
             request['method'] = 'sub.tickers'
             request['params'] = {}
             messageHashes.append('ticker')
-        ticker = await self.watch_multiple(url, messageHashes, self.extend(request, paramsMarketType), messageHashes)
-        if isSpot and self.newUpdates:
-            result = {}
-            tickerSymbol = self.safe_string(ticker, 'symbol')
-            if tickerSymbol is not None:
-                result[tickerSymbol] = ticker
-            return result
+        await self.watch_multiple(url, messageHashes, self.extend(request, paramsMarketType), messageHashes)
         return self.filter_by_array(self.tickers, 'symbol', symbolsNormalized)
 
     def handle_tickers(self, client: Client, message: dict):
@@ -336,13 +303,13 @@ class mexc(ccxt.async_support.mexc):
         topic = messageHashPrefix + 'ticker'
         result = []
         for i in range(0, len(data)):
-            entry = data[i]
-            ticker: Ticker
+            entry = self.safe_dict(data, i, {})
+            ticker = None
             if isSpot is True:
                 ticker = self.parse_ws_ticker(entry, market)
             else:
-                ticker = self.parse_ticker(entry)
-            symbol = self.safe_string(ticker, 'symbol')
+                ticker = self.parse_ticker(self.safe_dict(data, i, {}))
+            symbol = ticker['symbol']
             if symbol is not None:
                 self.tickers[symbol] = ticker
             result.append(ticker)
@@ -411,7 +378,6 @@ class mexc(ccxt.async_support.mexc):
 
     async def watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
-
         https://www.mexc.com/api-docs/spot-v3/websocket-market-streams/individual-symbol-book-ticker-streams
 
         watches best bid & ask for symbols
@@ -424,8 +390,11 @@ class mexc(ccxt.async_support.mexc):
         symbolsNormalized = self.market_symbols(symbols, None, True, False, True)
         if symbolsNormalized is None:
             raise ArgumentsRequired(self.id + ' watchBidsAsks required symbols argument')
-        markets = self.require_value(self.markets_for_symbols(symbolsNormalized), 'watchBidsAsks() markets is required')
-        marketType, paramsMarketType = self.handle_market_type_and_params('watchBidsAsks', markets[0], params)
+        symbolsLength = len(symbolsNormalized)
+        firstMarket = None
+        if symbolsLength > 0:
+            firstMarket = self.market(symbolsNormalized[0])
+        marketType, paramsMarketType = self.handle_market_type_and_params('watchBidsAsks', firstMarket, params)
         isSpot = marketType == 'spot'
         if not isSpot:
             raise NotSupported(self.id + ' watchBidsAsks only support spot market')
@@ -481,7 +450,7 @@ class mexc(ccxt.async_support.mexc):
         #    }
         #
         parsedTicker = self.parse_ws_bid_ask(message)
-        symbol = self.safe_string(parsedTicker, 'symbol')
+        symbol = parsedTicker['symbol']
         if symbol is None:
             return
         self.bidsasks[symbol] = parsedTicker
@@ -505,28 +474,23 @@ class mexc(ccxt.async_support.mexc):
             'info': ticker,
         }, marketResolved)
 
-    async def watch_spot_public(self, channel: str, messageHash: str, params: dict = {}):
-        unsubscribed = self.safe_bool(params, 'unsubscribed', False)
-        paramsOmitted = self.omit(params, ['unsubscribed'])
+    async def watch_spot_public(self, channel: str, messageHash: str, params: dict = {}) -> object:
         url = self.urls['api']['ws']['spot']
-        method = 'SUBSCRIPTION'
-        if unsubscribed:
-            method = 'UNSUBSCRIPTION'
         request = {
-            'method': method,
+            'method': 'SUBSCRIPTION',
             'params': [channel],
         }
         subscription = {
-            'channel': channel,  # the rejection frame names the channel, this maps it back to the hash
+            'channel': channel,
         }
-        return await self.watch(url, messageHash, self.extend(request, paramsOmitted), messageHash, subscription)
+        return await self.watch(url, messageHash, self.extend(request, params), messageHash, subscription)
 
-    async def watch_spot_private(self, channel: str, messageHash: str, params: dict = {}):
+    async def watch_spot_private(self, channel: str, messageHash: str, params: dict = {}) -> object:
         self.check_required_credentials()
         listenKey = await self.authenticate(channel)
-        wsUrl = self.safe_string(self.urls['api']['ws'], 'spot')
-        if wsUrl is None:
-            raise ExchangeError(self.id + ' watchSpotPrivate() has no spot websocket url')
+        wsUrl = self.urls['api']['ws']['spot']
+        if (wsUrl is None) or (listenKey is None):
+            raise ExchangeError(self.id + ' watchSpotPrivate() requires a spot websocket url and a listen key')
         url = wsUrl + '?listenKey=' + listenKey
         request = {
             'method': 'SUBSCRIPTION',
@@ -534,7 +498,7 @@ class mexc(ccxt.async_support.mexc):
         }
         return await self.watch(url, messageHash, self.extend(request, params), channel)
 
-    async def watch_swap_public(self, channel: str, messageHash: str, requestParams: dict, params: dict = {}):
+    async def watch_swap_public(self, channel: str, messageHash: str, requestParams: dict, params: dict = {}) -> object:
         url = self.urls['api']['ws']['swap']
         request = {
             'method': channel,
@@ -543,7 +507,34 @@ class mexc(ccxt.async_support.mexc):
         message = self.extend(request, params)
         return await self.watch(url, messageHash, message, messageHash)
 
-    async def watch_swap_private(self, messageHash: str, params: dict = {}):
+    def request_id(self) -> int:
+        self.lock_id()
+        id = self.safe_integer(self.options, 'requestId', 0) + 1
+        self.options['requestId'] = id
+        self.unlock_id()
+        return id
+
+    async def send_spot_unsubscription(self, channels: list[str], messageHashes: list[str], params: dict):
+        url = self.urls['api']['ws']['spot']
+        client = self.client(url)
+        id = self.request_id()
+        request = {
+            'id': id,
+            'method': 'UNSUBSCRIPTION',
+            'params': channels,
+        }
+        requestHash = 'unsubscribe:' + str(id)
+        await self.watch(url, requestHash, self.extend(params, request), requestHash)
+        self.handle_unsubscriptions(client, messageHashes)
+
+    async def send_swap_unsubscription(self, messageHash: str, request: dict, params: dict):
+        # Swap stops streaming without acknowledging the unsubscribe.
+        url = self.urls['api']['ws']['swap']
+        client = self.client(url)
+        await self.send_ws_message(url, self.extend(request, params))
+        self.handle_unsubscriptions(client, [messageHash])
+
+    async def watch_swap_private(self, messageHash: str, params: dict = {}) -> object:
         self.check_required_credentials()
         channel = 'login'
         url = self.urls['api']['ws']['swap']
@@ -563,9 +554,8 @@ class mexc(ccxt.async_support.mexc):
 
     async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
-
-        https://www.mexc.com/api-docs/spot-v3/websocket-market-streams/k-line-streams  # spot
-        https://www.mexc.com/api-docs/futures/websocket-api/k-line-data  # swap
+        https://www.mexc.com/api-docs/spot-v3/websocket-market-streams/k-line-streams // spot
+        https://www.mexc.com/api-docs/futures/websocket-api/k-line-data // swap
 
         watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
         :param str symbol: unified symbol of the market to fetch OHLCV data for
@@ -578,26 +568,29 @@ class mexc(ccxt.async_support.mexc):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
-        timeframes = self.safe_dict(self.options, 'timeframes', {})
-        timeframeId = self.safe_string(timeframes, timeframe)
+        symbolValue = market['symbol']
         messageHash = 'candles:' + symbolValue + ':' + timeframe
-        ohlcv = None
-        if self.safe_bool(market, 'spot', False):
-            channel = 'spot@public.kline.v3.api.pb@' + self.safe_string(market, 'id', '') + '@' + timeframeId
-            ohlcv = await self.watch_spot_public(channel, messageHash, params)
-        else:
-            channel = 'sub.kline'
-            requestParams = {
-                'symbol': market['id'],
-                'interval': timeframeId,
-            }
-            ohlcv = await self.watch_swap_public(channel, messageHash, requestParams, params)
-        ohlcv = self.require_value(ohlcv, 'watchOHLCV() ohlcv is required')
+        timeframes = self.options['timeframes']
+        timeframeId = self.safe_string(timeframes, timeframe)
+        ohlcv = await self.subscribe_ohlcv(market, messageHash, timeframeId, params)
+        self.require_value(ohlcv, 'watchOHLCV() ohlcv is required')
         limitResolved = limit
         if self.newUpdates:
             limitResolved = ohlcv.getLimit(symbolValue, limit)
         return self.filter_by_since_limit(ohlcv, since, limitResolved, 0, True)
+
+    async def subscribe_ohlcv(self, market: MarketInterface, messageHash: str, timeframeId: Str, params: dict) -> ArrayCacheByTimestamp:
+        marketId = self.safe_string(market, 'id', '')
+        if market['spot']:
+            spotTimeframeId = timeframeId if (timeframeId is not None) else ''
+            spotChannel = 'spot@public.kline.v3.api.pb@' + marketId + '@' + spotTimeframeId
+            return await self.watch_spot_public(spotChannel, messageHash, params)
+        channel = 'sub.kline'
+        requestParams = {
+            'symbol': marketId,
+            'interval': timeframeId,
+        }
+        return await self.watch_swap_public(channel, messageHash, requestParams, params)
 
     def handle_ohlcv(self, client: Client, message: dict):
         #
@@ -664,38 +657,36 @@ class mexc(ccxt.async_support.mexc):
         #    }
         # }
         #
-        parsed: dict
-        symbol = None
-        timeframe = None
+        parsed = None
+        market = None
+        timeframeId = None
         if 'publicSpotKline' in message:
-            symbol = self.symbol(self.safe_string(message, 'symbol'))
+            market = self.safe_market(self.symbol(self.safe_string(message, 'symbol')))
             data = self.safe_dict(message, 'publicSpotKline', {})
             timeframeId = self.safe_string(data, 'interval')
-            timeframe = self.find_timeframe(timeframeId, self.options['timeframes'])
-            parsed = self.parse_ws_ohlcv(data, self.safe_market(symbol))
+            parsed = self.parse_ws_ohlcv(data, market)
         else:
             d = self.safe_dict_2(message, 'd', 'data', {})
             rawOhlcv = self.safe_dict(d, 'k', d)
             timeframeId = self.safe_string_2(rawOhlcv, 'i', 'interval')
-            timeframes = self.safe_dict(self.options, 'timeframes', {})
-            timeframe = self.find_timeframe(timeframeId, timeframes)
             marketId = self.safe_string_2(message, 's', 'symbol')
             market = self.safe_market(marketId)
-            symbol = market['symbol']
             parsed = self.parse_ws_ohlcv(rawOhlcv, market)
-        messageHash = 'candles:' + symbol + ':' + timeframe
+        timeframe = self.find_timeframe(timeframeId, self.options['timeframes'])
+        if timeframe is None:
+            return
+        symbol = self.safe_string(market, 'symbol', '')
         symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
-        self.ohlcvs[symbol] = symbolOhlcvs
-        stored = self.safe_value(symbolOhlcvs, timeframe)
-        if stored is None:
+        if not (timeframe in symbolOhlcvs):
             limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
-            stored = ArrayCacheByTimestamp(limit)
-            if timeframe is not None:
-                symbolOhlcvs[timeframe] = stored
+            self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+            self.ohlcvs[symbol][timeframe] = ArrayCacheByTimestamp(limit)
+        stored = self.ohlcvs[symbol][timeframe]
         stored.append(parsed)
+        messageHash = 'candles:' + symbol + ':' + timeframe
         client.resolve(stored, messageHash)
 
-    def parse_ws_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ws_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         # spot
         #
@@ -742,7 +733,7 @@ class mexc(ccxt.async_support.mexc):
         volume = self.safe_number_2(ohlcv, 'v', 'volume')
         # MEXC swap websocket klines publish contracts volume in `q`,
         # while spot/protobuf uses `v`/`volume`.
-        if (market is not None) and (not self.safe_bool(market, 'spot', False)) and (volume is None):
+        if (market is not None) and (not market['spot']) and (volume is None):
             volume = self.safe_number_2(ohlcv, 'q', 'v')
         return [
             self.safe_timestamp_2(ohlcv, 't', 'windowStart'),
@@ -755,11 +746,10 @@ class mexc(ccxt.async_support.mexc):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
+        https://www.mexc.com/api-docs/spot-v3/websocket-market-streams/diffdepth-stream // spot
+        https://www.mexc.com/api-docs/futures/websocket-api/order-book-depth // swap
 
-        https://www.mexc.com/api-docs/spot-v3/websocket-market-streams/diffdepth-stream  # spot
-        https://www.mexc.com/api-docs/futures/websocket-api/order-book-depth  # swap
-
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -769,20 +759,19 @@ class mexc(ccxt.async_support.mexc):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        messageHash = 'orderbook:' + self.safe_string(market, 'symbol', '')
-        orderbook = None
-        if self.safe_bool(market, 'spot', False):
+        messageHash = 'orderbook:' + market['symbol']
+        if market['spot']:
             frequency, paramsFrequency = self.handle_option_string_and_params(params, 'watchOrderBook', 'frequency', '100ms')
-            channel = 'spot@public.aggre.depth.v3.api.pb@' + frequency + '@' + self.safe_string(market, 'id', '')
-            orderbook = await self.watch_spot_public(channel, messageHash, paramsFrequency)
+            spotChannel = 'spot@public.aggre.depth.v3.api.pb@' + frequency + '@' + self.safe_string(market, 'id', '')
+            spotOrderbook = await self.watch_spot_public(spotChannel, messageHash, paramsFrequency)
+            return spotOrderbook.limit()
         else:
             channel = 'sub.depth'
             requestParams = {
                 'symbol': market['id'],
             }
             orderbook = await self.watch_swap_public(channel, messageHash, requestParams, params)
-        orderbook = self.require_value(orderbook, 'watchOrderBook() orderbook is required')
-        return orderbook.limit()
+            return orderbook.limit()
 
     def handle_order_book_subscription(self, client: Client, message: dict):
         # the ack echoes the subscribed channel, the market id is always its last segment
@@ -801,7 +790,7 @@ class mexc(ccxt.async_support.mexc):
         orderbook['nonce'] = None
         orderbook.cache = []
 
-    def get_cache_index(self, orderbook: dict, cache: list[object]) -> float:
+    def get_cache_index(self, orderbook: dict, cache: list) -> float:
         # return the first index of the cache that can be applied to the orderbook or -1 if not possible
         nonce = self.safe_integer(orderbook, 'nonce')
         firstDelta = self.safe_dict(cache, 0)
@@ -812,7 +801,8 @@ class mexc(ccxt.async_support.mexc):
             return -1
         for i in range(0, len(cache)):
             delta = self.safe_dict(cache, i)
-            deltaNonce = self.safe_integer_n(delta, ['r', 'version', 'fromVersion'])
+            # a spot aggregated delta covers fromVersion..toVersion, the first one to apply is the first that ends at or after the snapshot
+            deltaNonce = self.safe_integer_n(delta, ['r', 'version', 'toVersion'])
             if deltaNonce is None:
                 continue
             if deltaNonce >= nonce:
@@ -899,7 +889,8 @@ class mexc(ccxt.async_support.mexc):
         nonce = self.safe_integer(storedOrderBook, 'nonce')
         shouldReturn = False
         if nonce is None:
-            cacheLength = self.parse_to_int(len(storedOrderBook.cache))
+            cache = storedOrderBook.cache
+            cacheLength = self.parse_to_int(len(cache))
             snapshotDelay = self.parse_to_int(self.handle_option('watchOrderBook', 'snapshotDelay', 25))
             if cacheLength == snapshotDelay:
                 self.spawn(self.load_order_book, client, messageHash, symbol, limit, {})
@@ -919,7 +910,7 @@ class mexc(ccxt.async_support.mexc):
             return  # go requirement
         client.resolve(storedOrderBook, messageHash)
 
-    def handle_bookside_delta(self, bookside: object, bidasks: list[object]):
+    def handle_bookside_delta(self, bookside: object, bidasks: list):
         #
         #    [{
         #        "p": "20290.89",
@@ -927,17 +918,19 @@ class mexc(ccxt.async_support.mexc):
         #    }]
         #
         for i in range(0, len(bidasks)):
-            bidask = bidasks[i]
-            if isinstance(bidask, list):
-                bookside.storeArray(bidask)
+            row = self.safe_list(bidasks, i)
+            if row is not None:
+                bookside.storeArray(row)
             else:
+                bidask = self.safe_dict(bidasks, i, {})
                 price = self.safe_float_2(bidask, 'p', 'price')
                 amount = self.safe_float_2(bidask, 'v', 'quantity')
                 bookside.store(price, amount)
 
-    def handle_book_delta(self, orderbook: object, delta: object):
+    def handle_book_delta(self, orderbook: object, delta: dict | list | None):
         existingNonce = self.safe_integer(orderbook, 'nonce')
-        deltaNonce = self.safe_integer_n(delta, ['r', 'version', 'fromVersion'])
+        # compare and store the end of a spot aggregated delta's range (toVersion): a delta that starts before the book's version but ends after it carries changes the book does not have yet
+        deltaNonce = self.safe_integer_n(delta, ['r', 'version', 'toVersion'])
         if (deltaNonce is not None) and (existingNonce is not None) and (deltaNonce < existingNonce):
             # even when doing < comparison, this happens: https://app.travis-ci.com/github/ccxt/ccxt/builds/269234741#L1809
             # so, we just skip old updates
@@ -952,9 +945,8 @@ class mexc(ccxt.async_support.mexc):
 
     async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
-        https://www.mexc.com/api-docs/spot-v3/websocket-market-streams/trade-streams  # spot
-        https://www.mexc.com/api-docs/futures/websocket-api/deal  # swap
+        https://www.mexc.com/api-docs/spot-v3/websocket-market-streams/trade-streams // spot
+        https://www.mexc.com/api-docs/futures/websocket-api/deal // swap
 
         get the list of most recent trades for a particular symbol
         :param str symbol: unified symbol of the market to fetch trades for
@@ -966,20 +958,23 @@ class mexc(ccxt.async_support.mexc):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
+        symbolValue = market['symbol']
         messageHash = 'trades:' + symbolValue
-        trades = None
-        if self.safe_bool(market, 'spot', False):
-            channel = 'spot@public.aggre.deals.v3.api.pb@100ms@' + self.safe_string(market, 'id', '')
-            trades = await self.watch_spot_public(channel, messageHash, params)
-        else:
-            channel = 'sub.deal'
-            requestParams = {
-                'symbol': market['id'],
-            }
-            trades = await self.watch_swap_public(channel, messageHash, requestParams, params)
-        trades = self.require_value(trades, 'watchTrades() trades is required')
         limitResolved = limit
+        marketId = self.safe_string(market, 'id', '')
+        if market['spot']:
+            spotChannel = 'spot@public.aggre.deals.v3.api.pb@100ms@' + marketId
+            spotTrades = await self.watch_spot_public(spotChannel, messageHash, params)
+            self.require_value(spotTrades, 'watchTrades() trades is required')
+            if self.newUpdates:
+                limitResolved = spotTrades.getLimit(symbolValue, limit)
+            return self.filter_by_since_limit(spotTrades, since, limitResolved, 'timestamp', True)
+        channel = 'sub.deal'
+        requestParams = {
+            'symbol': marketId,
+        }
+        trades = await self.watch_swap_public(channel, messageHash, requestParams, params)
+        self.require_value(trades, 'watchTrades() trades is required')
         if self.newUpdates:
             limitResolved = trades.getLimit(symbolValue, limit)
         return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
@@ -1039,29 +1034,27 @@ class mexc(ccxt.async_support.mexc):
         market = self.safe_market(marketId)
         symbol = self.safe_string(market, 'symbol', '')
         messageHash = 'trades:' + symbol
-        stored = self.safe_value(self.trades, symbol)
-        if stored is None:
+        if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            stored = ArrayCache(limit)
-            self.trades[symbol] = stored
+            self.trades[symbol] = ArrayCache(limit)
+        stored = self.trades[symbol]
         d = self.safe_dict_n(message, ['d', 'publicAggreDeals'])
         trades = self.safe_list_2(d, 'deals', 'dealsList', [d])
         if d is None:
             trades = self.safe_list(message, 'data', [])
         for j in range(0, len(trades)):
-            parsedTrade: Trade
-            if self.safe_bool(market, 'spot', False):
-                parsedTrade = self.parse_ws_trade(trades[j], market)
+            parsedTrade = None
+            if market['spot']:
+                parsedTrade = self.parse_ws_trade(self.safe_dict(trades, j), market)
             else:
-                parsedTrade = self.parse_trade(trades[j], market)
+                parsedTrade = self.parse_trade(self.safe_dict(trades, j, {}), market)
             stored.append(parsedTrade)
         client.resolve(stored, messageHash)
 
     async def watch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-
-        https://www.mexc.com/api-docs/spot-v3/websocket-user-data-streams/spot-account-deals  # spot
-        https://www.mexc.com/api-docs/futures/websocket-api/fill-details  # swap
+        https://www.mexc.com/api-docs/spot-v3/websocket-user-data-streams/spot-account-deals // spot
+        https://www.mexc.com/api-docs/futures/websocket-api/fill-details // swap
 
         watches information on multiple trades made by the user
         :param str symbol: unified market symbol of the market trades were made in
@@ -1076,21 +1069,25 @@ class mexc(ccxt.async_support.mexc):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        symbolResolved = self.safe_string(market, 'symbol') if (market is not None) else None
+        symbolResolved = market['symbol'] if (market is not None) else None
         if symbol is not None:
-            messageHash = 'myTrades' + ':' + self.safe_string(market, 'symbol', '')
+            symbolValue = self.safe_string(market, 'symbol', '')
+            messageHash = 'myTrades' + ':' + symbolValue
         type, paramsMarketType = self.handle_market_type_and_params('watchMyTrades', market, params)
-        trades = None
+        limitResolved = limit
         if type == 'spot':
             channel = 'spot@private.deals.v3.api.pb'
             trades = await self.watch_spot_private(channel, messageHash, paramsMarketType)
+            self.require_value(trades, 'watchMyTrades() trades is required')
+            if self.newUpdates:
+                limitResolved = trades.getLimit(symbolResolved, limit)
+            return self.filter_by_symbol_since_limit(trades, symbolResolved, since, limitResolved, True)
         else:
             trades = await self.watch_swap_private(messageHash, paramsMarketType)
-        trades = self.require_value(trades, 'watchMyTrades() trades is required')
-        limitResolved = limit
-        if self.newUpdates:
-            limitResolved = trades.getLimit(symbolResolved, limit)
-        return self.filter_by_symbol_since_limit(trades, symbolResolved, since, limitResolved, True)
+            self.require_value(trades, 'watchMyTrades() trades is required')
+            if self.newUpdates:
+                limitResolved = trades.getLimit(symbolResolved, limit)
+            return self.filter_by_symbol_since_limit(trades, symbolResolved, since, limitResolved, True)
 
     def handle_my_trade(self, client: Client, message: dict, subscription: dict | None = None):
         #
@@ -1133,11 +1130,11 @@ class mexc(ccxt.async_support.mexc):
         marketId = self.safe_string_2(message, 's', 'symbol', futuresMarketId)
         market = self.safe_market(marketId)
         symbol = self.safe_string(market, 'symbol', '')
-        trade: Trade
-        if self.safe_bool(market, 'spot', False):
+        trade = None
+        if market['spot']:
             trade = self.parse_ws_trade(data, market)
         elif data is not None:
-            trade = self.parse_trade(data, market)
+            trade = self.parse_trade(self.extend({}, data), market)
         else:
             return
         trades = self.myTrades
@@ -1150,7 +1147,7 @@ class mexc(ccxt.async_support.mexc):
         symbolSpecificMessageHash = messageHash + ':' + symbol
         client.resolve(trades, symbolSpecificMessageHash)
 
-    def parse_ws_trade(self, trade: object, market: Market = None) -> Trade:
+    def parse_ws_trade(self, trade: dict, market: Market = None) -> Trade:
         #
         # public trade (protobuf)
         #    {
@@ -1214,6 +1211,7 @@ class mexc(ccxt.async_support.mexc):
         isMaker = self.safe_integer(trade, 'm')
         feeAmount = self.safe_string_2(trade, 'n', 'feeAmount')
         feeCurrencyId = self.safe_string_2(trade, 'N', 'feeCurrency')
+        takerOrMaker = 'maker' if (isMaker is not None and isMaker != 0) else 'taker'
         return self.safe_trade({
             'info': trade,
             'id': tradeId,
@@ -1223,7 +1221,7 @@ class mexc(ccxt.async_support.mexc):
             'symbol': self.safe_symbol(None, market),
             'type': None,
             'side': side,
-            'takerOrMaker': 'maker' if (isMaker is not None and isMaker != 0) else 'taker',
+            'takerOrMaker': takerOrMaker,
             'price': priceString,
             'amount': amountString,
             'cost': self.safe_string(trade, 'amount'),
@@ -1235,9 +1233,8 @@ class mexc(ccxt.async_support.mexc):
 
     async def watch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-
-        https://www.mexc.com/api-docs/spot-v3/websocket-user-data-streams/spot-account-orders  # spot
-        https://www.mexc.com/api-docs/futures/websocket-api/order  # swap
+        https://www.mexc.com/api-docs/spot-v3/websocket-user-data-streams/spot-account-orders // spot
+        https://www.mexc.com/api-docs/futures/websocket-api/order // swap
 
         watches information on multiple orders made by the user
         :param str symbol: unified market symbol of the market orders were made in
@@ -1253,21 +1250,25 @@ class mexc(ccxt.async_support.mexc):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        symbolResolved = self.safe_string(market, 'symbol') if (market is not None) else None
+        symbolResolved = market['symbol'] if (market is not None) else None
         if symbol is not None:
-            messageHash = 'orders' + ':' + self.safe_string(market, 'symbol', '')
+            symbolValue = self.safe_string(market, 'symbol', '')
+            messageHash = 'orders' + ':' + symbolValue
         type, paramsMarketType = self.handle_market_type_and_params('watchOrders', market, params)
-        orders = None
+        limitResolved = limit
         if type == 'spot':
             channel = 'spot@private.orders.v3.api.pb'
             orders = await self.watch_spot_private(channel, messageHash, paramsMarketType)
+            self.require_value(orders, 'watchOrders() orders is required')
+            if self.newUpdates:
+                limitResolved = orders.getLimit(symbolResolved, limit)
+            return self.filter_by_symbol_since_limit(orders, symbolResolved, since, limitResolved, True)
         else:
             orders = await self.watch_swap_private(messageHash, paramsMarketType)
-        orders = self.require_value(orders, 'watchOrders() orders is required')
-        limitResolved = limit
-        if self.newUpdates:
-            limitResolved = orders.getLimit(symbolResolved, limit)
-        return self.filter_by_symbol_since_limit(orders, symbolResolved, since, limitResolved, True)
+            self.require_value(orders, 'watchOrders() orders is required')
+            if self.newUpdates:
+                limitResolved = orders.getLimit(symbolResolved, limit)
+            return self.filter_by_symbol_since_limit(orders, symbolResolved, since, limitResolved, True)
 
     def handle_order(self, client: Client, message: dict):
         #
@@ -1348,14 +1349,14 @@ class mexc(ccxt.async_support.mexc):
         marketId = self.safe_string_2(message, 's', 'symbol', futuresMarketId)
         market = self.safe_market(marketId)
         symbol = self.safe_string(market, 'symbol', '')
-        parsed: Order
-        if self.safe_bool(market, 'spot', False):
+        parsed = None
+        if market['spot']:
             parsed = self.parse_ws_order(data, market)
             sendTime = self.safe_integer(message, 'sendTime')
             if sendTime is not None:
                 parsed['lastTradeTimestamp'] = sendTime
         elif data is not None:
-            parsed = self.parse_order(data, market)
+            parsed = self.parse_order(self.extend({}, data), market)
         else:
             return
         orders = self.orders
@@ -1368,7 +1369,7 @@ class mexc(ccxt.async_support.mexc):
         symbolSpecificMessageHash = messageHash + ':' + symbol
         client.resolve(orders, symbolSpecificMessageHash)
 
-    def parse_ws_order(self, order: object, market: Market = None):
+    def parse_ws_order(self, order: dict, market: Market = None) -> Order:
         #
         # spot
         #     {
@@ -1447,6 +1448,7 @@ class mexc(ccxt.async_support.mexc):
                 'currency': feeCurrency,
                 'cost': None,
             }
+        sideValue = 'buy' if (side == '1') else 'sell'
         return self.safe_order({
             'id': self.safe_string(order, 'id'),
             'clientOrderId': self.safe_string(order, 'clientId'),
@@ -1457,7 +1459,7 @@ class mexc(ccxt.async_support.mexc):
             'symbol': self.safe_symbol(None, market),
             'type': self.parse_ws_order_type(type),
             'timeInForce': self.parse_ws_time_in_force(type),
-            'side': 'buy' if (side == '1') else 'sell',
+            'side': sideValue,
             'price': self.safe_string(order, 'price'),
             'stopPrice': self.safe_string_2(order, 'triggerPrice', 'P'),
             'triggerPrice': self.safe_string_2(order, 'triggerPrice', 'P'),
@@ -1473,12 +1475,12 @@ class mexc(ccxt.async_support.mexc):
 
     def parse_ws_order_status(self, status: Str, market: Market = None) -> Str:
         statuses = {
-            '0': 'open',     # new/pending (OCO orders)
-            '1': 'open',     # new order
-            '2': 'closed',   # filled
-            '3': 'open',     # partially filled
-            '4': 'canceled',  # canceled
-            '5': 'closed',   # partially filled then canceled
+            '0': 'open',
+            '1': 'open',
+            '2': 'closed',
+            '3': 'open',
+            '4': 'canceled',
+            '5': 'closed',
             'NEW': 'open',
             'CANCELED': 'canceled',
             'EXECUTED': 'closed',
@@ -1488,35 +1490,34 @@ class mexc(ccxt.async_support.mexc):
 
     def parse_ws_order_type(self, type: Str) -> Str:
         types = {
-            '1': 'limit',   # LIMIT_ORDER
-            '2': 'limit',  # POST_ONLY
-            '3': None,  # IMMEDIATE_OR_CANCEL
-            '4': None,  # FILL_OR_KILL
-            '5': 'market',  # MARKET_ORDER
-            '100': 'limit',  # STOP_LIMIT
-            '101': 'limit',  # OCO_STOP_LIMIT
-            '102': 'limit',  # OCO_LIMIT
+            '1': 'limit',
+            '2': 'limit',
+            '3': None,
+            '4': None,
+            '5': 'market',
+            '100': 'limit',
+            '101': 'limit',
+            '102': 'limit',
         }
         return self.safe_string(types, type)
 
     def parse_ws_time_in_force(self, timeInForce: Str) -> Str:
         timeInForceIds = {
-            '1': 'GTC',   # LIMIT_ORDER
-            '2': 'PO',  # POST_ONLY
-            '3': 'IOC',  # IMMEDIATE_OR_CANCEL
-            '4': 'FOK',  # FILL_OR_KILL
-            '5': 'GTC',  # MARKET_ORDER
-            '100': 'GTC',  # STOP_LIMIT
-            '101': 'GTC',  # OCO_STOP_LIMIT
-            '102': 'GTC',  # OCO_LIMIT
+            '1': 'GTC',
+            '2': 'PO',
+            '3': 'IOC',
+            '4': 'FOK',
+            '5': 'GTC',
+            '100': 'GTC',
+            '101': 'GTC',
+            '102': 'GTC',
         }
         return self.safe_string(timeInForceIds, timeInForce)
 
     async def watch_balance(self, params: dict = {}) -> Balances:
         """
-
-        https://www.mexc.com/api-docs/spot-v3/websocket-user-data-streams/spot-account-update  # spot
-        https://www.mexc.com/api-docs/futures/websocket-api/assets  # swap
+        https://www.mexc.com/api-docs/spot-v3/websocket-user-data-streams/spot-account-update // spot
+        https://www.mexc.com/api-docs/futures/websocket-api/assets // swap
 
         watch balance and get the amount of funds available for trading or funds locked in orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -1577,17 +1578,20 @@ class mexc(ccxt.async_support.mexc):
         timestamp = self.safe_integer_2(data, 'time', futuresTimestamp)
         if not (type in self.balance):
             self.balance[type] = {}
-        self.balance[type]['info'] = data
-        self.balance[type]['timestamp'] = timestamp
-        self.balance[type]['datetime'] = self.iso8601(timestamp)
+        self.balance[type] = self.extend(self.safe_dict(self.balance, type, {}), {
+            'info': data,
+        })
+        balance = self.safe_dict(self.balance, type, {})
+        balance['timestamp'] = timestamp
+        balance['datetime'] = self.iso8601(timestamp)
         currencyId = self.safe_string_2(data, 'currency', 'vcoinName')
         code = self.safe_currency_code(currencyId)
         account = self.account()
         account['free'] = self.safe_string_2(data, 'balanceAmount', 'availableBalance')
         account['used'] = self.safe_string_2(data, 'frozenBalance', 'frozenAmount')
         if code is not None:
-            self.balance[type][code] = account
-        self.balance[type] = self.safe_balance(self.balance[type])
+            balance[code] = account
+        self.balance[type] = self.safe_balance(balance)
         client.resolve(self.balance[type], messageHash)
 
     async def watch_funding_rate(self, symbol: str, params: dict = {}) -> FundingRate:
@@ -1624,15 +1628,13 @@ class mexc(ccxt.async_support.mexc):
             await self.load_markets()
         market = self.market(symbol)
         messageHash = 'unsubscribe:fundingRate:' + market['symbol']
-        url = None
-        channel = 'unsub.funding.rate'
-        requestParams = {
-            'symbol': market['id'],
+        request = {
+            'method': 'unsub.funding.rate',
+            'param': {
+                'symbol': market['id'],
+            },
         }
-        url = self.urls['api']['ws']['swap']
-        self.spawn(self.watch_swap_public, channel, messageHash, requestParams, params)
-        client = self.client(url)
-        self.handle_unsubscriptions(client, [messageHash])
+        await self.send_swap_unsubscription(messageHash, request, params)
         return None
 
     def handle_funding_rate(self, client: Client, message: dict):
@@ -1650,7 +1652,7 @@ class mexc(ccxt.async_support.mexc):
         #
         data = self.safe_dict(message, 'data', {})
         fundingRate = self.parse_funding_rate(data)
-        symbol = self.safe_string(fundingRate, 'symbol')
+        symbol = fundingRate['symbol']
         if symbol is not None:
             self.fundingRates[symbol] = fundingRate
         messageHash = 'fundingRate:' + self.safe_string(fundingRate, 'symbol', '')
@@ -1667,22 +1669,17 @@ class mexc(ccxt.async_support.mexc):
             await self.load_markets()
         market = self.market(symbol)
         messageHash = 'unsubscribe:ticker:' + market['symbol']
-        url = None
-        channel = None
-        if self.safe_bool(market, 'spot', False):
+        if market['spot']:
             channel = 'spot@public.aggre.bookTicker.v3.api.pb@100ms@' + self.safe_string(market, 'id', '')
-            url = self.urls['api']['ws']['spot']
-            params['unsubscribed'] = True
-            self.spawn(self.watch_spot_public, channel, messageHash, params)
+            await self.send_spot_unsubscription([channel], [messageHash], params)
         else:
-            channel = 'unsub.ticker'
-            requestParams = {
-                'symbol': market['id'],
+            request = {
+                'method': 'unsub.ticker',
+                'param': {
+                    'symbol': market['id'],
+                },
             }
-            url = self.urls['api']['ws']['swap']
-            self.spawn(self.watch_swap_public, channel, messageHash, requestParams, params)
-        client = self.client(url)
-        self.handle_unsubscriptions(client, [messageHash])
+            await self.send_swap_unsubscription(messageHash, request, params)
         return None
 
     async def un_watch_tickers(self, symbols: Strings = None, params: dict = {}) -> object:
@@ -1695,50 +1692,18 @@ class mexc(ccxt.async_support.mexc):
         if self.markets is None:
             await self.load_markets()
         symbolsNormalized = self.market_symbols(symbols, None)
-        messageHashes = []
         firstSymbol = self.safe_string(symbolsNormalized, 0)
         market = None
         if firstSymbol is not None:
             market = self.market(firstSymbol)
         type, paramsMarketType = self.handle_market_type_and_params('watchTickers', market, params)
-        isSpot = (type == 'spot')
-        url = self.urls['api']['ws']['spot'] if (isSpot) else self.urls['api']['ws']['swap']
-        request = {}
-        if isSpot:
+        if type == 'spot':
             raise NotSupported(self.id + ' watchTickers does not support spot markets')
-            # let miniTicker = false;
-            # [ miniTicker, params ] = this.handleOptionAndParams (params, 'watchTickers', 'miniTicker');
-            # const topics = [];
-            # if (!miniTicker) {
-            #     if (symbols === undefined) {
-            #         throw new ArgumentsRequired (this.id + ' watchTickers required symbols argument for the bookTicker channel');
-            #     }
-            #     const marketIds = this.marketIds (symbols);
-            #     for (let i = 0; i < marketIds.length; i++) {
-            #         const marketId = marketIds[i];
-            #         messageHashes.push ('unsubscribe:ticker:' + symbols[i]);
-            #         const channel = 'spot@public.bookTicker.v3.api@' + marketId;
-            #         topics.push (channel);
-            #     }
-            # } else {
-            #     topics.push ('spot@public.miniTickers.v3.api@UTC+8');
-            #     if (symbols === undefined) {
-            #         messageHashes.push ('unsubscribe:spot:ticker');
-            #     } else {
-            #         for (let i = 0; i < symbols.length; i++) {
-            #             messageHashes.push ('unsubscribe:ticker:' + symbols[i]);
-            #         }
-            #     }
-            # }
-            # request['method'] = 'UNSUBSCRIPTION';
-            # request['params'] = topics;
-        else:
-            request['method'] = 'unsub.tickers'
-            request['params'] = {}
-            messageHashes.append('unsubscribe:ticker')
-        client = self.client(url)
-        self.watch_multiple(url, messageHashes, self.extend(request, paramsMarketType), messageHashes)
-        self.handle_unsubscriptions(client, messageHashes)
+        request = {
+            'method': 'unsub.tickers',
+            'params': {},
+        }
+        await self.send_swap_unsubscription('unsubscribe:ticker', request, paramsMarketType)
         return None
 
     async def un_watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> object:
@@ -1753,26 +1718,21 @@ class mexc(ccxt.async_support.mexc):
         symbolsNormalized = self.market_symbols(symbols, None, True, False, True)
         if symbolsNormalized is None:
             raise ArgumentsRequired(self.id + ' watchBidsAsks required symbols argument')
-        markets = self.require_value(self.markets_for_symbols(symbolsNormalized), 'unWatchBidsAsks() markets is required')
-        marketType, paramsMarketType = self.handle_market_type_and_params('watchBidsAsks', markets[0], params)
+        symbolsLength = len(symbolsNormalized)
+        firstMarket = None
+        if symbolsLength > 0:
+            firstMarket = self.market(symbolsNormalized[0])
+        marketType, paramsMarketType = self.handle_market_type_and_params('watchBidsAsks', firstMarket, params)
         isSpot = marketType == 'spot'
         if not isSpot:
             raise NotSupported(self.id + ' watchBidsAsks only support spot market')
         messageHashes = []
         topics = []
         for i in range(0, len(symbolsNormalized)):
-            if isSpot:
-                market = self.market(symbolsNormalized[i])
-                topics.append('spot@public.aggre.bookTicker.v3.api.pb@100ms@' + self.safe_string(market, 'id', ''))
+            market = self.market(symbolsNormalized[i])
+            topics.append('spot@public.aggre.bookTicker.v3.api.pb@100ms@' + self.safe_string(market, 'id', ''))
             messageHashes.append('unsubscribe:bidask:' + symbolsNormalized[i])
-        url = self.urls['api']['ws']['spot']
-        request = {
-            'method': 'UNSUBSCRIPTION',
-            'params': topics,
-        }
-        client = self.client(url)
-        self.watch_multiple(url, messageHashes, self.extend(request, paramsMarketType), messageHashes)
-        self.handle_unsubscriptions(client, messageHashes)
+        await self.send_spot_unsubscription(topics, messageHashes, paramsMarketType)
         return None
 
     async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params: dict = {}) -> object:
@@ -1787,30 +1747,27 @@ class mexc(ccxt.async_support.mexc):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        timeframes = self.safe_dict(self.options, 'timeframes', {})
+        timeframes = self.options['timeframes']
         timeframeId = self.safe_string(timeframes, timeframe)
-        messageHash = 'unsubscribe:candles:' + self.safe_string(market, 'symbol', '') + ':' + timeframe
-        url = None
-        if self.safe_bool(market, 'spot', False):
-            url = self.urls['api']['ws']['spot']
-            channel = 'spot@public.kline.v3.api.pb@' + self.safe_string(market, 'id', '') + '@' + timeframeId
-            params['unsubscribed'] = True
-            self.spawn(self.watch_spot_public, channel, messageHash, params)
+        messageHash = 'unsubscribe:candles:' + market['symbol'] + ':' + timeframe
+        if market['spot']:
+            spotTimeframeId = self.safe_string(timeframes, timeframe, '')
+            channel = 'spot@public.kline.v3.api.pb@' + self.safe_string(market, 'id', '') + '@' + spotTimeframeId
+            await self.send_spot_unsubscription([channel], [messageHash], params)
         else:
-            url = self.urls['api']['ws']['swap']
-            channel = 'unsub.kline'
-            requestParams = {
-                'symbol': market['id'],
-                'interval': timeframeId,
+            request = {
+                'method': 'unsub.kline',
+                'param': {
+                    'symbol': market['id'],
+                    'interval': timeframeId,
+                },
             }
-            self.spawn(self.watch_swap_public, channel, messageHash, requestParams, params)
-        client = self.client(url)
-        self.handle_unsubscriptions(client, [messageHash])
+            await self.send_swap_unsubscription(messageHash, request, params)
         return None
 
     async def un_watch_order_book(self, symbol: str, params: dict = {}) -> object:
         """
-        unWatches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
         :param str symbol: unified array of symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.frequency]: the frequency of the order book updates, default is '10ms', can be '100ms' or '10ms
@@ -1819,23 +1776,19 @@ class mexc(ccxt.async_support.mexc):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        messageHash = 'unsubscribe:orderbook:' + self.safe_string(market, 'symbol', '')
-        url = None
-        if self.safe_bool(market, 'spot', False):
-            url = self.urls['api']['ws']['spot']
+        messageHash = 'unsubscribe:orderbook:' + market['symbol']
+        if market['spot']:
             frequency, paramsFrequency = self.handle_option_string_and_params(params, 'watchOrderBook', 'frequency', '100ms')
             channel = 'spot@public.aggre.depth.v3.api.pb@' + frequency + '@' + self.safe_string(market, 'id', '')
-            paramsFrequency['unsubscribed'] = True
-            self.spawn(self.watch_spot_public, channel, messageHash, paramsFrequency)
+            await self.send_spot_unsubscription([channel], [messageHash], paramsFrequency)
         else:
-            url = self.urls['api']['ws']['swap']
-            channel = 'unsub.depth'
-            requestParams = {
-                'symbol': market['id'],
+            request = {
+                'method': 'unsub.depth',
+                'param': {
+                    'symbol': market['id'],
+                },
             }
-            self.spawn(self.watch_swap_public, channel, messageHash, requestParams, params)
-        client = self.client(url)
-        self.handle_unsubscriptions(client, [messageHash])
+            await self.send_swap_unsubscription(messageHash, request, params)
         return None
 
     async def un_watch_trades(self, symbol: str, params: dict = {}) -> object:
@@ -1849,22 +1802,18 @@ class mexc(ccxt.async_support.mexc):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        messageHash = 'unsubscribe:trades:' + self.safe_string(market, 'symbol', '')
-        url = None
-        if self.safe_bool(market, 'spot', False):
-            url = self.urls['api']['ws']['spot']
+        messageHash = 'unsubscribe:trades:' + market['symbol']
+        if market['spot']:
             channel = 'spot@public.aggre.deals.v3.api.pb@100ms@' + self.safe_string(market, 'id', '')
-            params['unsubscribed'] = True
-            self.spawn(self.watch_spot_public, channel, messageHash, params)
+            await self.send_spot_unsubscription([channel], [messageHash], params)
         else:
-            url = self.urls['api']['ws']['swap']
-            channel = 'unsub.deal'
-            requestParams = {
-                'symbol': market['id'],
+            request = {
+                'method': 'unsub.deal',
+                'param': {
+                    'symbol': market['id'],
+                },
             }
-            self.spawn(self.watch_swap_public, channel, messageHash, requestParams, params)
-        client = self.client(url)
-        self.handle_unsubscriptions(client, [messageHash])
+            await self.send_swap_unsubscription(messageHash, request, params)
         return None
 
     def handle_unsubscriptions(self, client: Client, messageHashes: list[str]):
@@ -1876,7 +1825,8 @@ class mexc(ccxt.async_support.mexc):
                 symbol = messageHash.replace('unsubscribe:ticker:', '')
                 if symbol.find('unsubscribe') >= 0:
                     # unWatchTickers
-                    symbols = list(self.tickers.keys())
+                    tickers = self.extend({}, self.tickers)
+                    symbols = list(tickers.keys())
                     for j in range(0, len(symbols)):
                         del self.tickers[symbols[j]]
                 elif symbol in self.tickers:
@@ -1915,7 +1865,8 @@ class mexc(ccxt.async_support.mexc):
         # spot ws client - the first caller fetches the listenKey, concurrent
         # callers wait on the future and resume when the listenKey is ready,
         # otherwise the user-data subscriptions would be split across two connections
-        client = self.client(self.urls['api']['ws']['spot'])
+        spotUrl = self.urls['api']['ws']['spot']
+        client = self.client(spotUrl)
         messageHash = 'authenticate:listenKey'
         isFetching = self.safe_bool(self.options, 'listenKeyFetching', False)
         if isFetching:
@@ -1923,20 +1874,19 @@ class mexc(ccxt.async_support.mexc):
             return self.safe_string(self.options, 'listenKey')
         self.options['listenKeyFetching'] = True
         client.future(messageHash)  # created ahead of the request below, so concurrent callers can find it
-        response = None
         try:
             response = await self.spotPrivatePostUserDataStream(params)
+            self.options['listenKeyFetching'] = False
+            #
+            #    {
+            #        "listenKey": "pqia91ma19a5s61cv6a81va65sdf19v8a65a1a5s61cv6a81va65sdf19v8a65a1"
+            #    }
+            #
+            listenKey = self.safe_string(response, 'listenKey')
         except Exception as e:
             self.options['listenKeyFetching'] = False
             client.reject(e, messageHash)
             raise e
-        self.options['listenKeyFetching'] = False
-        #
-        #    {
-        #        "listenKey": "pqia91ma19a5s61cv6a81va65sdf19v8a65a1a5s61cv6a81va65sdf19v8a65a1"
-        #    }
-        #
-        listenKey = self.safe_string(response, 'listenKey')
         self.options['listenKey'] = listenKey
         client.resolve(listenKey, messageHash)
         listenKeyRefreshRate = self.safe_integer(self.options, 'listenKeyRefreshRate', 1200000)
@@ -1954,7 +1904,7 @@ class mexc(ccxt.async_support.mexc):
             listenKeyRefreshRate = self.safe_integer(self.options, 'listenKeyRefreshRate', 1200000)
             self.delay(listenKeyRefreshRate, self.keep_alive_listen_key, listenKey, params)
         except Exception as error:
-            wsUrl = self.safe_string(self.urls['api']['ws'], 'spot')
+            wsUrl = self.urls['api']['ws']['spot']
             if wsUrl is None:
                 raise ExchangeError(self.id + ' keepAliveListenKey() has no spot websocket url')
             url = wsUrl + '?listenKey=' + listenKey
@@ -1983,15 +1933,26 @@ class mexc(ccxt.async_support.mexc):
         #        "msg": "Not Subscribed successfully! [spot@public.aggre.depth.v3.api.pb@999ms@BTCUSDT].  Reason： Blocked! "
         #    }
         #
-        # Set the default to an empty string if the message is empty during the test.
         msg = self.safe_string(message, 'msg', '')
+        # Spot echoes the same channel for both operations, or an empty string if already unsubscribed.
+        id = self.safe_string(message, 'id', '0')
+        requestHash = 'unsubscribe:' + id
+        if requestHash in client.subscriptions:
+            del client.subscriptions[requestHash]
+            code = self.safe_integer(message, 'code')
+            if (code != 0) or ((msg != '') and not msg.startswith('spot@')):
+                client.reject(ExchangeError(self.id + ' ' + msg), requestHash)
+            else:
+                client.resolve(True, requestHash)
+            return
         if msg == 'PONG':
             self.handle_pong(client, message)
         elif msg.find('Not Subscribed successfully') > -1:
             # the venue names the refused channel between brackets, reject only that watcher
             # and drop its subscription so a corrected retry sends a new frame
             error = ExchangeError(self.id + ' ' + msg)
-            subscriptionHashes = list(client.subscriptions.keys())
+            subscriptionsByHash = client.subscriptions
+            subscriptionHashes = list(subscriptionsByHash.keys())
             rejected = False
             for i in range(0, len(subscriptionHashes)):
                 subscriptionHash = subscriptionHashes[i]
@@ -2006,13 +1967,8 @@ class mexc(ccxt.async_support.mexc):
         elif msg.find('@') > -1:
             parts = msg.split('@')
             channel = self.safe_string(parts, 1)
-            methods = {
-                'public.increase.depth.v3.api': self.handle_order_book_subscription,
-                'public.aggre.depth.v3.api.pb': self.handle_order_book_subscription,
-            }
-            method = self.safe_value(methods, channel)
-            if method is not None:
-                method(client, message)
+            if (channel == 'public.increase.depth.v3.api') or (channel == 'public.aggre.depth.v3.api.pb'):
+                self.handle_order_book_subscription(client, message)
 
     def handle_protobuf_message(self, client: Client, message: dict) -> bool:
         # protobuf message decoded
@@ -2093,9 +2049,11 @@ class mexc(ccxt.async_support.mexc):
             'pong': self.handle_pong,
             'push.funding.rate': self.handle_funding_rate,
         }
-        method = self.safe_value(methods, channel)
-        if method is not None:
+        if (channel is not None) and (channel in methods):
+            method = methods[channel]
             method(client, message)
 
-    def ping(self, client: Client):
-        return {'method': 'ping'}
+    def ping(self, client: Client) -> dict:
+        return {
+            'method': 'ping',
+        }

@@ -29,40 +29,39 @@ function helper_test_handle_market_type_and_params() {
     //
     // case #1, should prevail: param
     //
-    [$market_type_1, $params1] = $exchange->handle_market_type_and_params('fetchX', $market, $initial_params, 'valueDefault');
-    assert(is_array($initial_params) && array_key_exists('defaultType', $initial_params));
+    list($market_type_1, $params1) = $exchange->handle_market_type_and_params('fetchX', $market, $initial_params, 'valueDefault');
+    assert((is_array($initial_params) && array_key_exists('defaultType', $initial_params)));
     assert(!(is_array($params1) && array_key_exists('defaultType', $params1)));
     assert($market_type_1 === 'valueFromParam');
     //
     // case #2, should prevail: market.type
     //
-    [$market_type_2, $params2] = $exchange->handle_market_type_and_params('fetchX', $market, array(), 'valueDefault');
+    list($market_type_2, $params2) = $exchange->handle_market_type_and_params('fetchX', $market, array(), 'valueDefault');
     assert($market_type_2 === 'spot');
     //
     // case #3, should prevail: valueDefault
     //
-    [$market_type_3, $params3] = $exchange->handle_market_type_and_params('fetchX', null, array(), 'valueDefault');
+    list($market_type_3, $params3) = $exchange->handle_market_type_and_params('fetchX', null, array(), 'valueDefault');
     assert($market_type_3 === 'valueDefault');
     //
     // case #4, should prevail: method options
     //
-    [$market_type_4, $params4] = $exchange->handle_market_type_and_params('fetchX', null, array());
+    list($market_type_4, $params4) = $exchange->handle_market_type_and_params('fetchX', null, array());
     assert($market_type_4 === 'valueFromMethodOptions');
     //
     // case #5, should prevail: options
     //
-    [$market_type_5, $params5] = $exchange->handle_market_type_and_params('fetchY', null, array(), null);
+    list($market_type_5, $params5) = $exchange->handle_market_type_and_params('fetchY', null, array(), null);
     assert($market_type_5 === 'option');
     //
     // case #6, should prevail: spot (because hardcoded in base)
     //
     $exchange->options['defaultType'] = null;
-    [$market_type_6, $params6] = $exchange->handle_market_type_and_params('fetchY', null, array(), null);
+    list($market_type_6, $params6) = $exchange->handle_market_type_and_params('fetchY', null, array(), null);
     assert($market_type_6 === 'spot');
     // fake assertion to avoid unused vars
     assert($params1 !== null || $params2 !== null || $params3 !== null || $params4 !== null || $params5 !== null || $params6 !== null);
 }
-
 
 function helper_test_handle_typed_options() {
     $exchange = new \ccxt\async\Exchange(array(
@@ -76,21 +75,21 @@ function helper_test_handle_typed_options() {
             ),
         ),
     ));
-    [$margin_mode, $params1] = $exchange->handle_margin_mode_and_params('fetchX', array(), 'cross');
+    list($margin_mode, $params1) = $exchange->handle_margin_mode_and_params('fetchX', array(), 'cross');
     assert($margin_mode === 'isolated');
-    [$uta, $params2] = $exchange->handle_option_bool_and_params(array(), 'fetchX', 'uta', false);
+    list($uta, $params2) = $exchange->handle_option_bool_and_params(array(), 'fetchX', 'uta', false);
     assert($uta);
-    [$absent, $params3] = $exchange->handle_option_string_and_params(array(), 'fetchX', 'absentKey', 'fallback');
+    list($absent, $params3) = $exchange->handle_option_string_and_params(array(), 'fetchX', 'absentKey', 'fallback');
     assert($absent === 'fallback');
-    [$from_params, $params4] = $exchange->handle_option_string_and_params(array(
+    list($from_params, $params4) = $exchange->handle_option_string_and_params(array(
         'absentKey' => 'p',
     ), 'fetchX', 'absentKey', 'fallback');
     assert($from_params === 'p');
     assert(!(is_array($params4) && array_key_exists('absentKey', $params4)));
     // "true"/"false" strings and 1/0 numbers read as booleans; any other present non-boolean throws
-    [$bool_string, $params5] = $exchange->handle_option_bool_and_params(array(), 'fetchX', 'boolString', true);
+    list($bool_string, $params5) = $exchange->handle_option_bool_and_params(array(), 'fetchX', 'boolString', true);
     assert($bool_string === false);
-    [$bool_number, $params6] = $exchange->handle_option_bool_and_params(array(
+    list($bool_number, $params6) = $exchange->handle_option_bool_and_params(array(
         'boolNumber' => 1,
     ), 'fetchX', 'boolNumber', false);
     assert($bool_number === true);
@@ -98,14 +97,13 @@ function helper_test_handle_typed_options() {
     $caught = false;
     try {
         $exchange->check_option_bool('fetchX', 'wrongBool', 'yes');
-    } catch(\Throwable $error) {
+    } catch (\Throwable $error) {
         $caught = true;
     }
     assert($caught, 'a non-boolean option should have thrown');
     assert($params5 !== null);
     assert($params1 !== null || $params2 !== null || $params3 !== null);
 }
-
 
 function test_handle_methods() {
     helper_test_handle_market_type_and_params();

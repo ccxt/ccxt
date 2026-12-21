@@ -645,8 +645,8 @@ func WithFetchLongShortRatioHistoryParams(params map[string]any) FetchLongShortR
 type FetchMarginAdjustmentHistoryOptionsStruct struct {
 	Symbol *string
 	Type   *string
-	Since  *float64
-	Limit  *float64
+	Since  *int64
+	Limit  *int64
 	Params *map[string]any
 }
 
@@ -664,13 +664,13 @@ func WithFetchMarginAdjustmentHistoryType(typeVar string) FetchMarginAdjustmentH
 	}
 }
 
-func WithFetchMarginAdjustmentHistorySince(since float64) FetchMarginAdjustmentHistoryOptions {
+func WithFetchMarginAdjustmentHistorySince(since int64) FetchMarginAdjustmentHistoryOptions {
 	return func(opts *FetchMarginAdjustmentHistoryOptionsStruct) {
 		opts.Since = &since
 	}
 }
 
-func WithFetchMarginAdjustmentHistoryLimit(limit float64) FetchMarginAdjustmentHistoryOptions {
+func WithFetchMarginAdjustmentHistoryLimit(limit int64) FetchMarginAdjustmentHistoryOptions {
 	return func(opts *FetchMarginAdjustmentHistoryOptionsStruct) {
 		opts.Limit = &limit
 	}
@@ -4884,6 +4884,39 @@ func WithFetchTradingFeeParams(params map[string]any) FetchTradingFeeOptions {
 	}
 }
 
+type FetchTransactionsHelperOptionsStruct struct {
+	Code   *string
+	Since  *int64
+	Limit  *int64
+	Params *map[string]any
+}
+
+type FetchTransactionsHelperOptions func(opts *FetchTransactionsHelperOptionsStruct)
+
+func WithFetchTransactionsHelperCode(code string) FetchTransactionsHelperOptions {
+	return func(opts *FetchTransactionsHelperOptionsStruct) {
+		opts.Code = &code
+	}
+}
+
+func WithFetchTransactionsHelperSince(since int64) FetchTransactionsHelperOptions {
+	return func(opts *FetchTransactionsHelperOptionsStruct) {
+		opts.Since = &since
+	}
+}
+
+func WithFetchTransactionsHelperLimit(limit int64) FetchTransactionsHelperOptions {
+	return func(opts *FetchTransactionsHelperOptionsStruct) {
+		opts.Limit = &limit
+	}
+}
+
+func WithFetchTransactionsHelperParams(params map[string]any) FetchTransactionsHelperOptions {
+	return func(opts *FetchTransactionsHelperOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
 type FetchOpenOrderOptionsStruct struct {
 	Symbol *string
 	Params *map[string]any
@@ -5167,6 +5200,18 @@ type TransferOutOptions func(opts *TransferOutOptionsStruct)
 
 func WithTransferOutParams(params map[string]any) TransferOutOptions {
 	return func(opts *TransferOutOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+type FetchOHLCVResponseOptionsStruct struct {
+	Params *map[string]any
+}
+
+type FetchOHLCVResponseOptions func(opts *FetchOHLCVResponseOptionsStruct)
+
+func WithFetchOHLCVResponseParams(params map[string]any) FetchOHLCVResponseOptions {
+	return func(opts *FetchOHLCVResponseOptionsStruct) {
 		opts.Params = &params
 	}
 }
@@ -5834,39 +5879,6 @@ func WithFetchTransactionsByTypeParams(params map[string]any) FetchTransactionsB
 	}
 }
 
-type FetchTransactionsHelperOptionsStruct struct {
-	Code   *string
-	Since  *int64
-	Limit  *int64
-	Params *map[string]any
-}
-
-type FetchTransactionsHelperOptions func(opts *FetchTransactionsHelperOptionsStruct)
-
-func WithFetchTransactionsHelperCode(code string) FetchTransactionsHelperOptions {
-	return func(opts *FetchTransactionsHelperOptionsStruct) {
-		opts.Code = &code
-	}
-}
-
-func WithFetchTransactionsHelperSince(since int64) FetchTransactionsHelperOptions {
-	return func(opts *FetchTransactionsHelperOptionsStruct) {
-		opts.Since = &since
-	}
-}
-
-func WithFetchTransactionsHelperLimit(limit int64) FetchTransactionsHelperOptions {
-	return func(opts *FetchTransactionsHelperOptionsStruct) {
-		opts.Limit = &limit
-	}
-}
-
-func WithFetchTransactionsHelperParams(params map[string]any) FetchTransactionsHelperOptions {
-	return func(opts *FetchTransactionsHelperOptionsStruct) {
-		opts.Params = &params
-	}
-}
-
 type CreateExtendedOrderRequestOptionsStruct struct {
 	Price  *float64
 	Params *map[string]any
@@ -6021,6 +6033,18 @@ func WithFetchOpenSwapOrdersParams(params map[string]any) FetchOpenSwapOrdersOpt
 	}
 }
 
+type FetchMarketsResponseOptionsStruct struct {
+	Params *map[string]any
+}
+
+type FetchMarketsResponseOptions func(opts *FetchMarketsResponseOptionsStruct)
+
+func WithFetchMarketsResponseParams(params map[string]any) FetchMarketsResponseOptions {
+	return func(opts *FetchMarketsResponseOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
 type FetchMarketsByTypeAndSubTypeOptionsStruct struct {
 	Params *map[string]any
 }
@@ -6029,6 +6053,30 @@ type FetchMarketsByTypeAndSubTypeOptions func(opts *FetchMarketsByTypeAndSubType
 
 func WithFetchMarketsByTypeAndSubTypeParams(params map[string]any) FetchMarketsByTypeAndSubTypeOptions {
 	return func(opts *FetchMarketsByTypeAndSubTypeOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+type FetchTickerResponseOptionsStruct struct {
+	Params *map[string]any
+}
+
+type FetchTickerResponseOptions func(opts *FetchTickerResponseOptionsStruct)
+
+func WithFetchTickerResponseParams(params map[string]any) FetchTickerResponseOptions {
+	return func(opts *FetchTickerResponseOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+type FetchOrderBookResponseOptionsStruct struct {
+	Params *map[string]any
+}
+
+type FetchOrderBookResponseOptions func(opts *FetchOrderBookResponseOptionsStruct)
+
+func WithFetchOrderBookResponseParams(params map[string]any) FetchOrderBookResponseOptions {
+	return func(opts *FetchOrderBookResponseOptionsStruct) {
 		opts.Params = &params
 	}
 }
@@ -6066,6 +6114,30 @@ func WithFetchSpotOrderTradesParams(params map[string]any) FetchSpotOrderTradesO
 	}
 }
 
+type FetchMyTradesResponseOptionsStruct struct {
+	Params *map[string]any
+}
+
+type FetchMyTradesResponseOptions func(opts *FetchMyTradesResponseOptionsStruct)
+
+func WithFetchMyTradesResponseParams(params map[string]any) FetchMyTradesResponseOptions {
+	return func(opts *FetchMyTradesResponseOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+type FetchTradesResponseOptionsStruct struct {
+	Params *map[string]any
+}
+
+type FetchTradesResponseOptions func(opts *FetchTradesResponseOptionsStruct)
+
+func WithFetchTradesResponseParams(params map[string]any) FetchTradesResponseOptions {
+	return func(opts *FetchTradesResponseOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
 type FetchAccountIdByTypeOptionsStruct struct {
 	MarginMode *string
 	Symbol     *string
@@ -6088,6 +6160,30 @@ func WithFetchAccountIdByTypeSymbol(symbol string) FetchAccountIdByTypeOptions {
 
 func WithFetchAccountIdByTypeParams(params map[string]any) FetchAccountIdByTypeOptions {
 	return func(opts *FetchAccountIdByTypeOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+type FetchBalanceResponseOptionsStruct struct {
+	Params *map[string]any
+}
+
+type FetchBalanceResponseOptions func(opts *FetchBalanceResponseOptionsStruct)
+
+func WithFetchBalanceResponseParams(params map[string]any) FetchBalanceResponseOptions {
+	return func(opts *FetchBalanceResponseOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+type FetchOrderResponseOptionsStruct struct {
+	Params *map[string]any
+}
+
+type FetchOrderResponseOptions func(opts *FetchOrderResponseOptionsStruct)
+
+func WithFetchOrderResponseParams(params map[string]any) FetchOrderResponseOptions {
+	return func(opts *FetchOrderResponseOptionsStruct) {
 		opts.Params = &params
 	}
 }
@@ -6224,6 +6320,18 @@ func WithFetchContractOrdersParams(params map[string]any) FetchContractOrdersOpt
 	}
 }
 
+type FetchContractOrdersResponseOptionsStruct struct {
+	Params *map[string]any
+}
+
+type FetchContractOrdersResponseOptions func(opts *FetchContractOrdersResponseOptionsStruct)
+
+func WithFetchContractOrdersResponseParams(params map[string]any) FetchContractOrdersResponseOptions {
+	return func(opts *FetchContractOrdersResponseOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
 type FetchClosedContractOrdersOptionsStruct struct {
 	Symbol *string
 	Since  *int64
@@ -6257,6 +6365,18 @@ func WithFetchClosedContractOrdersParams(params map[string]any) FetchClosedContr
 	}
 }
 
+type FetchOpenOrdersResponseOptionsStruct struct {
+	Params *map[string]any
+}
+
+type FetchOpenOrdersResponseOptions func(opts *FetchOpenOrdersResponseOptionsStruct)
+
+func WithFetchOpenOrdersResponseParams(params map[string]any) FetchOpenOrdersResponseOptions {
+	return func(opts *FetchOpenOrdersResponseOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
 type CreateSpotOrderRequestOptionsStruct struct {
 	Price  *float64
 	Params *map[string]any
@@ -6272,6 +6392,18 @@ func WithCreateSpotOrderRequestPrice(price float64) CreateSpotOrderRequestOption
 
 func WithCreateSpotOrderRequestParams(params map[string]any) CreateSpotOrderRequestOptions {
 	return func(opts *CreateSpotOrderRequestOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+type CreateContractOrderResponseOptionsStruct struct {
+	Params *map[string]any
+}
+
+type CreateContractOrderResponseOptions func(opts *CreateContractOrderResponseOptionsStruct)
+
+func WithCreateContractOrderResponseParams(params map[string]any) CreateContractOrderResponseOptions {
+	return func(opts *CreateContractOrderResponseOptionsStruct) {
 		opts.Params = &params
 	}
 }
@@ -6302,6 +6434,78 @@ func WithFetchWithdrawAddressesParams(params map[string]any) FetchWithdrawAddres
 	}
 }
 
+type TransferResponseOptionsStruct struct {
+	Params *map[string]any
+}
+
+type TransferResponseOptions func(opts *TransferResponseOptionsStruct)
+
+func WithTransferResponseParams(params map[string]any) TransferResponseOptions {
+	return func(opts *TransferResponseOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+type FetchFundingHistoryResponseOptionsStruct struct {
+	Params *map[string]any
+}
+
+type FetchFundingHistoryResponseOptions func(opts *FetchFundingHistoryResponseOptionsStruct)
+
+func WithFetchFundingHistoryResponseParams(params map[string]any) FetchFundingHistoryResponseOptions {
+	return func(opts *FetchFundingHistoryResponseOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+type SetLeverageResponseOptionsStruct struct {
+	Params *map[string]any
+}
+
+type SetLeverageResponseOptions func(opts *SetLeverageResponseOptionsStruct)
+
+func WithSetLeverageResponseParams(params map[string]any) SetLeverageResponseOptions {
+	return func(opts *SetLeverageResponseOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+type FetchPositionsResponseOptionsStruct struct {
+	Params *map[string]any
+}
+
+type FetchPositionsResponseOptions func(opts *FetchPositionsResponseOptionsStruct)
+
+func WithFetchPositionsResponseParams(params map[string]any) FetchPositionsResponseOptions {
+	return func(opts *FetchPositionsResponseOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+type FetchOpenInterestHistoryResponseOptionsStruct struct {
+	Params *map[string]any
+}
+
+type FetchOpenInterestHistoryResponseOptions func(opts *FetchOpenInterestHistoryResponseOptionsStruct)
+
+func WithFetchOpenInterestHistoryResponseParams(params map[string]any) FetchOpenInterestHistoryResponseOptions {
+	return func(opts *FetchOpenInterestHistoryResponseOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+type FetchOpenInterestResponseOptionsStruct struct {
+	Params *map[string]any
+}
+
+type FetchOpenInterestResponseOptions func(opts *FetchOpenInterestResponseOptionsStruct)
+
+func WithFetchOpenInterestResponseParams(params map[string]any) FetchOpenInterestResponseOptions {
+	return func(opts *FetchOpenInterestResponseOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
 type CancelTwapOrderOptionsStruct struct {
 	Symbol *string
 	Params *map[string]any
@@ -6317,6 +6521,96 @@ func WithCancelTwapOrderSymbol(symbol string) CancelTwapOrderOptions {
 
 func WithCancelTwapOrderParams(params map[string]any) CancelTwapOrderOptions {
 	return func(opts *CancelTwapOrderOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+type FetchVaultDetailsOptionsStruct struct {
+	Params *map[string]any
+}
+
+type FetchVaultDetailsOptions func(opts *FetchVaultDetailsOptionsStruct)
+
+func WithFetchVaultDetailsParams(params map[string]any) FetchVaultDetailsOptions {
+	return func(opts *FetchVaultDetailsOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+type CreateTestOrderOptionsStruct struct {
+	Price  *float64
+	Params *map[string]any
+}
+
+type CreateTestOrderOptions func(opts *CreateTestOrderOptionsStruct)
+
+func WithCreateTestOrderPrice(price float64) CreateTestOrderOptions {
+	return func(opts *CreateTestOrderOptionsStruct) {
+		opts.Price = &price
+	}
+}
+
+func WithCreateTestOrderParams(params map[string]any) CreateTestOrderOptions {
+	return func(opts *CreateTestOrderOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+type FetchOrdersByStatusFilterOptionsStruct struct {
+	Symbol *string
+	Since  *int64
+	Limit  *int64
+	Params *map[string]any
+}
+
+type FetchOrdersByStatusFilterOptions func(opts *FetchOrdersByStatusFilterOptionsStruct)
+
+func WithFetchOrdersByStatusFilterSymbol(symbol string) FetchOrdersByStatusFilterOptions {
+	return func(opts *FetchOrdersByStatusFilterOptionsStruct) {
+		opts.Symbol = &symbol
+	}
+}
+
+func WithFetchOrdersByStatusFilterSince(since int64) FetchOrdersByStatusFilterOptions {
+	return func(opts *FetchOrdersByStatusFilterOptionsStruct) {
+		opts.Since = &since
+	}
+}
+
+func WithFetchOrdersByStatusFilterLimit(limit int64) FetchOrdersByStatusFilterOptions {
+	return func(opts *FetchOrdersByStatusFilterOptionsStruct) {
+		opts.Limit = &limit
+	}
+}
+
+func WithFetchOrdersByStatusFilterParams(params map[string]any) FetchOrdersByStatusFilterOptions {
+	return func(opts *FetchOrdersByStatusFilterOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+type FetchMyTradesFromTransactionsOptionsStruct struct {
+	Since  *int64
+	Limit  *int64
+	Params *map[string]any
+}
+
+type FetchMyTradesFromTransactionsOptions func(opts *FetchMyTradesFromTransactionsOptionsStruct)
+
+func WithFetchMyTradesFromTransactionsSince(since int64) FetchMyTradesFromTransactionsOptions {
+	return func(opts *FetchMyTradesFromTransactionsOptionsStruct) {
+		opts.Since = &since
+	}
+}
+
+func WithFetchMyTradesFromTransactionsLimit(limit int64) FetchMyTradesFromTransactionsOptions {
+	return func(opts *FetchMyTradesFromTransactionsOptionsStruct) {
+		opts.Limit = &limit
+	}
+}
+
+func WithFetchMyTradesFromTransactionsParams(params map[string]any) FetchMyTradesFromTransactionsOptions {
+	return func(opts *FetchMyTradesFromTransactionsOptionsStruct) {
 		opts.Params = &params
 	}
 }
@@ -6790,7 +7084,7 @@ func WithFetchNonceParams(params map[string]any) FetchNonceOptions {
 
 type FetchLedgerByEntriesOptionsStruct struct {
 	Code   *string
-	Entry  *any
+	Entry  *int64
 	Limit  *int64
 	Params *map[string]any
 }
@@ -6803,7 +7097,7 @@ func WithFetchLedgerByEntriesCode(code string) FetchLedgerByEntriesOptions {
 	}
 }
 
-func WithFetchLedgerByEntriesEntry(entry any) FetchLedgerByEntriesOptions {
+func WithFetchLedgerByEntriesEntry(entry int64) FetchLedgerByEntriesOptions {
 	return func(opts *FetchLedgerByEntriesOptionsStruct) {
 		opts.Entry = &entry
 	}
@@ -6833,6 +7127,18 @@ func WithFetchAccountHelperParams(params map[string]any) FetchAccountHelperOptio
 	}
 }
 
+type FetchBinanceTradesOptionsStruct struct {
+	Params *map[string]any
+}
+
+type FetchBinanceTradesOptions func(opts *FetchBinanceTradesOptionsStruct)
+
+func WithFetchBinanceTradesParams(params map[string]any) FetchBinanceTradesOptions {
+	return func(opts *FetchBinanceTradesOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
 type FetchDepositsOrWithdrawalsHelperOptionsStruct struct {
 	Params *map[string]any
 }
@@ -6841,6 +7147,18 @@ type FetchDepositsOrWithdrawalsHelperOptions func(opts *FetchDepositsOrWithdrawa
 
 func WithFetchDepositsOrWithdrawalsHelperParams(params map[string]any) FetchDepositsOrWithdrawalsHelperOptions {
 	return func(opts *FetchDepositsOrWithdrawalsHelperOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+type FetchTransactionOrdersOptionsStruct struct {
+	Params *map[string]any
+}
+
+type FetchTransactionOrdersOptions func(opts *FetchTransactionOrdersOptionsStruct)
+
+func WithFetchTransactionOrdersParams(params map[string]any) FetchTransactionOrdersOptions {
+	return func(opts *FetchTransactionOrdersOptionsStruct) {
 		opts.Params = &params
 	}
 }
@@ -6908,6 +7226,61 @@ func WithFetchFundingLimitsCodes(codes []string) FetchFundingLimitsOptions {
 
 func WithFetchFundingLimitsParams(params map[string]any) FetchFundingLimitsOptions {
 	return func(opts *FetchFundingLimitsOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+type FetchOrdersResponseOptionsStruct struct {
+	Params *map[string]any
+}
+
+type FetchOrdersResponseOptions func(opts *FetchOrdersResponseOptionsStruct)
+
+func WithFetchOrdersResponseParams(params map[string]any) FetchOrdersResponseOptions {
+	return func(opts *FetchOrdersResponseOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+type FetchOrdersByStatusResponseOptionsStruct struct {
+	Limit  *int64
+	Params *map[string]any
+}
+
+type FetchOrdersByStatusResponseOptions func(opts *FetchOrdersByStatusResponseOptionsStruct)
+
+func WithFetchOrdersByStatusResponseLimit(limit int64) FetchOrdersByStatusResponseOptions {
+	return func(opts *FetchOrdersByStatusResponseOptionsStruct) {
+		opts.Limit = &limit
+	}
+}
+
+func WithFetchOrdersByStatusResponseParams(params map[string]any) FetchOrdersByStatusResponseOptions {
+	return func(opts *FetchOrdersByStatusResponseOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+type CancelOrderResponseOptionsStruct struct {
+	Params *map[string]any
+}
+
+type CancelOrderResponseOptions func(opts *CancelOrderResponseOptionsStruct)
+
+func WithCancelOrderResponseParams(params map[string]any) CancelOrderResponseOptions {
+	return func(opts *CancelOrderResponseOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+type CancelAllOrdersResponseOptionsStruct struct {
+	Params *map[string]any
+}
+
+type CancelAllOrdersResponseOptions func(opts *CancelAllOrdersResponseOptionsStruct)
+
+func WithCancelAllOrdersResponseParams(params map[string]any) CancelAllOrdersResponseOptions {
+	return func(opts *CancelAllOrdersResponseOptionsStruct) {
 		opts.Params = &params
 	}
 }

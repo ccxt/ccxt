@@ -8,7 +8,6 @@
 // unCamelCase must handle digits and acronyms: parseOHLCVs > parse_ohlcvs, safeString2 > safe_string_2,
 // safeStringN > safe_string_n, fetchL2OrderBook > fetch_l2_order_book, stringToBase64 > string_to_base64,
 // base64ToString > base64_to_string, convertOHLCVToTradingView > convert_ohlcv_to_trading_view, parseHTTPResponse > parse_http_response
-// @ts-nocheck
 const unCamelCase = (s) => {
     const exceptions = {
         'fetchOHLCVWs': 'fetch_ohlcv_ws', // ws = websocket
@@ -27,12 +26,12 @@ const capitalize = (s) => {
 const strip = (s) => s.replace(/^\s+|\s+$/g, '');
 // ----------------------------------------------------------------------------
 const uuid = (a) => {
-    return a ? (a ^ Math.random() * 16 >> a / 4).toString(16) : ([1e7] + -1e3 + -4e3 + -8e3 + -1e11).replace(/[018]/g, uuid);
+    return a ? (a ^ Math.random() * 16 >> a / 4).toString(16) : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, uuid);
 };
 const uuid16 = (a) => {
-    return a ? (a ^ Math.random() * 16 >> a / 4).toString(16) : ([1e5] + 1e2 + 4e2 + 8e3).replace(/[018]/g, uuid16);
+    return a ? (a ^ Math.random() * 16 >> a / 4).toString(16) : '1000001004008000'.replace(/[018]/g, uuid16);
 };
 const uuid22 = (a) => {
-    return a ? (a ^ Math.random() * 16 >> a / 4).toString(16) : ([1e7] + 1e3 + 4e3 + 8e5).replace(/[018]/g, uuid22);
+    return a ? (a ^ Math.random() * 16 >> a / 4).toString(16) : '1000000010004000800000'.replace(/[018]/g, uuid22);
 };
 export { uuid, uuid16, uuid22, unCamelCase, capitalize, strip, };

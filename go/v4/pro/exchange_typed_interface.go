@@ -45,6 +45,9 @@ func CreateExchange(exchangeId string, options map[string]any) ccxt.IExchange {
 	case "bingx":
 		itf := NewBingx(options)
 		return itf
+	case "bit2me":
+		itf := NewBit2me(options)
+		return itf
 	case "bitfinex":
 		itf := NewBitfinex(options)
 		return itf
@@ -123,6 +126,9 @@ func CreateExchange(exchangeId string, options map[string]any) ccxt.IExchange {
 	case "extended":
 		itf := NewExtended(options)
 		return itf
+	case "foxbit":
+		itf := NewFoxbit(options)
+		return itf
 	case "gate":
 		itf := NewGate(options)
 		return itf
@@ -152,6 +158,9 @@ func CreateExchange(exchangeId string, options map[string]any) ccxt.IExchange {
 		return itf
 	case "independentreserve":
 		itf := NewIndependentreserve(options)
+		return itf
+	case "interactivebrokers":
+		itf := NewInteractivebrokers(options)
 		return itf
 	case "kraken":
 		itf := NewKraken(options)

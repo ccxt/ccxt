@@ -11,6 +11,7 @@
 pub use ccxt_common::*;
 
 pub use ccxt_common::{
+    base,
     error,
     exchange,
     exchange_errors,
@@ -24,6 +25,7 @@ pub use ccxt_common::{
     prediction_exchange_generated,
     pro,
     runtime,
+    serde_json,
     types,
     value,
 };

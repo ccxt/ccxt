@@ -25,7 +25,7 @@ async function testWatchTickersHelper(exchange, skippedProperties, argSymbols, a
         let shouldReturn = false;
         const startTime = exchange.milliseconds();
         try {
-            response = await exchange.watchTickers(argSymbols, argParams);
+            response = await exchange.watchTickers(argSymbols);
         }
         catch (e) {
             // for some exchanges, specifically watchTickers method not subscribe
@@ -56,13 +56,13 @@ async function testWatchTickersHelper(exchange, skippedProperties, argSymbols, a
             }
             testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, values, checkedSymbol);
             for (let i = 0; i < values.length; i++) {
-                const ticker = values[i];
+                const ticker = exchange.safeDict(values, i, {});
                 try {
                     testTicker(exchange, skippedProperties, method, ticker, checkedSymbol);
                 }
                 catch (ex) {
                     let ohlcv = undefined;
-                    const tickerSymbol = ticker['symbol'];
+                    const tickerSymbol = exchange.safeString(ticker, 'symbol');
                     if ((tickerSymbol !== undefined) && testSharedMethods.tickerExceptionNeedsOhlcv(ex, exchange, ticker)) {
                         ohlcv = await exchange.fetchOHLCV(tickerSymbol, '1d', undefined, 5);
                     }

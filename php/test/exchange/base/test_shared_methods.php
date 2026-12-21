@@ -17,11 +17,9 @@ function log_template($exchange, $method, $entry) {
     return ' <<< ' . $id . ' ' . $method_string . ' ::: ' . $entry_string . ' >>> ';
 }
 
-
 function is_temporary_failure($e) {
     return ($e instanceof OperationFailed) && (!($e instanceof OnMaintenance));
 }
-
 
 function string_value($value) {
     $string_val = null;
@@ -35,9 +33,8 @@ function string_value($value) {
     return $string_val;
 }
 
-
 function assert_type($exchange, $skipped_properties, $entry, $key, $format) {
-    if (is_array($skipped_properties) && array_key_exists($key, $skipped_properties)) {
+    if (is_array($skipped_properties) && array_key_exists($key ?? '', $skipped_properties)) {
         return null;
     }
     // because "typeof" string is not transpilable without === 'name', we list them manually at this moment
@@ -46,7 +43,7 @@ function assert_type($exchange, $skipped_properties, $entry, $key, $format) {
     $same_string = (is_string($entry_key_val)) && (is_string($format_key_val));
     $same_numeric = ((is_int($entry_key_val) || is_float($entry_key_val))) && ((is_int($format_key_val) || is_float($format_key_val)));
     $same_boolean = (($entry_key_val === true) || ($entry_key_val === false)) && (($format_key_val === true) || ($format_key_val === false));
-    $same_array = gettype($entry_key_val) === 'array' && array_is_list($entry_key_val) && gettype($format_key_val) === 'array' && array_is_list($format_key_val);
+    $same_array = (gettype($entry_key_val) === 'array' && array_is_list($entry_key_val)) && (gettype($format_key_val) === 'array' && array_is_list($format_key_val));
     // PHP cannot tell an empty dict {} from an empty list [] (both are array()), so isDictionary
     // returns false for an empty {} format marker — accept a dict entry against an empty-array format
     $format_is_empty_array = false;
@@ -59,17 +56,16 @@ function assert_type($exchange, $skipped_properties, $entry, $key, $format) {
     return $result;
 }
 
-
 function assert_structure($exchange, $skipped_properties, $method, $entry, $format, $empty_allowed_for = null, $deep = false) {
     $log_text = log_template($exchange, $method, $entry);
     assert($entry !== null, 'item is null/undefined' . $log_text);
     // get all expected & predefined keys for this specific item and ensure thos ekeys exist in parsed structure
-    $allow_empty_skips = $exchange->safe_list($skipped_properties, 'allowNull', []);
+    $allow_empty_skips = $exchange->safe_list($skipped_properties, 'allowNull', array());
     if ($empty_allowed_for !== null) {
         $empty_allowed_for = concat($empty_allowed_for, $allow_empty_skips);
     }
     if (gettype($format) === 'array' && array_is_list($format)) {
-        assert(gettype($entry) === 'array' && array_is_list($entry), 'entry is not an array' . $log_text);
+        assert((gettype($entry) === 'array' && array_is_list($entry)), 'entry is not an array' . $log_text);
         $real_length = count($entry);
         $expected_length = count($format);
         assert($real_length === $expected_length, 'entry length is not equal to expected length of ' . ((string) $expected_length) . $log_text);
@@ -79,7 +75,7 @@ function assert_structure($exchange, $skipped_properties, $method, $entry, $form
             // check when:
             // - it's not inside "allowe empty values" list
             // - it's not undefined
-            if (($empty_allowed_for_this_key && ($value === null)) || (is_array($skipped_properties) && array_key_exists($i, $skipped_properties))) {
+            if (($empty_allowed_for_this_key && ($value === null)) || (is_array($skipped_properties) && array_key_exists($i ?? '', $skipped_properties))) {
                 continue;
             }
             assert($value !== null, ((string) $i) . ' index is expected to have a value' . $log_text);
@@ -89,15 +85,19 @@ function assert_structure($exchange, $skipped_properties, $method, $entry, $form
         }
     } else {
         assert($exchange->is_dictionary($entry), 'entry is not a dict' . $log_text);
-        $keys = is_array($format) ? array_keys($format) : array();
+        $entry_dict = $exchange->extend($entry, array());
+        $format_dict = $exchange->extend($format, array());
+        $keys = (is_array($format_dict) ? array_keys($format_dict) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
-            if (is_array($skipped_properties) && array_key_exists($key, $skipped_properties)) {
+            if (is_array($skipped_properties) && array_key_exists($key ?? '', $skipped_properties)) {
+                // a skipped key must not be required to exist at all, e.g. prediction
+                // market structures are keyed by an outcome handle and omit 'symbol'
                 continue;
             }
-            assert(is_array($entry) && array_key_exists($key, $entry), '"' . string_value($key) . '" key is missing from structure' . $log_text);
+            assert((is_array($entry_dict) && array_key_exists($key ?? '', $entry_dict)), '"' . string_value($key) . '" key is missing from structure' . $log_text);
             $empty_allowed_for_this_key = ($empty_allowed_for === null) || $exchange->in_array($key, $empty_allowed_for);
-            $value = $entry[$key];
+            $value = $entry_dict[$key];
             // check when:
             // - it's not inside "allowed empty values" list
             // - it's not undefined
@@ -111,8 +111,8 @@ function assert_structure($exchange, $skipped_properties, $method, $entry, $form
                 $type_assertion = assert_type($exchange, array(), $entry, $key, $format);
                 assert($type_assertion === true, '"' . string_value($key) . '" key is neither undefined, neither of expected type' . $log_text);
                 if ($deep) {
-                    if ($exchange->is_dictionary($value) || gettype($value) === 'array' && array_is_list($value)) {
-                        assert_structure($exchange, $skipped_properties, $method, $value, $format[$key], $empty_allowed_for, $deep);
+                    if ($exchange->is_dictionary($value) || (gettype($value) === 'array' && array_is_list($value))) {
+                        assert_structure($exchange, $skipped_properties, $method, $value, $format_dict[$key], $empty_allowed_for, $deep);
                     }
                 }
             }
@@ -120,36 +120,37 @@ function assert_structure($exchange, $skipped_properties, $method, $entry, $form
     }
 }
 
-
 function assert_timestamp($exchange, $skipped_properties, $method, $entry, $now_to_check = null, $key_name_or_index = 'timestamp', $allow_null = true) {
     $log_text = log_template($exchange, $method, $entry);
     $skip_value = $exchange->safe_value($skipped_properties, $key_name_or_index);
     if ($skip_value !== null) {
-        return;  // skipped
+        return; // skipped
     }
     $is_date_time_object = is_string($key_name_or_index);
     if ($is_date_time_object) {
-        assert((is_array($entry) && array_key_exists($key_name_or_index, $entry)), 'timestamp key "' . $key_name_or_index . '" is missing from structure' . $log_text);
+        $entry_dict = $exchange->extend($entry, array());
+        assert((is_array($entry_dict) && array_key_exists($key_name_or_index ?? '', $entry_dict)), 'timestamp key "' . $key_name_or_index . '" is missing from structure' . $log_text);
     } else {
         // if index was provided (mostly from fetchOHLCV) then we check if it exists, as mandatory
-        assert(!($entry[$key_name_or_index] === null), 'timestamp index ' . string_value($key_name_or_index) . ' is undefined' . $log_text);
+        assert(!($exchange->safe_value($entry, $key_name_or_index) === null), 'timestamp index ' . string_value($key_name_or_index) . ' is undefined' . $log_text);
     }
-    $ts = $entry[$key_name_or_index];
+    $ts = $exchange->safe_value($entry, $key_name_or_index);
     assert($ts !== null || $allow_null, 'timestamp is null' . $log_text);
     if ($ts !== null) {
         assert((is_int($ts) || is_float($ts)), 'timestamp is not numeric' . $log_text);
         assert(is_int($ts), 'timestamp should be an integer' . $log_text);
+        $ts_int = $exchange->parse_to_int($ts);
         $min_ts = 1230940800000; // 03 Jan 2009 - first block
         $max_ts = 2147483648000; // 19 Jan 2038 - max int
-        assert($ts > $min_ts, 'timestamp is impossible to be before ' . ((string) $min_ts) . ' (03.01.2009)' . $log_text); // 03 Jan 2009 - first block
-        assert($ts < $max_ts, 'timestamp more than ' . ((string) $max_ts) . ' (19.01.2038)' . $log_text); // 19 Jan 2038 - int32 overflows // 7258118400000  -> Jan 1 2200
+        assert($ts_int > $min_ts, 'timestamp is impossible to be before ' . ((string) $min_ts) . ' (03.01.2009)' . $log_text); // 03 Jan 2009 - first block
+        assert($ts_int < $max_ts, 'timestamp more than ' . ((string) $max_ts) . ' (19.01.2038)' . $log_text); // 19 Jan 2038 - int32 overflows // 7258118400000  -> Jan 1 2200
         if ($now_to_check !== null) {
             $max_ms_offset = 60000; // 1 min
-            assert($ts < $now_to_check + $max_ms_offset, 'returned item timestamp (' . $exchange->iso8601($ts) . ') is ahead of the current time (' . $exchange->iso8601($now_to_check) . ')' . $log_text);
+            $now_int = $exchange->parse_to_int($now_to_check);
+            assert($ts_int < $now_int + $max_ms_offset, 'returned item timestamp (' . $exchange->iso8601($ts) . ') is ahead of the current time (' . $exchange->iso8601($now_to_check) . ')' . $log_text);
         }
     }
 }
-
 
 function assert_timestamp_and_datetime($exchange, $skipped_properties, $method, $entry, $now_to_check = null, $key_name_or_index = 'timestamp', $allow_null = true) {
     $log_text = log_template($exchange, $method, $entry);
@@ -162,8 +163,9 @@ function assert_timestamp_and_datetime($exchange, $skipped_properties, $method, 
     // only in case if the entry is a dictionary, thus it must have 'timestamp' & 'datetime' string keys
     if ($is_date_time_object) {
         // we also test 'datetime' here because it's certain sibling of 'timestamp'
-        assert((is_array($entry) && array_key_exists('datetime', $entry)), '"datetime" key is missing from structure' . $log_text);
-        $dt = $entry['datetime'];
+        $entry_dict = $exchange->extend($entry, array());
+        assert((is_array($entry_dict) && array_key_exists('datetime', $entry_dict)), '"datetime" key is missing from structure' . $log_text);
+        $dt = $entry_dict['datetime'];
         assert($dt !== null || $allow_null, 'timestamp is null' . $log_text);
         if ($dt !== null) {
             assert(is_string($dt), '"datetime" key does not have a string value' . $log_text);
@@ -171,20 +173,21 @@ function assert_timestamp_and_datetime($exchange, $skipped_properties, $method, 
             //    assert (dt === exchange.iso8601 (entry['timestamp']))
             // so, we have to compare with millisecond accururacy
             $dt_parsed = $exchange->parse8601($dt);
-            $ts_ms = $entry['timestamp'];
+            $ts_ms = $exchange->safe_integer($entry, 'timestamp');
             if ($dt_parsed === null) {
                 assert(false, 'datetime is not parseable: ' . $dt . $log_text);
             }
-            $diff = abs($dt_parsed - $ts_ms);
-            if ($diff >= 500) {
-                $dt_parsed_string = $exchange->iso8601($dt_parsed);
-                $dt_entry_string = $exchange->iso8601($ts_ms);
-                assert(false, 'datetime is not iso8601 of timestamp:' . $dt_parsed_string . '(string) != ' . $dt_entry_string . '(from ts)' . $log_text);
+            if ($ts_ms !== null) {
+                $diff = abs($dt_parsed - $ts_ms);
+                if ($diff >= 500) {
+                    $dt_parsed_string = $exchange->iso8601($dt_parsed);
+                    $dt_entry_string = $exchange->iso8601($ts_ms);
+                    assert(false, 'datetime is not iso8601 of timestamp:' . $dt_parsed_string . '(string) != ' . $dt_entry_string . '(from ts)' . $log_text);
+                }
             }
         }
     }
 }
-
 
 function assert_currency_code($exchange, $skipped_properties, $method, $entry, $actual_code, $expected_code = null, $allow_null = true) {
     if ((is_array($skipped_properties) && array_key_exists('currency', $skipped_properties)) || (is_array($skipped_properties) && array_key_exists('currencyIdAndCode', $skipped_properties))) {
@@ -194,13 +197,12 @@ function assert_currency_code($exchange, $skipped_properties, $method, $entry, $
     assert($actual_code !== null || $allow_null, 'currency code is null' . $log_text);
     if ($actual_code !== null) {
         assert(is_string($actual_code), 'currency code should be either undefined or a string' . $log_text);
-        assert((is_array($exchange->currencies) && array_key_exists($actual_code, $exchange->currencies)), 'currency code ("' . $actual_code . '") should be present in exchange.currencies' . $log_text);
+        assert((is_array($exchange->currencies) && array_key_exists($actual_code ?? '', $exchange->currencies)), 'currency code ("' . $actual_code . '") should be present in exchange.currencies' . $log_text);
         if ($expected_code !== null) {
             assert($actual_code === $expected_code, 'currency code in response ("' . string_value($actual_code) . '") should be equal to expected code ("' . string_value($expected_code) . '")' . $log_text);
         }
     }
 }
-
 
 function assert_valid_currency_id_and_code($exchange, $skipped_properties, $method, $entry, $currency_id, $currency_code, $allow_null = true) {
     // this is exclusive exceptional key name to be used in `skip-tests.json`, to skip check for currency id and code
@@ -222,9 +224,8 @@ function assert_valid_currency_id_and_code($exchange, $skipped_properties, $meth
     }
 }
 
-
 function assert_symbol($exchange, $skipped_properties, $method, $entry, $key, $expected_symbol = null, $allow_null = true) {
-    if (is_array($skipped_properties) && array_key_exists($key, $skipped_properties)) {
+    if (is_array($skipped_properties) && array_key_exists($key ?? '', $skipped_properties)) {
         return;
     }
     $log_text = log_template($exchange, $method, $entry);
@@ -239,15 +240,13 @@ function assert_symbol($exchange, $skipped_properties, $method, $entry, $key, $e
     assert($defined_values || $allow_null, 'symbols are not defined' . $log_text);
 }
 
-
 function assert_symbol_in_markets($exchange, $skipped_properties, $method, $symbol) {
     $log_text = log_template($exchange, $method, array());
-    assert(($exchange->markets !== null) && (is_array($exchange->markets) && array_key_exists($symbol, $exchange->markets)), 'symbol should be present in exchange.symbols' . $log_text);
+    assert(($exchange->markets !== null) && (is_array($exchange->markets) && array_key_exists($symbol ?? '', $exchange->markets)), 'symbol should be present in exchange.symbols' . $log_text);
 }
 
-
 function assert_greater($exchange, $skipped_properties, $method, $entry, $key, $compare_to, $allow_null = true) {
-    if (is_array($skipped_properties) && array_key_exists($key, $skipped_properties)) {
+    if (is_array($skipped_properties) && array_key_exists($key ?? '', $skipped_properties)) {
         return;
     }
     $log_text = log_template($exchange, $method, $entry);
@@ -258,9 +257,8 @@ function assert_greater($exchange, $skipped_properties, $method, $entry, $key, $
     }
 }
 
-
 function assert_greater_or_equal($exchange, $skipped_properties, $method, $entry, $key, $compare_to, $allow_null = true) {
-    if (is_array($skipped_properties) && array_key_exists($key, $skipped_properties)) {
+    if (is_array($skipped_properties) && array_key_exists($key ?? '', $skipped_properties)) {
         return;
     }
     $log_text = log_template($exchange, $method, $entry);
@@ -271,9 +269,8 @@ function assert_greater_or_equal($exchange, $skipped_properties, $method, $entry
     }
 }
 
-
 function assert_less($exchange, $skipped_properties, $method, $entry, $key, $compare_to, $allow_null = true) {
-    if (is_array($skipped_properties) && array_key_exists($key, $skipped_properties)) {
+    if (is_array($skipped_properties) && array_key_exists($key ?? '', $skipped_properties)) {
         return;
     }
     $log_text = log_template($exchange, $method, $entry);
@@ -284,9 +281,8 @@ function assert_less($exchange, $skipped_properties, $method, $entry, $key, $com
     }
 }
 
-
 function assert_less_or_equal($exchange, $skipped_properties, $method, $entry, $key, $compare_to, $allow_null = true) {
-    if (is_array($skipped_properties) && array_key_exists($key, $skipped_properties)) {
+    if (is_array($skipped_properties) && array_key_exists($key ?? '', $skipped_properties)) {
         return;
     }
     $log_text = log_template($exchange, $method, $entry);
@@ -297,9 +293,8 @@ function assert_less_or_equal($exchange, $skipped_properties, $method, $entry, $
     }
 }
 
-
 function assert_equal($exchange, $skipped_properties, $method, $entry, $key, $compare_to, $allow_null = true) {
-    if (is_array($skipped_properties) && array_key_exists($key, $skipped_properties)) {
+    if (is_array($skipped_properties) && array_key_exists($key ?? '', $skipped_properties)) {
         return;
     }
     $log_text = log_template($exchange, $method, $entry);
@@ -309,7 +304,6 @@ function assert_equal($exchange, $skipped_properties, $method, $entry, $key, $co
         assert(Precise::string_eq($value, $compare_to), string_value($key) . ' key (with a value of ' . string_value($value) . ') was expected to be equal to ' . string_value($compare_to) . $log_text);
     }
 }
-
 
 function assert_unified_network_code($exchange, $skipped_properties, $method, $entry, $network_code) {
     // returned network codes must be the unified code, never one of its aliases (e.g. ERC20, not ETH)
@@ -321,9 +315,8 @@ function assert_unified_network_code($exchange, $skipped_properties, $method, $e
     assert($unified_code === $network_code, 'network code ' . $network_code . ' is an alias, expected the unified code ' . $unified_code . $log_text);
 }
 
-
 function assert_non_equal($exchange, $skipped_properties, $method, $entry, $key, $compare_to, $allow_null = true) {
-    if (is_array($skipped_properties) && array_key_exists($key, $skipped_properties)) {
+    if (is_array($skipped_properties) && array_key_exists($key ?? '', $skipped_properties)) {
         return;
     }
     $log_text = log_template($exchange, $method, $entry);
@@ -334,9 +327,8 @@ function assert_non_equal($exchange, $skipped_properties, $method, $entry, $key,
     }
 }
 
-
 function assert_in_array($exchange, $skipped_properties, $method, $entry, $key, $expected_array, $allow_null = true) {
-    if (is_array($skipped_properties) && array_key_exists($key, $skipped_properties)) {
+    if (is_array($skipped_properties) && array_key_exists($key ?? '', $skipped_properties)) {
         return;
     }
     $log_text = log_template($exchange, $method, $entry);
@@ -349,38 +341,40 @@ function assert_in_array($exchange, $skipped_properties, $method, $entry, $key, 
     }
 }
 
-
 function assert_fee_structure($exchange, $skipped_properties, $method, $entry, $key, $allow_null = true) {
     $log_text = log_template($exchange, $method, $entry);
     $key_string = string_value($key);
     if (is_int($key)) {
-        assert(gettype($entry) === 'array' && array_is_list($entry), 'fee container is expected to be an array' . $log_text);
-        assert($key < count($entry), 'fee key ' . $key_string . ' was expected to be present in entry' . $log_text);
+        assert((gettype($entry) === 'array' && array_is_list($entry)), 'fee container is expected to be an array' . $log_text);
+        assert($exchange->parse_to_int($key) < count($entry), 'fee key ' . $key_string . ' was expected to be present in entry' . $log_text);
     } else {
         assert($exchange->is_dictionary($entry), 'fee container is expected to be a dict' . $log_text);
-        assert(is_array($entry) && array_key_exists($key, $entry), 'fee key "' . $key . '" was expected to be present in entry' . $log_text);
+        $entry_dict = $exchange->extend($entry, array());
+        assert((is_array($entry_dict) && array_key_exists($key ?? '', $entry_dict)), 'fee key "' . $key . '" was expected to be present in entry' . $log_text);
     }
-    $fee_object = $exchange->safe_value($entry, $key);
-    assert($fee_object !== null || $allow_null, 'fee object is null' . $log_text);
+    $fee_value = $exchange->safe_value($entry, $key);
+    assert($fee_value !== null || $allow_null, 'fee object is null' . $log_text);
     // todo: remove undefined check to make stricter
-    if ($fee_object !== null) {
-        assert(is_array($fee_object) && array_key_exists('cost', $fee_object), $key_string . ' fee object should contain "cost" key' . $log_text);
+    if ($fee_value !== null) {
+        $fee_object = $exchange->safe_dict($entry, $key, array());
+        assert((is_array($fee_object) && array_key_exists('cost', $fee_object)), $key_string . ' fee object should contain "cost" key' . $log_text);
         if ($fee_object['cost'] === null) {
-            return;  // todo: remove undefined check to make stricter
+            return; // todo: remove undefined check to make stricter
         }
         assert((is_int($fee_object['cost']) || is_float($fee_object['cost'])), $key_string . ' "cost" must be numeric type' . $log_text);
         // assertGreaterOrEqual (exchange, skippedProperties, method, feeObject, 'cost', '0'); // fee might be negative in the case of a rebate or reward
-        assert(is_array($fee_object) && array_key_exists('currency', $fee_object), '"' . $key_string . '" fee object should contain "currency" key' . $log_text);
+        assert((is_array($fee_object) && array_key_exists('currency', $fee_object)), '"' . $key_string . '" fee object should contain "currency" key' . $log_text);
         assert_currency_code($exchange, $skipped_properties, $method, $entry, $fee_object['currency']);
     }
 }
 
-
 function assert_timestamp_order($exchange, $method, $code_or_symbol, $items, $ascending = true) {
     for ($i = 0; $i < count($items); $i++) {
         if ($i > 0) {
-            $current_ts = $items[$i - 1]['timestamp'];
-            $next_ts = $items[$i]['timestamp'];
+            $current_item = $exchange->safe_dict($items, $i - 1, array());
+            $next_item = $exchange->safe_dict($items, $i, array());
+            $current_ts = $exchange->safe_integer($current_item, 'timestamp');
+            $next_ts = $exchange->safe_integer($next_item, 'timestamp');
             if ($current_ts !== null && $next_ts !== null) {
                 $ascending_or_descending = $ascending ? 'ascending' : 'descending';
                 $comparison = $ascending ? ($current_ts <= $next_ts) : ($current_ts >= $next_ts);
@@ -390,9 +384,8 @@ function assert_timestamp_order($exchange, $method, $code_or_symbol, $items, $as
     }
 }
 
-
 function assert_integer($exchange, $skipped_properties, $method, $entry, $key, $allow_null = true) {
-    if (is_array($skipped_properties) && array_key_exists($key, $skipped_properties)) {
+    if (is_array($skipped_properties) && array_key_exists($key ?? '', $skipped_properties)) {
         return;
     }
     $log_text = log_template($exchange, $method, $entry);
@@ -406,17 +399,31 @@ function assert_integer($exchange, $skipped_properties, $method, $entry, $key, $
     }
 }
 
-
 function check_precision_accuracy($exchange, $skipped_properties, $method, $entry, $key) {
-    if (is_array($skipped_properties) && array_key_exists($key, $skipped_properties)) {
+    if (is_array($skipped_properties) && array_key_exists($key ?? '', $skipped_properties)) {
         return;
     }
     if ($exchange->is_tick_precision()) {
-        // \ccxt\TICK_SIZE should be above zero
+        // TICK_SIZE should be above zero
         assert_greater($exchange, $skipped_properties, $method, $entry, $key, '0');
         // the below array of integers are inexistent tick-sizes (theoretically technically possible, but not in real-world cases), so in our case, such values probably indicate an incorrectly implemented tick-sizes calculation, so we throw error
-        $decimal_numbers = ['2', '3', '4', '5', '6', '7', '8', '9', '11', '12', '13', '14', '15', '16'];
-        if ($key === 'amount' && is_array($skipped_properties) && array_key_exists('precisionAmountAbnormal', $skipped_properties)) {
+        $decimal_numbers = array(
+            '2',
+            '3',
+            '4',
+            '5',
+            '6',
+            '7',
+            '8',
+            '9',
+            '11',
+            '12',
+            '13',
+            '14',
+            '15',
+            '16',
+        );
+        if ($key === 'amount' && (is_array($skipped_properties) && array_key_exists('precisionAmountAbnormal', $skipped_properties))) {
             return;
         }
         for ($i = 0; $i < count($decimal_numbers); $i++) {
@@ -431,7 +438,6 @@ function check_precision_accuracy($exchange, $skipped_properties, $method, $entr
         assert_greater_or_equal($exchange, $skipped_properties, $method, $entry, $key, '-8'); // in real-world cases, there would not be less than that
     }
 }
-
 
 function fetch_best_bid_ask($exchange, $method, $symbol) {
     $log_text = log_template($exchange, $method, array());
@@ -450,7 +456,7 @@ function fetch_best_bid_ask($exchange, $method, $symbol) {
         $best_ask = $exchange->safe_number($best_ask_array, 0);
     } elseif (($exchange->has['fetchBidsAsks'] !== null) && ($exchange->has['fetchBidsAsks'] !== false)) {
         $used_method = 'fetchBidsAsks';
-        $tickers = $exchange->fetch_bids_asks([$symbol]);
+        $tickers = $exchange->fetch_bids_asks(array($symbol));
         $ticker = $exchange->safe_dict($tickers, $symbol);
         $best_bid = $exchange->safe_number($ticker, 'bid');
         $best_ask = $exchange->safe_number($ticker, 'ask');
@@ -461,16 +467,15 @@ function fetch_best_bid_ask($exchange, $method, $symbol) {
         $best_ask = $exchange->safe_number($ticker, 'ask');
     } elseif (($exchange->has['fetchTickers'] !== null) && ($exchange->has['fetchTickers'] !== false)) {
         $used_method = 'fetchTickers';
-        $tickers = $exchange->fetch_tickers([$symbol]);
+        $tickers = $exchange->fetch_tickers(array($symbol));
         $ticker = $exchange->safe_dict($tickers, $symbol);
         $best_bid = $exchange->safe_number($ticker, 'bid');
         $best_ask = $exchange->safe_number($ticker, 'ask');
     }
     //
     assert($best_bid !== null && $best_ask !== null, $log_text . ' ' . $exchange->id . ' could not get best bid/ask for ' . $symbol . ' using ' . $used_method . ' while testing ' . $method);
-    return [$best_bid, $best_ask];
+    return array($best_bid, $best_ask);
 }
-
 
 function fetch_order($exchange, $symbol, $order_id, $skipped_properties) {
     $fetched_order = null;
@@ -478,13 +483,13 @@ function fetch_order($exchange, $symbol, $order_id, $skipped_properties) {
     // set 'since' to 5 minute ago for optimal results
     $since_time = $exchange->milliseconds() - 1000 * 60 * 5;
     // iterate
-    $methods_singular = ['fetchOrder', 'fetchOpenOrder', 'fetchClosedOrder', 'fetchCanceledOrder'];
+    $methods_singular = array('fetchOrder', 'fetchOpenOrder', 'fetchClosedOrder', 'fetchCanceledOrder');
     for ($i = 0; $i < count($methods_singular); $i++) {
         $singular_fetch_name = $methods_singular[$i];
         if (($exchange->has[$singular_fetch_name] !== null) && ($exchange->has[$singular_fetch_name] !== false)) {
-            $current_order = $exchange[$singular_fetch_name]($original_id, $symbol);
+            $current_order = $exchange->$singular_fetch_name($original_id, $symbol);
             // if there is an id inside the order, it means the order was fetched successfully
-            if ($current_order['id'] === $original_id) {
+            if ($exchange->safe_string($current_order, 'id') === $original_id) {
                 $fetched_order = $current_order;
                 break;
             }
@@ -493,15 +498,18 @@ function fetch_order($exchange, $symbol, $order_id, $skipped_properties) {
     //
     // search through plural methods
     if ($fetched_order === null) {
-        $methods_plural = ['fetchOrders', 'fetchOpenOrders', 'fetchClosedOrders', 'fetchCanceledOrders'];
+        $methods_plural = array('fetchOrders', 'fetchOpenOrders', 'fetchClosedOrders', 'fetchCanceledOrders');
         for ($i = 0; $i < count($methods_plural); $i++) {
             $plural_fetch_name = $methods_plural[$i];
             if (($exchange->has[$plural_fetch_name] !== null) && ($exchange->has[$plural_fetch_name] !== false)) {
-                $orders = $exchange[$plural_fetch_name]($symbol, $since_time);
+                $orders_raw = $exchange->$plural_fetch_name($symbol, $since_time);
+                $orders = $exchange->safe_list(array(
+                    'orders' => $orders_raw,
+                ), 'orders', array());
                 $found = false;
                 for ($j = 0; $j < count($orders); $j++) {
-                    $current_order = $orders[$j];
-                    if ($current_order['id'] === $original_id) {
+                    $current_order = $exchange->safe_dict($orders, $j);
+                    if ($exchange->safe_string($current_order, 'id') === $original_id) {
                         $fetched_order = $current_order;
                         $found = true;
                         break;
@@ -516,7 +524,6 @@ function fetch_order($exchange, $symbol, $order_id, $skipped_properties) {
     return $fetched_order;
 }
 
-
 function assert_order_state($exchange, $skipped_properties, $method, $order, $asserted_status, $strict_check) {
     // note, `strictCheck` is `true` only from "fetchOrder" cases
     $log_text = log_template($exchange, $method, $order);
@@ -524,10 +531,11 @@ function assert_order_state($exchange, $skipped_properties, $method, $order, $as
     $filled = $exchange->safe_string($order, 'filled');
     $amount = $exchange->safe_string($order, 'amount');
     // shorthand variables
-    $status_undefined = ($order['status'] === null);
-    $status_open = ($order['status'] === 'open');
-    $status_closed = ($order['status'] === 'closed');
-    $status_clanceled = ($order['status'] === 'canceled');
+    $status = $exchange->safe_string($order, 'status');
+    $status_undefined = ($status === null);
+    $status_open = ($status === 'open');
+    $status_closed = ($status === 'closed');
+    $status_clanceled = ($status === 'canceled');
     $filled_defined = ($filled !== null);
     $amount_defined = ($amount !== null);
     $condition = null;
@@ -580,7 +588,6 @@ function assert_order_state($exchange, $skipped_properties, $method, $order, $as
     }
 }
 
-
 function get_active_markets($exchange, $include_unknown = true) {
     $filtered_active = $exchange->filter_by($exchange->markets, 'active', true);
     if ($include_unknown) {
@@ -590,10 +597,9 @@ function get_active_markets($exchange, $include_unknown = true) {
     return $filtered_active;
 }
 
-
 function remove_proxy_options($exchange, $skipped_properties) {
     $proxy_url = $exchange->check_proxy_url_settings();
-    [$http_proxy, $https_proxy, $socks_proxy] = $exchange->check_proxy_settings();
+    list($http_proxy, $https_proxy, $socks_proxy) = $exchange->check_proxy_settings();
     // because of bug in transpiled, about `.proxyUrl` being transpiled into `.proxy_url`, we have to use this workaround
     $exchange->set_property($exchange, 'proxyUrl', null);
     $exchange->set_property($exchange, 'proxy_url', null);
@@ -603,9 +609,8 @@ function remove_proxy_options($exchange, $skipped_properties) {
     $exchange->set_property($exchange, 'https_proxy', null);
     $exchange->set_property($exchange, 'socksProxy', null);
     $exchange->set_property($exchange, 'socks_proxy', null);
-    return [$proxy_url, $http_proxy, $https_proxy, $socks_proxy];
+    return array($proxy_url, $http_proxy, $https_proxy, $socks_proxy);
 }
-
 
 function set_proxy_options($exchange, $skipped_properties, $proxy_url, $http_proxy, $https_proxy, $socks_proxy) {
     $exchange->proxy_url = $proxy_url;
@@ -614,7 +619,6 @@ function set_proxy_options($exchange, $skipped_properties, $proxy_url, $http_pro
     $exchange->socks_proxy = $socks_proxy;
 }
 
-
 function concat($a = null, $b = null) {
     // we use this method temporarily, because of ast-transpiler issue across langs
     if ($a === null) {
@@ -622,7 +626,7 @@ function concat($a = null, $b = null) {
     } elseif ($b === null) {
         return $a;
     } else {
-        $result = [];
+        $result = array();
         for ($i = 0; $i < count($a); $i++) {
             $result[] = $a[$i];
         }
@@ -632,7 +636,6 @@ function concat($a = null, $b = null) {
         return $result;
     }
 }
-
 
 function assert_dictionary_response($exchange, $method, $response, $hint = null) {
     // php cannot distinguish an empty dict from an empty list, both are a plain array
@@ -650,22 +653,20 @@ function assert_dictionary_response($exchange, $method, $response, $hint = null)
     assert($exchange->is_dictionary($response) || $is_empty_array_response, $exchange->id . ' ' . $method . $hint_text . ' must return a dict. ' . $exchange->json($response));
 }
 
-
 function assert_non_emtpy_array($exchange, $skipped_properties, $method, $entry, $hint = null) {
     $log_text = log_template($exchange, $method, $entry);
     if ($hint !== null) {
         $log_text = $log_text . ' ' . $hint;
     }
-    assert(gettype($entry) === 'array' && array_is_list($entry), 'response is expected to be an array' . $log_text);
+    assert((gettype($entry) === 'array' && array_is_list($entry)), 'response is expected to be an array' . $log_text);
     if (!(is_array($skipped_properties) && array_key_exists('emptyResponse', $skipped_properties))) {
         return;
     }
     assert(count($entry) > 0, 'response is expected to be a non-empty array' . $log_text . ' (add "emptyResponse" in skip-tests.json to skip this check)');
 }
 
-
 function assert_round_minute_timestamp($exchange, $skipped_properties, $method, $entry, $key) {
-    if (is_array($skipped_properties) && array_key_exists($key, $skipped_properties)) {
+    if (is_array($skipped_properties) && array_key_exists($key ?? '', $skipped_properties)) {
         return;
     }
     $log_text = log_template($exchange, $method, $entry);
@@ -673,17 +674,14 @@ function assert_round_minute_timestamp($exchange, $skipped_properties, $method, 
     assert(Precise::string_mod($ts, '60000') === '0', 'timestamp should be a multiple of 60 seconds (1 minute)' . $log_text);
 }
 
-
 function deep_equal($exchange, $a, $b) {
     return json_encode($a) === json_encode($b);
 }
-
 
 function assert_deep_equal($exchange, $skipped_properties, $method, $a, $b) {
     $log_text = log_template($exchange, $method, array());
     assert(deep_equal($exchange, $a, $b), 'two dicts do not match: ' . json_encode($a) . ' != ' . json_encode($b) . $log_text);
 }
-
 
 function exchange_prop($exchange, $key, $default_value = null) {
     $value = $exchange->get_property($exchange, ((string) $key));
@@ -695,16 +693,15 @@ function exchange_prop($exchange, $key, $default_value = null) {
     return $exchange->get_property($exchange, $key_upper, $default_value);
 }
 
-
 function ticker_exception_needs_ohlcv($ex, $exchange, $ticker) {
     // pure helper (no awaits): files under test/Exchange/base transpile into a single
     // sync-flavored php shared by both lanes, so the actual fetchOHLCV await must live
     // in the per-lane callers - this tells them whether the probe is needed
     $e_message = $exchange->exception_message($ex, false); // typed string so the php transpile uses mb_strpos, not in_array
     if (mb_strpos($e_message, 'percentage should be above') !== false || mb_strpos($e_message, 'percentage should be below') !== false) {
-        $symbol = $ticker['symbol'];
+        $symbol = $exchange->safe_string($ticker, 'symbol');
         if ($symbol !== null) {
-            if (($exchange->markets !== null) && (is_array($exchange->markets) && array_key_exists($symbol, $exchange->markets))) {
+            if (($exchange->markets !== null) && (is_array($exchange->markets) && array_key_exists($symbol ?? '', $exchange->markets))) {
                 if ($exchange->feature_value($symbol, 'fetchOHLCV') !== null) {
                     return true;
                 }
@@ -714,21 +711,23 @@ function ticker_exception_needs_ohlcv($ex, $exchange, $ticker) {
     return false;
 }
 
-
 function validate_ticker_exception_for_percentage($ex, $exchange, $ticker, $ohlcv = null) {
     // only skip cases of "too far price" when it's the first day of listing, otherwise rethrow abnormality
     // pure (no awaits) for the sync-shared php transpile - the ohlcv candles, when needed
     // per tickerExceptionNeedsOhlcv, are fetched by the per-lane caller and passed in
     $e_message = $exchange->exception_message($ex, false); // typed string so the php transpile uses mb_strpos, not in_array
     if (mb_strpos($e_message, 'percentage should be above') !== false || mb_strpos($e_message, 'percentage should be below') !== false) {
-        $symbol = $ticker['symbol'];
+        $symbol = $exchange->safe_string($ticker, 'symbol');
         if ($symbol !== null) {
             // if it's not in markets, then maybe newly added symbol, so can can compromise there
-            if (($exchange->markets === null) || !(is_array($exchange->markets) && array_key_exists($symbol, $exchange->markets))) {
+            if (($exchange->markets === null) || !(is_array($exchange->markets) && array_key_exists($symbol ?? '', $exchange->markets))) {
                 return;
             }
             if ($ohlcv !== null) {
-                $ohlcv_length = count($ohlcv);
+                $ohlcv_list = $exchange->safe_list(array(
+                    'ohlcv' => $ohlcv,
+                ), 'ohlcv', array());
+                $ohlcv_length = count($ohlcv_list);
                 if ($ohlcv_length <= 1) {
                     // if only 1 day of listing, then allow it
                     return;

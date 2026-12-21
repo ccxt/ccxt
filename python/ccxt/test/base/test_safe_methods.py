@@ -27,9 +27,11 @@ def helper_default_input_dict():
         'dict': {
             'a': 1,
         },
-        'listOfDicts': [{
-    'a': 1,
-}],
+        'listOfDicts': [
+            {
+                'a': 1,
+            },
+        ],
         'str': 'heLlo',
         'strNumber': '3',
         'zeroNumeric': 0,
@@ -43,7 +45,6 @@ def helper_default_input_dict():
         'tiny': 0.5,
         'largeInt': 1000000000000000,
     }
-
 
 def test_safe_string():
     exchange = ccxt.Exchange({
@@ -70,11 +71,11 @@ def test_safe_string():
     # With defaults
     assert exchange.safe_string(input_dict, 'nonexistent', 'MiXed_Case') == 'MiXed_Case', 'safeString failed for nonexistent key with default'
     # the below fails in other langs
-    # # @ts-expect-error
+    # // @ts-expect-error
     # assert (exchange.safeString (inputDict, 'nonexistent', 1) === 1, 'safeString failed for nonexistent key with default integer');
-    # # @ts-expect-error
+    # // @ts-expect-error
     # assert (exchange.safeString (inputDict, 'nonexistent', true) === true, 'safeString failed for nonexistent key with default bool');
-    # # @ts-expect-error
+    # // @ts-expect-error
     # assert (exchange.safeString (inputDict, 'nonexistent', 0.2) === 0.2 , 'safeString failed for nonexistent key with default float');
     # safeString2
     assert exchange.safe_string_2(input_dict, 'a', 'i') == '1'
@@ -147,7 +148,6 @@ def test_safe_string():
     # With defaults
     assert exchange.safe_string_upper_n(input_dict, ['a', 'b', 'nonexistent'], 'MiXed_Case') == 'MiXed_Case'
 
-
 def test_safe_value():
     exchange = ccxt.Exchange({
         'id': 'sampleex',
@@ -161,7 +161,7 @@ def test_safe_value():
     # safeValue
     assert exchange.safe_value(input_dict, 'i') == 1
     assert exchange.safe_value(input_dict, 'f') == 0.123
-    assert exchange.safe_value(input_dict, 'bool')
+    assert exchange.safe_value(input_dict, 'bool') is True
     assert equals(exchange.safe_value(input_dict, 'list'), compare_list)
     dict_object = exchange.safe_value(input_dict, 'dict')
     assert equals(dict_object, compare_dict)
@@ -171,7 +171,7 @@ def test_safe_value():
     # safeValue2
     assert exchange.safe_value_2(input_dict, 'a', 'i') == 1
     assert exchange.safe_value_2(input_dict, 'a', 'f') == 0.123
-    assert exchange.safe_value_2(input_dict, 'a', 'bool')
+    assert exchange.safe_value_2(input_dict, 'a', 'bool') is True
     assert equals(exchange.safe_value_2(input_dict, 'a', 'list'), compare_list)
     dict_object = exchange.safe_value_2(input_dict, 'a', 'dict')
     assert equals(dict_object, compare_dict)
@@ -181,14 +181,13 @@ def test_safe_value():
     # safeValueN
     assert exchange.safe_value_n(input_dict, ['a', 'b', 'i']) == 1
     assert exchange.safe_value_n(input_dict, ['a', 'b', 'f']) == 0.123
-    assert exchange.safe_value_n(input_dict, ['a', 'b', 'bool'])
+    assert exchange.safe_value_n(input_dict, ['a', 'b', 'bool']) is True
     assert equals(exchange.safe_value_n(input_dict, ['a', 'b', 'list']), compare_list)
     dict_object = exchange.safe_value_n(input_dict, ['a', 'b', 'dict'])
     assert equals(dict_object, compare_dict)
     assert exchange.safe_value_n(input_dict, ['a', 'b', 'str']) == 'heLlo'
     assert exchange.safe_value_n(input_dict, ['a', 'b', 'strNumber']) == '3'
     assert exchange.safe_value_n(input_list, [3, 2, 0]) == 'Hi'
-
 
 def test_safe_dict():
     exchange = ccxt.Exchange({
@@ -219,7 +218,6 @@ def test_safe_dict():
     assert list_object is None
     assert exchange.safe_dict_n(input_list, [3, 2, 1]) is None
 
-
 def test_safe_list():
     exchange = ccxt.Exchange({
         'id': 'sampleex',
@@ -230,9 +228,9 @@ def test_safe_list():
     assert exchange.safe_list(input_dict, 'dict') is None
     assert exchange.safe_list(input_list, 1) is None
     array_of_dicts = exchange.safe_list(input_dict, 'listOfDicts')
-    assert(equals(array_of_dicts[0], {
+    assert equals((array_of_dicts)[0], {
         'a': 1,
-    }))
+    })
     # safeList2
     assert exchange.safe_list_2(input_dict, 'a', 'dict') is None
     # @ts-expect-error
@@ -240,7 +238,6 @@ def test_safe_list():
     # safeListN
     assert exchange.safe_list_n(input_dict, ['a', 'b', 'dict']) is None
     assert exchange.safe_list_n(input_list, [3, 2, 1]) is None
-
 
 def test_safe_integer():
     exchange = ccxt.Exchange({
@@ -295,7 +292,6 @@ def test_safe_integer():
     assert exchange.safe_integer_product_n(input_dict, ['a', 'b', 'tiny'], 0.000001) == 0
     assert exchange.safe_integer_product_n(input_dict, ['a', 'b', 'largeInt'], 1000) == 1000000000000000000
 
-
 def test_safe_timestamp():
     exchange = ccxt.Exchange({
         'id': 'sampleex',
@@ -321,7 +317,6 @@ def test_safe_timestamp():
     assert exchange.safe_timestamp_n(input_dict, ['a', 'b', 'strNumber']) == 3000
     assert exchange.safe_timestamp_n(input_list, [3, 2, 1]) == 2000
     assert exchange.safe_timestamp_n(input_dict, ['a', 'b', 'largeInt']) == 1000000000000000000
-
 
 def test_safe_float():
     exchange = ccxt.Exchange({
@@ -376,7 +371,6 @@ def test_safe_float():
     assert exchange.safe_float_n(None, ['a', 'b', 'i']) is None, 'safeFloatN failed for undefined container'
     assert exchange.safe_float_n(input_list, [5, 6]) is None, 'safeFloatN failed for out-of-range list indices'
 
-
 def test_safe_number():
     exchange = ccxt.Exchange({
         'id': 'sampleex',
@@ -410,7 +404,6 @@ def test_safe_number():
     assert exchange.safe_number_omit_zero(input_dict, 'floatNumeric') is not None
     assert exchange.safe_number_omit_zero(input_dict, 'floatString') is not None
 
-
 def test_safe_bool():
     exchange = ccxt.Exchange({
         'id': 'sampleex',
@@ -418,15 +411,81 @@ def test_safe_bool():
     input_dict = helper_default_input_dict()
     input_list = ['Hi', 2]
     # safeBool
-    assert exchange.safe_bool(input_dict, 'bool')
+    assert exchange.safe_bool(input_dict, 'bool') is True
     assert exchange.safe_bool(input_list, 1) is None
     # safeBool2
-    assert exchange.safe_bool_2(input_dict, 'a', 'bool')
+    assert exchange.safe_bool_2(input_dict, 'a', 'bool') is True
     assert exchange.safe_bool_2(input_list, 2, 1) is None
     # safeBoolN
-    assert exchange.safe_bool_n(input_dict, ['a', 'b', 'bool'])
+    assert exchange.safe_bool_n(input_dict, ['a', 'b', 'bool']) is True
     assert exchange.safe_bool_n(input_list, [3, 2, 1]) is None
 
+def test_normalization_shortcuts():
+    exchange = ccxt.Exchange({
+        'id': 'sampleexchange',
+    })
+    trade_input = {
+        'price': '2.5',
+        'amount': '4.1',
+    }
+    trade = exchange.safe_trade(trade_input)
+    assert exchange.safe_number(trade, 'cost') == 10.25
+    fee = exchange.safe_dict(trade, 'fee')
+    # Typed wrappers may represent an empty fee as null.
+    assert exchange.safe_number(fee, 'cost') is None
+    assert exchange.safe_string(fee, 'currency') is None
+    trade_fees = exchange.safe_list(trade, 'fees')
+    assert trade_fees is not None
+    assert exchange.is_empty(trade_fees)
+    with_fee_input = {
+        'cost': '7.5',
+        'fee': {
+            'cost': '0.5',
+            'currency': 'USD',
+        },
+    }
+    with_fee = exchange.safe_trade(with_fee_input)
+    assert exchange.safe_number(with_fee, 'cost') == 7.5
+    fees = exchange.safe_list(with_fee, 'fees')
+    single_fee = exchange.safe_dict(fees, 0)
+    assert exchange.safe_number(single_fee, 'cost') == 0.5
+    order_input = {
+        'type': 'market',
+        'filled': '2',
+        'average': '3.25',
+        'trades': [],
+    }
+    order = exchange.safe_order(order_input)
+    assert exchange.safe_number(order, 'cost') == 6.5
+    assert exchange.safe_string(order, 'timeInForce') == 'IOC'
+    order_trades = exchange.safe_list(order, 'trades')
+    order_fees = exchange.safe_list(order, 'fees')
+    assert order_trades is not None
+    assert order_fees is not None
+    assert exchange.is_empty(order_trades)
+    assert exchange.is_empty(order_fees)
+    triggered_input = {
+        'type': 'market',
+        'triggerPrice': '25.5',
+        'fee': {
+            'cost': '1.5',
+        },
+    }
+    triggered = exchange.safe_order(triggered_input)
+    assert exchange.safe_string(triggered, 'timeInForce') is None
+    assert exchange.safe_number(triggered, 'triggerPrice') == 25.5
+    triggered_fees = exchange.safe_list(triggered, 'fees')
+    triggered_fee = exchange.safe_dict(triggered_fees, 0)
+    assert exchange.safe_number(triggered_fee, 'cost') == 1.5
+    ticker_input = {
+        'last': '12.5',
+        'baseVolume': '10',
+        'symbol': 'BTC/USD',
+    }
+    ticker = exchange.safe_ticker(ticker_input)
+    assert exchange.safe_number(ticker, 'vwap') is None
+    assert exchange.safe_number(ticker, 'last') == 12.5
+    assert exchange.safe_string(ticker, 'symbol') == 'BTC/USD'
 
 def test_cache_safe_calls():
     exchange = ccxt.Exchange({
@@ -444,7 +503,7 @@ def test_cache_safe_calls():
     # Test cache types - ArrayCacheByTimestamp
     array_cache_by_timestamp = ArrayCacheByTimestamp(100)
     array_cache_by_timestamp.append([1000, 50000, 1, 2, 3])
-    array_cache_by_timestamp_data = exchange.safe_value(array_cache_by_timestamp, 'Data')
+    array_cache_by_timestamp_data = exchange.safe_list(array_cache_by_timestamp, 'Data')
     cache_by_timestamp_data = array_cache_by_timestamp_data if array_cache_by_timestamp_data is not None else array_cache_by_timestamp
     assert len(cache_by_timestamp_data) > 0
     # Test cache types - ArrayCacheBySymbolById
@@ -456,9 +515,10 @@ def test_cache_safe_calls():
     })
     # Use direct property access for object attributes
     array_cache_by_symbol_by_id_hashmap = array_cache_by_symbol_by_id.hashmap
-    assert array_cache_by_symbol_by_id_hashmap['ETH/USDT'] is not None
-    assert array_cache_by_symbol_by_id_hashmap['ETH/USDT']['order2'] is not None
-    array_cache_by_symbol_by_id_data = exchange.safe_value(array_cache_by_symbol_by_id, 'Data')
+    eth_order_bucket = exchange.safe_dict(array_cache_by_symbol_by_id_hashmap, 'ETH/USDT')
+    assert eth_order_bucket is not None
+    assert eth_order_bucket['order2'] is not None
+    array_cache_by_symbol_by_id_data = exchange.safe_list(array_cache_by_symbol_by_id, 'Data')
     cache_by_symbol_by_id_data = array_cache_by_symbol_by_id_data if array_cache_by_symbol_by_id_data is not None else array_cache_by_symbol_by_id
     assert len(cache_by_symbol_by_id_data) > 0
     # Test cache types - ArrayCacheBySymbolBySide
@@ -471,7 +531,7 @@ def test_cache_safe_calls():
     # Use direct property access for object attributes
     array_cache_by_symbol_by_side_hashmap = array_cache_by_symbol_by_side.hashmap
     assert array_cache_by_symbol_by_side_hashmap['BNB/USDT'] is not None
-    array_cache_by_symbol_by_side_data = exchange.safe_value(array_cache_by_symbol_by_side, 'Data')
+    array_cache_by_symbol_by_side_data = exchange.safe_list(array_cache_by_symbol_by_side, 'Data')
     cache_by_symbol_by_side_data = array_cache_by_symbol_by_side_data if array_cache_by_symbol_by_side_data is not None else array_cache_by_symbol_by_side
     assert len(cache_by_symbol_by_side_data) > 0
     # Test map[string]map[string]interface{} (ArrayCache.hashmap)
@@ -517,7 +577,6 @@ def test_cache_safe_calls():
     assert retrieved_array_cache_by_symbol_by_side_hashmap is not None
     assert exchange.safe_value(cache_by_side_map, 'NONEXISTENT') is None
 
-
 def test_safe_methods():
     test_safe_string()
     test_safe_value()
@@ -529,3 +588,4 @@ def test_safe_methods():
     test_safe_number()
     test_safe_bool()
     test_cache_safe_calls()
+    test_normalization_shortcuts()

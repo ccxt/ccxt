@@ -37,7 +37,7 @@ async def test_watch_trades_for_symbols(exchange, skipped_properties, symbols):
         if (success) and (response is not None):
             assert isinstance(response, list), log_text + 'must return an array. ' + exchange.json(response)
             for i in range(0, len(response)):
-                trade = response[i]
+                trade = exchange.safe_dict(response, i, {})
                 symbol = trade['symbol']
                 assert symbol is not None, log_text + 'returned a trade without a symbol ' + exchange.json(trade)
                 test_trade(exchange, skipped_properties, method, trade, symbol, now, True)

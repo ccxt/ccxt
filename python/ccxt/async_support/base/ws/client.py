@@ -14,8 +14,8 @@ except ImportError:
     def json_dumps(message):
         return json.dumps(message, separators=(',', ':'))
 
-from asyncio import sleep, ensure_future, wait_for, TimeoutError, BaseEventLoop, Future as asyncioFuture
-from ccxt import Exchange, NetworkError, RequestTimeout
+from asyncio import sleep, ensure_future, wait_for, gather, shield, current_task, TimeoutError, BaseEventLoop, Future as asyncioFuture
+from ccxt import Exchange, ExchangeClosedByUser, NetworkError, RequestTimeout
 from ccxt.async_support.base.ws.future import Future
 from ccxt.async_support.base.ws.functions import gunzip, inflate, is_json_encoded_object
 from typing import Dict
@@ -58,6 +58,7 @@ class Client(object):
     inflate = False
     throttle = None
     connecting = False
+    open_task = None
     asyncio_loop: BaseEventLoop = None
     ping_looper = None
     decompressBinary = True  # decompress binary messages by default
@@ -188,6 +189,8 @@ class Client(object):
             return 'connection reset'
 
     def receive_loop(self):
+        if self.error:
+            return
         if self.verbose:
             self.log(Exchange.iso8601(Exchange.milliseconds()), 'receive loop')
         if not self.closed():
@@ -198,6 +201,8 @@ class Client(object):
                     message, size = self.buffer.popleft()
                     size_delta += size + MSG_SIZE_OVERHEAD
                     self.handle_message(message)
+                    if self.error:
+                        return
                 # we must update the size of the last message inside WebSocketDataQueue
                 # self.receive() calls WebSocketDataQueue.read() that calls WebSocketDataQueue._read_from_buffer()
                 # which updates the size of the buffer, the _size will overflow and pause the transport
@@ -214,9 +219,13 @@ class Client(object):
                     # raise CancelledError inside this callback, so just stop
                     return
                 exception = resolved.exception()
+                if self.error:
+                    return
                 if exception is None:
-                    self.handle_message(resolved.result())
-                    self.asyncio_loop.call_soon(self.receive_loop)
+                    message = resolved.result()
+                    self.handle_message(message)
+                    if not self.error and message.type != WSMsgType.CLOSE:
+                        self.asyncio_loop.call_soon(self.receive_loop)
                 else:
                     error = NetworkError(str(exception))
                     if self.verbose:
@@ -232,12 +241,19 @@ class Client(object):
         # exponential backoff for consequent connections if necessary
         if backoff_delay:
             await sleep(backoff_delay)
+        if self.error:
+            return
         if self.verbose:
             self.log(Exchange.iso8601(Exchange.milliseconds()), 'connecting to', self.url, 'with timeout', self.connectionTimeout, 'ms')
         self.connectionStarted = Exchange.milliseconds()
         try:
-            coroutine = self.create_connection(session)
-            self.connection = await wait_for(coroutine, timeout=int(self.connectionTimeout / 1000))
+            # Keep ownership even when wait_for discards a late result on cancellation.
+            async def dial():
+                self.connection = await self.create_connection(session)
+
+            await wait_for(dial(), timeout=int(self.connectionTimeout / 1000))
+            if self.error:
+                return
             self.connecting = False
             self.connectionEstablished = Exchange.milliseconds()
             self.isConnected = True
@@ -245,10 +261,14 @@ class Client(object):
                 self.log(Exchange.iso8601(Exchange.milliseconds()), 'connected')
             self.connected.resolve(self.url)
             self.on_connected_callback(self)
+            if self.error:
+                return
             # run both loops forever
             self.ping_looper = ensure_future(self.ping_loop(), loop=self.asyncio_loop)
             self.asyncio_loop.call_soon(self.receive_loop)
         except TimeoutError:
+            if self.error:
+                return
             # connection timeout
             self.dial_failed = True
             error = RequestTimeout('Connection timeout')
@@ -256,6 +276,8 @@ class Client(object):
                 self.log(Exchange.iso8601(Exchange.milliseconds()), 'RequestTimeout', error)
             self.on_error(error)
         except Exception as e:
+            if self.error:
+                return
             # connection failed or rejected (ConnectionRefusedError, ClientConnectorError)
             self.dial_failed = True
             headers = getattr(e, 'headers', None)
@@ -270,6 +292,13 @@ class Client(object):
             if self.verbose:
                 self.log(Exchange.iso8601(Exchange.milliseconds()), 'NetworkError', error)
             self.on_error(error)
+        finally:
+            self.connecting = False
+            if self.error and not self.closed():
+                connection = self.connection
+                self.connection = None
+                await connection.close()
+            self.open_task = None
 
     @property
     def buffer(self):
@@ -289,26 +318,41 @@ class Client(object):
         return self.connection._conn.protocol._payload._buffer
 
     def connect(self, session, backoff_delay=0):
-        if not self.connection and not self.connecting:
+        if not self.connection and not self.connecting and not self.error:
             self.connecting = True
-            ensure_future(self.open(session, backoff_delay), loop=self.asyncio_loop)
+            self.open_task = ensure_future(self.open(session, backoff_delay), loop=self.asyncio_loop)
         return self.connected
 
+    def _set_error(self, error):
+        cancel_open = self.connecting and self.open_task and self.open_task is not current_task()
+        self.connecting = False
+        self.isConnected = False
+        if not self.error:
+            self.error = error
+        self.connected.reject(self.error)
+        if cancel_open:
+            self.open_task.cancel()
+
     def on_error(self, error):
+        if self.error:
+            return
         if self.verbose:
             self.log(Exchange.iso8601(Exchange.milliseconds()), 'on_error', error)
-        self.error = error
-        self.reject(error)
+        self._set_error(error)
+        self.reset(error)
         self.on_error_callback(self, error)
         if not self.closed():
             ensure_future(self.close(1006), loop=self.asyncio_loop)
 
     def on_close(self, code):
+        if self.error:
+            return
         if self.verbose:
             self.log(Exchange.iso8601(Exchange.milliseconds()), 'on_close', code)
-        if not self.error:
-            self.reject(NetworkError('Connection closed by remote server, closing code ' + str(code)))
+        error = NetworkError('Connection closed by remote server, closing code ' + str(code))
+        self.reset(error)
         self.on_close_callback(self, code)
+        self._set_error(error)
         ensure_future(self.aiohttp_close(), loop=self.asyncio_loop)
 
     def log(self, *args):
@@ -387,9 +431,12 @@ class Client(object):
         # Sec-WebSocket-Extensions offer; servers that don't support it simply ignore it.
         # can be disabled per exchange via options['ws'] = {'compress': 0}
         compress = self.options.get('compress', 15)
+        connect_kwargs = {}
+        if self.options.get('validateServerSsl', True) is False:
+            connect_kwargs['ssl'] = False
         if (self.proxy):
-            return session.ws_connect(self.url, autoping=False, autoclose=False, headers=self.options.get('headers'), compress=compress, proxy=self.proxy, max_msg_size=10485760).__aenter__()
-        return session.ws_connect(self.url, autoping=False, autoclose=False, headers=self.options.get('headers'), compress=compress, max_msg_size=10485760).__aenter__()
+            connect_kwargs['proxy'] = self.proxy
+        return session.ws_connect(self.url, autoping=False, autoclose=False, headers=self.options.get('headers'), compress=compress, max_msg_size=10485760, **connect_kwargs).__aenter__()
 
     async def send(self, message):
         if self.verbose:
@@ -399,18 +446,23 @@ class Client(object):
             send_msg = message
         else:
             send_msg = json_dumps(message)
-        if self.closed():
+        if self.error or self.closed():
             raise ConnectionError('Cannot Send Message: Connection closed before send')
         return await self.connection.send_str(send_msg)
 
     async def close(self, code=1000):
         if self.verbose:
             self.log(Exchange.iso8601(Exchange.milliseconds()), 'closing', code)
+        self._set_error(ExchangeClosedByUser('Connection closed by the user'))
         for future in self.futures.values():
             future.cancel()
         await self.aiohttp_close()
 
     async def aiohttp_close(self):
+        if self.open_task and not self.open_task.done() and self.open_task is not current_task():
+            await shield(gather(self.open_task, return_exceptions=True))
+        if self.open_task and self.open_task.done():
+            self.open_task = None
         # cancel the keepalive before closing the transport, matching the php
         # client's teardown ordering, otherwise a ping tick during the close
         # await writes into the closing transport and raises out of the ping

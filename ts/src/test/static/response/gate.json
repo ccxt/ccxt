@@ -10,6 +10,212 @@
         }
     },
     "methods": {
+        "fetchBalance": [
+            {
+                "description": "stock account not activated",
+                "method": "fetchBalance",
+                "input": [{"stock":true}],
+                "httpResponse": {"label":"","data":{"equity":"0","balance":"0","available":"0","outable":"0","loan_amount":"0","buy_power":"0","leverage":"0","leave_liquidity":"0","leave_liquidity_rate":"0","aee":"0","options_margin":"0","position_market_value":"0","position_pnl":"0","today_pnl":"0","option_position_market_value":"0","option_position_pnl":"0","option_today_pnl":"0","user_exists":false,"margin_enabled":false,"long_borrowing_rate":""},"timestamp":1797846201697},
+                "parsedResponse": {"info":{"label":"","data":{"equity":"0","balance":"0","available":"0","outable":"0","loan_amount":"0","buy_power":"0","leverage":"0","leave_liquidity":"0","leave_liquidity_rate":"0","aee":"0","options_margin":"0","position_market_value":"0","position_pnl":"0","today_pnl":"0","option_position_market_value":"0","option_position_pnl":"0","option_today_pnl":"0","user_exists":false,"margin_enabled":false,"long_borrowing_rate":""},"timestamp":1797846201697},"timestamp":1797846201697,"USDT":{"total":0,"free":0,"debt":0,"used":0},"free":{"USDT":0},"used":{"USDT":0},"total":{"USDT":0},"debt":{"USDT":0}}
+            },
+            {
+                "description": "stock cash balance",
+                "method": "fetchBalance",
+                "input": [{"stock":true}],
+                "httpResponse": {"label":"","data":{"balance":"8000","available":"6500.5","loan_amount":"0","equity":"10000.12"},"timestamp":1783411200000},
+                "parsedResponse": {"info":{"label":"","data":{"balance":"8000","available":"6500.5","loan_amount":"0","equity":"10000.12"},"timestamp":1783411200000},"timestamp":1783411200000,"USDT":{"total":8000,"free":6500.5,"debt":0,"used":1499.5},"free":{"USDT":6500.5},"used":{"USDT":1499.5},"total":{"USDT":8000},"debt":{"USDT":0}}
+            }
+        ],
+        "fetchOrderTrades": [
+            {
+                "description": "stock fills in quote currency",
+                "method": "fetchOrderTrades",
+                "input": ["123","AAPL.US/USD"],
+                "httpResponse": {"label":"","data":{"list":[{"deal_id":90001,"order_id":123,"side":2,"role":"taker","price":"200.10","quantity":"2","value":"400.20","fee":"1.2"}]},"timestamp":1783411200000},
+                "parsedResponse": [{"id":"90001","order":"123","symbol":"AAPL.US/USD","side":"buy","takerOrMaker":"taker","price":200.1,"amount":2,"cost":400.2,"fee":{"currency":"USD","cost":1.2},"info":{"deal_id":90001,"order_id":123,"side":2,"role":"taker","price":"200.10","quantity":"2","value":"400.20","fee":"1.2"},"fees":[{"currency":"USD","cost":1.2}]}]
+            }
+        ],
+        "fetchMarkets": [
+            {
+                "description": "stock share increments and trade modes",
+                "method": "fetchMarkets",
+                "input": [{"stock":true}],
+                "httpResponse": {"label":"","data":{"total_page":1,"list":[{"symbol":"AAPL","exchange":"us","quote_currency":"USD","isin":"US0378331005","asset_type":"STOCK","volume_precision":2,"price_precision":2,"step_order_volume":"0.01","min_order_volume":"0.01","max_order_volume":"1621","min_order_amount":"1","trade_mode":4},{"symbol":"SPY","exchange":"us","quote_currency":"USD","isin":"US78462F1030","asset_type":"ETF","volume_precision":2,"price_precision":2,"step_order_volume":"0.01","min_order_volume":"0.01","max_order_volume":"1621","min_order_amount":"1","trade_mode":5}]},"timestamp":1783411200000},
+                "parsedResponse": [{"id":"AAPL","lowercaseId":null,"symbol":"AAPL.US/USD","base":"AAPL.US","quote":"USD","settle":null,"baseId":"AAPL.US","quoteId":"USD","settleId":null,"type":"spot","spot":true,"margin":false,"swap":false,"future":false,"option":false,"index":false,"active":true,"contract":false,"linear":null,"inverse":null,"subType":null,"taker":null,"maker":null,"contractSize":null,"expiry":null,"expiryDatetime":null,"strike":null,"optionType":null,"precision":{"price":0.01,"amount":0.01},"limits":{"amount":{"min":0.01,"max":1621},"cost":{"min":1,"max":null},"price":{"min":null,"max":null},"leverage":{"min":null,"max":null}},"marginModes":{"cross":null,"isolated":null},"created":null,"info":{"symbol":"AAPL","exchange":"us","quote_currency":"USD","isin":"US0378331005","asset_type":"STOCK","volume_precision":2,"price_precision":2,"step_order_volume":"0.01","min_order_volume":"0.01","max_order_volume":"1621","min_order_amount":"1","trade_mode":4},"stock":true,"tokenized":false,"product":"stock"},{"id":"SPY","lowercaseId":null,"symbol":"SPY.US/USD","base":"SPY.US","quote":"USD","settle":null,"baseId":"SPY.US","quoteId":"USD","settleId":null,"type":"spot","spot":true,"margin":false,"swap":false,"future":false,"option":false,"index":false,"active":false,"contract":false,"linear":null,"inverse":null,"subType":null,"taker":null,"maker":null,"contractSize":null,"expiry":null,"expiryDatetime":null,"strike":null,"optionType":null,"precision":{"price":0.01,"amount":0.01},"limits":{"amount":{"min":0.01,"max":1621},"cost":{"min":1,"max":null},"price":{"min":null,"max":null},"leverage":{"min":null,"max":null}},"marginModes":{"cross":null,"isolated":null},"created":null,"info":{"symbol":"SPY","exchange":"us","quote_currency":"USD","isin":"US78462F1030","asset_type":"ETF","volume_precision":2,"price_precision":2,"step_order_volume":"0.01","min_order_volume":"0.01","max_order_volume":"1621","min_order_amount":"1","trade_mode":5},"stock":true,"tokenized":false,"product":"etf"}]
+            }
+        ],
+        "editOrder": [
+            {
+                "description": "stock amendment acknowledgement",
+                "method": "editOrder",
+                "input": ["123","AAPL.US/USD","limit","buy",2,201.23],
+                "httpResponse": {"label":"","data":{"order_id":123},"timestamp":1783411200000},
+                "parsedResponse": {"id":"123","clientOrderId":null,"symbol":"AAPL.US/USD","side":"buy","status":null,"type":"limit","timeInForce":"DAY","timestamp":null,"datetime":null,"lastUpdateTimestamp":null,"price":201.23,"average":null,"amount":2,"filled":null,"fee":null,"info":{"symbol":"AAPL","volume":"2","side":2,"price_type":"limit","trading_session":"all","time_in_force":"day","price":"201.23","order_id":123},"fees":[],"lastTradeTimestamp":null,"cost":null,"remaining":null,"postOnly":false,"trades":[],"reduceOnly":null,"stopPrice":null,"triggerPrice":null,"takeProfitPrice":null,"stopLossPrice":null}
+            },
+            {
+                "description": "perpetual TP/SL amendment returns an object",
+                "method": "editOrder",
+                "input": ["123","BTC/USDT:USDT","limit","sell",1,50000,{"trigger":true,"triggerPrice":51000}],
+                "httpResponse": {"id":"2133862022557728768"},
+                "parsedResponse": {"id":"2133862022557728768","clientOrderId":null,"timestamp":null,"datetime":null,"lastTradeTimestamp":null,"status":null,"symbol":"BTC/USDT:USDT","type":null,"timeInForce":null,"postOnly":false,"reduceOnly":null,"side":null,"price":null,"triggerPrice":null,"average":null,"amount":null,"cost":null,"filled":null,"remaining":null,"fee":null,"fees":[],"trades":[],"info":{"id":"2133862022557728768"},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null}
+            },
+            {
+                "description": "perpetual TP/SL amendment returns a bare id",
+                "method": "editOrder",
+                "input": ["123","BTC/USDT:USDT","limit","sell",1,50000,{"trigger":true,"triggerPrice":51000}],
+                "httpResponse": "2133862022557728768",
+                "parsedResponse": {"id":"2133862022557728768","clientOrderId":null,"timestamp":null,"datetime":null,"lastTradeTimestamp":null,"status":null,"symbol":"BTC/USDT:USDT","type":null,"timeInForce":null,"postOnly":false,"reduceOnly":null,"side":null,"price":null,"triggerPrice":null,"average":null,"amount":null,"cost":null,"filled":null,"remaining":null,"fee":null,"fees":[],"trades":[],"info":{"id":"2133862022557728768"},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null}
+            }
+        ],
+        "editOrders": [
+            {
+                "description": "mixed batch amendment results",
+                "method": "editOrders",
+                "input": [[{"id":"111","symbol":"BTC/USDT:USDT","type":"limit","side":"buy","price":50000},{"id":"112","symbol":"BTC/USDT:USDT","type":"limit","side":"buy","price":50001}]],
+                "httpResponse": [{"id":"111","status":"open","contract":"BTC_USDT","finish_as":"open","size":"1","left":"1","price":"50000","fill_price":"0","tif":"gtc","succeeded":true},{"id":"112","succeeded":false,"label":"ORDER_NOT_FOUND"}],
+                "parsedResponse": [{"id":"111","clientOrderId":null,"timestamp":null,"datetime":null,"lastTradeTimestamp":null,"status":"open","symbol":"BTC/USDT:USDT","type":"limit","timeInForce":"GTC","postOnly":false,"reduceOnly":null,"side":"buy","price":50000,"triggerPrice":null,"average":null,"amount":1,"cost":0,"filled":0,"remaining":1,"fee":null,"fees":[],"trades":[],"info":{"id":"111","status":"open","contract":"BTC_USDT","finish_as":"open","size":"1","left":"1","price":"50000","fill_price":"0","tif":"gtc","succeeded":true},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null},{"clientOrderId":null,"info":{"id":"112","succeeded":false,"label":"ORDER_NOT_FOUND"},"status":"rejected","id":"112","fees":[],"timestamp":null,"datetime":null,"symbol":null,"type":null,"side":null,"lastTradeTimestamp":null,"lastUpdateTimestamp":null,"price":null,"amount":null,"cost":null,"average":null,"filled":null,"remaining":null,"timeInForce":null,"postOnly":null,"trades":[],"reduceOnly":null,"stopPrice":null,"triggerPrice":null,"takeProfitPrice":null,"stopLossPrice":null,"fee":null}]
+            }
+        ],
+        "cancelOrders": [
+            {
+                "description": "mixed batch cancellation results",
+                "method": "cancelOrders",
+                "input": [["111","112"],"BTC/USDT:USDT"],
+                "httpResponse": [{"id":"111","contract":"BTC_USDT","succeeded":true},{"id":"112","succeeded":false,"label":"ORDER_NOT_FOUND"}],
+                "parsedResponse": [{"id":"111","clientOrderId":null,"timestamp":null,"datetime":null,"lastTradeTimestamp":null,"status":"canceled","symbol":"BTC/USDT:USDT","type":"limit","timeInForce":null,"postOnly":false,"reduceOnly":null,"side":"sell","price":null,"triggerPrice":null,"average":null,"amount":null,"cost":null,"filled":null,"remaining":null,"fee":null,"fees":[],"trades":[],"info":{"id":"111","contract":"BTC_USDT","succeeded":true},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null},{"clientOrderId":null,"info":{"id":"112","succeeded":false,"label":"ORDER_NOT_FOUND"},"status":"rejected","id":"112","fees":[],"timestamp":null,"datetime":null,"symbol":null,"type":null,"side":null,"lastTradeTimestamp":null,"lastUpdateTimestamp":null,"price":null,"amount":null,"cost":null,"average":null,"filled":null,"remaining":null,"timeInForce":null,"postOnly":null,"trades":[],"reduceOnly":null,"stopPrice":null,"triggerPrice":null,"takeProfitPrice":null,"stopLossPrice":null,"fee":null}]
+            }
+        ],
+        "fetchOrder": [
+            {
+                "description": "automatic deleveraging closes the futures order",
+                "method": "fetchOrder",
+                "input": ["111","BTC/USDT:USDT"],
+                "httpResponse": {"id":"111","status":"finished","contract":"BTC_USDT","finish_as":"auto_deleveraged","size":"1","left":"0","price":"50000","fill_price":"50000","tif":"gtc"},
+                "parsedResponse": {"id":"111","clientOrderId":null,"timestamp":null,"datetime":null,"lastTradeTimestamp":null,"status":"closed","symbol":"BTC/USDT:USDT","type":"limit","timeInForce":"GTC","postOnly":false,"reduceOnly":null,"side":"buy","price":50000,"triggerPrice":null,"average":50000,"amount":1,"cost":5,"filled":1,"remaining":0,"fee":null,"fees":[],"trades":[],"info":{"id":"111","status":"finished","contract":"BTC_USDT","finish_as":"auto_deleveraged","size":"1","left":"0","price":"50000","fill_price":"50000","tif":"gtc"},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null}
+            },
+            {
+                "description": "liquidation cancels the resting order",
+                "method": "fetchOrder",
+                "input": ["112","BTC/USDT:USDT"],
+                "httpResponse": {"id":"112","status":"finished","contract":"BTC_USDT","finish_as":"liquidated","size":"1","left":"1","price":"50000","fill_price":"0","tif":"gtc"},
+                "parsedResponse": {"id":"112","clientOrderId":null,"timestamp":null,"datetime":null,"lastTradeTimestamp":null,"status":"canceled","symbol":"BTC/USDT:USDT","type":"limit","timeInForce":"GTC","postOnly":false,"reduceOnly":null,"side":"buy","price":50000,"triggerPrice":null,"average":null,"amount":1,"cost":0,"filled":0,"remaining":1,"fee":null,"fees":[],"trades":[],"info":{"id":"112","status":"finished","contract":"BTC_USDT","finish_as":"liquidated","size":"1","left":"1","price":"50000","fill_price":"0","tif":"gtc"},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null}
+            },
+            {
+                "description": "post-only rejection",
+                "method": "fetchOrder",
+                "input": ["113","BTC/USDT"],
+                "httpResponse": {"id":"113","currency_pair":"BTC_USDT","status":"cancelled","amount":"1","left":"1","price":"50000","side":"buy","type":"limit","finish_as":"poc"},
+                "parsedResponse": {"id":"113","clientOrderId":null,"timestamp":null,"datetime":null,"lastTradeTimestamp":null,"status":"rejected","symbol":"BTC/USDT","type":"limit","timeInForce":null,"postOnly":false,"reduceOnly":null,"side":"buy","price":50000,"triggerPrice":null,"average":null,"amount":1,"cost":0,"filled":0,"remaining":1,"fee":null,"fees":[],"trades":[],"info":{"id":"113","currency_pair":"BTC_USDT","status":"cancelled","amount":"1","left":"1","price":"50000","side":"buy","type":"limit","finish_as":"poc"},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null}
+            }
+        ],
+        "fetchFundingRateHistory": [
+            {
+                "description": "paginate walks back from until over the returned t values; gate answers a from-to range with its newest rows, so fixed 8h windows got only the last day (3 of 6 rows)",
+                "method": "fetchFundingRateHistory",
+                "input": [
+                    "BTC/USDT:USDT",
+                    1792368000000,
+                    null,
+                    {
+                        "paginate": true,
+                        "maxEntriesPerRequest": 3,
+                        "until": 1792540799000
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "to=1792540799": [
+                        {
+                            "r": "0.000017",
+                            "t": 1792512000
+                        },
+                        {
+                            "r": "0.000049",
+                            "t": 1792483200
+                        },
+                        {
+                            "r": "0.000063",
+                            "t": 1792454400
+                        }
+                    ],
+                    "to=1792454399": [
+                        {
+                            "r": "0.000071",
+                            "t": 1792425600
+                        },
+                        {
+                            "r": "-0.000009",
+                            "t": 1792396800
+                        },
+                        {
+                            "r": "0.000018",
+                            "t": 1792368000
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "r": "0.000018",
+                            "t": 1792368000
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": 0.000018,
+                        "timestamp": 1792368000000,
+                        "datetime": "2026-10-19T00:00:00.000Z"
+                    },
+                    {
+                        "info": {
+                            "r": "-0.000009",
+                            "t": 1792396800
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": -0.000009,
+                        "timestamp": 1792396800000,
+                        "datetime": "2026-10-19T08:00:00.000Z"
+                    },
+                    {
+                        "info": {
+                            "r": "0.000071",
+                            "t": 1792425600
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": 0.000071,
+                        "timestamp": 1792425600000,
+                        "datetime": "2026-10-19T16:00:00.000Z"
+                    },
+                    {
+                        "info": {
+                            "r": "0.000063",
+                            "t": 1792454400
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": 0.000063,
+                        "timestamp": 1792454400000,
+                        "datetime": "2026-10-20T00:00:00.000Z"
+                    },
+                    {
+                        "info": {
+                            "r": "0.000049",
+                            "t": 1792483200
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": 0.000049,
+                        "timestamp": 1792483200000,
+                        "datetime": "2026-10-20T08:00:00.000Z"
+                    },
+                    {
+                        "info": {
+                            "r": "0.000017",
+                            "t": 1792512000
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": 0.000017,
+                        "timestamp": 1792512000000,
+                        "datetime": "2026-10-20T16:00:00.000Z"
+                    }
+                ]
+            }
+        ],
         "fetchSwapMarkets": [
             {
                 "description": "fetchSwapMarkets parses decimal contract size metadata",
@@ -42,6 +248,7 @@
                         "quoteId": "USDT",
                         "settleId": "usdt",
                         "type": "swap",
+                        "stock": false,
                         "spot": false,
                         "margin": false,
                         "swap": true,
@@ -100,6 +307,13 @@
             }
         ],
         "createOrder": [
+            {
+                "description": "stock day limit acknowledgement",
+                "method": "createOrder",
+                "input": ["AAPL.US/USD","limit","buy",1.25,200.12,{"clientOrderId":"example"}],
+                "httpResponse": {"label":"","data":{"id":"123"},"timestamp":1783411200000},
+                "parsedResponse": {"id":"123","clientOrderId":"example","symbol":"AAPL.US/USD","side":"buy","status":null,"type":"limit","timeInForce":"DAY","timestamp":null,"datetime":null,"lastUpdateTimestamp":null,"price":200.12,"average":null,"amount":1.25,"filled":null,"fee":null,"info":{"symbol":"AAPL","volume":"1.25","side":2,"price_type":"limit","trading_session":"all","time_in_force":"day","price":"200.12","client_order_id":"example","id":"123"},"fees":[],"lastTradeTimestamp":null,"cost":null,"remaining":null,"postOnly":false,"trades":[],"reduceOnly":null,"stopPrice":null,"triggerPrice":null,"takeProfitPrice":null,"stopLossPrice":null}
+            },
             {
                 "description": "trigger order with custom clientOrderId",
                 "method": "createOrder",
@@ -363,6 +577,13 @@
             }
         ],
         "cancelOrder": [
+            {
+                "description": "stock cancellation acknowledgement",
+                "method": "cancelOrder",
+                "input": ["123","AAPL.US/USD"],
+                "httpResponse": {"label":"","data":{},"timestamp":1783411200000},
+                "parsedResponse": {"id":"123","symbol":"AAPL.US/USD","info":{"label":"","data":{},"timestamp":1783411200000},"fees":[],"clientOrderId":null,"timestamp":null,"datetime":null,"type":null,"side":null,"lastTradeTimestamp":null,"lastUpdateTimestamp":null,"price":null,"amount":null,"cost":null,"average":null,"filled":null,"remaining":null,"timeInForce":null,"postOnly":null,"trades":[],"reduceOnly":null,"stopPrice":null,"triggerPrice":null,"takeProfitPrice":null,"stopLossPrice":null,"status":null,"fee":null}
+            },
             {
                 "description": "cancel trigger swap order",
                 "method": "cancelOrder",
@@ -1704,6 +1925,20 @@
         ],
         "fetchPositions": [
             {
+                "description": "no stock positions",
+                "method": "fetchPositions",
+                "input": [["AAPL.US/USD"]],
+                "httpResponse": {"label":"","data":{"list":[]},"timestamp":1797846202660},
+                "parsedResponse": []
+            },
+            {
+                "description": "stock holdings",
+                "method": "fetchPositions",
+                "input": [["AAPL.US/USD"]],
+                "httpResponse": {"label":"","data":{"list":[{"symbol":"AAPL","exchange":"us","quote_currency":"USD","position_pnl":"12.5","volume":"10","available":"8","avg_cost_price":"198.11","last_price":"200.12"}]},"timestamp":1783411200000},
+                "parsedResponse": [{"symbol":"AAPL.US/USD","timestamp":1783411200000,"side":"long","contracts":10,"contractSize":1,"entryPrice":198.11,"markPrice":200.12,"unrealizedPnl":12.5,"info":{"symbol":"AAPL","exchange":"us","quote_currency":"USD","position_pnl":"12.5","volume":"10","available":"8","avg_cost_price":"198.11","last_price":"200.12"},"positionMargin":null,"notional":2001.2}]
+            },
+            {
                 "description": "Fetch positions with zeroed initial_margin and maintenance_margin (no unified margins)",
                 "method": "fetchPositions",
                 "input": [
@@ -2212,7 +2447,159 @@
                 ]
             }
         ],
+        "fetchCanceledOrders": [
+            {
+                "description": "search past a fills-only page before limiting cancellations",
+                "method": "fetchCanceledOrders",
+                "input": ["BTC/USDT:USDT",null,1,{"paginate":true,"paginationCalls":2,"maxEntriesPerRequest":1,"until":1700000200000}],
+                "httpResponseByUrl": {"to=1700000200":[{"id":"111","status":"finished","contract":"BTC_USDT","finish_as":"filled","size":"1","left":"0","price":"50000","fill_price":"50000","tif":"gtc","create_time":1700000100}],"to=1700000099":[{"id":"112","status":"finished","contract":"BTC_USDT","finish_as":"reduce_only","size":"1","left":"1","price":"50000","fill_price":"0","tif":"gtc","create_time":1700000000}]},
+                "parsedResponse": [{"id":"112","clientOrderId":null,"timestamp":1700000000000,"datetime":"2023-11-14T22:13:20.000Z","lastTradeTimestamp":null,"status":"canceled","symbol":"BTC/USDT:USDT","type":"limit","timeInForce":"GTC","postOnly":false,"reduceOnly":null,"side":"buy","price":50000,"triggerPrice":null,"average":null,"amount":1,"cost":0,"filled":0,"remaining":1,"fee":null,"fees":[],"trades":[],"info":{"id":"112","status":"finished","contract":"BTC_USDT","finish_as":"reduce_only","size":"1","left":"1","price":"50000","fill_price":"0","tif":"gtc","create_time":1700000000},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null}]
+            },
+            {
+                "description": "partially filled canceled stock order",
+                "method": "fetchCanceledOrders",
+                "input": ["AAPL.US/USD"],
+                "httpResponse": {"label":"","data":{"list":[{"order_id":"123","symbol":"AAPL","exchange":"us","quote_currency":"USD","price_type":"limit","status":3,"side":2,"price":"201.25","volume":"2","fill_volume":"2","time_setup":1769378400,"avg_fill_price":"200.10","time_done":1769378500,"commission":"1.2"},{"order_id":"124","symbol":"AAPL","exchange":"us","quote_currency":"USD","price_type":"limit","status":4,"side":2,"price":"201.25","volume":"2","fill_volume":"0.75","time_setup":1769378400}]},"timestamp":1783411200000},
+                "parsedResponse": [{"id":"124","clientOrderId":null,"symbol":"AAPL.US/USD","side":"buy","status":"canceled","type":"limit","timeInForce":null,"timestamp":1769378400000,"datetime":"2026-01-25T22:00:00.000Z","lastUpdateTimestamp":null,"price":201.25,"average":null,"amount":2,"filled":0.75,"fee":null,"info":{"order_id":"124","symbol":"AAPL","exchange":"us","quote_currency":"USD","price_type":"limit","status":4,"side":2,"price":"201.25","volume":"2","fill_volume":"0.75","time_setup":1769378400},"fees":[],"lastTradeTimestamp":null,"cost":150.9375,"remaining":1.25,"postOnly":null,"trades":[],"reduceOnly":null,"stopPrice":null,"triggerPrice":null,"takeProfitPrice":null,"stopLossPrice":null}]
+            },
+            {
+                "description": "spot self trade prevention and insufficient depth",
+                "method": "fetchCanceledOrders",
+                "input": ["BTC/USDT"],
+                "httpResponse": [{"id":"113","currency_pair":"BTC_USDT","status":"cancelled","amount":"1","left":"1","price":"50000","side":"buy","type":"limit","finish_as":"stp"},{"id":"114","currency_pair":"BTC_USDT","status":"cancelled","amount":"1","left":"1","price":"50000","side":"buy","type":"limit","finish_as":"depth_not_enough"}],
+                "parsedResponse": [{"id":"113","clientOrderId":null,"timestamp":null,"datetime":null,"lastTradeTimestamp":null,"status":"canceled","symbol":"BTC/USDT","type":"limit","timeInForce":null,"postOnly":false,"reduceOnly":null,"side":"buy","price":50000,"triggerPrice":null,"average":null,"amount":1,"cost":0,"filled":0,"remaining":1,"fee":null,"fees":[],"trades":[],"info":{"id":"113","currency_pair":"BTC_USDT","status":"cancelled","amount":"1","left":"1","price":"50000","side":"buy","type":"limit","finish_as":"stp"},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null},{"id":"114","clientOrderId":null,"timestamp":null,"datetime":null,"lastTradeTimestamp":null,"status":"canceled","symbol":"BTC/USDT","type":"limit","timeInForce":null,"postOnly":false,"reduceOnly":null,"side":"buy","price":50000,"triggerPrice":null,"average":null,"amount":1,"cost":0,"filled":0,"remaining":1,"fee":null,"fees":[],"trades":[],"info":{"id":"114","currency_pair":"BTC_USDT","status":"cancelled","amount":"1","left":"1","price":"50000","side":"buy","type":"limit","finish_as":"depth_not_enough"},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null}]
+            },
+            {
+                "description": "exclude fills from perpetual cancellations",
+                "method": "fetchCanceledOrders",
+                "input": ["BTC/USDT:USDT"],
+                "httpResponse": [{"id":"111","status":"finished","contract":"BTC_USDT","finish_as":"filled","size":"1","left":"0","price":"50000","fill_price":"50000","tif":"gtc"},{"id":"112","status":"finished","contract":"BTC_USDT","finish_as":"reduce_only","size":"1","left":"1","price":"50000","fill_price":"0","tif":"gtc"}],
+                "parsedResponse": [{"id":"112","clientOrderId":null,"timestamp":null,"datetime":null,"lastTradeTimestamp":null,"status":"canceled","symbol":"BTC/USDT:USDT","type":"limit","timeInForce":"GTC","postOnly":false,"reduceOnly":null,"side":"buy","price":50000,"triggerPrice":null,"average":null,"amount":1,"cost":0,"filled":0,"remaining":1,"fee":null,"fees":[],"trades":[],"info":{"id":"112","status":"finished","contract":"BTC_USDT","finish_as":"reduce_only","size":"1","left":"1","price":"50000","fill_price":"0","tif":"gtc"},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null}]
+            },
+            {
+                "description": "spot & trigger",
+                "method": "fetchCanceledOrders",
+                "input": [
+                  "BTC/USDT",
+                  null,
+                  null,
+                  {
+                    "trigger": true
+                  }
+                ],
+                "httpResponse": [
+                  {
+                    "market": "BTC_USDT",
+                    "user": "3368716",
+                    "trigger": {
+                      "price": "64444",
+                      "rule": "<=",
+                      "expiration": "86400"
+                    },
+                    "put": {
+                      "type": "limit",
+                      "side": "buy",
+                      "price": "61075.1",
+                      "amount": "0.00010000000000000000",
+                      "account": "normal",
+                      "time_in_force": "gtc",
+                      "auto_borrow": false,
+                      "auto_repay": false,
+                      "text": ""
+                    },
+                    "id": "916460068",
+                    "ctime": "1729176124",
+                    "ftime": "1729177584",
+                    "status": "canceled"
+                  }
+                ],
+                "parsedResponse": [
+                  {
+                    "id": "916460068",
+                    "clientOrderId": null,
+                    "timestamp": 1729176124000,
+                    "datetime": "2024-10-17T14:42:04.000Z",
+                    "lastTradeTimestamp": null,
+                    "status": "canceled",
+                    "symbol": "BTC/USDT",
+                    "type": "limit",
+                    "timeInForce": "GTC",
+                    "postOnly": false,
+                    "reduceOnly": null,
+                    "side": "buy",
+                    "price": 61075.1,
+                    "stopPrice": 64444,
+                    "triggerPrice": 64444,
+                    "average": null,
+                    "amount": 0.0001,
+                    "cost": 0,
+                    "filled": 0,
+                    "remaining": 0.0001,
+                    "fee": null,
+                    "fees": [],
+                    "trades": [],
+                    "info": {
+                        "market": "BTC_USDT",
+                        "user": "3368716",
+                        "trigger": {
+                            "price": "64444",
+                            "rule": "<=",
+                            "expiration": "86400"
+                        },
+                        "put": {
+                            "type": "limit",
+                            "side": "buy",
+                            "price": "61075.1",
+                            "amount": "0.00010000000000000000",
+                            "account": "normal",
+                            "time_in_force": "gtc",
+                            "auto_borrow": false,
+                            "auto_repay": false,
+                            "text": ""
+                        },
+                        "id": "916460068",
+                        "ctime": "1729176124",
+                        "ftime": "1729177584",
+                        "status": "canceled"
+                    },
+                    "lastUpdateTimestamp": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                  }
+                ]
+            }
+        ],
+        "fetchCanceledAndClosedOrders": [
+            {
+                "description": "finished history includes fills, cancellations and partial IOC fills",
+                "method": "fetchCanceledAndClosedOrders",
+                "input": ["BTC/USDT:USDT"],
+                "httpResponse": [{"id":"111","status":"finished","contract":"BTC_USDT","finish_as":"filled","size":"1","left":"0","price":"50000","fill_price":"50000","tif":"gtc"},{"id":"112","status":"finished","contract":"BTC_USDT","finish_as":"reduce_only","size":"1","left":"1","price":"50000","fill_price":"0","tif":"gtc"},{"id":"114","status":"finished","contract":"BTC_USDT","finish_as":"ioc","size":"2","left":"1","price":"50000","fill_price":"50000","tif":"ioc"}],
+                "parsedResponse": [{"id":"111","clientOrderId":null,"timestamp":null,"datetime":null,"lastTradeTimestamp":null,"status":"closed","symbol":"BTC/USDT:USDT","type":"limit","timeInForce":"GTC","postOnly":false,"reduceOnly":null,"side":"buy","price":50000,"triggerPrice":null,"average":50000,"amount":1,"cost":5,"filled":1,"remaining":0,"fee":null,"fees":[],"trades":[],"info":{"id":"111","status":"finished","contract":"BTC_USDT","finish_as":"filled","size":"1","left":"0","price":"50000","fill_price":"50000","tif":"gtc"},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null},{"id":"112","clientOrderId":null,"timestamp":null,"datetime":null,"lastTradeTimestamp":null,"status":"canceled","symbol":"BTC/USDT:USDT","type":"limit","timeInForce":"GTC","postOnly":false,"reduceOnly":null,"side":"buy","price":50000,"triggerPrice":null,"average":null,"amount":1,"cost":0,"filled":0,"remaining":1,"fee":null,"fees":[],"trades":[],"info":{"id":"112","status":"finished","contract":"BTC_USDT","finish_as":"reduce_only","size":"1","left":"1","price":"50000","fill_price":"0","tif":"gtc"},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null},{"id":"114","clientOrderId":null,"timestamp":null,"datetime":null,"lastTradeTimestamp":null,"status":"canceled","symbol":"BTC/USDT:USDT","type":"limit","timeInForce":"IOC","postOnly":false,"reduceOnly":null,"side":"buy","price":50000,"triggerPrice":null,"average":50000,"amount":2,"cost":5,"filled":1,"remaining":1,"fee":null,"fees":[],"trades":[],"info":{"id":"114","status":"finished","contract":"BTC_USDT","finish_as":"ioc","size":"2","left":"1","price":"50000","fill_price":"50000","tif":"ioc"},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null}]
+            }
+        ],
         "fetchClosedOrders": [
+            {
+                "description": "empty stock history with page size",
+                "method": "fetchClosedOrders",
+                "input": ["AAPL.US/USD",null,5],
+                "httpResponse": {"label":"","data":{"total":0,"total_page":0,"list":[]},"timestamp":1797846203973},
+                "parsedResponse": []
+            },
+            {
+                "description": "stock history includes a fill with commission and a partial cancellation",
+                "method": "fetchClosedOrders",
+                "input": ["AAPL.US/USD"],
+                "httpResponse": {"label":"","data":{"list":[{"order_id":"123","symbol":"AAPL","exchange":"us","quote_currency":"USD","price_type":"limit","status":3,"side":2,"price":"201.25","volume":"2","fill_volume":"2","time_setup":1769378400,"avg_fill_price":"200.10","time_done":1769378500,"commission":"1.2"},{"order_id":"124","symbol":"AAPL","exchange":"us","quote_currency":"USD","price_type":"limit","status":4,"side":2,"price":"201.25","volume":"2","fill_volume":"0.75","time_setup":1769378400}]},"timestamp":1783411200000},
+                "parsedResponse": [{"id":"123","clientOrderId":null,"symbol":"AAPL.US/USD","side":"buy","status":"closed","type":"limit","timeInForce":null,"timestamp":1769378400000,"datetime":"2026-01-25T22:00:00.000Z","lastUpdateTimestamp":1769378500000,"price":201.25,"average":200.1,"amount":2,"filled":2,"fee":{"cost":1.2,"currency":"USD"},"info":{"order_id":"123","symbol":"AAPL","exchange":"us","quote_currency":"USD","price_type":"limit","status":3,"side":2,"price":"201.25","volume":"2","fill_volume":"2","time_setup":1769378400,"avg_fill_price":"200.10","time_done":1769378500,"commission":"1.2"},"fees":[{"cost":1.2,"currency":"USD"}],"lastTradeTimestamp":null,"cost":400.2,"remaining":0,"postOnly":null,"trades":[],"reduceOnly":null,"stopPrice":null,"triggerPrice":null,"takeProfitPrice":null,"stopLossPrice":null},{"id":"124","clientOrderId":null,"symbol":"AAPL.US/USD","side":"buy","status":"canceled","type":"limit","timeInForce":null,"timestamp":1769378400000,"datetime":"2026-01-25T22:00:00.000Z","lastUpdateTimestamp":null,"price":201.25,"average":null,"amount":2,"filled":0.75,"fee":null,"info":{"order_id":"124","symbol":"AAPL","exchange":"us","quote_currency":"USD","price_type":"limit","status":4,"side":2,"price":"201.25","volume":"2","fill_volume":"0.75","time_setup":1769378400},"fees":[],"lastTradeTimestamp":null,"cost":150.9375,"remaining":1.25,"postOnly":null,"trades":[],"reduceOnly":null,"stopPrice":null,"triggerPrice":null,"takeProfitPrice":null,"stopLossPrice":null}]
+            },
+            {
+                "description": "finished history includes fills, cancellations and partial IOC fills",
+                "method": "fetchClosedOrders",
+                "input": ["BTC/USDT:USDT"],
+                "httpResponse": [{"id":"111","status":"finished","contract":"BTC_USDT","finish_as":"filled","size":"1","left":"0","price":"50000","fill_price":"50000","tif":"gtc"},{"id":"112","status":"finished","contract":"BTC_USDT","finish_as":"reduce_only","size":"1","left":"1","price":"50000","fill_price":"0","tif":"gtc"},{"id":"114","status":"finished","contract":"BTC_USDT","finish_as":"ioc","size":"2","left":"1","price":"50000","fill_price":"50000","tif":"ioc"}],
+                "parsedResponse": [{"id":"111","clientOrderId":null,"timestamp":null,"datetime":null,"lastTradeTimestamp":null,"status":"closed","symbol":"BTC/USDT:USDT","type":"limit","timeInForce":"GTC","postOnly":false,"reduceOnly":null,"side":"buy","price":50000,"triggerPrice":null,"average":50000,"amount":1,"cost":5,"filled":1,"remaining":0,"fee":null,"fees":[],"trades":[],"info":{"id":"111","status":"finished","contract":"BTC_USDT","finish_as":"filled","size":"1","left":"0","price":"50000","fill_price":"50000","tif":"gtc"},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null},{"id":"112","clientOrderId":null,"timestamp":null,"datetime":null,"lastTradeTimestamp":null,"status":"canceled","symbol":"BTC/USDT:USDT","type":"limit","timeInForce":"GTC","postOnly":false,"reduceOnly":null,"side":"buy","price":50000,"triggerPrice":null,"average":null,"amount":1,"cost":0,"filled":0,"remaining":1,"fee":null,"fees":[],"trades":[],"info":{"id":"112","status":"finished","contract":"BTC_USDT","finish_as":"reduce_only","size":"1","left":"1","price":"50000","fill_price":"0","tif":"gtc"},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null},{"id":"114","clientOrderId":null,"timestamp":null,"datetime":null,"lastTradeTimestamp":null,"status":"canceled","symbol":"BTC/USDT:USDT","type":"limit","timeInForce":"IOC","postOnly":false,"reduceOnly":null,"side":"buy","price":50000,"triggerPrice":null,"average":50000,"amount":2,"cost":5,"filled":1,"remaining":1,"fee":null,"fees":[],"trades":[],"info":{"id":"114","status":"finished","contract":"BTC_USDT","finish_as":"ioc","size":"2","left":"1","price":"50000","fill_price":"50000","tif":"ioc"},"lastUpdateTimestamp":null,"stopPrice":null,"takeProfitPrice":null,"stopLossPrice":null}]
+            },
             {
                 "description": "spot closed orders",
                 "disabledGO": true,
@@ -2331,98 +2718,6 @@
                         "takeProfitPrice": null,
                         "stopLossPrice": null
                     }
-                ]
-            },
-            {
-                "description": "spot & trigger",
-                "method": "fetchClosedOrders",
-                "input": [
-                  "BTC/USDT",
-                  null,
-                  null,
-                  {
-                    "trigger": true
-                  }
-                ],
-                "httpResponse": [
-                  {
-                    "market": "BTC_USDT",
-                    "user": "3368716",
-                    "trigger": {
-                      "price": "64444",
-                      "rule": "<=",
-                      "expiration": "86400"
-                    },
-                    "put": {
-                      "type": "limit",
-                      "side": "buy",
-                      "price": "61075.1",
-                      "amount": "0.00010000000000000000",
-                      "account": "normal",
-                      "time_in_force": "gtc",
-                      "auto_borrow": false,
-                      "auto_repay": false,
-                      "text": ""
-                    },
-                    "id": "916460068",
-                    "ctime": "1729176124",
-                    "ftime": "1729177584",
-                    "status": "canceled"
-                  }
-                ],
-                "parsedResponse": [
-                  {
-                    "id": "916460068",
-                    "clientOrderId": null,
-                    "timestamp": 1729176124000,
-                    "datetime": "2024-10-17T14:42:04.000Z",
-                    "lastTradeTimestamp": null,
-                    "status": "canceled",
-                    "symbol": "BTC/USDT",
-                    "type": "limit",
-                    "timeInForce": "GTC",
-                    "postOnly": false,
-                    "reduceOnly": null,
-                    "side": "buy",
-                    "price": 61075.1,
-                    "stopPrice": 64444,
-                    "triggerPrice": 64444,
-                    "average": null,
-                    "amount": 0.0001,
-                    "cost": 0,
-                    "filled": 0,
-                    "remaining": 0.0001,
-                    "fee": null,
-                    "fees": [],
-                    "trades": [],
-                    "info": {
-                        "market": "BTC_USDT",
-                        "user": "3368716",
-                        "trigger": {
-                            "price": "64444",
-                            "rule": "<=",
-                            "expiration": "86400"
-                        },
-                        "put": {
-                            "type": "limit",
-                            "side": "buy",
-                            "price": "61075.1",
-                            "amount": "0.00010000000000000000",
-                            "account": "normal",
-                            "time_in_force": "gtc",
-                            "auto_borrow": false,
-                            "auto_repay": false,
-                            "text": ""
-                        },
-                        "id": "916460068",
-                        "ctime": "1729176124",
-                        "ftime": "1729177584",
-                        "status": "canceled"
-                    },
-                    "lastUpdateTimestamp": null,
-                    "takeProfitPrice": null,
-                    "stopLossPrice": null
-                  }
                 ]
             },
             {
@@ -2699,6 +2994,20 @@
         ],
         "fetchTicker": [
             {
+                "description": "stock pre-market quote with multiple bids",
+                "method": "fetchTicker",
+                "input": ["AAPL.US/USD"],
+                "httpResponse": {"label":"","data":{"symbol":"AAPL","bids":[{"p":"336.07","type":1,"user_order":false},{"p":"320.00","type":2,"user_order":false}],"asks":[{"p":"336.59","type":1,"user_order":false}]},"timestamp":1797846202173},
+                "parsedResponse": {"symbol":"AAPL.US/USD","timestamp":1797846202173,"datetime":"2026-12-21T09:43:22.173Z","bid":336.07,"ask":336.59,"info":{"symbol":"AAPL","bids":[{"p":"336.07","type":1,"user_order":false},{"p":"320.00","type":2,"user_order":false}],"asks":[{"p":"336.59","type":1,"user_order":false}]},"bidVolume":null,"askVolume":null,"high":null,"low":null,"open":null,"close":null,"last":null,"change":null,"percentage":null,"average":null,"vwap":null,"baseVolume":null,"quoteVolume":null,"previousClose":null,"indexPrice":null,"markPrice":null}
+            },
+            {
+                "description": "stock best bid and ask",
+                "method": "fetchTicker",
+                "input": ["AAPL.US/USD"],
+                "httpResponse": {"label":"","data":{"symbol":"AAPL","bids":[{"p":"200.11","user_order":false}],"asks":[{"p":"200.12","user_order":false}]},"timestamp":1783411200000},
+                "parsedResponse": {"symbol":"AAPL.US/USD","timestamp":1783411200000,"datetime":"2026-07-07T08:00:00.000Z","bid":200.11,"ask":200.12,"info":{"symbol":"AAPL","bids":[{"p":"200.11","user_order":false}],"asks":[{"p":"200.12","user_order":false}]},"bidVolume":null,"askVolume":null,"high":null,"low":null,"open":null,"close":null,"last":null,"change":null,"percentage":null,"average":null,"vwap":null,"baseVolume":null,"quoteVolume":null,"previousClose":null,"indexPrice":null,"markPrice":null}
+            },
+            {
                 "description": "public spot ticker",
                 "method": "fetchTicker",
                 "input": [
@@ -2788,6 +3097,20 @@
             }
         ],
         "fetchOpenOrders": [
+            {
+                "description": "no open stock orders",
+                "method": "fetchOpenOrders",
+                "input": ["AAPL.US/USD"],
+                "httpResponse": {"label":"","data":{"list":[]},"timestamp":1797846203486},
+                "parsedResponse": []
+            },
+            {
+                "description": "partially filled stock buy",
+                "method": "fetchOpenOrders",
+                "input": ["AAPL.US/USD"],
+                "httpResponse": {"label":"","data":{"list":[{"order_id":"123","symbol":"AAPL","exchange":"us","quote_currency":"USD","price_type":"limit","status":2,"side":2,"price":"201.25","volume":"2","fill_volume":"0.75","time_setup":1769378400}]},"timestamp":1783411200000},
+                "parsedResponse": [{"id":"123","clientOrderId":null,"symbol":"AAPL.US/USD","side":"buy","status":"open","type":"limit","timeInForce":null,"timestamp":1769378400000,"datetime":"2026-01-25T22:00:00.000Z","lastUpdateTimestamp":null,"price":201.25,"average":null,"amount":2,"filled":0.75,"fee":null,"info":{"order_id":"123","symbol":"AAPL","exchange":"us","quote_currency":"USD","price_type":"limit","status":2,"side":2,"price":"201.25","volume":"2","fill_volume":"0.75","time_setup":1769378400},"fees":[],"lastTradeTimestamp":null,"cost":150.9375,"remaining":1.25,"postOnly":null,"trades":[],"reduceOnly":null,"stopPrice":null,"triggerPrice":null,"takeProfitPrice":null,"stopLossPrice":null}]
+            },
             {
                 "description": "default",
                 "disabledJava": true,

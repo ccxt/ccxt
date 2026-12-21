@@ -95,7 +95,7 @@ class mexc extends mexc$1["default"] {
         }
         const market = this.market(symbol);
         const messageHash = 'ticker:' + market['symbol'];
-        if (this.safeBool(market, 'spot', false)) {
+        if (market['spot']) {
             const channel = 'spot@public.aggre.bookTicker.v3.api.pb@100ms@' + this.safeString(market, 'id', '');
             return await this.watchSpotPublic(channel, messageHash, params);
         }
@@ -181,14 +181,14 @@ class mexc extends mexc$1["default"] {
         const market = this.safeMarket(marketId);
         const symbol = this.safeString(market, 'symbol', '');
         let ticker;
-        if (this.safeBool(market, 'spot', false)) {
+        if (market['spot']) {
             this.handleBidAsk(client, message); // the bids-asks channel is spot only
-            ticker = this.parseWsTicker(rawTicker, market);
+            ticker = this.parseWsTicker(this.safeDictN(message, ['d', 'data', 'publicAggreBookTicker'], {}), market);
             ticker['timestamp'] = timestamp;
             ticker['datetime'] = this.iso8601(timestamp);
         }
         else if (rawTicker !== undefined) {
-            ticker = this.parseTicker(rawTicker, market);
+            ticker = this.parseTicker(this.extend({}, rawTicker), market);
         }
         else {
             return;
@@ -255,15 +255,7 @@ class mexc extends mexc$1["default"] {
             request['params'] = {};
             messageHashes.push('ticker');
         }
-        const ticker = await this.watchMultiple(url, messageHashes, this.extend(request, paramsMarketType), messageHashes);
-        if (isSpot && this.newUpdates) {
-            const result = {};
-            const tickerSymbol = this.safeString(ticker, 'symbol');
-            if (tickerSymbol !== undefined) {
-                result[tickerSymbol] = ticker;
-            }
-            return result;
-        }
+        await this.watchMultiple(url, messageHashes, this.extend(request, paramsMarketType), messageHashes);
         return this.filterByArray(this.tickers, 'symbol', symbolsNormalized);
     }
     handleTickers(client, message) {
@@ -342,15 +334,15 @@ class mexc extends mexc$1["default"] {
         const topic = messageHashPrefix + 'ticker';
         const result = [];
         for (let i = 0; i < data.length; i++) {
-            const entry = data[i];
+            const entry = this.safeDict(data, i, {});
             let ticker;
             if (isSpot === true) {
                 ticker = this.parseWsTicker(entry, market);
             }
             else {
-                ticker = this.parseTicker(entry);
+                ticker = this.parseTicker(this.safeDict(data, i, {}));
             }
-            const symbol = this.safeString(ticker, 'symbol');
+            const symbol = ticker['symbol'];
             if (symbol !== undefined) {
                 this.tickers[symbol] = ticker;
             }
@@ -436,8 +428,12 @@ class mexc extends mexc$1["default"] {
         if (symbolsNormalized === undefined) {
             throw new errors.ArgumentsRequired(this.id + ' watchBidsAsks required symbols argument');
         }
-        const markets = this.requireValue(this.marketsForSymbols(symbolsNormalized), 'watchBidsAsks() markets is required');
-        const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('watchBidsAsks', markets[0], params);
+        const symbolsLength = symbolsNormalized.length;
+        let firstMarket = undefined;
+        if (symbolsLength > 0) {
+            firstMarket = this.market(symbolsNormalized[0]);
+        }
+        const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('watchBidsAsks', firstMarket, params);
         const isSpot = marketType === 'spot';
         if (!isSpot) {
             throw new errors.NotSupported(this.id + ' watchBidsAsks only support spot market');
@@ -498,7 +494,7 @@ class mexc extends mexc$1["default"] {
         //    }
         //
         const parsedTicker = this.parseWsBidAsk(message);
-        const symbol = this.safeString(parsedTicker, 'symbol');
+        const symbol = parsedTicker['symbol'];
         if (symbol === undefined) {
             return;
         }
@@ -524,28 +520,22 @@ class mexc extends mexc$1["default"] {
         }, marketResolved);
     }
     async watchSpotPublic(channel, messageHash, params = {}) {
-        const unsubscribed = this.safeBool(params, 'unsubscribed', false);
-        const paramsOmitted = this.omit(params, ['unsubscribed']);
         const url = this.urls['api']['ws']['spot'];
-        let method = 'SUBSCRIPTION';
-        if (unsubscribed) {
-            method = 'UNSUBSCRIPTION';
-        }
         const request = {
-            'method': method,
+            'method': 'SUBSCRIPTION',
             'params': [channel],
         };
         const subscription = {
             'channel': channel, // the rejection frame names the channel, this maps it back to the hash
         };
-        return await this.watch(url, messageHash, this.extend(request, paramsOmitted), messageHash, subscription);
+        return await this.watch(url, messageHash, this.extend(request, params), messageHash, subscription);
     }
     async watchSpotPrivate(channel, messageHash, params = {}) {
         this.checkRequiredCredentials();
         const listenKey = await this.authenticate(channel);
-        const wsUrl = this.safeString(this.urls['api']['ws'], 'spot');
-        if (wsUrl === undefined) {
-            throw new errors.ExchangeError(this.id + ' watchSpotPrivate() has no spot websocket url');
+        const wsUrl = this.urls['api']['ws']['spot'];
+        if ((wsUrl === undefined) || (listenKey === undefined)) {
+            throw new errors.ExchangeError(this.id + ' watchSpotPrivate() requires a spot websocket url and a listen key');
         }
         const url = wsUrl + '?listenKey=' + listenKey;
         const request = {
@@ -562,6 +552,33 @@ class mexc extends mexc$1["default"] {
         };
         const message = this.extend(request, params);
         return await this.watch(url, messageHash, message, messageHash);
+    }
+    requestId() {
+        this.lockId();
+        const id = this.safeInteger(this.options, 'requestId', 0) + 1;
+        this.options['requestId'] = id;
+        this.unlockId();
+        return id;
+    }
+    async sendSpotUnsubscription(channels, messageHashes, params) {
+        const url = this.urls['api']['ws']['spot'];
+        const client = this.client(url);
+        const id = this.requestId();
+        const request = {
+            'id': id,
+            'method': 'UNSUBSCRIPTION',
+            'params': channels,
+        };
+        const requestHash = 'unsubscribe:' + id.toString();
+        await this.watch(url, requestHash, this.extend(params, request), requestHash);
+        this.handleUnsubscriptions(client, messageHashes);
+    }
+    async sendSwapUnsubscription(messageHash, request, params) {
+        // Swap stops streaming without acknowledging the unsubscribe.
+        const url = this.urls['api']['ws']['swap'];
+        const client = this.client(url);
+        await this.sendWsMessage(url, this.extend(request, params));
+        this.handleUnsubscriptions(client, [messageHash]);
     }
     async watchSwapPrivate(messageHash, params = {}) {
         this.checkRequiredCredentials();
@@ -599,29 +616,31 @@ class mexc extends mexc$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
-        const timeframes = this.safeDict(this.options, 'timeframes', {});
-        const timeframeId = this.safeString(timeframes, timeframe);
+        const symbolValue = market['symbol'];
         const messageHash = 'candles:' + symbolValue + ':' + timeframe;
-        let ohlcv = undefined;
-        if (this.safeBool(market, 'spot', false)) {
-            const channel = 'spot@public.kline.v3.api.pb@' + this.safeString(market, 'id', '') + '@' + timeframeId;
-            ohlcv = await this.watchSpotPublic(channel, messageHash, params);
-        }
-        else {
-            const channel = 'sub.kline';
-            const requestParams = {
-                'symbol': market['id'],
-                'interval': timeframeId,
-            };
-            ohlcv = await this.watchSwapPublic(channel, messageHash, requestParams, params);
-        }
-        ohlcv = this.requireValue(ohlcv, 'watchOHLCV() ohlcv is required');
+        const timeframes = this.options['timeframes'];
+        const timeframeId = this.safeString(timeframes, timeframe);
+        const ohlcv = await this.subscribeOHLCV(market, messageHash, timeframeId, params);
+        this.requireValue(ohlcv, 'watchOHLCV() ohlcv is required');
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = ohlcv.getLimit(symbolValue, limit);
         }
         return this.filterBySinceLimit(ohlcv, since, limitResolved, 0, true);
+    }
+    async subscribeOHLCV(market, messageHash, timeframeId, params) {
+        const marketId = this.safeString(market, 'id', '');
+        if (market['spot']) {
+            const spotTimeframeId = (timeframeId !== undefined) ? timeframeId : '';
+            const spotChannel = 'spot@public.kline.v3.api.pb@' + marketId + '@' + spotTimeframeId;
+            return await this.watchSpotPublic(spotChannel, messageHash, params);
+        }
+        const channel = 'sub.kline';
+        const requestParams = {
+            'symbol': marketId,
+            'interval': timeframeId,
+        };
+        return await this.watchSwapPublic(channel, messageHash, requestParams, params);
     }
     handleOHLCV(client, message) {
         //
@@ -689,38 +708,36 @@ class mexc extends mexc$1["default"] {
         // }
         //
         let parsed;
-        let symbol = undefined;
-        let timeframe = undefined;
+        let market = undefined;
+        let timeframeId = undefined;
         if ('publicSpotKline' in message) {
-            symbol = this.symbol(this.safeString(message, 'symbol'));
+            market = this.safeMarket(this.symbol(this.safeString(message, 'symbol')));
             const data = this.safeDict(message, 'publicSpotKline', {});
-            const timeframeId = this.safeString(data, 'interval');
-            timeframe = this.findTimeframe(timeframeId, this.options['timeframes']);
-            parsed = this.parseWsOHLCV(data, this.safeMarket(symbol));
+            timeframeId = this.safeString(data, 'interval');
+            parsed = this.parseWsOHLCV(data, market);
         }
         else {
             const d = this.safeDict2(message, 'd', 'data', {});
             const rawOhlcv = this.safeDict(d, 'k', d);
-            const timeframeId = this.safeString2(rawOhlcv, 'i', 'interval');
-            const timeframes = this.safeDict(this.options, 'timeframes', {});
-            timeframe = this.findTimeframe(timeframeId, timeframes);
+            timeframeId = this.safeString2(rawOhlcv, 'i', 'interval');
             const marketId = this.safeString2(message, 's', 'symbol');
-            const market = this.safeMarket(marketId);
-            symbol = market['symbol'];
+            market = this.safeMarket(marketId);
             parsed = this.parseWsOHLCV(rawOhlcv, market);
         }
-        const messageHash = 'candles:' + symbol + ':' + timeframe;
-        const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
-        this.ohlcvs[symbol] = symbolOhlcvs;
-        let stored = this.safeValue(symbolOhlcvs, timeframe);
-        if (stored === undefined) {
-            const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-            stored = new Cache.ArrayCacheByTimestamp(limit);
-            if (timeframe !== undefined) {
-                symbolOhlcvs[timeframe] = stored;
-            }
+        const timeframe = this.findTimeframe(timeframeId, this.options['timeframes']);
+        if (timeframe === undefined) {
+            return;
         }
+        const symbol = this.safeString(market, 'symbol', '');
+        const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
+            const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
+            this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new Cache.ArrayCacheByTimestamp(limit);
+        }
+        const stored = this.ohlcvs[symbol][timeframe];
         stored.append(parsed);
+        const messageHash = 'candles:' + symbol + ':' + timeframe;
         client.resolve(stored, messageHash);
     }
     parseWsOHLCV(ohlcv, market = undefined) {
@@ -770,7 +787,7 @@ class mexc extends mexc$1["default"] {
         let volume = this.safeNumber2(ohlcv, 'v', 'volume');
         // MEXC swap websocket klines publish contracts volume in `q`,
         // while spot/protobuf uses `v`/`volume`.
-        if ((market !== undefined) && (!this.safeBool(market, 'spot', false)) && (volume === undefined)) {
+        if ((market !== undefined) && (!market['spot']) && (volume === undefined)) {
             volume = this.safeNumber2(ohlcv, 'q', 'v');
         }
         return [
@@ -799,22 +816,21 @@ class mexc extends mexc$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const messageHash = 'orderbook:' + this.safeString(market, 'symbol', '');
-        let orderbook = undefined;
-        if (this.safeBool(market, 'spot', false)) {
+        const messageHash = 'orderbook:' + market['symbol'];
+        if (market['spot']) {
             const [frequency, paramsFrequency] = this.handleOptionStringAndParams(params, 'watchOrderBook', 'frequency', '100ms');
-            const channel = 'spot@public.aggre.depth.v3.api.pb@' + frequency + '@' + this.safeString(market, 'id', '');
-            orderbook = await this.watchSpotPublic(channel, messageHash, paramsFrequency);
+            const spotChannel = 'spot@public.aggre.depth.v3.api.pb@' + frequency + '@' + this.safeString(market, 'id', '');
+            const spotOrderbook = await this.watchSpotPublic(spotChannel, messageHash, paramsFrequency);
+            return spotOrderbook.limit();
         }
         else {
             const channel = 'sub.depth';
             const requestParams = {
                 'symbol': market['id'],
             };
-            orderbook = await this.watchSwapPublic(channel, messageHash, requestParams, params);
+            const orderbook = await this.watchSwapPublic(channel, messageHash, requestParams, params);
+            return orderbook.limit();
         }
-        orderbook = this.requireValue(orderbook, 'watchOrderBook() orderbook is required');
-        return orderbook.limit();
     }
     handleOrderBookSubscription(client, message) {
         // the ack echoes the subscribed channel, the market id is always its last segment
@@ -847,7 +863,8 @@ class mexc extends mexc$1["default"] {
         }
         for (let i = 0; i < cache.length; i++) {
             const delta = this.safeDict(cache, i);
-            const deltaNonce = this.safeIntegerN(delta, ['r', 'version', 'fromVersion']);
+            // a spot aggregated delta covers fromVersion..toVersion, the first one to apply is the first that ends at or after the snapshot
+            const deltaNonce = this.safeIntegerN(delta, ['r', 'version', 'toVersion']);
             if (deltaNonce === undefined) {
                 continue;
             }
@@ -938,7 +955,8 @@ class mexc extends mexc$1["default"] {
         const nonce = this.safeInteger(storedOrderBook, 'nonce');
         let shouldReturn = false;
         if (nonce === undefined) {
-            const cacheLength = this.parseToInt(storedOrderBook.cache.length);
+            const cache = storedOrderBook.cache;
+            const cacheLength = this.parseToInt(cache.length);
             const snapshotDelay = this.parseToInt(this.handleOption('watchOrderBook', 'snapshotDelay', 25));
             if (cacheLength === snapshotDelay) {
                 this.spawn(this.loadOrderBook, client, messageHash, symbol, limit, {});
@@ -971,11 +989,12 @@ class mexc extends mexc$1["default"] {
         //    }]
         //
         for (let i = 0; i < bidasks.length; i++) {
-            const bidask = bidasks[i];
-            if (Array.isArray(bidask)) {
-                bookside.storeArray(bidask);
+            const row = this.safeList(bidasks, i);
+            if (row !== undefined) {
+                bookside.storeArray(row);
             }
             else {
+                const bidask = this.safeDict(bidasks, i, {});
                 const price = this.safeFloat2(bidask, 'p', 'price');
                 const amount = this.safeFloat2(bidask, 'v', 'quantity');
                 bookside.store(price, amount);
@@ -984,7 +1003,8 @@ class mexc extends mexc$1["default"] {
     }
     handleBookDelta(orderbook, delta) {
         const existingNonce = this.safeInteger(orderbook, 'nonce');
-        const deltaNonce = this.safeIntegerN(delta, ['r', 'version', 'fromVersion']);
+        // compare and store the end of a spot aggregated delta's range (toVersion): a delta that starts before the book's version but ends after it carries changes the book does not have yet
+        const deltaNonce = this.safeIntegerN(delta, ['r', 'version', 'toVersion']);
         if ((deltaNonce !== undefined) && (existingNonce !== undefined) && (deltaNonce < existingNonce)) {
             // even when doing < comparison, this happens: https://app.travis-ci.com/github/ccxt/ccxt/builds/269234741#L1809
             // so, we just skip old updates
@@ -1015,22 +1035,25 @@ class mexc extends mexc$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const messageHash = 'trades:' + symbolValue;
-        let trades = undefined;
-        if (this.safeBool(market, 'spot', false)) {
-            const channel = 'spot@public.aggre.deals.v3.api.pb@100ms@' + this.safeString(market, 'id', '');
-            trades = await this.watchSpotPublic(channel, messageHash, params);
-        }
-        else {
-            const channel = 'sub.deal';
-            const requestParams = {
-                'symbol': market['id'],
-            };
-            trades = await this.watchSwapPublic(channel, messageHash, requestParams, params);
-        }
-        trades = this.requireValue(trades, 'watchTrades() trades is required');
         let limitResolved = limit;
+        const marketId = this.safeString(market, 'id', '');
+        if (market['spot']) {
+            const spotChannel = 'spot@public.aggre.deals.v3.api.pb@100ms@' + marketId;
+            const spotTrades = await this.watchSpotPublic(spotChannel, messageHash, params);
+            this.requireValue(spotTrades, 'watchTrades() trades is required');
+            if (this.newUpdates) {
+                limitResolved = spotTrades.getLimit(symbolValue, limit);
+            }
+            return this.filterBySinceLimit(spotTrades, since, limitResolved, 'timestamp', true);
+        }
+        const channel = 'sub.deal';
+        const requestParams = {
+            'symbol': marketId,
+        };
+        const trades = await this.watchSwapPublic(channel, messageHash, requestParams, params);
+        this.requireValue(trades, 'watchTrades() trades is required');
         if (this.newUpdates) {
             limitResolved = trades.getLimit(symbolValue, limit);
         }
@@ -1091,12 +1114,11 @@ class mexc extends mexc$1["default"] {
         const market = this.safeMarket(marketId);
         const symbol = this.safeString(market, 'symbol', '');
         const messageHash = 'trades:' + symbol;
-        let stored = this.safeValue(this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            stored = new Cache.ArrayCache(limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new Cache.ArrayCache(limit);
         }
+        const stored = this.trades[symbol];
         const d = this.safeDictN(message, ['d', 'publicAggreDeals']);
         let trades = this.safeList2(d, 'deals', 'dealsList', [d]);
         if (d === undefined) {
@@ -1104,11 +1126,11 @@ class mexc extends mexc$1["default"] {
         }
         for (let j = 0; j < trades.length; j++) {
             let parsedTrade;
-            if (this.safeBool(market, 'spot', false)) {
-                parsedTrade = this.parseWsTrade(trades[j], market);
+            if (market['spot']) {
+                parsedTrade = this.parseWsTrade(this.safeDict(trades, j), market);
             }
             else {
-                parsedTrade = this.parseTrade(trades[j], market);
+                parsedTrade = this.parseTrade(this.safeDict(trades, j, {}), market);
             }
             stored.append(parsedTrade);
         }
@@ -1135,25 +1157,30 @@ class mexc extends mexc$1["default"] {
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
-        const symbolResolved = (market !== undefined) ? this.safeString(market, 'symbol') : undefined;
+        const symbolResolved = (market !== undefined) ? market['symbol'] : undefined;
         if (symbol !== undefined) {
-            messageHash = 'myTrades' + ':' + this.safeString(market, 'symbol', '');
+            const symbolValue = this.safeString(market, 'symbol', '');
+            messageHash = 'myTrades' + ':' + symbolValue;
         }
         const [type, paramsMarketType] = this.handleMarketTypeAndParams('watchMyTrades', market, params);
-        let trades = undefined;
+        let limitResolved = limit;
         if (type === 'spot') {
             const channel = 'spot@private.deals.v3.api.pb';
-            trades = await this.watchSpotPrivate(channel, messageHash, paramsMarketType);
+            const trades = await this.watchSpotPrivate(channel, messageHash, paramsMarketType);
+            this.requireValue(trades, 'watchMyTrades() trades is required');
+            if (this.newUpdates) {
+                limitResolved = trades.getLimit(symbolResolved, limit);
+            }
+            return this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true);
         }
         else {
-            trades = await this.watchSwapPrivate(messageHash, paramsMarketType);
+            const trades = await this.watchSwapPrivate(messageHash, paramsMarketType);
+            this.requireValue(trades, 'watchMyTrades() trades is required');
+            if (this.newUpdates) {
+                limitResolved = trades.getLimit(symbolResolved, limit);
+            }
+            return this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true);
         }
-        trades = this.requireValue(trades, 'watchMyTrades() trades is required');
-        let limitResolved = limit;
-        if (this.newUpdates) {
-            limitResolved = trades.getLimit(symbolResolved, limit);
-        }
-        return this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true);
     }
     handleMyTrade(client, message, subscription = undefined) {
         //
@@ -1197,11 +1224,11 @@ class mexc extends mexc$1["default"] {
         const market = this.safeMarket(marketId);
         const symbol = this.safeString(market, 'symbol', '');
         let trade;
-        if (this.safeBool(market, 'spot', false)) {
+        if (market['spot']) {
             trade = this.parseWsTrade(data, market);
         }
         else if (data !== undefined) {
-            trade = this.parseTrade(data, market);
+            trade = this.parseTrade(this.extend({}, data), market);
         }
         else {
             return;
@@ -1283,6 +1310,7 @@ class mexc extends mexc$1["default"] {
         const isMaker = this.safeInteger(trade, 'm');
         const feeAmount = this.safeString2(trade, 'n', 'feeAmount');
         const feeCurrencyId = this.safeString2(trade, 'N', 'feeCurrency');
+        const takerOrMaker = (isMaker !== undefined && isMaker !== 0) ? 'maker' : 'taker';
         return this.safeTrade({
             'info': trade,
             'id': tradeId,
@@ -1292,7 +1320,7 @@ class mexc extends mexc$1["default"] {
             'symbol': this.safeSymbol(undefined, market),
             'type': undefined,
             'side': side,
-            'takerOrMaker': (isMaker !== undefined && isMaker !== 0) ? 'maker' : 'taker',
+            'takerOrMaker': takerOrMaker,
             'price': priceString,
             'amount': amountString,
             'cost': this.safeString(trade, 'amount'),
@@ -1324,25 +1352,30 @@ class mexc extends mexc$1["default"] {
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
-        const symbolResolved = (market !== undefined) ? this.safeString(market, 'symbol') : undefined;
+        const symbolResolved = (market !== undefined) ? market['symbol'] : undefined;
         if (symbol !== undefined) {
-            messageHash = 'orders' + ':' + this.safeString(market, 'symbol', '');
+            const symbolValue = this.safeString(market, 'symbol', '');
+            messageHash = 'orders' + ':' + symbolValue;
         }
         const [type, paramsMarketType] = this.handleMarketTypeAndParams('watchOrders', market, params);
-        let orders = undefined;
+        let limitResolved = limit;
         if (type === 'spot') {
             const channel = 'spot@private.orders.v3.api.pb';
-            orders = await this.watchSpotPrivate(channel, messageHash, paramsMarketType);
+            const orders = await this.watchSpotPrivate(channel, messageHash, paramsMarketType);
+            this.requireValue(orders, 'watchOrders() orders is required');
+            if (this.newUpdates) {
+                limitResolved = orders.getLimit(symbolResolved, limit);
+            }
+            return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
         }
         else {
-            orders = await this.watchSwapPrivate(messageHash, paramsMarketType);
+            const orders = await this.watchSwapPrivate(messageHash, paramsMarketType);
+            this.requireValue(orders, 'watchOrders() orders is required');
+            if (this.newUpdates) {
+                limitResolved = orders.getLimit(symbolResolved, limit);
+            }
+            return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
         }
-        orders = this.requireValue(orders, 'watchOrders() orders is required');
-        let limitResolved = limit;
-        if (this.newUpdates) {
-            limitResolved = orders.getLimit(symbolResolved, limit);
-        }
-        return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
     }
     handleOrder(client, message) {
         //
@@ -1424,7 +1457,7 @@ class mexc extends mexc$1["default"] {
         const market = this.safeMarket(marketId);
         const symbol = this.safeString(market, 'symbol', '');
         let parsed;
-        if (this.safeBool(market, 'spot', false)) {
+        if (market['spot']) {
             parsed = this.parseWsOrder(data, market);
             const sendTime = this.safeInteger(message, 'sendTime');
             if (sendTime !== undefined) {
@@ -1432,7 +1465,7 @@ class mexc extends mexc$1["default"] {
             }
         }
         else if (data !== undefined) {
-            parsed = this.parseOrder(data, market);
+            parsed = this.parseOrder(this.extend({}, data), market);
         }
         else {
             return;
@@ -1528,6 +1561,7 @@ class mexc extends mexc$1["default"] {
                 'cost': undefined,
             };
         }
+        const sideValue = (side === '1') ? 'buy' : 'sell';
         return this.safeOrder({
             'id': this.safeString(order, 'id'),
             'clientOrderId': this.safeString(order, 'clientId'),
@@ -1538,7 +1572,7 @@ class mexc extends mexc$1["default"] {
             'symbol': this.safeSymbol(undefined, market),
             'type': this.parseWsOrderType(type),
             'timeInForce': this.parseWsTimeInForce(type),
-            'side': (side === '1') ? 'buy' : 'sell',
+            'side': sideValue,
             'price': this.safeString(order, 'price'),
             'stopPrice': this.safeString2(order, 'triggerPrice', 'P'),
             'triggerPrice': this.safeString2(order, 'triggerPrice', 'P'),
@@ -1663,18 +1697,21 @@ class mexc extends mexc$1["default"] {
         if (!(type in this.balance)) {
             this.balance[type] = {};
         }
-        this.balance[type]['info'] = data;
-        this.balance[type]['timestamp'] = timestamp;
-        this.balance[type]['datetime'] = this.iso8601(timestamp);
+        this.balance[type] = this.extend(this.safeDict(this.balance, type, {}), {
+            'info': data,
+        });
+        const balance = this.safeDict(this.balance, type, {});
+        balance['timestamp'] = timestamp;
+        balance['datetime'] = this.iso8601(timestamp);
         const currencyId = this.safeString2(data, 'currency', 'vcoinName');
         const code = this.safeCurrencyCode(currencyId);
         const account = this.account();
         account['free'] = this.safeString2(data, 'balanceAmount', 'availableBalance');
         account['used'] = this.safeString2(data, 'frozenBalance', 'frozenAmount');
         if (code !== undefined) {
-            this.balance[type][code] = account;
+            balance[code] = account;
         }
-        this.balance[type] = this.safeBalance(this.balance[type]);
+        this.balance[type] = this.safeBalance(balance);
         client.resolve(this.balance[type], messageHash);
     }
     /**
@@ -1713,15 +1750,11 @@ class mexc extends mexc$1["default"] {
         }
         const market = this.market(symbol);
         const messageHash = 'unsubscribe:fundingRate:' + market['symbol'];
-        let url = undefined;
-        const channel = 'unsub.funding.rate';
-        const requestParams = {
-            'symbol': market['id'],
+        const request = {
+            'method': 'unsub.funding.rate',
+            'param': { 'symbol': market['id'] },
         };
-        url = this.urls['api']['ws']['swap'];
-        this.spawn(this.watchSwapPublic, channel, messageHash, requestParams, params);
-        const client = this.client(url);
-        this.handleUnsubscriptions(client, [messageHash]);
+        await this.sendSwapUnsubscription(messageHash, request, params);
         return undefined;
     }
     handleFundingRate(client, message) {
@@ -1739,7 +1772,7 @@ class mexc extends mexc$1["default"] {
         //
         const data = this.safeDict(message, 'data', {});
         const fundingRate = this.parseFundingRate(data);
-        const symbol = this.safeString(fundingRate, 'symbol');
+        const symbol = fundingRate['symbol'];
         if (symbol !== undefined) {
             this.fundingRates[symbol] = fundingRate;
         }
@@ -1760,24 +1793,17 @@ class mexc extends mexc$1["default"] {
         }
         const market = this.market(symbol);
         const messageHash = 'unsubscribe:ticker:' + market['symbol'];
-        let url = undefined;
-        let channel = undefined;
-        if (this.safeBool(market, 'spot', false)) {
-            channel = 'spot@public.aggre.bookTicker.v3.api.pb@100ms@' + this.safeString(market, 'id', '');
-            url = this.urls['api']['ws']['spot'];
-            params['unsubscribed'] = true;
-            this.spawn(this.watchSpotPublic, channel, messageHash, params);
+        if (market['spot']) {
+            const channel = 'spot@public.aggre.bookTicker.v3.api.pb@100ms@' + this.safeString(market, 'id', '');
+            await this.sendSpotUnsubscription([channel], [messageHash], params);
         }
         else {
-            channel = 'unsub.ticker';
-            const requestParams = {
-                'symbol': market['id'],
+            const request = {
+                'method': 'unsub.ticker',
+                'param': { 'symbol': market['id'] },
             };
-            url = this.urls['api']['ws']['swap'];
-            this.spawn(this.watchSwapPublic, channel, messageHash, requestParams, params);
+            await this.sendSwapUnsubscription(messageHash, request, params);
         }
-        const client = this.client(url);
-        this.handleUnsubscriptions(client, [messageHash]);
         return undefined;
     }
     /**
@@ -1793,53 +1819,20 @@ class mexc extends mexc$1["default"] {
             await this.loadMarkets();
         }
         const symbolsNormalized = this.marketSymbols(symbols, undefined);
-        const messageHashes = [];
         const firstSymbol = this.safeString(symbolsNormalized, 0);
         let market = undefined;
         if (firstSymbol !== undefined) {
             market = this.market(firstSymbol);
         }
         const [type, paramsMarketType] = this.handleMarketTypeAndParams('watchTickers', market, params);
-        const isSpot = (type === 'spot');
-        const url = (isSpot) ? this.urls['api']['ws']['spot'] : this.urls['api']['ws']['swap'];
-        const request = {};
-        if (isSpot) {
+        if (type === 'spot') {
             throw new errors.NotSupported(this.id + ' watchTickers does not support spot markets');
-            // let miniTicker = false;
-            // [ miniTicker, params ] = this.handleOptionAndParams (params, 'watchTickers', 'miniTicker');
-            // const topics = [];
-            // if (!miniTicker) {
-            //     if (symbols === undefined) {
-            //         throw new ArgumentsRequired (this.id + ' watchTickers required symbols argument for the bookTicker channel');
-            //     }
-            //     const marketIds = this.marketIds (symbols);
-            //     for (let i = 0; i < marketIds.length; i++) {
-            //         const marketId = marketIds[i];
-            //         messageHashes.push ('unsubscribe:ticker:' + symbols[i]);
-            //         const channel = 'spot@public.bookTicker.v3.api@' + marketId;
-            //         topics.push (channel);
-            //     }
-            // } else {
-            //     topics.push ('spot@public.miniTickers.v3.api@UTC+8');
-            //     if (symbols === undefined) {
-            //         messageHashes.push ('unsubscribe:spot:ticker');
-            //     } else {
-            //         for (let i = 0; i < symbols.length; i++) {
-            //             messageHashes.push ('unsubscribe:ticker:' + symbols[i]);
-            //         }
-            //     }
-            // }
-            // request['method'] = 'UNSUBSCRIPTION';
-            // request['params'] = topics;
         }
-        else {
-            request['method'] = 'unsub.tickers';
-            request['params'] = {};
-            messageHashes.push('unsubscribe:ticker');
-        }
-        const client = this.client(url);
-        this.watchMultiple(url, messageHashes, this.extend(request, paramsMarketType), messageHashes);
-        this.handleUnsubscriptions(client, messageHashes);
+        const request = {
+            'method': 'unsub.tickers',
+            'params': {},
+        };
+        await this.sendSwapUnsubscription('unsubscribe:ticker', request, paramsMarketType);
         return undefined;
     }
     /**
@@ -1858,8 +1851,12 @@ class mexc extends mexc$1["default"] {
         if (symbolsNormalized === undefined) {
             throw new errors.ArgumentsRequired(this.id + ' watchBidsAsks required symbols argument');
         }
-        const markets = this.requireValue(this.marketsForSymbols(symbolsNormalized), 'unWatchBidsAsks() markets is required');
-        const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('watchBidsAsks', markets[0], params);
+        const symbolsLength = symbolsNormalized.length;
+        let firstMarket = undefined;
+        if (symbolsLength > 0) {
+            firstMarket = this.market(symbolsNormalized[0]);
+        }
+        const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('watchBidsAsks', firstMarket, params);
         const isSpot = marketType === 'spot';
         if (!isSpot) {
             throw new errors.NotSupported(this.id + ' watchBidsAsks only support spot market');
@@ -1867,20 +1864,11 @@ class mexc extends mexc$1["default"] {
         const messageHashes = [];
         const topics = [];
         for (let i = 0; i < symbolsNormalized.length; i++) {
-            if (isSpot) {
-                const market = this.market(symbolsNormalized[i]);
-                topics.push('spot@public.aggre.bookTicker.v3.api.pb@100ms@' + this.safeString(market, 'id', ''));
-            }
+            const market = this.market(symbolsNormalized[i]);
+            topics.push('spot@public.aggre.bookTicker.v3.api.pb@100ms@' + this.safeString(market, 'id', ''));
             messageHashes.push('unsubscribe:bidask:' + symbolsNormalized[i]);
         }
-        const url = this.urls['api']['ws']['spot'];
-        const request = {
-            'method': 'UNSUBSCRIPTION',
-            'params': topics,
-        };
-        const client = this.client(url);
-        this.watchMultiple(url, messageHashes, this.extend(request, paramsMarketType), messageHashes);
-        this.handleUnsubscriptions(client, messageHashes);
+        await this.sendSpotUnsubscription(topics, messageHashes, paramsMarketType);
         return undefined;
     }
     /**
@@ -1898,27 +1886,21 @@ class mexc extends mexc$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const timeframes = this.safeDict(this.options, 'timeframes', {});
+        const timeframes = this.options['timeframes'];
         const timeframeId = this.safeString(timeframes, timeframe);
-        const messageHash = 'unsubscribe:candles:' + this.safeString(market, 'symbol', '') + ':' + timeframe;
-        let url = undefined;
-        if (this.safeBool(market, 'spot', false)) {
-            url = this.urls['api']['ws']['spot'];
-            const channel = 'spot@public.kline.v3.api.pb@' + this.safeString(market, 'id', '') + '@' + timeframeId;
-            params['unsubscribed'] = true;
-            this.spawn(this.watchSpotPublic, channel, messageHash, params);
+        const messageHash = 'unsubscribe:candles:' + market['symbol'] + ':' + timeframe;
+        if (market['spot']) {
+            const spotTimeframeId = this.safeString(timeframes, timeframe, '');
+            const channel = 'spot@public.kline.v3.api.pb@' + this.safeString(market, 'id', '') + '@' + spotTimeframeId;
+            await this.sendSpotUnsubscription([channel], [messageHash], params);
         }
         else {
-            url = this.urls['api']['ws']['swap'];
-            const channel = 'unsub.kline';
-            const requestParams = {
-                'symbol': market['id'],
-                'interval': timeframeId,
+            const request = {
+                'method': 'unsub.kline',
+                'param': { 'symbol': market['id'], 'interval': timeframeId },
             };
-            this.spawn(this.watchSwapPublic, channel, messageHash, requestParams, params);
+            await this.sendSwapUnsubscription(messageHash, request, params);
         }
-        const client = this.client(url);
-        this.handleUnsubscriptions(client, [messageHash]);
         return undefined;
     }
     /**
@@ -1935,25 +1917,19 @@ class mexc extends mexc$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const messageHash = 'unsubscribe:orderbook:' + this.safeString(market, 'symbol', '');
-        let url = undefined;
-        if (this.safeBool(market, 'spot', false)) {
-            url = this.urls['api']['ws']['spot'];
+        const messageHash = 'unsubscribe:orderbook:' + market['symbol'];
+        if (market['spot']) {
             const [frequency, paramsFrequency] = this.handleOptionStringAndParams(params, 'watchOrderBook', 'frequency', '100ms');
             const channel = 'spot@public.aggre.depth.v3.api.pb@' + frequency + '@' + this.safeString(market, 'id', '');
-            paramsFrequency['unsubscribed'] = true;
-            this.spawn(this.watchSpotPublic, channel, messageHash, paramsFrequency);
+            await this.sendSpotUnsubscription([channel], [messageHash], paramsFrequency);
         }
         else {
-            url = this.urls['api']['ws']['swap'];
-            const channel = 'unsub.depth';
-            const requestParams = {
-                'symbol': market['id'],
+            const request = {
+                'method': 'unsub.depth',
+                'param': { 'symbol': market['id'] },
             };
-            this.spawn(this.watchSwapPublic, channel, messageHash, requestParams, params);
+            await this.sendSwapUnsubscription(messageHash, request, params);
         }
-        const client = this.client(url);
-        this.handleUnsubscriptions(client, [messageHash]);
         return undefined;
     }
     /**
@@ -1970,24 +1946,18 @@ class mexc extends mexc$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const messageHash = 'unsubscribe:trades:' + this.safeString(market, 'symbol', '');
-        let url = undefined;
-        if (this.safeBool(market, 'spot', false)) {
-            url = this.urls['api']['ws']['spot'];
+        const messageHash = 'unsubscribe:trades:' + market['symbol'];
+        if (market['spot']) {
             const channel = 'spot@public.aggre.deals.v3.api.pb@100ms@' + this.safeString(market, 'id', '');
-            params['unsubscribed'] = true;
-            this.spawn(this.watchSpotPublic, channel, messageHash, params);
+            await this.sendSpotUnsubscription([channel], [messageHash], params);
         }
         else {
-            url = this.urls['api']['ws']['swap'];
-            const channel = 'unsub.deal';
-            const requestParams = {
-                'symbol': market['id'],
+            const request = {
+                'method': 'unsub.deal',
+                'param': { 'symbol': market['id'] },
             };
-            this.spawn(this.watchSwapPublic, channel, messageHash, requestParams, params);
+            await this.sendSwapUnsubscription(messageHash, request, params);
         }
-        const client = this.client(url);
-        this.handleUnsubscriptions(client, [messageHash]);
         return undefined;
     }
     handleUnsubscriptions(client, messageHashes) {
@@ -1999,7 +1969,8 @@ class mexc extends mexc$1["default"] {
                 const symbol = messageHash.replace('unsubscribe:ticker:', '');
                 if (symbol.indexOf('unsubscribe') >= 0) {
                     // unWatchTickers
-                    const symbols = Object.keys(this.tickers);
+                    const tickers = this.extend({}, this.tickers);
+                    const symbols = Object.keys(tickers);
                     for (let j = 0; j < symbols.length; j++) {
                         delete this.tickers[symbols[j]];
                     }
@@ -2055,7 +2026,8 @@ class mexc extends mexc$1["default"] {
         // spot ws client - the first caller fetches the listenKey, concurrent
         // callers wait on the future and resume when the listenKey is ready,
         // otherwise the user-data subscriptions would be split across two connections
-        const client = this.client(this.urls['api']['ws']['spot']);
+        const spotUrl = this.urls['api']['ws']['spot'];
+        const client = this.client(spotUrl);
         const messageHash = 'authenticate:listenKey';
         const isFetching = this.safeBool(this.options, 'listenKeyFetching', false);
         if (isFetching) {
@@ -2064,22 +2036,21 @@ class mexc extends mexc$1["default"] {
         }
         this.options['listenKeyFetching'] = true;
         client.future(messageHash); // created ahead of the request below, so concurrent callers can find it
-        let response = undefined;
         try {
-            response = await this.spotPrivatePostUserDataStream(params);
+            const response = await this.spotPrivatePostUserDataStream(params);
+            this.options['listenKeyFetching'] = false;
+            //
+            //    {
+            //        "listenKey": "pqia91ma19a5s61cv6a81va65sdf19v8a65a1a5s61cv6a81va65sdf19v8a65a1"
+            //    }
+            //
+            listenKey = this.safeString(response, 'listenKey');
         }
         catch (e) {
             this.options['listenKeyFetching'] = false;
             client.reject(e, messageHash);
             throw e;
         }
-        this.options['listenKeyFetching'] = false;
-        //
-        //    {
-        //        "listenKey": "pqia91ma19a5s61cv6a81va65sdf19v8a65a1a5s61cv6a81va65sdf19v8a65a1"
-        //    }
-        //
-        listenKey = this.safeString(response, 'listenKey');
         this.options['listenKey'] = listenKey;
         client.resolve(listenKey, messageHash);
         const listenKeyRefreshRate = this.safeInteger(this.options, 'listenKeyRefreshRate', 1200000);
@@ -2099,7 +2070,7 @@ class mexc extends mexc$1["default"] {
             this.delay(listenKeyRefreshRate, this.keepAliveListenKey, listenKey, params);
         }
         catch (error) {
-            const wsUrl = this.safeString(this.urls['api']['ws'], 'spot');
+            const wsUrl = this.urls['api']['ws']['spot'];
             if (wsUrl === undefined) {
                 throw new errors.ExchangeError(this.id + ' keepAliveListenKey() has no spot websocket url');
             }
@@ -2130,8 +2101,21 @@ class mexc extends mexc$1["default"] {
         //        "msg": "Not Subscribed successfully! [spot@public.aggre.depth.v3.api.pb@999ms@BTCUSDT].  Reason： Blocked! "
         //    }
         //
-        // Set the default to an empty string if the message is empty during the test.
         const msg = this.safeString(message, 'msg', '');
+        // Spot echoes the same channel for both operations, or an empty string if already unsubscribed.
+        const id = this.safeString(message, 'id', '0');
+        const requestHash = 'unsubscribe:' + id;
+        if (requestHash in client.subscriptions) {
+            delete client.subscriptions[requestHash];
+            const code = this.safeInteger(message, 'code');
+            if ((code !== 0) || ((msg !== '') && !msg.startsWith('spot@'))) {
+                client.reject(new errors.ExchangeError(this.id + ' ' + msg), requestHash);
+            }
+            else {
+                client.resolve(true, requestHash);
+            }
+            return;
+        }
         if (msg === 'PONG') {
             this.handlePong(client, message);
         }
@@ -2139,7 +2123,8 @@ class mexc extends mexc$1["default"] {
             // the venue names the refused channel between brackets, reject only that watcher
             // and drop its subscription so a corrected retry sends a new frame
             const error = new errors.ExchangeError(this.id + ' ' + msg);
-            const subscriptionHashes = Object.keys(client.subscriptions);
+            const subscriptionsByHash = client.subscriptions;
+            const subscriptionHashes = Object.keys(subscriptionsByHash);
             let rejected = false;
             for (let i = 0; i < subscriptionHashes.length; i++) {
                 const subscriptionHash = subscriptionHashes[i];
@@ -2158,13 +2143,8 @@ class mexc extends mexc$1["default"] {
         else if (msg.indexOf('@') > -1) {
             const parts = msg.split('@');
             const channel = this.safeString(parts, 1);
-            const methods = {
-                'public.increase.depth.v3.api': this.handleOrderBookSubscription,
-                'public.aggre.depth.v3.api.pb': this.handleOrderBookSubscription,
-            };
-            const method = this.safeValue(methods, channel);
-            if (method !== undefined) {
-                method.call(this, client, message);
+            if ((channel === 'public.increase.depth.v3.api') || (channel === 'public.aggre.depth.v3.api.pb')) {
+                this.handleOrderBookSubscription(client, message);
             }
         }
     }
@@ -2258,8 +2238,8 @@ class mexc extends mexc$1["default"] {
             'pong': this.handlePong,
             'push.funding.rate': this.handleFundingRate,
         };
-        const method = this.safeValue(methods, channel);
-        if (method !== undefined) {
+        if ((channel !== undefined) && (channel in methods)) {
+            const method = methods[channel];
             method.call(this, client, message);
         }
     }
