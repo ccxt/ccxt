@@ -90,7 +90,7 @@ func (this *P2b) SubscribeAsync(name string, messageHash string, request []any, 
 	go this.subscribeBody(ch, name, messageHash, request, optionalArgs...)
 	return ch
 }
-func (this *P2b) subscribeBody(ch chan ccxt.AsyncResult[any], name string, messageHash string, request []any, optionalArgs ...any) any {
+func (this *P2b) subscribeBody(ch chan ccxt.AsyncResult[any], name string, messageHash string, request []any, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -107,7 +107,6 @@ func (this *P2b) subscribeBody(ch chan ccxt.AsyncResult[any], name string, messa
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[any]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -127,7 +126,7 @@ func (this *P2b) WatchOHLCVAsync(symbol string, optionalArgs ...any) <-chan ccxt
 	go this.watchOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *P2b) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) any {
+func (this *P2b) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "15m")
@@ -161,7 +160,6 @@ func (this *P2b) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol s
 		limitResolved = ohlcv.GetLimit(symbol, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.FilterBySinceLimit(ohlcv, since, limitResolved, 0, true))}
-	return nil
 }
 
 /**
@@ -180,7 +178,7 @@ func (this *P2b) WatchTickerAsync(symbol string, optionalArgs ...any) <-chan ccx
 	go this.watchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *P2b) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) any {
+func (this *P2b) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -215,7 +213,6 @@ func (this *P2b) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol s
 	}
 	v5, _ := r1.Value.(map[string]any)
 	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: ccxt.TickerFromMap(v5)}
-	return nil
 }
 
 /**
@@ -234,7 +231,7 @@ func (this *P2b) WatchTickersAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[
 	go this.watchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *P2b) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) any {
+func (this *P2b) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -271,7 +268,6 @@ func (this *P2b) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticke
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers.ToMap(), symbolsNormalized)}
-	return nil
 }
 
 /**
@@ -290,7 +286,7 @@ func (this *P2b) WatchTradesAsync(symbol string, optionalArgs ...any) <-chan ccx
 	go this.watchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *P2b) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) any {
+func (this *P2b) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -301,7 +297,6 @@ func (this *P2b) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol 
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -320,7 +315,7 @@ func (this *P2b) WatchTradesForSymbolsAsync(symbols []any, optionalArgs ...any) 
 	go this.watchTradesForSymbolsBody(ch, symbols, optionalArgs...)
 	return ch
 }
-func (this *P2b) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbols []any, optionalArgs ...any) any {
+func (this *P2b) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbols []any, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -366,7 +361,6 @@ func (this *P2b) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Trade
 		limitResolved = trades.GetLimit(tradeSymbol, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
-	return nil
 }
 
 /**
@@ -377,7 +371,7 @@ func (this *P2b) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Trade
  * @param {string} symbol unified symbol of the market to fetch the order book for
  * @param {int} [limit] 1-100, default=100
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {float} [params.interval] 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0.001
+ * @param {string} [params.interval] 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0
  * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
 func (this *P2b) WatchOrderBookAsync(symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.OrderBookInterface] {
@@ -385,7 +379,7 @@ func (this *P2b) WatchOrderBookAsync(symbol string, optionalArgs ...any) <-chan 
 	go this.watchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *P2b) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) any {
+func (this *P2b) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -400,24 +394,31 @@ func (this *P2b) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInter
 	var name string = "depth.subscribe"
 	s1, _ := market["symbol"].(string)
 	var messageHash string = "orderbook::" + s1
-	var interval *string = this.SafeString(params, "interval", "0.001")
-	var tern3 *int64
-	if limit == nil {
-		var ptr2 int64 = 100
+	intervalOption, paramsOmitted := this.HandleOptionAndParams(params, "watchOrderBook", "interval")
+	var tern3 *string
+	if intervalOption == nil {
+		var ptr2 string = "0"
 		tern3 = &ptr2
 	} else {
-		tern3 = limit
+		tern3 = this.NumberToString(intervalOption)
 	}
-	var limitResolved *int64 = tern3
+	var interval *string = tern3
+	var tern5 *int64
+	if limit == nil {
+		var ptr4 int64 = 100
+		tern5 = &ptr4
+	} else {
+		tern5 = limit
+	}
+	var limitResolved *int64 = tern5
 	var request []any = []any{market["id"], limitResolved, interval}
-	r1 := <-this.SubscribeAsync(name, messageHash, request, params)
+	r1 := <-this.SubscribeAsync(name, messageHash, request, paramsOmitted)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	v4, _ := r1.Value.(ccxt.OrderBookInterface)
-	var orderbook ccxt.OrderBookInterface = v4
+	v6, _ := r1.Value.(ccxt.OrderBookInterface)
+	var orderbook ccxt.OrderBookInterface = v6
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 func (this *P2b) HandleOHLCV(client ccxt.ClientInterface, message map[string]any) map[string]any {
@@ -896,7 +897,7 @@ func (this *P2b) WatchTradesForSymbols(symbols []string, options ...ccxt.WatchTr
  * @param {string} symbol unified symbol of the market to fetch the order book for
  * @param {int} [limit] 1-100, default=100
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {float} [params.interval] 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0.001
+ * @param {string} [params.interval] 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0
  * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
 func (this *P2b) WatchOrderBook(symbol string, options ...ccxt.WatchOrderBookOptions) (ccxt.OrderBook, error) {

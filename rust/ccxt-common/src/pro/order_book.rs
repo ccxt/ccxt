@@ -166,6 +166,7 @@ impl Book {
     /// `book['bids'|'asks'|'nonce'|..]`: the shared-store read.
     pub fn book_field(&self, k: &str) -> Value { <Value as crate::value::KeyRead>::key_read(&self.0, k) }
     /// `book['nonce'|'timestamp'|..] = v`: the shared-store write.
+    pub fn from_ref(v: &Value) -> Option<Book> { if crate::value::book_kind_of(v) { Some(Book(v.clone())) } else { None } }
     pub fn set_book_meta(&mut self, k: &str, v: Value) { crate::value::book_set_meta(&mut self.0, k, v) }
     /// ral-66c: `const m = book.cache`: a copy of the delta buffer (a later `book.cache = []` leaves it as it was).
     pub fn cache_items(&self) -> crate::value::List { crate::value::cache_entries(&self.book_field("cache")).unwrap_or_default() }
@@ -199,6 +200,7 @@ impl Side {
     pub fn length(&self) -> Value {
         Value::Int(self.0.len() as i64)
     }
+    pub fn len(&self) -> usize { self.0.len() }
     /// `side[i]`: the stored level (`Null` out of range or for no side).
     pub fn level(&self, i: &Value) -> Value {
         let at = if let Value::Int(n) = i { usize::try_from(*n).ok() } else { i.as_str().and_then(|s| s.parse::<usize>().ok()) };

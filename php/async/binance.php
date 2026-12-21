@@ -5582,7 +5582,7 @@ class binance extends Exchange {
         return $result;
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $swap = false;
         $future = false;
         $option = false;
@@ -5635,16 +5635,26 @@ class binance extends Exchange {
         $symbol = $base . '/' . $quote;
         $strike = null;
         if ($contract) {
-            if ($swap && ($settle !== null)) {
-                $symbol = $base . '/' . $quote . ':' . $settle;
-            } elseif ($future && ($settle !== null)) {
-                $symbol = $base . '/' . $quote . ':' . $settle . '-' . $this->yymmdd($expiry);
+            if ($swap) {
+                if ($settle !== null) {
+                    $symbol = $base . '/' . $quote . ':' . $settle;
+                } else {
+                    $symbol = null;
+                }
+            } elseif ($future) {
+                if ($settle !== null) {
+                    $symbol = $base . '/' . $quote . ':' . $settle . '-' . $this->yymmdd($expiry);
+                } else {
+                    $symbol = null;
+                }
             } elseif ($option) {
                 $strikeString = $this->number_to_string($this->parse_to_numeric($this->safe_string($market, 'strikePrice')));
                 $optionType = $this->safe_string($optionParts, 3, '');
                 $strike = $strikeString;
                 if ($settle !== null) {
                     $symbol = $base . '/' . $quote . ':' . $settle . '-' . $this->yymmdd($expiry) . '-' . $strikeString . '-' . $optionType;
+                } else {
+                    $symbol = null;
                 }
             }
             $contractSize = $this->safe_number_2($market, 'contractSize', 'unit', $this->parse_number('1'));
@@ -9728,7 +9738,7 @@ class binance extends Exchange {
         $isOptionType = $type === 'option';
         $isLinearType = $this->is_linear($type, $subType);
         $isInverseType = $this->is_inverse($type, $subType);
-        $isContractConditional = ($isLinearType || $isInverseType) && ($isConditional === true) && (!$isPortfolioMargin);
+        $isContractConditional = ($isLinearType || $isInverseType) && ($isConditional === true) && !($isInverseType && $isPortfolioMargin);
         $clientOrderId = $this->safe_string_n($paramsPapi, array('origClientOrderId', 'clientOrderId', 'clientAlgoId'));
         if ($clientOrderId !== null) {
             if ($isOptionType) {
@@ -9748,6 +9758,9 @@ class binance extends Exchange {
             return Async\await($this->eapiPrivateGetOrder($this->extend($request, $paramsStock)));
         } elseif ($isLinearType) {
             if ($isPortfolioMargin) {
+                if ($isContractConditional) {
+                    return Async\await($this->papiGetUmAlgoAlgoOrder($this->extend($request, $paramsStock)));
+                }
                 return Async\await($this->papiGetUmOrder($this->extend($request, $paramsStock)));
             } elseif ($isConditional === true) {
                 return Async\await($this->fapiPrivateGetAlgoOrder($this->extend($request, $paramsStock)));
@@ -11722,7 +11735,7 @@ class binance extends Exchange {
         $address = $this->safe_string($transaction, 'address');
         $tag = $this->safe_string($transaction, 'addressTag'); // set but unused
         if ($tag !== null) {
-            if (strlen($tag) < 1) {
+            if (mb_strlen($tag) < 1) {
                 $tag = null;
             }
         }
@@ -12173,7 +12186,7 @@ class binance extends Exchange {
         // so we should map the url to network (their data is inside currencies)
         $networkCode = $this->get_network_code_by_network_url($code, $url);
         $tag = $this->safe_string($response, 'tag', '');
-        if (strlen($tag) === 0) {
+        if (mb_strlen($tag) === 0) {
             $tag = null;
         }
         $this->check_address($address);
@@ -12794,11 +12807,11 @@ class binance extends Exchange {
         throw new NotSupported($this->id . ' fetchTradingFees() is not supported for ' . $type . ' markets');
     }
 
-    public function futures_transfer(string $code, float $amount, float $type, $params = array()): PromiseInterface {
+    public function futures_transfer(string $code, float $amount, ?int $type, $params = array()): PromiseInterface {
         return Async\async(self::do_futures_transfer(...))($code, $amount, $type, $params);
     }
 
-    private function do_futures_transfer(string $code, float $amount, float $type, $params = array()) {
+    private function do_futures_transfer(string $code, float $amount, ?int $type, $params = array()) {
         /**
          * @ignore
          * transfer between futures account
@@ -12809,7 +12822,7 @@ class binance extends Exchange {
          * @param {float} $params.recvWindow
          * @return {array} a {@link https://docs.ccxt.com/?id=futures-transfer-structure transfer structure}
          */
-        if (($type < 1) || ($type > 4)) {
+        if (($type === null) || ($type < 1) || ($type > 4)) {
             throw new ArgumentsRequired($this->id . ' type must be between 1 and 4');
         }
         if ($this->markets === null) {
@@ -13457,12 +13470,14 @@ class binance extends Exchange {
         $notionalString = $this->safe_string_2($position, 'notional', 'notionalValue');
         $notionalStringAbs = Precise::string_abs($notionalString);
         $maintenanceMarginPercentageString = null;
+        $maintenanceAmountString = '0';
         for ($i = 0; $i < count($leverageBracket); $i++) {
             $bracket = $this->safe_list($leverageBracket, $i, array());
             if (Precise::string_lt($notionalStringAbs, $this->safe_string($bracket, 0))) {
                 break;
             }
             $maintenanceMarginPercentageString = $this->safe_string($bracket, 1);
+            $maintenanceAmountString = $this->safe_string($bracket, 2, '0');
         }
         $notional = $this->parse_number($notionalStringAbs);
         $contractsAbs = Precise::string_abs($this->safe_string($position, 'positionAmt'));
@@ -13508,7 +13523,7 @@ class binance extends Exchange {
                     $inner = Precise::string_mul($liquidationPriceString, $onePlusMaintenanceMarginPercentageString);
                     $leftSide = Precise::string_add($inner, $entryPriceSignString);
                     $quotePrecision = $this->precision_from_string($this->safe_string_2($precision, 'quote', 'price'));
-                    $collateralString = Precise::string_div(Precise::string_mul($leftSide, $contractsAbs), '1', $quotePrecision);
+                    $collateralString = Precise::string_div(Precise::string_sub(Precise::string_mul($leftSide, $contractsAbs), $maintenanceAmountString), '1', $quotePrecision);
                 } else {
                     // walletBalance = (contracts * contractSize) * (±1/entryPrice - (±1 - mmp) / liquidationPrice)
                     $onePlusMaintenanceMarginPercentageString = null;
@@ -13522,7 +13537,7 @@ class binance extends Exchange {
                     $leftSide = Precise::string_mul($contractsAbs, $contractSizeString);
                     $rightSide = Precise::string_sub(Precise::string_div('1', $entryPriceSignString), Precise::string_div($onePlusMaintenanceMarginPercentageString, $liquidationPriceString));
                     $basePrecision = $this->precision_from_string($this->safe_string($precision, 'base'));
-                    $collateralString = Precise::string_div(Precise::string_mul($leftSide, $rightSide), '1', $basePrecision);
+                    $collateralString = Precise::string_div(Precise::string_sub(Precise::string_mul($leftSide, $rightSide), $maintenanceAmountString), '1', $basePrecision);
                 }
             }
         } else {
@@ -13538,7 +13553,7 @@ class binance extends Exchange {
             $timestamp = null;
         }
         $maintenanceMarginPercentage = $this->parse_number($maintenanceMarginPercentageString);
-        $maintenanceMarginString = Precise::string_mul($maintenanceMarginPercentageString, $notionalStringAbs);
+        $maintenanceMarginString = Precise::string_sub(Precise::string_mul($maintenanceMarginPercentageString, $notionalStringAbs), $maintenanceAmountString);
         if ($maintenanceMarginString === null) {
             // for a while, this new value was a backup to the existing calculations, but in future we might prioritize this
             $maintenanceMarginString = $this->safe_string($position, 'maintMargin');
@@ -13655,7 +13670,8 @@ class binance extends Exchange {
                     $bracket = $this->safe_dict($brackets, $j);
                     $floorValue = $this->safe_string_2($bracket, 'notionalFloor', 'qtyFloor');
                     $maintenanceMarginPercentage = $this->safe_string($bracket, 'maintMarginRatio');
-                    $result[] = array($floorValue, $maintenanceMarginPercentage);
+                    $maintenanceAmount = $this->safe_string($bracket, 'cum');
+                    $result[] = array($floorValue, $maintenanceMarginPercentage, $maintenanceAmount);
                 }
                 $leverageBracketsDict = $this->safe_dict($this->options, 'leverageBrackets', array());
                 $leverageBracketsDict[$symbol] = $result;
@@ -15159,7 +15175,7 @@ class binance extends Exchange {
             }
             $signature = null;
             if (mb_strpos($this->secret, 'PRIVATE KEY') !== false) {
-                if (strlen($this->secret) > 120) {
+                if (mb_strlen($this->secret) > 120) {
                     $signature = $this->encode_uri_component($this->rsa($query, $this->secret, 'sha256'));
                 } else {
                     $signature = $this->encode_uri_component($this->eddsa($this->encode($query), $this->secret, 'ed25519'));

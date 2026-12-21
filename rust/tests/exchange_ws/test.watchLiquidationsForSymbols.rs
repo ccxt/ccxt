@@ -2,47 +2,61 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
 
-pub async fn testWatchLiquidationsForSymbols(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method = Value::Str("watchLiquidationsForSymbols".into());
-    let mut skippedExchanges = Vec::<Value>::new();
-    if exchange.in_array(exchange.id(), Value::Array(skippedExchanges.clone())) {
-        let mut m1 = format!("{}{}", Value::from(format!("{}{}", Value::from(format!("{}{}", exchange.id(), Value::Str(" ".into()))), method)), Value::Str("() test skipped".into()));
-        println!("{}", Value::from(m1.clone()));
+pub async fn testWatchLiquidationsForSymbols(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "watchLiquidationsForSymbols";
+    let skippedExchanges = List::default();
+    if { let __n = &exchange.id(); ContainerArg::any_item(&(&skippedExchanges), &mut |__x| InArrayNeedle::needle_eq(&__n, __x)) } {
+        let m1 = format!("{}{}{}{}", exchange.id(), " ", method, "() test skipped");
+        println!("{}", m1);
         return Value::Bool(false);
     }
-    if ((exchange.has().read(&method) == Value::Null) || (exchange.has().read(&method) == Value::Bool(false))) {
-        let mut m2 = format!("{}{}", Value::from(format!("{}{}", Value::from(format!("{}{}", exchange.id(), Value::Str(" does not support ".into()))), method)), Value::Str("() method".into()));
-        println!("{}", Value::from(m2.clone()));
+    if (matches!(&exchange.has().read(&Value::from(method)), Value::Null) || (exchange.has().read(&Value::from(method)) == Value::Bool(false))) {
+        let m2 = format!("{}{}{}{}", exchange.id(), " does not support ", method, "() method");
+        println!("{}", m2);
         return Value::Bool(false);
     }
     let mut response = Value::Null;
-    let mut now = Value::Int((std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64));
-    let mut ends = (now.clone().as_f64().unwrap_or(f64::NAN) + (10000i64 as f64));
-    while (now.clone().as_f64().unwrap_or(f64::NAN) < ends) {
-        let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            response = crate::live_dispatch::dispatch(&mut exchange, "watch_liquidations_for_symbols", vec![Value::Array(vec![symbol.clone()])]).await;
-            now = Value::Int((std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64));
-            let mut isArray = matches!(&response, Value::Arr(_));
+    let mut now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
+    let ends = (now + 10000i64);
+    while (now < ends) {
+        let __result = FutureExt::catch_unwind(AssertUnwindSafe(async {
+            response = live_dispatch::dispatch(&mut exchange, "watch_liquidations_for_symbols", vec![Value::Array(vec![Value::from(symbol)])]).await;
+            now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
+            let isArray = matches!(&response, Value::Arr(_));
             assert!(isArray);
-            let mut m3 = format!("{}{}", Value::from(format!("{}{}", Value::from(format!("{}{}", Value::from(format!("{}{}", Value::from(format!("{}{}", exchange.id(), Value::Str(" ".into()))), method)), Value::Str("() returned ".into()))), Value::Int((response.len() as i64)))), Value::Str(" liquidations".into()));
-            println!("{}", Value::from(m3.clone()));
+            let m3 = format!("{}{}{}{}{}{}", exchange.id(), " ", method, "() returned ", (response.len() as i64), " liquidations");
+            println!("{}", m3);
             for i in 0i64..(response.len() as i64) {
-                testLiquidation(exchange.clone(), skippedProperties.clone(), method.clone(), response.read(&Value::Int(i)), symbol.clone());
+                { let __v0 = response.read(&Value::Int(i)); testLiquidation(&exchange, skippedProperties, method, match &__v0 { Value::Dict(d) => Some(d), _ => None }, symbol) };
             }
         })).await;
         if let Err(__panic) = __result {
-            let e = ccxt::error::CaughtError::from_panic(__panic);
+            let e = CaughtError::from_panic(__panic);
             if !(e.is_instance_of("NetworkError")) {
-                panic!("{}", Value::from(e.clone()));
+                panic!("{}", e);
             }
-            now = Value::Int((std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64));
+            now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
         }
     }
-    return response.clone();
+    return response;
 }

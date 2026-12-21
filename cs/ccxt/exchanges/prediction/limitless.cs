@@ -31,7 +31,7 @@ public partial class limitless : PredictionExchange
         // every active limitless market. Cap the total number of markets collected.
         Int64? maxMarkets = this.safeInteger(parameters, "limit", this.safeInteger(this.options, "fetchMarketsLimit", 1000));
         List<object> allRaw = new List<object>();
-        Int64 queriesLength = (queries).Count;
+        Int64 queriesLength = ((queries)?.Count ?? 0);
         if ((queriesLength > 0L))
         {
             Int64? requestedLimit = this.safeInteger(parameters, "limit", 50);
@@ -44,7 +44,7 @@ public partial class limitless : PredictionExchange
             }
             Dictionary<string, object> searchRest = this.omit(rest, new List<object>() { "limit" });
             Dictionary<string, object> seen = new Dictionary<string, object>() {};
-            for (int i = 0; i < (queries).Count; i++)
+            for (int i = 0; i < ((queries)?.Count ?? 0); i++)
             {
                 string q = ((string)queries[i]);
                 Dictionary<string, object> response = await this.limitlessPublicGetMarketsSearch(this.extend(new Dictionary<string, object>() { { "query", q }, { "limit", limit } }, searchRest));
@@ -84,7 +84,7 @@ public partial class limitless : PredictionExchange
                 promises.Add(this.limitlessPublicGetMarketsActive(this.extend(request, rest)));
             }
             List<object> responses = new List<object>(await Task.WhenAll(promises));
-            Int64 length = (responses).Count;
+            Int64 length = ((responses)?.Count ?? 0);
             for (int j = 0; j < ((int)length); j++)
             {
                 IDictionary<string, object> response = this.safeDict(responses, j);
@@ -94,7 +94,7 @@ public partial class limitless : PredictionExchange
             IDictionary<string, object> lastPageResponse = this.safeDict(responses, (length - 1L));
             List<object> lastPageData = this.safeList(lastPageResponse, "data", new List<object>() {});
             Int64 lastPageLength = (lastPageData).Count;
-            Int64 allRawLength = (allRaw).Count;
+            Int64 allRawLength = ((allRaw)?.Count ?? 0);
             if (((lastPageLength >= pageSize) && (allRawLength < maxMarkets)))
             {
                 while (true)
@@ -113,7 +113,7 @@ public partial class limitless : PredictionExchange
                         IDictionary<string, object> raw = this.safeDict(page_markets, i);
                         allRaw.Add(raw);
                     }
-                    Int64 allRawCount = (allRaw).Count;
+                    Int64 allRawCount = ((allRaw)?.Count ?? 0);
                     if (((pageMarketsLength < pageSize) || (allRawCount >= maxMarkets)))
                     {
                         break;
@@ -126,7 +126,7 @@ public partial class limitless : PredictionExchange
         // group rows carry their tradeable children in a nested `markets` list — expand them
         // into regular rows before parsing (a group row itself has no tokens)
         List<object> expandedRaw = this.expandGroupRows(allRaw);
-        for (int i = 0; i < (expandedRaw).Count; i++)
+        for (int i = 0; i < ((expandedRaw)?.Count ?? 0); i++)
         {
             IDictionary<string, object> raw = ((IDictionary<string, object>)expandedRaw[i]);
             string groupId = this.safeStringN(raw, new List<object>() { "groupSlug", "groupId" }, this.safeString(raw, "slug"));
@@ -346,7 +346,7 @@ public partial class limitless : PredictionExchange
     public virtual List<object> expandGroupRows(IList<object> rawRows)
     {
         List<object> result = new List<object>();
-        for (int i = 0; i < (rawRows).Count; i++)
+        for (int i = 0; i < ((rawRows)?.Count ?? 0); i++)
         {
             IDictionary<string, object> raw = ((IDictionary<string, object>)rawRows[i]);
             string rowType = this.safeString(raw, "marketType");
@@ -355,7 +355,7 @@ public partial class limitless : PredictionExchange
             {
                 string groupSlug = this.safeString(raw, "slug");
                 string groupTitle = this.safeString(raw, "title", groupSlug);
-                Int64 nestedMarketsLength = (nestedMarkets).Count;
+                Int64 nestedMarketsLength = ((nestedMarkets)?.Count ?? 0);
                 for (int j = 0; j < ((int)nestedMarketsLength); j++)
                 {
                     // extend copies — the raw child stays untouched
@@ -911,7 +911,7 @@ public partial class limitless : PredictionExchange
         await this.loadOutcomes(outcomes);
         Dictionary<string, object> outcomesBySlug = new Dictionary<string, object>() {};
         List<object> slugs = new List<object>();
-        for (int i = 0; i < (outcomes).Count; i++)
+        for (int i = 0; i < ((outcomes)?.Count ?? 0); i++)
         {
             IDictionary<string, object> outcomeObj = this.outcome(outcomes[i]);
             string slug = this.safeString((outcomeObj != null && outcomeObj.ContainsKey("info") ? outcomeObj["info"] : null), "slug");
@@ -951,7 +951,7 @@ public partial class limitless : PredictionExchange
             IDictionary<string, object> book = this.safeDict(responses, this.sum(detailIndex, 1));
             Dictionary<string, object> tickerInput = new Dictionary<string, object>() { { "market", detail }, { "book", book } };
             List<object> grouped = this.safeList(outcomesBySlug, slug, new List<object>() {});
-            for (int j = 0; j < (grouped).Count; j++)
+            for (int j = 0; j < ((grouped)?.Count ?? 0); j++)
             {
                 Dictionary<string, object> ticker = this.parsePredictionTicker(tickerInput, ((IDictionary<string, object>)grouped[j]));
                 string symbolKey = this.safeString(ticker, "outcome");
@@ -1204,7 +1204,7 @@ public partial class limitless : PredictionExchange
         // the endpoint returns raw price points, not candles - bucket them into
         // timeframe-aligned candles (single points would carry unaligned timestamps)
         List<object> pseudoTrades = new List<object>();
-        for (int i = 0; i < (history).Count; i++)
+        for (int i = 0; i < ((history)?.Count ?? 0); i++)
         {
             IDictionary<string, object> point = this.safeDict(history, i);
             double? pointPrice = this.safeNumber(point, "price");
@@ -1236,7 +1236,7 @@ public partial class limitless : PredictionExchange
         Int64 ms = (this.parseTimeframe(timeframe) * 1000L);
         Dictionary<string, object> candles = new Dictionary<string, object>() {};
         List<object> bucketOrder = new List<object>();
-        for (int i = 0; i < (sorted).Count; i++)
+        for (int i = 0; i < ((sorted)?.Count ?? 0); i++)
         {
             IDictionary<string, object> point = this.safeDict(sorted, i);
             Int64? pTs = this.safeInteger(point, "timestamp");
@@ -1404,7 +1404,7 @@ public partial class limitless : PredictionExchange
         {
             await this.loadOutcome(outcome);
         }
-        Int64 length = (ids).Count;
+        Int64 length = ((ids)?.Count ?? 0);
         if ((length > 50L))
         {
             throw new BadRequest((this.id + " fetchOrdersByIds can only fetch up to 50 orders at a time"));
@@ -1852,9 +1852,7 @@ public partial class limitless : PredictionExchange
             maker = this.walletAddress;
         }
         IDictionary<string, object> paramsValue = parameters;
-        IList<object> _tuple1 = this.handleOptionAndParams(paramsValue, "createOrder", "maker", maker);
-        maker = ((string)_tuple1[0]);
-        paramsValue = ((IDictionary<string, object>)_tuple1[1]);
+        (maker, paramsValue) = this.handleOptionStringAndParams(paramsValue, "createOrder", "maker", maker);
         try
         {
             this.checkAddress(maker);
@@ -1873,9 +1871,7 @@ public partial class limitless : PredictionExchange
         {
             signer = embeddedAddress;
         }
-        IList<object> _tuple2 = this.handleOptionAndParams(paramsValue, "createOrder", "signer", signer);
-        signer = ((string)_tuple2[0]);
-        paramsValue = ((IDictionary<string, object>)_tuple2[1]);
+        (signer, paramsValue) = this.handleOptionStringAndParams(paramsValue, "createOrder", "signer", signer);
         try
         {
             this.checkAddress(signer);
@@ -1885,9 +1881,7 @@ public partial class limitless : PredictionExchange
             throw new InvalidAddress((this.id + " createOrder requires a valid signer address. Set the \"signer\" parameter to a valid address or set the \"walletAddress\" property in the constructor options."));
         }
         string taker = this.safeString(this.options, "nullAddress", "0x0000000000000000000000000000000000000000");
-        IList<object> _tuple3 = this.handleOptionAndParams(paramsValue, "createOrder", "taker", taker);
-        taker = ((string)_tuple3[0]);
-        paramsValue = ((IDictionary<string, object>)_tuple3[1]);
+        (taker, paramsValue) = this.handleOptionStringAndParams(paramsValue, "createOrder", "taker", taker);
         try
         {
             this.checkAddress(taker);
@@ -1903,9 +1897,9 @@ public partial class limitless : PredictionExchange
         IDictionary<string, object> rank = this.safeDict(accountInfo, "rank");
         // signatureType: 0 = EOA, 2 = smart-wallet (the embedded owner signs on behalf of the safe)
         Int64? signatureType = ((isSmartWallet) ? 2L : 0L);
-        IList<object> _tuple4 = this.handleOptionAndParams(paramsValue, "createOrder", "signatureType", signatureType);
-        signatureType = this.parseToInt(_tuple4[0]);
-        paramsValue = ((IDictionary<string, object>)_tuple4[1]);
+        (object, IDictionary<string, object>) _tuple1 = this.handleOptionAndParams(paramsValue, "createOrder", "signatureType", signatureType);
+        signatureType = this.parseToInt(_tuple1.Item1);
+        paramsValue = _tuple1.Item2;
         Dictionary<string, object> signRequest = new Dictionary<string, object>() { { "salt", nonce }, { "maker", maker }, { "signer", signer }, { "taker", taker }, { "tokenId", (outcomeObj != null && outcomeObj.ContainsKey("outcomeId") ? outcomeObj["outcomeId"] : null) }, { "nonce", 0 }, { "feeRateBps", this.safeInteger(rank, "feeRateBps", 0) }, { "side", sideValue }, { "signatureType", signatureType } };
         // the contract expects expiration as a uint256; non-zero values are rejected by the API (GTC orders use 0)
         Int64? expirationInt = this.safeInteger(paramsValue, "expiration");
@@ -1924,9 +1918,7 @@ public partial class limitless : PredictionExchange
         string takerAmount = null;
         bool isMarket = (type == "market");
         bool? postOnly = false;
-        IList<object> _tuple5 = this.handlePostOnly(isMarket, false, paramsValue);
-        postOnly = ((bool?)_tuple5[0]);
-        paramsValue = ((IDictionary<string, object>)_tuple5[1]);
+        (postOnly, paramsValue) = this.handlePostOnly(isMarket, false, paramsValue);
         string timeInForce = this.safeString(paramsValue, "timeInForce");
         paramsValue = this.omit(paramsValue, "timeInForce");
         if ((timeInForce == null))
@@ -1937,9 +1929,7 @@ public partial class limitless : PredictionExchange
         if ((isMarket && ((side == "buy"))))
         {
             bool? createMarketBuyOrderRequiresPrice = true;
-            (bool?, IDictionary<string, object>) _tuple6 = this.handleOptionBoolAndParams(paramsValue, "createOrder", "createMarketBuyOrderRequiresPrice", true);
-            createMarketBuyOrderRequiresPrice = _tuple6.Item1;
-            paramsValue = _tuple6.Item2;
+            (createMarketBuyOrderRequiresPrice, paramsValue) = this.handleOptionBoolAndParams(paramsValue, "createOrder", "createMarketBuyOrderRequiresPrice", true);
             double? cost = this.safeNumber(paramsValue, "cost");
             paramsValue = this.omit(paramsValue, "cost");
             if ((createMarketBuyOrderRequiresPrice == true))
@@ -2234,9 +2224,7 @@ public partial class limitless : PredictionExchange
         IDictionary<string, object> paramsValue = parameters;
         if ((outcome != null))
         {
-            (bool?, IDictionary<string, object>) _tuple7 = this.handleOptionBoolAndParams(paramsValue, "cancelAllOrders", "warnOnCancelAllOrdersWithOutcome", true);
-            bool? warn = _tuple7.Item1;
-            IDictionary<string, object> paramsWarn = _tuple7.Item2;
+            (bool? warn, IDictionary<string, object> paramsWarn) = this.handleOptionBoolAndParams(paramsValue, "cancelAllOrders", "warnOnCancelAllOrdersWithOutcome", true);
             paramsValue = paramsWarn;
             if ((warn == true))
             {
@@ -2285,9 +2273,7 @@ public partial class limitless : PredictionExchange
             outcomeSymbol = this.safeString(outcomeObj, "outcome");
         }
         Int64 maxLimit = 100L;
-        (bool?, IDictionary<string, object>) _tuple8 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
-        bool? paginate = _tuple8.Item1;
-        IDictionary<string, object> paramsValue = _tuple8.Item2;
+        (bool? paginate, IDictionary<string, object> paramsValue) = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
         if ((paginate == true))
         {
             Dictionary<string, object> paramsCursor = this.omit(paramsValue, "paginate");
@@ -2530,7 +2516,7 @@ public partial class limitless : PredictionExchange
         Int64? symbolsLength = 0L;
         if ((outcomes != null))
         {
-            symbolsLength = (outcomes).Count;
+            symbolsLength = ((outcomes)?.Count ?? 0);
         }
         if ((symbolsLength > 0L))
         {
@@ -2714,7 +2700,7 @@ public partial class limitless : PredictionExchange
         {
             throw new ExchangeError((this.id + " fetchEvents() missing queries"));
         }
-        Int64 queriesLength = (queries).Count;
+        Int64 queriesLength = ((queries)?.Count ?? 0);
         Dictionary<string, object> rest = this.omit(parameters, new List<object>() { "query", "queries", "limit", "sort", "searchIn", "eventId", "slug", "status" });
         string eventId = this.safeString2(parameters, "eventId", "slug");
         // always fetch fresh from the API (never serve the possibly-cold cache): a query searches, an
@@ -2730,7 +2716,7 @@ public partial class limitless : PredictionExchange
                 limit = requestedLimit;
             }
             Dictionary<string, object> seen = new Dictionary<string, object>() {};
-            for (int i = 0; i < (queries).Count; i++)
+            for (int i = 0; i < ((queries)?.Count ?? 0); i++)
             {
                 if ((queries == null))
                 {
@@ -2762,7 +2748,7 @@ public partial class limitless : PredictionExchange
             // categories' listings server-side — never the whole active listing
             List<object> requestedTags = this.safeList(parameters, "tags", new List<object>() {});
             List<object> listRaw = new List<object>(await this.FetchRawMarketsByTags(requestedTags, parameters));
-            Int64 listRawLength = (listRaw).Count;
+            Int64 listRawLength = ((listRaw)?.Count ?? 0);
             for (int i = 0; i < ((int)listRawLength); i++)
             {
                 rawMarkets.Add(listRaw[i]);
@@ -2780,7 +2766,7 @@ public partial class limitless : PredictionExchange
         // group rows carry their tradeable children in a nested `markets` list — expand them
         // into regular rows before parsing (a group row itself has no tokens)
         List<object> expandedMarkets = this.expandGroupRows(rawMarkets);
-        Int64 rawMarketsLength = (expandedMarkets).Count;
+        Int64 rawMarketsLength = ((expandedMarkets)?.Count ?? 0);
         for (int i = 0; i < ((int)rawMarketsLength); i++)
         {
             IDictionary<string, object> raw = ((IDictionary<string, object>)expandedMarkets[i]);
@@ -2828,11 +2814,11 @@ public partial class limitless : PredictionExchange
     {
         List<object> rows = new List<object>();
         IList<object> items = new List<object>() {};
-        if (response is IList<object> _rows9)
+        if (response is IList<object> _rows2)
         {
-            items = _rows9;
+            items = _rows2;
         }
-        for (int i = 0; i < (items).Count; i++)
+        for (int i = 0; i < ((items)?.Count ?? 0); i++)
         {
             rows.Add(this.safeDict(items, i, new Dictionary<string, object>() {}));
         }
@@ -2872,7 +2858,7 @@ public partial class limitless : PredictionExchange
                 Dictionary<string, object> response = await this.limitlessPublicGetMarketsActive(this.extend(request, rest));
                 data = this.safeList(response, "data", new List<object>() {});
             }
-            Int64 dataLength = (data).Count;
+            Int64 dataLength = ((data)?.Count ?? 0);
             if ((dataLength == 0L))
             {
                 break;
@@ -2911,13 +2897,13 @@ public partial class limitless : PredictionExchange
         List<object> categoriesResponse = await this.limitlessPublicGetCategories();
         List<object> categories = this.parseListResponse(categoriesResponse);
         List<object> wanted = new List<object>();
-        for (int i = 0; i < (tags).Count; i++)
+        for (int i = 0; i < ((tags)?.Count ?? 0); i++)
         {
             string tag = this.safeString(tags, i, "");
             wanted.Add((tag).ToLower());
         }
         List<object> categoryIds = new List<object>();
-        Int64 categoriesLength = (categories).Count;
+        Int64 categoriesLength = ((categories)?.Count ?? 0);
         for (int i = 0; i < ((int)categoriesLength); i++)
         {
             IDictionary<string, object> category = this.safeDict(categories, i);
@@ -2947,7 +2933,7 @@ public partial class limitless : PredictionExchange
         for (int ci = 0; ci < ((int)categoryIdsLength); ci++)
         {
             List<Dictionary<string, object>> categoryMarkets = await this.FetchRawActiveMarkets(parameters, ((string)categoryIds[ci]));
-            Int64 categoryMarketsLength = (categoryMarkets).Count;
+            Int64 categoryMarketsLength = ((categoryMarkets)?.Count ?? 0);
             for (int mi = 0; mi < ((int)categoryMarketsLength); mi++)
             {
                 Dictionary<string, object> raw = categoryMarkets[mi];
@@ -2986,7 +2972,7 @@ public partial class limitless : PredictionExchange
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
         string apiGroup = ((string)api[0]);
-        string baseUrl = this.safeString(this.urlsApi, apiGroup, (this.urlsApi?.TryGetValue("limitless", out var _item10) == true ? _item10 : null));
+        string baseUrl = this.safeString(this.urlsApi, apiGroup, (this.urlsApi?.TryGetValue("limitless", out var _item3) == true ? _item3 : null));
         string url = ("/" + this.implodeParams(path, parameters));
         Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         string querystring = this.urlencodeWithArrayRepeat(query);

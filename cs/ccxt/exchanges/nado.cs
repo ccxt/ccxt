@@ -103,15 +103,9 @@ public partial class nado : Exchange
         {
             amountX18 = Precise.stringMul(amountX18, "-1");
         }
-        (string?, IDictionary<string, object>) _tuple1 = this.handleOptionStringAndParams(parameters, "createOrder", "subaccount", "default");
-        string subaccount = _tuple1.Item1;
-        IDictionary<string, object> paramsSubaccount = _tuple1.Item2;
-        (string?, IDictionary<string, object>) _tuple2 = this.handleOptionStringAndParams(paramsSubaccount, "createOrder", "expiration", "4294967295");
-        string expiration = _tuple2.Item1;
-        IDictionary<string, object> paramsExpiration = _tuple2.Item2;
-        (Int64?, object) _tuple3 = this.handleOptionIntegerAndParams(paramsExpiration, "createOrder", "recvWindow", 5000);
-        Int64? recvWindow = _tuple3.Item1;
-        IDictionary<string, object> paramsRecvWindow = ((IDictionary<string, object>)_tuple3.Item2);
+        (string subaccount, IDictionary<string, object> paramsSubaccount) = this.handleOptionStringAndParams(parameters, "createOrder", "subaccount", "default");
+        (string expiration, IDictionary<string, object> paramsExpiration) = this.handleOptionStringAndParams(paramsSubaccount, "createOrder", "expiration", "4294967295");
+        (Int64? recvWindow, IDictionary<string, object> paramsRecvWindow) = this.handleOptionIntegerAndParams(paramsExpiration, "createOrder", "recvWindow", 5000);
         string nonce = this.createOrderNonce(recvWindow);
         Int64? requestId = this.safeInteger(paramsRecvWindow, "id");
         bool? spotLeverage = this.safeBool2(paramsRecvWindow, "spotLeverage", "spot_leverage");
@@ -137,8 +131,7 @@ public partial class nado : Exchange
         if (isStopOrder)
         {
             // the final omit drops triggerDirection from the request
-            IList<object> _tuple4 = this.handleTriggerDirectionAndParams(paramsRecvWindow);
-            string triggerDirection = ((string)_tuple4[0]);
+            (string triggerDirection, _) = this.handleTriggerDirectionAndParams(paramsRecvWindow);
             string directionSuffix = "below";
             if ((triggerDirection == "ascending"))
             {
@@ -286,15 +279,9 @@ public partial class nado : Exchange
             amountX18 = Precise.stringMul(amountX18, "-1");
         }
         IDictionary<string, object> editOrderOptions = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("editOrder") ? this.options["editOrder"] : null));
-        (string?, IDictionary<string, object>) _tuple5 = this.handleOptionStringAndParams(parameters, "editOrder", "subaccount", "default");
-        string subaccount = _tuple5.Item1;
-        IDictionary<string, object> paramsSubaccount = _tuple5.Item2;
-        (string?, IDictionary<string, object>) _tuple6 = this.handleOptionStringAndParams(paramsSubaccount, "editOrder", "expiration", "4294967295");
-        string expiration = _tuple6.Item1;
-        IDictionary<string, object> paramsExpiration = _tuple6.Item2;
-        (Int64?, object) _tuple7 = this.handleOptionIntegerAndParams(paramsExpiration, "editOrder", "recvWindow", 5000);
-        Int64? recvWindow = _tuple7.Item1;
-        IDictionary<string, object> paramsRecvWindow = ((IDictionary<string, object>)_tuple7.Item2);
+        (string subaccount, IDictionary<string, object> paramsSubaccount) = this.handleOptionStringAndParams(parameters, "editOrder", "subaccount", "default");
+        (string expiration, IDictionary<string, object> paramsExpiration) = this.handleOptionStringAndParams(paramsSubaccount, "editOrder", "expiration", "4294967295");
+        (Int64? recvWindow, IDictionary<string, object> paramsRecvWindow) = this.handleOptionIntegerAndParams(paramsExpiration, "editOrder", "recvWindow", 5000);
         string cancelNonce = this.createOrderNonce(recvWindow);
         string orderNonce = Precise.stringAdd(cancelNonce, "1");
         string rawAppendix = this.safeString(paramsRecvWindow, "appendix");
@@ -409,13 +396,9 @@ public partial class nado : Exchange
             Dictionary<string, object> market = this.market(symbol);
             productIds.Add(this.parseToInt((market != null && market.ContainsKey("id") ? market["id"] : null)));
         }
-        (string?, IDictionary<string, object>) _tuple8 = this.handleOptionStringAndParams(parameters, "cancelAllOrders", "subaccount", "default");
-        string subaccount = _tuple8.Item1;
-        IDictionary<string, object> paramsSubaccount = _tuple8.Item2;
+        (string subaccount, IDictionary<string, object> paramsSubaccount) = this.handleOptionStringAndParams(parameters, "cancelAllOrders", "subaccount", "default");
         string sender = this.createSubaccount(this.walletAddress, subaccount);
-        (Int64?, object) _tuple9 = this.handleOptionIntegerAndParams(paramsSubaccount, "cancelAllOrders", "recvWindow", 5000);
-        Int64? recvWindow = _tuple9.Item1;
-        IDictionary<string, object> paramsRecvWindow = ((IDictionary<string, object>)_tuple9.Item2);
+        (Int64? recvWindow, IDictionary<string, object> paramsRecvWindow) = this.handleOptionIntegerAndParams(paramsSubaccount, "cancelAllOrders", "recvWindow", 5000);
         string nonce = this.createOrderNonce(recvWindow);
         Dictionary<string, object> tx = new Dictionary<string, object>() { { "sender", sender }, { "productIds", productIds }, { "nonce", nonce } };
         IDictionary<string, object> contracts = await this.queryContracts();
@@ -521,18 +504,14 @@ public partial class nado : Exchange
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> market = this.market(symbol);
         Int64? productId = this.parseToInt((market != null && market.ContainsKey("id") ? market["id"] : null));
-        (string?, IDictionary<string, object>) _tuple10 = this.handleOptionStringAndParams(parameters, "cancelOrders", "subaccount", "default");
-        string subaccount = _tuple10.Item1;
-        IDictionary<string, object> paramsSubaccount = _tuple10.Item2;
+        (string subaccount, IDictionary<string, object> paramsSubaccount) = this.handleOptionStringAndParams(parameters, "cancelOrders", "subaccount", "default");
         string sender = this.createSubaccount(this.walletAddress, subaccount);
         List<object> productIds = new List<object>();
-        for (int i = 0; i < (ids).Count; i++)
+        for (int i = 0; i < ((ids)?.Count ?? 0); i++)
         {
             productIds.Add(productId);
         }
-        (Int64?, object) _tuple11 = this.handleOptionIntegerAndParams(paramsSubaccount, "cancelOrders", "recvWindow", 5000);
-        Int64? recvWindow = _tuple11.Item1;
-        IDictionary<string, object> paramsRecvWindow = ((IDictionary<string, object>)_tuple11.Item2);
+        (Int64? recvWindow, IDictionary<string, object> paramsRecvWindow) = this.handleOptionIntegerAndParams(paramsSubaccount, "cancelOrders", "recvWindow", 5000);
         string nonce = this.createOrderNonce(recvWindow);
         Dictionary<string, object> tx = new Dictionary<string, object>() { { "sender", sender }, { "productIds", productIds }, { "digests", ids }, { "nonce", nonce } };
         IDictionary<string, object> contracts = await this.queryContracts();
@@ -632,9 +611,7 @@ public partial class nado : Exchange
             market = this.market(symbol);
             productIds.Add(this.parseToInt((market != null && market.ContainsKey("id") ? market["id"] : null)));
         }
-        (string?, IDictionary<string, object>) _tuple12 = this.handleOptionStringAndParams(parameters, "fetchOrders", "subaccount", "default");
-        string subaccount = _tuple12.Item1;
-        IDictionary<string, object> paramsSubaccount = _tuple12.Item2;
+        (string subaccount, IDictionary<string, object> paramsSubaccount) = this.handleOptionStringAndParams(parameters, "fetchOrders", "subaccount", "default");
         string sender = this.createSubaccount(this.walletAddress, subaccount);
         bool? trigger = this.safeBool2(paramsSubaccount, "stop", "trigger");
         Dictionary<string, object> paramsOmitted = this.omit(paramsSubaccount, new List<object>() { "stop", "trigger" });
@@ -642,9 +619,7 @@ public partial class nado : Exchange
         {
             throw new NotSupported((this.id + " fetchOrders only support trigger"));
         }
-        (Int64?, object) _tuple13 = this.handleOptionIntegerAndParams(paramsOmitted, "fetchOrders", "recvWindow", 5000);
-        Int64? recvWindow = _tuple13.Item1;
-        IDictionary<string, object> paramsRecvWindow = ((IDictionary<string, object>)_tuple13.Item2);
+        (Int64? recvWindow, IDictionary<string, object> paramsRecvWindow) = this.handleOptionIntegerAndParams(paramsOmitted, "fetchOrders", "recvWindow", 5000);
         Dictionary<string, object> tx = new Dictionary<string, object>() { { "sender", sender }, { "recvTime", this.numberToString(this.sum(this.milliseconds(), recvWindow)) } };
         Dictionary<string, object> request = new Dictionary<string, object>() { { "tx", tx }, { "type", "list_trigger_orders" }, { "product_ids", productIds } };
         if ((limit != null))
@@ -713,9 +688,7 @@ public partial class nado : Exchange
             throw new ArgumentsRequired((this.id + " fetchOpenOrders() requires walletAddress"));
         }
         await this.loadMarkets();
-        (string?, IDictionary<string, object>) _tuple14 = this.handleOptionStringAndParams(parameters, "fetchOpenOrders", "subaccount", "default");
-        string subaccount = _tuple14.Item1;
-        IDictionary<string, object> paramsSubaccount = _tuple14.Item2;
+        (string subaccount, IDictionary<string, object> paramsSubaccount) = this.handleOptionStringAndParams(parameters, "fetchOpenOrders", "subaccount", "default");
         string sender = this.createSubaccount(this.walletAddress, subaccount);
         bool? trigger = this.safeBool2(paramsSubaccount, "stop", "trigger");
         if ((trigger == true))
@@ -789,9 +762,7 @@ public partial class nado : Exchange
         {
             market = this.market(symbol);
         }
-        (string?, IDictionary<string, object>) _tuple15 = this.handleOptionStringAndParams(parameters, "fetchClosedOrders", "subaccount", "default");
-        string subaccount = _tuple15.Item1;
-        IDictionary<string, object> paramsSubaccount = _tuple15.Item2;
+        (string subaccount, IDictionary<string, object> paramsSubaccount) = this.handleOptionStringAndParams(parameters, "fetchClosedOrders", "subaccount", "default");
         string sender = this.createSubaccount(this.walletAddress, subaccount);
         bool? trigger = this.safeBool2(paramsSubaccount, "stop", "trigger");
         if ((trigger == true))
@@ -807,9 +778,7 @@ public partial class nado : Exchange
         {
             ordersRequest["limit"] = Math.Min((limit ?? 0L), 500L);
         }
-        IList<object> _tuple16 = this.handleUntilOption("max_time", ordersRequest, paramsSubaccount, 0.001);
-        IDictionary<string, object> ordersRequestUntil = ((IDictionary<string, object>)_tuple16[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple16[1]);
+        (IDictionary<string, object> ordersRequestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("max_time", ordersRequest, paramsSubaccount, 0.001);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "orders", ordersRequestUntil } };
         Dictionary<string, object> response = await this.archivePost(this.deepExtend(request, paramsUntil));
         //
@@ -904,9 +873,7 @@ public partial class nado : Exchange
         {
             market = this.market(symbol);
         }
-        (string?, IDictionary<string, object>) _tuple17 = this.handleOptionStringAndParams(parameters, "fetchMyTrades", "subaccount", "default");
-        string subaccount = _tuple17.Item1;
-        IDictionary<string, object> paramsSubaccount = _tuple17.Item2;
+        (string subaccount, IDictionary<string, object> paramsSubaccount) = this.handleOptionStringAndParams(parameters, "fetchMyTrades", "subaccount", "default");
         Dictionary<string, object> matchesRequest = new Dictionary<string, object>() { { "subaccounts", new List<object>() { this.createSubaccount(this.walletAddress, subaccount) } } };
         if ((market != null))
         {
@@ -916,9 +883,7 @@ public partial class nado : Exchange
         {
             matchesRequest["limit"] = Math.Min((limit ?? 0L), 500L);
         }
-        IList<object> _tuple18 = this.handleUntilOption("max_time", matchesRequest, paramsSubaccount, 0.001);
-        IDictionary<string, object> matchesRequestUntil = ((IDictionary<string, object>)_tuple18[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple18[1]);
+        (IDictionary<string, object> matchesRequestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("max_time", matchesRequest, paramsSubaccount, 0.001);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "matches", matchesRequestUntil } };
         Dictionary<string, object> response = await this.archivePost(this.deepExtend(request, paramsUntil));
         //
@@ -980,9 +945,7 @@ public partial class nado : Exchange
             throw new ArgumentsRequired((this.id + " fetchBalance() requires walletAddress"));
         }
         await this.loadMarkets();
-        (string?, IDictionary<string, object>) _tuple19 = this.handleOptionStringAndParams(parameters, "fetchBalance", "subaccount", "default");
-        string subaccount = _tuple19.Item1;
-        IDictionary<string, object> paramsSubaccount = _tuple19.Item2;
+        (string subaccount, IDictionary<string, object> paramsSubaccount) = this.handleOptionStringAndParams(parameters, "fetchBalance", "subaccount", "default");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "type", "subaccount_info" }, { "subaccount", this.createSubaccount(this.walletAddress, subaccount) } };
         Dictionary<string, object> response = await this.gatewayPublicGetQuery(this.extend(request, paramsSubaccount));
         //
@@ -1059,9 +1022,7 @@ public partial class nado : Exchange
         {
             currency = this.currency(code);
         }
-        (string?, IDictionary<string, object>) _tuple20 = this.handleOptionStringAndParams(parameters, methodName, "subaccount", "default");
-        string subaccount = _tuple20.Item1;
-        IDictionary<string, object> paramsSubaccount = _tuple20.Item2;
+        (string subaccount, IDictionary<string, object> paramsSubaccount) = this.handleOptionStringAndParams(parameters, methodName, "subaccount", "default");
         Dictionary<string, object> limitRequest = new Dictionary<string, object>() { { "raw", 100 } };
         if ((limit != null))
         {
@@ -1072,9 +1033,7 @@ public partial class nado : Exchange
         {
             eventsRequest["product_ids"] = new List<object>() { this.parseToInt((currency != null && currency.ContainsKey("id") ? currency["id"] : null)) };
         }
-        IList<object> _tuple21 = this.handleUntilOption("max_time", eventsRequest, paramsSubaccount, 0.001);
-        IDictionary<string, object> eventsRequestUntil = ((IDictionary<string, object>)_tuple21[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple21[1]);
+        (IDictionary<string, object> eventsRequestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("max_time", eventsRequest, paramsSubaccount, 0.001);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "events", eventsRequestUntil } };
         Dictionary<string, object> response = await this.archivePost(this.deepExtend(request, paramsUntil));
         //
@@ -1153,9 +1112,7 @@ public partial class nado : Exchange
         }
         await this.loadMarkets();
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        (string?, IDictionary<string, object>) _tuple22 = this.handleOptionStringAndParams(parameters, "fetchPositions", "subaccount", "default");
-        string subaccount = _tuple22.Item1;
-        IDictionary<string, object> paramsSubaccount = _tuple22.Item2;
+        (string subaccount, IDictionary<string, object> paramsSubaccount) = this.handleOptionStringAndParams(parameters, "fetchPositions", "subaccount", "default");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "type", "subaccount_info" }, { "subaccount", this.createSubaccount(this.walletAddress, subaccount) } };
         Dictionary<string, object> response = await this.gatewayPublicGetQuery(this.extend(request, paramsSubaccount));
         //
@@ -1401,7 +1358,7 @@ public partial class nado : Exchange
         List<object> response = await this.gatewayV2PublicGetAssets(parameters);
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         List<object> assets = response;
-        for (int i = 0; i < (assets).Count; i++)
+        for (int i = 0; i < ((assets)?.Count ?? 0); i++)
         {
             IDictionary<string, object> currency = this.safeDict(assets, i, new Dictionary<string, object>() {});
             Dictionary<string, object> parsed = this.parseCurrency(currency);
@@ -1479,7 +1436,7 @@ public partial class nado : Exchange
         Dictionary<string, object> market = this.market(symbol);
         string symbolValue = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         ccxt.Tickers tickers = await this.FetchTickers(new List<object>() { symbolValue }, parameters);
-        ccxt.Ticker ticker = ((symbolValue) is string _key24 && (tickers).tickers?.TryGetValue(_key24, out var _item23) == true ? _item23 : default(ccxt.Ticker));
+        ccxt.Ticker ticker = ((symbolValue) is string _key2 && (tickers).tickers?.TryGetValue(_key2, out var _item1) == true ? _item1 : default(ccxt.Ticker));
         if (EqualityComparer<ccxt.Ticker>.Default.Equals(ticker, default(ccxt.Ticker)))
         {
             throw new BadSymbol(((this.id + " fetchTicker() ticker not found for ") + symbolValue));
@@ -1564,9 +1521,7 @@ public partial class nado : Exchange
         {
             throw new BadSymbol((this.id + " fetchFundingHistory() supports swap contracts only"));
         }
-        (string?, IDictionary<string, object>) _tuple25 = this.handleOptionStringAndParams(parameters, "fetchFundingHistory", "subaccount", "default");
-        string subaccount = _tuple25.Item1;
-        IDictionary<string, object> paramsSubaccount = _tuple25.Item2;
+        (string subaccount, IDictionary<string, object> paramsSubaccount) = this.handleOptionStringAndParams(parameters, "fetchFundingHistory", "subaccount", "default");
         Dictionary<string, object> fundingRequest = new Dictionary<string, object>() { { "subaccount", this.createSubaccount(this.walletAddress, subaccount) }, { "product_ids", new List<object>() { this.parseToInt((market != null && market.ContainsKey("id") ? market["id"] : null)) } }, { "limit", 100 } };
         if ((limit != null))
         {

@@ -280,7 +280,7 @@ export default class hibachi extends Exchange {
         });
     }
 
-    getAccountId (): number {
+    getAccountId (): Int {
         this.checkRequiredCredentials ();
         const id = this.parseToInt (this.accountId);
         return id;
@@ -831,7 +831,7 @@ export default class hibachi extends Exchange {
         return result;
     }
 
-    orderMessage (market: Market, nonce: number, feeRate: number, type: Str, side: Str, amount: Num, price: Num = undefined): Uint8Array {
+    orderMessage (market: Market, nonce: Int, feeRate: number, type: Str, side: Str, amount: Num, price: Num = undefined): Uint8Array {
         let sideInternal = 0;
         if (side === 'sell') {
             sideInternal = 0;
@@ -873,14 +873,13 @@ export default class hibachi extends Exchange {
             const priceInternal = Precise.stringDiv (Precise.stringDiv (Precise.stringMul (Precise.stringMul (priceStr, priceFactor), '1e' + this.safeString (info, 'settlementDecimals', '')), underlying), one, 0);
             const price16 = this.intToBase16 (this.parseToInt (priceInternal));
             const pricePadded = price16.padStart (16, '0');
-            // @ts-expect-error
             encodedPrice = this.base16ToBinary (pricePadded);
         }
         const message = this.binaryConcat (encodedNonce, encodedMarketId, encodedQuantity, encodedSide, encodedPrice, encodedFeeRate);
         return message;
     }
 
-    createOrderRequest (nonce: number, symbol: Str, type: Str, side: Str, amount: Num, price: Num = undefined, params: Dict = {}): Dict {
+    createOrderRequest (nonce: Int, symbol: Str, type: Str, side: Str, amount: Num, price: Num = undefined, params: Dict = {}): Dict {
         if (type === undefined) {
             throw new ArgumentsRequired (this.id + ' requires a type argument');
         }
@@ -1014,7 +1013,7 @@ export default class hibachi extends Exchange {
         return ret;
     }
 
-    editOrderRequest (nonce: number, id: Str, symbol: Str, type: Str, side: Str, amount: Num = undefined, price: Num = undefined, params: Dict = {}): Dict {
+    editOrderRequest (nonce: Int, id: Str, symbol: Str, type: Str, side: Str, amount: Num = undefined, price: Num = undefined, params: Dict = {}): Dict {
         if (type === undefined) {
             throw new ArgumentsRequired (this.id + ' requires a type argument');
         }
@@ -2354,17 +2353,18 @@ export default class hibachi extends Exchange {
         //     "markPrice": "3514.288858",
         //     "spotPrice": "3514.715000",
         //     "symbol": "ETH/USDT-P",
+        //     "timestampMs": 1712707190000,
         //     "tradePrice": "2372.746570"
         // }
         //
         const funding = this.safeDict (response, 'fundingRateEstimation', {});
-        const timestamp = this.milliseconds ();
+        const timestamp = this.safeInteger (response, 'timestampMs');
         const nextFundingTimestamp = this.safeIntegerProduct (funding, 'nextFundingTimestamp', 1000);
         return {
-            'info': funding,
+            'info': response,
             'symbol': market['symbol'],
-            'markPrice': undefined,
-            'indexPrice': undefined,
+            'markPrice': this.safeNumber (response, 'markPrice'),
+            'indexPrice': this.safeNumber (response, 'spotPrice'),
             'interestRate': this.parseNumber ('0'),
             'estimatedSettlePrice': undefined,
             'timestamp': timestamp,
@@ -2378,7 +2378,7 @@ export default class hibachi extends Exchange {
             'previousFundingRate': undefined,
             'previousFundingTimestamp': undefined,
             'previousFundingDatetime': undefined,
-            'interval': '8h',
+            'interval': '1h',
         } as FundingRate;
     }
 

@@ -40,23 +40,19 @@ public class Opinion extends OpinionApi {
     }
 
     /**
-     * @method
-     * @name opinion#fetchMarkets
      * @description fetches every kind of opinion market
      * categorical parents double as our unified "events" and are cached into this.events as a side effect
      * @see https://docs.opinion.trade/developer-guide/opinion-open-api/market
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.limit] max number of markets to collect (defaults to options.marketsPageLimit * options.maxMarketsPages, 1000)
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> rest = this.omit(parameters, new ArrayList<String>(Arrays.asList("limit")));
-        Long userLimit = this.safeInteger(parameters, "limit");
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> rest = this.omit(params, new ArrayList<String>(Arrays.asList("limit")));
+        Long userLimit = this.safeInteger(params, "limit");
         Long pageLimit = this.safeInteger(this.options, "marketsPageLimit", 20L);
         Long maxPages = this.safeInteger(this.options, "maxMarketsPages", 50L);
         List<Object> flatMarkets = new ArrayList<Object>();
@@ -73,7 +69,7 @@ public class Opinion extends OpinionApi {
             request.put("page", page);
             Map<String, Object> response = (this.opinionPublicGetMarket(this.extend(request, rest))).join();
             Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-            List<Object> rawMarkets = (List<Object>) (Object) (this.safeList(result, "list", new ArrayList<Object>()));
+            List<Object> rawMarkets = this.safeList(result, "list", new ArrayList<Object>());
             Long rawMarketsLength = Long.valueOf((long) (rawMarkets).size());
             // categorical parents expand into several flatMarkets entries each, so the raw,
             // unflattened row count in 'total' must be compared against fetchedRawCount, not
@@ -85,7 +81,7 @@ public class Opinion extends OpinionApi {
                 Long marketType = this.safeInteger(raw, "marketType");
                 if (java.util.Objects.equals(marketType, 1L)) {
                     Map<String, Object> event = this.parseEvent(this.extend(new HashMap<String, Object>(), ((rawMarkets) == null || (i) < 0 || (i) >= (rawMarkets).size() ? null : (rawMarkets).get(i))));
-                    List<Object> childMarkets = (List<Object>) (Object) (this.safeList(event, "markets", new ArrayList<Object>()));
+                    List<Object> childMarkets = this.safeList(event, "markets", new ArrayList<Object>());
                     Long childMarketsLength = Long.valueOf((long) (childMarkets).size());
                     for (int ci = 0; ci < java.util.Objects.requireNonNullElse(childMarketsLength, 0L).intValue(); ci++) {
                         (flatMarkets).add((Map<String, Object>) (Object) (((childMarkets) == null || (ci) < 0 || (ci) >= (childMarkets).size() ? null : (childMarkets).get(ci))));
@@ -114,9 +110,6 @@ public class Opinion extends OpinionApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name opinion#fetchOutcome
      * @description resolves a single outcome; a bare numeric token id carries no search text for
      * the base's fetchEvents-driven resolution (opinion has no per-id lookup endpoint, unlike
      * kalshi/polymarket), so bulk-warm the outcome cache via loadOutcomes() first for id-form input
@@ -129,7 +122,7 @@ public class Opinion extends OpinionApi {
 
     private Object fetchOutcomeCore(Object outcomeSymbol) {
         if (((this.outcomeSearchQuery(outcomeSymbol)) == null)) {
-            (this.loadOutcomes((List<String>) null, false, new HashMap<String, Object>())).join();
+            (this.loadOutcomes(null, false, new HashMap<String, Object>())).join();
             if (Boolean.TRUE.equals(this.hasOutcome((String) (outcomeSymbol)))) {
                 return this.safeOutcome((String) (outcomeSymbol), null);
             }
@@ -138,13 +131,9 @@ public class Opinion extends OpinionApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name opinion#parseOpinionMarket
      * @description converts a single raw opinion market into one ccxt market with yes/no outcomes
      * @param {object} raw the raw opinion market object
      * @param {string} [eventSlug] the slug of the parent event
-     * @returns {object} a [market structure](https://docs.ccxt.com/#/?id=market-structure)
      */
     public MarketInterface parseOpinionMarket(Map<String, Object> raw, String eventSlug) {
         // {
@@ -285,27 +274,24 @@ public class Opinion extends OpinionApi {
     }
 
     /**
-     * @method
-     * @name opinion#fetchEvents
      * @description fetches Opinion's categorical markets - scope required via query/queries/tags/eventId/slug/labelId
      * @see https://docs.opinion.trade/developer-guide/opinion-open-api/market
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.labelId] filter by opinion category label id
      * @param {int} [params.limit] max number of events to fetch (paginated server-side; defaults to options.maxFetchEventsResults, 100)
      * @returns {object[]} an array of event structures
      */
-    public CompletableFuture<List<PredictionEvent>> fetchEvents(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchEventsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionEvent::new).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionEvent>> fetchEvents(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchEventsCore(params));
     }
 
-    private Object fetchEventsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        this.requireEventQuery(parameters);
-        List<String> queries = (List<String>) (Object) (this.parseSearchQueries(parameters));
-        String eventId = this.safeString(parameters, "eventId");
-        String slug = this.safeString(parameters, "slug");
+    private List<PredictionEvent> fetchEventsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        this.requireEventQuery(params);
+        List<String> queries = (List<String>) (Object) (this.parseSearchQueries(params));
+        String eventId = this.safeString(params, "eventId");
+        String slug = this.safeString(params, "slug");
         if ((((((eventId) != null))) || ((((slug) != null))))) {
-            Map<String, Object> singleRest = this.omit(parameters, new ArrayList<String>(Arrays.asList("eventId", "slug", "query", "queries", "tags", "status", "sort", "searchIn", "limit")));
+            Map<String, Object> singleRest = this.omit(params, new ArrayList<String>(Arrays.asList("eventId", "slug", "query", "queries", "tags", "status", "sort", "searchIn", "limit")));
             Map<String, Object> singleResult = null;
             if (((slug) != null)) {
                 Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -321,14 +307,14 @@ public class Opinion extends OpinionApi {
             Map<String, Object> singleData = this.safeDict(singleResult, "data", new HashMap<String, Object>());
             Map<String, Object> single = this.parseEvent(singleData);
             this.indexEventOutcomes(single);
-            return this.applyEventFetchParams(new ArrayList<Object>(Arrays.asList(single)), parameters, queries);
+            return BaseExchange.toArray(this.applyEventFetchParams(new ArrayList<Object>(Arrays.asList(single)), params, queries), PredictionEvent.class, PredictionEvent::new);
         }
-        Map<String, Object> rest = this.omit(parameters, new ArrayList<String>(Arrays.asList("query", "queries", "tags", "status", "sort", "searchIn", "limit")));
+        Map<String, Object> rest = this.omit(params, new ArrayList<String>(Arrays.asList("query", "queries", "tags", "status", "sort", "searchIn", "limit")));
         Long pageLimit = this.parseToInt(this.safeInteger(this.options, "defaultFetchEventsLimit", 20L));
         // bound how many events are actually FETCHED: the user limit when given, otherwise
         // options.maxFetchEventsResults - the scope filters keep the listing narrow, but a broad
         // label can still hold more than one page
-        Long fetchCap = this.safeInteger(parameters, "limit", this.safeInteger(this.options, "maxFetchEventsResults", 100L));
+        Long fetchCap = this.safeInteger(params, "limit", this.safeInteger(this.options, "maxFetchEventsResults", 100L));
         Long maxPages = this.safeInteger(this.options, "maxEventsPages", 50L);
         List<Object> rawEvents = new ArrayList<Object>();
         for (int page = 1; page <= java.util.Objects.requireNonNullElse(maxPages, 0L).intValue(); page++) {
@@ -344,7 +330,7 @@ public class Opinion extends OpinionApi {
             request.put("page", page);
             Map<String, Object> response3 = (this.opinionPublicGetMarket(this.extend(request, rest))).join();
             Map<String, Object> result = this.safeDict(response3, "result", new HashMap<String, Object>());
-            List<Object> pageEvents = (List<Object>) (Object) (this.safeList(result, "list", new ArrayList<Object>()));
+            List<Object> pageEvents = this.safeList(result, "list", new ArrayList<Object>());
             Long pageEventsLength = Long.valueOf((long) (pageEvents).size());
             for (int i = 0; i < java.util.Objects.requireNonNullElse(pageEventsLength, 0L).intValue(); i++) {
                 (rawEvents).add(((pageEvents) == null || (i) < 0 || (i) >= (pageEvents).size() ? null : (pageEvents).get(i)));
@@ -365,7 +351,7 @@ public class Opinion extends OpinionApi {
             Map<String, Object> event = this.parseEvent(this.extend(new HashMap<String, Object>(), ((rawEvents) == null || (i2) < 0 || (i2) >= (rawEvents).size() ? null : (rawEvents).get(i2))));
             (parsedEvents).add(event);
             // register the parsed markets so populateOutcomes can index their outcomes
-            List<Object> eventMarkets = (List<Object>) (Object) (this.safeList(event, "markets", new ArrayList<Object>()));
+            List<Object> eventMarkets = this.safeList(event, "markets", new ArrayList<Object>());
             Long eventMarketsLength = Long.valueOf((long) (eventMarkets).size());
             for (int mi = 0; mi < java.util.Objects.requireNonNullElse(eventMarketsLength, 0L).intValue(); mi++) {
                 Object m = ((eventMarkets) == null || (mi) < 0 || (mi) >= (eventMarkets).size() ? null : (eventMarkets).get(mi));
@@ -376,47 +362,40 @@ public class Opinion extends OpinionApi {
             }
         }
         this.populateOutcomes();
-        return this.applyEventFetchParams(parsedEvents, parameters, queries);
+        return BaseExchange.toArray(this.applyEventFetchParams(parsedEvents, params, queries), PredictionEvent.class, PredictionEvent::new);
     }
 
     /**
-     * @method
-     * @name opinion#fetchEvent
      * @description fetches a single prediction-market event by its market id, or slug
      * @see https://docs.opinion.trade/developer-guide/opinion-open-api/market
      * @param {string} id the numeric marketId, or the market slug
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
      */
-    public CompletableFuture<PredictionEvent> fetchEvent(String id, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchEventCore(id, parameters)).thenApply(PredictionEvent::new);
+    public CompletableFuture<PredictionEvent> fetchEvent(String id, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchEventCore(id, params));
     }
 
-    private Object fetchEventCore(String id, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionEvent fetchEventCore(String id, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Boolean isSlug = ((((long) ((id) == null ? -1 : (id).indexOf("-"))) >= (0L)));
         Map<String, Object> result = null;
         if (Boolean.TRUE.equals(isSlug)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("slug", id);
-            Map<String, Object> response = (this.opinionPublicGetMarketSlugSlug(this.extend(_m0, parameters))).join();
+            Map<String, Object> response = (this.opinionPublicGetMarketSlugSlug(this.extend(_m0, params))).join();
             result = this.safeDict(response, "result", new HashMap<String, Object>());
         } else {
             Map<String, Object> _m1 = new HashMap<String, Object>();
             _m1.put("marketId", id);
-            Map<String, Object> response2 = (this.opinionPublicGetMarketCategoricalMarketId(this.extend(_m1, parameters))).join();
+            Map<String, Object> response2 = (this.opinionPublicGetMarketCategoricalMarketId(this.extend(_m1, params))).join();
             result = this.safeDict(response2, "result", new HashMap<String, Object>());
         }
         Map<String, Object> data = this.safeDict(result, "data", new HashMap<String, Object>());
         Map<String, Object> event = this.parseEvent(data);
         this.indexEventOutcomes(event);
-        return event;
+        return new PredictionEvent(event);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name opinion#parseEvent
      * @description parses a raw opinion categorical market (with nested childMarkets) into the unified event shape
      * @param {object} rawEvent the raw opinion categorical market object
      * @returns {object} an event structure
@@ -519,7 +498,7 @@ public class Opinion extends OpinionApi {
         } else {
             eventHandle = this.shortenSlug(slug);
         }
-        List<Object> rawChildren = (List<Object>) (Object) (this.safeList(rawEvent, "childMarkets", new ArrayList<Object>()));
+        List<Object> rawChildren = this.safeList(rawEvent, "childMarkets", new ArrayList<Object>());
         Long rawChildrenLength = Long.valueOf((long) (rawChildren).size());
         List<Object> marketsList = new ArrayList<Object>();
         for (int i = 0; i < java.util.Objects.requireNonNullElse(rawChildrenLength, 0L).intValue(); i++) {
@@ -533,7 +512,7 @@ public class Opinion extends OpinionApi {
             end = this.safeTimestamp(rawEvent, "cutoffAt");
         }
         Long created = this.safeTimestamp(rawEvent, "createdAt");
-        List<Object> labels = (List<Object>) (Object) (this.safeList(rawEvent, "labels", new ArrayList<Object>()));
+        List<Object> labels = this.safeList(rawEvent, "labels", new ArrayList<Object>());
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("id", eventId);
         _m0.put("event", eventHandle);
@@ -556,45 +535,36 @@ public class Opinion extends OpinionApi {
     }
 
     /**
-     * @method
-     * @name opinion#fetchTicker
      * @description fetches the latest trade price and top of book for a single outcome token
      * @see https://docs.opinion.trade/developer-guide/opinion-open-api/token
      * @param {string} outcome unified outcome or outcome token id
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
      */
-    public CompletableFuture<PredictionTicker> fetchTicker(String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(outcome, parameters)).thenApply(PredictionTicker::new);
+    public CompletableFuture<PredictionTicker> fetchTicker(String outcome, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(outcome, params));
     }
 
-    private Object fetchTickerCore(String outcome, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionTicker fetchTickerCore(String outcome, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
         String tokenId = this.safeString(outcomeObj, "outcomeId");
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("token_id", tokenId);
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("token_id", tokenId);
-        List<Object> promises = new ArrayList<Object>(Arrays.asList(this.opinionPublicGetTokenLatestPrice(this.extend(_m0, parameters)), this.opinionPublicGetTokenOrderbook(this.extend(_m1, parameters))));
-        List<CompletableFuture<?>> _pf3 = (promises).stream().map(_pi4 -> (_pi4 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi4).getFuture() : (CompletableFuture<?>) _pi4)).collect(Collectors.toList());
-        List<Object> _arr2 = (CompletableFuture.allOf(_pf3.toArray(new CompletableFuture<?>[0])).thenApply(_pd5 -> (List<Object>) new ArrayList<Object>(_pf3.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.opinionPublicGetTokenLatestPrice(this.extend(_m0, params)), this.opinionPublicGetTokenOrderbook(this.extend(_m1, params))));
+        List<Object> _arr2 = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd3 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         Map<String, Object> priceResponse = (Map<String, Object>) (Object) ((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0)));
         Map<String, Object> bookResponse = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
         Map<String, Object> response = new HashMap<String, Object>();
         response.put("price", priceResponse);
         response.put("book", bookResponse);
-        return this.parsePredictionTicker(response, outcomeObj);
+        return new PredictionTicker(this.parsePredictionTicker(response, outcomeObj));
     }
 
     /**
-     * @ignore
-     * @method
-     * @name opinion#parsePredictionTicker
      * @description parses a raw opinion latest-price + orderbook pair into a unified ticker object
      * @param {object} ticker a { price, book } dict of the two raw responses
      * @param {object} [market] the outcome object the ticker belongs to
-     * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
      */
     public Map<String, Object> parsePredictionTicker(Map<String, Object> ticker, Map<String, Object> market) {
         //
@@ -615,8 +585,8 @@ public class Opinion extends OpinionApi {
         Map<String, Object> priceResult = this.safeDict(priceResponse, "result", new HashMap<String, Object>());
         Map<String, Object> bookResponse = this.safeDict(ticker, "book", new HashMap<String, Object>());
         Map<String, Object> bookResult = this.safeDict(bookResponse, "result", new HashMap<String, Object>());
-        List<Object> bids = (List<Object>) (Object) (this.safeList(bookResult, "bids", new ArrayList<Object>()));
-        List<Object> asks = (List<Object>) (Object) (this.safeList(bookResult, "asks", new ArrayList<Object>()));
+        List<Object> bids = this.safeList(bookResult, "bids", new ArrayList<Object>());
+        List<Object> asks = this.safeList(bookResult, "asks", new ArrayList<Object>());
         Map<String, Object> bestBid = this.safeDict(bids, 0L, new HashMap<String, Object>());
         Map<String, Object> bestAsk = this.safeDict(asks, 0L, new HashMap<String, Object>());
         Double last = this.safeNumber(priceResult, "price", null);
@@ -650,44 +620,40 @@ public class Opinion extends OpinionApi {
     }
 
     /**
-     * @method
-     * @name opinion#fetchTickers
      * @description fetches tickers for multiple outcome tokens - opinion has no all-tickers endpoint, each token needs its own latest-price + orderbook request
      * @see https://docs.opinion.trade/developer-guide/opinion-open-api/token
      * @param {string[]} outcomes unified outcomes or outcome token ids - required, opinion has no all-tickers endpoint
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [prediction ticker structures](https://docs.ccxt.com/#/?id=prediction-ticker-structure) indexed by outcome
      */
-    public CompletableFuture<PredictionTickers> fetchTickers(List<String> outcomes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(outcomes, parameters)).thenApply(PredictionTickers::new);
+    public CompletableFuture<PredictionTickers> fetchTickers(List<String> outcomes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(outcomes, params));
     }
 
-    private Object fetchTickersCore(List<String> outcomes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionTickers fetchTickersCore(List<String> outcomes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((outcomes) == null)) {
             throw new ArgumentsRequired((this.id + " fetchTickers() requires an outcomes argument — the venue has no all-tickers endpoint; pass the outcome handles or token ids to fetch (discover them via fetchEvents ())"));
         }
         (this.loadOutcomes(outcomes, false, new HashMap<String, Object>())).join();
         Long outcomesLength = Long.valueOf((long) (outcomes).size());
-        List<Object> promises = new ArrayList<Object>();
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
         for (int i = 0; i < java.util.Objects.requireNonNullElse(outcomesLength, 0L).intValue(); i++) {
             Map<String, Object> outcomeObj = this.outcome(((outcomes) == null || (i) < 0 || (i) >= (outcomes).size() ? null : (outcomes).get(i)));
             String tokenId = this.safeString(outcomeObj, "outcomeId");
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("token_id", tokenId);
-            (promises).add(this.opinionPublicGetTokenLatestPrice(this.extend(_m0, parameters)));
+            (promises).add(this.opinionPublicGetTokenLatestPrice(this.extend(_m0, params)));
             Map<String, Object> _m1 = new HashMap<String, Object>();
             _m1.put("token_id", tokenId);
-            (promises).add(this.opinionPublicGetTokenOrderbook(this.extend(_m1, parameters)));
+            (promises).add(this.opinionPublicGetTokenOrderbook(this.extend(_m1, params)));
         }
-        List<CompletableFuture<?>> _pf2 = (promises).stream().map(_pi3 -> (_pi3 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi3).getFuture() : (CompletableFuture<?>) _pi3)).collect(Collectors.toList());
-        List<Object> responses = (CompletableFuture.allOf(_pf2.toArray(new CompletableFuture<?>[0])).thenApply(_pd4 -> (List<Object>) new ArrayList<Object>(_pf2.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd2 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         Map<String, Object> result = new HashMap<String, Object>();
         for (int i2 = 0; i2 < java.util.Objects.requireNonNullElse(outcomesLength, 0L).intValue(); i2++) {
             Map<String, Object> outcomeObj2 = this.outcome(((outcomes) == null || (i2) < 0 || (i2) >= (outcomes).size() ? null : (outcomes).get(i2)));
             Long priceIndex = Long.valueOf(((long) (i2) * 2L));
-            Map<String, Object> priceResponse = this.safeDict(responses, priceIndex, (Map<String, Object>) null);
-            Map<String, Object> bookResponse = this.safeDict(responses, this.sum(priceIndex, 1L), (Map<String, Object>) null);
+            Map<String, Object> priceResponse = this.safeDict(responses, priceIndex, null);
+            Map<String, Object> bookResponse = this.safeDict(responses, this.sum(priceIndex, 1L), null);
             Map<String, Object> response = new HashMap<String, Object>();
             response.put("price", priceResponse);
             response.put("book", bookResponse);
@@ -697,30 +663,26 @@ public class Opinion extends OpinionApi {
                 (result).put(symbolKey, ticker);
             }
         }
-        return result;
+        return new PredictionTickers(result);
     }
 
     /**
-     * @method
-     * @name opinion#fetchOrderBook
      * @description fetches the order book for a single outcome token
      * @see https://docs.opinion.trade/developer-guide/opinion-open-api/token
      * @param {string} outcome unified outcome or outcome token id
      * @param {int} [limit] not used by opinion fetchOrderBook
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
      */
-    public CompletableFuture<PredictionOrderBook> fetchOrderBook(String outcome, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(outcome, limit, parameters)).thenApply(PredictionOrderBook::new);
+    public CompletableFuture<PredictionOrderBook> fetchOrderBook(String outcome, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(outcome, limit, params));
     }
 
-    private Object fetchOrderBookCore(String outcome, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionOrderBook fetchOrderBookCore(String outcome, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
         String tokenId = this.safeString(outcomeObj, "outcomeId");
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("token_id", tokenId);
-        Map<String, Object> response = (this.opinionPublicGetTokenOrderbook(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.opinionPublicGetTokenOrderbook(this.extend(request, params))).join();
         //
         //     {
         //         "errmsg": "",
@@ -739,32 +701,26 @@ public class Opinion extends OpinionApi {
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
         Long timestamp = this.safeInteger(result, "timestamp");
         Map<String, Object> orderbook = this.parseOrderBook(result, this.safeOutcomeSymbol(outcome, outcomeObj), timestamp, "bids", "asks", "price", "size", null);
-        return this.safePredictionOrderBook(orderbook, outcomeObj);
+        return new PredictionOrderBook(this.safePredictionOrderBook(orderbook, outcomeObj));
     }
 
     /**
-     * @method
-     * @name opinion#fetchOHLCV
      * @description fetches historical candlestick data for an outcome token
      * @see https://docs.opinion.trade/developer-guide/opinion-open-api/token
      * @param {string} outcome unified outcome or outcome token id
      * @param {string} timeframe the length of time each candle represents - only '1h' and '1d' are supported live
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum number of candles to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String outcome, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(outcome, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String outcome, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(outcome, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String outcome, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String outcome, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1d"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String interval = this.safeString(this.timeframes, timeframe);
         if (((interval) == null)) {
-            Map<String, Object> timeframes = this.extend(new HashMap<String, Object>(), this.timeframes);
-            List<String> supportedKeys = new ArrayList<String>((timeframes).keySet());
+            List<String> supportedKeys = new ArrayList<String>((this.timeframes).keySet());
             throw new BadRequest(((((this.id + " fetchOHLCV() unsupported timeframe ") + timeframe) + ", supported timeframes are ") + String.join(", ", supportedKeys)));
         }
         Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
@@ -772,7 +728,7 @@ public class Opinion extends OpinionApi {
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("token_id", tokenId);
         _m0.put("interval", interval);
-        Map<String, Object> response = (this.opinionPublicGetTokenPriceHistory(this.extend(_m0, parameters))).join();
+        Map<String, Object> response = (this.opinionPublicGetTokenPriceHistory(this.extend(_m0, params))).join();
         //
         //     {
         //         "errmsg": "",
@@ -785,24 +741,22 @@ public class Opinion extends OpinionApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> history = (List<Object>) (Object) (this.safeList(result, "history", new ArrayList<Object>()));
+        List<Object> history = this.safeList(result, "history", new ArrayList<Object>());
         List<Object> candles = new ArrayList<Object>();
         Long historyLength = Long.valueOf((long) (history).size());
         for (int i = 0; i < java.util.Objects.requireNonNullElse(historyLength, 0L).intValue(); i++) {
-            Map<String, Object> point = this.safeDict(history, i, (Map<String, Object>) null);
+            Map<String, Object> point = this.safeDict(history, i, null);
             Double price = this.safeNumber(point, "p", null);
             Long timestamp = this.safeTimestamp(point, "t");
             if ((((((price) != null))) && ((((timestamp) != null))))) {
                 (candles).add(new ArrayList<Object>(Arrays.asList(timestamp, price, price, price, price, null)));
             }
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(candles, 0L));
-        return this.filterBySinceLimit(sorted, since, limit, 0L, false);
+        List<Object> sorted = this.sortBy(candles, 0L);
+        return BaseExchange.toArray(this.filterBySinceLimit(sorted, since, limit, 0L, false), OHLCV.class, OHLCV::new);
     }
 
     /**
-     * @method
-     * @name opinion#parseOHLCV
      * @description parses a single opinion price-history point into a unified OHLCV candle
      * @param {object} ohlcv the raw { p, t } point
      * @param {object} [market] the outcome object the candle belongs to
@@ -818,30 +772,27 @@ public class Opinion extends OpinionApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name opinion#loadQuoteToken
      * @description fetches and caches quote-token metadata needed to sign orders
      * @param {string} quoteTokenAddress the on-chain quote-token contract address, read from a 'quoteToken' field
      * @returns {object} the matching quote-token entry
      */
     public CompletableFuture<Map<String, Object>> loadQuoteToken(String quoteTokenAddress) {
-        return BaseExchange.supplyAsync(() -> this.loadQuoteTokenCore(quoteTokenAddress)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.loadQuoteTokenCore(quoteTokenAddress));
     }
 
-    private Object loadQuoteTokenCore(String quoteTokenAddress) {
+    private Map<String, Object> loadQuoteTokenCore(String quoteTokenAddress) {
         if (((quoteTokenAddress) == null)) {
             throw new ArgumentsRequired((this.id + " loadQuoteToken() requires a quoteTokenAddress"));
         }
         String cacheKey = (quoteTokenAddress).toLowerCase();
         Map<String, Object> cached = this.safeDict(this.options, "quoteTokens", new HashMap<String, Object>());
-        Map<String, Object> existing = this.safeDict(cached, cacheKey, (Map<String, Object>) null);
+        Map<String, Object> existing = this.safeDict(cached, cacheKey, null);
         if (((existing) != null)) {
             return existing;
         }
         Map<String, Object> response = (this.opinionPublicGetQuoteToken(new HashMap<String, Object>())).join();
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> list = (List<Object>) (Object) (this.safeList(result, "list", new ArrayList<Object>()));
+        List<Object> list = this.safeList(result, "list", new ArrayList<Object>());
         Long listLength = Long.valueOf((long) (list).size());
         Map<String, Object> quoteTokens = new HashMap<String, Object>();
         for (int i = 0; i < java.util.Objects.requireNonNullElse(listLength, 0L).intValue(); i++) {
@@ -852,7 +803,7 @@ public class Opinion extends OpinionApi {
             }
         }
         (this.options).put("quoteTokens", quoteTokens);
-        Map<String, Object> quoteToken = this.safeDict(quoteTokens, cacheKey, (Map<String, Object>) null);
+        Map<String, Object> quoteToken = this.safeDict(quoteTokens, cacheKey, null);
         if (((quoteToken) == null)) {
             throw new ExchangeError(((this.id + " loadQuoteToken() could not find quote token ") + quoteTokenAddress));
         }
@@ -860,17 +811,14 @@ public class Opinion extends OpinionApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name opinion#loadMultiSignAddress
      * @description fetches and caches the per-wallet multi-signature address that owns order assets
      * @returns {string} the multi-sig wallet address for this.walletAddress on chain 56, or this.walletAddress itself if none exists yet
      */
     public CompletableFuture<String> loadMultiSignAddress() {
-        return BaseExchange.supplyAsync(() -> this.loadMultiSignAddressCore()).thenApply(res -> (String) res);
+        return BaseExchange.supplyAsync(() -> this.loadMultiSignAddressCore());
     }
 
-    private Object loadMultiSignAddressCore() {
+    private String loadMultiSignAddressCore() {
         String cached = this.safeString(this.options, "multiSignAddress");
         if (((cached) != null)) {
             return cached;
@@ -980,8 +928,6 @@ public class Opinion extends OpinionApi {
     }
 
     /**
-     * @method
-     * @name opinion#createOrder
      * @description places a limit or market order on the CLOB for the given outcome token
      * @see https://docs.opinion.trade/developer-guide/opinion-open-api/order
      * @param {string} outcome unified outcome or outcome token id
@@ -989,16 +935,14 @@ public class Opinion extends OpinionApi {
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount for limit orders, the number of outcome shares to trade; for market orders, the quote (USDT) to spend on a BUY or the shares to sell on a SELL
      * @param {float} [price] the price per outcome token between 0 and 1; required for limit orders and market SELL orders (where it acts as the reference / worst acceptable price for the taker amount); ignored for market BUY orders (amount is already the quote to spend)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.postOnly] limit orders only - reject the order if it would cross the spread
-     * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<PredictionOrder> createOrder(String outcome, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(outcome, type, side, amount, price, parameters)).thenApply(PredictionOrder::new);
+    public CompletableFuture<PredictionOrder> createOrder(String outcome, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(outcome, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String outcome, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionOrder createOrderCore(String outcome, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadApiKey()).join();
         this.checkRequiredCredentials(true);
         Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
@@ -1027,8 +971,8 @@ public class Opinion extends OpinionApi {
         String takerAmount = this.safeString(amounts, "takerAmount");
         Long sideInt = Long.valueOf((((java.util.Objects.equals(sideStr, "BUY"))) ? (0L) : (1L)));
         String salt = this.numberToString(this.milliseconds());
-        Boolean postOnly = this.safeBool(parameters, "postOnly", false);
-        Map<String, Object> rest = this.omit(parameters, new ArrayList<String>(Arrays.asList("postOnly")));
+        Boolean postOnly = this.safeBool(params, "postOnly", false);
+        Map<String, Object> rest = this.omit(params, new ArrayList<String>(Arrays.asList("postOnly")));
         String maker = (this.loadMultiSignAddress()).join();
         // Ethereum addresses are case-insensitive - a checksummed multiSignAddress compared
         // against a differently-cased walletAddress with strict equality would pick the wrong
@@ -1085,29 +1029,25 @@ public class Opinion extends OpinionApi {
         Map<String, Object> response = (this.opinionPrivatePostOrder(orderBody)).join();
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
         Map<String, Object> orderData = this.safeDict(result, "orderData", new HashMap<String, Object>());
-        return this.parsePredictionOrder(orderData, outcomeObj);
+        return new PredictionOrder(this.parsePredictionOrder(orderData, outcomeObj));
     }
 
     /**
-     * @method
-     * @name opinion#cancelOrder
      * @description cancels a single open order by id
      * @see https://docs.opinion.trade/developer-guide/opinion-open-api/order
      * @param {string} id the order id
      * @param {string} [outcome] not used by opinion cancelOrder
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<PredictionOrder> cancelOrder(String id, String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, outcome, parameters)).thenApply(PredictionOrder::new);
+    public CompletableFuture<PredictionOrder> cancelOrder(String id, String outcome, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, outcome, params));
     }
 
-    private Object cancelOrderCore(String id, String outcome, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionOrder cancelOrderCore(String id, String outcome, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadApiKey()).join();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("orderId", id);
-        Map<String, Object> response = (this.opinionPrivatePostOrderCancel(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.opinionPrivatePostOrderCancel(this.extend(request, params))).join();
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
         Boolean canceled = this.safeBool(result, "result", false);
         // a false result does NOT mean the order is still open — it may already be filled,
@@ -1118,13 +1058,10 @@ public class Opinion extends OpinionApi {
         _m0.put("id", id);
         _m0.put("status", status);
         _m0.put("info", response);
-        return this.safePredictionOrder(_m0, null);
+        return new PredictionOrder(this.safePredictionOrder(_m0, null));
     }
 
     /**
-     * @ignore
-     * @method
-     * @name opinion#parseOrderStatus
      * @description maps an opinion order statusEnum string to the unified status vocabulary
      * @param {string} status the raw opinion order statusEnum
      * @returns {string} a unified order status
@@ -1140,12 +1077,9 @@ public class Opinion extends OpinionApi {
     }
 
     /**
-     * @method
-     * @name opinion#parsePredictionOrder
      * @description parses a raw opinion order object into a unified prediction order structure
      * @param {object} order the raw opinion OrderData object
      * @param {object} [market] the outcome object the order belongs to
-     * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public Map<String, Object> parsePredictionOrder(Map<String, Object> order, Map<String, Object> market) {
         //
@@ -1199,146 +1133,118 @@ public class Opinion extends OpinionApi {
     }
 
     /**
-     * @method
-     * @name opinion#fetchOrders
      * @description fetches all of the authenticated user's orders
      * @see https://docs.opinion.trade/developer-guide/opinion-open-api/order
      * @param {string} [outcome] filter by unified outcome or outcome token id
-     * @param {int} [since] timestamp in ms of the earliest order to fetch
-     * @param {int} [limit] the maximum number of orders to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<List<PredictionOrder>> fetchOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionOrder>> fetchOrders(String outcome, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(outcome, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<PredictionOrder> fetchOrdersCore(String outcome, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadApiKey()).join();
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> outcomeObj = (Map<String, Object>) null;
+        Map<String, Object> outcomeObj = null;
         if (((outcome) != null)) {
             (this.loadOutcome(outcome, false)).join();
             outcomeObj = this.outcome(outcome);
             Map<String, Object> info = this.safeDict(outcomeObj, "info", new HashMap<String, Object>());
             (request).put("marketId", this.safeInteger(info, "marketId"));
         }
-        Map<String, Object> response = (this.opinionPrivateGetOrder(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.opinionPrivateGetOrder(this.extend(request, params))).join();
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> orders = (List<Object>) (Object) (this.safeList(result, "list", new ArrayList<Object>()));
-        return this.parsePredictionOrders(orders, outcomeObj, since, limit, new HashMap<String, Object>());
+        List<Object> orders = this.safeList(result, "list", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parsePredictionOrders(orders, outcomeObj, since, limit, new HashMap<String, Object>()), PredictionOrder.class, PredictionOrder::new);
     }
 
     /**
-     * @method
-     * @name opinion#fetchOrder
      * @description fetches a single order by id
      * @see https://docs.opinion.trade/developer-guide/opinion-open-api/order
      * @param {string} id the order id
      * @param {string} [outcome] unified outcome or outcome token id
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<PredictionOrder> fetchOrder(String id, String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, outcome, parameters)).thenApply(PredictionOrder::new);
+    public CompletableFuture<PredictionOrder> fetchOrder(String id, String outcome, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, outcome, params));
     }
 
-    private Object fetchOrderCore(String id, String outcome, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionOrder fetchOrderCore(String id, String outcome, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadApiKey()).join();
-        Map<String, Object> outcomeObj = (Map<String, Object>) null;
+        Map<String, Object> outcomeObj = null;
         if (((outcome) != null)) {
             (this.loadOutcome(outcome, false)).join();
             outcomeObj = this.outcome(outcome);
         }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("orderId", id);
-        Map<String, Object> response = (this.opinionPrivateGetOrderOrderId(this.extend(_m0, parameters))).join();
+        Map<String, Object> response = (this.opinionPrivateGetOrderOrderId(this.extend(_m0, params))).join();
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
         Map<String, Object> orderData = this.safeDict(result, "orderData", new HashMap<String, Object>());
-        return this.parsePredictionOrder(orderData, outcomeObj);
+        return new PredictionOrder(this.parsePredictionOrder(orderData, outcomeObj));
     }
 
     /**
-     * @method
-     * @name opinion#fetchOpenOrders
      * @description fetches the authenticated user's open orders
      * @see https://docs.opinion.trade/developer-guide/opinion-open-api/order
      * @param {string} [outcome] filter by unified outcome or outcome token id
-     * @param {int} [since] timestamp in ms of the earliest order to fetch
-     * @param {int} [limit] the maximum number of orders to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<List<PredictionOrder>> fetchOpenOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionOrder>> fetchOpenOrders(String outcome, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(outcome, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<PredictionOrder> fetchOpenOrdersCore(String outcome, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // 1 = pending - open status
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("status", "1");
-        return (this.fetchOrders(outcome, since, limit, this.extend(request, parameters))).join();
+        return (this.fetchOrders(outcome, since, limit, this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name opinion#fetchClosedOrders
      * @description fetches the authenticated user's closed orders
      * @see https://docs.opinion.trade/developer-guide/opinion-open-api/order
      * @param {string} [outcome] filter by unified outcome or outcome token id
-     * @param {int} [since] timestamp in ms of the earliest order to fetch
-     * @param {int} [limit] the maximum number of orders to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<List<PredictionOrder>> fetchClosedOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionOrder>> fetchClosedOrders(String outcome, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(outcome, since, limit, params));
     }
 
-    private Object fetchClosedOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<PredictionOrder> fetchClosedOrdersCore(String outcome, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // 2 = filled, 3 = canceled, 4 = expired, 5 = failed
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("status", "2,3,4,5");
-        return (this.fetchOrders(outcome, since, limit, this.extend(request, parameters))).join();
+        return (this.fetchOrders(outcome, since, limit, this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name opinion#fetchMyTrades
      * @description fetches the authenticated user's trades
      * @see https://docs.opinion.trade/developer-guide/opinion-open-api/trade
      * @param {string} [outcome] filter by unified outcome or outcome token id
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum number of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
-    public CompletableFuture<List<PredictionTrade>> fetchMyTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionTrade>> fetchMyTrades(String outcome, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(outcome, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<PredictionTrade> fetchMyTradesCore(String outcome, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.walletAddress) == null)) {
             throw new ArgumentsRequired((this.id + " fetchMyTrades() requires a walletAddress"));
         }
         (this.loadApiKey()).join();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("walletAddress", this.walletAddress);
-        Map<String, Object> outcomeObj = (Map<String, Object>) null;
+        Map<String, Object> outcomeObj = null;
         if (((outcome) != null)) {
             (this.loadOutcome(outcome, false)).join();
             outcomeObj = this.outcome(outcome);
             Map<String, Object> info = this.safeDict(outcomeObj, "info", new HashMap<String, Object>());
             (request).put("marketId", this.safeInteger(info, "marketId"));
         }
-        Map<String, Object> response = (this.opinionPrivateGetTradeUserWalletAddress(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.opinionPrivateGetTradeUserWalletAddress(this.extend(request, params))).join();
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> trades = (List<Object>) (Object) (this.safeList(result, "list", new ArrayList<Object>()));
+        List<Object> trades = this.safeList(result, "list", new ArrayList<Object>());
         Long tradesLength = Long.valueOf((long) (trades).size());
         List<Object> filled = new ArrayList<Object>();
         for (int i = 0; i < java.util.Objects.requireNonNullElse(tradesLength, 0L).intValue(); i++) {
@@ -1359,28 +1265,25 @@ public class Opinion extends OpinionApi {
                 (filled).add(((trades) == null || (i) < 0 || (i) >= (trades).size() ? null : (trades).get(i)));
             }
         }
-        return this.parsePredictionTrades(filled, outcomeObj, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parsePredictionTrades(filled, outcomeObj, since, limit, new HashMap<String, Object>()), PredictionTrade.class, PredictionTrade::new);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name opinion#loadTradeMarket
      * @description fetches and caches a single market by its numeric marketId, and indexes its outcomes
      * @param {int} marketId the numeric market id
      * @returns {object} the parsed market
      */
     public CompletableFuture<MarketInterface> loadTradeMarket(Long marketId) {
-        return BaseExchange.supplyAsync(() -> this.loadTradeMarketCore(marketId)).thenApply(res -> res == null ? null : new MarketInterface(res));
+        return BaseExchange.supplyAsync(() -> this.loadTradeMarketCore(marketId));
     }
 
-    private Object loadTradeMarketCore(Long marketId) {
+    private MarketInterface loadTradeMarketCore(Long marketId) {
         String cacheKey = "tradeMarketsById";
         Map<String, Object> cached = this.safeDict(this.options, cacheKey, new HashMap<String, Object>());
         String idStr = String.valueOf(marketId);
-        Map<String, Object> existing = this.safeDict(cached, idStr, (Map<String, Object>) null);
+        Map<String, Object> existing = this.safeDict(cached, idStr, null);
         if (((existing) != null)) {
-            return (Map<String, Object>) (Object) (existing);
+            return new MarketInterface((Map<String, Object>) (Object) (existing));
         }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("marketId", marketId);
@@ -1399,17 +1302,13 @@ public class Opinion extends OpinionApi {
         this.indexMarketOutcomes(market);
         (cached).put(idStr, market);
         (this.options).put(cacheKey, cached);
-        return market;
+        return new MarketInterface(market);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name opinion#parsePredictionTrade
      * @description parses a raw opinion trade object into a unified trade object
      * @param {object} trade the raw opinion TradeData object
      * @param {object} [market] the outcome object the trade belongs to
-     * @returns {object} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     public Map<String, Object> parsePredictionTrade(Map<String, Object> trade, Map<String, Object> market) {
         String tokenId = this.safeString(trade, "tokenId");
@@ -1435,25 +1334,21 @@ public class Opinion extends OpinionApi {
     }
 
     /**
-     * @method
-     * @name opinion#fetchBalance
      * @description fetches the authenticated user's quote-token balances
      * @see https://docs.opinion.trade/developer-guide/opinion-open-api/quote-token
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadApiKey()).join();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("chain_id", "56");
-        Map<String, Object> response = (this.opinionPrivateGetUserBalance(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.opinionPrivateGetUserBalance(this.extend(request, params))).join();
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> rawBalances = (List<Object>) (Object) (this.safeList(result, "balances", new ArrayList<Object>()));
+        List<Object> rawBalances = this.safeList(result, "balances", new ArrayList<Object>());
         List<Object> enrichedBalances = new ArrayList<Object>();
         Long rawBalancesLength = Long.valueOf((long) (rawBalances).size());
         for (int i = 0; i < java.util.Objects.requireNonNullElse(rawBalancesLength, 0L).intValue(); i++) {
@@ -1468,25 +1363,21 @@ public class Opinion extends OpinionApi {
         Map<String, Object> enrichedResult = this.extend(result, _m0);
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("result", enrichedResult);
-        return this.parseBalance(this.extend(response, _m1));
+        return new Balances(this.parseBalance(this.extend(response, _m1)));
     }
 
     /**
-     * @ignore
-     * @method
-     * @name opinion#parseBalance
      * @description parses an opinion user-balance response into a unified balances object
      * @param {object} response the raw user-balance response
-     * @returns {object} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
      */
     public Balances parseBalance(Map<String, Object> response) {
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
         Map<String, Object> data = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> balances = (List<Object>) (Object) (this.safeList(data, "balances", new ArrayList<Object>()));
+        List<Object> balances = this.safeList(data, "balances", new ArrayList<Object>());
         Long balancesLength = Long.valueOf((long) (balances).size());
         for (int i = 0; i < java.util.Objects.requireNonNullElse(balancesLength, 0L).intValue(); i++) {
-            Map<String, Object> balance = this.safeDict(balances, i, (Map<String, Object>) null);
+            Map<String, Object> balance = this.safeDict(balances, i, null);
             String code = this.safeString(balance, "symbol", "USDT");
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("free", this.safeNumber(balance, "availableBalance", null));
@@ -1499,20 +1390,16 @@ public class Opinion extends OpinionApi {
     }
 
     /**
-     * @method
-     * @name opinion#fetchPositions
      * @description fetches the authenticated user's open positions
      * @see https://docs.opinion.trade/developer-guide/opinion-open-api/position
      * @param {string[]} [outcomes] filter by unified outcomes or outcome token ids
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
-    public CompletableFuture<List<PredictionPosition>> fetchPositions(List<String> outcomes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(outcomes, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionPosition::new).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionPosition>> fetchPositions(List<String> outcomes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(outcomes, params));
     }
 
-    private Object fetchPositionsCore(List<String> outcomes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<PredictionPosition> fetchPositionsCore(List<String> outcomes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.walletAddress) == null)) {
             throw new ArgumentsRequired((this.id + " fetchPositions() requires a walletAddress"));
         }
@@ -1524,11 +1411,11 @@ public class Opinion extends OpinionApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("walletAddress", this.walletAddress);
-        Map<String, Object> response = (this.opinionPrivateGetPositionsUserWalletAddress(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.opinionPrivateGetPositionsUserWalletAddress(this.extend(request, params))).join();
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> positions = (List<Object>) (Object) (this.safeList(result, "list", new ArrayList<Object>()));
+        List<Object> positions = this.safeList(result, "list", new ArrayList<Object>());
         if (java.util.Objects.equals(outcomesLength, 0L)) {
-            return this.parsePredictionPositions(positions, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parsePredictionPositions(positions, new HashMap<String, Object>()), PredictionPosition.class, PredictionPosition::new);
         }
         List<Object> parsed = this.parsePredictionPositions(positions, new HashMap<String, Object>());
         Map<String, Object> wantedTokenIds = new HashMap<String, Object>();
@@ -1550,17 +1437,13 @@ public class Opinion extends OpinionApi {
                 (filtered).add(position);
             }
         }
-        return filtered;
+        return BaseExchange.toArray(filtered, PredictionPosition.class, PredictionPosition::new);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name opinion#parsePredictionPosition
      * @description parses a raw opinion position object into a unified position object
      * @param {object} position the raw opinion PositionData object
      * @param {object} [market] the outcome object the position belongs to
-     * @returns {object} a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
     public Map<String, Object> parsePredictionPosition(Map<String, Object> position, Map<String, Object> market) {
         String tokenId = this.safeString(position, "tokenId");
@@ -1628,8 +1511,6 @@ public class Opinion extends OpinionApi {
     }
 
     /**
-     * @method
-     * @name opinion#createApiKey
      * @description self-service creation of an Open API key linked to this.walletAddress via
      * an EIP-712-signed request - there is no "generate key" button in the Opinion GUI, this is
      * the only documented way to obtain a wallet-linked key
@@ -1637,51 +1518,47 @@ public class Opinion extends OpinionApi {
      * @param {object} [params] extra parameters
      * @returns {object} the api credentials { apiKey, walletAddress }
      */
-    public CompletableFuture<Map<String, Object>> createApiKey(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createApiKeyCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> createApiKey(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createApiKeyCore(params));
     }
 
-    private Object createApiKeyCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.opinionPrivatePostAuthApiKey(parameters)).join();
+    private Map<String, Object> createApiKeyCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.opinionPrivatePostAuthApiKey(params)).join();
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
         return this.setApiCredentials(result);
     }
 
     /**
-     * @method
-     * @name opinion#fetchApiKey
      * @description fetches the currently active Open API key for this.walletAddress
      * @see https://docs.opinion.trade/developer-guide/opinion-open-api/authentication
      * @param {object} [params] extra parameters
      * @returns {object} the api credentials { apiKey, walletAddress }
      */
-    public CompletableFuture<Map<String, Object>> fetchApiKey(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchApiKeyCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> fetchApiKey(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchApiKeyCore(params));
     }
 
-    private Object fetchApiKeyCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.opinionPrivateGetAuthApiKey(parameters)).join();
+    private Map<String, Object> fetchApiKeyCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.opinionPrivateGetAuthApiKey(params)).join();
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
         return this.setApiCredentials(result);
     }
 
     /**
-     * @method
-     * @name opinion#deleteApiKey
      * @description revokes the Open API key for this.walletAddress
      * @see https://docs.opinion.trade/developer-guide/opinion-open-api/authentication
      * @param {object} [params] extra parameters
      * @returns {object} raw response, result.deleted confirms revocation
      */
-    public CompletableFuture<Map<String, Object>> deleteApiKey(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.deleteApiKeyCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> deleteApiKey(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.deleteApiKeyCore(params));
     }
 
-    private Object deleteApiKeyCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.opinionPrivateDeleteAuthApiKey(parameters)).join();
+    private Map<String, Object> deleteApiKeyCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.opinionPrivateDeleteAuthApiKey(params)).join();
         (this.options).put("apiKey", null);
         // sign() prefers this.apiKey over options['apiKey'] - clear it too, or a directly-set
         // exchange.apiKey would keep being used for private calls after the key is revoked.
@@ -1692,19 +1569,16 @@ public class Opinion extends OpinionApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name opinion#loadApiKey
      * @description ensures an apiKey is available before a private call - reuses a directly-set key, otherwise
      * self-issues one from the walletAddress/privateKey via fetchApiKey(), falling back to createApiKey() when
      * the wallet has no key yet; freshly created keys can take ~15 seconds to activate venue-side
      * @returns {string} the apiKey
      */
     public CompletableFuture<String> loadApiKey() {
-        return BaseExchange.supplyAsync(() -> this.loadApiKeyCore()).thenApply(res -> (String) res);
+        return BaseExchange.supplyAsync(() -> this.loadApiKeyCore());
     }
 
-    private Object loadApiKeyCore() {
+    private String loadApiKeyCore() {
         Boolean hasDirectApiKey = !(Boolean.TRUE.equals(this.isEmptyString(this.apiKey)));
         if (Boolean.TRUE.equals(hasDirectApiKey)) {
             return this.apiKey;
@@ -1721,10 +1595,10 @@ public class Opinion extends OpinionApi {
     }
 
     public CompletableFuture<Map<String, Object>> loadApiKeyCredentials() {
-        return BaseExchange.supplyAsync(() -> this.loadApiKeyCredentialsCore()).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.loadApiKeyCredentialsCore());
     }
 
-    private Object loadApiKeyCredentialsCore() {
+    private Map<String, Object> loadApiKeyCredentialsCore() {
         try {
             Map<String, Object> fetched = (this.fetchApiKey(new HashMap<String, Object>())).join();
             return fetched;
@@ -1753,9 +1627,6 @@ public class Opinion extends OpinionApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name opinion#opinionWsUrl
      * @description builds the websocket url - the venue authenticates the whole connection with the apiKey passed as a query parameter, for public and private channels alike
      * @returns {string} the websocket url
      */
@@ -1777,9 +1648,6 @@ public class Opinion extends OpinionApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name opinion#subscribeOpinionChannel
      * @description subscribes to one venue channel scoped by the binary marketId and waits on the given message hash
      * @param {string} messageHash the internal hash the awaited payload resolves on
      * @param {string} channel the venue channel name (e.g. 'market.depth.diff')
@@ -1822,9 +1690,6 @@ public class Opinion extends OpinionApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name opinion#opinionOutcomeByMarketIdSide
      * @description resolves a cached outcome object from the numeric marketId + outcomeSide (1 yes / 2 no) the user channels report instead of a tokenId - cache-only, returns undefined on a cold cache
      * @param {int} marketId the numeric binary market id
      * @param {int} outcomeSide 1 for the yes token, 2 for the no token
@@ -1832,39 +1697,33 @@ public class Opinion extends OpinionApi {
      */
     public Map<String, Object> opinionOutcomeByMarketIdSide(Long marketId, Long outcomeSide) {
         if ((((((marketId) == null))) || ((((this.markets) == null))))) {
-            return (Map<String, Object>) null;
+            return null;
         }
-        Map<String, Object> markets = this.extend(new HashMap<String, Object>(), this.markets);
-        List<String> marketKeys = new ArrayList<String>((markets).keySet());
+        List<String> marketKeys = new ArrayList<String>((this.markets).keySet());
         Long marketKeysLength = Long.valueOf((long) (marketKeys).size());
         for (int i = 0; i < java.util.Objects.requireNonNullElse(marketKeysLength, 0L).intValue(); i++) {
-            Map<String, Object> market = this.safeDict(this.markets, ((marketKeys) == null || (i) < 0 || (i) >= (marketKeys).size() ? null : (marketKeys).get(i)), (Map<String, Object>) null);
+            Map<String, Object> market = this.safeDict(this.markets, ((marketKeys) == null || (i) < 0 || (i) >= (marketKeys).size() ? null : (marketKeys).get(i)), null);
             Map<String, Object> info = this.safeDict(market, "info", new HashMap<String, Object>());
             if (java.util.Objects.equals(this.safeInteger(info, "marketId"), marketId)) {
-                List<Object> outcomes = (List<Object>) (Object) (this.safeList(market, "outcomes", new ArrayList<Object>()));
+                List<Object> outcomes = this.safeList(market, "outcomes", new ArrayList<Object>());
                 Long index = Long.valueOf((((java.util.Objects.equals(outcomeSide, 2L))) ? (1L) : (0L)));
-                return this.safeDict(outcomes, index, (Map<String, Object>) null);
+                return this.safeDict(outcomes, index, null);
             }
         }
-        return (Map<String, Object>) null;
+        return null;
     }
 
     /**
-     * @method
-     * @name opinion#watchOrderBook
      * @description streams the order book of an outcome token; the channel is delta-only so the live book is seeded from the REST snapshot
      * @see https://docs.opinion.trade/developer-guide/opinion-websocket/market-channels
      * @param {string} outcome unified outcome or outcome token id
-     * @param {int} [limit] the maximum number of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
      */
-    public CompletableFuture<PredictionOrderBook> watchOrderBook(String outcome, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(outcome, limit, parameters)).thenApply(PredictionOrderBook::new);
+    public CompletableFuture<PredictionOrderBook> watchOrderBook(String outcome, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(outcome, limit, params));
     }
 
-    private Object watchOrderBookCore(String outcome, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionOrderBook watchOrderBookCore(String outcome, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
         Map<String, Object> info = this.safeDict(outcomeObj, "info", new HashMap<String, Object>());
         Long marketId = this.safeInteger(info, "marketId");
@@ -1894,7 +1753,7 @@ public class Opinion extends OpinionApi {
             }
         }
         io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) ((future).getFuture().join());
-        return (orderbook).limit();
+        return new PredictionOrderBook((orderbook).limit());
     }
 
     public CompletableFuture<Object> seedOrderBook(String outcome, String sym, Long limit) {
@@ -1903,7 +1762,7 @@ public class Opinion extends OpinionApi {
 
     private Object seedOrderBookCore(String outcome, String sym, Long limit) {
         // the depth channel streams single-level deltas only, so seed the live book from the REST snapshot
-        Map<String, Object> snapshot = (Map<String, Object>) (Object) ((this.fetchOrderBook(outcome, limit, new HashMap<String, Object>())).join());
+        Map<String, Object> snapshot = (this.fetchOrderBook(outcome, limit, new HashMap<String, Object>())).join();
         io.github.ccxt.ws.WsOrderBook orderbook = this.orderBook(new HashMap<String, Object>());
         (orderbook).reset(snapshot);
         (this.orderbooks).put(sym, orderbook);
@@ -1923,7 +1782,7 @@ public class Opinion extends OpinionApi {
         //     }
         //
         String tokenId = this.safeString(message, "tokenId");
-        Map<String, Object> outcomeObj = this.safeDict(this.outcomes_by_id, tokenId, (Map<String, Object>) null);
+        Map<String, Object> outcomeObj = this.safeDict(this.outcomes_by_id, tokenId, null);
         String sym = this.safeString(outcomeObj, "outcome");
         if (((sym) == null)) {
             return;
@@ -1944,27 +1803,23 @@ public class Opinion extends OpinionApi {
     }
 
     /**
-     * @method
-     * @name opinion#watchTicker
      * @description streams last-price updates of an outcome token
      * @see https://docs.opinion.trade/developer-guide/opinion-websocket/market-channels
      * @param {string} outcome unified outcome or outcome token id
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
      */
-    public CompletableFuture<PredictionTicker> watchTicker(String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickerCore(outcome, parameters)).thenApply(PredictionTicker::new);
+    public CompletableFuture<PredictionTicker> watchTicker(String outcome, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(outcome, params));
     }
 
-    private Object watchTickerCore(String outcome, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionTicker watchTickerCore(String outcome, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
         Map<String, Object> info = this.safeDict(outcomeObj, "info", new HashMap<String, Object>());
         Long marketId = this.safeInteger(info, "marketId");
         String sym = this.safeOutcomeSymbol(outcome, outcomeObj);
         String symStr = (((((sym) != null))) ? (sym) : (""));
         String messageHash = ("ticker::" + symStr);
-        return (Map<String, Object>) (Object) ((this.subscribeOpinionChannel(messageHash, "market.last.price", marketId)).join());
+        return new PredictionTicker((Map<String, Object>) (Object) ((this.subscribeOpinionChannel(messageHash, "market.last.price", marketId)).join()));
     }
 
     public void handleTicker(Client client, Map<String, Object> message) {
@@ -1978,7 +1833,7 @@ public class Opinion extends OpinionApi {
         //     }
         //
         String tokenId = this.safeString(message, "tokenId");
-        Map<String, Object> outcomeObj = this.safeDict(this.outcomes_by_id, tokenId, (Map<String, Object>) null);
+        Map<String, Object> outcomeObj = this.safeDict(this.outcomes_by_id, tokenId, null);
         String sym = this.safeString(outcomeObj, "outcome");
         if (((sym) == null)) {
             return;
@@ -2002,22 +1857,17 @@ public class Opinion extends OpinionApi {
     }
 
     /**
-     * @method
-     * @name opinion#watchTrades
      * @description streams public trades of an outcome token
      * @see https://docs.opinion.trade/developer-guide/opinion-websocket/market-channels
      * @param {string} outcome unified outcome or outcome token id
      * @param {int} [since] timestamp in ms of the earliest trade to return
-     * @param {int} [limit] the maximum number of trades to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
-    public CompletableFuture<List<PredictionTrade>> watchTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionTrade>> watchTrades(String outcome, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(outcome, since, limit, params));
     }
 
-    private Object watchTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<PredictionTrade> watchTradesCore(String outcome, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
         Map<String, Object> info = this.safeDict(outcomeObj, "info", new HashMap<String, Object>());
         Long marketId = this.safeInteger(info, "marketId");
@@ -2025,7 +1875,7 @@ public class Opinion extends OpinionApi {
         String symStr = (((((sym) != null))) ? (sym) : (""));
         String messageHash = ("trades::" + symStr);
         io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.subscribeOpinionChannel(messageHash, "market.last.trade", marketId)).join());
-        return this.filterBySinceLimit(trades, since, limit, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limit, "timestamp", true), PredictionTrade.class, PredictionTrade::new);
     }
 
     public void handleTrades(Client client, Map<String, Object> message) {
@@ -2042,7 +1892,7 @@ public class Opinion extends OpinionApi {
         //     }
         //
         String tokenId = this.safeString(message, "tokenId");
-        Map<String, Object> outcomeObj = this.safeDict(this.outcomes_by_id, tokenId, (Map<String, Object>) null);
+        Map<String, Object> outcomeObj = this.safeDict(this.outcomes_by_id, tokenId, null);
         String sym = this.safeString(outcomeObj, "outcome");
         if (((sym) == null)) {
             return;
@@ -2078,22 +1928,17 @@ public class Opinion extends OpinionApi {
     }
 
     /**
-     * @method
-     * @name opinion#watchOrders
      * @description streams the authenticated user's order updates of one market - the venue channel is per-market, so the outcome argument is required
      * @see https://docs.opinion.trade/developer-guide/opinion-websocket/user-channels
      * @param {string} outcome unified outcome or outcome token id whose market to watch
      * @param {int} [since] timestamp in ms of the earliest order to return
-     * @param {int} [limit] the maximum number of orders to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<List<PredictionOrder>> watchOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionOrder>> watchOrders(String outcome, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(outcome, since, limit, params));
     }
 
-    private Object watchOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<PredictionOrder> watchOrdersCore(String outcome, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((outcome) == null)) {
             throw new ArgumentsRequired((this.id + " watchOrders() requires an outcome (the order update channel is per-market)"));
         }
@@ -2103,13 +1948,10 @@ public class Opinion extends OpinionApi {
         String messageHash = "orders";
         io.github.ccxt.ws.ArrayCache.ArrayCacheByOutcomeById orders = (io.github.ccxt.ws.ArrayCache.ArrayCacheByOutcomeById) ((this.subscribeOpinionChannel(messageHash, "trade.order.update", marketId)).join());
         String sym = this.safeString(outcomeObj, "outcome");
-        return this.filterByValueSinceLimit(orders, "outcome", sym, since, limit, "timestamp", true);
+        return BaseExchange.toArray(this.filterByValueSinceLimit(orders, "outcome", sym, since, limit, "timestamp", true), PredictionOrder.class, PredictionOrder::new);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name opinion#parseWsOrderStatus
      * @description maps the numeric order status of the websocket order channel onto the unified vocabulary
      * @param {int} status the numeric order status
      * @returns {string} a unified order status, or undefined
@@ -2204,22 +2046,17 @@ public class Opinion extends OpinionApi {
     }
 
     /**
-     * @method
-     * @name opinion#watchMyTrades
      * @description streams the authenticated user's executed trades of one market - the venue channel is per-market, so the outcome argument is required
      * @see https://docs.opinion.trade/developer-guide/opinion-websocket/user-channels
      * @param {string} outcome unified outcome or outcome token id whose market to watch
      * @param {int} [since] timestamp in ms of the earliest trade to return
-     * @param {int} [limit] the maximum number of trades to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
-    public CompletableFuture<List<PredictionTrade>> watchMyTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionTrade>> watchMyTrades(String outcome, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(outcome, since, limit, params));
     }
 
-    private Object watchMyTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<PredictionTrade> watchMyTradesCore(String outcome, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((outcome) == null)) {
             throw new ArgumentsRequired((this.id + " watchMyTrades() requires an outcome (the trade record channel is per-market)"));
         }
@@ -2229,7 +2066,7 @@ public class Opinion extends OpinionApi {
         String messageHash = "myTrades";
         io.github.ccxt.ws.ArrayCache.ArrayCacheByOutcomeById trades = (io.github.ccxt.ws.ArrayCache.ArrayCacheByOutcomeById) ((this.subscribeOpinionChannel(messageHash, "trade.record.new", marketId)).join());
         String sym = this.safeString(outcomeObj, "outcome");
-        return this.filterByValueSinceLimit(trades, "outcome", sym, since, limit, "timestamp", true);
+        return BaseExchange.toArray(this.filterByValueSinceLimit(trades, "outcome", sym, since, limit, "timestamp", true), PredictionTrade.class, PredictionTrade::new);
     }
 
     public void handleMyTrade(Client client, Map<String, Object> message) {
@@ -2306,9 +2143,6 @@ public class Opinion extends OpinionApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name opinion#sign
      * @description builds the request url and attaches the apikey/EIP-712 authentication headers for private endpoints
      * @param {string} path the endpoint path
      * @param {string[]} api the api group and access level
@@ -2316,16 +2150,16 @@ public class Opinion extends OpinionApi {
      * @param {object} params the request parameters
      * @returns {object} a dict with url, method, body and headers
      */
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("opinion")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiGroup = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String access = ((api) == null || (1) < 0 || (1) >= (api).size() ? null : (api).get(1));
         Map<String, Object> baseUrls = (Map<String, Object>) (((this.urls) == null ? null : (this.urls).get("api")));
         String baseUrl = this.safeString(baseUrls, apiGroup, (String) (((baseUrls) == null ? null : (baseUrls).get("opinion"))));
-        String url = ((baseUrl + "/") + this.implodeParams(path, parameters));
-        Map<String, Object> query = (Map<String, Object>) (this.omit(parameters, this.extractParams(path)));
+        String url = ((baseUrl + "/") + this.implodeParams(path, params));
+        Map<String, Object> query = (Map<String, Object>) (this.omit(params, this.extractParams(path)));
         Map<String, Object> existingHeaders = new HashMap<String, Object>();
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("Accept", "application/json");

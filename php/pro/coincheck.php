@@ -160,8 +160,7 @@ class coincheck extends \ccxt\async\coincheck {
         //
         $first = $this->safe_list($message, 0, array());
         $symbol = $this->safe_string($this->market($this->safe_string($first, 2)), 'symbol', '');
-        $tradesBySymbol = $this->extend(array(), $this->trades);
-        if (!(is_array($tradesBySymbol) && array_key_exists($symbol ?? '', $tradesBySymbol))) {
+        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
             $this->trades[$symbol] = new ArrayCache($limit);
         }

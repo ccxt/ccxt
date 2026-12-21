@@ -20,7 +20,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Coinmate extends CoinmateApi {
     public Coinmate() {
@@ -36,20 +35,17 @@ public class Coinmate extends CoinmateApi {
     }
 
     /**
-     * @method
-     * @name coinmate#fetchTime
      * @description fetches the current integer timestamp in milliseconds from the exchange server
      * @see https://coinmate.docs.apiary.io/#reference/system/get-server-time/get
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.longValue() : null);
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(params));
     }
 
-    private Object fetchTimeCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetSystemTime(parameters)).join();
+    private Long fetchTimeCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetSystemTime(params)).join();
         //
         //     {
         //         "serverTime": 1765250628745
@@ -59,20 +55,16 @@ public class Coinmate extends CoinmateApi {
     }
 
     /**
-     * @method
-     * @name coinmate#fetchMarkets
      * @description retrieves data on all markets for coinmate
      * @see https://coinmate.docs.apiary.io/#reference/trading-pairs/get-trading-pairs/get
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetTradingPairs(parameters)).join();
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetTradingPairs(params)).join();
         //
         //     {
         //         "error":false,
@@ -92,7 +84,7 @@ public class Coinmate extends CoinmateApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             Object market = ((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i));
@@ -177,42 +169,32 @@ public class Coinmate extends CoinmateApi {
     }
 
     /**
-     * @method
-     * @name coinmate#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://coinmate.docs.apiary.io/#reference/balance/get-balances/post
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.privatePostBalances(parameters)).join();
-        return this.parseBalance(response);
+        Map<String, Object> response = (this.privatePostBalances(params)).join();
+        return new Balances(this.parseBalance(response));
     }
 
     /**
-     * @method
-     * @name coinmate#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://coinmate.docs.apiary.io/#reference/order-book/get-order-book/get
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -220,34 +202,29 @@ public class Coinmate extends CoinmateApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("currencyPair", ((market) == null ? null : (market).get("id")));
         request.put("groupByPriceLimit", "False");
-        Map<String, Object> response = (this.publicGetOrderBook(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetOrderBook(this.extend(request, params))).join();
         Map<String, Object> orderbook = this.safeDict(response, "data", new HashMap<String, Object>());
         Long timestamp = this.safeTimestamp(orderbook, "timestamp");
-        return this.parseOrderBook(orderbook, ((market) == null ? null : (market).get("symbol")), timestamp, "bids", "asks", "price", "amount", null);
+        return new OrderBook(this.parseOrderBook(orderbook, ((market) == null ? null : (market).get("symbol")), timestamp, "bids", "asks", "price", "amount", null));
     }
 
     /**
-     * @method
-     * @name coinmate#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://coinmate.docs.apiary.io/#reference/ticker/get-ticker/get
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("currencyPair", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetTicker(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetTicker(this.extend(request, params))).join();
         //
         //     {
         //         "error": false,
@@ -266,29 +243,25 @@ public class Coinmate extends CoinmateApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseTicker(data, market);
+        return new Ticker(this.parseTicker(data, market));
     }
 
     /**
-     * @method
-     * @name coinmate#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://coinmate.docs.apiary.io/#reference/ticker/get-ticker-all/get
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Map<String, Object> response = (this.publicGetTickerAll(parameters)).join();
+        Map<String, Object> response = (this.publicGetTickerAll(params)).join();
         //
         //     {
         //         "error": false,
@@ -319,7 +292,7 @@ public class Coinmate extends CoinmateApi {
                 (result).put(symbol, ticker);
             }
         }
-        return this.filterByArrayTickers(result, "symbol", symbolsNormalized);
+        return new Tickers(this.filterByArrayTickers(result, "symbol", symbolsNormalized));
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -363,22 +336,18 @@ public class Coinmate extends CoinmateApi {
     }
 
     /**
-     * @method
-     * @name coinmate#fetchDepositsWithdrawals
      * @description fetch history of deposits and withdrawals
      * @see https://coinmate.docs.apiary.io/#reference/transfers/get-transfer-history/post
      * @param {string} [code] unified currency code for the currency of the deposit/withdrawals, default is undefined
      * @param {int} [since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
      * @param {int} [limit] max number of deposit/withdrawals to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -394,9 +363,9 @@ public class Coinmate extends CoinmateApi {
             Map<String, Object> currency = this.currency(code);
             (request).put("currency", ((currency) == null ? null : (currency).get("id")));
         }
-        Map<String, Object> response = (this.privatePostTransferHistory(this.extend(request, parameters))).join();
-        List<Object> items = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseTransactions(items, (Map<String, Object>) null, since, limit, new HashMap<String, Object>());
+        Map<String, Object> response = (this.privatePostTransferHistory(this.extend(request, params))).join();
+        List<Object> items = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTransactions(items, null, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     public String parseTransactionStatus(String status) {
@@ -484,8 +453,6 @@ public class Coinmate extends CoinmateApi {
     }
 
     /**
-     * @method
-     * @name coinmate#withdraw
      * @description make a withdrawal
      * @see https://coinmate.docs.apiary.io/#reference/bitcoin-withdrawal-and-deposit/withdraw-bitcoins/post
      * @see https://coinmate.docs.apiary.io/#reference/litecoin-withdrawal-and-deposit/withdraw-litecoins/post
@@ -493,20 +460,17 @@ public class Coinmate extends CoinmateApi {
      * @see https://coinmate.docs.apiary.io/#reference/ripple-withdrawal-and-deposit/withdraw-ripple/post
      * @see https://coinmate.docs.apiary.io/#reference/cardano-withdrawal-and-deposit/withdraw-cardano/post
      * @see https://coinmate.docs.apiary.io/#reference/solana-withdrawal-and-deposit/withdraw-solana/post
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "tag", null));
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "tag", null));
         String tagWithdrawTag = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsWithdrawTag = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         this.checkAddress(address, code, tagWithdrawTag);
@@ -548,14 +512,14 @@ public class Coinmate extends CoinmateApi {
             (transaction).put("type", "withdrawal");
             (transaction).put("status", "pending");
         }
-        return transaction;
+        return new Transaction(transaction);
     }
 
     public CompletableFuture<Map<String, Object>> withdrawByMethod(String method, Map<String, Object> request) {
-        return BaseExchange.supplyAsync(() -> this.withdrawByMethodCore(method, request)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.withdrawByMethodCore(method, request));
     }
 
-    private Object withdrawByMethodCore(String method, Map<String, Object> request) {
+    private Map<String, Object> withdrawByMethodCore(String method, Map<String, Object> request) {
         if (java.util.Objects.equals(method, "privatePostBitcoinWithdrawal")) {
             return (this.privatePostBitcoinWithdrawal(request)).join();
         } else if (java.util.Objects.equals(method, "privatePostLitecoinWithdrawal")) {
@@ -579,22 +543,15 @@ public class Coinmate extends CoinmateApi {
     }
 
     /**
-     * @method
-     * @name coinmate#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://coinmate.docs.apiary.io/#reference/trade-history/get-trade-history/post
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -608,9 +565,9 @@ public class Coinmate extends CoinmateApi {
         if (((since) != null)) {
             (request).put("timestampFrom", since);
         }
-        Map<String, Object> response = (this.privatePostTradeHistory(this.extend(request, parameters))).join();
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseTrades(data, (Map<String, Object>) null, since, limitResolved, new HashMap<String, Object>());
+        Map<String, Object> response = (this.privatePostTradeHistory(this.extend(request, params))).join();
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(data, null, since, limitResolved, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -650,7 +607,7 @@ public class Coinmate extends CoinmateApi {
         String orderId = this.safeString(trade, "orderId");
         String id = this.safeString(trade, "transactionId");
         Long timestamp = this.safeInteger2(trade, "timestamp", "createdTimestamp");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String feeCostString = this.safeString(trade, "fee");
         if (((feeCostString) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -678,22 +635,15 @@ public class Coinmate extends CoinmateApi {
     }
 
     /**
-     * @method
-     * @name coinmate#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://coinmate.docs.apiary.io/#reference/transactions/transactions/get
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -701,7 +651,7 @@ public class Coinmate extends CoinmateApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("currencyPair", ((market) == null ? null : (market).get("id")));
         request.put("minutesIntoHistory", 10L);
-        Map<String, Object> response = (this.publicGetTransactions(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetTransactions(this.extend(request, params))).join();
         //
         //     {
         //         "error":false,
@@ -718,32 +668,27 @@ public class Coinmate extends CoinmateApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseTrades(data, market, since, limit, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(data, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name coinmate#fetchTradingFee
      * @description fetch the trading fees for a market
      * @see https://coinmate.docs.apiary.io/#reference/trader-fees/get-trading-fees/post
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, parameters)).thenApply(TradingFeeInterface::new);
+    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, params));
     }
 
-    private Object fetchTradingFeeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFeeInterface fetchTradingFeeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("currencyPair", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.privatePostTraderFees(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostTraderFees(this.extend(request, params))).join();
         //
         //     {
         //         "error": false,
@@ -763,50 +708,37 @@ public class Coinmate extends CoinmateApi {
         _m0.put("taker", taker);
         _m0.put("percentage", true);
         _m0.put("tierBased", true);
-        return _m0;
+        return new TradingFeeInterface(_m0);
     }
 
     /**
-     * @method
-     * @name coinmate#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://coinmate.docs.apiary.io/#reference/order/get-open-orders/post
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.privatePostOpenOrders(this.extend(new HashMap<String, Object>(), parameters))).join();
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.privatePostOpenOrders(this.extend(new HashMap<String, Object>(), params))).join();
         Map<String, Object> extension = new HashMap<String, Object>();
         extension.put("status", "open");
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOrders(data, (Map<String, Object>) null, since, limit, extension);
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(data, null, since, limit, extension), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name coinmate#fetchOrders
      * @description fetches information on multiple orders made by the user
      * @see https://coinmate.docs.apiary.io/#reference/order/order-history/post
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOrders() requires a symbol argument"));
         }
@@ -820,9 +752,9 @@ public class Coinmate extends CoinmateApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.privatePostOrderHistory(this.extend(request, parameters))).join();
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOrders(data, market, since, limit, new HashMap<String, Object>());
+        Map<String, Object> response = (this.privatePostOrderHistory(this.extend(request, params))).join();
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(data, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     public String parseOrderStatus(String status) {
@@ -929,27 +861,22 @@ public class Coinmate extends CoinmateApi {
     }
 
     /**
-     * @method
-     * @name coinmate#createOrder
      * @description create a trade order
      * @see https://coinmate.docs.apiary.io/#reference/order/buy-limit-order/post
      * @see https://coinmate.docs.apiary.io/#reference/order/sell-limit-order/post
      * @see https://coinmate.docs.apiary.io/#reference/order/buy-instant-order/post
      * @see https://coinmate.docs.apiary.io/#reference/order/sell-instant-order/post
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -969,19 +896,19 @@ public class Coinmate extends CoinmateApi {
             (request).put("price", this.priceToPrecision(symbol, price));
             method = (method + this.capitalize(type));
         }
-        Map<String, Object> response = (this.createOrderByMethod(method, type, this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.createOrderByMethod(method, type, this.extend(request, params))).join();
         String id = this.safeString(response, "data");
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
         _m0.put("id", id);
-        return this.safeOrder(_m0, market);
+        return new Order(this.safeOrder(_m0, market));
     }
 
     public CompletableFuture<Map<String, Object>> createOrderByMethod(String method, String type, Map<String, Object> request) {
-        return BaseExchange.supplyAsync(() -> this.createOrderByMethodCore(method, type, request)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.createOrderByMethodCore(method, type, request));
     }
 
-    private Object createOrderByMethodCore(String method, String type, Map<String, Object> request) {
+    private Map<String, Object> createOrderByMethodCore(String method, String type, Map<String, Object> request) {
         if (java.util.Objects.equals(method, "privatePostBuyInstant")) {
             return (this.privatePostBuyInstant(request)).join();
         } else if (java.util.Objects.equals(method, "privatePostSellInstant")) {
@@ -995,56 +922,45 @@ public class Coinmate extends CoinmateApi {
     }
 
     /**
-     * @method
-     * @name coinmate#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://coinmate.docs.apiary.io/#reference/order/get-order-by-orderid/post
      * @see https://coinmate.docs.apiary.io/#reference/order/get-order-by-clientorderid/post
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("orderId", id);
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if ((((((symbol) != null))) && ((!java.util.Objects.equals(symbol, ""))))) {
             market = this.market(symbol);
         }
-        Map<String, Object> response = (this.privatePostOrderById(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostOrderById(this.extend(request, params))).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseOrder(data, market);
+        return new Order(this.parseOrder(data, market));
     }
 
     /**
-     * @method
-     * @name coinmate#cancelOrder
      * @description cancels an open order
      * @see https://coinmate.docs.apiary.io/#reference/order/cancel-order/post
-     * @param {string} id order id
      * @param {string} symbol not used by cancelOrder ()
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         //   {"error":false,"errorMessage":null,"data":{"success":true,"remainingAmount":0.01}}
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("orderId", id);
-        Map<String, Object> response = (this.privatePostCancelOrderWithInfo(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostCancelOrderWithInfo(this.extend(request, params))).join();
         //
         //    {
         //        "error": false,
@@ -1056,27 +972,27 @@ public class Coinmate extends CoinmateApi {
         //    }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseOrder(data, (Map<String, Object>) null);
+        return new Order(this.parseOrder(data, null));
     }
 
     public Long nonce() {
         return this.milliseconds();
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String bodySigned = null;
-        Map<String, Object> headersSigned = (Map<String, Object>) null;
+        Map<String, Object> headersSigned = null;
         String apiUrl = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("rest") : null));
         if (((apiUrl) == null)) {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
         }
         String url = ((apiUrl + "/") + path);
         if (java.util.Objects.equals(apiName, "public")) {
-            Map<String, Object> publicQuery = this.extend(new HashMap<String, Object>(), parameters);
+            Map<String, Object> publicQuery = this.extend(new HashMap<String, Object>(), params);
             if ((((long) (new ArrayList<String>((publicQuery).keySet())).size()) > (0L))) {
                 url = (url + ("?" + this.urlencode(publicQuery)));
             }
@@ -1091,7 +1007,7 @@ public class Coinmate extends CoinmateApi {
             _m1.put("nonce", nonce);
             _m1.put("publicKey", this.apiKey);
             _m1.put("signature", (signature).toUpperCase());
-            bodySigned = this.urlencode(this.extend(_m1, parameters));
+            bodySigned = this.urlencode(this.extend(_m1, params));
             Map<String, Object> _m2 = new HashMap<String, Object>();
             _m2.put("Content-Type", "application/x-www-form-urlencoded");
             headersSigned = _m2;

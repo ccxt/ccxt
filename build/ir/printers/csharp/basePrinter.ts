@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { createIRProgram } from '../../program.js';
 import { lowerSourceFile } from '../../lower.js';
 import type { IRExpr, IRMethod, IRStmt } from '../../types.js';
-import { CSharpPrinter, csharpIdent, getBaseContracts, type CSharpCoreConfig, type MethodSignature } from '../csharp.js';
+import { CSharpPrinter, csharpIdent, dictionaryPair, getBaseContracts, type CSharpCoreConfig, type MethodSignature } from '../csharp.js';
 import { baseSignature } from './baseSignatures.js';
 
 const handWritten = new Set(['checkRequiredCredentials', 'throwExactlyMatchedException', 'throwBroadlyMatchedException', 'sign', 'loadOrderBook']);
@@ -69,7 +69,15 @@ export class CSharpBasePrinter extends CSharpPrinter {
             lines.push('');
             this.printMethod(m, lines);
             const sig = this.signatures.get(m)!;
-            if (m.name === 'fetchWebEndpoint') {
+            const pair = dictionaryPair(m.name);
+            if (pair) {
+                // Dictionary callers retain a typed bag; object callers still dispatch the virtual list-capable method.
+                const params = sig.resolvedParams.map((p, i) => `${i ? p.type : 'IDictionary<string, object>'} ${p.name}${p.defaultVal ? ' = ' + p.defaultVal : ''}`);
+                const args = sig.resolvedParams.map((p, i) => i ? p.name : `(object)${p.name}`);
+                lines.push('', `    internal ${pair} ${sig.csName}(${params.join(', ')})`, '    {',
+                    `        var (value, remaining) = this.${sig.csName}(${args.join(', ')});`,
+                    '        return (value, (IDictionary<string, object>)remaining);', '    }');
+            } else if (m.name === 'fetchWebEndpoint') {
                 this.printAdapter(sig, 'fetchWebEndpointDict', 'Dictionary<string, object>', lines);
                 this.printAdapter(sig, 'fetchWebEndpointString', 'string?', lines);
             } else if (m.name === 'request' || m.name === 'ethRpc') {
@@ -79,6 +87,28 @@ export class CSharpBasePrinter extends CSharpPrinter {
                         '    {', '        return (T)(await this.fetch(url2, method2, headers2, body2));', '    }');
                 }
             }
+        }
+        if (owner === 'BaseExchange') {
+            lines.push(
+                '',
+                '    protected List<ccxt.Order> filterOrdersByStatus(IList<ccxt.Order> orders, object value)',
+                '    {',
+                '        var outList = new List<ccxt.Order>();',
+                '        if (orders == null)',
+                '        {',
+                '            return outList;',
+                '        }',
+                '        string? target = value?.ToString();',
+                '        foreach (var elem in orders)',
+                '        {',
+                '            if (elem.status == target)',
+                '            {',
+                '                outList.Add(elem);',
+                '            }',
+                '        }',
+                '        return outList;',
+                '    }',
+            );
         }
         return [...lines, '}', ''].join('\n');
     }
@@ -166,6 +196,8 @@ export class CSharpBasePrinter extends CSharpPrinter {
             }
             if ((this.genericRows || method === 'filterByArray') && init?.kind === 'methodCall' && init.method === 'toArray') {
                 const src = this.printExpr(init.args[0]);
+                // The filter array is guarded by Array.isArray and is distinct from the row cache.
+                if (method === 'filterByArray' && src === 'values') return bind('IList<object>', '(IList<object>)values');
                 const row = this.genericRows ? 'T' : 'object';
                 return bind(`IList<${row}>`, `${src} is ccxt.pro.SlimConcurrentList<${row}> live ? live.ToArray() : ${src}`);
             }
@@ -315,6 +347,16 @@ export class CSharpBasePrinter extends CSharpPrinter {
         if (expr.kind === 'parseInt' && method === 'parseToInt') {
             const n = this.printExpr(expr.arg.kind === 'cast' ? expr.arg.expr : expr.arg);
             return `(${n} >= (double)Int64.MinValue && ${n} < 9223372036854775808.0 ? (Int64?)Math.Floor(${n}.Value) : null)`;
+        }
+        if (expr.kind === 'parseInt' && method === 'parseToNumeric') {
+            const s = this.coerceExpr(expr.arg, 'string');
+            const temp = this.nextTemp('_parsed');
+            return `(Int64.TryParse(${s}, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out Int64 ${temp}) ? (Int64?)${temp} : null)`;
+        }
+        if (expr.kind === 'parseFloat' && method === 'parseToNumeric') {
+            const s = this.coerceExpr(expr.arg, 'string');
+            const temp = this.nextTemp('_parsed');
+            return `(double.TryParse(${s}, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double ${temp}) ? (double?)${temp} : null)`;
         }
         if (method === 'fetchPaginatedCallCursor') {
             if (expr.kind === 'compare' && expr.right.kind === 'strLit' && expr.right.value === 'fetchAccounts') return '(acctEp != null)';

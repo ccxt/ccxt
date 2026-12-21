@@ -48,9 +48,7 @@ public partial class derive : Exchange
     public async override Task<List<ccxt.Account>> FetchAccounts(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple1 = this.handleDeriveWalletAddress("fetchAccounts", parameters);
-        string deriveWalletAddress = _tuple1.Item1;
-        IDictionary<string, object> paramsDeriveWalletAddress = _tuple1.Item2;
+        (string deriveWalletAddress, IDictionary<string, object> paramsDeriveWalletAddress) = this.handleDeriveWalletAddress("fetchAccounts", parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "wallet", deriveWalletAddress } };
         Dictionary<string, object> response = await this.privatePostGetSubaccounts(this.extend(request, paramsDeriveWalletAddress));
         //
@@ -173,10 +171,10 @@ public partial class derive : Exchange
         var spotMarketsPromise = this.FetchSpotMarkets(parameters);
         var swapMarketsPromise = this.FetchSwapMarkets(parameters);
         var optionMarketsPromise = this.FetchOptionMarkets(parameters);
-        List<ccxt.MarketInterface>[] _whenAll2 = await Task.WhenAll(new List<Task<List<ccxt.MarketInterface>>>() { spotMarketsPromise, swapMarketsPromise, optionMarketsPromise });
-        List<ccxt.MarketInterface> spotMarkets = _whenAll2[0];
-        List<ccxt.MarketInterface> swapMarkets = _whenAll2[1];
-        List<ccxt.MarketInterface> optionMarkets = _whenAll2[2];
+        List<ccxt.MarketInterface>[] _whenAll1 = await Task.WhenAll(new List<Task<List<ccxt.MarketInterface>>>() { spotMarketsPromise, swapMarketsPromise, optionMarketsPromise });
+        List<ccxt.MarketInterface> spotMarkets = _whenAll1[0];
+        List<ccxt.MarketInterface> swapMarkets = _whenAll1[1];
+        List<ccxt.MarketInterface> optionMarkets = _whenAll1[2];
         //
         //     {
         //         "id": "dd959aa7-d878-45b8-926d-3a247376de90",
@@ -268,12 +266,8 @@ public partial class derive : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         List<object> allInstruments = new List<object>();
-        (Int64?, object) _tuple3 = this.handleOptionIntegerAndParams(parameters, "getMarketsPaginated", "maxMarketPages", 25);
-        Int64? maxPages = _tuple3.Item1;
-        IDictionary<string, object> paramsMaxPages = ((IDictionary<string, object>)_tuple3.Item2);
-        (Int64?, object) _tuple4 = this.handleOptionIntegerAndParams(paramsMaxPages, "getMarketsPaginated", "maxMarketsPerPage", 1000);
-        Int64? pageSize = _tuple4.Item1;
-        IDictionary<string, object> paramsOmitted = ((IDictionary<string, object>)_tuple4.Item2);
+        (Int64? maxPages, IDictionary<string, object> paramsMaxPages) = this.handleOptionIntegerAndParams(parameters, "getMarketsPaginated", "maxMarketPages", 25);
+        (Int64? pageSize, IDictionary<string, object> paramsOmitted) = this.handleOptionIntegerAndParams(paramsMaxPages, "getMarketsPaginated", "maxMarketsPerPage", 1000);
         for (int i = 0; i < ((int)(maxPages ?? 0L)); i++)
         {
             Dictionary<string, object> requestExtension = new Dictionary<string, object>() { { "page", (i + 1L) }, { "page_size", pageSize } };
@@ -284,7 +278,7 @@ public partial class derive : Exchange
             allInstruments = this.arrayConcat(allInstruments, data);
             IDictionary<string, object> pagination = this.safeDict(result, "pagination", new Dictionary<string, object>() {});
             Int64? totalCount = this.safeInteger(pagination, "count", 0);
-            Int64 collected = (allInstruments).Count;
+            Int64 collected = ((allInstruments)?.Count ?? 0);
             if ((collected >= totalCount))
             {
                 break;
@@ -675,9 +669,7 @@ public partial class derive : Exchange
         {
             market = this.market(symbol);
         }
-        (Int64?, Dictionary<string, object>) _tuple5 = this.handleDeriveSubaccountId("fetchMySettlementHistory", parameters);
-        Int64? subaccountId = _tuple5.Item1;
-        IDictionary<string, object> paramsDeriveSubaccountId = _tuple5.Item2;
+        (Int64? subaccountId, IDictionary<string, object> paramsDeriveSubaccountId) = this.handleDeriveSubaccountId("fetchMySettlementHistory", parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "subaccount_id", subaccountId } };
         Dictionary<string, object> response = await this.privatePostGetOptionSettlementHistory(this.extend(request, paramsDeriveSubaccountId));
         //
@@ -744,7 +736,7 @@ public partial class derive : Exchange
     public virtual List<Dictionary<string, object>> parseSettlements(IList<object> settlements, IDictionary<string, object> market = null)
     {
         List<Dictionary<string, object>> result = new List<Dictionary<string, object>>();
-        for (int i = 0; i < (settlements).Count; i++)
+        for (int i = 0; i < ((settlements)?.Count ?? 0); i++)
         {
             Dictionary<string, object> settlementRow = this.extend(new Dictionary<string, object>() {}, settlements[i]);
             result.Add(this.parseSettlement(settlementRow, market));
@@ -812,9 +804,7 @@ public partial class derive : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple6 = this.handleOptionBoolAndParams(parameters, "fetchTrades", "paginate", false);
-        bool? paginate = _tuple6.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple6.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchTrades", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallIncremental("fetchTrades", this.FetchTrades, symbol, since, limit, paramsPaginate, "page", 1000);
@@ -960,7 +950,7 @@ public partial class derive : Exchange
         parameters ??= new Dictionary<string, object>();
         IList<object> tradesArray = trades;
         List<ccxt.Trade> result = new List<ccxt.Trade>();
-        for (int i = 0; i < (tradesArray).Count; i++)
+        for (int i = 0; i < ((tradesArray)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawTrade = ((IDictionary<string, object>)tradesArray[i]);
             bool isFetchTrades = ((this.safeString(rawTrade, "order_id") == null));
@@ -1003,9 +993,7 @@ public partial class derive : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple7 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
-        bool? paginate = _tuple7.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple7.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 5000);
@@ -1013,9 +1001,7 @@ public partial class derive : Exchange
         // todo: check active spot markets after launch of v3
         Dictionary<string, object> market = this.market(symbol);
         string period = this.safeString(this.timeframes, timeframe, timeframe);
-        (string?, IDictionary<string, object>) _tuple8 = this.handleOptionStringAndParams(parameters, "fetchOHLCV", "price");
-        string priceType = _tuple8.Item1;
-        IDictionary<string, object> paramsPrice = _tuple8.Item2;
+        (string priceType, IDictionary<string, object> paramsPrice) = this.handleOptionStringAndParams(parameters, "fetchOHLCV", "price");
         Int64? until = this.safeInteger(paramsPrice, "until");
         Dictionary<string, object> paramsOmitted = this.omit(paramsPrice, new List<object>() { "until" });
         Int64 duration = this.parseTimeframe(timeframe);
@@ -1402,9 +1388,7 @@ public partial class derive : Exchange
         {
             throw new ArgumentsRequired((this.id + " createOrder() requires a price argument"));
         }
-        (Int64?, Dictionary<string, object>) _tuple9 = this.handleDeriveSubaccountId("createOrder", parameters);
-        Int64? subaccountId = _tuple9.Item1;
-        IDictionary<string, object> paramsDeriveSubaccountId = _tuple9.Item2;
+        (Int64? subaccountId, IDictionary<string, object> paramsDeriveSubaccountId) = this.handleDeriveSubaccountId("createOrder", parameters);
         bool? test = this.safeBool(paramsDeriveSubaccountId, "test", false);
         bool? reduceOnly = this.safeBool2(paramsDeriveSubaccountId, "reduceOnly", "reduce_only");
         string timeInForce = this.safeStringLower2(paramsDeriveSubaccountId, "timeInForce", "time_in_force");
@@ -1418,19 +1402,17 @@ public partial class derive : Exchange
         byte[] ACTION_TYPEHASH = this.base16ToBinary("4d7a9f27c403ff9c0f19bce61d76d82f9aa29f8d6d4b0c5474607d9770d1af17");
         string TRADE_MODULE_ADDRESS = "0xB8D20c2B7a1Ad2EE33Bc50eF10876eD3035b5e7b";
         string priceString = this.numberToString(price);
-        List<object> maxFeeOptionAndParams = this.handleOptionAndParams(paramsDeriveSubaccountId, "createOrder", "max_fee");
-        string maxFeeString = this.safeString(maxFeeOptionAndParams, 0);
+        (object, IDictionary<string, object>) maxFeeOptionAndParams = this.handleOptionAndParams(paramsDeriveSubaccountId, "createOrder", "max_fee");
+        string maxFeeString = ccxt.BaseExchange.SafeStringValue(maxFeeOptionAndParams.Item1);
         if ((maxFeeString == null))
         {
             throw new ArgumentsRequired((this.id + " createOrder() requires a max_fee argument in params"));
         }
-        IDictionary<string, object> paramsMaxFee = this.safeDict(maxFeeOptionAndParams, 1, new Dictionary<string, object>() {});
+        IDictionary<string, object> paramsMaxFee = (maxFeeOptionAndParams.Item2 ?? new Dictionary<string, object>() {});
         string amountString = this.numberToString(amount);
         IDictionary<string, object> marketInfo = this.safeDict(market, "info", new Dictionary<string, object>() {});
         byte[] tradeModuleDataHash = ((byte[])this.hash(this.ethAbiEncode(new List<object>() { "address", "uint", "int", "int", "uint", "uint", "bool" }, new List<object>() { (marketInfo != null && marketInfo.ContainsKey("base_asset_address") ? marketInfo["base_asset_address"] : null), this.convertToBigInt((marketInfo != null && marketInfo.ContainsKey("base_asset_sub_id") ? marketInfo["base_asset_sub_id"] : null)), this.convertToBigInt((this.parseUnits(priceString))), this.convertToBigInt((this.parseUnits((this.amountToPrecision(symbol, amountString))))), this.convertToBigInt((this.parseUnits(maxFeeString))), subaccountId, orderSideIsBuy }), keccak, "binary"));
-        (string?, IDictionary<string, object>) _tuple10 = this.handleDeriveWalletAddress("createOrder", paramsMaxFee);
-        string deriveWalletAddress = _tuple10.Item1;
-        IDictionary<string, object> paramsDeriveWalletAddress = _tuple10.Item2;
+        (string deriveWalletAddress, IDictionary<string, object> paramsDeriveWalletAddress) = this.handleDeriveWalletAddress("createOrder", paramsMaxFee);
         string signature = this.signOrder(new List<object>() { ACTION_TYPEHASH, subaccountId, this.convertToBigInt(nonce), TRADE_MODULE_ADDRESS, tradeModuleDataHash, signatureExpiry, deriveWalletAddress, this.walletAddress }, this.privateKey);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "instrument_name", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "direction", orderSide }, { "order_type", orderType }, { "nonce", nonce }, { "amount", amountString }, { "limit_price", priceString }, { "max_fee", maxFeeString }, { "subaccount_id", subaccountId }, { "signature_expiry_sec", signatureExpiry }, { "referral_code", this.safeString(this.options, "id", "0x0ad42b8e602c2d3d475ae52d678cf63d84ab2749") }, { "signer", this.walletAddress } };
         if ((reduceOnly != null))
@@ -1567,9 +1549,7 @@ public partial class derive : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        (Int64?, Dictionary<string, object>) _tuple11 = this.handleDeriveSubaccountId("editOrder", parameters);
-        Int64? subaccountId = _tuple11.Item1;
-        IDictionary<string, object> paramsDeriveSubaccountId = _tuple11.Item2;
+        (Int64? subaccountId, IDictionary<string, object> paramsDeriveSubaccountId) = this.handleDeriveSubaccountId("editOrder", parameters);
         bool? reduceOnly = this.safeBool2(paramsDeriveSubaccountId, "reduceOnly", "reduce_only");
         string timeInForce = this.safeStringLower2(paramsDeriveSubaccountId, "timeInForce", "time_in_force");
         bool? postOnly = this.safeBool(paramsDeriveSubaccountId, "postOnly");
@@ -1585,9 +1565,7 @@ public partial class derive : Exchange
         string amountString = this.numberToString(amount);
         IDictionary<string, object> marketInfo = this.safeDict(market, "info", new Dictionary<string, object>() {});
         byte[] tradeModuleDataHash = ((byte[])this.hash(this.ethAbiEncode(new List<object>() { "address", "uint", "int", "int", "uint", "uint", "bool" }, new List<object>() { (marketInfo != null && marketInfo.ContainsKey("base_asset_address") ? marketInfo["base_asset_address"] : null), this.convertToBigInt((marketInfo != null && marketInfo.ContainsKey("base_asset_sub_id") ? marketInfo["base_asset_sub_id"] : null)), this.convertToBigInt((this.parseUnits(priceString))), this.convertToBigInt((this.parseUnits((this.amountToPrecision(symbol, amountString))))), this.convertToBigInt((this.parseUnits(maxFeeString))), subaccountId, orderSideIsBuy }), keccak, "binary"));
-        (string?, IDictionary<string, object>) _tuple12 = this.handleDeriveWalletAddress("editOrder", paramsDeriveSubaccountId);
-        string deriveWalletAddress = _tuple12.Item1;
-        IDictionary<string, object> paramsDeriveWalletAddress = _tuple12.Item2;
+        (string deriveWalletAddress, IDictionary<string, object> paramsDeriveWalletAddress) = this.handleDeriveWalletAddress("editOrder", paramsDeriveSubaccountId);
         string signature = this.signOrder(new List<object>() { ACTION_TYPEHASH, subaccountId, this.convertToBigInt(nonce), TRADE_MODULE_ADDRESS, tradeModuleDataHash, signatureExpiry, deriveWalletAddress, this.walletAddress }, this.privateKey);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "instrument_name", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "order_id_to_cancel", id }, { "direction", orderSide }, { "order_type", orderType }, { "nonce", nonce }, { "amount", amountString }, { "limit_price", priceString }, { "max_fee", maxFeeString }, { "subaccount_id", subaccountId }, { "signature_expiry_sec", signatureExpiry }, { "signer", this.walletAddress } };
         if ((reduceOnly != null))
@@ -1728,9 +1706,7 @@ public partial class derive : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         bool? isTrigger = this.safeBool2(parameters, "trigger", "stop", false);
-        (Int64?, Dictionary<string, object>) _tuple13 = this.handleDeriveSubaccountId("cancelOrder", parameters);
-        Int64? subaccountId = _tuple13.Item1;
-        IDictionary<string, object> paramsDeriveSubaccountId = _tuple13.Item2;
+        (Int64? subaccountId, IDictionary<string, object> paramsDeriveSubaccountId) = this.handleDeriveSubaccountId("cancelOrder", parameters);
         Dictionary<string, object> paramsOmitted = this.omit(paramsDeriveSubaccountId, new List<object>() { "trigger", "stop" });
         Dictionary<string, object> request = new Dictionary<string, object>() { { "instrument_name", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "subaccount_id", subaccountId } };
         string clientOrderIdUnified = this.safeString(paramsOmitted, "clientOrderId");
@@ -1828,9 +1804,7 @@ public partial class derive : Exchange
         {
             market = this.market(symbol);
         }
-        (Int64?, Dictionary<string, object>) _tuple14 = this.handleDeriveSubaccountId("cancelAllOrders", parameters);
-        Int64? subaccountId = _tuple14.Item1;
-        IDictionary<string, object> paramsDeriveSubaccountId = _tuple14.Item2;
+        (Int64? subaccountId, IDictionary<string, object> paramsDeriveSubaccountId) = this.handleDeriveSubaccountId("cancelAllOrders", parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "subaccount_id", subaccountId } };
         if ((market != null))
         {
@@ -1869,9 +1843,7 @@ public partial class derive : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple15 = this.handleOptionBoolAndParams(parameters, "fetchCanceledAndClosedOrders", "paginate", false);
-        bool? paginate = _tuple15.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple15.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchCanceledAndClosedOrders", "paginate", false);
         if ((paginate == true))
         {
             // paginate without a symbol: the venue cannot filter the order history by instrument, so an inner call filtering by symbol could return an empty page and stop the pagination loop prematurely
@@ -1880,9 +1852,7 @@ public partial class derive : Exchange
         }
         Int64? until = this.safeInteger(paramsPaginate, "until");
         Dictionary<string, object> paramsOmitted = this.omit(paramsPaginate, new List<object>() { "until" });
-        (Int64?, Dictionary<string, object>) _tuple16 = this.handleDeriveSubaccountId("fetchCanceledAndClosedOrders", paramsOmitted);
-        Int64? subaccountId = _tuple16.Item1;
-        IDictionary<string, object> paramsDeriveSubaccountId = _tuple16.Item2;
+        (Int64? subaccountId, IDictionary<string, object> paramsDeriveSubaccountId) = this.handleDeriveSubaccountId("fetchCanceledAndClosedOrders", paramsOmitted);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "subaccount_id", subaccountId } };
         IDictionary<string, object> market = null;
         if ((symbol != null))
@@ -1996,9 +1966,7 @@ public partial class derive : Exchange
         {
             market = this.market(symbol);
         }
-        (Int64?, Dictionary<string, object>) _tuple17 = this.handleDeriveSubaccountId("fetchOrder", parameters);
-        Int64? subaccountId = _tuple17.Item1;
-        IDictionary<string, object> paramsDeriveSubaccountId = _tuple17.Item2;
+        (Int64? subaccountId, IDictionary<string, object> paramsDeriveSubaccountId) = this.handleDeriveSubaccountId("fetchOrder", parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "order_id", id }, { "subaccount_id", subaccountId } };
         Dictionary<string, object> response = await this.privatePostGetOrder(this.extend(request, paramsDeriveSubaccountId));
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
@@ -2028,9 +1996,7 @@ public partial class derive : Exchange
         }
         bool? isTrigger = this.safeBool2(parameters, "trigger", "stop", false);
         Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() { "trigger", "stop" });
-        (Int64?, Dictionary<string, object>) _tuple18 = this.handleDeriveSubaccountId("fetchOpenOrders", paramsOmitted);
-        Int64? subaccountId = _tuple18.Item1;
-        IDictionary<string, object> paramsDeriveSubaccountId = _tuple18.Item2;
+        (Int64? subaccountId, IDictionary<string, object> paramsDeriveSubaccountId) = this.handleDeriveSubaccountId("fetchOpenOrders", paramsOmitted);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "subaccount_id", subaccountId } };
         IDictionary<string, object> market = null;
         if ((symbol != null))
@@ -2122,7 +2088,7 @@ public partial class derive : Exchange
             await this.loadMarkets();
         }
         List<ccxt.Order> orders = await this.FetchCanceledAndClosedOrders(symbol, since, limit, parameters);
-        return ccxt.BaseExchange.ToOrderList(this.filterBy(ccxt.BaseExchange.FromOrderList(orders), "status", "closed"));
+        return this.filterOrdersByStatus(orders, "closed");
     }
 
     /**
@@ -2145,7 +2111,7 @@ public partial class derive : Exchange
             await this.loadMarkets();
         }
         List<ccxt.Order> orders = await this.FetchCanceledAndClosedOrders(symbol, since, limit, parameters);
-        return ccxt.BaseExchange.ToOrderList(this.filterBy(ccxt.BaseExchange.FromOrderList(orders), "status", "canceled"));
+        return this.filterOrdersByStatus(orders, "canceled");
     }
 
     public virtual string parseTimeInForce(string timeInForce)
@@ -2272,9 +2238,7 @@ public partial class derive : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, Dictionary<string, object>) _tuple19 = this.handleDeriveSubaccountId("fetchOrderTrades", parameters);
-        Int64? subaccountId = _tuple19.Item1;
-        IDictionary<string, object> paramsDeriveSubaccountId = _tuple19.Item2;
+        (Int64? subaccountId, IDictionary<string, object> paramsDeriveSubaccountId) = this.handleDeriveSubaccountId("fetchOrderTrades", parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "order_id", id }, { "subaccount_id", subaccountId } };
         IDictionary<string, object> market = null;
         if ((symbol != null))
@@ -2356,16 +2320,12 @@ public partial class derive : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple20 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
-        bool? paginate = _tuple20.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple20.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallIncremental("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate, "page", 500);
         }
-        (Int64?, Dictionary<string, object>) _tuple21 = this.handleDeriveSubaccountId("fetchMyTrades", paramsPaginate);
-        Int64? subaccountId = _tuple21.Item1;
-        IDictionary<string, object> paramsDeriveSubaccountId = _tuple21.Item2;
+        (Int64? subaccountId, IDictionary<string, object> paramsDeriveSubaccountId) = this.handleDeriveSubaccountId("fetchMyTrades", paramsPaginate);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "subaccount_id", subaccountId } };
         IDictionary<string, object> market = null;
         if ((symbol != null))
@@ -2479,9 +2439,7 @@ public partial class derive : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, Dictionary<string, object>) _tuple22 = this.handleDeriveSubaccountId("fetchPositions", parameters);
-        Int64? subaccountId = _tuple22.Item1;
-        IDictionary<string, object> paramsDeriveSubaccountId = _tuple22.Item2;
+        (Int64? subaccountId, IDictionary<string, object> paramsDeriveSubaccountId) = this.handleDeriveSubaccountId("fetchPositions", parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "subaccount_id", subaccountId } };
         Dictionary<string, object> paramsOmitted = this.omit(paramsDeriveSubaccountId, new List<object>() { "subaccount_id" });
         Dictionary<string, object> response = await this.privatePostGetPositions(this.extend(request, paramsOmitted));
@@ -2604,16 +2562,12 @@ public partial class derive : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple23 = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "paginate", false);
-        bool? paginate = _tuple23.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple23.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallIncremental("fetchFundingHistory", this.FetchFundingHistory, symbol, since, limit, paramsPaginate, "page", 500);
         }
-        (Int64?, Dictionary<string, object>) _tuple24 = this.handleDeriveSubaccountId("fetchFundingHistory", paramsPaginate);
-        Int64? subaccountId = _tuple24.Item1;
-        IDictionary<string, object> paramsDeriveSubaccountId = _tuple24.Item2;
+        (Int64? subaccountId, IDictionary<string, object> paramsDeriveSubaccountId) = this.handleDeriveSubaccountId("fetchFundingHistory", paramsPaginate);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "subaccount_id", subaccountId } };
         IDictionary<string, object> market = null;
         if ((symbol != null))
@@ -2729,9 +2683,7 @@ public partial class derive : Exchange
             IDictionary<string, object> subaccountResult = this.safeDict(subaccountResponse, "result", new Dictionary<string, object>() {});
             return ccxt.BaseExchange.ToBalances(this.parseBalanceList(new List<object>() { subaccountResult }));
         }
-        (string?, IDictionary<string, object>) _tuple25 = this.handleDeriveWalletAddress("fetchBalance", parameters);
-        string deriveWalletAddress = _tuple25.Item1;
-        IDictionary<string, object> paramsDeriveWalletAddress = _tuple25.Item2;
+        (string deriveWalletAddress, IDictionary<string, object> paramsDeriveWalletAddress) = this.handleDeriveWalletAddress("fetchBalance", parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "wallet", deriveWalletAddress } };
         Dictionary<string, object> response = await this.privatePostGetAllPortfolios(this.extend(request, paramsDeriveWalletAddress));
         //
@@ -2992,7 +2944,7 @@ public partial class derive : Exchange
         // margin requirements come as negative subaccount-level contributions in usd terms (initial_margin = collaterals_initial_margin + positions_initial_margin, verified on live data), so they are attributed to the usdc settlement currency and clamped by the usdc cash below; other collaterals stay total-only because the shared margin pool cannot be split per currency
         string usedUsd = "0";
         IList<object> subaccounts = response;
-        for (int i = 0; i < (subaccounts).Count; i++)
+        for (int i = 0; i < ((subaccounts)?.Count ?? 0); i++)
         {
             IDictionary<string, object> subaccount = this.safeDict(subaccounts, i);
             usedUsd = Precise.stringSub(usedUsd, Precise.stringAdd(this.safeString(subaccount, "positions_initial_margin", "0"), this.safeString(subaccount, "open_orders_margin", "0")));
@@ -3082,9 +3034,7 @@ public partial class derive : Exchange
         byte[] ACTION_TYPEHASH = this.base16ToBinary("4d7a9f27c403ff9c0f19bce61d76d82f9aa29f8d6d4b0c5474607d9770d1af17");
         string TRANSFER_MODULE_ADDRESS = "0x01259207A40925b794C8ac320456F7F6c8FE2636";
         byte[] transferModuleDataHash = ((byte[])this.hash(this.ethAbiEncode(new List<object>() { "uint", "uint", "address", "uint", "uint", "uint" }, new List<object>() { toId, newSubaccountManager, assetAddress, 0, this.convertToBigInt((this.parseUnits(amountString))), this.convertToBigInt((this.parseUnits(maxFeeUsd))) }), keccak, "binary"));
-        (string?, IDictionary<string, object>) _tuple26 = this.handleDeriveWalletAddress("transfer", paramsOmitted);
-        string deriveWalletAddress = _tuple26.Item1;
-        IDictionary<string, object> paramsDeriveWalletAddress = _tuple26.Item2;
+        (string deriveWalletAddress, IDictionary<string, object> paramsDeriveWalletAddress) = this.handleDeriveWalletAddress("transfer", paramsOmitted);
         string signature = this.signOrder(new List<object>() { ACTION_TYPEHASH, fromId, this.convertToBigInt(nonce), TRANSFER_MODULE_ADDRESS, transferModuleDataHash, signatureExpiry, deriveWalletAddress, this.walletAddress }, this.privateKey);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "subaccount_id", fromId }, { "to_subaccount_id", toId }, { "new_subaccount_manager", newSubaccountManager }, { "asset_name", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) }, { "sub_id", 0 }, { "amount", amountString }, { "max_fee_usd", maxFeeUsd }, { "nonce", nonce }, { "signer", this.walletAddress }, { "signature", signature }, { "signature_expiry_sec", signatureExpiry } };
         Dictionary<string, object> response = await this.privatePostTransferSpot(this.extend(request, paramsDeriveWalletAddress));
@@ -3138,9 +3088,7 @@ public partial class derive : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, Dictionary<string, object>) _tuple27 = this.handleDeriveSubaccountId("fetchTransfers", parameters);
-        Int64? subaccountId = _tuple27.Item1;
-        IDictionary<string, object> paramsDeriveSubaccountId = _tuple27.Item2;
+        (Int64? subaccountId, IDictionary<string, object> paramsDeriveSubaccountId) = this.handleDeriveSubaccountId("fetchTransfers", parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "subaccount_id", subaccountId } };
         if ((since != null))
         {
@@ -3211,9 +3159,7 @@ public partial class derive : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> currency = this.currency(code);
-        IList<object> _tuple28 = this.handleOptionAndParams(parameters, "fetchBorrowRateHistory", "risk_universe_id", 1);
-        object riskUniverseId = _tuple28[0];
-        IDictionary<string, object> paramsUniverse = ((IDictionary<string, object>)_tuple28[1]);
+        (object riskUniverseId, IDictionary<string, object> paramsUniverse) = this.handleOptionAndParams(parameters, "fetchBorrowRateHistory", "risk_universe_id", 1);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "currency", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) }, { "risk_universe_id", riskUniverseId } };
         if ((since != null))
         {
@@ -3293,9 +3239,7 @@ public partial class derive : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, Dictionary<string, object>) _tuple29 = this.handleDeriveSubaccountId("fetchBorrowInterest", parameters);
-        Int64? subaccountId = _tuple29.Item1;
-        IDictionary<string, object> paramsDeriveSubaccountId = _tuple29.Item2;
+        (Int64? subaccountId, IDictionary<string, object> paramsDeriveSubaccountId) = this.handleDeriveSubaccountId("fetchBorrowInterest", parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "subaccount_id", subaccountId } };
         if ((since != null))
         {
@@ -3372,9 +3316,7 @@ public partial class derive : Exchange
         {
             throw new BadRequest((((this.id + " withdraw() ") + code) + " carries no erc20 decimals metadata"));
         }
-        (Int64?, Dictionary<string, object>) _tuple30 = this.handleDeriveSubaccountId("withdraw", parameters);
-        Int64? subaccountId = _tuple30.Item1;
-        IDictionary<string, object> paramsDeriveSubaccountId = _tuple30.Item2;
+        (Int64? subaccountId, IDictionary<string, object> paramsDeriveSubaccountId) = this.handleDeriveSubaccountId("withdraw", parameters);
         bool? forceBatch = this.safeBool2(paramsDeriveSubaccountId, "force_batch", "forceBatch", false);
         string defaultMaxFee = ((((forceBatch == true))) ? "10" : "1");
         string maxFeeUsd = this.safeString2(paramsDeriveSubaccountId, "max_fee_usd", "maxFeeUsd", defaultMaxFee);
@@ -3390,9 +3332,7 @@ public partial class derive : Exchange
         byte[] ACTION_TYPEHASH = this.base16ToBinary("4d7a9f27c403ff9c0f19bce61d76d82f9aa29f8d6d4b0c5474607d9770d1af17");
         string WITHDRAWAL_MODULE_ADDRESS = "0x9d0E8f5b25384C7310CB8C6aE32C8fbeb645d083";
         byte[] withdrawalModuleDataHash = ((byte[])this.hash(this.ethAbiEncode(new List<object>() { "address", "uint", "address", "uint", "bool" }, new List<object>() { assetAddress, this.convertToBigInt((this.parseUnits(maxFeeUsd))), address, this.convertToBigInt((amountScaled)), forceBatch }), keccak, "binary"));
-        (string?, IDictionary<string, object>) _tuple31 = this.handleDeriveWalletAddress("withdraw", paramsOmitted);
-        string deriveWalletAddress = _tuple31.Item1;
-        IDictionary<string, object> paramsDeriveWalletAddress = _tuple31.Item2;
+        (string deriveWalletAddress, IDictionary<string, object> paramsDeriveWalletAddress) = this.handleDeriveWalletAddress("withdraw", paramsOmitted);
         string signature = this.signOrder(new List<object>() { ACTION_TYPEHASH, subaccountId, this.convertToBigInt(nonce), WITHDRAWAL_MODULE_ADDRESS, withdrawalModuleDataHash, signatureExpiry, deriveWalletAddress, this.walletAddress }, this.privateKey);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "subaccount_id", subaccountId }, { "asset_name", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) }, { "amount_in_underlying", amountString }, { "max_fee_usd", maxFeeUsd }, { "force_batch", forceBatch }, { "recipient", address }, { "nonce", nonce }, { "signer", this.walletAddress }, { "signature", signature }, { "signature_expiry_sec", signatureExpiry } };
         // never executed from tests: the signed payload was validated against public/withdraw_debug, which returns the server-side action hashes without executing; the result carries operation_id and op_uuid per the venue schema
@@ -3431,9 +3371,7 @@ public partial class derive : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, Dictionary<string, object>) _tuple32 = this.handleDeriveSubaccountId("fetchDeposits", parameters);
-        Int64? subaccountId = _tuple32.Item1;
-        IDictionary<string, object> paramsDeriveSubaccountId = _tuple32.Item2;
+        (Int64? subaccountId, IDictionary<string, object> paramsDeriveSubaccountId) = this.handleDeriveSubaccountId("fetchDeposits", parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "subaccount_id", subaccountId } };
         if ((since != null))
         {
@@ -3494,9 +3432,7 @@ public partial class derive : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, Dictionary<string, object>) _tuple33 = this.handleDeriveSubaccountId("fetchWithdrawals", parameters);
-        Int64? subaccountId = _tuple33.Item1;
-        IDictionary<string, object> paramsDeriveSubaccountId = _tuple33.Item2;
+        (Int64? subaccountId, IDictionary<string, object> paramsDeriveSubaccountId) = this.handleDeriveSubaccountId("fetchWithdrawals", parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "subaccount_id", subaccountId } };
         if ((since != null))
         {
@@ -3584,9 +3520,7 @@ public partial class derive : Exchange
 
     public virtual (Int64?, Dictionary<string, object>) handleDeriveSubaccountId(string methodName, IDictionary<string, object> parameters)
     {
-        IList<object> _tuple34 = this.handleOptionAndParams(parameters, methodName, "subaccount_id");
-        object derivesubAccountId = _tuple34[0];
-        IDictionary<string, object> paramsSubaccountId = ((IDictionary<string, object>)_tuple34[1]);
+        (object derivesubAccountId, IDictionary<string, object> paramsSubaccountId) = this.handleOptionAndParams(parameters, methodName, "subaccount_id");
         if ((((derivesubAccountId != null)) && ((derivesubAccountId is not ""))))
         {
             // the venue rejects a string subaccount_id ("expected i64"), so coerce early
@@ -3609,9 +3543,7 @@ public partial class derive : Exchange
 
     public virtual (string?, IDictionary<string, object>) handleDeriveWalletAddress(string methodName, IDictionary<string, object> parameters)
     {
-        (string?, IDictionary<string, object>) _tuple35 = this.handleOptionStringAndParams(parameters, methodName, "deriveWalletAddress");
-        string deriveWalletAddress = _tuple35.Item1;
-        IDictionary<string, object> paramsDeriveWalletAddress = _tuple35.Item2;
+        (string deriveWalletAddress, IDictionary<string, object> paramsDeriveWalletAddress) = this.handleOptionStringAndParams(parameters, methodName, "deriveWalletAddress");
         if ((((deriveWalletAddress != null)) && ((deriveWalletAddress != ""))))
         {
             this.options["deriveWalletAddress"] = deriveWalletAddress;

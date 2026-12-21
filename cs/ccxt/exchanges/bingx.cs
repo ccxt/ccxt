@@ -114,7 +114,7 @@ public partial class bingx : Exchange
         string name = this.safeString(rawCurrency, "name");
         List<object> networkList = this.safeList(rawCurrency, "networkList");
         Dictionary<string, object> networks = new Dictionary<string, object>() {};
-        for (int j = 0; j < (networkList).Count; j++)
+        for (int j = 0; j < ((networkList)?.Count ?? 0); j++)
         {
             IDictionary<string, object> rawNetwork = ((IDictionary<string, object>)networkList[j]);
             string network = this.safeString(rawNetwork, "network");
@@ -365,9 +365,7 @@ public partial class bingx : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         Int64 maxLimit = (((((market != null && market.ContainsKey("inverse") ? market["inverse"] : null) is true))) ? 1000L : 1440L);
-        (bool?, IDictionary<string, object>) _tuple1 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
-        bool? paginate = _tuple1.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple1.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
         if ((paginate == true))
         {
             // klines return up to 1440 candles only for 1m, 1000 for 5m and above
@@ -459,9 +457,7 @@ public partial class bingx : Exchange
         {
             // bingx spot klines are anchored to UTC+8 by default, unlike the swap klines and other exchanges
             // the timeZone request parameter aligns the candle boundaries to UTC, live-verified for the spot endpoint
-            (Int64?, object) _tuple2 = this.handleOptionIntegerAndParams(parameters, "fetchOHLCV", "timeZone", 0);
-            Int64? timeZone = _tuple2.Item1;
-            IDictionary<string, object> paramsTimeZone = ((IDictionary<string, object>)_tuple2.Item2);
+            (Int64? timeZone, IDictionary<string, object> paramsTimeZone) = this.handleOptionIntegerAndParams(parameters, "fetchOHLCV", "timeZone", 0);
             request["timeZone"] = timeZone;
             return await this.spotV1PublicGetMarketKline(this.extend(request, paramsTimeZone));
         }
@@ -545,9 +541,7 @@ public partial class bingx : Exchange
             throw new NotSupported((this.id + " fetchTrades() is not supported for inverse swap markets"));
         }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
-        IList<object> _tuple3 = this.handleMarketTypeAndParams("fetchTrades", market, parameters);
-        string marketType = ((string)_tuple3[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple3[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchTrades", market, parameters);
         Int64 maxLimit = ((((marketType == "spot"))) ? 500L : 1000L);
         if ((limit != null))
         {
@@ -789,9 +783,7 @@ public partial class bingx : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
-        IList<object> _tuple4 = this.handleMarketTypeAndParams("fetchOrderBook", market, parameters);
-        string marketType = ((string)_tuple4[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple4[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchOrderBook", market, parameters);
         if ((limit != null))
         {
             if ((marketType == "spot"))
@@ -974,9 +966,7 @@ public partial class bingx : Exchange
         IList<object> symbolsNormalized = this.marketSymbols(symbols, "swap", true, true, true);
         Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
         string subType = "linear";
-        IList<object> _tuple5 = this.handleSubTypeAndParams("fetchFundingRates", firstMarket, parameters, subType);
-        string subTypeOption = ((string)_tuple5[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple5[1]);
+        (string subTypeOption, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("fetchFundingRates", firstMarket, parameters, subType);
         Dictionary<string, object> response = await this.fetchPremiumIndexResponse((subTypeOption == "inverse"), paramsSubType);
         List<object> data = this.safeList(response, "data", new List<object>() {});
         return new ccxt.FundingRates(this.parseFundingRates(data, symbolsNormalized));
@@ -1036,9 +1026,7 @@ public partial class bingx : Exchange
         {
             throw new NotSupported((this.id + " fetchFundingRateHistory() is not supported for inverse swap markets"));
         }
-        (bool?, IDictionary<string, object>) _tuple6 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
-        bool? paginate = _tuple6.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple6.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, "8h", paramsPaginate);
@@ -1052,9 +1040,7 @@ public partial class bingx : Exchange
         {
             request["limit"] = Math.Min((limit ?? 0L), 1000L);
         }
-        IList<object> _tuple7 = this.handleUntilOption("endTime", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple7[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple7[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endTime", request, paramsPaginate);
         Dictionary<string, object> response = await this.swapV2PublicGetQuoteFundingRate(this.extend(requestUntil, paramsUntil));
         //
         //    {
@@ -1112,17 +1098,13 @@ public partial class bingx : Exchange
         {
             market = this.market(symbol);
         }
-        IList<object> _tuple8 = this.handleSubTypeAndParams("fetchFundingHistory", market, parameters);
-        string subType = ((string)_tuple8[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple8[1]);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("fetchFundingHistory", market, parameters);
         bool isInverse = ((((market != null))) ? (((market != null && market.ContainsKey("inverse") ? market["inverse"] : null) is true)) : ((subType == "inverse")));
         if (isInverse)
         {
             throw new NotSupported((this.id + " fetchFundingHistory() is not supported for inverse swap markets"));
         }
-        (bool?, IDictionary<string, object>) _tuple9 = this.handleOptionBoolAndParams(paramsSubType, "fetchFundingHistory", "paginate", false);
-        bool? paginate = _tuple9.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple9.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(paramsSubType, "fetchFundingHistory", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchFundingHistory", this.FetchFundingHistory, symbol, since, limit, "24h", paramsPaginate);
@@ -1364,12 +1346,10 @@ public partial class bingx : Exchange
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         Dictionary<string, object> market = this.getMarketFromSymbols(symbolsNormalized);
-        IList<object> _tuple10 = this.handleMarketTypeAndParams("fetchBidsAsks", market, parameters);
-        string type = ((string)_tuple10[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple10[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchBidsAsks", market, parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         List<object> rows = new List<object>();
-        Int64 symbolsLength = ((((symbolsNormalized == null))) ? 0L : (symbolsNormalized).Count);
+        Int64 symbolsLength = ((((symbolsNormalized == null))) ? 0L : ((symbolsNormalized)?.Count ?? 0));
         if ((type == "spot"))
         {
             if ((((market != null)) && ((symbolsLength == 1L))))
@@ -1393,7 +1373,7 @@ public partial class bingx : Exchange
         // a multi-symbol spot response holds every listed pair, the first symbol's market must not label unknown rows
         Dictionary<string, object> rowMarket = ((((symbolsLength == 1L))) ? market : null);
         List<object> results = new List<object>();
-        for (int i = 0; i < (rows).Count; i++)
+        for (int i = 0; i < ((rows)?.Count ?? 0); i++)
         {
             results.Add(ccxt.BaseExchange.FromTicker(this.parseTicker(this.safeDict(rows, i, new Dictionary<string, object>() {}), rowMarket)));
         }
@@ -1428,12 +1408,8 @@ public partial class bingx : Exchange
                 market = this.market(firstSymbol);
             }
         }
-        IList<object> _tuple11 = this.handleMarketTypeAndParams("fetchTickers", market, parameters);
-        string type = ((string)_tuple11[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple11[1]);
-        IList<object> _tuple12 = this.handleSubTypeAndParams("fetchTickers", market, paramsMarketType);
-        string subType = ((string)_tuple12[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple12[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchTickers", market, parameters);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("fetchTickers", market, paramsMarketType);
         Dictionary<string, object> response = await this.fetchTickerResponse((type == "spot"), (subType == "inverse"), paramsSubType);
         //
         // spot and swap
@@ -1486,9 +1462,7 @@ public partial class bingx : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> _tuple13 = this.handleSubTypeAndParams("fetchMarkPrice", market, parameters, "linear");
-        string subType = ((string)_tuple13[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple13[1]);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("fetchMarkPrice", market, parameters, "linear");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         Dictionary<string, object> response = await this.fetchPremiumIndexResponse((subType == "inverse"), this.extend(request, paramsSubType));
         if ((subType == "inverse"))
@@ -1558,9 +1532,7 @@ public partial class bingx : Exchange
                 market = this.market(firstSymbol);
             }
         }
-        IList<object> _tuple14 = this.handleSubTypeAndParams("fetchMarkPrices", market, parameters, "linear");
-        string subType = ((string)_tuple14[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple14[1]);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("fetchMarkPrices", market, parameters, "linear");
         Dictionary<string, object> response = await this.fetchPremiumIndexResponse((subType == "inverse"), paramsSubType);
         //
         // spot and swap
@@ -1714,15 +1686,9 @@ public partial class bingx : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple15 = this.handleOptionBoolAndParams(parameters, "fetchBalance", "standard", false);
-        bool? standard = _tuple15.Item1;
-        IDictionary<string, object> paramsStandard = _tuple15.Item2;
-        IList<object> _tuple16 = this.handleSubTypeAndParams("fetchBalance", null, paramsStandard);
-        string subType = ((string)_tuple16[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple16[1]);
-        IList<object> _tuple17 = this.handleMarketTypeAndParams("fetchBalance", null, paramsSubType);
-        string marketType = ((string)_tuple17[0]);
-        IDictionary<string, object> marketTypeQuery = ((IDictionary<string, object>)_tuple17[1]);
+        (bool? standard, IDictionary<string, object> paramsStandard) = this.handleOptionBoolAndParams(parameters, "fetchBalance", "standard", false);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("fetchBalance", null, paramsStandard);
+        (string marketType, IDictionary<string, object> marketTypeQuery) = this.handleMarketTypeAndParams("fetchBalance", null, paramsSubType);
         if ((standard == true))
         {
             Dictionary<string, object> response = await this.contractV1PrivateGetBalance(marketTypeQuery);
@@ -1989,9 +1955,7 @@ public partial class bingx : Exchange
         {
             request["startTs"] = since;
         }
-        IList<object> _tuple18 = this.handleUntilOption("endTs", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple18[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple18[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endTs", request, parameters);
         if (!(((market != null && market.ContainsKey("linear") ? market["linear"] : null) is true)))
         {
             throw new NotSupported((this.id + " fetchPositionHistory() is not supported for inverse swap positions"));
@@ -2051,9 +2015,7 @@ public partial class bingx : Exchange
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        (bool?, IDictionary<string, object>) _tuple19 = this.handleOptionBoolAndParams(parameters, "fetchPositions", "standard", false);
-        bool? standard = _tuple19.Item1;
-        IDictionary<string, object> paramsStandard = _tuple19.Item2;
+        (bool? standard, IDictionary<string, object> paramsStandard) = this.handleOptionBoolAndParams(parameters, "fetchPositions", "standard", false);
         if ((standard == true))
         {
             Dictionary<string, object> response = await this.contractV1PrivateGetAllPosition(paramsStandard);
@@ -2070,9 +2032,7 @@ public partial class bingx : Exchange
                     market = this.market(firstSymbol);
                 }
             }
-            IList<object> _tuple20 = this.handleSubTypeAndParams("fetchPositions", market, paramsStandard);
-            string subType = ((string)_tuple20[0]);
-            IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple20[1]);
+            (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("fetchPositions", market, paramsStandard);
             if ((subType == "inverse"))
             {
                 Dictionary<string, object> response = await this.cswapV1PrivateGetUserPositions(paramsSubType);
@@ -2430,9 +2390,7 @@ public partial class bingx : Exchange
         {
             throw new NotSupported((this.id + " createOrder() with cost or quoteOrderQty is not supported for inverse swap markets"));
         }
-        IList<object> _tuple21 = this.handleMarketTypeAndParams("createOrder", market, parameters);
-        string marketType = ((string)_tuple21[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple21[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("createOrder", market, parameters);
         string typeValue = (type).ToUpper();
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "type", typeValue }, { "side", ((side)).ToUpper() } };
         bool isMarketOrder = (typeValue == "MARKET");
@@ -2459,9 +2417,7 @@ public partial class bingx : Exchange
             request[exchangeClientOrderId] = clientOrderId;
         }
         string timeInForce = this.safeStringUpper(paramsMarketType, "timeInForce");
-        IList<object> _tuple22 = this.handlePostOnly(isMarketOrder, (timeInForce == "PostOnly"), paramsMarketType);
-        bool? postOnly = ((bool?)_tuple22[0]);
-        IDictionary<string, object> paramsPostOnly = ((IDictionary<string, object>)_tuple22[1]);
+        (bool? postOnly, IDictionary<string, object> paramsPostOnly) = this.handlePostOnly(isMarketOrder, (timeInForce == "PostOnly"), paramsMarketType);
         if ((((postOnly == true)) || ((timeInForce == "PostOnly"))))
         {
             request["timeInForce"] = "PostOnly";
@@ -2955,7 +2911,7 @@ public partial class bingx : Exchange
         }
         List<object> ordersRequests = new List<object>();
         List<object> marketIds = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string marketId = this.safeString(rawOrder, "symbol", "");
@@ -2969,7 +2925,7 @@ public partial class bingx : Exchange
             ordersRequests.Add(orderRequest);
         }
         IList<object> symbols = this.marketSymbols(marketIds, null, false, true, true);
-        Int64 symbolsLength = (symbols).Count;
+        Int64 symbolsLength = ((symbols)?.Count ?? 0);
         Dictionary<string, object> market = this.market(((string)symbols[0]));
         if (((market != null && market.ContainsKey("inverse") ? market["inverse"] : null) is true))
         {
@@ -3494,12 +3450,8 @@ public partial class bingx : Exchange
             Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
             string clientOrderId = this.safeString2(paramsOmitted, "clientOrderId", "clientOrderID");
             Dictionary<string, object> paramsOmitted2 = this.omit(paramsOmitted, new List<object>() { "clientOrderId", "clientOrderID" });
-            IList<object> _tuple23 = this.handleMarketTypeAndParams("cancelOrder", market, paramsOmitted2);
-            string type = ((string)_tuple23[0]);
-            IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple23[1]);
-            IList<object> _tuple24 = this.handleSubTypeAndParams("cancelOrder", market, paramsMarketType);
-            string subType = ((string)_tuple24[0]);
-            IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple24[1]);
+            (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("cancelOrder", market, paramsOmitted2);
+            (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("cancelOrder", market, paramsMarketType);
             if ((clientOrderId != null))
             {
                 string clientOrderIdRequest = "clientOrderId";
@@ -3656,12 +3608,8 @@ public partial class bingx : Exchange
             market = this.market(symbol);
             request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         }
-        IList<object> _tuple25 = this.handleMarketTypeAndParams("cancelAllOrders", market, parameters);
-        string marketType = ((string)_tuple25[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple25[1]);
-        IList<object> _tuple26 = this.handleSubTypeAndParams("cancelAllOrders", market, paramsMarketType);
-        string subType = ((string)_tuple26[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple26[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("cancelAllOrders", market, parameters);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("cancelAllOrders", market, paramsMarketType);
         if ((marketType == "spot"))
         {
             Dictionary<string, object> response = await this.spotV1PrivatePostTradeCancelOpenOrders(this.extend(request, paramsSubType));
@@ -3827,12 +3775,12 @@ public partial class bingx : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         List<object> clientOrderIds = this.safeList(parameters, "clientOrderIds");
         Dictionary<string, object> paramsOmitted = this.omit(parameters, "clientOrderIds");
-        Int64? idsCount = (ids).Count;
+        Int64? idsCount = ((ids)?.Count ?? 0);
         IList<object> idsToParse = ids;
         bool areClientOrderIds = ((clientOrderIds != null));
         if (areClientOrderIds)
         {
-            idsCount = (clientOrderIds).Count;
+            idsCount = ((clientOrderIds)?.Count ?? 0);
             idsToParse = clientOrderIds;
         }
         List<object> parsedIds = new List<object>();
@@ -3949,12 +3897,8 @@ public partial class bingx : Exchange
         string requestType = (((isActive)) ? "ACTIVATE" : "CLOSE");
         Int64 timeoutSeconds = (((isActive)) ? (this.parseToInt((((((double?)timeout) ?? 0.0)) / 1000.0))) : 0L);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "type", requestType }, { "timeOut", timeoutSeconds } };
-        IList<object> _tuple27 = this.handleMarketTypeAndParams("cancelAllOrdersAfter", null, parameters);
-        string type = ((string)_tuple27[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple27[1]);
-        IList<object> _tuple28 = this.handleSubTypeAndParams("cancelAllOrdersAfter", null, paramsMarketType);
-        string subType = ((string)_tuple28[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple28[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("cancelAllOrdersAfter", null, parameters);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("cancelAllOrdersAfter", null, paramsMarketType);
         if ((((type == "swap")) && ((subType == "inverse"))))
         {
             throw new NotSupported((this.id + " cancelAllOrdersAfter() is not supported for inverse swap markets"));
@@ -4045,12 +3989,8 @@ public partial class bingx : Exchange
             Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
             string clientOrderId = this.safeString2(paramsOmitted, "clientOrderId", "clientOrderID");
             Dictionary<string, object> paramsOmitted2 = this.omit(paramsOmitted, new List<object>() { "clientOrderId", "clientOrderID" });
-            IList<object> _tuple29 = this.handleMarketTypeAndParams("fetchOrder", market, paramsOmitted2);
-            string type = ((string)_tuple29[0]);
-            IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple29[1]);
-            IList<object> _tuple30 = this.handleSubTypeAndParams("fetchOrder", market, paramsMarketType);
-            string subType = ((string)_tuple30[0]);
-            IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple30[1]);
+            (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchOrder", market, paramsOmitted2);
+            (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("fetchOrder", market, paramsMarketType);
             if ((clientOrderId != null))
             {
                 string clientOrderIdRequest = "clientOrderId";
@@ -4209,12 +4149,8 @@ public partial class bingx : Exchange
             market = this.market(symbol);
             request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         }
-        IList<object> _tuple31 = this.handleMarketTypeAndParams("fetchOrders", market, parameters);
-        string type = ((string)_tuple31[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple31[1]);
-        IList<object> _tuple32 = this.handleSubTypeAndParams("fetchOrders", market, paramsMarketType);
-        string subType = ((string)_tuple32[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple32[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchOrders", market, parameters);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("fetchOrders", market, paramsMarketType);
         if ((type != "swap"))
         {
             throw new NotSupported((this.id + " fetchOrders() is only supported for swap markets"));
@@ -4231,9 +4167,7 @@ public partial class bingx : Exchange
         {
             request["startTime"] = since;
         }
-        IList<object> _tuple33 = this.handleUntilOption("endTime", request, paramsSubType);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple33[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple33[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endTime", request, paramsSubType);
         Dictionary<string, object> response = await this.swapV1PrivateGetTradeFullOrder(this.extend(requestUntil, paramsUntil));
         //
         //     {
@@ -4321,12 +4255,8 @@ public partial class bingx : Exchange
             market = this.market(symbol);
             request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         }
-        IList<object> _tuple34 = this.handleMarketTypeAndParams("fetchOpenOrders", market, parameters);
-        string type = ((string)_tuple34[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple34[1]);
-        IList<object> _tuple35 = this.handleSubTypeAndParams("fetchOpenOrders", market, paramsMarketType);
-        string subType = ((string)_tuple35[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple35[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchOpenOrders", market, parameters);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("fetchOpenOrders", market, paramsMarketType);
         if ((type == "spot"))
         {
             Dictionary<string, object> response = await this.spotV1PrivateGetTradeOpenOrders(this.extend(request, paramsSubType));
@@ -4514,7 +4444,7 @@ public partial class bingx : Exchange
             await this.loadMarkets();
         }
         List<ccxt.Order> orders = await this.FetchCanceledAndClosedOrders(symbol, since, limit, parameters);
-        return ccxt.BaseExchange.ToOrderList(this.filterBy(ccxt.BaseExchange.FromOrderList(orders), "status", "closed"));
+        return this.filterOrdersByStatus(orders, "closed");
     }
 
     /**
@@ -4541,7 +4471,7 @@ public partial class bingx : Exchange
             await this.loadMarkets();
         }
         List<ccxt.Order> orders = await this.FetchCanceledAndClosedOrders(symbol, since, limit, parameters);
-        return ccxt.BaseExchange.ToOrderList(this.filterBy(ccxt.BaseExchange.FromOrderList(orders), "status", "canceled"));
+        return this.filterOrdersByStatus(orders, "canceled");
     }
 
     /**
@@ -4576,15 +4506,9 @@ public partial class bingx : Exchange
             market = this.market(symbol);
             request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         }
-        IList<object> _tuple36 = this.handleMarketTypeAndParams("fetchCanceledAndClosedOrders", market, parameters);
-        string type = ((string)_tuple36[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple36[1]);
-        IList<object> _tuple37 = this.handleSubTypeAndParams("fetchCanceledAndClosedOrders", market, paramsMarketType);
-        string subType = ((string)_tuple37[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple37[1]);
-        (bool?, IDictionary<string, object>) _tuple38 = this.handleOptionBoolAndParams(paramsSubType, "fetchCanceledAndClosedOrders", "standard", false);
-        bool? standard = _tuple38.Item1;
-        IDictionary<string, object> paramsStandard = _tuple38.Item2;
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchCanceledAndClosedOrders", market, parameters);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("fetchCanceledAndClosedOrders", market, paramsMarketType);
+        (bool? standard, IDictionary<string, object> paramsStandard) = this.handleOptionBoolAndParams(paramsSubType, "fetchCanceledAndClosedOrders", "standard", false);
         if ((standard == true))
         {
             Dictionary<string, object> response = await this.contractV1PrivateGetAllOrders(this.extend(request, paramsStandard));
@@ -4809,9 +4733,7 @@ public partial class bingx : Exchange
         }
         Dictionary<string, object> currency = this.currency(code);
         IDictionary<string, object> accountsByType = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("accountsByType") ? this.options["accountsByType"] : null));
-        IList<object> _tuple39 = this.handleSubTypeAndParams("transfer", null, parameters);
-        string subType = ((string)_tuple39[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple39[1]);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("transfer", null, parameters);
         string fromIdMapped = this.safeString(accountsByType, fromAccount, fromAccount);
         string toIdMapped = this.safeString(accountsByType, toAccount, toAccount);
         string swapId = ((((subType == "inverse"))) ? "coinMPerp" : "USDTMPerp");
@@ -4882,9 +4804,7 @@ public partial class bingx : Exchange
             request["toAccount"] = toId;
         }
         Int64 maxLimit = 100L;
-        (bool?, IDictionary<string, object>) _tuple40 = this.handleOptionBoolAndParams(parameters, "fetchTransfers", "paginate", false);
-        bool? paginate = _tuple40.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple40.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchTransfers", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDynamic("fetchTransfers", this.FetchTransfers, code, since, limit, paramsPaginate, maxLimit);
@@ -4898,9 +4818,7 @@ public partial class bingx : Exchange
         {
             request["pageSize"] = Math.Min((limit ?? 0L), maxLimit);
         }
-        IList<object> _tuple41 = this.handleUntilOption("endTime", request, paramsOmitted);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple41[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple41[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endTime", request, paramsOmitted);
         Dictionary<string, object> response = await this.apiV3PrivateGetAssetTransferRecord(this.extend(requestUntil, paramsUntil));
         //
         //     {
@@ -5005,7 +4923,7 @@ public partial class bingx : Exchange
         ccxt.DepositAddresses addressStructures = await this.FetchDepositAddressesByNetwork(code, paramsOmitted);
         if ((network != null))
         {
-            return ((network) is string _key43 && (addressStructures).depositAddresses?.TryGetValue(_key43, out var _item42) == true ? _item42 : default(ccxt.DepositAddress));
+            return ((network) is string _key2 && (addressStructures).depositAddresses?.TryGetValue(_key2, out var _item1) == true ? _item1 : default(ccxt.DepositAddress));
         }
         else
         {
@@ -5013,12 +4931,12 @@ public partial class bingx : Exchange
             string defaultNetworkForCurrency = this.safeString(options, code);
             if ((defaultNetworkForCurrency != null))
             {
-                return ((defaultNetworkForCurrency) is string _key45 && (addressStructures).depositAddresses?.TryGetValue(_key45, out var _item44) == true ? _item44 : default(ccxt.DepositAddress));
+                return ((defaultNetworkForCurrency) is string _key4 && (addressStructures).depositAddresses?.TryGetValue(_key4, out var _item3) == true ? _item3 : default(ccxt.DepositAddress));
             }
             else
             {
-                List<object> keys = ((addressStructures).depositAddresses is { } _keys46 ? new List<object>(_keys46.Keys) : new List<object>());
-                return ((this.safeString(keys, 0)) is string _key48 && (addressStructures).depositAddresses?.TryGetValue(_key48, out var _item47) == true ? _item47 : default(ccxt.DepositAddress));
+                List<object> keys = ((addressStructures).depositAddresses is { } _keys5 ? new List<object>(_keys5.Keys) : new List<object>());
+                return ((this.safeString(keys, 0)) is string _key7 && (addressStructures).depositAddresses?.TryGetValue(_key7, out var _item6) == true ? _item6 : default(ccxt.DepositAddress));
             }
         }
     }
@@ -5091,9 +5009,7 @@ public partial class bingx : Exchange
         {
             request["limit"] = Math.Min((limit ?? 0L), 1000L);
         }
-        IList<object> _tuple49 = this.handleUntilOption("endTime", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple49[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple49[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endTime", request, parameters);
         List<object> response = await this.spotV3PrivateGetCapitalDepositHisrec(this.extend(requestUntil, paramsUntil));
         //
         //    [
@@ -5149,9 +5065,7 @@ public partial class bingx : Exchange
         {
             request["limit"] = Math.Min((limit ?? 0L), 1000L);
         }
-        IList<object> _tuple50 = this.handleUntilOption("endTime", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple50[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple50[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endTime", request, parameters);
         List<object> response = await this.spotV3PrivateGetCapitalWithdrawHistory(this.extend(requestUntil, paramsUntil));
         //
         //    [
@@ -5304,9 +5218,7 @@ public partial class bingx : Exchange
             throw new BadRequest((this.id + " setMarginMode() marginMode argument should be isolated or cross"));
         }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "marginType", marginModeValue } };
-        IList<object> _tuple51 = this.handleSubTypeAndParams("setMarginMode", market, parameters);
-        string subType = ((string)_tuple51[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple51[1]);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("setMarginMode", market, parameters);
         if ((subType == "inverse"))
         {
             return await this.cswapV1PrivatePostTradeMarginType(this.extend(request, paramsSubType));
@@ -5601,9 +5513,7 @@ public partial class bingx : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
-        IList<object> _tuple52 = this.handleSubTypeAndParams("fetchMyTrades", market, parameters);
-        string subType = ((string)_tuple52[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple52[1]);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("fetchMyTrades", market, parameters);
         if ((subType == "inverse"))
         {
             Dictionary<string, object> paramsTrades = this.omit(paramsSubType, "orderId");
@@ -5820,9 +5730,7 @@ public partial class bingx : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple53 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple53[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple53[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         this.checkAddress(address, code, tagWithdrawTag);
         if ((this.markets == null))
         {
@@ -5830,9 +5738,7 @@ public partial class bingx : Exchange
         }
         Dictionary<string, object> currency = this.currency(code);
         Int64 defaultWalletType = 15L;
-        IList<object> _tuple54 = this.handleOptionAndParams2(paramsWithdrawTag, "withdraw", "type", "walletType", defaultWalletType);
-        object walletTypeOption = _tuple54[0];
-        IDictionary<string, object> paramsWalletType = ((IDictionary<string, object>)_tuple54[1]);
+        (object walletTypeOption, IDictionary<string, object> paramsWalletType) = this.handleOptionAndParams2(paramsWithdrawTag, "withdraw", "type", "walletType", defaultWalletType);
         Dictionary<string, object> walletTypes = new Dictionary<string, object>() { { "funding", 1 }, { "fund", 1 }, { "standard", 2 }, { "perpetual", 3 }, { "spot", 15 } };
         Int64? walletType = this.safeInteger(walletTypes, walletTypeOption, defaultWalletType);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "coin", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) }, { "address", address }, { "amount", this.currencyToPrecision(code, amount) }, { "walletType", walletType } };
@@ -5871,7 +5777,7 @@ public partial class bingx : Exchange
             if ((value != null))
             {
                 string arrStr = "[";
-                for (int j = 0; j < (value).Count; j++)
+                for (int j = 0; j < ((value)?.Count ?? 0); j++)
                 {
                     string elementStr = this.safeString(value, j, "");
                     if ((j > 0L))
@@ -5908,9 +5814,7 @@ public partial class bingx : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "autoCloseType", "LIQUIDATION" } };
-        IList<object> _tuple55 = this.handleUntilOption("endTime", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple55[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple55[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endTime", request, parameters);
         IDictionary<string, object> market = null;
         if ((symbol != null))
         {
@@ -5925,9 +5829,7 @@ public partial class bingx : Exchange
         {
             requestUntil["limit"] = Math.Min((limit ?? 0L), 100L);
         }
-        IList<object> _tuple56 = this.handleSubTypeAndParams("fetchMyLiquidations", market, paramsUntil);
-        string subType = ((string)_tuple56[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple56[1]);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("fetchMyLiquidations", market, paramsUntil);
         if ((subType == "inverse"))
         {
             Dictionary<string, object> response = await this.cswapV1PrivateGetTradeForceOrders(this.extend(requestUntil, paramsSubType));
@@ -6138,12 +6040,8 @@ public partial class bingx : Exchange
         }
         Int64? defaultRecvWindow = this.safeInteger(this.options, "recvWindow");
         Int64? recvWindow = this.safeInteger(parameters, "recvWindow", defaultRecvWindow);
-        IList<object> _tuple57 = this.handleMarketTypeAndParams("closeAllPositions", null, parameters);
-        string marketType = ((string)_tuple57[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple57[1]);
-        IList<object> _tuple58 = this.handleSubTypeAndParams("closeAllPositions", null, paramsMarketType);
-        string subType = ((string)_tuple58[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple58[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("closeAllPositions", null, parameters);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("closeAllPositions", null, paramsMarketType);
         if ((marketType == "margin"))
         {
             throw new BadRequest((((this.id + " closePositions () cannot be used for ") + marketType) + " markets"));
@@ -6216,9 +6114,7 @@ public partial class bingx : Exchange
             await this.loadMarkets();
             market = this.market(symbol);
         }
-        IList<object> _tuple59 = this.handleSubTypeAndParams("fetchPositionMode", market, parameters);
-        string subType = ((string)_tuple59[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple59[1]);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("fetchPositionMode", market, parameters);
         if ((((subType == "inverse")) || ((((market != null)) && (((market != null && market.ContainsKey("inverse") ? market["inverse"] : null) is true))))))
         {
             throw new NotSupported((this.id + " fetchPositionMode() is not supported for inverse swap markets"));
@@ -6258,9 +6154,7 @@ public partial class bingx : Exchange
             await this.loadMarkets();
             market = this.market(symbol);
         }
-        IList<object> _tuple60 = this.handleSubTypeAndParams("setPositionMode", market, parameters);
-        string subType = ((string)_tuple60[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple60[1]);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("setPositionMode", market, parameters);
         if ((((subType == "inverse")) || ((((market != null)) && (((market != null && market.ContainsKey("inverse") ? market["inverse"] : null) is true))))))
         {
             throw new NotSupported((this.id + " setPositionMode() is not supported for inverse swap markets"));
@@ -6469,9 +6363,7 @@ public partial class bingx : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
-        IList<object> _tuple61 = this.handleSubTypeAndParams("fetchMarginMode", market, parameters);
-        string subType = ((string)_tuple61[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple61[1]);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("fetchMarginMode", market, parameters);
         if ((subType == "inverse"))
         {
             Dictionary<string, object> response = await this.cswapV1PrivateGetTradeMarginType(this.extend(request, paramsSubType));
@@ -6621,7 +6513,7 @@ public partial class bingx : Exchange
             if ((value != null))
             {
                 string arrStr = "";
-                for (int j = 0; j < (value).Count; j++)
+                for (int j = 0; j < ((value)?.Count ?? 0); j++)
                 {
                     bool isString = (((value[j]) is string));
                     string piece = this.safeString(value, j, "");
@@ -6715,7 +6607,7 @@ public partial class bingx : Exchange
         //     ]
         //
         List<ccxt.LeverageTier> tiers = new List<ccxt.LeverageTier>();
-        for (int i = 0; i < (info).Count; i++)
+        for (int i = 0; i < ((info)?.Count ?? 0); i++)
         {
             IDictionary<string, object> tier = this.safeDict(info, i);
             string tierString = this.safeString(tier, "tier");

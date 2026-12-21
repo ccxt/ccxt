@@ -283,7 +283,7 @@ public partial class hashkey : ccxt.hashkey
         if ((data != null))
         {
             data = this.sortBy(data, "t");
-            for (int i = 0; i < (data).Count; i++)
+            for (int i = 0; i < ((data)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> trade = this.safeDict(data, i);
                 ccxt.Trade parsed = this.parseWsTrade(trade, market);
@@ -620,7 +620,7 @@ public partial class hashkey : ccxt.hashkey
         }
         else
         {
-            for (int i = 0; i < (symbolsNormalized).Count; i++)
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
             {
                 string symbol = ((string)symbolsNormalized[i]);
                 messageHashes.Add(((messageHash + ":") + symbol));
@@ -697,15 +697,13 @@ public partial class hashkey : ccxt.hashkey
             await this.loadMarkets();
         }
         string type = "spot";
-        string typeMarketType = ((string)this.handleMarketTypeAndParams("watchBalance", null, parameters, type)[0]);
+        string typeMarketType = this.handleMarketTypeAndParams("watchBalance", null, parameters, type).Item1;
         string messageHash = ("balance:" + typeMarketType);
         string url = this.getPrivateUrl(listenKey);
         WebSocketClient client = this.client(url);
         this.setBalanceCache(client, typeMarketType, messageHash);
-        (bool?, IDictionary<string, object>) _tuple9 = this.handleOptionBoolAndParams(this.options, "watchBalance", "fetchBalanceSnapshot", true);
-        bool? fetchBalanceSnapshot = _tuple9.Item1;
-        (bool?, IDictionary<string, object>) _tuple10 = this.handleOptionBoolAndParams(this.options, "watchBalance", "awaitBalanceSnapshot", false);
-        bool? awaitBalanceSnapshot = _tuple10.Item1;
+        (bool? fetchBalanceSnapshot, _) = this.handleOptionBoolAndParams(this.options, "watchBalance", "fetchBalanceSnapshot", true);
+        (bool? awaitBalanceSnapshot, _) = this.handleOptionBoolAndParams(this.options, "watchBalance", "awaitBalanceSnapshot", false);
         if (((fetchBalanceSnapshot == true) && (awaitBalanceSnapshot == true)))
         {
             await client.future((typeMarketType + ":fetchBalanceSnapshot"));

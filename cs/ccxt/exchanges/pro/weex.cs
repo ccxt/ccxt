@@ -136,7 +136,7 @@ public partial class weex : ccxt.weex
         string topic = "ticker";
         List<object> messageHashes = new List<object>();
         List<object> channels = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -200,7 +200,7 @@ public partial class weex : ccxt.weex
         List<object> subHashes = new List<object>();
         List<object> channels = new List<object>();
         List<object> unSubHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -330,7 +330,7 @@ public partial class weex : ccxt.weex
         string topic = "trade";
         List<object> messageHashes = new List<object>();
         List<object> channels = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -391,7 +391,7 @@ public partial class weex : ccxt.weex
         List<object> subHashes = new List<object>();
         List<object> channels = new List<object>();
         List<object> unSubHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -448,7 +448,7 @@ public partial class weex : ccxt.weex
             newTrades.Add(ccxt.BaseExchange.FromTrade(trade));
         }
         List<object> sorted = this.sortBy(newTrades, "timestamp");
-        for (int j = 0; j < (sorted).Count; j++)
+        for (int j = 0; j < ((sorted)?.Count ?? 0); j++)
         {
             object sortedTrade = sorted[j];
             tradesArray.append(sortedTrade);
@@ -540,11 +540,9 @@ public partial class weex : ccxt.weex
         IDictionary<string, object> paramsPriceType = paramsOmitted;
         if ((isContract == true))
         {
-            (string?, IDictionary<string, object>) _tuple6 = this.handleOptionStringAndParams2(paramsOmitted, callerMethodName, "price", "priceType", priceType);
-            priceType = _tuple6.Item1;
-            paramsPriceType = _tuple6.Item2;
+            (priceType, paramsPriceType) = this.handleOptionStringAndParams2(paramsOmitted, callerMethodName, "price", "priceType", priceType);
         }
-        for (int i = 0; i < (symbolsAndTimeframes).Count; i++)
+        for (int i = 0; i < ((symbolsAndTimeframes)?.Count ?? 0); i++)
         {
             List<object> data = this.safeList(symbolsAndTimeframes, i);
             string symbolString = this.safeString(data, 0, "");
@@ -562,10 +560,10 @@ public partial class weex : ccxt.weex
             channels.Add(channel);
             messageHashes.Add(messageHash);
         }
-        IList<object> _tuple7 = await this.subscribePublic<IList<object>>(messageHashes, channels, isContract, paramsPriceType);
-        string symbol = ((string)_tuple7[0]);
-        string timeframe = ((string)_tuple7[1]);
-        ccxt.pro.ArrayCacheByTimestamp stored = ((ccxt.pro.ArrayCacheByTimestamp)_tuple7[2]);
+        IList<object> _tuple6 = await this.subscribePublic<IList<object>>(messageHashes, channels, isContract, paramsPriceType);
+        string symbol = ((string)_tuple6[0]);
+        string timeframe = ((string)_tuple6[1]);
+        ccxt.pro.ArrayCacheByTimestamp stored = ((ccxt.pro.ArrayCacheByTimestamp)_tuple6[2]);
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
@@ -624,11 +622,9 @@ public partial class weex : ccxt.weex
         IDictionary<string, object> paramsPriceType = paramsOmitted;
         if ((isContract == true))
         {
-            (string?, IDictionary<string, object>) _tuple8 = this.handleOptionStringAndParams2(paramsOmitted, callerMethodName, "price", "priceType", priceType);
-            priceType = _tuple8.Item1;
-            paramsPriceType = _tuple8.Item2;
+            (priceType, paramsPriceType) = this.handleOptionStringAndParams2(paramsOmitted, callerMethodName, "price", "priceType", priceType);
         }
-        for (int i = 0; i < (symbolsAndTimeframes).Count; i++)
+        for (int i = 0; i < ((symbolsAndTimeframes)?.Count ?? 0); i++)
         {
             List<object> data = this.safeList(symbolsAndTimeframes, i);
             string symbolString = this.safeString(data, 0, "");
@@ -693,14 +689,14 @@ public partial class weex : ccxt.weex
         {
             return;
         }
-        IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key10 && this.ohlcvs?.TryGetValue(_key10, out var _item9) == true ? _item9 : new Dictionary<string, object>() {});
+        IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key8 && this.ohlcvs?.TryGetValue(_key8, out var _item7) == true ? _item7 : new Dictionary<string, object>() {});
         if (!(((symbolOhlcvs != null && timeframe != null && symbolOhlcvs.ContainsKey(timeframe)))))
         {
             Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
-            this.ohlcvs[symbol] = ((symbol) is string _key12 && this.ohlcvs?.TryGetValue(_key12, out var _item11) == true ? _item11 : new Dictionary<string, object>() {});
-            ((symbol) is string _key14 && this.ohlcvs?.TryGetValue(_key14, out var _item13) == true ? _item13 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
+            this.ohlcvs[symbol] = ((symbol) is string _key10 && this.ohlcvs?.TryGetValue(_key10, out var _item9) == true ? _item9 : new Dictionary<string, object>() {});
+            ((symbol) is string _key12 && this.ohlcvs?.TryGetValue(_key12, out var _item11) == true ? _item11 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
         }
-        ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key18 && ((symbol) is string _key16 && this.ohlcvs?.TryGetValue(_key16, out var _item15) == true ? _item15 : null)?.TryGetValue(_key18, out var _item17) == true && _item17 is ccxt.pro.ArrayCacheByTimestamp _found19 ? _found19 : null);
+        ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key16 && ((symbol) is string _key14 && this.ohlcvs?.TryGetValue(_key14, out var _item13) == true ? _item13 : null)?.TryGetValue(_key16, out var _item15) == true && _item15 is ccxt.pro.ArrayCacheByTimestamp _found17 ? _found17 : null);
         for (int i = 0; i < (data).Count; i++)
         {
             IDictionary<string, object> entry = this.safeDict(data, i, new Dictionary<string, object>() {});
@@ -776,12 +772,10 @@ public partial class weex : ccxt.weex
         string callerMethodName = this.safeString(parameters, "callerMethodName", "watchOrderBookForSymbols");
         Dictionary<string, object> paramsOmitted = this.omit(parameters, "callerMethodName");
         string depth = "200";
-        (string?, IDictionary<string, object>) _tuple20 = this.handleOptionStringAndParams(paramsOmitted, callerMethodName, "depth", depth);
-        string depthOption = _tuple20.Item1;
-        IDictionary<string, object> paramsDepth = _tuple20.Item2;
+        (string depthOption, IDictionary<string, object> paramsDepth) = this.handleOptionStringAndParams(paramsOmitted, callerMethodName, "depth", depth);
         List<object> messageHashes = new List<object>();
         List<object> channels = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -836,13 +830,11 @@ public partial class weex : ccxt.weex
         string callerMethodName = this.safeString(parameters, "callerMethodName", "unWatchOrderBookForSymbols");
         Dictionary<string, object> paramsOmitted = this.omit(parameters, "callerMethodName");
         string depth = "200";
-        (string?, IDictionary<string, object>) _tuple21 = this.handleOptionStringAndParams(paramsOmitted, callerMethodName, "depth", depth);
-        string depthOption = _tuple21.Item1;
-        IDictionary<string, object> paramsDepth = _tuple21.Item2;
+        (string depthOption, IDictionary<string, object> paramsDepth) = this.handleOptionStringAndParams(paramsOmitted, callerMethodName, "depth", depth);
         List<object> subHashes = new List<object>();
         List<object> channels = new List<object>();
         List<object> unSubHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -946,7 +938,7 @@ public partial class weex : ccxt.weex
         }
         List<object> messageHashes = new List<object>();
         List<object> channels = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -995,7 +987,7 @@ public partial class weex : ccxt.weex
         List<object> subHashes = new List<object>();
         List<object> channels = new List<object>();
         List<object> unSubHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
@@ -1031,13 +1023,13 @@ public partial class weex : ccxt.weex
             return;
         }
         ccxt.Ticker ticker = this.parseWsBidAsk(message, market);
-        Dictionary<string, object> _payload22 = ccxt.BaseExchange.FromTicker(ticker);
+        Dictionary<string, object> _payload18 = ccxt.BaseExchange.FromTicker(ticker);
         string symbol = this.safeString(market, "symbol");
         if ((symbol != null))
         {
-            this.bidsasks[symbol] = _payload22;
+            this.bidsasks[symbol] = _payload18;
             string messageHash = ("bidask::" + symbol);
-            client.resolve(_payload22, messageHash);
+            client.resolve(_payload18, messageHash);
         }
     }
 
@@ -1078,9 +1070,7 @@ public partial class weex : ccxt.weex
             market = this.market(symbol);
         }
         string symbolResolved = this.safeString(market, "symbol");
-        IList<object> _tuple23 = this.handleMarketTypeAndParams("watchMyTrades", market, parameters);
-        string marketType = ((string)_tuple23[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple23[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchMyTrades", market, parameters);
         bool isContract = ((marketType != "spot"));
         string messageHash = "myTrades";
         if (isContract)
@@ -1120,9 +1110,7 @@ public partial class weex : ccxt.weex
         {
             throw new NotSupported((this.id + " unWatchMyTrades does not support a symbol argument. Unsubscribing from myTrades is global for all symbols."));
         }
-        IList<object> _tuple24 = this.handleMarketTypeAndParams("unWatchMyTrades", null, parameters);
-        string marketType = ((string)_tuple24[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple24[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("unWatchMyTrades", null, parameters);
         bool isContract = ((marketType != "spot"));
         string subHash = "myTrades";
         if (isContract)
@@ -1295,9 +1283,7 @@ public partial class weex : ccxt.weex
             market = this.market(symbol);
         }
         string symbolResolved = this.safeString(market, "symbol");
-        IList<object> _tuple25 = this.handleMarketTypeAndParams("watchOrders", market, parameters);
-        string marketType = ((string)_tuple25[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple25[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchOrders", market, parameters);
         bool isContract = ((marketType != "spot"));
         string messageHash = "orders";
         if (isContract)
@@ -1336,9 +1322,7 @@ public partial class weex : ccxt.weex
         {
             throw new NotSupported((this.id + " unWatchOrders does not support a symbol argument. Unsubscribing from orders is global for all symbols."));
         }
-        IList<object> _tuple26 = this.handleMarketTypeAndParams("unWatchOrders", null, parameters);
-        string marketType = ((string)_tuple26[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple26[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("unWatchOrders", null, parameters);
         bool isContract = ((marketType != "spot"));
         string subHash = "orders";
         if (isContract)
@@ -1585,9 +1569,7 @@ public partial class weex : ccxt.weex
         {
             await this.loadMarkets();
         }
-        IList<object> _tuple27 = this.handleMarketTypeAndParams("watchBalance", null, parameters);
-        string type = ((string)_tuple27[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple27[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchBalance", null, parameters);
         if ((type == null))
         {
             throw new ArgumentsRequired((this.id + " watchBalance() requires a market type"));
@@ -1598,7 +1580,7 @@ public partial class weex : ccxt.weex
         {
             urlType = "contract";
         }
-        string url = (this.safeString((this.urlsApi?.TryGetValue("ws", out var _item28) == true ? _item28 : null), urlType, "") + "/private");
+        string url = (this.safeString((this.urlsApi?.TryGetValue("ws", out var _item19) == true ? _item19 : null), urlType, "") + "/private");
         this.authenticate(url);
         WebSocketClient client = this.client(url);
         this.setBalanceCache(client, type);
@@ -1758,7 +1740,7 @@ public partial class weex : ccxt.weex
         {
             await this.loadMarkets();
         }
-        string url = ((((string)((this.urlsApiSections?.TryGetValue("ws", out var _item29) == true ? _item29 : null)?.TryGetValue("contract", out var _item30) == true ? _item30 : null))) + "/private");
+        string url = ((((string)((this.urlsApiSections?.TryGetValue("ws", out var _item20) == true ? _item20 : null)?.TryGetValue("contract", out var _item21) == true ? _item21 : null))) + "/private");
         this.authenticate(url);
         WebSocketClient client = this.client(url);
         IList<object> symbolsNormalized = this.marketSymbols(symbols, "swap", true);
@@ -1809,7 +1791,7 @@ public partial class weex : ccxt.weex
         List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions(null, parameters));
         this.positions = ((ccxt.pro.ArrayCache)new ccxt.pro.ArrayCacheBySymbolById());
         ccxt.pro.ArrayCache cache = this.positions;
-        for (int i = 0; i < (positions).Count; i++)
+        for (int i = 0; i < ((positions)?.Count ?? 0); i++)
         {
             IDictionary<string, object> position = ((IDictionary<string, object>)positions[i]);
             cache.append(position);
@@ -1898,16 +1880,16 @@ public partial class weex : ccxt.weex
             newPositions.Add(position);
         }
         List<object> messageHashes = this.findMessageHashes(client, "positions::");
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string messageHash = ((string)messageHashes[i]);
             List<object> parts = new List<object>((messageHash).Split(new string[] { "::" }, StringSplitOptions.None));
             string symbolsString = ((string)parts[1]);
             List<object> symbols = new List<object>((symbolsString).Split(new string[] { "," }, StringSplitOptions.None));
-            IList<object> positions = ((IList<object>)this.filterByArray(newPositions, "symbol", symbols, false));
+            List<ccxt.Position> positions = ccxt.BaseExchange.ToPositionList(this.filterByArray(newPositions, "symbol", symbols, false));
             if (!(this.isEmpty(positions)))
             {
-                client.resolve(positions, messageHash);
+                client.resolve(ccxt.BaseExchange.FromPositionList(positions), messageHash);
             }
         }
         client.resolve(newPositions, "positions");
@@ -1964,7 +1946,7 @@ public partial class weex : ccxt.weex
             List<object> subHashes = this.safeList(subscription, "subMessageHashes", new List<object>() {});
             if ((messageHashes != null))
             {
-                for (int i = 0; i < (messageHashes).Count; i++)
+                for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
                 {
                     string unSubHash = this.safeString(messageHashes, i);
                     string subHash = this.safeString(subHashes, i);

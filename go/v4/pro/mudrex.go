@@ -84,7 +84,7 @@ func (this *Mudrex) SetBrokerHeaders() {
 		dict3 = map[string]any{}
 	}
 	var headers map[string]any = dict3
-	headers["Partner-Id"] = brokerId
+	headers["Partner-Id"] = *brokerId
 	innerOptions["headers"] = headers
 	wsOptions["options"] = innerOptions
 	this.Options.Store("ws", wsOptions)
@@ -95,7 +95,7 @@ func (this *Mudrex) WatchTickerAsync(symbol string, optionalArgs ...any) <-chan 
 	go this.watchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Mudrex) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) any {
+func (this *Mudrex) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -127,7 +127,6 @@ func (this *Mudrex) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbo
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: ccxt.TickerFromMap(r1.Value)}
-	return nil
 }
 
 func (this *Mudrex) WatchTickersAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[map[string]ccxt.Ticker] {
@@ -135,7 +134,7 @@ func (this *Mudrex) WatchTickersAsync(optionalArgs ...any) <-chan ccxt.AsyncResu
 	go this.watchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Mudrex) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) any {
+func (this *Mudrex) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -184,10 +183,9 @@ func (this *Mudrex) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ti
 			result[*tickerSymbol] = ccxt.TickerFromMap(ticker)
 		}
 		ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: result}
-		return nil
+		return
 	}
 	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers.ToMap(), symbolsNormalized)}
-	return nil
 }
 
 func (this *Mudrex) WatchOHLCVAsync(symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[[]ccxt.OHLCV] {
@@ -195,7 +193,7 @@ func (this *Mudrex) WatchOHLCVAsync(symbol string, optionalArgs ...any) <-chan c
 	go this.watchOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Mudrex) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) any {
+func (this *Mudrex) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
@@ -243,7 +241,6 @@ func (this *Mudrex) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbo
 		limitResolved = ohlcv.GetLimit(symbolValue, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.FilterBySinceLimit(ohlcv, since, limitResolved, 0, true))}
-	return nil
 }
 
 func (this *Mudrex) HandleMessage(client ccxt.ClientInterface, message map[string]any) {
@@ -317,9 +314,9 @@ func (this *Mudrex) HandleOHLCV(client ccxt.ClientInterface, message map[string]
 }
 
 func (this *Mudrex) HandleTicker(client ccxt.ClientInterface, message map[string]any) {
-	var data []map[string]any = this.SafeListMapsTyped(message, "data")
+	data, _ := message["data"].([]any)
 	for i := int64(0); i < int64(len(data)); i++ {
-		var t map[string]any = data[i]
+		t, _ := data[i].(map[string]any)
 		var s *string = this.SafeString(t, "s")
 		if s == nil {
 			continue

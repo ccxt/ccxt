@@ -376,7 +376,7 @@ class cryptomus extends Exchange {
         return $this->parse_markets($result);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         //
         //     {
         //         "id": "01JHN5EFT64YC4HR9KCGM5M65D",
@@ -1292,7 +1292,7 @@ class cryptomus extends Exchange {
                 $privateHeaders['Content-Type'] = 'application/json';
             } else {
                 $query = $this->urlencode($paramsOmitted);
-                if (strlen($query) !== 0) {
+                if (mb_strlen($query) !== 0) {
                     $url .= '?' . $query;
                 }
             }
@@ -1309,7 +1309,7 @@ class cryptomus extends Exchange {
             );
         } else {
             $query = $this->urlencode($paramsOmitted);
-            if (strlen($query) !== 0) {
+            if (mb_strlen($query) !== 0) {
                 $url .= '?' . $query;
             }
         }

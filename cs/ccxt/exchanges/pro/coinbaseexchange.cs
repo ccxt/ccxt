@@ -74,7 +74,7 @@ public partial class coinbaseexchange : ccxt.coinbaseexchange
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         List<object> messageHashes = new List<object>();
         List<object> productIds = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             market = this.market(symbol);
@@ -132,7 +132,7 @@ public partial class coinbaseexchange : ccxt.coinbaseexchange
         {
             throw new ArgumentsRequired((this.id + " watchTickers() symbols is required"));
         }
-        Int64 symbolsLength = (symbols).Count;
+        Int64 symbolsLength = ((symbols)?.Count ?? 0);
         if ((symbolsLength == 0L))
         {
             throw new BadSymbol((this.id + " watchTickers requires a non-empty symbols array"));
@@ -194,7 +194,7 @@ public partial class coinbaseexchange : ccxt.coinbaseexchange
     public async override Task<List<ccxt.Trade>> WatchTradesForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Int64 symbolsLength = (symbols).Count;
+        Int64 symbolsLength = ((symbols)?.Count ?? 0);
         if ((symbolsLength == 0L))
         {
             throw new BadRequest((this.id + " watchTradesForSymbols() requires a non-empty array of symbols"));
@@ -356,7 +356,7 @@ public partial class coinbaseexchange : ccxt.coinbaseexchange
     public async override Task<ccxt.pro.IOrderBook> WatchOrderBookForSymbols(IList<object> symbols, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Int64 symbolsLength = (symbols).Count;
+        Int64 symbolsLength = ((symbols)?.Count ?? 0);
         if ((symbolsLength == 0L))
         {
             throw new BadRequest((this.id + " watchOrderBookForSymbols() requires a non-empty array of symbols"));
@@ -699,7 +699,7 @@ public partial class coinbaseexchange : ccxt.coinbaseexchange
                         previousOrder["lastTradeTimestamp"] = trade.timestamp;
                         string totalCost = "0";
                         string totalAmount = "0";
-                        for (int i = 0; i < (previousTrades).Count; i++)
+                        for (int i = 0; i < ((previousTrades)?.Count ?? 0); i++)
                         {
                             IDictionary<string, object> tradeEntry = this.safeDict(previousTrades, i);
                             totalCost = Precise.stringAdd(totalCost, this.safeString(tradeEntry, "cost", "0"));
@@ -877,7 +877,7 @@ public partial class coinbaseexchange : ccxt.coinbaseexchange
 
     public override void handleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
-        for (int i = 0; i < (deltas).Count; i++)
+        for (int i = 0; i < ((deltas)?.Count ?? 0); i++)
         {
             this.handleDelta(bookside, deltas[i]);
         }

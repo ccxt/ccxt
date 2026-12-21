@@ -1242,7 +1242,7 @@ func (this *Bitstamp) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncResult[
 	go this.fetchMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bitstamp) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
+func (this *Bitstamp) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1405,7 +1405,6 @@ func (this *Bitstamp) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 		})
 	}
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(result)}
-	return nil
 }
 
 func (this *Bitstamp) ConstructCurrencyObject(id *string, code *string, name *string, precision *int64, minCost *float64, originalPayload map[string]any) map[string]any {
@@ -1456,7 +1455,7 @@ func (this *Bitstamp) FetchMarketsFromCacheAsync(optionalArgs ...any) <-chan Asy
 	go this.fetchMarketsFromCacheBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bitstamp) fetchMarketsFromCacheBody(ch chan AsyncResult[[]map[string]any], optionalArgs ...any) any {
+func (this *Bitstamp) fetchMarketsFromCacheBody(ch chan AsyncResult[[]map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1503,7 +1502,6 @@ func (this *Bitstamp) fetchMarketsFromCacheBody(ch chan AsyncResult[[]map[string
 		markets = []any{}
 	}
 	ch <- AsyncResult[[]map[string]any]{Value: MapSliceFromList(markets)}
-	return nil
 }
 
 /**
@@ -1519,7 +1517,7 @@ func (this *Bitstamp) FetchCurrenciesAsync(optionalArgs ...any) <-chan AsyncResu
 	go this.fetchCurrenciesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bitstamp) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *Bitstamp) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1543,7 +1541,6 @@ func (this *Bitstamp) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], o
 	//     ]
 	//
 	ch <- AsyncResult[map[string]any]{Value: this.ParseCurrencies(MapSliceToList(response))}
-	return nil
 }
 
 func (this *Bitstamp) ParseCurrencies(rawCurrencies []any) map[string]any {
@@ -1612,7 +1609,7 @@ func (this *Bitstamp) FetchOrderBookAsync(symbol string, optionalArgs ...any) <-
 	go this.fetchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Bitstamp) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) any {
+func (this *Bitstamp) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -1653,9 +1650,8 @@ func (this *Bitstamp) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol 
 	}
 	var timestamp int64 = int64(*microtimestamp / 1000)
 	var orderbook map[string]any = this.ParseOrderBook(response, market["symbol"], timestamp)
-	orderbook["nonce"] = microtimestamp
+	orderbook["nonce"] = *microtimestamp
 	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(orderbook)}
-	return nil
 }
 
 func (this *Bitstamp) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
@@ -1721,7 +1717,7 @@ func (this *Bitstamp) FetchTickerAsync(symbol string, optionalArgs ...any) <-cha
 	go this.fetchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Bitstamp) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) any {
+func (this *Bitstamp) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1756,7 +1752,6 @@ func (this *Bitstamp) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string
 	// }
 	//
 	ch <- AsyncResult[Ticker]{Value: this.ParseTicker(ticker, market)}
-	return nil
 }
 
 /**
@@ -1773,7 +1768,7 @@ func (this *Bitstamp) FetchTickersAsync(optionalArgs ...any) <-chan AsyncResult[
 	go this.fetchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bitstamp) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Bitstamp) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -1806,7 +1801,6 @@ func (this *Bitstamp) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], o
 	// }
 	//
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(response, symbols))}
-	return nil
 }
 
 func (this *Bitstamp) GetCurrencyIdFromTransaction(transaction map[string]any) *string {
@@ -1949,7 +1943,7 @@ func (this *Bitstamp) ParseTrade(trade any, optionalArgs ...any) Trade {
 	}
 	// if the market is still not defined
 	// try to deduce it from used keys
-	if this.SafeString(marketResolved, "id") == nil {
+	if this.SafeString(marketResolved, "symbol") == nil {
 		v3, _ := trade.(map[string]any)
 		marketResolved = this.GetMarketFromTrade(v3)
 	}
@@ -2060,7 +2054,7 @@ func (this *Bitstamp) FetchTradesAsync(symbol string, since *int64, limit *int64
 	go this.fetchTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Bitstamp) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) any {
+func (this *Bitstamp) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -2101,7 +2095,6 @@ func (this *Bitstamp) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol strin
 	//     ]
 	//
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(response, market, since, limit))}
-	return nil
 }
 
 func (this *Bitstamp) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
@@ -2136,7 +2129,7 @@ func (this *Bitstamp) FetchOHLCVAsync(symbol string, timeframe *string, since *i
 	go this.fetchOHLCVBody(ch, symbol, timeframe, since, limit, params)
 	return ch
 }
-func (this *Bitstamp) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Bitstamp) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if timeframe == nil {
@@ -2231,7 +2224,6 @@ func (this *Bitstamp) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 		ohlc = []any{}
 	}
 	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(ohlc, market, *timeframe, since, &limitResolved, false))}
-	return nil
 }
 
 func (this *Bitstamp) ParseBalanceList(response []any) map[string]any {
@@ -2271,7 +2263,7 @@ func (this *Bitstamp) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncResult[
 	go this.fetchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bitstamp) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) any {
+func (this *Bitstamp) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2298,7 +2290,6 @@ func (this *Bitstamp) fetchBalanceBody(ch chan AsyncResult[Balances], optionalAr
 	//     ]
 	//
 	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalanceList(response))}
-	return nil
 }
 
 /**
@@ -2315,7 +2306,7 @@ func (this *Bitstamp) FetchTradingFeeAsync(symbol string, optionalArgs ...any) <
 	go this.fetchTradingFeeBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Bitstamp) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface], symbol string, optionalArgs ...any) any {
+func (this *Bitstamp) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2359,7 +2350,6 @@ func (this *Bitstamp) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterfac
 		tradingFee = map[string]any{}
 	}
 	ch <- AsyncResult[TradingFeeInterface]{Value: this.ParseTradingFee(tradingFee, market)}
-	return nil
 }
 
 func (this *Bitstamp) ParseTradingFee(fee map[string]any, optionalArgs ...any) TradingFeeInterface {
@@ -2408,7 +2398,7 @@ func (this *Bitstamp) FetchTradingFeesAsync(optionalArgs ...any) <-chan AsyncRes
 	go this.fetchTradingFeesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bitstamp) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingFeeInterface], optionalArgs ...any) any {
+func (this *Bitstamp) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingFeeInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2438,7 +2428,6 @@ func (this *Bitstamp) fetchTradingFeesBody(ch chan AsyncResult[map[string]Tradin
 	//     ]
 	//
 	ch <- AsyncResult[map[string]TradingFeeInterface]{Value: TradingFeeInterfaceMapFromMap(this.ParseTradingFees(response))}
-	return nil
 }
 
 /**
@@ -2456,7 +2445,7 @@ func (this *Bitstamp) FetchTransactionFeesAsync(optionalArgs ...any) <-chan Asyn
 	go this.fetchTransactionFeesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bitstamp) fetchTransactionFeesBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *Bitstamp) fetchTransactionFeesBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -2482,7 +2471,6 @@ func (this *Bitstamp) fetchTransactionFeesBody(ch chan AsyncResult[map[string]an
 	//     ]
 	//
 	ch <- AsyncResult[map[string]any]{Value: this.ParseTransactionFees(response)}
-	return nil
 }
 
 func (this *Bitstamp) ParseTransactionFees(response []any, optionalArgs ...any) map[string]any {
@@ -2529,7 +2517,7 @@ func (this *Bitstamp) FetchDepositWithdrawFeesAsync(optionalArgs ...any) <-chan 
 	go this.fetchDepositWithdrawFeesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bitstamp) fetchDepositWithdrawFeesBody(ch chan AsyncResult[map[string]DepositWithdrawFee], optionalArgs ...any) any {
+func (this *Bitstamp) fetchDepositWithdrawFeesBody(ch chan AsyncResult[map[string]DepositWithdrawFee], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var codes []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -2606,7 +2594,6 @@ func (this *Bitstamp) fetchDepositWithdrawFeesBody(ch chan AsyncResult[map[strin
 		}
 	}
 	ch <- AsyncResult[map[string]DepositWithdrawFee]{Value: DepositWithdrawFeeMapFromMap(depositWithdrawFees)}
-	return nil
 }
 
 /**
@@ -2632,7 +2619,7 @@ func (this *Bitstamp) CreateOrderAsync(symbol string, typeVar string, side strin
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Bitstamp) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Bitstamp) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -2650,7 +2637,7 @@ func (this *Bitstamp) createOrderBody(ch chan AsyncResult[Order], symbol string,
 	}
 	var clientOrderId *string = this.SafeString2(params, "client_order_id", "clientOrderId")
 	if clientOrderId != nil {
-		request["client_order_id"] = clientOrderId
+		request["client_order_id"] = *clientOrderId
 	}
 	var tern1 map[string]any
 	if clientOrderId != nil {
@@ -2677,7 +2664,6 @@ func (this *Bitstamp) createOrderBody(ch chan AsyncResult[Order], symbol string,
 	var order map[string]any = OrderToMap(this.ParseOrder(orderResponse, market))
 	order["type"] = typeVar
 	ch <- AsyncResult[Order]{Value: OrderFromMap(order)}
-	return nil
 }
 
 func (this *Bitstamp) SubmitOrderAsync(typeVar string, capitalizedSide string, request map[string]any) <-chan AsyncResult[map[string]any] {
@@ -2685,7 +2671,7 @@ func (this *Bitstamp) SubmitOrderAsync(typeVar string, capitalizedSide string, r
 	go this.submitOrderBody(ch, typeVar, capitalizedSide, request)
 	return ch
 }
-func (this *Bitstamp) submitOrderBody(ch chan AsyncResult[map[string]any], typeVar string, capitalizedSide string, request map[string]any) any {
+func (this *Bitstamp) submitOrderBody(ch chan AsyncResult[map[string]any], typeVar string, capitalizedSide string, request map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if typeVar == "market" {
@@ -2695,14 +2681,14 @@ func (this *Bitstamp) submitOrderBody(ch chan AsyncResult[map[string]any], typeV
 				panic(r.Err)
 			}
 			ch <- AsyncResult[map[string]any]{Value: r.Value}
-			return nil
+			return
 		}
 		r1 := <-this.PrivatePostSellMarketPair(request)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r1.Value}
-		return nil
+		return
 	} else if typeVar == "instant" {
 		if capitalizedSide == "Buy" {
 			r2 := <-this.PrivatePostBuyInstantPair(request)
@@ -2710,14 +2696,14 @@ func (this *Bitstamp) submitOrderBody(ch chan AsyncResult[map[string]any], typeV
 				panic(r2.Err)
 			}
 			ch <- AsyncResult[map[string]any]{Value: r2.Value}
-			return nil
+			return
 		}
 		r3 := <-this.PrivatePostSellInstantPair(request)
 		if r3.Err != nil {
 			panic(r3.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r3.Value}
-		return nil
+		return
 	}
 	if capitalizedSide == "Buy" {
 		r4 := <-this.PrivatePostBuyPair(request)
@@ -2725,14 +2711,13 @@ func (this *Bitstamp) submitOrderBody(ch chan AsyncResult[map[string]any], typeV
 			panic(r4.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r4.Value}
-		return nil
+		return
 	}
 	r5 := <-this.PrivatePostSellPair(request)
 	if r5.Err != nil {
 		panic(r5.Err)
 	}
 	ch <- AsyncResult[map[string]any]{Value: r5.Value}
-	return nil
 }
 
 /**
@@ -2757,7 +2742,7 @@ func (this *Bitstamp) EditOrderAsync(id string, symbol string, typeVar string, s
 	go this.editOrderBody(ch, id, symbol, typeVar, side, optionalArgs...)
 	return ch
 }
-func (this *Bitstamp) editOrderBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) any {
+func (this *Bitstamp) editOrderBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var amount *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -2776,7 +2761,7 @@ func (this *Bitstamp) editOrderBody(ch chan AsyncResult[Order], id string, symbo
 	}
 	var clientOrderId *string = this.SafeString2(params, "client_order_id", "clientOrderId")
 	if clientOrderId != nil {
-		request["client_order_id"] = clientOrderId
+		request["client_order_id"] = *clientOrderId
 	} else {
 		request["id"] = id
 	}
@@ -2795,7 +2780,6 @@ func (this *Bitstamp) editOrderBody(ch chan AsyncResult[Order], id string, symbo
 	var order map[string]any = OrderToMap(this.ParseOrder(response, market))
 	order["type"] = typeVar
 	ch <- AsyncResult[Order]{Value: OrderFromMap(order)}
-	return nil
 }
 
 /**
@@ -2813,7 +2797,7 @@ func (this *Bitstamp) CancelOrderAsync(id string, optionalArgs ...any) <-chan As
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Bitstamp) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Bitstamp) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -2841,7 +2825,6 @@ func (this *Bitstamp) cancelOrderBody(ch chan AsyncResult[Order], id string, opt
 	//    }
 	//
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(response)}
-	return nil
 }
 
 /**
@@ -2859,7 +2842,7 @@ func (this *Bitstamp) CancelAllOrdersAsync(optionalArgs ...any) <-chan AsyncResu
 	go this.cancelAllOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bitstamp) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Bitstamp) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -2909,7 +2892,6 @@ func (this *Bitstamp) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optional
 	//
 	canceled, _ := response["canceled"].([]any)
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(canceled))}
-	return nil
 }
 
 func (this *Bitstamp) ParseOrderStatus(status *string) *string {
@@ -2928,7 +2910,7 @@ func (this *Bitstamp) FetchOrderStatusAsync(id string, optionalArgs ...any) <-ch
 	go this.fetchOrderStatusBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Bitstamp) fetchOrderStatusBody(ch chan AsyncResult[*string], id string, optionalArgs ...any) any {
+func (this *Bitstamp) fetchOrderStatusBody(ch chan AsyncResult[*string], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -2941,7 +2923,7 @@ func (this *Bitstamp) fetchOrderStatusBody(ch chan AsyncResult[*string], id stri
 	var clientOrderId *string = this.SafeString2(params, "client_order_id", "clientOrderId")
 	var request map[string]any = map[string]any{}
 	if clientOrderId != nil {
-		request["client_order_id"] = clientOrderId
+		request["client_order_id"] = *clientOrderId
 	} else {
 		request["id"] = id
 	}
@@ -2958,7 +2940,6 @@ func (this *Bitstamp) fetchOrderStatusBody(ch chan AsyncResult[*string], id stri
 	}
 	var response map[string]any = r1.Value
 	ch <- AsyncResult[*string]{Value: this.ParseOrderStatus(this.SafeString(response, "status"))}
-	return nil
 }
 
 /**
@@ -2976,7 +2957,7 @@ func (this *Bitstamp) FetchOrderAsync(id string, optionalArgs ...any) <-chan Asy
 	go this.fetchOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Bitstamp) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Bitstamp) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -2994,7 +2975,7 @@ func (this *Bitstamp) fetchOrderBody(ch chan AsyncResult[Order], id string, opti
 	var clientOrderId *string = this.SafeString2(params, "client_order_id", "clientOrderId")
 	var request map[string]any = map[string]any{}
 	if clientOrderId != nil {
-		request["client_order_id"] = clientOrderId
+		request["client_order_id"] = *clientOrderId
 	} else {
 		request["id"] = id
 	}
@@ -3029,7 +3010,6 @@ func (this *Bitstamp) fetchOrderBody(ch chan AsyncResult[Order], id string, opti
 	//     }
 	//
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(response, market)}
-	return nil
 }
 
 /**
@@ -3049,7 +3029,7 @@ func (this *Bitstamp) FetchMyTradesAsync(symbol *string, since *int64, limit *in
 	go this.fetchMyTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Bitstamp) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Bitstamp) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -3068,7 +3048,7 @@ func (this *Bitstamp) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *st
 		request["pair"] = market["id"]
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	var requestParams map[string]any = this.Extend(request, params)
 	var tern1 []any
@@ -3088,7 +3068,6 @@ func (this *Bitstamp) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *st
 	var response []any = tern1
 	var result []any = this.FilterBy(response, "type", "2")
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(result, market, since, limit))}
-	return nil
 }
 
 /**
@@ -3110,7 +3089,7 @@ func (this *Bitstamp) FetchFundingRateHistoryAsync(optionalArgs ...any) <-chan A
 	go this.fetchFundingRateHistoryBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bitstamp) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateHistory], optionalArgs ...any) any {
+func (this *Bitstamp) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateHistory], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3124,7 +3103,7 @@ func (this *Bitstamp) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingR
 			panic(r.Err)
 		}
 		ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(r.Value)}
-		return nil
+		return
 	}
 	if SafeMapIsNil(this.Markets) {
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
@@ -3143,7 +3122,7 @@ func (this *Bitstamp) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingR
 	}
 	requestUntil, paramsUntil := this.HandleUntilOption("until_timestamp", request, paramsPaginate, 0.001)
 	if limit != nil {
-		requestUntil["limit"] = limit
+		requestUntil["limit"] = *limit
 	}
 	r2 := <-this.PublicGetFundingRateHistoryPair(this.Extend(requestUntil, paramsUntil))
 	if r2.Err != nil {
@@ -3166,7 +3145,6 @@ func (this *Bitstamp) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingR
 		values = []any{}
 	}
 	ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(this.ParseFundingRateHistories(values, market, since, limit))}
-	return nil
 }
 
 func (this *Bitstamp) ParseFundingRateHistory(contract any, optionalArgs ...any) FundingRateHistory {
@@ -3203,7 +3181,7 @@ func (this *Bitstamp) FetchDepositsWithdrawalsAsync(optionalArgs ...any) <-chan 
 	go this.fetchDepositsWithdrawalsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bitstamp) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *Bitstamp) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3218,7 +3196,7 @@ func (this *Bitstamp) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Transac
 	}
 	var request map[string]any = map[string]any{}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	r1 := <-this.PrivatePostUserTransactions(this.Extend(request, params))
 	if r1.Err != nil {
@@ -3257,7 +3235,6 @@ func (this *Bitstamp) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Transac
 	}
 	var transactions []any = this.FilterByArrayList(response, "type", []string{"0", "1"})
 	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(transactions, currency, since, limit))}
-	return nil
 }
 
 /**
@@ -3276,7 +3253,7 @@ func (this *Bitstamp) FetchWithdrawalsAsync(optionalArgs ...any) <-chan AsyncRes
 	go this.fetchWithdrawalsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bitstamp) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *Bitstamp) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
@@ -3324,7 +3301,6 @@ func (this *Bitstamp) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], o
 	//     ]
 	//
 	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(response, nil, since, limit))}
-	return nil
 }
 
 func (this *Bitstamp) ParseTransaction(transaction map[string]any, optionalArgs ...any) Transaction {
@@ -3644,7 +3620,7 @@ func (this *Bitstamp) ParseLedgerEntry(item map[string]any, optionalArgs ...any)
 		}
 		// if the market is still not defined
 		// try to deduce it from used keys
-		if this.SafeString(market, "id") == nil {
+		if this.SafeString(market, "symbol") == nil {
 			market = this.GetMarketFromTrade(item)
 		}
 		cmp2 := this.SafeString(parsedTrade, "side")
@@ -3738,7 +3714,7 @@ func (this *Bitstamp) FetchLedgerAsync(optionalArgs ...any) <-chan AsyncResult[[
 	go this.fetchLedgerBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Bitstamp) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalArgs ...any) any {
+func (this *Bitstamp) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3753,7 +3729,7 @@ func (this *Bitstamp) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], option
 	}
 	var request map[string]any = map[string]any{}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	r1 := <-this.PrivatePostUserTransactions(this.Extend(request, params))
 	if r1.Err != nil {
@@ -3765,7 +3741,6 @@ func (this *Bitstamp) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], option
 		currency = this.Currency(code)
 	}
 	ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(this.ParseLedger(response, currency, since, limit))}
-	return nil
 }
 
 /**
@@ -3782,7 +3757,7 @@ func (this *Bitstamp) FetchFundingRateAsync(symbol string, optionalArgs ...any) 
 	go this.fetchFundingRateBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Bitstamp) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbol string, optionalArgs ...any) any {
+func (this *Bitstamp) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -3810,7 +3785,6 @@ func (this *Bitstamp) fetchFundingRateBody(ch chan AsyncResult[FundingRate], sym
 	//     }
 	//
 	ch <- AsyncResult[FundingRate]{Value: this.ParseFundingRate(response, market)}
-	return nil
 }
 
 func (this *Bitstamp) ParseFundingRate(fundingRate map[string]any, optionalArgs ...any) FundingRate {
@@ -3867,7 +3841,7 @@ func (this *Bitstamp) FetchOpenOrdersAsync(symbol *string, since *int64, limit *
 	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Bitstamp) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Bitstamp) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -3905,7 +3879,6 @@ func (this *Bitstamp) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *
 		"status": "open",
 		"type":   "limit",
 	}))}
-	return nil
 }
 
 func (this *Bitstamp) GetCurrencyName(code string) string {
@@ -3936,7 +3909,7 @@ func (this *Bitstamp) FetchDepositAddressAsync(code string, optionalArgs ...any)
 	go this.fetchDepositAddressBody(ch, code, optionalArgs...)
 	return ch
 }
-func (this *Bitstamp) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], code string, optionalArgs ...any) any {
+func (this *Bitstamp) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], code string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -3961,7 +3934,6 @@ func (this *Bitstamp) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress
 		"address":  address,
 		"tag":      tag,
 	})}
-	return nil
 }
 
 /**
@@ -3982,7 +3954,7 @@ func (this *Bitstamp) WithdrawAsync(code string, amount float64, address string,
 	go this.withdrawBody(ch, code, amount, address, optionalArgs...)
 	return ch
 }
-func (this *Bitstamp) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) any {
+func (this *Bitstamp) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4002,11 +3974,19 @@ func (this *Bitstamp) withdrawBody(ch chan AsyncResult[Transaction], code string
 	if !(this.IsFiat(&code)) {
 		if code == "XRP" {
 			if tagWithdrawTag != nil {
-				request["destination_tag"] = tagWithdrawTag
+				if tagWithdrawTag != nil {
+					request["destination_tag"] = *tagWithdrawTag
+				} else {
+					request["destination_tag"] = nil
+				}
 			}
 		} else if (code == "XLM") || (code == "HBAR") {
 			if tagWithdrawTag != nil {
-				request["memo_id"] = tagWithdrawTag
+				if tagWithdrawTag != nil {
+					request["memo_id"] = *tagWithdrawTag
+				} else {
+					request["memo_id"] = nil
+				}
 			}
 		}
 		request["address"] = address
@@ -4019,7 +3999,7 @@ func (this *Bitstamp) withdrawBody(ch chan AsyncResult[Transaction], code string
 		var response map[string]any
 		response, _ = r1.Value.(map[string]any)
 		ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(this.Extend(map[string]any{}, response))}
-		return nil
+		return
 	} else {
 		var currency map[string]any = this.Currency(&code)
 		request["iban"] = address
@@ -4030,7 +4010,7 @@ func (this *Bitstamp) withdrawBody(ch chan AsyncResult[Transaction], code string
 		}
 		var response map[string]any = r2.Value
 		ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(this.Extend(map[string]any{}, response), currency)}
-		return nil
+		return
 	}
 }
 
@@ -4052,7 +4032,7 @@ func (this *Bitstamp) TransferAsync(code string, amount float64, fromAccount str
 	go this.transferBody(ch, code, amount, fromAccount, toAccount, optionalArgs...)
 	return ch
 }
-func (this *Bitstamp) transferBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) any {
+func (this *Bitstamp) transferBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4098,7 +4078,6 @@ func (this *Bitstamp) transferBody(ch chan AsyncResult[TransferEntry], code stri
 	transfer["fromAccount"] = fromAccount
 	transfer["toAccount"] = toAccount
 	ch <- AsyncResult[TransferEntry]{Value: TransferEntryFromMap(transfer)}
-	return nil
 }
 
 func (this *Bitstamp) ParseTransfer(transfer map[string]any, optionalArgs ...any) TransferEntry {

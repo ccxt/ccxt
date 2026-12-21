@@ -2,6 +2,125 @@
     "exchange": "hollaex",
     "skipKeys": [],
     "methods": {
+        "fetchDepositWithdrawFees": [
+            {
+                "description": "fetchDepositWithdrawFees with a token that pays the withdrawal fee in the network coin",
+                "method": "fetchDepositWithdrawFees",
+                "input": [],
+                "httpResponse": {
+                    "coins": {
+                        "link": {
+                            "id": 14,
+                            "fullname": "ChainLink Token",
+                            "symbol": "link",
+                            "active": true,
+                            "verified": true,
+                            "allow_deposit": true,
+                            "allow_withdrawal": true,
+                            "withdrawal_fee": 1,
+                            "min": 0.01,
+                            "max": 1000000,
+                            "increment_unit": 0.01,
+                            "logo": "https://resources.hollaex.com/icons/link.svg",
+                            "code": "link",
+                            "is_public": true,
+                            "meta": {
+                                "color": "#335dd2",
+                                "decimal_points": 18,
+                                "estimated_price_last_updated": "2026-11-28T18:44:04.000Z"
+                            },
+                            "estimated_price": 9.080511306851136,
+                            "description": "<p>Chainlink (LINK) is a decentralized oracle network that connects smart contracts with real-world data, APIs, and events. It aims to provide a secure and reliable source of data and information to the blockchain ecosystem, enabling smart contracts to interact with off-chain resources in a trustless manner. Chainlink was founded in 2014 and has established partnerships with major players in the DeFi, gaming, and IoT industries. It is considered one of the key infrastructure projects in the decentralized finance space.</p>",
+                            "type": "blockchain",
+                            "network": "eth",
+                            "standard": "erc-20",
+                            "issuer": "HollaEx",
+                            "withdrawal_fees": {
+                                "eth": {
+                                    "value": 0.0001,
+                                    "symbol": "eth",
+                                    "markup": 0,
+                                    "total": 0.0001
+                                }
+                            },
+                            "display_name": null,
+                            "deposit_fees": null,
+                            "is_risky": false,
+                            "market_cap": 9080511306.85,
+                            "exchange_id": null,
+                            "category": "oracle,defi,web3",
+                            "created_at": "2021-01-23T00:02:30.255Z",
+                            "updated_at": "2026-11-28T18:45:03.522Z",
+                            "created_by": 1,
+                            "owner_id": 1
+                        }
+                    }
+                },
+                "parsedResponse": {
+                    "LINK": {
+                        "info": {
+                            "id": 14,
+                            "fullname": "ChainLink Token",
+                            "symbol": "link",
+                            "active": true,
+                            "verified": true,
+                            "allow_deposit": true,
+                            "allow_withdrawal": true,
+                            "withdrawal_fee": 1,
+                            "min": 0.01,
+                            "max": 1000000,
+                            "increment_unit": 0.01,
+                            "logo": "https://resources.hollaex.com/icons/link.svg",
+                            "code": "link",
+                            "is_public": true,
+                            "meta": {
+                                "color": "#335dd2",
+                                "decimal_points": 18,
+                                "estimated_price_last_updated": "2026-11-28T18:44:04.000Z"
+                            },
+                            "estimated_price": 9.080511306851136,
+                            "description": "<p>Chainlink (LINK) is a decentralized oracle network that connects smart contracts with real-world data, APIs, and events. It aims to provide a secure and reliable source of data and information to the blockchain ecosystem, enabling smart contracts to interact with off-chain resources in a trustless manner. Chainlink was founded in 2014 and has established partnerships with major players in the DeFi, gaming, and IoT industries. It is considered one of the key infrastructure projects in the decentralized finance space.</p>",
+                            "type": "blockchain",
+                            "network": "eth",
+                            "standard": "erc-20",
+                            "issuer": "HollaEx",
+                            "withdrawal_fees": {
+                                "eth": {
+                                    "value": 0.0001,
+                                    "symbol": "eth",
+                                    "markup": 0,
+                                    "total": 0.0001
+                                }
+                            },
+                            "display_name": null,
+                            "deposit_fees": null,
+                            "is_risky": false,
+                            "market_cap": 9080511306.85,
+                            "exchange_id": null,
+                            "category": "oracle,defi,web3",
+                            "created_at": "2021-01-23T00:02:30.255Z",
+                            "updated_at": "2026-11-28T18:45:03.522Z",
+                            "created_by": 1,
+                            "owner_id": 1
+                        },
+                        "withdraw": {
+                            "fee": 1,
+                            "percentage": false
+                        },
+                        "deposit": {
+                            "fee": null,
+                            "percentage": null
+                        },
+                        "networks": {
+                            "ERC20": {
+                                "deposit": null,
+                                "withdraw": null
+                            }
+                        }
+                    }
+                }
+            }
+        ],
         "fetchConvertQuote": [
             {
                 "description": "fetchConvertQuote through a chain route with expiry",
@@ -307,6 +426,157 @@
             }
         ],
         "fetchCurrencies": [
+            {
+                "description": "fetchCurrencies with a token that pays the withdrawal fee in the network coin",
+                "method": "fetchCurrencies",
+                "input": [],
+                "httpResponse": {
+                    "coins": {
+                        "link": {
+                            "id": 14,
+                            "fullname": "ChainLink Token",
+                            "symbol": "link",
+                            "active": true,
+                            "verified": true,
+                            "allow_deposit": true,
+                            "allow_withdrawal": true,
+                            "withdrawal_fee": 1,
+                            "min": 0.01,
+                            "max": 1000000,
+                            "increment_unit": 0.01,
+                            "logo": "https://resources.hollaex.com/icons/link.svg",
+                            "code": "link",
+                            "is_public": true,
+                            "meta": {
+                                "color": "#335dd2",
+                                "decimal_points": 18,
+                                "estimated_price_last_updated": "2026-11-28T18:44:04.000Z"
+                            },
+                            "estimated_price": 9.080511306851136,
+                            "description": "<p>Chainlink (LINK) is a decentralized oracle network that connects smart contracts with real-world data, APIs, and events. It aims to provide a secure and reliable source of data and information to the blockchain ecosystem, enabling smart contracts to interact with off-chain resources in a trustless manner. Chainlink was founded in 2014 and has established partnerships with major players in the DeFi, gaming, and IoT industries. It is considered one of the key infrastructure projects in the decentralized finance space.</p>",
+                            "type": "blockchain",
+                            "network": "eth",
+                            "standard": "erc-20",
+                            "issuer": "HollaEx",
+                            "withdrawal_fees": {
+                                "eth": {
+                                    "value": 0.0001,
+                                    "symbol": "eth",
+                                    "markup": 0,
+                                    "total": 0.0001
+                                }
+                            },
+                            "display_name": null,
+                            "deposit_fees": null,
+                            "is_risky": false,
+                            "market_cap": 9080511306.85,
+                            "exchange_id": null,
+                            "category": "oracle,defi,web3",
+                            "created_at": "2021-01-23T00:02:30.255Z",
+                            "updated_at": "2026-11-28T18:45:03.522Z",
+                            "created_by": 1,
+                            "owner_id": 1
+                        }
+                    }
+                },
+                "parsedResponse": {
+                    "LINK": {
+                        "info": {
+                            "id": 14,
+                            "fullname": "ChainLink Token",
+                            "symbol": "link",
+                            "active": true,
+                            "verified": true,
+                            "allow_deposit": true,
+                            "allow_withdrawal": true,
+                            "withdrawal_fee": 1,
+                            "min": 0.01,
+                            "max": 1000000,
+                            "increment_unit": 0.01,
+                            "logo": "https://resources.hollaex.com/icons/link.svg",
+                            "code": "link",
+                            "is_public": true,
+                            "meta": {
+                                "color": "#335dd2",
+                                "decimal_points": 18,
+                                "estimated_price_last_updated": "2026-11-28T18:44:04.000Z"
+                            },
+                            "estimated_price": 9.080511306851136,
+                            "description": "<p>Chainlink (LINK) is a decentralized oracle network that connects smart contracts with real-world data, APIs, and events. It aims to provide a secure and reliable source of data and information to the blockchain ecosystem, enabling smart contracts to interact with off-chain resources in a trustless manner. Chainlink was founded in 2014 and has established partnerships with major players in the DeFi, gaming, and IoT industries. It is considered one of the key infrastructure projects in the decentralized finance space.</p>",
+                            "type": "blockchain",
+                            "network": "eth",
+                            "standard": "erc-20",
+                            "issuer": "HollaEx",
+                            "withdrawal_fees": {
+                                "eth": {
+                                    "value": 0.0001,
+                                    "symbol": "eth",
+                                    "markup": 0,
+                                    "total": 0.0001
+                                }
+                            },
+                            "display_name": null,
+                            "deposit_fees": null,
+                            "is_risky": false,
+                            "market_cap": 9080511306.85,
+                            "exchange_id": null,
+                            "category": "oracle,defi,web3",
+                            "created_at": "2021-01-23T00:02:30.255Z",
+                            "updated_at": "2026-11-28T18:45:03.522Z",
+                            "created_by": 1,
+                            "owner_id": 1
+                        },
+                        "id": "link",
+                        "numericId": 14,
+                        "code": "LINK",
+                        "precision": 0.01,
+                        "type": "crypto",
+                        "name": "ChainLink Token",
+                        "active": true,
+                        "deposit": true,
+                        "withdraw": true,
+                        "fee": 1,
+                        "fees": {},
+                        "networks": {
+                            "ERC20": {
+                                "id": "eth",
+                                "network": "ERC20",
+                                "active": null,
+                                "deposit": null,
+                                "withdraw": null,
+                                "fee": null,
+                                "precision": null,
+                                "limits": {
+                                    "withdraw": {
+                                        "min": null,
+                                        "max": null
+                                    }
+                                },
+                                "info": {
+                                    "value": 0.0001,
+                                    "symbol": "eth",
+                                    "markup": 0,
+                                    "total": 0.0001
+                                }
+                            }
+                        },
+                        "limits": {
+                            "amount": {
+                                "min": 0.01,
+                                "max": 1000000
+                            },
+                            "withdraw": {
+                                "min": null,
+                                "max": null
+                            },
+                            "deposit": {
+                                "min": null,
+                                "max": null
+                            }
+                        }
+                    }
+                }
+            },
             {
                 "description": "fetchCurrencies",
                 "method": "fetchCurrencies",

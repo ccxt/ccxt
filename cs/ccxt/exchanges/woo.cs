@@ -401,7 +401,7 @@ public partial class woo : Exchange
         {
             return new ccxt.TradingFees(result);
         }
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbols[i]);
             result[symbol] = new Dictionary<string, object>() { { "info", response }, { "symbol", symbol }, { "maker", this.parseNumber(Precise.stringDiv(maker, "10000")) }, { "taker", this.parseNumber(Precise.stringDiv(taker, "10000")) }, { "percentage", true }, { "tierBased", true } };
@@ -692,9 +692,7 @@ public partial class woo : Exchange
         Dictionary<string, object> market = this.market(symbol);
         string orderSide = ((side)).ToUpper();
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "side", orderSide } };
-        (string?, IDictionary<string, object>) _tuple2 = this.handleMarginModeAndParams("createOrder", paramsOmitted);
-        string marginMode = _tuple2.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple2.Item2;
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("createOrder", paramsOmitted);
         if ((marginMode != null))
         {
             request["marginMode"] = this.encodeMarginMode(marginMode);
@@ -1306,9 +1304,7 @@ public partial class woo : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple3 = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
-        bool? paginate = _tuple3.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple3.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallIncremental("fetchOrders", this.FetchOrders, symbol, since, limit, paramsPaginate, "page", 500);
@@ -1793,7 +1789,7 @@ public partial class woo : Exchange
         }
         if ((symbols != null))
         {
-            Int64 symbolsLength = (symbols).Count;
+            Int64 symbolsLength = ((symbols)?.Count ?? 0);
             if ((symbolsLength > 0L))
             {
                 // the type gate throws NotSupported rather than letting marketSymbols raise
@@ -1811,9 +1807,7 @@ public partial class woo : Exchange
         IDictionary<string, object> paramsRequest = parameters;
         if ((symbolsNormalized == null))
         {
-            IList<object> _tuple4 = this.handleMarketTypeAndParams("fetchTickers", null, parameters, "swap");
-            string marketType = ((string)_tuple4[0]);
-            IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple4[1]);
+            (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchTickers", null, parameters, "swap");
             if ((marketType != "swap"))
             {
                 throw new NotSupported((this.id + " fetchTickers() supports swap markets only"));
@@ -1983,9 +1977,7 @@ public partial class woo : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple5 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
-        bool? paginate = _tuple5.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple5.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallIncremental("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate, "page", 500);
@@ -2104,9 +2096,9 @@ public partial class woo : Exchange
         //         "timestamp": 1721295317627
         //     }
         //
-        Dictionary<string, object>[] _whenAll6 = await Task.WhenAll(new List<Task<Dictionary<string, object>>>() { mainAccountPromise, subAccountPromise });
-        Dictionary<string, object> mainAccountResponse = _whenAll6[0];
-        Dictionary<string, object> subAccountResponse = _whenAll6[1];
+        Dictionary<string, object>[] _whenAll2 = await Task.WhenAll(new List<Task<Dictionary<string, object>>>() { mainAccountPromise, subAccountPromise });
+        Dictionary<string, object> mainAccountResponse = _whenAll2[0];
+        Dictionary<string, object> subAccountResponse = _whenAll2[1];
         IDictionary<string, object> mainData = this.safeDict(mainAccountResponse, "data", new Dictionary<string, object>() {});
         List<object> mainRows = new List<object>() { mainData };
         IDictionary<string, object> subData = this.safeDict(subAccountResponse, "data", new Dictionary<string, object>() {});
@@ -2231,9 +2223,7 @@ public partial class woo : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> currency = this.currency(code);
-        (string?, IDictionary<string, object>) _tuple7 = this.handleNetworkCodeAndParams(parameters);
-        string networkCode = _tuple7.Item1;
-        IDictionary<string, object> paramsNetworkCode = _tuple7.Item2;
+        (string networkCode, IDictionary<string, object> paramsNetworkCode) = this.handleNetworkCodeAndParams(parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "token", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) }, { "network", this.networkCodeToId(networkCode, (currency != null && currency.ContainsKey("code") ? currency["code"] : null)) } };
         Dictionary<string, object> response = await this.v3PrivateGetAssetWalletDeposit(this.extend(request, paramsNetworkCode));
         //
@@ -2252,9 +2242,7 @@ public partial class woo : Exchange
 
     public virtual (string?, IDictionary<string, object>) getDedicatedNetworkId(IDictionary<string, object> currency, IDictionary<string, object> parameters)
     {
-        (string?, IDictionary<string, object>) _tuple8 = this.handleNetworkCodeAndParams(parameters);
-        string networkCodeRaw = _tuple8.Item1;
-        IDictionary<string, object> paramsNetworkCode = _tuple8.Item2;
+        (string networkCodeRaw, IDictionary<string, object> paramsNetworkCode) = this.handleNetworkCodeAndParams(parameters);
         IDictionary<string, object> networks = this.safeDict(currency, "networks", new Dictionary<string, object>() {});
         string currencyCode = this.safeString(currency, "code", "");
         string networkCode = this.networkIdToCode(networkCodeRaw, currencyCode);
@@ -2290,9 +2278,7 @@ public partial class woo : Exchange
             currency = this.currency(code);
             request["token"] = (currency != null && currency.ContainsKey("id") ? currency["id"] : null);
         }
-        (string?, IDictionary<string, object>) _tuple9 = this.handleNetworkCodeAndParams(parameters);
-        string networkCode = _tuple9.Item1;
-        IDictionary<string, object> paramsNetworkCode = _tuple9.Item2;
+        (string networkCode, IDictionary<string, object> paramsNetworkCode) = this.handleNetworkCodeAndParams(parameters);
         if ((networkCode != null))
         {
             request["network"] = this.networkCodeToId(networkCode, this.safeString(currency, "code"));
@@ -2728,9 +2714,7 @@ public partial class woo : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple10 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple10[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple10[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         if ((this.markets == null))
         {
             await this.loadMarkets();
@@ -2976,9 +2960,7 @@ public partial class woo : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple11 = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "paginate", false);
-        bool? paginate = _tuple11.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple11.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallIncremental("fetchFundingHistory", this.FetchFundingHistory, symbol, since, limit, paramsPaginate, "page", 500);
@@ -3196,9 +3178,7 @@ public partial class woo : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple12 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
-        bool? paginate = _tuple12.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple12.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallIncremental("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, paramsPaginate, "page", 25);
@@ -3214,9 +3194,7 @@ public partial class woo : Exchange
         {
             request["startTime"] = since;
         }
-        IList<object> _tuple13 = this.handleUntilOption("endTime", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple13[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple13[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endTime", request, paramsPaginate);
         Dictionary<string, object> response = await this.v3PublicGetFundingRateHistory(this.extend(requestUntil, paramsUntil));
         //
         //     {
@@ -3345,9 +3323,7 @@ public partial class woo : Exchange
         else if (((market != null && market.ContainsKey("swap") ? market["swap"] : null) is true))
         {
             Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
-            (string?, IDictionary<string, object>) _tuple14 = this.handleMarginModeAndParams("fetchLeverage", parameters, "cross");
-            string marginMode = _tuple14.Item1;
-            IDictionary<string, object> paramsMarginMode = _tuple14.Item2;
+            (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("fetchLeverage", parameters, "cross");
             request["marginMode"] = this.encodeMarginMode(marginMode);
             Dictionary<string, object> response = await this.v3PrivateGetFuturesLeverage(this.extend(request, paramsMarginMode));
             //
@@ -3468,9 +3444,7 @@ public partial class woo : Exchange
         else if ((this.safeBool(market, "swap", false) == true))
         {
             request["symbol"] = this.safeString(market, "id");
-            (string?, IDictionary<string, object>) _tuple15 = this.handleMarginModeAndParams("setLeverage", parameters, "cross");
-            string marginMode = _tuple15.Item1;
-            IDictionary<string, object> paramsMarginMode = _tuple15.Item2;
+            (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("setLeverage", parameters, "cross");
             request["marginMode"] = this.encodeMarginMode(marginMode);
             return await this.v3PrivatePutFuturesLeverage(this.extend(request, paramsMarginMode));
         }
@@ -3603,7 +3577,7 @@ public partial class woo : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((symbolsNormalized != null))
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength == 1L))
             {
                 Dictionary<string, object> market = this.market(((string)symbolsNormalized[0]));
@@ -3895,9 +3869,7 @@ public partial class woo : Exchange
         {
             request["size"] = limit;
         }
-        IList<object> _tuple16 = this.handleUntilOption("endTime", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple16[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple16[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endTime", request, parameters);
         Dictionary<string, object> response = await this.v3PrivateGetConvertTrades(this.extend(requestUntil, paramsUntil));
         //
         //     {
@@ -4033,7 +4005,7 @@ public partial class woo : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((symbolsNormalized != null))
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength == 1L))
             {
                 Dictionary<string, object> market = this.market(((string)symbolsNormalized[0]));

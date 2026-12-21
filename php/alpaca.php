@@ -669,7 +669,7 @@ class alpaca extends Exchange {
         /**
          * retrieves data on all markets for alpaca
          *
-         * @see https://docs.alpaca.markets/reference/get-v2-assets
+         * @see https://docs.alpaca.markets/reference/get-v2-assets-1
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} an array of objects representing market data
@@ -704,7 +704,7 @@ class alpaca extends Exchange {
         return $this->parse_markets($assets);
     }
 
-    public function parse_market(array $asset): array {
+    public function parse_market(array $asset): ?array {
         //
         //     {
         //         "id": "c150e086-1e75-44e6-9c2c-093bb1e93139",
@@ -810,8 +810,8 @@ class alpaca extends Exchange {
         /**
          * get the list of most recent trades for a particular symbol
          *
-         * @see https://docs.alpaca.markets/reference/cryptotrades
-         * @see https://docs.alpaca.markets/reference/cryptolatesttrades
+         * @see https://docs.alpaca.markets/reference/cryptotrades-1
+         * @see https://docs.alpaca.markets/reference/cryptolatesttrades-1
          *
          * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
@@ -892,7 +892,7 @@ class alpaca extends Exchange {
         /**
          * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
-         * @see https://docs.alpaca.markets/reference/cryptolatestorderbooks
+         * @see https://docs.alpaca.markets/reference/cryptolatestorderbooks-1
          *
          * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
@@ -958,15 +958,16 @@ class alpaca extends Exchange {
         /**
          * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
-         * @see https://docs.alpaca.markets/reference/cryptobars
-         * @see https://docs.alpaca.markets/reference/cryptolatestbars
+         * @see https://docs.alpaca.markets/reference/cryptobars-1
+         * @see https://docs.alpaca.markets/reference/cryptolatestbars-1
          *
          * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
+         * @param {int} [$params.until] inclusive timestamp in ms of the latest candle to fetch
+         * @param {string} [$params.page_token] Alpaca cursor for the first historical bars request
          * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
          * @param {int} [$params.paginationCalls] the maximum number of requests while following next_page_token, default 10 — when the cap is reached the result is silently truncated to the pages already fetched, so raise it for long ranges, 10 requests cover roughly 30 days of 1h candles
          * @param {string} [$params.loc] crypto location, default: us
@@ -1001,7 +1002,8 @@ class alpaca extends Exchange {
                 $request['end'] = $this->iso8601($until);
             }
             $request['timeframe'] = $this->safe_string($this->timeframes, $timeframe, $timeframe);
-            $response = $this->marketPublicGetV1beta3CryptoLocBars($this->extend($request, $query));
+            $barsRequest = $this->extend($request, $query);
+            $response = $this->marketPublicGetV1beta3CryptoLocBars($barsRequest);
             //
             //    {
             //        "bars": {
@@ -1041,8 +1043,8 @@ class alpaca extends Exchange {
                     if (($pageToken === null) || (($limit !== null) && ($ohlcvsLength >= $limit))) {
                         break;
                     }
-                    $request['page_token'] = $pageToken;
-                    $response = $this->marketPublicGetV1beta3CryptoLocBars($this->extend($request, $query));
+                    $barsRequest['page_token'] = $pageToken;
+                    $response = $this->marketPublicGetV1beta3CryptoLocBars($barsRequest);
                     $bars = $this->safe_dict($response, 'bars', array());
                     $page = $this->safe_list($bars, $marketId, array());
                     $pageLength = count($page);
@@ -1416,7 +1418,7 @@ class alpaca extends Exchange {
         /**
          * cancels an open order
          *
-         * @see https://docs.alpaca.markets/reference/deleteorderbyorderid
+         * @see https://docs.alpaca.markets/reference/deleteorderbyorderid-1
          *
          * @param {string} $id order id
          * @param {string} $symbol unified symbol of the market the order was made in
@@ -1440,7 +1442,7 @@ class alpaca extends Exchange {
         /**
          * cancel all open orders in a market
          *
-         * @see https://docs.alpaca.markets/reference/deleteallorders
+         * @see https://docs.alpaca.markets/reference/deleteallorders-1
          *
          * @param {string} [$symbol] alpaca cancelAllOrders cannot setting symbol, it will cancel all open orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -1457,7 +1459,7 @@ class alpaca extends Exchange {
         /**
          * fetches information on an order made by the user
          *
-         * @see https://docs.alpaca.markets/reference/getorderbyorderid
+         * @see https://docs.alpaca.markets/reference/getorderbyorderid-1
          *
          * @param {string} $id the order id
          * @param {string} $symbol unified symbol of the market the order was made in
@@ -1480,7 +1482,7 @@ class alpaca extends Exchange {
         /**
          * fetches information on multiple orders made by the user
          *
-         * @see https://docs.alpaca.markets/reference/getallorders
+         * @see https://docs.alpaca.markets/reference/getallorders-1
          *
          * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
@@ -1565,7 +1567,7 @@ class alpaca extends Exchange {
         /**
          * fetch all unfilled currently open orders
          *
-         * @see https://docs.alpaca.markets/reference/getallorders
+         * @see https://docs.alpaca.markets/reference/getallorders-1
          *
          * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
@@ -1585,7 +1587,7 @@ class alpaca extends Exchange {
         /**
          * fetches information on multiple closed orders made by the user
          *
-         * @see https://docs.alpaca.markets/reference/getallorders
+         * @see https://docs.alpaca.markets/reference/getallorders-1
          *
          * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
@@ -1943,7 +1945,7 @@ class alpaca extends Exchange {
         /**
          * make a withdrawal
          *
-         * @see https://docs.alpaca.markets/reference/createcryptotransferforaccount
+         * @see https://docs.alpaca.markets/reference/createcryptotransferforaccount-1
          *
          * @param {string} $code unified currency code
          * @param {float} $amount the amount to withdraw
@@ -2372,7 +2374,7 @@ class alpaca extends Exchange {
                 $baseId = $this->safe_string($parts, 0);
             } else {
                 // crypto position symbols come compressed with a USD tail, e.g. BTCUSD or USDTUSD
-                $baseLength = strlen($positionSymbol) - 3;
+                $baseLength = mb_strlen($positionSymbol) - 3;
                 if (($baseLength > 0) && str_ends_with($positionSymbol, 'USD')) {
                     $baseId = mb_substr($positionSymbol, 0, $baseLength);
                 }

@@ -648,9 +648,9 @@ public partial class bitbank : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> tagAndParams = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)tagAndParams[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)tagAndParams[1]);
+        (string?, IDictionary<string, object>) tagAndParams = this.handleParamString(parameters, "tag");
+        string tagWithdrawTag = tagAndParams.Item1;
+        IDictionary<string, object> paramsWithdrawTag = tagAndParams.Item2;
         this.checkAddress(address, code, tagWithdrawTag);
         if (!(((parameters != null && parameters.ContainsKey("uuid")))))
         {

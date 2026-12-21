@@ -36,7 +36,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Hitbtc extends HitbtcApi {
     public Hitbtc() {
@@ -56,20 +55,16 @@ public class Hitbtc extends HitbtcApi {
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchMarkets
      * @description retrieves data on all markets for hitbtc
      * @see https://api.hitbtc.com/#symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetPublicSymbol(parameters)).join();
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetPublicSymbol(params)).join();
         //
         //     {
         //         "AAVEUSDT_PERP":{
@@ -107,7 +102,7 @@ public class Hitbtc extends HitbtcApi {
             if (((id) != null && (id).endsWith("_BQX"))) {
                 continue;
             }
-            Map<String, Object> market = this.safeDict(response, id, (Map<String, Object>) null);
+            Map<String, Object> market = this.safeDict(response, id, null);
             String marketType = this.safeString(market, "type");
             Long expiry = this.safeInteger(market, "expiry");
             Boolean contract = (java.util.Objects.equals(marketType, "futures"));
@@ -212,20 +207,17 @@ public class Hitbtc extends HitbtcApi {
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://api.hitbtc.com/#currencies
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetPublicCurrency(parameters)).join();
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetPublicCurrency(params)).join();
         //
         //    {
         //        "DFC": {
@@ -275,7 +267,7 @@ public class Hitbtc extends HitbtcApi {
     public io.github.ccxt.types.CurrencyInterface parseCurrency(Object currency) {
         String currencyId = this.safeString(currency, "_coin_id");
         String code = this.safeCurrencyCode(currencyId, null);
-        List<Object> rawNetworks = (List<Object>) (Object) (this.safeList(currency, "networks", new ArrayList<Object>()));
+        List<Object> rawNetworks = this.safeList(currency, "networks", new ArrayList<Object>());
         Map<String, Object> networks = new HashMap<String, Object>();
         for (int j = 0; j < (int) ((long) (rawNetworks).size()); j++) {
             Object rawNetwork = ((rawNetworks) == null || (j) < 0 || (j) >= (rawNetworks).size() ? null : (rawNetworks).get(j));
@@ -329,27 +321,23 @@ public class Hitbtc extends HitbtcApi {
     }
 
     /**
-     * @method
-     * @name hitbtc#createDepositAddress
      * @description create a currency deposit address
      * @see https://api.hitbtc.com/#generate-deposit-crypto-address
      * @param {string} code unified currency code of the currency for the deposit address
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> createDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> createDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createDepositAddressCore(code, params));
     }
 
-    private Object createDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress createDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("currency", ((currency) == null ? null : (currency).get("id")));
-        String networkInput = this.safeStringUpper(parameters, "network");
+        String networkInput = this.safeStringUpper(params, "network");
         String network = (((((networkInput) != null))) ? (this.safeString(this.networkAliases, networkInput, networkInput)) : (null));
         if ((((((network) != null))) && ((java.util.Objects.equals(code, "USDT"))))) {
             Object networks = ((this.options) == null ? null : (this.options).get("networks"));
@@ -358,7 +346,7 @@ public class Hitbtc extends HitbtcApi {
                 (request).put("currency", parsedNetwork);
             }
         }
-        Map<String, Object> paramsOmitted = parameters;
+        Map<String, Object> paramsOmitted = params;
         if ((((((network) != null))) && ((java.util.Objects.equals(code, "USDT"))))) {
             paramsOmitted = this.omit(paramsOmitted, "network");
         }
@@ -373,31 +361,26 @@ public class Hitbtc extends HitbtcApi {
         _m0.put("tag", this.safeString(response, "payment_id"));
         _m0.put("network", null);
         _m0.put("info", response);
-        return _m0;
+        return new DepositAddress(_m0);
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchDepositAddress
      * @description fetch the deposit address for a currency associated with this account
      * @see https://api.hitbtc.com/#get-deposit-crypto-address
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("currency", ((currency) == null ? null : (currency).get("id")));
-        String networkInput = this.safeStringUpper(parameters, "network");
+        String networkInput = this.safeStringUpper(params, "network");
         String network = (((((networkInput) != null))) ? (this.safeString(this.networkAliases, networkInput, networkInput)) : (null));
         if ((((((network) != null))) && ((java.util.Objects.equals(code, "USDT"))))) {
             Object networks = ((this.options) == null ? null : (this.options).get("networks"));
@@ -406,7 +389,7 @@ public class Hitbtc extends HitbtcApi {
                 (request).put("currency", parsedNetwork);
             }
         }
-        Map<String, Object> paramsOmitted = parameters;
+        Map<String, Object> paramsOmitted = params;
         if ((((((network) != null))) && ((java.util.Objects.equals(code, "USDT"))))) {
             paramsOmitted = this.omit(paramsOmitted, "network");
         }
@@ -414,7 +397,7 @@ public class Hitbtc extends HitbtcApi {
         //
         //  [{"currency":"ETH","address":"0xd0d9aea60c41988c3e68417e2616065617b7afd3"}]
         //
-        Map<String, Object> firstAddress = this.safeDict(response, 0L, (Map<String, Object>) null);
+        Map<String, Object> firstAddress = this.safeDict(response, 0L, null);
         String address = this.safeString(firstAddress, "address");
         String currencyId = this.safeString(firstAddress, "currency");
         String tag = this.safeString(firstAddress, "payment_id");
@@ -425,14 +408,14 @@ public class Hitbtc extends HitbtcApi {
         _m0.put("network", null);
         _m0.put("address", address);
         _m0.put("tag", tag);
-        return _m0;
+        return new DepositAddress(_m0);
     }
 
     public Balances parseBalanceList(List<Object> response) {
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
         for (int i = 0; i < (int) ((long) (response).size()); i++) {
-            Map<String, Object> entry = this.safeDict(response, i, (Map<String, Object>) null);
+            Map<String, Object> entry = this.safeDict(response, i, null);
             String currencyId = this.safeString(entry, "currency");
             String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> account = this.account();
@@ -446,28 +429,24 @@ public class Hitbtc extends HitbtcApi {
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://api.hitbtc.com/#wallet-balance
      * @see https://api.hitbtc.com/#get-spot-trading-balance
      * @see https://api.hitbtc.com/#get-trading-balance
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String type = this.safeStringLower(parameters, "type", "spot");
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("type")));
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String type = this.safeStringLower(params, "type", "spot");
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("type")));
         Map<String, Object> accountsByType = (Map<String, Object>) (((this.options) == null ? null : (this.options).get("accountsByType")));
         String account = (((((type) == null))) ? (null) : (this.safeString(accountsByType, type, type)));
         if (java.util.Objects.equals(account, "wallet")) {
             List<Object> balances = (this.privateGetWalletBalance(paramsOmitted)).join();
-            return this.parseBalanceList(balances);
+            return new Balances(this.parseBalanceList(balances));
         }
         if ((((!java.util.Objects.equals(account, "spot"))) && ((!java.util.Objects.equals(account, "derivatives"))))) {
             List<String> keys = new ArrayList<String>((accountsByType).keySet());
@@ -485,31 +464,26 @@ public class Hitbtc extends HitbtcApi {
         //       ...
         //     ]
         //
-        return this.parseBalanceList(response);
+        return new Balances(this.parseBalanceList(response));
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://api.hitbtc.com/#tickers
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetPublicTickerSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetPublicTickerSymbol(this.extend(request, params))).join();
         //
         //     {
         //         "ask": "0.020572",
@@ -523,24 +497,20 @@ public class Hitbtc extends HitbtcApi {
         //         "timestamp": "2021-06-02T17:52:36.732Z"
         //     }
         //
-        return this.parseTicker(response, market);
+        return new Ticker(this.parseTicker(response, market));
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://api.hitbtc.com/#tickers
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -551,7 +521,7 @@ public class Hitbtc extends HitbtcApi {
             String delimited = String.join(",", marketIds);
             (request).put("symbols", delimited);
         }
-        Map<String, Object> response = (this.publicGetPublicTicker(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetPublicTicker(this.extend(request, params))).join();
         //
         //     {
         //       "BTCUSDT": {
@@ -576,7 +546,7 @@ public class Hitbtc extends HitbtcApi {
             Map<String, Object> entry = this.safeDict(response, marketId, new HashMap<String, Object>());
             (result).put(symbol, this.parseTicker(entry, market));
         }
-        return this.filterByArrayTickers(result, "symbol", symbolsNormalized);
+        return new Tickers(this.filterByArrayTickers(result, "symbol", symbolsNormalized));
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -624,26 +594,19 @@ public class Hitbtc extends HitbtcApi {
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://api.hitbtc.com/#trades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 1000L));
@@ -654,47 +617,40 @@ public class Hitbtc extends HitbtcApi {
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
-            List<Object> responseInner = (this.publicGetPublicTradesSymbol(this.extend(request, parameters))).join();
-            return this.parseTrades(responseInner, market, null, null, new HashMap<String, Object>());
+            List<Object> responseInner = (this.publicGetPublicTradesSymbol(this.extend(request, params))).join();
+            return BaseExchange.toArray(this.parseTrades(responseInner, market, null, null, new HashMap<String, Object>()), Trade.class, Trade::new);
         }
-        Map<String, Object> response = (this.publicGetPublicTrades(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetPublicTrades(this.extend(request, params))).join();
         List<Object> trades = new ArrayList<Object>();
         List<String> marketIds = new ArrayList<String>((response).keySet());
         for (int i = 0; i < (int) ((long) (marketIds).size()); i++) {
             String marketId = ((marketIds) == null || (i) < 0 || (i) >= (marketIds).size() ? null : (marketIds).get(i));
             Map<String, Object> marketInner = this.market(marketId);
-            List<Object> rawTrades = (List<Object>) (Object) (this.safeList(response, marketId, new ArrayList<Object>()));
+            List<Object> rawTrades = this.safeList(response, marketId, new ArrayList<Object>());
             List<Object> parsed = this.parseTrades(rawTrades, marketInner, null, null, new HashMap<String, Object>());
             trades = this.arrayConcat(trades, parsed);
         }
-        return trades;
+        return BaseExchange.toArray(trades, Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://api.hitbtc.com/#spot-trades-history
      * @see https://api.hitbtc.com/#futures-trades-history
      * @see https://api.hitbtc.com/#margin-trades-history
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] 'cross' or 'isolated' only 'isolated' is supported
      * @param {bool} [params.margin] true for fetching margin trades
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
             market = this.market(symbol);
@@ -706,16 +662,16 @@ public class Hitbtc extends HitbtcApi {
         if (((since) != null)) {
             (request).put("from", since);
         }
-        List<Object> _arr0 = this.prepareTradingRequest("fetchMyTrades", market, request, parameters);
-        String marketType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.prepareTradingRequest("fetchMyTrades", market, request, params);
+        String marketType = _arr0.first();
+        Map<String, Object> query = _arr0.second();
         List<Object> response = (this.fetchTradeHistoryByType(marketType, query)).join();
-        return this.parseTrades(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(response, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
-    public List<Object> prepareTradingRequest(String methodName, Map<String, Object> market, Map<String, Object> request, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams(methodName, market, parameters, null);
+    public Pair<String, Map<String, Object>> prepareTradingRequest(String methodName, Map<String, Object> market, Map<String, Object> request, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams(methodName, market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<String, Map<String, Object>> _arr1 = this.handleMarginModeAndParams(methodName, paramsMarketType, null);
@@ -726,14 +682,14 @@ public class Hitbtc extends HitbtcApi {
         if ((((((!java.util.Objects.equals(type, "spot"))) && ((!java.util.Objects.equals(type, "swap"))))) && ((!java.util.Objects.equals(type, "margin"))))) {
             throw new NotSupported((((this.id + " ") + methodName) + "() not support this market type"));
         }
-        return new ArrayList<Object>(Arrays.asList(type, this.extend(request, paramsOmitted)));
+        return new Pair<>(type, this.extend(request, paramsOmitted));
     }
 
     public CompletableFuture<List<Object>> fetchTradeHistoryByType(String marketType, Map<String, Object> request) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradeHistoryByTypeCore(marketType, request)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchTradeHistoryByTypeCore(marketType, request));
     }
 
-    private Object fetchTradeHistoryByTypeCore(String marketType, Map<String, Object> request) {
+    private List<Object> fetchTradeHistoryByTypeCore(String marketType, Map<String, Object> request) {
         if (java.util.Objects.equals(marketType, "margin")) {
             return (this.privateGetMarginHistoryTrade(request)).join();
         } else if (java.util.Objects.equals(marketType, "swap")) {
@@ -803,7 +759,7 @@ public class Hitbtc extends HitbtcApi {
         String marketId = this.safeString(trade, "symbol");
         Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
         String symbol = this.safeSymbol(marketId, marketResolved, null, null);
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String feeCostString = this.safeString(trade, "fee");
         Boolean taker = this.safeBool(trade, "taker", null);
         String takerOrMaker = null;
@@ -846,18 +802,18 @@ public class Hitbtc extends HitbtcApi {
         return this.safeTrade(_m1, marketResolved);
     }
 
-    public CompletableFuture<List<Object>> fetchTransactionsHelper(String types, String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransactionsHelperCore(types, code, since, limit, parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Transaction>> fetchTransactionsHelper(String types, String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransactionsHelperCore(types, code, since, limit, params));
     }
 
-    private Object fetchTransactionsHelperCore(String types, String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchTransactionsHelperCore(String types, String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("types", types);
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("currencies", this.safeString(currency, "id"));
@@ -868,7 +824,7 @@ public class Hitbtc extends HitbtcApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        List<Object> response = (this.privateGetWalletTransactions(this.extend(request, parameters))).join();
+        List<Object> response = (this.privateGetWalletTransactions(this.extend(request, params))).join();
         //
         //     [
         //       {
@@ -893,7 +849,7 @@ public class Hitbtc extends HitbtcApi {
         //       }
         //     ]
         //
-        return this.parseTransactions(response, currency, since, limit, parameters);
+        return BaseExchange.toArray(this.parseTransactions(response, currency, since, limit, params), Transaction.class, Transaction::new);
     }
 
     public String parseTransactionStatus(String status) {
@@ -1001,84 +957,63 @@ public class Hitbtc extends HitbtcApi {
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchDepositsWithdrawals
      * @description fetch history of deposits and withdrawals
      * @see https://api.hitbtc.com/#get-transactions-history
      * @param {string} [code] unified currency code for the currency of the deposit/withdrawals, default is undefined
      * @param {int} [since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
      * @param {int} [limit] max number of deposit/withdrawals to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> transactions = (this.fetchTransactionsHelper("DEPOSIT,WITHDRAW", code, since, limit, parameters)).join();
-        return this.toArray(transactions);
+    private List<Transaction> fetchDepositsWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> transactions = (List<Object>) (Object) ((this.fetchTransactionsHelper("DEPOSIT,WITHDRAW", code, since, limit, params)).join());
+        return BaseExchange.toArray(this.toArray(transactions), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://api.hitbtc.com/#get-transactions-history
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> transactions = (this.fetchTransactionsHelper("DEPOSIT", code, since, limit, parameters)).join();
-        return this.toArray(transactions);
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> transactions = (List<Object>) (Object) ((this.fetchTransactionsHelper("DEPOSIT", code, since, limit, params)).join());
+        return BaseExchange.toArray(this.toArray(transactions), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://api.hitbtc.com/#get-transactions-history
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> transactions = (this.fetchTransactionsHelper("WITHDRAW", code, since, limit, parameters)).join();
-        return this.toArray(transactions);
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> transactions = (List<Object>) (Object) ((this.fetchTransactionsHelper("WITHDRAW", code, since, limit, params)).join());
+        return BaseExchange.toArray(this.toArray(transactions), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchOrderBooks
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data for multiple markets
      * @see https://api.hitbtc.com/#order-books
      * @param {string[]} [symbols] list of unified market symbols, all symbols fetched if undefined, default is undefined
      * @param {int} [limit] max number of entries per orderbook to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure} indexed by market symbol
      */
-    public CompletableFuture<OrderBooks> fetchOrderBooks(List<String> symbols, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBooksCore(symbols, limit, parameters)).thenApply(OrderBooks::new);
+    public CompletableFuture<OrderBooks> fetchOrderBooks(List<String> symbols, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBooksCore(symbols, limit, params));
     }
 
-    private Object fetchOrderBooksCore(List<String> symbols, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBooks fetchOrderBooksCore(List<String> symbols, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1090,7 +1025,7 @@ public class Hitbtc extends HitbtcApi {
         if (((limit) != null)) {
             (request).put("depth", limit);
         }
-        Map<String, Object> response = (this.publicGetPublicOrderbook(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetPublicOrderbook(this.extend(request, params))).join();
         Map<String, Object> result = new HashMap<String, Object>();
         List<String> marketIds = new ArrayList<String>((response).keySet());
         for (int i = 0; i < (int) ((long) (marketIds).size()); i++) {
@@ -1100,25 +1035,19 @@ public class Hitbtc extends HitbtcApi {
             Long timestamp = this.parse8601(this.safeString(orderbook, "timestamp"));
             (result).put(symbol, this.parseOrderBook(orderbook, symbol, timestamp, "bid", "ask", null, null, null));
         }
-        return result;
+        return new OrderBooks(result);
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://api.hitbtc.com/#order-books
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1128,9 +1057,9 @@ public class Hitbtc extends HitbtcApi {
         if (((limit) != null)) {
             (request).put("depth", limit);
         }
-        Map<String, Object> response = (this.publicGetPublicOrderbookSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetPublicOrderbookSymbol(this.extend(request, params))).join();
         Long timestamp = this.parse8601(this.safeString(response, "timestamp"));
-        return this.parseOrderBook(response, symbol, timestamp, "bid", "ask", null, null, null);
+        return new OrderBook(this.parseOrderBook(response, symbol, timestamp, "bid", "ask", null, null, null));
     }
 
     public Map<String, Object> parseTradingFee(Map<String, Object> fee, Map<String, Object> market) {
@@ -1156,21 +1085,16 @@ public class Hitbtc extends HitbtcApi {
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchTradingFee
      * @description fetch the trading fees for a market
      * @see https://api.hitbtc.com/#get-trading-commission
      * @see https://api.hitbtc.com/#get-trading-commission-2
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, parameters)).thenApply(TradingFeeInterface::new);
+    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, params));
     }
 
-    private Object fetchTradingFeeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFeeInterface fetchTradingFeeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1180,7 +1104,7 @@ public class Hitbtc extends HitbtcApi {
         if ((((!java.util.Objects.equals(((market) == null ? null : (market).get("type")), "spot"))) && ((!java.util.Objects.equals(((market) == null ? null : (market).get("type")), "swap"))))) {
             throw new NotSupported((this.id + " fetchTradingFee() not support this market type"));
         }
-        Map<String, Object> query = this.extend(request, parameters);
+        Map<String, Object> query = this.extend(request, params);
         Map<String, Object> response = (((java.util.Objects.equals(((market) == null ? null : (market).get("type")), "spot"))) ? ((this.privateGetSpotFeeSymbol(query)).join()) : ((this.privateGetFuturesFeeSymbol(query)).join()));
         //
         //     {
@@ -1188,28 +1112,25 @@ public class Hitbtc extends HitbtcApi {
         //         "make_rate":"0.0009"
         //     }
         //
-        return this.parseTradingFee(response, market);
+        return new TradingFeeInterface(this.parseTradingFee(response, market));
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchTradingFees
      * @description fetch the trading fees for multiple markets
      * @see https://api.hitbtc.com/#get-all-trading-commissions
      * @see https://api.hitbtc.com/#get-all-trading-commissions-2
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
-    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(parameters)).thenApply(TradingFees::new);
+    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(params));
     }
 
-    private Object fetchTradingFeesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFees fetchTradingFeesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTradingFees", (Map<String, Object>) null, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTradingFees", null, params, null);
         String marketType = _arr0.first();
         Map<String, Object> query = _arr0.second();
         if ((((!java.util.Objects.equals(marketType, "spot"))) && ((!java.util.Objects.equals(marketType, "swap"))))) {
@@ -1227,47 +1148,40 @@ public class Hitbtc extends HitbtcApi {
         //
         Map<String, Object> result = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (response).size()); i++) {
-            Map<String, Object> fee = this.parseTradingFee(this.extend(new HashMap<String, Object>(), this.safeDict(response, i, new HashMap<String, Object>())), (Map<String, Object>) null);
+            Map<String, Object> fee = this.parseTradingFee(this.extend(new HashMap<String, Object>(), this.safeDict(response, i, new HashMap<String, Object>())), null);
             String symbol = this.safeString(fee, "symbol");
             if (((symbol) != null)) {
                 (result).put(symbol, fee);
             }
         }
-        return result;
+        return new TradingFees(result);
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://api.hitbtc.com/#candles
      * @see https://api.hitbtc.com/#futures-index-price-candles
      * @see https://api.hitbtc.com/#futures-mark-price-candles
      * @see https://api.hitbtc.com/#futures-premium-index-candles
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest funding rate
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOHLCV", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 1000L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 1000L)).join()), OHLCV.class, OHLCV::new);
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1312,15 +1226,15 @@ public class Hitbtc extends HitbtcApi {
         //         },
         //     ]
         //
-        List<Object> ohlcvs = (List<Object>) (Object) (this.toArray(response));
-        return this.parseOHLCVs(ohlcvs, market, timeframe, since, limit, false);
+        List<Object> ohlcvs = this.toArray(response);
+        return BaseExchange.toArray(this.parseOHLCVs(ohlcvs, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
     }
 
     public CompletableFuture<List<Object>> fetchCandlesByPrice(String price, Map<String, Object> request) {
-        return BaseExchange.supplyAsync(() -> this.fetchCandlesByPriceCore(price, request)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchCandlesByPriceCore(price, request));
     }
 
-    private Object fetchCandlesByPriceCore(String price, Map<String, Object> request) {
+    private List<Object> fetchCandlesByPriceCore(String price, Map<String, Object> request) {
         if (java.util.Objects.equals(price, "mark")) {
             return (this.publicGetPublicFuturesCandlesMarkPriceSymbol(request)).join();
         } else if (java.util.Objects.equals(price, "index")) {
@@ -1359,30 +1273,23 @@ public class Hitbtc extends HitbtcApi {
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchClosedOrders
      * @description fetches information on multiple closed orders made by the user
      * @see https://api.hitbtc.com/#spot-orders-history
      * @see https://api.hitbtc.com/#futures-orders-history
      * @see https://api.hitbtc.com/#margin-orders-history
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] 'cross' or 'isolated' only 'isolated' is supported
      * @param {bool} [params.margin] true for fetching margin orders
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
             market = this.market(symbol);
@@ -1394,9 +1301,9 @@ public class Hitbtc extends HitbtcApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        List<Object> _arr0 = this.prepareTradingRequest("fetchClosedOrders", market, request, parameters);
-        String marketType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.prepareTradingRequest("fetchClosedOrders", market, request, params);
+        String marketType = _arr0.first();
+        Map<String, Object> query = _arr0.second();
         List<Object> response = (this.fetchOrderHistoryByType(marketType, query)).join();
         List<Object> parsed = this.parseOrders(response, market, since, limit, new HashMap<String, Object>());
         List<Object> result = new ArrayList<Object>();
@@ -1406,14 +1313,14 @@ public class Hitbtc extends HitbtcApi {
                 (result).add(((parsed) == null || (i) < 0 || (i) >= (parsed).size() ? null : (parsed).get(i)));
             }
         }
-        return result;
+        return BaseExchange.toArray(result, Order.class, Order::new);
     }
 
     public CompletableFuture<List<Object>> fetchOrderHistoryByType(String marketType, Map<String, Object> request) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderHistoryByTypeCore(marketType, request)).thenApply(res -> (List<Object>) res);
+        return BaseExchange.supplyAsync(() -> this.fetchOrderHistoryByTypeCore(marketType, request));
     }
 
-    private Object fetchOrderHistoryByTypeCore(String marketType, Map<String, Object> request) {
+    private List<Object> fetchOrderHistoryByTypeCore(String marketType, Map<String, Object> request) {
         if (java.util.Objects.equals(marketType, "margin")) {
             return (this.privateGetMarginHistoryOrder(request)).join();
         } else if (java.util.Objects.equals(marketType, "swap")) {
@@ -1423,37 +1330,31 @@ public class Hitbtc extends HitbtcApi {
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://api.hitbtc.com/#spot-orders-history
      * @see https://api.hitbtc.com/#futures-orders-history
      * @see https://api.hitbtc.com/#margin-orders-history
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] 'cross' or 'isolated' only 'isolated' is supported
      * @param {bool} [params.margin] true for fetching a margin order
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("client_order_id", id);
-        List<Object> _arr0 = this.prepareTradingRequest("fetchOrder", market, request, parameters);
-        String marketType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.prepareTradingRequest("fetchOrder", market, request, params);
+        String marketType = _arr0.first();
+        Map<String, Object> query = _arr0.second();
         List<Object> response = (this.fetchOrderHistoryByType(marketType, query)).join();
         //
         //     [
@@ -1474,43 +1375,35 @@ public class Hitbtc extends HitbtcApi {
         //       }
         //     ]
         //
-        return this.parseOrder(this.safeDict(response, 0L, new HashMap<String, Object>()), market);
+        return new Order(this.parseOrder(this.safeDict(response, 0L, new HashMap<String, Object>()), market));
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchOrderTrades
      * @description fetch all the trades made from a single order
      * @see https://api.hitbtc.com/#spot-trades-history
      * @see https://api.hitbtc.com/#futures-trades-history
      * @see https://api.hitbtc.com/#margin-trades-history
-     * @param {string} id order id
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] 'cross' or 'isolated' only 'isolated' is supported
      * @param {bool} [params.margin] true for fetching margin trades
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, params));
     }
 
-    private Object fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("order_id", id);
-        List<Object> _arr0 = this.prepareTradingRequest("fetchOrderTrades", market, request, parameters);
-        String marketType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.prepareTradingRequest("fetchOrderTrades", market, request, params);
+        String marketType = _arr0.first();
+        Map<String, Object> query = _arr0.second();
         List<Object> response = (this.fetchTradeHistoryByType(marketType, query)).join();
         //
         // Spot
@@ -1550,45 +1443,39 @@ public class Hitbtc extends HitbtcApi {
         //         }
         //     ]
         //
-        return this.parseTrades(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(response, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://api.hitbtc.com/#get-all-active-spot-orders
      * @see https://api.hitbtc.com/#get-active-futures-orders
      * @see https://api.hitbtc.com/#get-active-margin-orders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] 'cross' or 'isolated' only 'isolated' is supported
      * @param {bool} [params.margin] true for fetching open margin orders
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
         }
-        List<Object> _arr0 = this.prepareTradingRequest("fetchOpenOrders", market, request, parameters);
-        String marketType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.prepareTradingRequest("fetchOpenOrders", market, request, params);
+        String marketType = _arr0.first();
+        Map<String, Object> query = _arr0.second();
         if (java.util.Objects.equals(marketType, "margin")) {
             List<Object> orders = (this.privateGetMarginOrder(query)).join();
-            return this.parseOrders(orders, market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseOrders(orders, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
         }
         List<Object> response = (((java.util.Objects.equals(marketType, "spot"))) ? ((this.privateGetSpotOrder(query)).join()) : ((this.privateGetFuturesOrder(query)).join()));
         //
@@ -1610,138 +1497,123 @@ public class Hitbtc extends HitbtcApi {
         //       }
         //     ]
         //
-        return this.parseOrders(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(response, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchOpenOrder
      * @description fetch an open order by it's id
      * @see https://api.hitbtc.com/#get-active-spot-order
      * @see https://api.hitbtc.com/#get-active-futures-order
      * @see https://api.hitbtc.com/#get-active-margin-order
-     * @param {string} id order id
      * @param {string} symbol unified market symbol, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] 'cross' or 'isolated' only 'isolated' is supported
      * @param {bool} [params.margin] true for fetching an open margin order
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOpenOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrderCore(id, symbol, parameters)).thenApply(res -> res == null ? null : new Order(res));
+    public CompletableFuture<Order> fetchOpenOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrderCore(id, symbol, params));
     }
 
-    private Object fetchOpenOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOpenOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("client_order_id", id);
-        List<Object> _arr0 = this.prepareTradingRequest("fetchOpenOrder", market, request, parameters);
-        String marketType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.prepareTradingRequest("fetchOpenOrder", market, request, params);
+        String marketType = _arr0.first();
+        Map<String, Object> query = _arr0.second();
         if (java.util.Objects.equals(marketType, "margin")) {
             Map<String, Object> order = (this.privateGetMarginOrderClientOrderId(query)).join();
-            return this.parseOrder(order, market);
+            return new Order(this.parseOrder(order, market));
         }
         Map<String, Object> response = (((java.util.Objects.equals(marketType, "spot"))) ? ((this.privateGetSpotOrderClientOrderId(query)).join()) : ((this.privateGetFuturesOrderClientOrderId(query)).join()));
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     /**
-     * @method
-     * @name hitbtc#cancelAllOrders
      * @description cancel all open orders
      * @see https://api.hitbtc.com/#cancel-all-spot-orders
      * @see https://api.hitbtc.com/#cancel-futures-orders
      * @see https://api.hitbtc.com/#cancel-all-margin-orders
      * @param {string} [symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] 'cross' or 'isolated' only 'isolated' is supported
      * @param {bool} [params.margin] true for canceling margin orders
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
         }
-        List<Object> _arr0 = this.prepareTradingRequest("cancelAllOrders", market, request, parameters);
-        String marketType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.prepareTradingRequest("cancelAllOrders", market, request, params);
+        String marketType = _arr0.first();
+        Map<String, Object> query = _arr0.second();
         if (java.util.Objects.equals(marketType, "margin")) {
             List<Object> orders = (this.privateDeleteMarginOrder(query)).join();
-            return this.parseOrders(orders, market, null, null, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseOrders(orders, market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
         }
         List<Object> response = (((java.util.Objects.equals(marketType, "spot"))) ? ((this.privateDeleteSpotOrder(query)).join()) : ((this.privateDeleteFuturesOrder(query)).join()));
-        return this.parseOrders(response, market, null, null, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(response, market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name hitbtc#cancelOrder
      * @description cancels an open order
      * @see https://api.hitbtc.com/#cancel-spot-order
      * @see https://api.hitbtc.com/#cancel-futures-order
      * @see https://api.hitbtc.com/#cancel-margin-order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] 'cross' or 'isolated' only 'isolated' is supported
      * @param {bool} [params.margin] true for canceling a margin order
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("client_order_id", id);
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        List<Object> _arr0 = this.prepareTradingRequest("cancelOrder", market, request, parameters);
-        String marketType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.prepareTradingRequest("cancelOrder", market, request, params);
+        String marketType = _arr0.first();
+        Map<String, Object> query = _arr0.second();
         if (java.util.Objects.equals(marketType, "margin")) {
             Map<String, Object> order = (this.privateDeleteMarginOrderClientOrderId(query)).join();
-            return this.parseOrder(order, market);
+            return new Order(this.parseOrder(order, market));
         }
         Map<String, Object> response = (((java.util.Objects.equals(marketType, "spot"))) ? ((this.privateDeleteSpotOrderClientOrderId(query)).join()) : ((this.privateDeleteFuturesOrderClientOrderId(query)).join()));
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
-    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("client_order_id", id);
         request.put("quantity", this.amountToPrecision(symbol, amount));
@@ -1754,73 +1626,68 @@ public class Hitbtc extends HitbtcApi {
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        List<Object> _arr0 = this.prepareTradingRequest("editOrder", market, request, parameters);
-        String marketType = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        Map<String, Object> query = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, Map<String, Object>> _arr0 = this.prepareTradingRequest("editOrder", market, request, params);
+        String marketType = _arr0.first();
+        Map<String, Object> query = _arr0.second();
         if (java.util.Objects.equals(marketType, "margin")) {
             Map<String, Object> order = (this.privatePatchMarginOrderClientOrderId(query)).join();
-            return this.parseOrder(order, market);
+            return new Order(this.parseOrder(order, market));
         }
         Map<String, Object> response = (((java.util.Objects.equals(marketType, "spot"))) ? ((this.privatePatchSpotOrderClientOrderId(query)).join()) : ((this.privatePatchFuturesOrderClientOrderId(query)).join()));
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     /**
-     * @method
-     * @name hitbtc#createOrder
      * @description create a trade order
      * @see https://api.hitbtc.com/#create-new-spot-order
      * @see https://api.hitbtc.com/#create-margin-order
      * @see https://api.hitbtc.com/#create-futures-order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] 'cross' or 'isolated' only 'isolated' is supported for spot-margin, swap supports both, default is 'cross'
      * @param {bool} [params.margin] true for creating a margin order
      * @param {float} [params.triggerPrice] The price at which a trigger order is triggered at
      * @param {bool} [params.postOnly] if true, the order will only be posted to the order book and not executed immediately
      * @param {string} [params.timeInForce] "GTC", "IOC", "FOK", "Day", "GTD"
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("createOrder", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("createOrder", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<String, Map<String, Object>> _arr1 = this.handleMarginModeAndParams("createOrder", paramsMarketType, null);
         String marginMode = _arr1.first();
         Map<String, Object> paramsMarginMode = _arr1.second();
-        List<Object> _arr2 = this.createOrderRequest(market, marketType, type, side, amount, price, marginMode, paramsMarginMode);
-        Map<String, Object> request = (Map<String, Object>) (Object) ((_arr2 == null || 0 >= _arr2.size() ? null : _arr2.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr2 == null || 1 >= _arr2.size() ? null : _arr2.get(1)));
+        Pair<Map<String, Object>, Map<String, Object>> _arr2 = this.createOrderRequest(market, marketType, type, side, amount, price, marginMode, paramsMarginMode);
+        Map<String, Object> request = _arr2.first();
+        Map<String, Object> paramsValue = _arr2.second();
         Map<String, Object> query = this.extend(request, paramsValue);
         if (java.util.Objects.equals(marketType, "swap")) {
             Map<String, Object> order = (this.privatePostFuturesOrder(query)).join();
-            return this.parseOrder(order, market);
+            return new Order(this.parseOrder(order, market));
         }
         Boolean isMargin = (((java.util.Objects.equals(marketType, "margin"))) || ((((marginMode) != null))));
         Map<String, Object> response = (((Boolean.TRUE.equals(isMargin))) ? ((this.privatePostMarginOrder(query)).join()) : ((this.privatePostSpotOrder(query)).join()));
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
-    public List<Object> createOrderRequest(Map<String, Object> market, String marketType, String type, String side, Object amount, Object price, String marginMode, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Pair<Map<String, Object>, Map<String, Object>> createOrderRequest(Map<String, Object> market, String marketType, String type, String side, Object amount, Object price, String marginMode, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Boolean isLimit = (java.util.Objects.equals(type, "limit"));
-        Boolean reduceOnly = this.safeBool(parameters, "reduceOnly", null);
-        String timeInForce = this.safeString(parameters, "timeInForce");
-        Double triggerPrice = this.safeNumberN(parameters, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice", "stop_price")), null);
-        Boolean isPostOnly = this.isPostOnly(java.util.Objects.equals(type, "market"), false, parameters);
+        Boolean reduceOnly = this.safeBool(params, "reduceOnly", null);
+        String timeInForce = this.safeString(params, "timeInForce");
+        Double triggerPrice = this.safeNumberN(params, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice", "stop_price")), null);
+        Boolean isPostOnly = this.isPostOnly(java.util.Objects.equals(type, "market"), false, params);
         String resolvedMarketType = this.safeString(market, "type");
         String marketSymbol = this.safeString(market, "symbol");
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1850,7 +1717,7 @@ public class Hitbtc extends HitbtcApi {
             (request).put("price", this.priceToPrecision(marketSymbol, price));
         }
         if ((java.util.Objects.equals(timeInForce, "GTD"))) {
-            String expireTime = this.safeString(parameters, "expire_time");
+            String expireTime = this.safeString(params, "expire_time");
             if (((expireTime) == null)) {
                 throw new ExchangeError((this.id + " createOrder() requires an expire_time parameter for a GTD order"));
             }
@@ -1865,12 +1732,12 @@ public class Hitbtc extends HitbtcApi {
         } else if ((((((((java.util.Objects.equals(type, "stopLimit"))) || ((java.util.Objects.equals(type, "stopMarket"))))) || ((java.util.Objects.equals(type, "takeProfitLimit"))))) || ((java.util.Objects.equals(type, "takeProfitMarket"))))) {
             throw new ExchangeError((this.id + " createOrder() requires a triggerPrice parameter for stop-loss and take-profit orders"));
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("triggerPrice", "timeInForce", "stopPrice", "stop_price", "reduceOnly", "postOnly")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("triggerPrice", "timeInForce", "stopPrice", "stop_price", "reduceOnly", "postOnly")));
         if (java.util.Objects.equals(marketType, "swap")) {
             // set default margin mode to cross
             (request).put("margin_mode", (((((marginMode) == null))) ? ("cross") : (marginMode)));
         }
-        return new ArrayList<Object>(Arrays.asList(request, paramsOmitted));
+        return new Pair<>(request, paramsOmitted);
     }
 
     public String parseOrderStatus(String status) {
@@ -1976,7 +1843,7 @@ public class Hitbtc extends HitbtcApi {
         String symbol = this.safeSymbol(marketId, marketResolved, null, null);
         Boolean postOnly = this.safeBool(order, "post_only", null);
         String timeInForce = this.safeString(order, "time_in_force");
-        List<Object> rawTrades = (List<Object>) (Object) (this.safeList(order, "trades", (List<Object>) null));
+        List<Object> rawTrades = this.safeList(order, "trades", null);
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", order);
         _m0.put("id", id);
@@ -2007,25 +1874,21 @@ public class Hitbtc extends HitbtcApi {
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchMarginModes
      * @description fetches margin mode of the user
      * @see https://api.hitbtc.com/#get-margin-position-parameters
      * @see https://api.hitbtc.com/#get-futures-position-parameters
      * @param {string[]} symbols unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [margin mode structures]{@link https://docs.ccxt.com/?id=margin-mode-structure}
      */
-    public CompletableFuture<MarginModes> fetchMarginModes(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarginModesCore(symbols, parameters)).thenApply(MarginModes::new);
+    public CompletableFuture<MarginModes> fetchMarginModes(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarginModesCore(symbols, params));
     }
 
-    private Object fetchMarginModesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginModes fetchMarginModesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         if (((symbolsNormalized) != null)) {
             Long normalizedLength = Long.valueOf((long) (symbolsNormalized).size());
@@ -2033,7 +1896,7 @@ public class Hitbtc extends HitbtcApi {
                 market = this.market(((symbolsNormalized) == null || (0) < 0 || (0) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(0)));
             }
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchMarginMode", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchMarginMode", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if (java.util.Objects.equals(marketType, "margin")) {
@@ -2055,8 +1918,8 @@ public class Hitbtc extends HitbtcApi {
             //         }]
             //     }
             //
-            List<Object> config = (List<Object>) (Object) (this.safeList(response, "config", new ArrayList<Object>()));
-            return this.parseMarginModes(config, symbolsNormalized, "symbol", null);
+            List<Object> config = this.safeList(response, "config", new ArrayList<Object>());
+            return new MarginModes(this.parseMarginModes(config, symbolsNormalized, "symbol", null));
         } else if (java.util.Objects.equals(marketType, "swap")) {
             Map<String, Object> response2 = (this.privateGetFuturesConfig(paramsMarketType)).join();
             //
@@ -2076,8 +1939,8 @@ public class Hitbtc extends HitbtcApi {
             //         }]
             //     }
             //
-            List<Object> config2 = (List<Object>) (Object) (this.safeList(response2, "config", new ArrayList<Object>()));
-            return this.parseMarginModes(config2, symbolsNormalized, "symbol", null);
+            List<Object> config2 = this.safeList(response2, "config", new ArrayList<Object>());
+            return new MarginModes(this.parseMarginModes(config2, symbolsNormalized, "symbol", null));
         }
         throw new BadSymbol((this.id + " fetchMarginModes () supports swap contracts and margin only"));
     }
@@ -2092,23 +1955,18 @@ public class Hitbtc extends HitbtcApi {
     }
 
     /**
-     * @method
-     * @name hitbtc#transfer
      * @description transfer currency internally between wallets on the same account
      * @see https://api.hitbtc.com/#transfer-between-wallet-and-exchange
-     * @param {string} code unified currency code
      * @param {float} amount amount to transfer
      * @param {string} fromAccount account to transfer from
      * @param {string} toAccount account to transfer to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, parameters)).thenApply(TransferEntry::new);
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, params));
     }
 
-    private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TransferEntry transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // account can be "spot", "wallet", or "derivatives"
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -2128,7 +1986,7 @@ public class Hitbtc extends HitbtcApi {
         request.put("amount", requestAmount);
         request.put("source", fromId);
         request.put("destination", toId);
-        Map<String, Object> response = (this.privatePostWalletTransfer(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostWalletTransfer(this.extend(request, params))).join();
         //
         //     [
         //         "2db6ebab-fb26-4537-9ef8-1a689472d235"
@@ -2137,7 +1995,7 @@ public class Hitbtc extends HitbtcApi {
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("id", this.safeString(response, 0L));
         _m0.put("info", response);
-        return this.extend(this.parseTransfer(new HashMap<String, Object>(), currency), _m0);
+        return new TransferEntry(this.extend(this.parseTransfer(new HashMap<String, Object>(), currency), _m0));
     }
 
     public Map<String, Object> parseTransfer(Map<String, Object> transfer, Map<String, Object> currency) {
@@ -2161,12 +2019,12 @@ public class Hitbtc extends HitbtcApi {
         return _m0;
     }
 
-    public CompletableFuture<Map<String, Object>> convertCurrencyNetwork(String code, Double amount, String fromNetwork, String toNetwork, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.convertCurrencyNetworkCore(code, amount, fromNetwork, toNetwork, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> convertCurrencyNetwork(String code, Double amount, String fromNetwork, String toNetwork, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.convertCurrencyNetworkCore(code, amount, fromNetwork, toNetwork, params));
     }
 
-    private Object convertCurrencyNetworkCore(String code, Double amount, String fromNetwork, String toNetwork, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> convertCurrencyNetworkCore(String code, Double amount, String fromNetwork, String toNetwork, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2191,7 +2049,7 @@ public class Hitbtc extends HitbtcApi {
         request.put("from_currency", fromNetworkValue2);
         request.put("to_currency", toNetworkValue2);
         request.put("amount", this.currencyToPrecision(code, amount, null));
-        List<Object> response = (this.privatePostWalletConvert(this.extend(request, parameters))).join();
+        List<Object> response = (this.privatePostWalletConvert(this.extend(request, params))).join();
         // {"result":["587a1868-e62d-4d8e-b27c-dbdb2ee96149","e168df74-c041-41f2-b76c-e43e4fed5bc7"]}
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
@@ -2199,24 +2057,19 @@ public class Hitbtc extends HitbtcApi {
     }
 
     /**
-     * @method
-     * @name hitbtc#withdraw
      * @description make a withdrawal
      * @see https://api.hitbtc.com/#withdraw-crypto
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "tag", null));
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "tag", null));
         String tagWithdrawTag = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsWithdrawTag = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((this.markets) == null)) {
@@ -2255,28 +2108,24 @@ public class Hitbtc extends HitbtcApi {
         //         "id":"084cfcd5-06b9-4826-882e-fdb75ec3625d"
         //     }
         //
-        return this.parseTransaction(response, currency);
+        return new Transaction(this.parseTransaction(response, currency));
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchFundingRates
      * @description fetches funding rates for multiple markets
      * @see https://api.hitbtc.com/#futures-info
      * @param {string[]} symbols unified symbols of the markets to fetch the funding rates for, all market funding rates are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, parameters)).thenApply(FundingRates::new);
+    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, params));
     }
 
-    private Object fetchFundingRatesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRates fetchFundingRatesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         if (((symbolsNormalized) != null)) {
@@ -2287,7 +2136,7 @@ public class Hitbtc extends HitbtcApi {
                 (request).put("symbols", String.join(",", queryMarketIds));
             }
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchFundingRates", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchFundingRates", market, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if (!java.util.Objects.equals(type, "swap")) {
@@ -2324,38 +2173,34 @@ public class Hitbtc extends HitbtcApi {
             Map<String, Object> fundingRate = this.parseFundingRate(rawFundingRate, marketInner);
             (fundingRates).put(symbol, fundingRate);
         }
-        return this.indexBy(this.filterByArray(fundingRates, "symbol", symbolsNormalized, false), "symbol");
+        return new FundingRates(this.indexBy(this.filterByArray(fundingRates, "symbol", symbolsNormalized, false), "symbol"));
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchFundingRateHistory
      * @see https://api.hitbtc.com/#funding-history
      * @description fetches historical funding rate prices
      * @param {string} symbol unified symbol of the market to fetch the funding rate history for
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest funding rate
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
-    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingRateHistory::new).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingRateHistory> fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchFundingRateHistory", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDynamic("fetchFundingRateHistory", this::fetchFundingRateHistory, symbol, since, limit, paramsPaginate, 1000L, true)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDynamic("fetchFundingRateHistory", this::fetchFundingRateHistory, symbol, since, limit, paramsPaginate, 1000L, true)).join()), FundingRateHistory.class, FundingRateHistory::new);
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.handleUntilOption("till", request, paramsPaginate, 1.0);
         Map<String, Object> requestUntil = _arr1.first();
@@ -2391,7 +2236,7 @@ public class Hitbtc extends HitbtcApi {
         for (int i = 0; i < (int) ((long) (contracts).size()); i++) {
             String marketId = ((contracts) == null || (i) < 0 || (i) >= (contracts).size() ? null : (contracts).get(i));
             Map<String, Object> marketInner = this.safeMarket(marketId, null, null, null);
-            List<Object> fundingRateData = (List<Object>) (Object) (this.safeList(response, marketId, new ArrayList<Object>()));
+            List<Object> fundingRateData = this.safeList(response, marketId, new ArrayList<Object>());
             for (int j = 0; j < (int) ((long) (fundingRateData).size()); j++) {
                 Object entry = ((fundingRateData) == null || (j) < 0 || (j) >= (fundingRateData).size() ? null : (fundingRateData).get(j));
                 String symbolInner = this.safeSymbol(((marketInner) == null ? null : (marketInner).get("symbol")), null, null, null);
@@ -2406,33 +2251,29 @@ public class Hitbtc extends HitbtcApi {
                 (rates).add(_m2);
             }
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(rates, "timestamp"));
+        List<Object> sorted = this.sortBy(rates, "timestamp");
         String symbolResolved = (String) ((((((market) == null))) ? (symbol) : (((market) == null ? null : (market).get("symbol")))));
-        return this.filterBySymbolSinceLimit(sorted, symbolResolved, since, limit, false);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(sorted, symbolResolved, since, limit, false), FundingRateHistory.class, FundingRateHistory::new);
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchPositions
      * @description fetch all open positions
      * @see https://api.hitbtc.com/#get-futures-margin-accounts
      * @see https://api.hitbtc.com/#get-all-margin-accounts
      * @param {string[]|undefined} symbols not used by fetchPositions ()
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] 'cross' or 'isolated' only 'isolated' is supported, defaults to spot-margin endpoint if this is set
      * @param {bool} [params.margin] true for fetching spot-margin positions
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchPositions", (Map<String, Object>) null, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchPositions", null, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<String, Map<String, Object>> _arr1 = this.handleMarginModeAndParams("fetchPositions", paramsMarketType, null);
@@ -2478,37 +2319,33 @@ public class Hitbtc extends HitbtcApi {
         //
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (response).size()); i++) {
-            Map<String, Object> position = this.parsePosition(this.safeDict(response, i, new HashMap<String, Object>()), (Map<String, Object>) null);
+            Map<String, Object> position = this.parsePosition(this.safeDict(response, i, new HashMap<String, Object>()), null);
             (result).add(position);
         }
-        return result;
+        return BaseExchange.toArray(result, Position.class, Position::new);
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchPosition
      * @description fetch data on a single open contract trade position
      * @see https://api.hitbtc.com/#get-futures-margin-account
      * @see https://api.hitbtc.com/#get-isolated-margin-account
      * @param {string} symbol unified market symbol of the market the position is held in, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] 'cross' or 'isolated' only 'isolated' is supported, defaults to spot-margin endpoint if this is set
      * @param {bool} [params.margin] true for fetching a spot-margin position
-     * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, parameters)).thenApply(Position::new);
+    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, params));
     }
 
-    private Object fetchPositionCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Position fetchPositionCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchPosition", (Map<String, Object>) null, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchPosition", null, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<String, Map<String, Object>> _arr1 = this.handleMarginModeAndParams("fetchPosition", paramsMarketType, null);
@@ -2553,7 +2390,7 @@ public class Hitbtc extends HitbtcApi {
         //         },
         //     ]
         //
-        return this.parsePosition(response, market);
+        return new Position(this.parsePosition(response, market));
     }
 
     public Map<String, Object> parsePosition(Map<String, Object> position, Map<String, Object> market) {
@@ -2592,20 +2429,20 @@ public class Hitbtc extends HitbtcApi {
         String marginMode = this.safeString(position, "type");
         Double leverage = this.safeNumber(position, "leverage", null);
         String datetime = this.safeString(position, "updated_at");
-        List<Object> positions = (List<Object>) (Object) (this.safeList(position, "positions", new ArrayList<Object>()));
+        List<Object> positions = this.safeList(position, "positions", new ArrayList<Object>());
         Double liquidationPrice = null;
         Double entryPrice = null;
         Double contracts = null;
         for (int i = 0; i < (int) ((long) (positions).size()); i++) {
-            Map<String, Object> entry = this.safeDict(positions, i, (Map<String, Object>) null);
+            Map<String, Object> entry = this.safeDict(positions, i, null);
             liquidationPrice = this.safeNumber(entry, "price_liquidation", null);
             entryPrice = this.safeNumber(entry, "price_entry", null);
             contracts = this.safeNumber(entry, "quantity", null);
         }
-        List<Object> currencies = (List<Object>) (Object) (this.safeList(position, "currencies", new ArrayList<Object>()));
+        List<Object> currencies = this.safeList(position, "currencies", new ArrayList<Object>());
         Double collateral = null;
         for (int i2 = 0; i2 < (int) ((long) (currencies).size()); i2++) {
-            Map<String, Object> entry2 = this.safeDict(currencies, i2, (Map<String, Object>) null);
+            Map<String, Object> entry2 = this.safeDict(currencies, i2, null);
             collateral = this.safeNumber(entry2, "margin_balance", null);
         }
         String marketId = this.safeString(position, "symbol");
@@ -2671,31 +2508,28 @@ public class Hitbtc extends HitbtcApi {
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchOpenInterests
      * @description Retrieves the open interest for a list of symbols
      * @see https://api.hitbtc.com/#futures-info
      * @param {string[]} [symbols] a list of unified CCXT market symbols
      * @param {object} [params] exchange specific parameters
-     * @returns {object[]} a list of [open interest structures]{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    public CompletableFuture<OpenInterests> fetchOpenInterests(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestsCore(symbols, parameters)).thenApply(OpenInterests::new);
+    public CompletableFuture<OpenInterests> fetchOpenInterests(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestsCore(symbols, params));
     }
 
-    private Object fetchOpenInterestsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OpenInterests fetchOpenInterestsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        List<String> marketIds = (List<String>) null;
+        List<String> marketIds = null;
         if (((symbolsNormalized) != null)) {
             marketIds = this.marketIds(symbolsNormalized);
             (request).put("symbols", String.join(",", marketIds));
         }
-        Map<String, Object> response = (this.publicGetPublicFuturesInfo(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetPublicFuturesInfo(this.extend(request, params))).join();
         //
         //     {
         //         "BTCUSDT_PERP": {
@@ -2721,24 +2555,22 @@ public class Hitbtc extends HitbtcApi {
             Map<String, Object> openInterest = this.safeDict(response, marketId, new HashMap<String, Object>());
             (results).add(this.parseOpenInterest(openInterest, marketInner));
         }
-        return this.indexBy(this.filterByArray(results, "symbol", symbolsNormalized, false), "symbol");
+        return new OpenInterests(this.indexBy(this.filterByArray(results, "symbol", symbolsNormalized, false), "symbol"));
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchOpenInterest
      * @description Retrieves the open interest of a derivative trading pair
      * @see https://api.hitbtc.com/#futures-info
      * @param {string} symbol Unified CCXT market symbol
      * @param {object} [params] exchange specific parameters
      * @returns {object} an open interest structure{@link https://docs.ccxt.com/?id=interest-history-structure}
      */
-    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, parameters)).thenApply(OpenInterest::new);
+    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, params));
     }
 
-    private Object fetchOpenInterestCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OpenInterest fetchOpenInterestCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2748,7 +2580,7 @@ public class Hitbtc extends HitbtcApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetPublicFuturesInfoSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetPublicFuturesInfoSymbol(this.extend(request, params))).join();
         //
         //     {
         //         "contract_type": "perpetual",
@@ -2764,24 +2596,19 @@ public class Hitbtc extends HitbtcApi {
         //         "timestamp": "2022-03-22T08:08:26.687Z"
         //     }
         //
-        return this.parseOpenInterest(response, market);
+        return new OpenInterest(this.parseOpenInterest(response, market));
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchFundingRate
      * @description fetch the current funding rate
      * @see https://api.hitbtc.com/#futures-info
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, params));
     }
 
-    private Object fetchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2791,7 +2618,7 @@ public class Hitbtc extends HitbtcApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetPublicFuturesInfoSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetPublicFuturesInfoSymbol(this.extend(request, params))).join();
         //
         //     {
         //         "contract_type": "perpetual",
@@ -2807,7 +2634,7 @@ public class Hitbtc extends HitbtcApi {
         //         "timestamp": "2022-03-22T08:08:26.687Z"
         //     }
         //
-        return this.parseFundingRate(response, market);
+        return new FundingRate(this.parseFundingRate(response, market));
     }
 
     public Map<String, Object> parseFundingRate(Map<String, Object> contract, Map<String, Object> market) {
@@ -2850,17 +2677,17 @@ public class Hitbtc extends HitbtcApi {
         return _m0;
     }
 
-    public CompletableFuture<Map<String, Object>> modifyMarginHelper(String symbol, Double amount, String type, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, type, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<MarginModification> modifyMarginHelper(String symbol, Double amount, String type, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, type, params));
     }
 
-    private Object modifyMarginHelperCore(String symbol, Double amount, String type, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginModification modifyMarginHelperCore(String symbol, Double amount, String type, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        String leverage = this.safeString(parameters, "leverage");
+        String leverage = this.safeString(params, "leverage");
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("swap")))) {
             if (((leverage) == null)) {
                 throw new ArgumentsRequired((this.id + " modifyMarginHelper() requires a leverage parameter for swap markets"));
@@ -2874,7 +2701,7 @@ public class Hitbtc extends HitbtcApi {
         if (((leverage) != null)) {
             (request).put("leverage", leverage);
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("modifyMarginHelper", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("modifyMarginHelper", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Pair<String, Map<String, Object>> _arr1 = this.handleMarginModeAndParams("modifyMarginHelper", paramsMarketType, null);
@@ -2908,7 +2735,7 @@ public class Hitbtc extends HitbtcApi {
         Map<String, Object> _m2 = new HashMap<String, Object>();
         _m2.put("amount", parsedAmount);
         _m2.put("type", type);
-        return this.extend(this.parseMarginModification(response, market), _m2);
+        return new MarginModification(this.extend(this.parseMarginModification(response, market), _m2));
     }
 
     public Map<String, Object> parseMarginModification(Map<String, Object> data, Map<String, Object> market) {
@@ -2932,8 +2759,8 @@ public class Hitbtc extends HitbtcApi {
         //         "positions": null
         //     }
         //
-        List<Object> currencies = (List<Object>) (Object) (this.safeList(data, "currencies", new ArrayList<Object>()));
-        Map<String, Object> currencyInfo = this.safeDict(currencies, 0L, (Map<String, Object>) null);
+        List<Object> currencies = this.safeList(data, "currencies", new ArrayList<Object>());
+        Map<String, Object> currencyInfo = this.safeDict(currencies, 0L, null);
         String datetime = this.safeString(data, "updated_at");
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", data);
@@ -2950,77 +2777,62 @@ public class Hitbtc extends HitbtcApi {
     }
 
     /**
-     * @method
-     * @name hitbtc#reduceMargin
      * @description remove margin from a position
      * @see https://api.hitbtc.com/#create-update-margin-account-2
      * @see https://api.hitbtc.com/#create-update-margin-account
-     * @param {string} symbol unified market symbol
      * @param {float} amount the amount of margin to remove
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] 'cross' or 'isolated' only 'isolated' is supported, defaults to the spot-margin endpoint if this is set
      * @param {bool} [params.margin] true for reducing spot-margin
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
-    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, params));
     }
 
-    private Object reduceMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginModification reduceMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (!java.util.Objects.equals(this.numberToString(amount), "0")) {
             throw new BadRequest((this.id + " reduceMargin() on hitbtc requires the amount to be 0 and that will remove the entire margin amount"));
         }
-        return (this.modifyMarginHelper(symbol, amount, "reduce", parameters)).join();
+        return new MarginModification((this.modifyMarginHelper(symbol, amount, "reduce", params)).join());
     }
 
     /**
-     * @method
-     * @name hitbtc#addMargin
      * @description add margin
      * @see https://api.hitbtc.com/#create-update-margin-account-2
      * @see https://api.hitbtc.com/#create-update-margin-account
-     * @param {string} symbol unified market symbol
      * @param {float} amount amount of margin to add
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] 'cross' or 'isolated' only 'isolated' is supported, defaults to the spot-margin endpoint if this is set
      * @param {bool} [params.margin] true for adding spot-margin
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
-    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, params));
     }
 
-    private Object addMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.modifyMarginHelper(symbol, amount, "add", parameters)).join();
+    private MarginModification addMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new MarginModification((this.modifyMarginHelper(symbol, amount, "add", params)).join());
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchLeverage
      * @description fetch the set leverage for a market
      * @see https://api.hitbtc.com/#get-futures-margin-account
      * @see https://api.hitbtc.com/#get-isolated-margin-account
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] 'cross' or 'isolated' only 'isolated' is supported, defaults to the spot-margin endpoint if this is set
      * @param {bool} [params.margin] true for fetching spot-margin leverage
-     * @returns {object} a [leverage structure]{@link https://docs.ccxt.com/?id=leverage-structure}
      */
-    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, parameters)).thenApply(Leverage::new);
+    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, params));
     }
 
-    private Object fetchLeverageCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Leverage fetchLeverageCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("fetchLeverage", parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("fetchLeverage", params, null);
         String marginMode = _arr0.first();
         Map<String, Object> paramsMarginMode = _arr0.second();
         Map<String, Object> paramsOmitted = this.omit(paramsMarginMode, new ArrayList<String>(Arrays.asList("marginMode", "margin")));
@@ -3060,7 +2872,7 @@ public class Hitbtc extends HitbtcApi {
         //         ]
         //     }
         //
-        return this.parseLeverage(response, market);
+        return new Leverage(this.parseLeverage(response, market));
     }
 
     public Map<String, Object> parseLeverage(Map<String, Object> leverage, Map<String, Object> market) {
@@ -3076,28 +2888,23 @@ public class Hitbtc extends HitbtcApi {
     }
 
     /**
-     * @method
-     * @name hitbtc#setLeverage
      * @description set the level of leverage for a market
      * @see https://api.hitbtc.com/#create-update-margin-account-2
      * @param {float} leverage the rate of leverage
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, params));
     }
 
-    private Object setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument"));
         }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Double amount = this.safeNumber(parameters, "margin_balance", null);
+        Double amount = this.safeNumber(params, "margin_balance", null);
         if (((amount) == null)) {
             throw new ArgumentsRequired((this.id + " setLeverage() requires a margin_balance parameter that will transfer margin to the specified trading pair"));
         }
@@ -3115,28 +2922,24 @@ public class Hitbtc extends HitbtcApi {
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("leverage", String.valueOf(leverage));
         request.put("margin_balance", this.amountToPrecision(symbol, amount));
-        return (this.privatePutFuturesAccountIsolatedSymbol(this.extend(request, parameters))).join();
+        return (this.privatePutFuturesAccountIsolatedSymbol(this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name hitbtc#fetchDepositWithdrawFees
      * @description fetch deposit and withdraw fees
      * @see https://api.hitbtc.com/#currencies
      * @param {string[]|undefined} codes list of unified currency codes
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [fees structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<DepositWithdrawFees> fetchDepositWithdrawFees(List<String> codes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeesCore(codes, parameters)).thenApply(DepositWithdrawFees::new);
+    public CompletableFuture<DepositWithdrawFees> fetchDepositWithdrawFees(List<String> codes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeesCore(codes, params));
     }
 
-    private Object fetchDepositWithdrawFeesCore(List<String> codes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositWithdrawFees fetchDepositWithdrawFeesCore(List<String> codes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.publicGetPublicCurrency(parameters)).join();
+        Map<String, Object> response = (this.publicGetPublicCurrency(params)).join();
         //
         //     {
         //       "WEALTH": {
@@ -3162,7 +2965,7 @@ public class Hitbtc extends HitbtcApi {
         //       }
         //     }
         //
-        return this.parseDepositWithdrawFees(response, codes, null);
+        return new DepositWithdrawFees(this.parseDepositWithdrawFees(response, codes, null));
     }
 
     public Map<String, Object> parseDepositWithdrawFee(Object fee, Map<String, Object> currency) {
@@ -3189,11 +2992,11 @@ public class Hitbtc extends HitbtcApi {
         //         ]
         //    }
         //
-        List<Object> networks = (List<Object>) (Object) (this.safeList(fee, "networks", new ArrayList<Object>()));
+        List<Object> networks = this.safeList(fee, "networks", new ArrayList<Object>());
         Map<String, Object> result = (Map<String, Object>) (Object) (this.depositWithdrawFee(fee));
         Map<String, Object> networkFees = new HashMap<String, Object>();
         for (int j = 0; j < (int) ((long) (networks).size()); j++) {
-            Map<String, Object> networkEntry = this.safeDict(networks, j, (Map<String, Object>) null);
+            Map<String, Object> networkEntry = this.safeDict(networks, j, null);
             String networkId = this.safeString(networkEntry, "network");
             String code = this.safeString(currency, "code");
             String rawNetworkCode = this.networkIdToCode(networkId, code);
@@ -3226,27 +3029,23 @@ public class Hitbtc extends HitbtcApi {
     }
 
     /**
-     * @method
-     * @name hitbtc#closePosition
      * @description closes open positions for a market
      * @see https://api.hitbtc.com/#close-all-futures-margin-positions
      * @param {string} symbol unified ccxt market symbol
      * @param {string} side 'buy' or 'sell'
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.symbol] *required* unified market symbol
      * @param {string} [params.marginMode] 'cross' or 'isolated', default is 'cross'
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> closePosition(String symbol, String side, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.closePositionCore(symbol, side, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> closePosition(String symbol, String side, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.closePositionCore(symbol, side, params));
     }
 
-    private Object closePositionCore(String symbol, String side, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order closePositionCore(String symbol, String side, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("closePosition", parameters, "cross");
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("closePosition", params, "cross");
         String marginMode = _arr0.first();
         Map<String, Object> paramsMarginMode = _arr0.second();
         Map<String, Object> market = this.market(symbol);
@@ -3269,21 +3068,18 @@ public class Hitbtc extends HitbtcApi {
         //     "updated_at":"2023-12-19T09:34:40.014Z"
         // }
         //
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
-    public Pair<String, Map<String, Object>> handleMarginModeAndParams(String methodName, Map<String, Object> parameters, String defaultValue) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Pair<String, Map<String, Object>> handleMarginModeAndParams(String methodName, Map<String, Object> params, String defaultValue) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         /**
-         * @ignore
-         * @method
          * @description marginMode specified by params["marginMode"], this.options["marginMode"], this.options["defaultMarginMode"], params["margin"] = true or this.options["defaultType"] = 'margin'
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {Array} the marginMode in lowercase
          */
         String defaultType = this.safeString(this.options, "defaultType");
-        Boolean isMargin = this.safeBool(parameters, "margin", false);
-        Pair<String, Map<String, Object>> _arr0 = super.handleMarginModeAndParams(methodName, parameters, defaultValue);
+        Boolean isMargin = this.safeBool(params, "margin", false);
+        Pair<String, Map<String, Object>> _arr0 = super.handleMarginModeAndParams(methodName, params, defaultValue);
         String marginMode = _arr0.first();
         Map<String, Object> paramsMarginMode = _arr0.second();
         if ((((((marginMode) == null))) && (((((java.util.Objects.equals(defaultType, "margin"))) || ((Boolean.TRUE.equals(isMargin)))))))) {
@@ -3309,7 +3105,7 @@ public class Hitbtc extends HitbtcApi {
         //       }
         //     }
         //
-        Map<String, Object> error = this.safeDict(response, "error", (Map<String, Object>) null);
+        Map<String, Object> error = this.safeDict(response, "error", null);
         String errorCode = this.safeString(error, "code");
         if (((errorCode) != null)) {
             String feedback = ((this.id + " ") + body);
@@ -3321,13 +3117,13 @@ public class Hitbtc extends HitbtcApi {
         return null;
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
-        Object query = this.omit(parameters, this.extractParams(path));
-        String implodedPath = this.implodeParams(path, parameters);
+        Object query = this.omit(params, this.extractParams(path));
+        String implodedPath = this.implodeParams(path, params);
         String apiUrl = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), apiName);
         if (((apiUrl) == null)) {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
@@ -3345,7 +3141,7 @@ public class Hitbtc extends HitbtcApi {
         String url = (baseUrl + getRequest);
         String bodyString = "";
         if (!java.util.Objects.equals(method, "GET")) {
-            bodyString = this.json(parameters);
+            bodyString = this.json(params);
         }
         if (java.util.Objects.equals(apiName, "private")) {
             this.checkRequiredCredentials(true);

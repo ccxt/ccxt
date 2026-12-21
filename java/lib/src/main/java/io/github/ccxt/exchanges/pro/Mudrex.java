@@ -16,7 +16,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Mudrex extends io.github.ccxt.exchanges.Mudrex {
     public Mudrex() {
@@ -44,11 +43,7 @@ public class Mudrex extends io.github.ccxt.exchanges.Mudrex {
         return reqid;
     }
 
-    /**
-     * @ignore
-     * @method
-     * @description injects the broker Partner-Id into the websocket connection headers
-     */
+    /** @description injects the broker Partner-Id into the websocket connection headers */
     public void setBrokerHeaders() {
         String brokerId = this.safeString(this.options, "broker");
         if (((brokerId) == null)) {
@@ -63,12 +58,12 @@ public class Mudrex extends io.github.ccxt.exchanges.Mudrex {
         (this.options).put("ws", wsOptions);
     }
 
-    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, params));
     }
 
-    private Object watchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker watchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -86,22 +81,22 @@ public class Mudrex extends io.github.ccxt.exchanges.Mudrex {
         subscribe.put("method", "SUBSCRIBE");
         subscribe.put("params", new ArrayList<String>(Arrays.asList("ticker@1s")));
         subscribe.put("assets", new ArrayList<String>(Arrays.asList(assetId)));
-        Map<String, Object> request = this.extend(subscribe, parameters);
-        return (this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join();
+        Map<String, Object> request = this.extend(subscribe, params);
+        return new Ticker((this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join());
     }
 
-    public CompletableFuture<Tickers> watchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> watchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickersCore(symbols, params));
     }
 
-    private Object watchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers watchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        List<String> messageHashes = (List<String>) (Object) (new ArrayList<Object>());
-        List<String> assets = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> messageHashes = new ArrayList<String>();
+        List<String> assets = new ArrayList<String>();
         if (((symbolsNormalized) != null)) {
             for (int i = 0; i < (int) ((long) (symbolsNormalized).size()); i++) {
                 Map<String, Object> market = this.market(((symbolsNormalized) == null || (i) < 0 || (i) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i)));
@@ -120,7 +115,7 @@ public class Mudrex extends io.github.ccxt.exchanges.Mudrex {
         subscribe.put("method", "SUBSCRIBE");
         subscribe.put("params", new ArrayList<String>(Arrays.asList("ticker@1s")));
         subscribe.put("assets", assets);
-        Map<String, Object> request = this.extend(subscribe, parameters);
+        Map<String, Object> request = this.extend(subscribe, params);
         Map<String, Object> ticker = (this.<Map<String, Object>>watchMultiple(url, messageHashes, request, messageHashes, null)).join();
         if (this.newUpdates) {
             Map<String, Object> result = new HashMap<String, Object>();
@@ -128,25 +123,25 @@ public class Mudrex extends io.github.ccxt.exchanges.Mudrex {
             if (((tickerSymbol) != null)) {
                 (result).put(tickerSymbol, ticker);
             }
-            return result;
+            return new Tickers(result);
         }
-        return this.filterByArrayTickers(this.tickers, "symbol", symbolsNormalized);
+        return new Tickers(this.filterByArrayTickers(this.tickers, "symbol", symbolsNormalized));
     }
 
-    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
-        String priceType = this.safeString(parameters, "price");
-        Map<String, Object> paramsOmitted = this.omit(parameters, "price");
+        String priceType = this.safeString(params, "price");
+        Map<String, Object> paramsOmitted = this.omit(params, "price");
         String interval = this.safeString(this.timeframes, timeframe, timeframe);
         if (((!java.util.Objects.equals(interval, "1s")) && (!java.util.Objects.equals(interval, "1m")))) {
             throw new NotSupported((this.id + " watchOHLCV() supports 1s and 1m timeframes only"));
@@ -171,14 +166,14 @@ public class Mudrex extends io.github.ccxt.exchanges.Mudrex {
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(ohlcv, symbolValue, limit);
         }
-        return this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true);
+        return BaseExchange.toArray(this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true), OHLCV.class, OHLCV::new);
     }
 
     public void handleMessage(Client client, Map<String, Object> message) {
         if (java.util.Objects.equals(this.safeString(message, "method"), "PONG")) {
             return;
         }
-        Map<String, Object> error = this.safeDict(message, "error", (Map<String, Object>) null);
+        Map<String, Object> error = this.safeDict(message, "error", null);
         if (((error) != null)) {
             this.handleErrorMessage(client, message);
             return;
@@ -234,7 +229,7 @@ public class Mudrex extends io.github.ccxt.exchanges.Mudrex {
     }
 
     public void handleTicker(Client client, Map<String, Object> message) {
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             Object t = ((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i));
             String s = this.safeString(t, "s");

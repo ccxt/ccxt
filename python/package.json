@@ -1,6 +1,6 @@
 {
   "name": "ccxt",
-  "version": "4.5.97",
+  "version": "4.5.98",
   "description": "A cryptocurrency trading API with more than 100 exchanges in JavaScript / TypeScript / Python / C# / PHP / Go",
   "unpkg": "dist/ccxt.browser.min.js",
   "type": "module",
@@ -15,7 +15,30 @@
         "types": "./index.d.cts",
         "default": "./dist/ccxt.cjs"
       }
-    }
+    },
+    "./pro/*": {
+      "import": {
+        "types": "./js/src/pro/*",
+        "default": "./js/src/pro/*"
+      }
+    },
+    "./prediction/*": {
+      "import": {
+        "types": "./js/src/prediction/*",
+        "default": "./js/src/prediction/*"
+      }
+    },
+    "./abstract/*": null,
+    "./static_dependencies/*": null,
+    "./test/*": null,
+    "./pro/test/*": null,
+    "./*": {
+      "import": {
+        "types": "./js/src/*",
+        "default": "./js/src/*"
+      }
+    },
+    "./package.json": "./package.json"
   },
   "engines": {
     "node": ">=18.0.0"
@@ -96,13 +119,13 @@
     "build": "npm run pre-transpile && npm run transpile && npm run post-transpile && npm run update-badges && npm run build-docs",
     "force-build-slow": "npm run pre-transpile && npm run force-transpile && npm run post-transpile && npm run update-badges",
     "pre-transpile-js": "npm run export-exchanges-js && npm run vss && npm run emitAPITs && npm run tsBuild && npm run validate-types && npm run tsBuildExamples && npm run check-js-syntax && npm run bundle",
-    "pre-transpile-py": "npm run export-exchanges-py && npm run emitAPIPy",
+    "pre-transpile-py": "npm run export-exchanges-py && npm run emitAPIPy && npm run transpile-types-py",
     "pre-transpile-php": "npm run export-exchanges-php && npm run emitAPIPhp",
-    "pre-transpile-go": "npm run export-exchanges-go && npm run emitAPIGo",
+    "pre-transpile-go": "npm run export-exchanges-go && npm run emitAPIGo && npm run transpile-types-go",
     "pre-transpile-js-simple": "npm run export-exchanges-js && npm run emitAPITs && tsc && npm run validate-types",
-    "pre-transpile-cs": "npm run export-exchanges-cs && npm run emitAPICs",
-    "pre-transpile-java": "npm run export-exchanges-java && npm run emitAPIJava",
-    "pre-transpile": "npm run export-exchanges && npm run vss && npm run tsBuild && npm run emitAPI && npm run validate-types && npm run tsBuildExamples && npm run check-js-syntax && npm run bundle",
+    "pre-transpile-cs": "npm run export-exchanges-cs && npm run emitAPICs && npm run transpile-types-cs",
+    "pre-transpile-java": "npm run export-exchanges-java && npm run emitAPIJava && npm run transpile-types-java",
+    "pre-transpile": "npm run export-exchanges && npm run vss && npm run tsBuild && npm run emitAPI && npm run transpile-types && npm run validate-types && npm run tsBuildExamples && npm run check-js-syntax && npm run bundle",
     "pre-transpile-pr": "npm run export-exchanges && npm run tsBuild && npm run emitAPI && npm run check-js-syntax",
     "post-transpile": "npm run check-python-syntax && npm run check-php-syntax",
     "cli.ts": "tsx ./cli/ts/cli.ts",
@@ -136,6 +159,10 @@
     "transpileRestBaseTests": "tsx build/transpile.ts --baseTests",
     "transpileWs": "tsx build/transpileWS.ts",
     "transpile-types": "tsx build/transpileTypes.ts",
+    "transpile-types-py": "tsx build/transpileTypes.ts --lang python",
+    "transpile-types-cs": "tsx build/transpileTypes.ts --lang csharp",
+    "transpile-types-go": "tsx build/transpileTypes.ts --lang go",
+    "transpile-types-java": "tsx build/transpileTypes.ts --lang java",
     "transpile-types-check": "tsx build/transpileTypes.ts --check",
     "check-ai-docs": "tsx build/check-ai-docs.ts",
     "force-transpile": "npm run force-transpileRest && npm run force-transpileWs",
@@ -152,7 +179,7 @@
     "fast-force-transpileWs-py": "tsx build/transpileWS.ts --multiprocess --force --python",
     "fast-force-transpileWs-php": "tsx build/transpileWS.ts --multiprocess --force --php",
     "vss": "node build/vss",
-    "lint": "node -r ./build/use-typescript6.cjs node_modules/eslint/bin/eslint.js \"ts/src/*.ts\" \"ts/src/base/Exchange.ts\" \"ts/src/base/functions/**/*.ts\" \"ts/src/pro/*.ts\" \"ts/src/prediction/*.ts\" \"ts/src/base/PredictionExchange.ts\" --cache --cache-location .cache/eslintcache --cache-strategy content",
+    "lint": "node -r ./build/use-typescript6.cjs node_modules/eslint/bin/eslint.js \"ts/src/*.ts\" \"ts/src/base/Exchange.ts\" \"ts/src/base/exchanges/**/*.ts\" \"ts/src/base/functions/**/*.ts\" \"ts/src/pro/*.ts\" \"ts/src/prediction/*.ts\" \"ts/src/base/PredictionExchange.ts\" --cache --cache-location .cache/eslintcache --cache-strategy content",
     "check-syntax": "npm run transpile && npm run check-js-syntax && npm run check-python-syntax && npm run check-php-syntax",
     "check-js-syntax": "node -e \"console.log(process.cwd())\" && eslint --version && npm run lint && npm run lint-typed-operands",
     "lint-typed-operands": "node eslint-rules/checks/typed-operands.mjs",
@@ -285,6 +312,7 @@
     "test-order-router-rust//note": "runs against ccxt-common alone, NOT the ti-rust binary: ti-rust links the 180 generated venue wrappers and needs more memory than some machines have. The suite touches only Value and OrderRouter, both in ccxt-common. `npm run ti-rust -- --orderRouterTests` drives the identical checks from the same source in CI.",
     "test-order-router": "npm run test-order-router-ts && npm run test-order-router-js && npm run test-order-router-py && npm run test-order-router-php && npm run test-order-router-cs && npm run test-order-router-go && npm run test-order-router-rust",
     "test-base-rest-ts": "npm run ti-ts  -- --baseTests && npm run test-order-router-ts",
+    "test-market-optimizations": "tsx --test build/tests/test.market-defaults.ts build/tests/test.ir-lowering.ts",
     "test-base-rest-js": "npm run ti-js  -- --baseTests && npm run test-order-router-js",
     "test-base-rest-py": "npm run ti-py  -- --baseTests && npm run test-order-router-py",
     "test-base-rest-php": "npm run ti-php -- --baseTests && npm run test-order-router-php",
@@ -341,7 +369,6 @@
     "open": "^10.2.0",
     "ora": "^9.0.0",
     "piscina": "^4.9.4",
-    "protobufjs": "^7.5.3",
     "rollup": "^2.70.1",
     "rollup-plugin-execute": "1.1.1",
     "tsx": "^4.22.4",
@@ -444,10 +471,10 @@
   },
   "ethereum": "0x26a3CB49578F07000575405a57888681249c35Fd",
   "dependencies": {
-    "@noble/curves": "2.2.0",
-    "@noble/hashes": "2.2.0",
-    "@scure/base": "2.2.0",
-    "@scure/starknet": "2.2.0",
+    "@noble/curves": "2.5.1",
+    "@noble/hashes": "2.5.1",
+    "@scure/base": "2.5.1",
+    "@scure/starknet": "2.5.0",
     "undici": "7.30.2",
     "ws": "8.21.0"
   },
@@ -458,13 +485,5 @@
   "optionalDependencies": {
     "bufferutil": "4.1.0",
     "fflate": "0.8.3"
-  },
-  "peerDependencies": {
-    "protobufjs": "^7.5.3"
-  },
-  "peerDependenciesMeta": {
-    "protobufjs": {
-      "optional": true
-    }
   }
 }

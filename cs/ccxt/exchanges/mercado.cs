@@ -45,7 +45,7 @@ public partial class mercado : Exchange
         List<MarketInterface> result = new List<MarketInterface>();
         IDictionary<string, object> amountLimits = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("limits") ? this.options["limits"] : null));
         List<object> coins = response;
-        for (int i = 0; i < (coins).Count; i++)
+        for (int i = 0; i < ((coins)?.Count ?? 0); i++)
         {
             string coin = this.safeString(coins, i, "");
             string baseId = coin;
@@ -472,9 +472,7 @@ public partial class mercado : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple1 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple1[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple1[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         this.checkAddress(address, code, tagWithdrawTag);
         if ((this.markets == null))
         {
@@ -693,7 +691,7 @@ public partial class mercado : Exchange
     public virtual List<ccxt.Trade> ordersToTrades(List<ccxt.Order> orders)
     {
         List<ccxt.Trade> result = new List<ccxt.Trade>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             List<ccxt.Trade> trades = (((orders != null && i >= 0 && i < orders.Count ? orders[(int)i] : default(ccxt.Order))).trades?.ToList() ?? new List<ccxt.Trade>());
             for (int y = 0; y < (trades).Count; y++)

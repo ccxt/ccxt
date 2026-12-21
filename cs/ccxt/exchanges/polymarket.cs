@@ -489,9 +489,7 @@ public partial class polymarket : Exchange
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
         IDictionary<string, object> paramsOmitted = parameters;
-        (bool?, IDictionary<string, object>) _tuple3 = this.handleOptionBoolAndParams(paramsOmitted, "fetchOHLCV", "paginate", false);
-        bool? paginate = _tuple3.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple3.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(paramsOmitted, "fetchOHLCV", "paginate", false);
         paramsOmitted = paramsPaginate;
         if ((paginate == true))
         {
@@ -561,7 +559,7 @@ public partial class polymarket : Exchange
         // and always answers with every instrument, so the single-market call
         // reuses the bulk fetch and selects the requested row
         ccxt.FundingRates fundingRates = await this.FetchFundingRates(new List<object>() { symbolResolved }, parameters);
-        ccxt.FundingRate fundingRate = ((symbolResolved) is string _key5 && (fundingRates).fundingRates?.TryGetValue(_key5, out var _item4) == true ? _item4 : default(ccxt.FundingRate));
+        ccxt.FundingRate fundingRate = ((symbolResolved) is string _key4 && (fundingRates).fundingRates?.TryGetValue(_key4, out var _item3) == true ? _item3 : default(ccxt.FundingRate));
         if (EqualityComparer<ccxt.FundingRate>.Default.Equals(fundingRate, default(ccxt.FundingRate)))
         {
             throw new BadSymbol(((this.id + " fetchFundingRate() could not find the funding rate for ") + symbolResolved));
@@ -634,9 +632,7 @@ public partial class polymarket : Exchange
         }
         await this.loadMarkets();
         IDictionary<string, object> paramsOmitted = parameters;
-        (bool?, IDictionary<string, object>) _tuple6 = this.handleOptionBoolAndParams(paramsOmitted, "fetchFundingRateHistory", "paginate", false);
-        bool? paginate = _tuple6.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple6.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(paramsOmitted, "fetchFundingRateHistory", "paginate", false);
         paramsOmitted = paramsPaginate;
         if ((paginate == true))
         {
@@ -694,7 +690,7 @@ public partial class polymarket : Exchange
         // and always answers with every instrument, so the single-market call
         // reuses the bulk fetch and selects the requested row
         ccxt.OpenInterests openInterests = await this.FetchOpenInterests(new List<object>() { symbolResolved }, parameters);
-        ccxt.OpenInterest openInterest = ((symbolResolved) is string _key8 && (openInterests).openInterests?.TryGetValue(_key8, out var _item7) == true ? _item7 : default(ccxt.OpenInterest));
+        ccxt.OpenInterest openInterest = ((symbolResolved) is string _key6 && (openInterests).openInterests?.TryGetValue(_key6, out var _item5) == true ? _item5 : default(ccxt.OpenInterest));
         if (EqualityComparer<ccxt.OpenInterest>.Default.Equals(openInterest, default(ccxt.OpenInterest)))
         {
             throw new BadSymbol(((this.id + " fetchOpenInterest() could not find the open interest for ") + symbolResolved));
@@ -779,7 +775,7 @@ public partial class polymarket : Exchange
         }
         IDictionary<string, object> fallback = this.safeDict(schedule, 0, new Dictionary<string, object>() {});
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        for (int i = 0; i < (this.symbols).Count; i++)
+        for (int i = 0; i < ((this.symbols)?.Count ?? 0); i++)
         {
             string symbol = this.safeString(this.symbols, i, "");
             Dictionary<string, object> market = this.market(symbol);
@@ -818,9 +814,7 @@ public partial class polymarket : Exchange
         bool isPostOnlyTimeInForce = ((timeInForce == "PO"));
         bool? postOnly = false;
         IDictionary<string, object> paramsOmitted = parameters;
-        IList<object> _tuple9 = this.handlePostOnly(isMarketOrder, isPostOnlyTimeInForce, paramsOmitted);
-        postOnly = ((bool?)_tuple9[0]);
-        paramsOmitted = ((IDictionary<string, object>)_tuple9[1]);
+        (postOnly, paramsOmitted) = this.handlePostOnly(isMarketOrder, isPostOnlyTimeInForce, paramsOmitted);
         if (isMarketOrder)
         {
             if ((((timeInForce == "GTC")) || ((timeInForce == "PO"))))
@@ -915,7 +909,7 @@ public partial class polymarket : Exchange
         Dictionary<string, object> order = new Dictionary<string, object>() { { "symbol", symbol }, { "type", type }, { "side", side }, { "amount", amount }, { "price", price }, { "params", parameters } };
         List<ccxt.Order> orders = await this.CreateOrders(new List<object>() { order }, parameters);
         ccxt.Order first = (orders != null && 0 < orders.Count ? orders[0] : new ccxt.Order(new Dictionary<string, object>() {}));
-        string firstStatus = (first.status is { Length: > 0 } _text10 ? _text10 : null);
+        string firstStatus = (first.status is { Length: > 0 } _text7 ? _text7 : null);
         if ((firstStatus == "rejected"))
         {
             IDictionary<string, object> firstInfo = (first.info ?? new Dictionary<string, object>() {});
@@ -947,7 +941,7 @@ public partial class polymarket : Exchange
         List<object> entries = new List<object>();
         List<object> ordersMarkets = new List<object>();
         List<object> ordersEntries = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = ((IDictionary<string, object>)orders[i]);
             Dictionary<string, object> market = this.market(this.safeString(rawOrder, "symbol"));
@@ -972,7 +966,7 @@ public partial class polymarket : Exchange
         //     ]
         //
         List<ccxt.Order> results = new List<ccxt.Order>();
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> ack = this.safeDict(response, i, new Dictionary<string, object>() {});
             IDictionary<string, object> marketInner = this.safeDict(ordersMarkets, i);
@@ -1048,7 +1042,7 @@ public partial class polymarket : Exchange
         else
         {
             List<object> numericIds = new List<object>();
-            for (int i = 0; i < (ids).Count; i++)
+            for (int i = 0; i < ((ids)?.Count ?? 0); i++)
             {
                 numericIds.Add(this.parseToInt(this.safeString(ids, i)));
             }
@@ -1063,7 +1057,7 @@ public partial class polymarket : Exchange
         //     ]
         //
         List<ccxt.Order> results = new List<ccxt.Order>();
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> ack = this.safeDict(response, i, new Dictionary<string, object>() {});
             string status = this.safeString(ack, "status");
@@ -1498,7 +1492,7 @@ public partial class polymarket : Exchange
         List<object> response = await this.privateGetAccountOrders(this.extend(request, parameters));
         // select the requested row explicitly in case the documented
         // order_id filter is ever ignored the way the tickers one is
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> row = this.safeDict(response, i, new Dictionary<string, object>() {});
             string rowId = this.safeString(row, "order_id");
@@ -1844,7 +1838,7 @@ public partial class polymarket : Exchange
         //
         // select the requested row explicitly in case the documented
         // instrument_id filter is ever ignored the way the tickers one is
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> row = this.safeDict(response, i, new Dictionary<string, object>() {});
             string rowId = this.safeString(row, "instrument_id");
@@ -1883,7 +1877,7 @@ public partial class polymarket : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         ccxt.Leverage leverage = await this.FetchLeverage(symbol, parameters);
-        return new ccxt.MarginMode(new Dictionary<string, object>() { { "info", leverage.info }, { "symbol", (leverage.symbol is { Length: > 0 } _text11 ? _text11 : null) }, { "marginMode", (leverage.marginMode is { Length: > 0 } _text12 ? _text12 : null) } });
+        return new ccxt.MarginMode(new Dictionary<string, object>() { { "info", leverage.info }, { "symbol", (leverage.symbol is { Length: > 0 } _text8 ? _text8 : null) }, { "marginMode", (leverage.marginMode is { Length: > 0 } _text9 ? _text9 : null) } });
     }
 
     /**
@@ -1908,9 +1902,7 @@ public partial class polymarket : Exchange
         Dictionary<string, object> market = this.market(symbol);
         string marginMode = null;
         IDictionary<string, object> paramsOmitted = parameters;
-        (string?, IDictionary<string, object>) _tuple13 = this.handleMarginModeAndParams("setLeverage", paramsOmitted, "cross");
-        marginMode = _tuple13.Item1;
-        paramsOmitted = _tuple13.Item2;
+        (marginMode, paramsOmitted) = this.handleMarginModeAndParams("setLeverage", paramsOmitted, "cross");
         bool isCross = ((marginMode != "isolated"));
         Int64? instrumentId = this.parseToInt((market != null && market.ContainsKey("id") ? market["id"] : null));
         Int64 leverageInt = this.parseToInt(leverage);

@@ -41,6 +41,287 @@
                     }
                 }
             }
+        ],
+        "fetchTicker": [
+            {
+                "description": "fetchTicker",
+                "method": "fetchTicker",
+                "input": [
+                    "BTC/JPY"
+                ],
+                "httpResponse": {
+                    "last": 7573817,
+                    "bid": 7569547,
+                    "ask": 7571610,
+                    "high": 7670000,
+                    "low": 7438771,
+                    "volume": 560.24813305,
+                    "timestamp": 1797799180
+                },
+                "parsedResponse": {
+                    "symbol": "BTC/JPY",
+                    "timestamp": 1797799180000,
+                    "datetime": "2026-12-20T20:39:40.000Z",
+                    "high": 7670000,
+                    "low": 7438771,
+                    "bid": 7569547,
+                    "bidVolume": null,
+                    "ask": 7571610,
+                    "askVolume": null,
+                    "vwap": null,
+                    "open": null,
+                    "close": 7573817,
+                    "last": 7573817,
+                    "previousClose": null,
+                    "change": null,
+                    "percentage": null,
+                    "average": null,
+                    "baseVolume": 560.24813305,
+                    "quoteVolume": null,
+                    "info": {
+                        "last": 7573817,
+                        "bid": 7569547,
+                        "ask": 7571610,
+                        "high": 7670000,
+                        "low": 7438771,
+                        "volume": 560.24813305,
+                        "timestamp": 1797799180
+                    },
+                    "indexPrice": null,
+                    "markPrice": null
+                }
+            }
+        ],
+        "fetchTrades": [
+            {
+                "description": "fetchTrades",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/JPY",
+                    null,
+                    3
+                ],
+                "httpResponse": {
+                    "success": true,
+                    "pagination": {
+                        "limit": 3,
+                        "order": "desc",
+                        "starting_after": null,
+                        "ending_before": null
+                    },
+                    "data": [
+                        {
+                            "id": 314343954,
+                            "amount": "0.02",
+                            "rate": "7573817.0",
+                            "pair": "btc_jpy",
+                            "order_type": "sell",
+                            "created_at": "2026-12-20T20:39:07.000Z"
+                        },
+                        {
+                            "id": 314343953,
+                            "amount": "0.00561924",
+                            "rate": "7575669.0",
+                            "pair": "btc_jpy",
+                            "order_type": "sell",
+                            "created_at": "2026-12-20T20:39:00.000Z"
+                        },
+                        {
+                            "id": 314343952,
+                            "amount": "0.01",
+                            "rate": "7575669.0",
+                            "pair": "btc_jpy",
+                            "order_type": "sell",
+                            "created_at": "2026-12-20T20:38:56.000Z"
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "id": "314343952",
+                        "info": {
+                            "id": 314343952,
+                            "amount": "0.01",
+                            "rate": "7575669.0",
+                            "pair": "btc_jpy",
+                            "order_type": "sell",
+                            "created_at": "2026-12-20T20:38:56.000Z"
+                        },
+                        "datetime": "2026-12-20T20:38:56.000Z",
+                        "timestamp": 1797799136000,
+                        "symbol": "BTC/JPY",
+                        "type": null,
+                        "side": "sell",
+                        "order": null,
+                        "takerOrMaker": null,
+                        "price": 7575669,
+                        "amount": 0.01,
+                        "cost": 75756.69,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "id": "314343953",
+                        "info": {
+                            "id": 314343953,
+                            "amount": "0.00561924",
+                            "rate": "7575669.0",
+                            "pair": "btc_jpy",
+                            "order_type": "sell",
+                            "created_at": "2026-12-20T20:39:00.000Z"
+                        },
+                        "datetime": "2026-12-20T20:39:00.000Z",
+                        "timestamp": 1797799140000,
+                        "symbol": "BTC/JPY",
+                        "type": null,
+                        "side": "sell",
+                        "order": null,
+                        "takerOrMaker": null,
+                        "price": 7575669,
+                        "amount": 0.00561924,
+                        "cost": 42569.50227156,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "id": "314343954",
+                        "info": {
+                            "id": 314343954,
+                            "amount": "0.02",
+                            "rate": "7573817.0",
+                            "pair": "btc_jpy",
+                            "order_type": "sell",
+                            "created_at": "2026-12-20T20:39:07.000Z"
+                        },
+                        "datetime": "2026-12-20T20:39:07.000Z",
+                        "timestamp": 1797799147000,
+                        "symbol": "BTC/JPY",
+                        "type": null,
+                        "side": "sell",
+                        "order": null,
+                        "takerOrMaker": null,
+                        "price": 7573817,
+                        "amount": 0.02,
+                        "cost": 151476.34,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
+            }
+        ],
+        "fetchOrderBook": [
+            {
+                "description": "fetchOrderBook - live-captured, trimmed to the top 5 levels per side",
+                "method": "fetchOrderBook",
+                "input": [
+                    "BTC/JPY"
+                ],
+                "httpResponse": {
+                    "asks": [
+                        [
+                            "7571372.0",
+                            "0.02"
+                        ],
+                        [
+                            "7572285.0",
+                            "0.03"
+                        ],
+                        [
+                            "7572476.0",
+                            "0.00100017"
+                        ],
+                        [
+                            "7572615.0",
+                            "0.05"
+                        ],
+                        [
+                            "7572616.0",
+                            "0.01"
+                        ]
+                    ],
+                    "bids": [
+                        [
+                            "7570827.0",
+                            "0.02183738"
+                        ],
+                        [
+                            "7570466.0",
+                            "0.0637"
+                        ],
+                        [
+                            "7570362.0",
+                            "0.04"
+                        ],
+                        [
+                            "7569872.0",
+                            "0.01"
+                        ],
+                        [
+                            "7569637.0",
+                            "0.06"
+                        ]
+                    ]
+                },
+                "parsedResponse": {
+                    "symbol": "BTC/JPY",
+                    "bids": [
+                        [
+                            7570827,
+                            0.02183738
+                        ],
+                        [
+                            7570466,
+                            0.0637
+                        ],
+                        [
+                            7570362,
+                            0.04
+                        ],
+                        [
+                            7569872,
+                            0.01
+                        ],
+                        [
+                            7569637,
+                            0.06
+                        ]
+                    ],
+                    "asks": [
+                        [
+                            7571372,
+                            0.02
+                        ],
+                        [
+                            7572285,
+                            0.03
+                        ],
+                        [
+                            7572476,
+                            0.00100017
+                        ],
+                        [
+                            7572615,
+                            0.05
+                        ],
+                        [
+                            7572616,
+                            0.01
+                        ]
+                    ],
+                    "timestamp": null,
+                    "datetime": null,
+                    "nonce": null
+                }
+            }
         ]
     }
 }

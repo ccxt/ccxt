@@ -373,7 +373,7 @@ public partial class toobit : Exchange
         List<object> contracts = this.safeList(response, "contracts", new List<object>() {});
         List<object> all = this.arrayConcat(symbols, contracts);
         List<MarketInterface> result = new List<MarketInterface>();
-        for (int i = 0; i < (all).Count; i++)
+        for (int i = 0; i < ((all)?.Count ?? 0); i++)
         {
             Dictionary<string, object> parsed = this.parseMarket(this.safeDict(all, i, new Dictionary<string, object>() {}));
             if ((parsed != null))
@@ -631,9 +631,7 @@ public partial class toobit : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "interval", this.safeString(this.timeframes, timeframe, timeframe) } };
         Int64? until = this.safeInteger(parameters, "until");
         IDictionary<string, object> paramsOmitted = ((((until != null))) ? this.omit(parameters, "until") : parameters);
-        (string?, IDictionary<string, object>) _tuple1 = this.handleOptionStringAndParams(paramsOmitted, "fetchOHLCV", "price");
-        string endpoint = _tuple1.Item1;
-        IDictionary<string, object> paramsPrice = _tuple1.Item2;
+        (string endpoint, IDictionary<string, object> paramsPrice) = this.handleOptionStringAndParams(paramsOmitted, "fetchOHLCV", "price");
         bool isPriceKlines = (((endpoint == "index")) || ((endpoint == "mark")));
         string startKey = "startTime";
         string endKey = "endTime";
@@ -785,15 +783,13 @@ public partial class toobit : Exchange
             {
                 market = this.market(symbol);
             }
-            Int64 length = (symbolsNormalized).Count;
+            Int64 length = ((symbolsNormalized)?.Count ?? 0);
             if ((((length == 1L)) && ((market != null))))
             {
                 request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
             }
         }
-        IList<object> _tuple2 = this.handleMarketTypeAndParams("fetchTickers", market, parameters);
-        string type = ((string)_tuple2[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple2[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchTickers", market, parameters);
         Dictionary<string, object> query = this.extend(request, paramsMarketType);
         List<object> response = ((((type == "spot"))) ? await this.commonGetQuoteV1Ticker24hr(query) : await this.commonGetQuoteV1ContractTicker24hr(query));
         //
@@ -813,7 +809,7 @@ public partial class toobit : Exchange
         //        ...
         //
         List<object> rows = new List<object>();
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> ticker = ((IDictionary<string, object>)response[i]);
             string marketId = this.safeString(ticker, "s");
@@ -862,7 +858,7 @@ public partial class toobit : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((symbolsNormalized != null))
         {
-            Int64 length = (symbolsNormalized).Count;
+            Int64 length = ((symbolsNormalized)?.Count ?? 0);
             if ((length == 1L))
             {
                 Dictionary<string, object> market = this.market(((string)symbolsNormalized[0]));
@@ -909,7 +905,7 @@ public partial class toobit : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((symbolsNormalized != null))
         {
-            Int64 length = (symbolsNormalized).Count;
+            Int64 length = ((symbolsNormalized)?.Count ?? 0);
             if ((length == 1L))
             {
                 Dictionary<string, object> market = this.market(((string)symbolsNormalized[0]));
@@ -934,7 +930,7 @@ public partial class toobit : Exchange
     public virtual IDictionary<string, object> parseBidsAsksCustom(IList<object> tickers, IList<object> symbols, IDictionary<string, object> parameters)
     {
         List<object> results = new List<object>();
-        for (int i = 0; i < (tickers).Count; i++)
+        for (int i = 0; i < ((tickers)?.Count ?? 0); i++)
         {
             Dictionary<string, object> parsedTicker = this.parseBidAskCustom(((IDictionary<string, object>)tickers[i]));
             Dictionary<string, object> ticker = this.extend(parsedTicker, parameters);
@@ -974,7 +970,7 @@ public partial class toobit : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((symbolsNormalized != null))
         {
-            Int64 length = (symbolsNormalized).Count;
+            Int64 length = ((symbolsNormalized)?.Count ?? 0);
             if ((length == 1L))
             {
                 Dictionary<string, object> market = this.market(((string)symbolsNormalized[0]));
@@ -1022,9 +1018,7 @@ public partial class toobit : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple3 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
-        bool? paginate = _tuple3.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple3.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, "8h", paramsPaginate);
@@ -1075,7 +1069,7 @@ public partial class toobit : Exchange
         {
             await this.loadMarkets();
         }
-        string marketType = ((string)this.handleMarketTypeAndParams("fetchBalance", null, parameters)[0]);
+        string marketType = this.handleMarketTypeAndParams("fetchBalance", null, parameters).Item1;
         if (this.inArray(marketType, new List<object>() { "swap", "future" }))
         {
             List<object> response = await this.privateGetApiV1FuturesBalance();
@@ -1119,7 +1113,7 @@ public partial class toobit : Exchange
     {
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response }, { "timestamp", null }, { "datetime", null } };
         IList<object> balances = ((((response) is IList<object>)) ? ((IList<object>)response) : this.safeList(response, "balances", new List<object>() {}));
-        for (int i = 0; i < (balances).Count; i++)
+        for (int i = 0; i < ((balances)?.Count ?? 0); i++)
         {
             IDictionary<string, object> balance = this.safeDict(balances, i);
             string code = this.safeCurrencyCode(this.safeString(balance, "asset"));
@@ -1160,15 +1154,11 @@ public partial class toobit : Exchange
         Dictionary<string, object> market = this.market(symbol);
         if (((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true))
         {
-            (Dictionary<string, object>, IDictionary<string, object>) _tuple4 = this.createOrderRequest(symbol, type, side, amount, price, parameters);
-            IDictionary<string, object> spotRequest = _tuple4.Item1;
-            IDictionary<string, object> spotParams = _tuple4.Item2;
+            (IDictionary<string, object> spotRequest, IDictionary<string, object> spotParams) = this.createOrderRequest(symbol, type, side, amount, price, parameters);
             Dictionary<string, object> spotResponse = await this.privatePostApiV1SpotOrder(this.extend(spotRequest, spotParams));
             return this.parseOrder(this.extend(new Dictionary<string, object>() {}, spotResponse), market);
         }
-        (Dictionary<string, object>, IDictionary<string, object>) _tuple5 = this.createContractOrderRequest(symbol, type, side, amount, price, parameters);
-        IDictionary<string, object> request = _tuple5.Item1;
-        IDictionary<string, object> paramsRequest = _tuple5.Item2;
+        (IDictionary<string, object> request, IDictionary<string, object> paramsRequest) = this.createContractOrderRequest(symbol, type, side, amount, price, parameters);
         Dictionary<string, object> response = await this.privatePostApiV1FuturesOrder(this.extend(request, paramsRequest));
         //
         //     {
@@ -1214,9 +1204,7 @@ public partial class toobit : Exchange
         {
             request["price"] = this.priceToPrecision(symbol, price);
         }
-        IList<object> _tuple6 = this.handleParamString(parameters, "cost");
-        string cost = ((string)_tuple6[0]);
-        IDictionary<string, object> paramsCost = ((IDictionary<string, object>)_tuple6[1]);
+        (string cost, IDictionary<string, object> paramsCost) = this.handleParamString(parameters, "cost");
         if (((type == "market") && (side == "buy")))
         {
             if ((cost == null))
@@ -1229,9 +1217,7 @@ public partial class toobit : Exchange
         {
             request["quantity"] = this.amountToPrecision(symbol, amount);
         }
-        IList<object> _tuple7 = this.handlePostOnly((type == "market"), false, paramsCost);
-        bool? isPostOnly = ((bool?)_tuple7[0]);
-        IDictionary<string, object> paramsPostOnly = ((IDictionary<string, object>)_tuple7[1]);
+        (bool? isPostOnly, IDictionary<string, object> paramsPostOnly) = this.handlePostOnly((type == "market"), false, paramsCost);
         if ((isPostOnly == true))
         {
             request["type"] = "LIMIT_MAKER";
@@ -1256,9 +1242,7 @@ public partial class toobit : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "quantity", this.amountToPrecision(symbol, amount) } };
-        IList<object> _tuple8 = this.handleParamBool(parameters, "reduceOnly");
-        bool? reduceOnly = ((bool?)_tuple8[0]);
-        IDictionary<string, object> paramsReduceOnly = ((IDictionary<string, object>)_tuple8[1]);
+        (bool? reduceOnly, IDictionary<string, object> paramsReduceOnly) = this.handleParamBool(parameters, "reduceOnly");
         if ((side == "buy"))
         {
             request["side"] = ((((reduceOnly == true))) ? "BUY_CLOSE" : "BUY_OPEN");
@@ -1285,9 +1269,7 @@ public partial class toobit : Exchange
             request["type"] = "LIMIT";
             request["priceType"] = "MARKET";
         }
-        IList<object> _tuple9 = this.handlePostOnly((type == "market"), false, paramsReduceOnly);
-        bool? isPostOnly = ((bool?)_tuple9[0]);
-        IDictionary<string, object> paramsPostOnly = ((IDictionary<string, object>)_tuple9[1]);
+        (bool? isPostOnly, IDictionary<string, object> paramsPostOnly) = this.handlePostOnly((type == "market"), false, paramsReduceOnly);
         if ((isPostOnly == true))
         {
             request["timeInForce"] = "LIMIT_MAKER";
@@ -1483,9 +1465,7 @@ public partial class toobit : Exchange
             market = this.market(symbol);
             request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         }
-        IList<object> _tuple10 = this.handleMarketTypeAndParams("cancelOrder", market, parameters, "none");
-        string marketType = ((string)_tuple10[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple10[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("cancelOrder", market, parameters, "none");
         if ((marketType == "none"))
         {
             throw new ArgumentsRequired((this.id + " cancelOrder() requires a symbol argument or the \"defaultType\" parameter to be set to \"spot\" or \"swap\""));
@@ -1525,9 +1505,7 @@ public partial class toobit : Exchange
             market = this.market(symbol);
             request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         }
-        IList<object> _tuple11 = this.handleMarketTypeAndParams("cancelAllOrders", market, parameters, "none");
-        string marketType = ((string)_tuple11[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple11[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("cancelAllOrders", market, parameters, "none");
         if ((marketType == "none"))
         {
             throw new ArgumentsRequired((this.id + " cancelAllOrders() requires a symbol argument or the \"defaultType\" parameter to be set to \"spot\" or \"swap\""));
@@ -1565,9 +1543,7 @@ public partial class toobit : Exchange
         {
             market = this.market(symbol);
         }
-        IList<object> _tuple12 = this.handleMarketTypeAndParams("cancelOrders", market, parameters, "none");
-        string marketType = ((string)_tuple12[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple12[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("cancelOrders", market, parameters, "none");
         if ((marketType == "none"))
         {
             throw new ArgumentsRequired((this.id + " cancelOrders() requires a symbol argument or the \"defaultType\" parameter to be set to \"spot\" or \"swap\""));
@@ -1683,9 +1659,7 @@ public partial class toobit : Exchange
         {
             request["limit"] = limit;
         }
-        IList<object> _tuple13 = this.handleMarketTypeAndParams("fetchOpenOrders", market, parameters);
-        string marketType = ((string)_tuple13[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple13[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchOpenOrders", market, parameters);
         if ((marketType == "spot"))
         {
             List<object> spotResponse = await this.privateGetApiV1SpotOpenOrders(this.extend(request, paramsMarketType));
@@ -1749,16 +1723,14 @@ public partial class toobit : Exchange
         {
             request["startTime"] = since;
         }
-        IList<object> _tuple14 = this.handleUntilOption("endTime", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple14[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple14[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endTime", request, parameters);
         IDictionary<string, object> market = null;
         if ((symbol != null))
         {
             market = this.market(symbol);
             requestUntil["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
         }
-        string marketType = ((string)this.handleMarketTypeAndParams("fetchOrders", market, paramsUntil)[0]);
+        string marketType = this.handleMarketTypeAndParams("fetchOrders", market, paramsUntil).Item1;
         if ((marketType == "spot"))
         {
             List<object> response = await this.privateGetApiV1SpotTradeOrders(requestUntil);
@@ -1824,10 +1796,8 @@ public partial class toobit : Exchange
         {
             request["startTime"] = since;
         }
-        IList<object> _tuple15 = this.handleUntilOption("endTime", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple15[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple15[1]);
-        string marketType = ((string)this.handleMarketTypeAndParams("fetchClosedOrders", market, paramsUntil)[0]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endTime", request, parameters);
+        string marketType = this.handleMarketTypeAndParams("fetchClosedOrders", market, paramsUntil).Item1;
         if ((marketType == "spot"))
         {
             throw new NotSupported((((this.id + " fetchClosedOrders() is not supported for ") + marketType) + " markets"));
@@ -1872,7 +1842,7 @@ public partial class toobit : Exchange
         if (((response) is IList<object>))
         {
             IList<object> responseList = ((IList<object>)response);
-            for (int i = 0; i < (responseList).Count; i++)
+            for (int i = 0; i < ((responseList)?.Count ?? 0); i++)
             {
                 ordersList.Add(new Dictionary<string, object>() { { "result", responseList[i] } });
             }
@@ -1915,12 +1885,8 @@ public partial class toobit : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         request["symbol"] = (market != null && market.ContainsKey("id") ? market["id"] : null);
-        IList<object> _tuple16 = this.handleMarketTypeAndParams("fetchMyTrades", market, parameters);
-        string marketType = ((string)_tuple16[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple16[1]);
-        IList<object> _tuple17 = this.handleUntilOption("endTime", request, paramsMarketType);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple17[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple17[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchMyTrades", market, parameters);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endTime", request, paramsMarketType);
         if ((marketType == "spot"))
         {
             List<object> response = await this.privateGetApiV1AccountTrades(this.extend(requestUntil, paramsUntil));
@@ -2054,16 +2020,12 @@ public partial class toobit : Exchange
         {
             request["startTime"] = since;
         }
-        IList<object> _tuple18 = this.handleUntilOption("endTime", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple18[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple18[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endTime", request, parameters);
         if ((limit != null))
         {
             requestUntil["limit"] = limit;
         }
-        IList<object> _tuple19 = this.handleMarketTypeAndParams("fetchLedger", null, paramsUntil);
-        string marketType = ((string)_tuple19[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple19[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchLedger", null, paramsUntil);
         Dictionary<string, object> query = this.extend(requestUntil, paramsMarketType);
         List<object> response = ((((marketType == "spot"))) ? await this.privateGetApiV1AccountBalanceFlow(query) : await this.privateGetApiV1FuturesBalanceFlow(query));
         //
@@ -2124,18 +2086,14 @@ public partial class toobit : Exchange
         {
             await this.loadMarkets();
         }
-        IList<object> _tuple20 = this.handleMarketTypeAndParams("fetchTradingFees", null, parameters);
-        string marketType = ((string)_tuple20[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple20[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchTradingFees", null, parameters);
         if ((marketType == "spot"))
         {
             throw new NotSupported((((this.id + " fetchTradingFees(): does not support ") + marketType) + " markets"));
         }
         else if (this.inArray(marketType, new List<object>() { "swap", "future" }))
         {
-            IList<object> _tuple21 = this.handleParamString(paramsMarketType, "symbol");
-            string symbol = ((string)_tuple21[0]);
-            IDictionary<string, object> paramsSymbol = ((IDictionary<string, object>)_tuple21[1]);
+            (string symbol, IDictionary<string, object> paramsSymbol) = this.handleParamString(paramsMarketType, "symbol");
             if ((symbol == null))
             {
                 throw new BadRequest((this.id + " fetchTradingFees requires a params[\"symbol\"]"));
@@ -2228,13 +2186,11 @@ public partial class toobit : Exchange
         {
             request["limit"] = limit;
         }
-        IList<object> _tuple22 = this.handleUntilOption("endTime", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple22[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple22[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endTime", request, parameters);
         List<object> response = await this.fetchTransactionOrders(type, requestUntil, paramsUntil);
         string transactType = ((((type == "deposits"))) ? "deposit" : "withdrawal");
         List<object> results = new List<object>();
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             results.Add(this.extend(this.parseTransactionWithType(this.safeDict(response, i, new Dictionary<string, object>() {}), currency, transactType), paramsUntil));
         }
@@ -2360,9 +2316,7 @@ public partial class toobit : Exchange
         }
         Dictionary<string, object> currency = this.currency(code);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "coin", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) } };
-        (string?, IDictionary<string, object>) _tuple23 = this.handleNetworkCodeAndParams(this.extend(request, parameters));
-        string networkCode = _tuple23.Item1;
-        IDictionary<string, object> paramsOmitted = _tuple23.Item2;
+        (string networkCode, IDictionary<string, object> paramsOmitted) = this.handleNetworkCodeAndParams(this.extend(request, parameters));
         if ((networkCode == null))
         {
             throw new ArgumentsRequired((this.id + " fetchDepositAddress() : param[\"network\"] is required"));
@@ -2406,13 +2360,9 @@ public partial class toobit : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple24 = this.handleParamString(parameters, "tag");
-        string tag = ((string)_tuple24[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple24[1]);
+        (string tag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         this.checkAddress(address);
-        (string?, IDictionary<string, object>) _tuple25 = this.handleNetworkCodeAndParams(paramsWithdrawTag);
-        string networkCode = _tuple25.Item1;
-        IDictionary<string, object> paramsNetworkCode = _tuple25.Item2;
+        (string networkCode, IDictionary<string, object> paramsNetworkCode) = this.handleNetworkCodeAndParams(paramsWithdrawTag);
         if ((networkCode == null))
         {
             throw new ArgumentsRequired((this.id + " withdraw() : param[\"network\"] is required"));
@@ -2566,7 +2516,7 @@ public partial class toobit : Exchange
         IDictionary<string, object> market = null;
         if ((symbols != null))
         {
-            Int64 length = (symbols).Count;
+            Int64 length = ((symbols)?.Count ?? 0);
             if ((length > 1L))
             {
                 throw new BadRequest((this.id + " fetchPositions() only accepts an array with a single symbol or without symbols argument"));

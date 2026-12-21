@@ -36,7 +36,7 @@ class foxbit(Exchange, ImplicitAPI):
             'version': '1',
             'comment': 'Foxbit Exchange',
             'certified': False,
-            'pro': False,
+            'pro': True,
             'has': {
                 'CORS': True,
                 'spot': True,

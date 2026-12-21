@@ -10,6 +10,41 @@
                 "input": [],
                 "output": null
             }
+        ],
+        "fetchTicker": [
+            {
+                "description": "fetchTicker",
+                "method": "fetchTicker",
+                "url": "https://coincheck.com/api/ticker?pair=btc_jpy",
+                "input": [
+                    "BTC/JPY"
+                ],
+                "output": null
+            }
+        ],
+        "fetchTrades": [
+            {
+                "description": "fetchTrades",
+                "method": "fetchTrades",
+                "url": "https://coincheck.com/api/trades?pair=btc_jpy&limit=3",
+                "input": [
+                    "BTC/JPY",
+                    null,
+                    3
+                ],
+                "output": null
+            }
+        ],
+        "fetchOrderBook": [
+            {
+                "description": "fetchOrderBook",
+                "method": "fetchOrderBook",
+                "url": "https://coincheck.com/api/order_books?pair=btc_jpy",
+                "input": [
+                    "BTC/JPY"
+                ],
+                "output": null
+            }
         ]
     }
 }

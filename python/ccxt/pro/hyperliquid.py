@@ -7,9 +7,9 @@ import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
 from ccxt.base.types import Balances, Int, Liquidation, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import NotSupported
-from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import RequestTimeout
 
 
@@ -92,7 +92,10 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         wrapped = self.wrap_as_post_action(ordersRequest)
         request = self.safe_dict(wrapped, 'request', {})
         requestId = self.safe_string(wrapped, 'requestId')
-        response = await self.watch(url, requestId, request, requestId)
+        if requestId is None:
+            raise ExchangeError(self.id + ' missing WebSocket order request ID')
+        postHash = 'post:' + requestId
+        response = await self.watch(url, postHash, request, postHash)
         responseOjb = self.safe_dict(response, 'response', {})
         data = self.safe_dict(responseOjb, 'data', {})
         statuses = self.safe_list(data, 'statuses', [])
@@ -160,7 +163,10 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         wrapped = self.wrap_as_post_action(postRequest)
         request = self.safe_dict(wrapped, 'request', {})
         requestId = self.safe_string(wrapped, 'requestId')
-        response = await self.watch(url, requestId, request, requestId)
+        if requestId is None:
+            raise ExchangeError(self.id + ' missing WebSocket order request ID')
+        postHash = 'post:' + requestId
+        response = await self.watch(url, postHash, request, postHash)
         # response is the same as in this.editOrder
         responseObject = self.safe_dict(response, 'response', {})
         dataObject = self.safe_dict(responseObject, 'data', {})
@@ -190,7 +196,10 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         wrapped = self.wrap_as_post_action(request)
         wsRequest = self.safe_dict(wrapped, 'request', {})
         requestId = self.safe_string(wrapped, 'requestId')
-        response = await self.watch(url, requestId, wsRequest, requestId)
+        if requestId is None:
+            raise ExchangeError(self.id + ' missing WebSocket order request ID')
+        postHash = 'post:' + requestId
+        response = await self.watch(url, postHash, wsRequest, postHash)
         responseObj = self.safe_dict(response, 'response', {})
         data = self.safe_dict(responseObj, 'data', {})
         statuses = self.safe_list(data, 'statuses', [])
@@ -1171,7 +1180,8 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         id = self.safe_string(data, 'id')
         response = self.safe_dict(data, 'response')
         payload = self.safe_dict(response, 'payload')
-        client.resolve(payload, id)
+        if id is not None:
+            client.resolve(payload, 'post:' + id)
 
     async def watch_balance(self, params: dict = {}) -> Balances:
         """
@@ -1666,28 +1676,37 @@ class hyperliquid(ccxt.async_support.hyperliquid):
                     self.handle_unsubscription(client, subscription)
                     return True
             error = ExchangeError(self.id + ' ' + ret_msg)
-            client.reject(error)
+            # An uncorrelated error is not proof that an in-flight order failed.
+            # Settle these futures with an unknown outcome rather than leave them hanging.
+            messageHashes = self.find_message_hashes(client, '')
+            for i in range(0, len(messageHashes)):
+                pendingHash = messageHashes[i]
+                if pendingHash.find('post:') == 0:
+                    client.reject(RequestTimeout(self.id + ' order outcome unknown: ' + ret_msg), pendingHash)
+                else:
+                    client.reject(error, pendingHash)
             return True
         data = self.safe_dict(message, 'data', {})
         id = self.safe_string(message, 'id')
         if id is None:
             id = self.safe_string(data, 'id')
+        messageHash = None if (id is None) else 'post:' + id
         response = self.safe_dict(data, 'response', {})
         payload = self.safe_dict(response, 'payload', {})
         status = self.safe_string(payload, 'status')
         if status is not None and status != 'ok':
             error = ExchangeError(self.id + ' ' + self.json(payload))
-            client.reject(error, id)
+            client.reject(error, messageHash)
             return True
         type = self.safe_string(payload, 'type')
         if type == 'error':
             error = ExchangeError(self.id + ' ' + self.json(payload))
-            client.reject(error, id)
+            client.reject(error, messageHash)
             return True
         try:
             self.handle_errors(0, '', '', '', {}, self.json(payload), payload, {}, None)
         except Exception as e:
-            client.reject(e, id)
+            client.reject(e, messageHash)
             return True
         return False
 

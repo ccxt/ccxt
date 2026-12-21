@@ -949,7 +949,7 @@ class bitstamp(ccxt.async_support.bitstamp):
                     raise AuthenticationError(self.id + ' authenticate() received an empty token')
                 userId = self.safe_string(response, 'user_id')
                 validity = self.safe_integer_product(response, 'valid_sec', 1000)
-                self.options['expiresIn'] = sum(x for x in (time, validity) if isinstance(x, (int, float)))
+                self.options['expiresIn'] = (time + (validity if isinstance(validity, (int, float)) else 0))
                 self.options['userId'] = userId
                 self.options['wsSessionToken'] = sessionToken
                 # settle the flight: client.resolve deletes the future from

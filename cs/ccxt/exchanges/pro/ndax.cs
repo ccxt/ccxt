@@ -130,7 +130,7 @@ public partial class ndax : ccxt.ndax
     {
         // Resolve once per market, after all of its rows have reached the cache.
         Dictionary<string, object> updates = new Dictionary<string, object>() {};
-        for (int i = 0; i < (payload).Count; i++)
+        for (int i = 0; i < ((payload)?.Count ?? 0); i++)
         {
             List<object> row = this.safeList(payload, i);
             string marketId = this.safeString(row, marketIdIndex, "");
@@ -259,6 +259,7 @@ public partial class ndax : ccxt.ndax
         //     ]
         //
         Dictionary<string, object> updates = this.lastUpdateByMarket(payload, 8L);
+        List<object> keys = new List<object>(this.timeframes.Keys);
         for (int i = 0; i < (payload).Count; i++)
         {
             List<object> ohlcv = this.safeList(payload, i);
@@ -267,8 +268,6 @@ public partial class ndax : ccxt.ndax
             string symbol = this.safeString(market, "symbol", "");
             Int64? lastIndex = this.safeInteger(updates, marketId);
             IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key5 && this.ohlcvs?.TryGetValue(_key5, out var _item4) == true ? _item4 : new Dictionary<string, object>() {});
-            Dictionary<string, object> timeframes = this.extend(new Dictionary<string, object>() {}, this.timeframes);
-            List<object> keys = new List<object>(timeframes.Keys);
             for (int j = 0; j < (keys).Count; j++)
             {
                 string timeframe = ((string)keys[j]);
@@ -289,8 +288,8 @@ public partial class ndax : ccxt.ndax
                 }
                 IDictionary<string, object> current = ((symbol) is string _key11 && this.ohlcvs?.TryGetValue(_key11, out var _item10) == true ? _item10 : new Dictionary<string, object>() {});
                 ccxt.pro.ArrayCacheByTimestamp stored = ((ccxt.pro.ArrayCacheByTimestamp)(current != null && timeframe != null && current.ContainsKey(timeframe) ? current[timeframe] : null));
-                IList<object> candles = stored;
-                Int64 length = (candles).Count;
+                ccxt.pro.ArrayCacheByTimestamp candles = stored;
+                Int64 length = ((candles)?.Count ?? 0);
                 List<object> previous = this.safeList(candles, (length - 1L), parsed);
                 Int64? previousTimestamp = this.safeInteger(previous, 0);
                 if (((((length > 0L)) && ((previousTimestamp != null))) && ((previousTimestamp == candleTimestamp))))
@@ -423,7 +422,7 @@ public partial class ndax : ccxt.ndax
         // seeded from the first entry so the locals keep a typed initializer (the loop re-reads it as a no-op)
         Int64? timestamp = this.safeInteger(firstBidAsk, 2);
         Int64? nonce = this.safeInteger(firstBidAsk, 0);
-        for (int i = 0; i < (payload).Count; i++)
+        for (int i = 0; i < ((payload)?.Count ?? 0); i++)
         {
             List<object> bidask = this.safeList(payload, i);
             if ((timestamp == null))

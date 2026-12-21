@@ -46,11 +46,11 @@ use Lighter\Signer;
 
 use Exception;
 
-$version = '4.5.97';
+$version = '4.5.98';
 
 class BaseExchange extends \ccxt\BaseExchange {
 
-    const VERSION = '4.5.97';
+    const VERSION = '4.5.98';
 
     public $browser;
     public $marketsLoading = null;
@@ -408,21 +408,6 @@ class BaseExchange extends \ccxt\BaseExchange {
         return $res;
     }
 
-    function decode_proto_msg($msg) {
-        if (!class_exists(\Google\Protobuf\Internal\Message::class)) {
-            throw new NotSupported(
-                $this->id . " requires Google Protobuf PHP runtime to decode message.\n" .
-                    "Install it via Composer: composer require google/protobuf\n" .
-                    "Alternatively, you can add it with: pecl install protobuf\n"
-            );
-        }
-        $wrapper = new \PushDataV3ApiWrapper();
-        $wrapper->mergeFromString($msg);
-        $str = $wrapper->serializeToJsonString();
-        $dict = json_decode($str, true);
-        return $dict;
-    }
-
     public function load_lighter_library($path, $chainId, $privateKey, $apiKeyIndex, $accountIndex, $createClient = false) {
         return Async\async(function () use ($path, $chainId, $privateKey, $apiKeyIndex, $accountIndex, $createClient) {
             return $this->load_lighter_library_helper($path, $chainId, $privateKey, $apiKeyIndex, $accountIndex, $createClient);
@@ -489,6 +474,7 @@ class BaseExchange extends \ccxt\BaseExchange {
                 'spot' => null,
                 'margin' => null,
                 'swap' => null,
+                'cfd' => null,
                 'future' => null,
                 'option' => null,
                 'index' => null,
@@ -1220,7 +1206,7 @@ class BaseExchange extends \ccxt\BaseExchange {
         // check the address is not the same letter like 'aaaaa' nor too short nor has a space
         $uniqChars = ($this->unique($this->string_to_chars_array($address)));
         $length = count($uniqChars); // py transpiler trick
-        if ($length === 1 || strlen($address) < $this->minFundingAddressLength || mb_strpos($address, ' ') !== false) {
+        if ($length === 1 || mb_strlen($address) < $this->minFundingAddressLength || mb_strpos($address, ' ') !== false) {
             throw new InvalidAddress($this->id . ' address is invalid or has less than ' . ((string) $this->minFundingAddressLength) . ' characters: "' . ((string) $address) . '"');
         }
         if ($code !== null) {
@@ -1800,7 +1786,7 @@ class BaseExchange extends \ccxt\BaseExchange {
             $this->set_sandbox_mode(true);
         }
         // compatibility for sandbox/testnet options in userConfig
-        if (($this->safe_bool($userConfig, 'sandbox', false)) || ($this->safe_bool($userConfig, 'testnet', false))) {
+        if ($this->safe_bool($userConfig, 'sandbox', false) || $this->safe_bool($userConfig, 'testnet', false)) {
             $this->set_sandbox_mode(true);
         }
     }
@@ -1870,7 +1856,7 @@ class BaseExchange extends \ccxt\BaseExchange {
         // reconstruct
         $initialFeatures = $this->features;
         $this->features = array();
-        $unifiedMarketTypes = array('spot', 'swap', 'future', 'option');
+        $unifiedMarketTypes = array('spot', 'swap', 'cfd', 'future', 'option');
         $subTypes = array('linear', 'inverse');
         // atm only support basic methods, eg: 'createOrder', 'fetchOrder', 'fetchOrders', 'fetchMyTrades'
         for ($i = 0; $i < count($unifiedMarketTypes); $i++) {
@@ -2123,10 +2109,11 @@ class BaseExchange extends \ccxt\BaseExchange {
 
     public function safe_currency_structure(array $currency) {
         // derive data from networks: deposit, withdraw, active, fee, limits, precision
-        $networks = $this->safe_dict($currency, 'networks', array());
-        $keys = (is_array($networks) ? array_keys($networks) : array());
-        $length = count($keys);
-        if ($length !== 0) {
+        // Skip dictionary checks and key enumeration when no networks were supplied.
+        if (is_array($currency) && array_key_exists('networks', $currency)) {
+            $networks = $this->safe_dict($currency, 'networks', array());
+            $keys = (is_array($networks) ? array_keys($networks) : array());
+            $length = count($keys);
             for ($i = 0; $i < $length; $i++) {
                 $key = $keys[$i];
                 $network = $this->safe_dict($networks, $key, array());
@@ -2193,6 +2180,20 @@ class BaseExchange extends \ccxt\BaseExchange {
                 ));
             }
         }
+        // Avoid building nested limits when the exchange already supplied them.
+        $defaultLimits = null;
+        if (!(is_array($currency) && array_key_exists('limits', $currency))) {
+            $defaultLimits = array(
+                'deposit' => array(
+                    'min' => null,
+                    'max' => null,
+                ),
+                'withdraw' => array(
+                    'min' => null,
+                    'max' => null,
+                ),
+            );
+        }
         return $this->extend(array(
             'info' => null,
             'id' => null,
@@ -2207,16 +2208,7 @@ class BaseExchange extends \ccxt\BaseExchange {
             'fee' => null,
             'fees' => array(),
             'networks' => array(),
-            'limits' => array(
-                'deposit' => array(
-                    'min' => null,
-                    'max' => null,
-                ),
-                'withdraw' => array(
-                    'min' => null,
-                    'max' => null,
-                ),
-            ),
+            'limits' => $defaultLimits,
         ), $currency);
     }
 
@@ -2250,14 +2242,25 @@ class BaseExchange extends \ccxt\BaseExchange {
             'expiryDatetime' => null,
             'strike' => null,
             'optionType' => null,
-            'precision' => array(
+            'precision' => null,
+            'limits' => null,
+            'marginModes' => null,
+            'created' => null,
+            'info' => null,
+        );
+        // Keep field order but allocate nested defaults only when the exchange omitted them.
+        $result = ($market === null) ? $this->extend($cleanStructure) : $this->extend($cleanStructure, $market);
+        if (($market === null) || !(is_array($market) && array_key_exists('precision', $market))) {
+            $result['precision'] = array(
                 'amount' => null,
                 'price' => null,
                 'cost' => null,
                 'base' => null,
                 'quote' => null,
-            ),
-            'limits' => array(
+            );
+        }
+        if (($market === null) || !(is_array($market) && array_key_exists('limits', $market))) {
+            $result['limits'] = array(
                 'leverage' => array(
                     'min' => null,
                     'max' => null,
@@ -2274,37 +2277,33 @@ class BaseExchange extends \ccxt\BaseExchange {
                     'min' => null,
                     'max' => null,
                 ),
-            ),
-            'marginModes' => array(
+            );
+        }
+        if (($market === null) || !(is_array($market) && array_key_exists('marginModes', $market))) {
+            $result['marginModes'] = array(
                 'cross' => null,
                 'isolated' => null,
-            ),
-            'created' => null,
-            'info' => null,
-        );
-        if ($market !== null) {
-            $result = $this->extend($cleanStructure, $market);
-            // set undefined swap/future/etc
-            if ($this->safe_bool($result, 'spot', false)) {
-                if ($this->safe_bool($result, 'contract') === null) {
-                    $result['contract'] = false;
-                }
-                if ($this->safe_bool($result, 'swap') === null) {
-                    $result['swap'] = false;
-                }
-                if ($this->safe_bool($result, 'future') === null) {
-                    $result['future'] = false;
-                }
-                if ($this->safe_bool($result, 'option') === null) {
-                    $result['option'] = false;
-                }
-                if ($this->safe_bool($result, 'index') === null) {
-                    $result['index'] = false;
-                }
-            }
-            return $result;
+            );
         }
-        return $this->extend($cleanStructure);
+        if ($this->safe_bool($result, 'spot', false)) {
+            // The merged structure already contains these keys, so check their types directly.
+            if (!is_bool($result['contract'])) {
+                $result['contract'] = false;
+            }
+            if (!is_bool($result['swap'])) {
+                $result['swap'] = false;
+            }
+            if (!is_bool($result['future'])) {
+                $result['future'] = false;
+            }
+            if (!is_bool($result['option'])) {
+                $result['option'] = false;
+            }
+            if (!is_bool($result['index'])) {
+                $result['index'] = false;
+            }
+        }
+        return $result;
     }
 
     public function set_markets(mixed $markets, mixed $currencies = null) {
@@ -2537,21 +2536,17 @@ class BaseExchange extends \ccxt\BaseExchange {
         $shouldParseFees = $parseFee || $parseFees;
         $tradeFeeCopies = array();
         $trades = array();
-        $isTriggerOrSLTpOrder = (($this->safe_string($orderDict, 'triggerPrice') !== null || ($this->safe_string($orderDict, 'stopLossPrice') !== null)) || ($this->safe_string($orderDict, 'takeProfitPrice') !== null));
         if ($parseFilled || $parseCost || $shouldParseFees) {
-            // const oldNumber = this.number;
-            // we parse trades as strings here!
-            // i don't think this is needed anymore
-            // (this as any).number = String;
-            $firstTrade = $this->safe_dict($this->safe_list($orderDict, 'trades'), 0);
-            // parse trades if they haven't already been parsed
-            $tradesAreParsed = (($firstTrade !== null) && (is_array($firstTrade) && array_key_exists('info', $firstTrade)) && (is_array($firstTrade) && array_key_exists('id', $firstTrade)));
-            if (!$tradesAreParsed) {
-                $trades = $this->parse_trades($this->safe_list($orderDict, 'trades', array()), $market);
-            } else {
-                $trades = $this->safe_list($orderDict, 'trades', array());
+            $trades = $this->safe_list($orderDict, 'trades', array());
+            // Skip trade parsing for orders with no fills.
+            $rawTradesLength = count($trades);
+            if ($rawTradesLength > 0) {
+                $firstTrade = $this->safe_dict($trades, 0);
+                $tradesAreParsed = (($firstTrade !== null) && (is_array($firstTrade) && array_key_exists('info', $firstTrade)) && (is_array($firstTrade) && array_key_exists('id', $firstTrade)));
+                if (!$tradesAreParsed) {
+                    $trades = $this->parse_trades($trades, $market);
+                }
             }
-            // this.number = oldNumber; why parse trades as strings if you read the value using `safeString` ?
             $tradesLength = count($trades);
             if ($tradesLength > 0) {
                 if ($parseFilled) {
@@ -2614,7 +2609,11 @@ class BaseExchange extends \ccxt\BaseExchange {
                 }
             }
         }
-        if ($shouldParseFees) {
+        // Skip fee aggregation when neither the order nor its trades report fees.
+        $tradeFeeCount = count($tradeFeeCopies);
+        if ($parseFee && $parseFees && ($tradeFeeCount === 0)) {
+            $orderDict['fees'] = array();
+        } elseif ($shouldParseFees) {
             $fees = array_merge($this->safe_list($orderDict, 'fees', array()), $tradeFeeCopies);
             $reducedFees = $fees;
             if ($this->reduceFees) {
@@ -2657,50 +2656,24 @@ class BaseExchange extends \ccxt\BaseExchange {
                 $remaining = '0';
             }
         }
-        // ensure that the average field is calculated correctly
-        $inverse = $this->safe_bool($market, 'inverse', false);
-        $contractSize = $this->number_to_string($this->safe_value($market, 'contractSize', 1));
-        // inverse
-        // price = filled * contract size / cost
-        //
-        // linear
-        // price = cost / (filled * contract size)
-        if ($average === null) {
-            if (($filled !== null) && ($cost !== null) && Precise::string_gt($filled, '0')) {
-                $filledTimesContractSize = Precise::string_mul($filled, $contractSize);
-                if ($inverse) {
-                    $average = Precise::string_div($filledTimesContractSize, $cost);
-                } else {
-                    $average = Precise::string_div($cost, $filledTimesContractSize);
-                }
-            }
-        }
-        // similarly
-        // inverse
-        // cost = filled * contract size / price
-        //
-        // linear
-        // cost = filled * contract size * price
-        $costPriceExists = ($average !== null) || ($price !== null);
-        if ($parseCost && ($filled !== null) && $costPriceExists) {
-            $multiplyPrice = null;
-            if ($average === null) {
-                $multiplyPrice = $price;
-            } else {
-                $multiplyPrice = $average;
-            }
-            // contract trading
+        // Defer market lookups and decimal math until we need to derive average or cost.
+        $calculateAverage = ($average === null) && ($filled !== null) && ($cost !== null) && Precise::string_gt($filled, '0');
+        $calculateCost = $parseCost && ($filled !== null) && (($average !== null) || ($price !== null) || $calculateAverage);
+        if ($calculateAverage || $calculateCost) {
+            $inverse = $this->safe_bool($market, 'inverse', false);
+            $contractSize = $this->number_to_string($this->safe_value($market, 'contractSize', 1));
             $filledTimesContractSize = Precise::string_mul($filled, $contractSize);
-            if ($inverse) {
-                $cost = Precise::string_div($filledTimesContractSize, $multiplyPrice);
-            } else {
-                $cost = Precise::string_mul($filledTimesContractSize, $multiplyPrice);
+            if ($calculateAverage) {
+                $average = ($inverse) ? Precise::string_div($filledTimesContractSize, $cost) : Precise::string_div($cost, $filledTimesContractSize);
+            }
+            if ($parseCost && (($average !== null) || ($price !== null))) {
+                $multiplyPrice = ($average === null) ? $price : $average;
+                $cost = ($inverse) ? Precise::string_div($filledTimesContractSize, $multiplyPrice) : Precise::string_mul($filledTimesContractSize, $multiplyPrice);
             }
         }
         // support for market orders
         $orderType = $this->safe_string($orderDict, 'type');
-        $emptyPrice = ($price === null) || Precise::string_equals($price, '0');
-        if ($emptyPrice && ($orderType === 'market')) {
+        if (($orderType === 'market') && (($price === null) || Precise::string_equals($price, '0'))) {
             $price = $average;
         }
         // we have trades with string values at this point so we will mutate them
@@ -2732,9 +2705,9 @@ class BaseExchange extends \ccxt\BaseExchange {
         $timeInForce = $this->safe_string($orderDict, 'timeInForce');
         $requestedPostOnly = $this->safe_bool($orderDict, 'postOnly');
         $postOnly = $requestedPostOnly;
-        // timeInForceHandling
+        // Only look up trigger prices for market orders missing timeInForce.
         if ($timeInForce === null) {
-            if (!$isTriggerOrSLTpOrder && ($this->safe_string($orderDict, 'type') === 'market')) {
+            if (($orderType === 'market') && ($this->safe_string($orderDict, 'triggerPrice') === null) && ($this->safe_string($orderDict, 'stopLossPrice') === null) && ($this->safe_string($orderDict, 'takeProfitPrice') === null)) {
                 $timeInForce = 'IOC';
             }
             // allow postOnly override
@@ -2759,7 +2732,7 @@ class BaseExchange extends \ccxt\BaseExchange {
             'timestamp' => $timestamp,
             'datetime' => $datetime,
             'symbol' => $symbol,
-            'type' => $this->safe_string($orderDict, 'type'),
+            'type' => $orderType,
             'side' => $side,
             'lastTradeTimestamp' => $lastTradeTimeTimestamp,
             'lastUpdateTimestamp' => $lastUpdateTimestamp,
@@ -2823,7 +2796,7 @@ class BaseExchange extends \ccxt\BaseExchange {
         return $this->filter_by_symbol_since_limit($results, $symbol, $since, $limit);
     }
 
-    public function calculate_fee_with_rate(string $symbol, string $type, string $side, float $amount, float $price, $takerOrMaker = 'taker', ?float $feeRate = null, $params = array()) {
+    public function calculate_fee_with_rate(string $symbol, string $type, string $side, float $amount, float $price, string $takerOrMaker = 'taker', ?float $feeRate = null, $params = array()) {
         if ($type === 'market' && $takerOrMaker === 'maker') {
             throw new ArgumentsRequired($this->id . ' calculateFee() - you have provided incompatible arguments - "market" type order can not be "maker". Change either the "type" or the "takerOrMaker" argument to calculate the fee.');
         }
@@ -2869,7 +2842,7 @@ class BaseExchange extends \ccxt\BaseExchange {
         );
     }
 
-    public function calculate_fee(string $symbol, string $type, string $side, float $amount, float $price, $takerOrMaker = 'taker', $params = array()) {
+    public function calculate_fee(string $symbol, string $type, string $side, float $amount, float $price, string $takerOrMaker = 'taker', $params = array()) {
         /**
          * @method
          * @description calculates the presumptive fee that would be charged for an order
@@ -2909,22 +2882,30 @@ class BaseExchange extends \ccxt\BaseExchange {
         $amount = $this->safe_string($trade, 'amount');
         $price = $this->safe_string($trade, 'price');
         $cost = $this->safe_string($trade, 'cost');
-        if ($cost === null) {
-            // contract trading
+        // Avoid contract lookups and decimal math unless we can derive cost.
+        if (($cost === null) && ($price !== null) && ($amount !== null)) {
             $contractSize = $this->safe_string($market, 'contractSize');
-            $multiplyPrice = $price;
-            if ($contractSize !== null) {
+            if ($contractSize === null) {
+                $cost = Precise::string_mul($price, $amount);
+            } else {
                 $inverse = $this->safe_bool($market, 'inverse', false);
-                if ($inverse) {
-                    $multiplyPrice = Precise::string_div('1', $price);
-                }
-                $multiplyPrice = Precise::string_mul($multiplyPrice, $contractSize);
+                $multiplyPrice = ($inverse) ? Precise::string_div('1', $price) : $price;
+                $cost = Precise::string_mul(Precise::string_mul($multiplyPrice, $contractSize), $amount);
             }
-            $cost = Precise::string_mul($multiplyPrice, $amount);
         }
-        list($resultFee, $resultFees) = $this->parsed_fee_and_fees($trade);
-        $trade['fee'] = $resultFee;
-        $trade['fees'] = $resultFees;
+        // Bypass fee parsing for public trades without fee data.
+        if (($this->safe_dict($trade, 'fee') === null) && ($this->safe_list($trade, 'fees') === null)) {
+            $emptyFee = array(
+                'cost' => null,
+                'currency' => null,
+            );
+            $trade['fee'] = $emptyFee;
+            $trade['fees'] = array();
+        } else {
+            list($resultFee, $resultFees) = $this->parsed_fee_and_fees($trade);
+            $trade['fee'] = $resultFee;
+            $trade['fees'] = $resultFees;
+        }
         $trade['amount'] = $this->parse_number($amount);
         $trade['price'] = $this->parse_number($price);
         $trade['cost'] = $this->parse_number($cost);
@@ -3157,7 +3138,8 @@ class BaseExchange extends \ccxt\BaseExchange {
         $vwap = $this->safe_string($ticker, 'vwap');
         $baseVolume = $this->safe_string($ticker, 'baseVolume');
         $quoteVolume = $this->safe_string($ticker, 'quoteVolume');
-        if ($vwap === null) {
+        // Skip decimal division when either volume is missing.
+        if (($vwap === null) && ($baseVolume !== null) && ($quoteVolume !== null)) {
             $vwap = Precise::string_div($this->omit_zero($quoteVolume), $baseVolume);
         }
         // calculate open
@@ -3722,7 +3704,7 @@ class BaseExchange extends \ccxt\BaseExchange {
         return $this->parse_number($value, $d);
     }
 
-    public function parse_order_book(?array $orderbook, ?string $symbol, ?int $timestamp = null, $bidsKey = 'bids', $asksKey = 'asks', int|string $priceKey = 0, int|string $amountKey = 1, int|string $countOrIdKey = 2) {
+    public function parse_order_book(?array $orderbook, ?string $symbol, ?int $timestamp = null, string $bidsKey = 'bids', string $asksKey = 'asks', int|string $priceKey = 0, int|string $amountKey = 1, int|string $countOrIdKey = 2) {
         $bids = $this->parse_order_book_bids_asks($this->safe_list($orderbook, $bidsKey, array()), $priceKey, $amountKey, $countOrIdKey);
         $asks = $this->parse_order_book_bids_asks($this->safe_list($orderbook, $asksKey, array()), $priceKey, $amountKey, $countOrIdKey);
         return array(
@@ -4404,6 +4386,7 @@ class BaseExchange extends \ccxt\BaseExchange {
         return $results;
     }
 
+    /* eslint-enable no-unused-vars */
     public function filter_by_array(mixed $objects, string $key, mixed $values = null, bool $indexed = true) {
         $objectsValue = $this->to_array($objects);
         // return all of them if no values were passed
@@ -4415,10 +4398,36 @@ class BaseExchange extends \ccxt\BaseExchange {
                 return $objectsValue;
             }
         }
+        // Index large string filters once instead of scanning the values for every row.
+        $rowsLength = count($objectsValue);
+        $useLookup = false;
+        $lookup = array();
+        if (($rowsLength >= 64) && (gettype($values) === 'array' && array_is_list($values))) {
+            $valuesLength = count($values);
+            if ($valuesLength >= 16) {
+                $useLookup = true;
+                $filters = $this->to_array($values);
+                for ($j = 0; $j < count($filters); $j++) {
+                    $candidate = $filters[$j];
+                    if (!is_string($candidate)) {
+                        $useLookup = false;
+                        break;
+                    }
+                    // Prefix keys to avoid special object properties and numeric key coercion.
+                    $lookup[':' . $candidate] = true;
+                }
+            }
+        }
         $results = array();
         for ($i = 0; $i < count($objectsValue); $i++) {
             $item = $objectsValue[$i];
-            if (in_array($item[$key], $values, true)) {
+            $fieldValue = $item[$key];
+            if ($useLookup && (is_string($fieldValue))) {
+                $lookupKey = ':' . $fieldValue;
+                if (is_array($lookup) && array_key_exists($lookupKey ?? '', $lookup)) {
+                    $results[] = $item;
+                }
+            } elseif (in_array($fieldValue, $values, true)) {
                 $results[] = $item;
             }
         }
@@ -4454,11 +4463,11 @@ class BaseExchange extends \ccxt\BaseExchange {
         return $results;
     }
 
-    public function fetch2(string $path, array $api = array('public'), $method = 'GET', $params = array(), array $config = array()) {
+    public function fetch2(string $path, array $api = array('public'), string $method = 'GET', $params = array(), array $config = array()) {
         return Async\async(self::do_fetch2(...))($path, $api, $method, $params, $config);
     }
 
-    protected function do_fetch2(string $path, array $api = array('public'), $method = 'GET', $params = array(), array $config = array()) {
+    protected function do_fetch2(string $path, array $api = array('public'), string $method = 'GET', $params = array(), array $config = array()) {
         if ($this->enableRateLimit) {
             $cost = $this->calculate_rate_limiter_cost($api, $method, $path, $params, $config);
             Async\await($this->throttle($cost));
@@ -4522,11 +4531,11 @@ class BaseExchange extends \ccxt\BaseExchange {
         return null; // this line is never reached, but exists for c# value return requirement
     }
 
-    public function request(string $path, array $api = array('public'), $method = 'GET', $params = array(), array $config = array()) {
+    public function request(string $path, array $api = array('public'), string $method = 'GET', $params = array(), array $config = array()) {
         return Async\async(self::do_request(...))($path, $api, $method, $params, $config);
     }
 
-    private function do_request(string $path, array $api = array('public'), $method = 'GET', $params = array(), array $config = array()) {
+    private function do_request(string $path, array $api = array('public'), string $method = 'GET', $params = array(), array $config = array()) {
         return $this->do_fetch2($path, $api, $method, $params, $config);
     }
 
@@ -4619,7 +4628,7 @@ class BaseExchange extends \ccxt\BaseExchange {
                 $prevCandle[$i_high] = $high;
                 $prevCandle[$i_low] = $low;
                 $prevCandle[$i_close] = $price;
-                $prevCandle[$i_volume] = array_sum(array_filter(array($this->safe_float($prevCandle, $i_volume), $trade['amount']), 'is_numeric'));
+                $prevCandle[$i_volume] = array_sum(array_filter(array($prevCandle[5], $trade['amount']), 'is_numeric'));
                 $prevCandle[$i_count] = (($this->safe_integer($prevCandle, $i_count) ?? 0) + 1);
                 $ohlcvs[$candle] = $prevCandle;
             }
@@ -4670,9 +4679,11 @@ class BaseExchange extends \ccxt\BaseExchange {
         if (($currencyId === null) && ($currency !== null)) {
             return $currency;
         }
-        if (($currencyId !== null) && ($this->currencies_by_id !== null) && (is_array($this->currencies_by_id) && array_key_exists($currencyId ?? '', $this->currencies_by_id))) {
-            if ($this->currencies_by_id[$currencyId] !== null) {
-                return $this->currencies_by_id[$currencyId];
+        // Read a cached currency once instead of checking membership and indexing twice.
+        if (($currencyId !== null) && ($this->currencies_by_id !== null)) {
+            $cached = $this->safe_dict($this->currencies_by_id, $currencyId);
+            if ($cached !== null) {
+                return $cached;
             }
         }
         $code = $currencyId;
@@ -4688,9 +4699,16 @@ class BaseExchange extends \ccxt\BaseExchange {
     }
 
     public function safe_market(?string $marketId = null, ?array $market = null, ?string $delimiter = null, ?string $marketType = null) {
+        if (($marketId === null) && ($market !== null)) {
+            return $market;
+        }
         if ($marketId !== null) {
-            if (($this->markets_by_id !== null) && (is_array($this->markets_by_id) && array_key_exists($marketId ?? '', $this->markets_by_id))) {
-                $markets = $this->safe_list($this->markets_by_id, $marketId, array());
+            // Look up known ids once, retaining the ambiguity checks for malformed entries.
+            $markets = $this->safe_list($this->markets_by_id, $marketId);
+            if (($markets === null) && ($this->markets_by_id !== null) && (is_array($this->markets_by_id) && array_key_exists($marketId ?? '', $this->markets_by_id))) {
+                $markets = array();
+            }
+            if ($markets !== null) {
                 $numMarkets = count($markets);
                 if ($numMarkets === 1) {
                     return $markets[0];
@@ -4960,7 +4978,7 @@ class BaseExchange extends \ccxt\BaseExchange {
     }
 
     /* eslint-enable no-unused-vars */
-    public function handle_option_and_params_2(array $params, string $methodName1, string $optionName1, string $optionName2, $defaultValue = null) {
+    public function handle_option_and_params_2(array $params, string $methodName1, string $optionName1, string $optionName2, mixed $defaultValue = null) {
         list($value, $paramsOption1) = $this->handle_option_and_params($params, $methodName1, $optionName1);
         if ($value !== null) {
             // omit optionName2 too from params
@@ -5725,8 +5743,18 @@ class BaseExchange extends \ccxt\BaseExchange {
     }
 
     public function safe_currency_code(?string $currencyId, ?array $currency = null) {
-        $currencyResolved = $this->safe_currency($currencyId, $currency);
-        return $this->safe_string($currencyResolved, 'code');
+        // Code-only lookups do not need a full currency structure on a cache miss.
+        if ($currencyId === null) {
+            return $this->safe_string($currency, 'code');
+        }
+        if ($this->currencies_by_id !== null) {
+            $cached = $this->safe_dict($this->currencies_by_id, $currencyId);
+            if ($cached !== null) {
+                return $this->safe_string($cached, 'code');
+            }
+        }
+        $code = $this->common_currency_code(strtoupper($currencyId));
+        return ($code === '') ? null : $code;
     }
 
     public function filter_by_symbol_since_limit(mixed $array, ?string $symbol = null, ?int $since = null, ?int $limit = null, bool $tail = false) {
@@ -7172,7 +7200,7 @@ class BaseExchange extends \ccxt\BaseExchange {
         );
         // if exchange omits first zero and provides i.e. '3JAN24' instead of '03JAN24'
         $datePadded = $date;
-        if (strlen($date) === 6) {
+        if (mb_strlen($date) === 6) {
             $datePadded = '0' . $date;
         }
         $year = mb_substr($datePadded, 0, 2);
@@ -7186,7 +7214,7 @@ class BaseExchange extends \ccxt\BaseExchange {
         return $reconstructedDate;
     }
 
-    public function load_markets_and_sign_in() {
+    public function load_markets_and_sign_in(): \React\Promise\PromiseInterface {
         return Async\async(self::do_load_markets_and_sign_in(...))();
     }
 
@@ -7407,8 +7435,8 @@ class BaseExchange extends \ccxt\BaseExchange {
                 }
             }
         } elseif ($topic === 'bidsasks' && ($this->bidsasks !== null)) {
-            $bidsasksSnapshot = $this->extend(array(), $this->bidsasks);
-            $bidsaskSymbols = (is_array($bidsasksSnapshot) ? array_keys($bidsasksSnapshot) : array());
+            $bidsasks = $this->bidsasks;
+            $bidsaskSymbols = (is_array($bidsasks) ? array_keys($bidsasks) : array());
             for ($i = 0; $i < count($bidsaskSymbols); $i++) {
                 $bidsaskSymbol = $bidsaskSymbols[$i];
                 if (is_array($this->bidsasks) && array_key_exists($bidsaskSymbol ?? '', $this->bidsasks)) {
@@ -7447,6 +7475,10 @@ class BaseExchange extends \ccxt\BaseExchange {
     }
 
     public function is_uta_enabled($params = array()) {
+        return Async\async(self::do_is_uta_enabled(...))($params);
+    }
+
+    private function do_is_uta_enabled($params = array()) {
         return false; // stub
     }
 }

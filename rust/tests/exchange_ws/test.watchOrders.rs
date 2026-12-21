@@ -2,43 +2,57 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
 
-pub async fn testWatchOrders(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method = Value::Str("watchOrders".into());
-    let mut now = Value::Int(exchange.milliseconds());
-    let mut ends = (now.clone().as_f64().unwrap_or(f64::NAN) + (15000i64 as f64));
-    while (now.clone().as_f64().unwrap_or(f64::NAN) < ends) {
+pub async fn testWatchOrders(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "watchOrders";
+    let mut now = exchange.milliseconds();
+    let ends = (now + 15000i64);
+    while (now < ends) {
         let mut response = Value::Null;
-        let mut success = Value::Bool(true);
-        let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            response = crate::live_dispatch::dispatch(&mut exchange, "watch_orders", vec![symbol.clone()]).await;
-            if (response == Value::Null) {
-                panic!("{}", Value::from(format!("{}{}", exchange.id(), Value::Str(" watch returned undefined response".into()))));
+        let mut success = true;
+        let __result = FutureExt::catch_unwind(AssertUnwindSafe(async {
+            response = live_dispatch::dispatch(&mut exchange, "watch_orders", vec![Value::from(symbol)]).await;
+            if matches!(&response, Value::Null) {
+                panic!("{}", Value::from(format!("{}{}", exchange.id(), " watch returned undefined response")));
             }
         })).await;
         if let Err(__panic) = __result {
-            let e = ccxt::error::CaughtError::from_panic(__panic);
-            if !(crate::tests_support::shared::is_temporary_failure(e.clone())) {
-                panic!("{}", Value::from(e.clone()));
+            let e = CaughtError::from_panic(__panic);
+            if !((e.is_instance_of("OperationFailed") && !e.is_instance_of("OnMaintenance"))) {
+                panic!("{}", e);
             }
-            now = Value::Int(exchange.milliseconds());
-            success = Value::Bool(false);
+            now = exchange.milliseconds();
+            success = false;
         }
-        if crate::test_helpers::Truthy::truthy(&success.clone()) {
-            if (response == Value::Null) {
-                panic!("{}", Value::from(format!("{}{}", exchange.id(), Value::Str(" watch returned undefined response".into()))));
+        if success {
+            if matches!(&response, Value::Null) {
+                panic!("{}", Value::from(format!("{}{}", exchange.id(), " watch returned undefined response")));
             }
-            crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[skippedProperties.clone(), method.clone(), response.clone(), symbol.clone()]);
-            now = Value::Int(exchange.milliseconds());
+            shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), response.clone(), Value::from(symbol)]);
+            now = exchange.milliseconds();
             for i in 0i64..(response.len() as i64) {
-                testOrder(exchange.clone(), skippedProperties.clone(), method.clone(), exchange.safe_value(&response, Value::Int(i), &[]), symbol.clone(), now.clone());
+                { let __v0 = exchange.safe_value(&response, i, &[]); testOrder(&exchange, skippedProperties, method, match &__v0 { Value::Dict(d) => Some(d), _ => None }, symbol, now) };
             }
-            crate::tests_support::shared::assert_timestamp_order(&exchange, &[method.clone(), symbol.clone(), response.clone()]);
+            shared::assert_timestamp_order(&exchange, &[Value::from(method), Value::from(symbol), response]);
         }
     }
     return Value::Bool(true);

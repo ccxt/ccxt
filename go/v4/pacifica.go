@@ -737,7 +737,7 @@ func (this *Pacifica) InitializeClientAsync() <-chan AsyncResult[bool] {
 	go this.initializeClientBody(ch)
 	return ch
 }
-func (this *Pacifica) initializeClientBody(ch chan AsyncResult[bool]) any {
+func (this *Pacifica) initializeClientBody(ch chan AsyncResult[bool]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var caughtErr1 any
@@ -756,10 +756,9 @@ func (this *Pacifica) initializeClientBody(ch chan AsyncResult[bool]) any {
 		e := caughtErr1
 		_ = e
 		ch <- AsyncResult[bool]{Value: false}
-		return nil
+		return
 	}
 	ch <- AsyncResult[bool]{Value: true}
-	return nil
 }
 
 func (this *Pacifica) HandleBuilderFeeApprovalAsync() <-chan AsyncResult[bool] {
@@ -767,22 +766,22 @@ func (this *Pacifica) HandleBuilderFeeApprovalAsync() <-chan AsyncResult[bool] {
 	go this.handleBuilderFeeApprovalBody(ch)
 	return ch
 }
-func (this *Pacifica) handleBuilderFeeApprovalBody(ch chan AsyncResult[bool]) any {
+func (this *Pacifica) handleBuilderFeeApprovalBody(ch chan AsyncResult[bool]) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if this.IsSandboxModeEnabled {
 		ch <- AsyncResult[bool]{Value: false}
-		return nil
+		return
 	}
 	var buildFee *bool = this.SafeBool(this.Options, "builderFee", true)
 	if !(buildFee != nil && *buildFee) {
 		ch <- AsyncResult[bool]{Value: false}
-		return nil
+		return
 	}
 	var approvedBuilderFee *bool = this.SafeBool(this.Options, "approvedBuilderFee", false)
 	if approvedBuilderFee != nil && *approvedBuilderFee {
 		ch <- AsyncResult[bool]{Value: true}
-		return nil
+		return
 	}
 	var caughtErr1 any
 	func() {
@@ -805,7 +804,6 @@ func (this *Pacifica) handleBuilderFeeApprovalBody(ch chan AsyncResult[bool]) an
 		this.Options.Store("builderFee", false) // disable builder fee if an error occurs
 	}
 	ch <- AsyncResult[bool]{Value: true}
-	return nil
 }
 
 /**
@@ -821,7 +819,7 @@ func (this *Pacifica) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncResult[
 	go this.fetchMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
+func (this *Pacifica) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -874,7 +872,6 @@ func (this *Pacifica) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 		markets = []any{}
 	}
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ParseMarkets(markets))}
-	return nil
 }
 
 /**
@@ -890,7 +887,7 @@ func (this *Pacifica) FetchSwapMarketsAsync(optionalArgs ...any) <-chan AsyncRes
 	go this.fetchSwapMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) fetchSwapMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
+func (this *Pacifica) fetchSwapMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -900,7 +897,6 @@ func (this *Pacifica) fetchSwapMarketsBody(ch chan AsyncResult[[]MarketInterface
 	}
 	var markets []MarketInterface = r.Value
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.FilterBy(MarketInterfacesToList(markets), "type", "swap"))}
-	return nil
 }
 
 func (this *Pacifica) ParseMarket(market any) map[string]any {
@@ -1063,7 +1059,7 @@ func (this *Pacifica) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncResult[
 	go this.fetchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) any {
+func (this *Pacifica) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1142,10 +1138,13 @@ func (this *Pacifica) fetchBalanceBody(ch chan AsyncResult[Balances], optionalAr
 		}
 	}
 	var timestamp *int64 = this.SafeInteger(data, "updated_at")
-	result["timestamp"] = timestamp
+	if timestamp != nil {
+		result["timestamp"] = *timestamp
+	} else {
+		result["timestamp"] = nil
+	}
 	result["datetime"] = this.Iso8601(timestamp)
 	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.SafeBalance(result))}
-	return nil
 }
 
 /**
@@ -1163,7 +1162,7 @@ func (this *Pacifica) FetchLeverageAsync(symbol string, optionalArgs ...any) <-c
 	go this.fetchLeverageBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol string, optionalArgs ...any) any {
+func (this *Pacifica) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1199,10 +1198,10 @@ func (this *Pacifica) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol st
 		// NOTE: Upon account creation, all markets have margin settings default to cross margin and leverage default to max.
 		// When querying this endpoint, all markets with default margin and leverage settings on this account will return blank.
 		ch <- AsyncResult[Leverage]{Value: LeverageFromMap(this.ParseLeverageFromMarket(market))}
-		return nil
+		return
 	} else {
 		ch <- AsyncResult[Leverage]{Value: LeverageFromMap(this.ParseLeverageFromSetting(&symbol, setting))}
-		return nil
+		return
 	}
 }
 
@@ -1260,7 +1259,7 @@ func (this *Pacifica) FetchAccountSettingsAsync(optionalArgs ...any) <-chan Asyn
 	go this.fetchAccountSettingsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) fetchAccountSettingsBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *Pacifica) fetchAccountSettingsBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1292,7 +1291,6 @@ func (this *Pacifica) fetchAccountSettingsBody(ch chan AsyncResult[map[string]an
 		settings = []any{}
 	}
 	ch <- AsyncResult[map[string]any]{Value: this.ParseAccountSettings(settings)}
-	return nil
 }
 
 func (this *Pacifica) LoadAccountSettingsAsync(refresh bool, params map[string]any) <-chan AsyncResult[bool] {
@@ -1300,7 +1298,7 @@ func (this *Pacifica) LoadAccountSettingsAsync(refresh bool, params map[string]a
 	go this.loadAccountSettingsBody(ch, refresh, params)
 	return ch
 }
-func (this *Pacifica) loadAccountSettingsBody(ch chan AsyncResult[bool], refresh bool, params map[string]any) any {
+func (this *Pacifica) loadAccountSettingsBody(ch chan AsyncResult[bool], refresh bool, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1317,7 +1315,6 @@ func (this *Pacifica) loadAccountSettingsBody(ch chan AsyncResult[bool], refresh
 		this.Options.Store("settings", settings)
 	}
 	ch <- AsyncResult[bool]{Value: false}
-	return nil
 }
 
 func (this *Pacifica) ParseAccountSettings(settings []any) map[string]any {
@@ -1351,7 +1348,7 @@ func (this *Pacifica) FetchMarginModeAsync(symbol string, optionalArgs ...any) <
 	go this.fetchMarginModeBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) fetchMarginModeBody(ch chan AsyncResult[MarginMode], symbol string, optionalArgs ...any) any {
+func (this *Pacifica) fetchMarginModeBody(ch chan AsyncResult[MarginMode], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1393,10 +1390,10 @@ func (this *Pacifica) fetchMarginModeBody(ch chan AsyncResult[MarginMode], symbo
 			"symbol":     symbol,
 			"marginMode": *option3,
 		})}
-		return nil
+		return
 	} else {
 		ch <- AsyncResult[MarginMode]{Value: MarginModeFromMap(this.ParseMarginModeFromSetting(&symbol, setting))}
-		return nil
+		return
 	}
 }
 
@@ -1439,7 +1436,7 @@ func (this *Pacifica) FetchOrderBookAsync(symbol string, optionalArgs ...any) <-
 	go this.fetchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) any {
+func (this *Pacifica) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -1517,7 +1514,6 @@ func (this *Pacifica) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol 
 	}
 	var timestamp *int64 = this.SafeInteger(data, "t")
 	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(this.ParseOrderBook(result, this.SafeSymbol(nil, market), timestamp, "bids", "asks", "p", "a"))}
-	return nil
 }
 
 /**
@@ -1534,7 +1530,7 @@ func (this *Pacifica) FetchFundingRatesAsync(optionalArgs ...any) <-chan AsyncRe
 	go this.fetchFundingRatesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) fetchFundingRatesBody(ch chan AsyncResult[map[string]FundingRate], optionalArgs ...any) any {
+func (this *Pacifica) fetchFundingRatesBody(ch chan AsyncResult[map[string]FundingRate], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -1570,7 +1566,6 @@ func (this *Pacifica) fetchFundingRatesBody(ch chan AsyncResult[map[string]Fundi
 		result = []any{}
 	}
 	ch <- AsyncResult[map[string]FundingRate]{Value: FundingRateMapFromMap(this.ParseFundingRates(result, symbols))}
-	return nil
 }
 
 func (this *Pacifica) ParseFundingRate(info map[string]any, optionalArgs ...any) FundingRate {
@@ -1640,7 +1635,7 @@ func (this *Pacifica) FetchOHLCVAsync(symbol string, timeframe *string, since *i
 	go this.fetchOHLCVBody(ch, symbol, timeframe, since, limit, params)
 	return ch
 }
-func (this *Pacifica) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Pacifica) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if timeframe == nil {
@@ -1665,7 +1660,7 @@ func (this *Pacifica) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(r1.Value)}
-		return nil
+		return
 	}
 	var tern2 *int64
 	if limit == nil {
@@ -1733,7 +1728,6 @@ func (this *Pacifica) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 		candles = []any{}
 	}
 	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(candles, market, *timeframe, since, limit, false))}
-	return nil
 }
 
 func (this *Pacifica) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
@@ -1770,7 +1764,7 @@ func (this *Pacifica) FetchTradesAsync(symbol string, since *int64, limit *int64
 	go this.fetchTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Pacifica) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) any {
+func (this *Pacifica) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1811,7 +1805,6 @@ func (this *Pacifica) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol strin
 	//
 	recentTrades, _ := response["data"].([]any)
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(recentTrades, market, since, limit))}
-	return nil
 }
 
 /**
@@ -1834,7 +1827,7 @@ func (this *Pacifica) FetchMyTradesAsync(symbol *string, since *int64, limit *in
 	go this.fetchMyTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Pacifica) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Pacifica) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1859,19 +1852,23 @@ func (this *Pacifica) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *st
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]Trade]{Value: TradesFromList(r1.Value)}
-		return nil
+		return
 	}
 	var request map[string]any = map[string]any{}
 	requestUntil, paramsUntil := this.HandleUntilOption("end_time", request, paramsOriginAndSingleAddress)
-	requestUntil["account"] = userAddress
+	if userAddress != nil {
+		requestUntil["account"] = *userAddress
+	} else {
+		requestUntil["account"] = nil
+	}
 	if symbol != nil {
 		requestUntil["symbol"] = this.SafeString(market, "id")
 	}
 	if limit != nil {
-		requestUntil["limit"] = limit
+		requestUntil["limit"] = *limit
 	}
 	if since != nil {
-		requestUntil["start_time"] = since
+		requestUntil["start_time"] = *since
 	}
 	r2 := <-this.PublicGetTradesHistory(this.Extend(requestUntil, paramsUntil))
 	if r2.Err != nil {
@@ -1905,7 +1902,6 @@ func (this *Pacifica) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *st
 	//
 	var data []any = this.AddPaginationCursorToResult(response)
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(data, market, since, limit))}
-	return nil
 }
 
 func (this *Pacifica) ParseTrade(trade any, optionalArgs ...any) Trade {
@@ -2026,7 +2022,7 @@ func (this *Pacifica) CreateOrderAsync(symbol string, typeVar string, side strin
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Pacifica) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -2073,7 +2069,6 @@ func (this *Pacifica) createOrderBody(ch chan AsyncResult[Order], symbol string,
 		"info":   response,
 		"symbol": symbol,
 	})}
-	return nil
 }
 
 func (this *Pacifica) SubmitOrderAsync(operationType string, request map[string]any) <-chan AsyncResult[map[string]any] {
@@ -2081,7 +2076,7 @@ func (this *Pacifica) SubmitOrderAsync(operationType string, request map[string]
 	go this.submitOrderBody(ch, operationType, request)
 	return ch
 }
-func (this *Pacifica) submitOrderBody(ch chan AsyncResult[map[string]any], operationType string, request map[string]any) any {
+func (this *Pacifica) submitOrderBody(ch chan AsyncResult[map[string]any], operationType string, request map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if operationType == "create_market_order" {
@@ -2090,28 +2085,28 @@ func (this *Pacifica) submitOrderBody(ch chan AsyncResult[map[string]any], opera
 			panic(r.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r.Value}
-		return nil
+		return
 	} else if operationType == "create_stop_order" {
 		r1 := <-this.PrivatePostOrdersStopCreate(request)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r1.Value}
-		return nil
+		return
 	} else if operationType == "set_position_tpsl" {
 		r2 := <-this.PrivatePostPositionsTpsl(request)
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r2.Value}
-		return nil
+		return
 	} else {
 		r3 := <-this.PrivatePostOrdersCreate(request)
 		if r3.Err != nil {
 			panic(r3.Err)
 		}
 		ch <- AsyncResult[map[string]any]{Value: r3.Value}
-		return nil
+		return
 	}
 }
 
@@ -2168,23 +2163,35 @@ func (this *Pacifica) CreateOrderRequest(symbol *string, typeVar *string, side *
 	var timeInForce string = this.MapTimeInForce(tifRaw)
 	if isMarket {
 		operationType = "create_market_order"
-		sigPayload["reduce_only"] = reduceOnly
+		if reduceOnly != nil {
+			sigPayload["reduce_only"] = *reduceOnly
+		} else {
+			sigPayload["reduce_only"] = nil
+		}
 		option1, _ := this.HandleOptionStringAndParams(nil, "createOrder", "defaultSlippage", "0.5")
 		var defaultSlippage string = *option1
 		var slippage *string = this.SafeString2(params, "slippage", "slippage_percent", defaultSlippage)
-		sigPayload["slippage_percent"] = slippage
+		if slippage != nil {
+			sigPayload["slippage_percent"] = *slippage
+		} else {
+			sigPayload["slippage_percent"] = nil
+		}
 	} else if ((isTakeProfitOrder) || (isStopLossOrder)) && (price == nil) {
 		operationType = "set_position_tpsl"
 	} else if isStopOrder {
 		operationType = "create_stop_order"
-		sigPayload["reduce_only"] = reduceOnly
+		if reduceOnly != nil {
+			sigPayload["reduce_only"] = *reduceOnly
+		} else {
+			sigPayload["reduce_only"] = nil
+		}
 		var stopClientOrderId *string = this.SafeString(params, "clientOrderId")
 		var stopPayload map[string]any = map[string]any{
 			"amount":     this.AmountToPrecision(symbol, amount),
 			"stop_price": this.PriceToPrecision(symbol, triggerPrice),
 		}
 		if stopClientOrderId != nil {
-			stopPayload["client_order_id"] = stopClientOrderId
+			stopPayload["client_order_id"] = *stopClientOrderId
 		}
 		if price != nil {
 			stopPayload["limit_price"] = this.PriceToPrecision(symbol, price)
@@ -2192,7 +2199,11 @@ func (this *Pacifica) CreateOrderRequest(symbol *string, typeVar *string, side *
 		sigPayload["stop_order"] = stopPayload
 	} else {
 		operationType = "create_order"
-		sigPayload["reduce_only"] = reduceOnly
+		if reduceOnly != nil {
+			sigPayload["reduce_only"] = *reduceOnly
+		} else {
+			sigPayload["reduce_only"] = nil
+		}
 		sigPayload["tif"] = timeInForce
 	}
 	if isTakeProfitOrder {
@@ -2228,7 +2239,7 @@ func (this *Pacifica) CreateOrderRequest(symbol *string, typeVar *string, side *
 	var paramsClientOrderId map[string]any = tern2
 	var clientOrderId *string = this.SafeString(paramsClientOrderId, "clientOrderId")
 	if clientOrderId != nil {
-		sigPayload["client_order_id"] = clientOrderId
+		sigPayload["client_order_id"] = *clientOrderId
 	}
 	var request map[string]any = this.PostActionRequest(operationType, sigPayload, paramsClientOrderId)
 	return request, operationType
@@ -2329,7 +2340,7 @@ func (this *Pacifica) CreateOrdersAsync(orders []map[string]any, optionalArgs ..
 	go this.createOrdersBody(ch, orders, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[string]any, optionalArgs ...any) any {
+func (this *Pacifica) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[string]any, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2390,7 +2401,6 @@ func (this *Pacifica) createOrdersBody(ch chan AsyncResult[[]Order], orders []ma
 		})))
 	}
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(ordersToReturn)}
-	return nil
 }
 
 /**
@@ -2410,7 +2420,7 @@ func (this *Pacifica) CancelOrdersAsync(ids []string, optionalArgs ...any) <-cha
 	go this.cancelOrdersBody(ch, ids, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, optionalArgs ...any) any {
+func (this *Pacifica) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -2476,7 +2486,6 @@ func (this *Pacifica) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []strin
 		})))
 	}
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(ordersToReturn)}
-	return nil
 }
 
 func (this *Pacifica) CancelOrdersRequest(ids []string, optionalArgs ...any) map[string]any {
@@ -2525,7 +2534,7 @@ func (this *Pacifica) CancelAllOrdersAsync(optionalArgs ...any) <-chan AsyncResu
 	go this.cancelAllOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Pacifica) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -2560,7 +2569,6 @@ func (this *Pacifica) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optional
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList([]any{OrderToMap(this.SafeOrder(map[string]any{
 		"info": response,
 	}))})}
-	return nil
 }
 
 func (this *Pacifica) CancelAllOrdersRequest(symbol *string, optionalArgs ...any) map[string]any {
@@ -2568,7 +2576,11 @@ func (this *Pacifica) CancelAllOrdersRequest(symbol *string, optionalArgs ...any
 	var operationType string = "cancel_all_orders"
 	var sigPayload map[string]any = map[string]any{}
 	var excludeReduceOnly *bool = this.SafeBool(params, "excludeReduceOnly", false)
-	sigPayload["exclude_reduce_only"] = excludeReduceOnly
+	if excludeReduceOnly != nil {
+		sigPayload["exclude_reduce_only"] = *excludeReduceOnly
+	} else {
+		sigPayload["exclude_reduce_only"] = nil
+	}
 	if symbol != nil {
 		var market map[string]any = this.Market(symbol)
 		sigPayload["all_symbols"] = false
@@ -2599,7 +2611,7 @@ func (this *Pacifica) CancelOrderAsync(id string, optionalArgs ...any) <-chan As
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Pacifica) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -2656,7 +2668,6 @@ func (this *Pacifica) cancelOrderBody(ch chan AsyncResult[Order], id string, opt
 		"info":   response,
 		"symbol": symbol,
 	})}
-	return nil
 }
 
 func (this *Pacifica) CancelOrderRequest(id *string, optionalArgs ...any) map[string]any {
@@ -2673,7 +2684,7 @@ func (this *Pacifica) CancelOrderRequest(id *string, optionalArgs ...any) map[st
 		"symbol": market["id"],
 	}
 	if clientOrderId != nil {
-		sigPayload["client_order_id"] = clientOrderId
+		sigPayload["client_order_id"] = *clientOrderId
 	} else {
 		sigPayload["order_id"] = this.ParseToInt(id)
 	}
@@ -2702,7 +2713,7 @@ func (this *Pacifica) EditOrderAsync(id string, symbol string, typeVar string, s
 	go this.editOrderBody(ch, id, symbol, typeVar, side, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) editOrderBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) any {
+func (this *Pacifica) editOrderBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var amount *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -2740,7 +2751,6 @@ func (this *Pacifica) editOrderBody(ch chan AsyncResult[Order], id string, symbo
 		"info":   response,
 		"symbol": symbol,
 	})}
-	return nil
 }
 
 func (this *Pacifica) EditOrderRequest(id *string, symbol *string, typeVar string, side *string, amount *float64, price *float64, market map[string]any, optionalArgs ...any) map[string]any {
@@ -2767,7 +2777,7 @@ func (this *Pacifica) EditOrderRequest(id *string, symbol *string, typeVar strin
 		panic(ArgumentsRequired("this.id" + "editOrder() requires either \"id\" or \"clientOrderId\""))
 	}
 	if clientOrderId != nil {
-		sigPayload["client_order_id"] = clientOrderId
+		sigPayload["client_order_id"] = *clientOrderId
 	} else {
 		sigPayload["order_id"] = this.ParseToInt(id)
 	}
@@ -2793,7 +2803,7 @@ func (this *Pacifica) FetchFundingRateHistoryAsync(optionalArgs ...any) <-chan A
 	go this.fetchFundingRateHistoryBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateHistory], optionalArgs ...any) any {
+func (this *Pacifica) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateHistory], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -2818,13 +2828,13 @@ func (this *Pacifica) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingR
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(r1.Value)}
-		return nil
+		return
 	}
 	var request map[string]any = map[string]any{
 		"symbol": market["id"],
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	r2 := <-this.PublicGetFundingRateHistory(this.Extend(request, paramsPaginate))
 	if r2.Err != nil {
@@ -2864,7 +2874,6 @@ func (this *Pacifica) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingR
 	}
 	var sorted []any = this.SortBy(result, "timestamp")
 	ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(this.FilterBySinceLimit(sorted, since, limit, "timestamp", false))}
-	return nil
 }
 
 /**
@@ -2881,7 +2890,7 @@ func (this *Pacifica) FetchTickersAsync(optionalArgs ...any) <-chan AsyncResult[
 	go this.fetchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Pacifica) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -2930,7 +2939,6 @@ func (this *Pacifica) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], o
 		}
 	}
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.FilterByArrayTickers(result, "symbol", symbolsNormalized))}
-	return nil
 }
 
 func (this *Pacifica) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
@@ -2983,7 +2991,7 @@ func (this *Pacifica) FetchClosedOrdersAsync(symbol *string, since *int64, limit
 	go this.fetchClosedOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Pacifica) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Pacifica) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -3002,7 +3010,6 @@ func (this *Pacifica) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol
 	var orders []Order = r1.Value // don't filter here because we don't want to catch open orders
 	var closedOrders []any = this.FilterByArrayList(OrdersToList(orders), "status", []string{"closed"})
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(closedOrders, symbol, since, limit, false))}
-	return nil
 }
 
 /**
@@ -3022,7 +3029,7 @@ func (this *Pacifica) FetchCanceledOrdersAsync(optionalArgs ...any) <-chan Async
 	go this.fetchCanceledOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Pacifica) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3042,7 +3049,6 @@ func (this *Pacifica) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], opti
 	var orders []Order = r1.Value // don't filter here because we don't want to catch open orders
 	var closedOrders []any = this.FilterByArrayList(OrdersToList(orders), "status", []string{"canceled"})
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(closedOrders, symbol, since, limit, false))}
-	return nil
 }
 
 /**
@@ -3062,7 +3068,7 @@ func (this *Pacifica) FetchCanceledAndClosedOrdersAsync(optionalArgs ...any) <-c
 	go this.fetchCanceledAndClosedOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Pacifica) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3082,7 +3088,6 @@ func (this *Pacifica) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Ord
 	var orders []Order = r1.Value // don't filter here because we don't want to catch open orders
 	var closedOrders []any = this.FilterByArrayList(OrdersToList(orders), "status", []string{"canceled", "closed", "rejected"})
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(closedOrders, symbol, since, limit, false))}
-	return nil
 }
 
 /**
@@ -3102,7 +3107,7 @@ func (this *Pacifica) FetchOpenOrdersAsync(symbol *string, since *int64, limit *
 	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Pacifica) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Pacifica) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -3155,7 +3160,6 @@ func (this *Pacifica) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *
 	//
 	data, _ := response["data"].([]any)
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(data, market, since, limit))}
-	return nil
 }
 
 /**
@@ -3177,7 +3181,7 @@ func (this *Pacifica) FetchOrdersAsync(symbol *string, since *int64, limit *int6
 	go this.fetchOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Pacifica) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Pacifica) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -3197,7 +3201,7 @@ func (this *Pacifica) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *stri
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(r1.Value)}
-		return nil
+		return
 	}
 	userAddress, paramsOriginAndSingleAddress := this.HandleOriginAndSingleAddress("fetchOrders", paramsPaginate)
 	var market map[string]any = nil
@@ -3208,7 +3212,7 @@ func (this *Pacifica) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *stri
 		"account": userAddress,
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	r2 := <-this.PublicGetOrdersHistory(this.Extend(request, paramsOriginAndSingleAddress))
 	if r2.Err != nil {
@@ -3245,7 +3249,6 @@ func (this *Pacifica) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *stri
 	//
 	var data []any = this.AddPaginationCursorToResult(response)
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(data, market, since, limit))}
-	return nil
 }
 
 func (this *Pacifica) AddPaginationCursorToResult(response map[string]any) []any {
@@ -3283,7 +3286,7 @@ func (this *Pacifica) FetchOrderAsync(id string, optionalArgs ...any) <-chan Asy
 	go this.fetchOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Pacifica) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3367,10 +3370,9 @@ func (this *Pacifica) fetchOrderBody(ch chan AsyncResult[Order], id string, opti
 			dict1 = map[string]any{}
 		}
 		ch <- AsyncResult[Order]{Value: this.ParseOrder(dict1, market)}
-		return nil
+		return
 	}
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(map[string]any{}, market)}
-	return nil
 }
 
 func (this *Pacifica) ParseOrderStatus(status *string) *string {
@@ -3576,7 +3578,7 @@ func (this *Pacifica) FetchPositionAsync(symbol string, optionalArgs ...any) <-c
 	go this.fetchPositionBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) fetchPositionBody(ch chan AsyncResult[Position], symbol string, optionalArgs ...any) any {
+func (this *Pacifica) fetchPositionBody(ch chan AsyncResult[Position], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -3590,7 +3592,6 @@ func (this *Pacifica) fetchPositionBody(ch chan AsyncResult[Position], symbol st
 		row1 = positions[0]
 	}
 	ch <- AsyncResult[Position]{Value: row1}
-	return nil
 }
 
 /**
@@ -3608,7 +3609,7 @@ func (this *Pacifica) FetchPositionsAsync(optionalArgs ...any) <-chan AsyncResul
 	go this.fetchPositionsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) any {
+func (this *Pacifica) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -3659,7 +3660,6 @@ func (this *Pacifica) fetchPositionsBody(ch chan AsyncResult[[]Position], option
 		result = append(result, parsedPosition)
 	}
 	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.FilterByArrayPositions(result, "symbol", symbolsNormalized))}
-	return nil
 }
 
 func (this *Pacifica) ParsePosition(position map[string]any, optionalArgs ...any) Position {
@@ -3748,7 +3748,7 @@ func (this *Pacifica) SetMarginModeAsync(marginMode string, optionalArgs ...any)
 	go this.setMarginModeBody(ch, marginMode, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) setMarginModeBody(ch chan AsyncResult[map[string]any], marginMode string, optionalArgs ...any) any {
+func (this *Pacifica) setMarginModeBody(ch chan AsyncResult[map[string]any], marginMode string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3779,7 +3779,6 @@ func (this *Pacifica) setMarginModeBody(ch chan AsyncResult[map[string]any], mar
 	//     "success": true
 	// }
 	ch <- AsyncResult[map[string]any]{Value: response}
-	return nil
 }
 
 /**
@@ -3798,7 +3797,7 @@ func (this *Pacifica) SetLeverageAsync(leverage int64, optionalArgs ...any) <-ch
 	go this.setLeverageBody(ch, leverage, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) setLeverageBody(ch chan AsyncResult[map[string]any], leverage int64, optionalArgs ...any) any {
+func (this *Pacifica) setLeverageBody(ch chan AsyncResult[map[string]any], leverage int64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3828,7 +3827,6 @@ func (this *Pacifica) setLeverageBody(ch chan AsyncResult[map[string]any], lever
 	//     "success": true
 	// }
 	ch <- AsyncResult[map[string]any]{Value: response}
-	return nil
 }
 
 /**
@@ -3849,7 +3847,7 @@ func (this *Pacifica) WithdrawAsync(code string, amount float64, address string,
 	go this.withdrawBody(ch, code, amount, address, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) any {
+func (this *Pacifica) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -3874,7 +3872,6 @@ func (this *Pacifica) withdrawBody(ch chan AsyncResult[Transaction], code string
 	ch <- AsyncResult[Transaction]{Value: TransactionFromMap(map[string]any{
 		"info": response,
 	})}
-	return nil
 }
 
 /**
@@ -3892,7 +3889,7 @@ func (this *Pacifica) FetchTradingFeeAsync(symbol string, optionalArgs ...any) <
 	go this.fetchTradingFeeBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface], symbol string, optionalArgs ...any) any {
+func (this *Pacifica) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -3939,7 +3936,6 @@ func (this *Pacifica) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterfac
 		data = map[string]any{}
 	}
 	ch <- AsyncResult[TradingFeeInterface]{Value: this.ParseTradingFee(data, market)}
-	return nil
 }
 
 /**
@@ -3956,7 +3952,7 @@ func (this *Pacifica) FetchTradingFeesAsync(optionalArgs ...any) <-chan AsyncRes
 	go this.fetchTradingFeesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingFeeInterface], optionalArgs ...any) any {
+func (this *Pacifica) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingFeeInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -3986,7 +3982,6 @@ func (this *Pacifica) fetchTradingFeesBody(ch chan AsyncResult[map[string]Tradin
 		result[symbol] = TradingFeeInterfaceToMap(this.ParseTradingFee(data, this.Market(&symbol)))
 	}
 	ch <- AsyncResult[map[string]TradingFeeInterface]{Value: TradingFeeInterfaceMapFromMap(result)}
-	return nil
 }
 
 func (this *Pacifica) ParseTradingFee(fee map[string]any, optionalArgs ...any) TradingFeeInterface {
@@ -4036,7 +4031,7 @@ func (this *Pacifica) FetchOpenInterestsAsync(optionalArgs ...any) <-chan AsyncR
 	go this.fetchOpenInterestsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) fetchOpenInterestsBody(ch chan AsyncResult[map[string]OpenInterest], optionalArgs ...any) any {
+func (this *Pacifica) fetchOpenInterestsBody(ch chan AsyncResult[map[string]OpenInterest], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -4058,7 +4053,6 @@ func (this *Pacifica) fetchOpenInterestsBody(ch chan AsyncResult[map[string]Open
 		data = []any{}
 	}
 	ch <- AsyncResult[map[string]OpenInterest]{Value: OpenInterestMapFromMap(this.ParseOpenInterests(data, symbolsNormalized))}
-	return nil
 }
 
 /**
@@ -4075,7 +4069,7 @@ func (this *Pacifica) FetchOpenInterestAsync(symbol string, optionalArgs ...any)
 	go this.fetchOpenInterestBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) fetchOpenInterestBody(ch chan AsyncResult[OpenInterest], symbol string, optionalArgs ...any) any {
+func (this *Pacifica) fetchOpenInterestBody(ch chan AsyncResult[OpenInterest], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4100,7 +4094,6 @@ func (this *Pacifica) fetchOpenInterestBody(ch chan AsyncResult[OpenInterest], s
 		panic(BadSymbol(this.Id + " fetchOpenInterest() could not find open interest for " + symbolValue))
 	}
 	ch <- AsyncResult[OpenInterest]{Value: *oi}
-	return nil
 }
 
 func (this *Pacifica) ParseOpenInterest(interest any, optionalArgs ...any) OpenInterest {
@@ -4167,7 +4160,7 @@ func (this *Pacifica) FetchLedgerAsync(optionalArgs ...any) <-chan AsyncResult[[
 	go this.fetchLedgerBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalArgs ...any) any {
+func (this *Pacifica) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4189,13 +4182,13 @@ func (this *Pacifica) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], option
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(r1.Value)}
-		return nil
+		return
 	}
 	var request map[string]any = map[string]any{
 		"account": userAddress,
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	r2 := <-this.PublicGetAccountBalanceHistory(this.Extend(request, paramsOriginAndSingleAddress))
 	if r2.Err != nil {
@@ -4219,7 +4212,6 @@ func (this *Pacifica) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], option
 	// }
 	var data []any = this.AddPaginationCursorToResult(response)
 	ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(this.ParseLedger(data, nil, since, limit))}
-	return nil
 }
 
 func (this *Pacifica) ParseLedgerEntry(item map[string]any, optionalArgs ...any) LedgerEntry {
@@ -4305,7 +4297,7 @@ func (this *Pacifica) FetchDepositsAsync(optionalArgs ...any) <-chan AsyncResult
 	go this.fetchDepositsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *Pacifica) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4331,7 +4323,6 @@ func (this *Pacifica) fetchDepositsBody(ch chan AsyncResult[[]Transaction], opti
 	var transactions []any = this.ParseTransactions(data, this.SafeCurrency(code))
 	var deposits []any = this.FilterBy(transactions, "type", "deposit")
 	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.FilterBySinceLimit(deposits, since, limit, "timestamp", false))}
-	return nil
 }
 
 /**
@@ -4351,7 +4342,7 @@ func (this *Pacifica) FetchWithdrawalsAsync(optionalArgs ...any) <-chan AsyncRes
 	go this.fetchWithdrawalsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *Pacifica) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4377,7 +4368,6 @@ func (this *Pacifica) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], o
 	var transactions []any = this.ParseTransactions(data, this.SafeCurrency(code))
 	var withdrawals []any = this.FilterBy(transactions, "type", "withdrawal")
 	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.FilterBySinceLimit(withdrawals, since, limit, "timestamp", false))}
-	return nil
 }
 
 func (this *Pacifica) ParseTransaction(transaction map[string]any, optionalArgs ...any) Transaction {
@@ -4443,7 +4433,7 @@ func (this *Pacifica) FetchFundingHistoryAsync(optionalArgs ...any) <-chan Async
 	go this.fetchFundingHistoryBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory], optionalArgs ...any) any {
+func (this *Pacifica) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4466,7 +4456,7 @@ func (this *Pacifica) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHisto
 		"account": userAddress,
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	var defaultLimit int64 = 100
 	if paginate {
@@ -4475,7 +4465,7 @@ func (this *Pacifica) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHisto
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(r1.Value)}
-		return nil
+		return
 	}
 	r2 := <-this.PublicGetFundingHistory(this.Extend(request, paramsOriginAndSingleAddress))
 	if r2.Err != nil {
@@ -4501,7 +4491,6 @@ func (this *Pacifica) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHisto
 	// }
 	var data []any = this.AddPaginationCursorToResult(response)
 	ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(this.ParseIncomes(data, market, since, limit))}
-	return nil
 }
 
 func (this *Pacifica) ParseIncome(income map[string]any, optionalArgs ...any) map[string]any {
@@ -4556,7 +4545,7 @@ func (this *Pacifica) TransferAsync(code string, amount float64, fromAccount str
 	go this.transferBody(ch, code, amount, fromAccount, toAccount, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) transferBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) any {
+func (this *Pacifica) transferBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4599,7 +4588,6 @@ func (this *Pacifica) transferBody(ch chan AsyncResult[TransferEntry], code stri
 		"fromAccount": this.SafeString(request, "account"),
 		"toAccount":   toAccount,
 	}))}
-	return nil
 }
 
 func (this *Pacifica) ParseTransfer(transfer map[string]any, optionalArgs ...any) TransferEntry {
@@ -4658,7 +4646,7 @@ func (this *Pacifica) CreateSubAccountAsync(name string, optionalArgs ...any) <-
 	go this.createSubAccountBody(ch, name, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) createSubAccountBody(ch chan AsyncResult[map[string]any], name string, optionalArgs ...any) any {
+func (this *Pacifica) createSubAccountBody(ch chan AsyncResult[map[string]any], name string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4669,7 +4657,11 @@ func (this *Pacifica) createSubAccountBody(ch chan AsyncResult[map[string]any], 
 		panic(ArgumentsRequired(this.Id + " createSubAccount() requires \"originAddress\" in params or \"walletAddress\" in requiredCredentials"))
 	}
 	if agentAddress != nil {
-		finalHeaders["agent_wallet"] = agentAddress
+		if agentAddress != nil {
+			finalHeaders["agent_wallet"] = *agentAddress
+		} else {
+			finalHeaders["agent_wallet"] = nil
+		}
 	}
 	subAccountAddress, paramsSubAccountAddress := this.HandleOptionStringAndParams(paramsOriginAndSingleAddress, "createSubAccount", "subAccountAddress")
 	subAccountPrivateKey, paramsSubAccountPrivateKey := this.HandleOptionStringAndParams(paramsSubAccountAddress, "createSubAccount", "subAccountPrivateKey")
@@ -4700,8 +4692,16 @@ func (this *Pacifica) createSubAccountBody(ch chan AsyncResult[map[string]any], 
 		"signature": subaccountSignature,
 	}
 	var main_signature string = this.SignMessage(mainSignatureHeader, mainSigPayload, this.PrivateKey)
-	finalHeaders["main_account"] = originAddress
-	finalHeaders["subaccount"] = subAccountAddress
+	if originAddress != nil {
+		finalHeaders["main_account"] = *originAddress
+	} else {
+		finalHeaders["main_account"] = nil
+	}
+	if subAccountAddress != nil {
+		finalHeaders["subaccount"] = *subAccountAddress
+	} else {
+		finalHeaders["subaccount"] = nil
+	}
 	finalHeaders["sub_signature"] = subaccountSignature
 	finalHeaders["main_signature"] = main_signature
 	finalHeaders["timestamp"] = timestamp
@@ -4721,7 +4721,6 @@ func (this *Pacifica) createSubAccountBody(ch chan AsyncResult[map[string]any], 
 	// }
 	//
 	ch <- AsyncResult[map[string]any]{Value: response}
-	return nil
 }
 
 /**
@@ -4738,7 +4737,7 @@ func (this *Pacifica) BindAgentWalletAsync(agentAddress string, optionalArgs ...
 	go this.bindAgentWalletBody(ch, agentAddress, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) bindAgentWalletBody(ch chan AsyncResult[map[string]any], agentAddress string, optionalArgs ...any) any {
+func (this *Pacifica) bindAgentWalletBody(ch chan AsyncResult[map[string]any], agentAddress string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4752,7 +4751,6 @@ func (this *Pacifica) bindAgentWalletBody(ch chan AsyncResult[map[string]any], a
 		panic(r.Err)
 	}
 	ch <- AsyncResult[map[string]any]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -4767,7 +4765,7 @@ func (this *Pacifica) CreateApiKeyAsync(optionalArgs ...any) <-chan AsyncResult[
 	go this.createApiKeyBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) createApiKeyBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *Pacifica) createApiKeyBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4779,7 +4777,6 @@ func (this *Pacifica) createApiKeyBody(ch chan AsyncResult[map[string]any], opti
 		panic(r.Err)
 	}
 	ch <- AsyncResult[map[string]any]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -4795,7 +4792,7 @@ func (this *Pacifica) RevokeApiKeyAsync(apiKey string, optionalArgs ...any) <-ch
 	go this.revokeApiKeyBody(ch, apiKey, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) revokeApiKeyBody(ch chan AsyncResult[map[string]any], apiKey string, optionalArgs ...any) any {
+func (this *Pacifica) revokeApiKeyBody(ch chan AsyncResult[map[string]any], apiKey string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4809,7 +4806,6 @@ func (this *Pacifica) revokeApiKeyBody(ch chan AsyncResult[map[string]any], apiK
 		panic(r.Err)
 	}
 	ch <- AsyncResult[map[string]any]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -4824,7 +4820,7 @@ func (this *Pacifica) FetchApiKeysAsync(optionalArgs ...any) <-chan AsyncResult[
 	go this.fetchApiKeysBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) fetchApiKeysBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *Pacifica) fetchApiKeysBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4836,7 +4832,6 @@ func (this *Pacifica) fetchApiKeysBody(ch chan AsyncResult[map[string]any], opti
 		panic(r.Err)
 	}
 	ch <- AsyncResult[map[string]any]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -4854,7 +4849,7 @@ func (this *Pacifica) ApproveBuilderCodeAsync(builderCode string, maxFeeRate str
 	go this.approveBuilderCodeBody(ch, builderCode, maxFeeRate, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) approveBuilderCodeBody(ch chan AsyncResult[map[string]any], builderCode string, maxFeeRate string, optionalArgs ...any) any {
+func (this *Pacifica) approveBuilderCodeBody(ch chan AsyncResult[map[string]any], builderCode string, maxFeeRate string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4869,7 +4864,6 @@ func (this *Pacifica) approveBuilderCodeBody(ch chan AsyncResult[map[string]any]
 		panic(r.Err)
 	}
 	ch <- AsyncResult[map[string]any]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -4885,7 +4879,7 @@ func (this *Pacifica) FetchBuilderApprovalsAsync(address string) <-chan AsyncRes
 	go this.fetchBuilderApprovalsBody(ch, address)
 	return ch
 }
-func (this *Pacifica) fetchBuilderApprovalsBody(ch chan AsyncResult[[]map[string]any], address string) any {
+func (this *Pacifica) fetchBuilderApprovalsBody(ch chan AsyncResult[[]map[string]any], address string) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var request map[string]any = map[string]any{
@@ -4896,7 +4890,6 @@ func (this *Pacifica) fetchBuilderApprovalsBody(ch chan AsyncResult[[]map[string
 		panic(r.Err)
 	}
 	ch <- AsyncResult[[]map[string]any]{Value: MapSliceFromList(r.Value)}
-	return nil
 }
 
 /**
@@ -4913,7 +4906,7 @@ func (this *Pacifica) RevokeBuilderCodeAsync(builderCode string, optionalArgs ..
 	go this.revokeBuilderCodeBody(ch, builderCode, optionalArgs...)
 	return ch
 }
-func (this *Pacifica) revokeBuilderCodeBody(ch chan AsyncResult[map[string]any], builderCode string, optionalArgs ...any) any {
+func (this *Pacifica) revokeBuilderCodeBody(ch chan AsyncResult[map[string]any], builderCode string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4927,7 +4920,6 @@ func (this *Pacifica) revokeBuilderCodeBody(ch chan AsyncResult[map[string]any],
 		panic(r.Err)
 	}
 	ch <- AsyncResult[map[string]any]{Value: r.Value}
-	return nil
 }
 
 func (this *Pacifica) HandleOriginAndSingleAddress(methodName string, params map[string]any) (*string, map[string]any) {
@@ -5118,7 +5110,11 @@ func (this *Pacifica) PostActionRequest(operationType string, sigPayload map[str
 		if builderCode != nil {
 			var isOperationSupportBuilder *bool = this.SafeBool(SafeMapGet(this.Options, "builderSupportOperations"), operationType, false)
 			if isOperationSupportBuilder != nil && *isOperationSupportBuilder {
-				sigPayload["builder_code"] = builderCode
+				if builderCode != nil {
+					sigPayload["builder_code"] = *builderCode
+				} else {
+					sigPayload["builder_code"] = nil
+				}
 			}
 		}
 	}
@@ -5136,9 +5132,17 @@ func (this *Pacifica) PostActionRequest(operationType string, sigPayload map[str
 	if originAddress == nil {
 		panic(ArgumentsRequired(this.Id + " action: " + operationType + " postActionRequest() requires \"originAddress\" in params or \"walletAddress\" in requiredCredentials"))
 	}
-	finalHeaders["account"] = originAddress
+	if originAddress != nil {
+		finalHeaders["account"] = *originAddress
+	} else {
+		finalHeaders["account"] = nil
+	}
 	if agentAddress != nil {
-		finalHeaders["agent_wallet"] = agentAddress
+		if agentAddress != nil {
+			finalHeaders["agent_wallet"] = *agentAddress
+		} else {
+			finalHeaders["agent_wallet"] = nil
+		}
 	}
 	finalHeaders["signature"] = signature
 	finalHeaders["timestamp"] = this.SafeInteger(signatureHeader, "timestamp")

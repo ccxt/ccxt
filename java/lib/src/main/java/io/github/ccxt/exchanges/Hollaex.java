@@ -27,7 +27,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Hollaex extends HollaexApi {
     public Hollaex() {
@@ -43,20 +42,16 @@ public class Hollaex extends HollaexApi {
     }
 
     /**
-     * @method
-     * @name hollaex#fetchStatus
      * @description the latest known information on the availability of the exchange API
      * @see https://apidocs.hollaex.com/#health
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
      */
-    public CompletableFuture<Status> fetchStatus(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(parameters)).thenApply(Status::new);
+    public CompletableFuture<Status> fetchStatus(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(params));
     }
 
-    private Object fetchStatusCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetHealth(parameters)).join();
+    private Status fetchStatusCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetHealth(params)).join();
         //
         //     {
         //         "name": "HollaEx",
@@ -73,24 +68,20 @@ public class Hollaex extends HollaexApi {
         _m0.put("eta", null);
         _m0.put("url", null);
         _m0.put("info", response);
-        return _m0;
+        return new Status(_m0);
     }
 
     /**
-     * @method
-     * @name hollaex#fetchMarkets
      * @description retrieves data on all markets for hollaex
      * @see https://apidocs.hollaex.com/#constants
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetConstants(parameters)).join();
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetConstants(params)).join();
         //
         //     {
         //         "coins": {
@@ -140,7 +131,7 @@ public class Hollaex extends HollaexApi {
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (keys).size()); i++) {
             String key = ((keys) == null || (i) < 0 || (i) >= (keys).size() ? null : (keys).get(i));
-            Map<String, Object> market = this.safeDict(pairs, key, (Map<String, Object>) null);
+            Map<String, Object> market = this.safeDict(pairs, key, null);
             String baseId = this.safeString(market, "pair_base");
             String quoteId = this.safeString(market, "pair_2");
             String upperBaseId = ((baseId)).toUpperCase();
@@ -201,20 +192,17 @@ public class Hollaex extends HollaexApi {
     }
 
     /**
-     * @method
-     * @name hollaex#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://apidocs.hollaex.com/#constants
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetConstants(parameters)).join();
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetConstants(params)).join();
         //
         //    {
         //        "coins": {
@@ -289,7 +277,7 @@ public class Hollaex extends HollaexApi {
     public io.github.ccxt.types.CurrencyInterface parseCurrency(Object rawCurrency) {
         String id = this.safeString(rawCurrency, "symbol");
         String code = this.safeCurrencyCode(id, null);
-        List<Object> withdrawalLimits = (List<Object>) (Object) (this.safeList(rawCurrency, "withdrawal_limits", new ArrayList<Object>()));
+        List<Object> withdrawalLimits = this.safeList(rawCurrency, "withdrawal_limits", new ArrayList<Object>());
         String rawType = this.safeString(rawCurrency, "type");
         String type = "other";
         if (java.util.Objects.equals(rawType, "blockchain")) {
@@ -300,8 +288,13 @@ public class Hollaex extends HollaexApi {
         List<String> networkIds = new ArrayList<String>((rawNetworks).keySet());
         for (int j = 0; j < (int) ((long) (networkIds).size()); j++) {
             String networkId = ((networkIds) == null || (j) < 0 || (j) >= (networkIds).size() ? null : (networkIds).get(j));
-            Map<String, Object> networkEntry = this.safeDict(rawNetworks, networkId, (Map<String, Object>) null);
+            Map<String, Object> networkEntry = this.safeDict(rawNetworks, networkId, null);
             String networkCode = this.networkIdToCode(networkId, code);
+            // tokens can pay the withdrawal fee in the network coin (link on eth pays eth)
+            Double networkFee = null;
+            if (java.util.Objects.equals(this.safeString(networkEntry, "symbol"), id)) {
+                networkFee = this.safeNumber(networkEntry, "value", null);
+            }
             if (((networkCode) != null)) {
                 Map<String, Object> _m0 = new HashMap<String, Object>();
                 _m0.put("id", networkId);
@@ -309,7 +302,7 @@ public class Hollaex extends HollaexApi {
                 _m0.put("active", this.safeBool(networkEntry, "active", null));
                 _m0.put("deposit", null);
                 _m0.put("withdraw", null);
-                _m0.put("fee", this.safeNumber(networkEntry, "value", null));
+                _m0.put("fee", networkFee);
                 _m0.put("precision", null);
                 Map<String, Object> _m1 = new HashMap<String, Object>();
                 Map<String, Object> _m2 = new HashMap<String, Object>();
@@ -348,60 +341,51 @@ public class Hollaex extends HollaexApi {
     }
 
     /**
-     * @method
-     * @name hollaex#fetchOrderBooks
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data for multiple markets
      * @see https://apidocs.hollaex.com/#orderbooks
      * @param {string[]|undefined} symbols not used by fetchOrderBooks ()
      * @param {int} [limit] not used by fetchOrderBooks ()
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure} indexed by market symbol
      */
-    public CompletableFuture<OrderBooks> fetchOrderBooks(List<String> symbols, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBooksCore(symbols, limit, parameters)).thenApply(OrderBooks::new);
+    public CompletableFuture<OrderBooks> fetchOrderBooks(List<String> symbols, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBooksCore(symbols, limit, params));
     }
 
-    private Object fetchOrderBooksCore(List<String> symbols, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBooks fetchOrderBooksCore(List<String> symbols, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.publicGetOrderbooks(parameters)).join();
+        Map<String, Object> response = (this.publicGetOrderbooks(params)).join();
         Map<String, Object> result = new HashMap<String, Object>();
         List<String> marketIds = new ArrayList<String>((response).keySet());
         for (int i = 0; i < (int) ((long) (marketIds).size()); i++) {
             String marketId = ((marketIds) == null || (i) < 0 || (i) >= (marketIds).size() ? null : (marketIds).get(i));
             Map<String, Object> orderbook = this.safeDict(response, marketId, new HashMap<String, Object>());
-            String symbol = this.safeSymbol(marketId, (Map<String, Object>) null, "-", null);
+            String symbol = this.safeSymbol(marketId, null, "-", null);
             Long timestamp = this.parse8601(this.safeString(orderbook, "timestamp"));
             (result).put(symbol, this.parseOrderBook(orderbook, symbol, timestamp, null, null, null, null, null));
         }
-        return result;
+        return new OrderBooks(result);
     }
 
     /**
-     * @method
-     * @name hollaex#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://apidocs.hollaex.com/#orderbook
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetOrderbook(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetOrderbook(this.extend(request, params))).join();
         //
         //     {
         //         "btc-usdt": {
@@ -421,33 +405,28 @@ public class Hollaex extends HollaexApi {
         //         // ...
         //     }
         //
-        Map<String, Object> orderbook = this.safeDict(response, ((market) == null ? null : (market).get("id")), (Map<String, Object>) null);
+        Map<String, Object> orderbook = this.safeDict(response, ((market) == null ? null : (market).get("id")), null);
         Long timestamp = this.parse8601(this.safeString(orderbook, "timestamp"));
-        return this.parseOrderBook(orderbook, ((market) == null ? null : (market).get("symbol")), timestamp, null, null, null, null, null);
+        return new OrderBook(this.parseOrderBook(orderbook, ((market) == null ? null : (market).get("symbol")), timestamp, null, null, null, null, null));
     }
 
     /**
-     * @method
-     * @name hollaex#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://apidocs.hollaex.com/#ticker
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetTicker(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetTicker(this.extend(request, params))).join();
         //
         //     {
         //         "open": 8615.55,
@@ -459,29 +438,25 @@ public class Hollaex extends HollaexApi {
         //         "timestamp": "2020-03-03T03:11:18.965Z"
         //     }
         //
-        return this.parseTicker(response, market);
+        return new Ticker(this.parseTicker(response, market));
     }
 
     /**
-     * @method
-     * @name hollaex#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://apidocs.hollaex.com/#tickers
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Map<String, Object> response = (this.publicGetTickers(parameters)).join();
+        Map<String, Object> response = (this.publicGetTickers(params)).join();
         //
         //     {
         //         "bch-usdt": {
@@ -497,11 +472,11 @@ public class Hollaex extends HollaexApi {
         //         // ...
         //     }
         //
-        return this.parseTickers(response, symbolsNormalized, new HashMap<String, Object>());
+        return new Tickers(this.parseTickers(response, symbolsNormalized, new HashMap<String, Object>()));
     }
 
-    public Map<String, Object> parseTickers(Object tickers, List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> parseTickers(Object tickers, List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> result = new HashMap<String, Object>();
         Map<String, Object> tickersDict = this.extend(new HashMap<String, Object>(), tickers);
         List<String> keys = new ArrayList<String>((tickersDict).keySet());
@@ -509,9 +484,9 @@ public class Hollaex extends HollaexApi {
             String key = ((keys) == null || (i) < 0 || (i) >= (keys).size() ? null : (keys).get(i));
             Map<String, Object> ticker = this.safeDict(tickers, key, new HashMap<String, Object>());
             String marketId = this.safeString(ticker, "symbol", key);
-            Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, "-", null);
+            Map<String, Object> market = this.safeMarket(marketId, null, "-", null);
             String symbol = this.safeString(market, "symbol", "");
-            (result).put(symbol, this.extend(this.parseTicker(ticker, market), parameters));
+            (result).put(symbol, this.extend(this.parseTicker(ticker, market), params));
         }
         return this.filterByArrayTickers(result, "symbol", symbols);
     }
@@ -573,29 +548,22 @@ public class Hollaex extends HollaexApi {
     }
 
     /**
-     * @method
-     * @name hollaex#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://apidocs.hollaex.com/#trades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetTrades(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetTrades(this.extend(request, params))).join();
         //
         //     {
         //         "btc-usdt": [
@@ -609,8 +577,8 @@ public class Hollaex extends HollaexApi {
         //         ]
         //     }
         //
-        List<Object> trades = (List<Object>) (Object) (this.safeList(response, ((market) == null ? null : (market).get("id")), new ArrayList<Object>()));
-        return this.parseTrades(trades, market, since, limit, new HashMap<String, Object>());
+        List<Object> trades = this.safeList(response, ((market) == null ? null : (market).get("id")), new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -647,7 +615,7 @@ public class Hollaex extends HollaexApi {
         String amountString = this.safeString(trade, "size");
         String feeCostString = this.safeString(trade, "fee");
         String feeCoin = this.safeString(trade, "fee_coin");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((feeCostString) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("cost", feeCostString);
@@ -672,23 +640,20 @@ public class Hollaex extends HollaexApi {
     }
 
     /**
-     * @method
-     * @name hollaex#fetchTradingFees
      * @description fetch the trading fees for multiple markets
      * @see https://apidocs.hollaex.com/#tiers
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
-    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(parameters)).thenApply(TradingFees::new);
+    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(params));
     }
 
-    private Object fetchTradingFeesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFees fetchTradingFeesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.publicGetTiers(parameters)).join();
+        Map<String, Object> response = (this.publicGetTiers(params)).join();
         //
         //     {
         //         "1": {
@@ -737,29 +702,23 @@ public class Hollaex extends HollaexApi {
             _m0.put("tierBased", true);
             (result).put(symbol, _m0);
         }
-        return result;
+        return new TradingFees(result);
     }
 
     /**
-     * @method
-     * @name hollaex#fetchOHLCV
      * @description hollaex has large gaps between candles, so it's recommended to specify since
      * @see https://apidocs.hollaex.com/#chart
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] the maximum amount of candles to fetch (max 500)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+     * @param {int} [params.until] upper timestamp in ms; with since and no limit, the full range is requested
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -769,22 +728,30 @@ public class Hollaex extends HollaexApi {
         request.put("resolution", this.safeString(this.timeframes, timeframe, timeframe));
         Boolean paginate = false;
         Long maxLimit = 500L;
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", paginate);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOHLCV", "paginate", paginate);
         Boolean paginateOption = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginateOption)) {
-            return (this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, maxLimit)).join();
+            return BaseExchange.toArray((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, maxLimit)).join(), OHLCV.class, OHLCV::new);
         }
         Long now = this.milliseconds();
-        // the exchange has not a lot of trades, so if we count until by limit and limit is small, it may return empty result
-        Long until = this.safeInteger(paramsPaginate, "until", now);
-        Long timeDelta = Long.valueOf((((long) (this.parseTimeframe(timeframe)) * java.util.Objects.requireNonNullElse(maxLimit, 0L).longValue()) * 1000L));
+        Long until = this.safeInteger(paramsPaginate, "until");
+        Long untilResolved = (((((until) != null))) ? (until) : (now));
+        Long duration = Long.valueOf(((long) (this.parseTimeframe(timeframe)) * 1000L));
+        Long toSeconds = this.parseToInt((java.util.Objects.requireNonNullElse(untilResolved, 0L).doubleValue() / 1000.0));
         if (((since) == null)) {
-            (request).put("from", this.parseToInt(((double) (((java.util.Objects.requireNonNullElse(until, 0L).longValue() - java.util.Objects.requireNonNullElse(timeDelta, 0L).longValue()))) / 1000.0)));
+            // without since, look back maxLimit bars instead of limit: the exchange has few trades, so a short window may be empty
+            (request).put("from", this.parseToInt(((double) (((java.util.Objects.requireNonNullElse(untilResolved, 0L).longValue() - (java.util.Objects.requireNonNullElse(duration, 0L).longValue() * java.util.Objects.requireNonNullElse(maxLimit, 0L).longValue())))) / 1000.0)));
         } else {
             (request).put("from", this.parseToInt((java.util.Objects.requireNonNullElse(since, 0L).doubleValue() / 1000.0)));
+            // preserve an explicit since-until range unless the caller or paginator supplies a limit
+            if ((((((until) == null))) || ((((limit) != null))))) {
+                Long limitValue = (((((limit) == null))) ? (maxLimit) : (Long.valueOf(Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), java.util.Objects.requireNonNullElse(maxLimit, 0L).longValue()))));
+                Long windowEnd = this.sum(since, Long.valueOf(((java.util.Objects.requireNonNullElse(duration, 0L).longValue() * java.util.Objects.requireNonNullElse(limitValue, 0L).longValue()) - 1L)));
+                toSeconds = this.parseToInt(((double) (Math.min(java.util.Objects.requireNonNullElse(untilResolved, 0L).longValue(), java.util.Objects.requireNonNullElse(windowEnd, 0L).longValue())) / 1000.0));
+            }
         }
-        (request).put("to", this.parseToInt((java.util.Objects.requireNonNullElse(until, 0L).doubleValue() / 1000.0)));
+        (request).put("to", toSeconds);
         Map<String, Object> paramsOmitted = this.omit(paramsPaginate, "until");
         List<Object> response = (this.publicGetChart(this.extend(request, paramsOmitted))).join();
         //
@@ -800,7 +767,7 @@ public class Hollaex extends HollaexApi {
         //         },
         //     ]
         //
-        return this.parseOHLCVs(this.toArray(response), market, timeframe, since, limit, false);
+        return BaseExchange.toArray(this.parseOHLCVs(this.toArray(response), market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -842,23 +809,19 @@ public class Hollaex extends HollaexApi {
     }
 
     /**
-     * @method
-     * @name hollaex#fetchConvertQuote
      * @description fetch a quote for converting from one currency to another
      * @see https://apidocs.hollaex.com/#convert-quote
      * @param {string} fromCode the currency that you want to sell and convert from
      * @param {string} toCode the currency that you want to buy and convert into
      * @param {float} [amount] how much you want to trade in units of the from currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.receiving_amount] the amount to receive in units of the to currency, instead of amount
-     * @returns {object} a [conversion structure]{@link https://docs.ccxt.com/?id=conversion-structure}
      */
-    public CompletableFuture<Conversion> fetchConvertQuote(String fromCode, String toCode, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchConvertQuoteCore(fromCode, toCode, amount, parameters)).thenApply(Conversion::new);
+    public CompletableFuture<Conversion> fetchConvertQuote(String fromCode, String toCode, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchConvertQuoteCore(fromCode, toCode, amount, params));
     }
 
-    private Object fetchConvertQuoteCore(String fromCode, String toCode, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Conversion fetchConvertQuoteCore(String fromCode, String toCode, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadMarkets(false, new HashMap<String, Object>())).join();
         Map<String, Object> fromCurrency = this.currency(fromCode);
         Map<String, Object> toCurrency = this.currency(toCode);
@@ -868,7 +831,7 @@ public class Hollaex extends HollaexApi {
         if (((amount) != null)) {
             (request).put("spending_amount", this.numberToString(amount));
         }
-        Map<String, Object> response = (this.publicGetQuickTrade(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetQuickTrade(this.extend(request, params))).join();
         //
         //     {
         //         "spending_currency": "eth",
@@ -880,7 +843,7 @@ public class Hollaex extends HollaexApi {
         //         "source": "chain"
         //     }
         //
-        return this.parseConversion(response, fromCurrency, toCurrency);
+        return new Conversion(this.parseConversion(response, fromCurrency, toCurrency));
     }
 
     public Map<String, Object> parseConversion(Map<String, Object> conversion, Map<String, Object> fromCurrency, Map<String, Object> toCurrency) {
@@ -902,23 +865,19 @@ public class Hollaex extends HollaexApi {
     }
 
     /**
-     * @method
-     * @name hollaex#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://apidocs.hollaex.com/#get-balance
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.privateGetUserBalance(parameters)).join();
+        Map<String, Object> response = (this.privateGetUserBalance(params)).join();
         //
         //     {
         //         "updated_at": "2020-03-02T22:27:38.428Z",
@@ -931,31 +890,26 @@ public class Hollaex extends HollaexApi {
         //         // ...
         //     }
         //
-        return this.parseBalance(response);
+        return new Balances(this.parseBalance(response));
     }
 
     /**
-     * @method
-     * @name hollaex#fetchOpenOrder
      * @description fetch an open order by it's id
      * @see https://apidocs.hollaex.com/#get-order
-     * @param {string} id order id
      * @param {string} symbol not used by fetchOpenOrder ()
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOpenOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrderCore(id, symbol, parameters)).thenApply(res -> res == null ? null : new Order(res));
+    public CompletableFuture<Order> fetchOpenOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrderCore(id, symbol, params));
     }
 
-    private Object fetchOpenOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOpenOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("order_id", id);
-        Map<String, Object> response = (this.privateGetOrder(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetOrder(this.extend(request, params))).join();
         //
         //     {
         //         "id": "string",
@@ -980,75 +934,57 @@ public class Hollaex extends HollaexApi {
         //         }
         //     }
         //
-        return this.parseOrder(response, (Map<String, Object>) null);
+        return new Order(this.parseOrder(response, null));
     }
 
     /**
-     * @method
-     * @name hollaex#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://apidocs.hollaex.com/#get-all-orders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("open", true);
-        return (this.fetchOrders(symbol, since, limit, this.extend(request, parameters))).join();
+        return (this.fetchOrders(symbol, since, limit, this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name hollaex#fetchClosedOrders
      * @description fetches information on multiple closed orders made by the user
      * @see https://apidocs.hollaex.com/#get-all-orders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("open", false);
-        return (this.fetchOrders(symbol, since, limit, this.extend(request, parameters))).join();
+        return (this.fetchOrders(symbol, since, limit, this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name hollaex#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://apidocs.hollaex.com/#get-order
      * @param {string} id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("order_id", id);
-        Map<String, Object> response = (this.privateGetOrder(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetOrder(this.extend(request, params))).join();
         //             {
         //                 "id": "string",
         //                 "side": "sell",
@@ -1074,30 +1010,23 @@ public class Hollaex extends HollaexApi {
         if (((response) == null)) {
             throw new OrderNotFound(((this.id + " fetchOrder() could not find order id ") + id));
         }
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), response), (Map<String, Object>) null);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), response), null));
     }
 
     /**
-     * @method
-     * @name hollaex#fetchOrders
      * @description fetches information on multiple orders made by the user
      * @see https://apidocs.hollaex.com/#get-all-orders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
             market = this.market(symbol);
@@ -1109,7 +1038,7 @@ public class Hollaex extends HollaexApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.privateGetOrders(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetOrders(this.extend(request, params))).join();
         //
         //     {
         //         "count": 1,
@@ -1139,8 +1068,8 @@ public class Hollaex extends HollaexApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOrders(data, market, since, limit, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(data, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     public String parseOrderStatus(String status) {
@@ -1219,26 +1148,21 @@ public class Hollaex extends HollaexApi {
     }
 
     /**
-     * @method
-     * @name hollaex#createOrder
      * @description create a trade order
      * @see https://apidocs.hollaex.com/#create-order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.triggerPrice] the price at which a trigger order is triggered at
      * @param {bool} [params.postOnly] if true, the order will only be posted to the order book and not executed immediately
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1248,11 +1172,11 @@ public class Hollaex extends HollaexApi {
         request.put("side", side);
         request.put("size", this.amountToPrecision(symbol, amount));
         request.put("type", type);
-        Double triggerPrice = this.safeNumberN(parameters, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice", "stop")), null);
-        Map<String, Object> meta = this.safeDict(parameters, "meta", new HashMap<String, Object>());
+        Double triggerPrice = this.safeNumberN(params, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice", "stop")), null);
+        Map<String, Object> meta = this.safeDict(params, "meta", new HashMap<String, Object>());
         Boolean exchangeSpecificParam = this.safeBool(meta, "post_only", false);
         Boolean isMarketOrder = java.util.Objects.equals(type, "market");
-        Boolean postOnly = this.isPostOnly(isMarketOrder, java.util.Objects.equals(exchangeSpecificParam, true), parameters);
+        Boolean postOnly = this.isPostOnly(isMarketOrder, java.util.Objects.equals(exchangeSpecificParam, true), params);
         if (!(Boolean.TRUE.equals(isMarketOrder))) {
             (request).put("price", this.priceToPrecision(symbol, price));
         }
@@ -1264,7 +1188,7 @@ public class Hollaex extends HollaexApi {
             _m0.put("post_only", true);
             (request).put("meta", _m0);
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("postOnly", "timeInForce", "stopPrice", "triggerPrice", "stop")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("postOnly", "timeInForce", "stopPrice", "triggerPrice", "stop")));
         Map<String, Object> response = (this.privatePostOrder(this.extend(request, paramsOmitted))).join();
         //
         //     {
@@ -1289,31 +1213,25 @@ public class Hollaex extends HollaexApi {
         //         "stop": null
         //     }
         //
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     /**
-     * @method
-     * @name hollaex#cancelOrder
      * @description cancels an open order
      * @see https://apidocs.hollaex.com/#cancel-order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("order_id", id);
-        Map<String, Object> response = (this.privateDeleteOrder(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateDeleteOrder(this.extend(request, params))).join();
         //
         //     {
         //         "title": "string",
@@ -1327,24 +1245,20 @@ public class Hollaex extends HollaexApi {
         //         "filled": 0
         //     }
         //
-        return this.parseOrder(response, (Map<String, Object>) null);
+        return new Order(this.parseOrder(response, null));
     }
 
     /**
-     * @method
-     * @name hollaex#cancelAllOrders
      * @description cancel all open orders in a market
      * @see https://apidocs.hollaex.com/#cancel-all-orders
      * @param {string} symbol unified market symbol of the market to cancel orders in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " cancelAllOrders() requires a symbol argument"));
         }
@@ -1352,10 +1266,10 @@ public class Hollaex extends HollaexApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         market = this.market(symbol);
         (request).put("symbol", ((market) == null ? null : (market).get("id")));
-        List<Object> response = (this.privateDeleteOrderAll(this.extend(request, parameters))).join();
+        List<Object> response = (this.privateDeleteOrderAll(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -1371,31 +1285,24 @@ public class Hollaex extends HollaexApi {
         //         }
         //     ]
         //
-        return this.parseOrders(response, market, null, null, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(response, market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name hollaex#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://apidocs.hollaex.com/#get-trades
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
@@ -1406,7 +1313,7 @@ public class Hollaex extends HollaexApi {
         if (((since) != null)) {
             (request).put("start_date", this.iso8601(since));
         }
-        Map<String, Object> response = (this.privateGetUserTrades(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetUserTrades(this.extend(request, params))).join();
         //
         //     {
         //         "count": 1,
@@ -1422,8 +1329,8 @@ public class Hollaex extends HollaexApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseTrades(data, market, since, limit, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(data, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public Map<String, Object> parseDepositAddress(Map<String, Object> depositAddress, Map<String, Object> currency) {
@@ -1458,25 +1365,21 @@ public class Hollaex extends HollaexApi {
     }
 
     /**
-     * @method
-     * @name hollaex#fetchDepositAddresses
      * @description fetch deposit addresses for multiple currencies and chain types
      * @see https://apidocs.hollaex.com/#get-user
      * @param {string[]|undefined} codes list of unified currency codes, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [address structures]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<List<DepositAddress>> fetchDepositAddresses(List<String> codes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesCore(codes, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(DepositAddress::new).collect(Collectors.toList()));
+    public CompletableFuture<List<DepositAddress>> fetchDepositAddresses(List<String> codes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesCore(codes, params));
     }
 
-    private Object fetchDepositAddressesCore(List<String> codes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<DepositAddress> fetchDepositAddressesCore(List<String> codes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        String network = this.safeString(parameters, "network");
-        Map<String, Object> paramsOmitted = this.omit(parameters, "network");
+        String network = this.safeString(params, "network");
+        Map<String, Object> paramsOmitted = this.omit(params, "network");
         Map<String, Object> response = (this.privateGetUser(paramsOmitted)).join();
         //
         //     {
@@ -1523,36 +1426,29 @@ public class Hollaex extends HollaexApi {
         //         ]
         //     }
         //
-        List<Object> wallet = (List<Object>) (Object) (this.safeList(response, "wallet", new ArrayList<Object>()));
+        List<Object> wallet = this.safeList(response, "wallet", new ArrayList<Object>());
         if (((network) == null)) {
-            return this.parseDepositAddresses(wallet, codes, false, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseDepositAddresses(wallet, codes, false, new HashMap<String, Object>()), DepositAddress.class, DepositAddress::new);
         }
-        List<Object> addresses = (List<Object>) (Object) (this.filterBy(wallet, "network", this.networkCodeToId(network, null)));
-        return this.parseDepositAddresses(addresses, codes, false, new HashMap<String, Object>());
+        List<Object> addresses = this.filterBy(wallet, "network", this.networkCodeToId(network, null));
+        return BaseExchange.toArray(this.parseDepositAddresses(addresses, codes, false, new HashMap<String, Object>()), DepositAddress.class, DepositAddress::new);
     }
 
     /**
-     * @method
-     * @name hollaex#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://apidocs.hollaex.com/#get-deposits
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("currency", ((currency) == null ? null : (currency).get("id")));
@@ -1563,7 +1459,7 @@ public class Hollaex extends HollaexApi {
         if (((since) != null)) {
             (request).put("start_date", this.iso8601(since));
         }
-        Map<String, Object> response = (this.privateGetUserDeposits(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetUserDeposits(this.extend(request, params))).join();
         //
         //     {
         //         "count": 1,
@@ -1587,37 +1483,33 @@ public class Hollaex extends HollaexApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseTransactions(data, currency, since, limit, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTransactions(data, currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name hollaex#fetchWithdrawal
      * @description fetch data on a currency withdrawal via the withdrawal id
      * @see https://apidocs.hollaex.com/#get-withdrawals
      * @param {string} id withdrawal id
      * @param {string} code unified currency code of the currency withdrawn, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Map<String, Object>> fetchWithdrawal(String id, String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalCore(id, code, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Transaction> fetchWithdrawal(String id, String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalCore(id, code, params));
     }
 
-    private Object fetchWithdrawalCore(String id, String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Transaction fetchWithdrawalCore(String id, String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("transaction_id", id);
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("currency", ((currency) == null ? null : (currency).get("id")));
         }
-        Map<String, Object> response = (this.privateGetUserWithdrawals(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetUserWithdrawals(this.extend(request, params))).join();
         //
         //     {
         //         "count": 1,
@@ -1641,33 +1533,26 @@ public class Hollaex extends HollaexApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> transaction = this.safeDict(data, 0L, new HashMap<String, Object>());
-        return this.parseTransaction(transaction, currency);
+        return new Transaction(this.parseTransaction(transaction, currency));
     }
 
     /**
-     * @method
-     * @name hollaex#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://apidocs.hollaex.com/#get-withdrawals
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("currency", ((currency) == null ? null : (currency).get("id")));
@@ -1678,7 +1563,7 @@ public class Hollaex extends HollaexApi {
         if (((since) != null)) {
             (request).put("start_date", this.iso8601(since));
         }
-        Map<String, Object> response = (this.privateGetUserWithdrawals(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetUserWithdrawals(this.extend(request, params))).join();
         //
         //     {
         //         "count": 1,
@@ -1702,8 +1587,8 @@ public class Hollaex extends HollaexApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseTransactions(data, currency, since, limit, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTransactions(data, currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     public Map<String, Object> parseTransaction(Map<String, Object> transaction, Map<String, Object> currency) {
@@ -1773,7 +1658,7 @@ public class Hollaex extends HollaexApi {
         String feeCurrencyId = this.safeString(transaction, "fee_coin");
         String feeCurrencyCode = this.safeCurrencyCode(feeCurrencyId, currencyResolved);
         Double feeCost = this.safeNumber(transaction, "fee", null);
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((feeCost) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("currency", feeCurrencyCode);
@@ -1805,24 +1690,19 @@ public class Hollaex extends HollaexApi {
     }
 
     /**
-     * @method
-     * @name hollaex#withdraw
      * @description make a withdrawal
      * @see https://apidocs.hollaex.com/#withdrawal
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "tag", null));
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "tag", null));
         String tagWithdrawTag = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsWithdrawTag = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         this.checkAddress(address, code, tagWithdrawTag);
@@ -1854,7 +1734,7 @@ public class Hollaex extends HollaexApi {
         //         "fee_coin": "xht"
         //     }
         //
-        return this.parseTransaction(response, currency);
+        return new Transaction(this.parseTransaction(response, currency));
     }
 
     public Map<String, Object> parseDepositWithdrawFee(Object fee, Map<String, Object> currency) {
@@ -1906,13 +1786,13 @@ public class Hollaex extends HollaexApi {
             _m2.put("percentage", false);
             (result).put("withdraw", _m2);
         }
-        Map<String, Object> withdrawalFees = this.safeDict(fee, "withdrawal_fees", (Map<String, Object>) null);
+        Map<String, Object> withdrawalFees = this.safeDict(fee, "withdrawal_fees", null);
         if (((withdrawalFees) != null)) {
             List<String> keys = new ArrayList<String>((withdrawalFees).keySet());
             Long keysLength = Long.valueOf((long) (keys).size());
             for (int i = 0; i < java.util.Objects.requireNonNullElse(keysLength, 0L).intValue(); i++) {
                 String key = ((keys) == null || (i) < 0 || (i) >= (keys).size() ? null : (keys).get(i));
-                Map<String, Object> value = this.safeDict(withdrawalFees, key, (Map<String, Object>) null);
+                Map<String, Object> value = this.safeDict(withdrawalFees, key, null);
                 String currencyId = this.safeString(value, "symbol");
                 String currencyCode = this.safeCurrencyCode(currencyId, null);
                 String networkCode = this.networkIdToCode(key, currencyCode);
@@ -1920,7 +1800,10 @@ public class Hollaex extends HollaexApi {
                     throw new ArgumentsRequired((this.id + " requires a networkCode argument"));
                 }
                 String networkCodeUpper = (networkCode).toUpperCase();
-                Double withdrawalFee = this.safeNumber(value, "value", null);
+                Double withdrawalFee = null;
+                if (java.util.Objects.equals(currencyId, this.safeString(fee, "symbol"))) {
+                    withdrawalFee = this.safeNumber(value, "value", null);
+                }
                 Map<String, Object> _m3 = new HashMap<String, Object>();
                 _m3.put("deposit", null);
                 _m3.put("withdraw", withdrawalFee);
@@ -1932,21 +1815,17 @@ public class Hollaex extends HollaexApi {
     }
 
     /**
-     * @method
-     * @name hollaex#fetchDepositWithdrawFees
      * @description fetch deposit and withdraw fees
      * @see https://apidocs.hollaex.com/#constants
      * @param {string[]|undefined} codes list of unified currency codes
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<DepositWithdrawFees> fetchDepositWithdrawFees(List<String> codes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeesCore(codes, parameters)).thenApply(DepositWithdrawFees::new);
+    public CompletableFuture<DepositWithdrawFees> fetchDepositWithdrawFees(List<String> codes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeesCore(codes, params));
     }
 
-    private Object fetchDepositWithdrawFeesCore(List<String> codes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetConstants(parameters)).join();
+    private DepositWithdrawFees fetchDepositWithdrawFeesCore(List<String> codes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetConstants(params)).join();
         //
         //     {
         //         "coins":{
@@ -1983,15 +1862,15 @@ public class Hollaex extends HollaexApi {
         //     }
         //
         Map<String, Object> coins = this.safeDict(response, "coins", new HashMap<String, Object>());
-        return this.parseDepositWithdrawFees(coins, codes, "symbol");
+        return new DepositWithdrawFees(this.parseDepositWithdrawFees(coins, codes, "symbol"));
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> query = (Map<String, Object>) (this.omit(parameters, this.extractParams(path)));
-        String requestPath = ((("/" + this.version) + "/") + this.implodeParams(path, parameters));
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> query = (Map<String, Object>) (this.omit(params, this.extractParams(path)));
+        String requestPath = ((("/" + this.version) + "/") + this.implodeParams(path, params));
         if ((((java.util.Objects.equals(method, "GET"))) || ((java.util.Objects.equals(method, "DELETE"))))) {
             if ((((long) (new ArrayList<String>((query).keySet())).size()) > (0L))) {
                 requestPath = (requestPath + ("?" + this.urlencode(query)));
@@ -2003,7 +1882,7 @@ public class Hollaex extends HollaexApi {
         }
         String url = (apiUrl + requestPath);
         String requestBody = null;
-        Map<String, Object> requestHeaders = (Map<String, Object>) null;
+        Map<String, Object> requestHeaders = null;
         if (java.util.Objects.equals(((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0)), "private")) {
             this.checkRequiredCredentials(true);
             Long timeoutMs = this.parseToInt(this.timeout);

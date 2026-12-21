@@ -2,22 +2,36 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchOpenOrders(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method = Value::Str("fetchOpenOrders".into());
-    let mut orders = crate::live_dispatch::dispatch(&mut exchange, "fetch_open_orders", vec![symbol.clone()]).await;
-    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[skippedProperties.clone(), method.clone(), orders.clone(), symbol.clone()]);
-    let mut now = exchange.milliseconds();
+pub async fn testFetchOpenOrders(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "fetchOpenOrders";
+    let orders = live_dispatch::dispatch(&mut exchange, "fetch_open_orders", vec![Value::from(symbol)]).await;
+    shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), orders.clone(), Value::from(symbol)]);
+    let now = exchange.milliseconds();
     for i in 0i64..(orders.len() as i64) {
-        let mut order = orders.read(&Value::Int(i));
-        testOrder(exchange.clone(), skippedProperties.clone(), method.clone(), order.clone(), symbol.clone(), Value::Int(now));
-        crate::tests_support::shared::assert_in_array(&exchange, &[skippedProperties.clone(), method.clone(), order.clone(), Value::Str("status".into()), Value::Array(vec![Value::Str("open".into())])]);
+        let order = orders.read(&Value::Int(i));
+        testOrder(&exchange, skippedProperties, method, match &order { Value::Dict(d) => Some(d), _ => None }, symbol, now);
+        shared::assert_in_array(&exchange, &[Value::from(skippedProperties), Value::from(method), order, Value::Str("status".into()), Value::Array(vec![Value::Str("open".into())])]);
     }
-    crate::tests_support::shared::assert_timestamp_order(&exchange, &[method.clone(), symbol.clone(), orders.clone()]);
+    shared::assert_timestamp_order(&exchange, &[Value::from(method), Value::from(symbol), orders]);
     return Value::Bool(true);
 }

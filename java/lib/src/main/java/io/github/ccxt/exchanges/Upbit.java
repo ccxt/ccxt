@@ -41,32 +41,32 @@ public class Upbit extends UpbitApi {
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("id", "upbit"); put("name", "Upbit"); put("countries", new ArrayList<String>(Arrays.asList("KR", "ID", "SG", "TH"))); put("version", "v1"); put("rateLimit", 50L); put("pro", true); put("has", new HashMap<String, Object>() {{ put("CORS", true); put("spot", true); put("margin", null); put("swap", false); put("future", false); put("option", false); put("cancelOrder", true); put("createDepositAddress", true); put("createMarketBuyOrderWithCost", true); put("createMarketOrder", true); put("createMarketOrderWithCost", false); put("createMarketSellOrderWithCost", false); put("createOrder", true); put("editOrder", true); put("fetchBalance", true); put("fetchCanceledOrders", true); put("fetchClosedOrders", true); put("fetchCurrencies", false); put("fetchDeposit", true); put("fetchDepositAddress", true); put("fetchDepositAddresses", true); put("fetchDepositAddressesByNetwork", false); put("fetchDeposits", true); put("fetchFundingHistory", false); put("fetchFundingRate", false); put("fetchFundingRateHistory", false); put("fetchFundingRates", false); put("fetchIndexOHLCV", false); put("fetchMarginMode", false); put("fetchMarkets", true); put("fetchMarkOHLCV", false); put("fetchMyTrades", false); put("fetchOHLCV", true); put("fetchOpenInterestHistory", false); put("fetchOpenOrders", true); put("fetchOrder", true); put("fetchOrderBook", true); put("fetchOrderBooks", true); put("fetchOrders", false); put("fetchPositionMode", false); put("fetchPremiumIndexOHLCV", false); put("fetchTicker", true); put("fetchTickers", true); put("fetchTrades", true); put("fetchTradingFee", true); put("fetchTradingFees", true); put("fetchTransactions", false); put("fetchWithdrawal", true); put("fetchWithdrawals", true); put("transfer", false); put("withdraw", true); }}); put("timeframes", new HashMap<String, Object>() {{ put("1s", "seconds"); put("1m", "minutes"); put("3m", "minutes"); put("5m", "minutes"); put("10m", "minutes"); put("15m", "minutes"); put("30m", "minutes"); put("1h", "minutes"); put("4h", "minutes"); put("1d", "days"); put("1w", "weeks"); put("1M", "months"); put("1y", "years"); }}); put("hostname", "api.upbit.com"); put("urls", new HashMap<String, Object>() {{ put("logo", "https://user-images.githubusercontent.com/1294454/49245610-eeaabe00-f423-11e8-9cba-4b0aed794799.jpg"); put("api", new HashMap<String, Object>() {{ put("public", "https://{hostname}"); put("private", "https://{hostname}"); }}); put("www", "https://upbit.com"); put("doc", new ArrayList<String>(Arrays.asList("https://docs.upbit.com/kr", "https://global-docs.upbit.com"))); put("fees", "https://upbit.com/service_center/guide"); }}); put("api", new HashMap<String, Object>() {{ put("public", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("market/all", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("candles/{timeframe}", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("candles/{timeframe}/{unit}", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("candles/seconds", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("candles/minutes/{unit}", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("candles/minutes/1", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("candles/minutes/3", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("candles/minutes/5", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("candles/minutes/10", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("candles/minutes/15", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("candles/minutes/30", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("candles/minutes/60", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("candles/minutes/240", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("candles/days", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("candles/weeks", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("candles/months", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("candles/years", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("trades/ticks", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("ticker", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("ticker/all", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("orderbook", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("orderbook/instruments", new HashMap<String, Object>() {{ put("cost", 2L); }}); }}); }}); put("private", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("accounts", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("orders/chance", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("order", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("orders/closed", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("orders/open", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("orders/uuids", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("withdraws", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("withdraw", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("withdraws/chance", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("withdraws/coin_addresses", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("deposits", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("deposits/chance/coin", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("deposit", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("deposits/coin_addresses", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("deposits/coin_address", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("travel_rule/vasps", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("status/wallet", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("api_keys", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("pockets", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("pockets/api_keys", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("pockets/assets", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("pockets/universal_transfers", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("pockets/transfers", new HashMap<String, Object>() {{ put("cost", 0.67); }}); }}); put("post", new HashMap<String, Object>() {{ put("orders", new HashMap<String, Object>() {{ put("cost", 2.5); }}); put("orders/test", new HashMap<String, Object>() {{ put("cost", 2.5); }}); put("orders/cancel_and_new", new HashMap<String, Object>() {{ put("cost", 2.5); }}); put("withdraws/coin", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("withdraws/krw", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("deposits/krw", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("deposits/generate_coin_address", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("travel_rule/deposit/uuid", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("travel_rule/deposit/txid", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("pockets/universal_transfers", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("pockets/transfers", new HashMap<String, Object>() {{ put("cost", 0.67); }}); }}); put("delete", new HashMap<String, Object>() {{ put("order", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("orders/open", new HashMap<String, Object>() {{ put("cost", 40L); }}); put("orders/uuids", new HashMap<String, Object>() {{ put("cost", 0.67); }}); put("withdraws/coin", new HashMap<String, Object>() {{ put("cost", 0.67); }}); }}); }}); }}); put("fees", new HashMap<String, Object>() {{ put("trading", new HashMap<String, Object>() {{ put("tierBased", false); put("percentage", true); put("maker", Upbit.this.parseNumber("0.0025")); put("taker", Upbit.this.parseNumber("0.0025")); }}); put("funding", new HashMap<String, Object>() {{ put("tierBased", false); put("percentage", false); put("withdraw", new HashMap<String, Object>()); put("deposit", new HashMap<String, Object>()); }}); }}); put("features", new HashMap<String, Object>() {{ put("spot", new HashMap<String, Object>() {{ put("sandbox", false); put("createOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("triggerPrice", false); put("triggerPriceType", null); put("triggerDirection", false); put("stopLossPrice", false); put("takeProfitPrice", false); put("attachedStopLossTakeProfit", null); put("timeInForce", new HashMap<String, Object>() {{ put("IOC", true); put("FOK", true); put("PO", true); put("GTD", false); }}); put("hedged", false); put("leverage", false); put("marketBuyByCost", false); put("marketBuyRequiresPrice", false); put("selfTradePrevention", true); put("trailing", false); put("iceberg", false); }}); put("createOrders", null); put("fetchMyTrades", null); put("fetchOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("trigger", false); put("trailing", false); put("symbolRequired", false); }}); put("fetchOpenOrders", new HashMap<String, Object>() {{ put("marginMode", true); put("limit", 100L); put("trigger", false); put("trailing", false); put("symbolRequired", false); }}); put("fetchOrders", null); put("fetchClosedOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 1000L); put("daysBack", 100000L); put("daysBackCanceled", 1L); put("untilDays", 7L); put("trigger", false); put("trailing", false); put("symbolRequired", false); }}); put("fetchOHLCV", new HashMap<String, Object>() {{ put("limit", 200L); }}); }}); put("swap", new HashMap<String, Object>() {{ put("linear", null); put("inverse", null); }}); put("future", new HashMap<String, Object>() {{ put("linear", null); put("inverse", null); }}); }}); put("precisionMode", TICK_SIZE); put("exceptions", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>() {{ put("This key has expired.", AuthenticationError.class); put("Missing request parameter error. Check the required parameters!", BadRequest.class); put("side is missing, side does not have a valid value", InvalidOrder.class); }}); put("broad", new HashMap<String, Object>() {{ put("thirdparty_agreement_required", PermissionDenied.class); put("out_of_scope", PermissionDenied.class); put("order_not_found", OrderNotFound.class); put("insufficient_funds", InsufficientFunds.class); put("invalid_access_key", AuthenticationError.class); put("jwt_verification", AuthenticationError.class); put("create_ask_error", ExchangeError.class); put("create_bid_error", ExchangeError.class); put("volume_too_large", InvalidOrder.class); put("invalid_funds", InvalidOrder.class); }}); }}); put("options", new HashMap<String, Object>() {{ put("createMarketBuyOrderRequiresPrice", true); put("tradingFeesByQuoteCurrency", new HashMap<String, Object>() {{ put("KRW", 0.0005); }}); }}); put("commonCurrencies", new HashMap<String, Object>() {{ put("TON", "Tokamak Network"); }}); }});
     }
 
-    public CompletableFuture<Map<String, Object>> fetchCurrency(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrencyCore(code, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> fetchCurrency(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrencyCore(code, params));
     }
 
-    private Object fetchCurrencyCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchCurrencyCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // this method is for retrieving funding fees and limits per currency
         // it requires private access and API keys properly set up
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
-        return (this.fetchCurrencyById((String) (((currency) == null ? null : (currency).get("id"))), parameters)).join();
+        return (this.fetchCurrencyById((String) (((currency) == null ? null : (currency).get("id"))), params)).join();
     }
 
-    public CompletableFuture<Map<String, Object>> fetchCurrencyById(String id, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrencyByIdCore(id, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> fetchCurrencyById(String id, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrencyByIdCore(id, params));
     }
 
-    private Object fetchCurrencyByIdCore(String id, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchCurrencyByIdCore(String id, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // this method is for retrieving funding fees and limits per currency
         // it requires private access and API keys properly set up
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("currency", id);
-        Map<String, Object> response = (this.privateGetWithdrawsChance(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetWithdrawsChance(this.extend(request, params))).join();
         //
         //     {
         //         "member_level": {
@@ -150,32 +150,32 @@ public class Upbit extends UpbitApi {
         return _m0;
     }
 
-    public CompletableFuture<MarketInterface> fetchMarket(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketCore(symbol, parameters)).thenApply(res -> res == null ? null : new MarketInterface(res));
+    public CompletableFuture<MarketInterface> fetchMarket(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketCore(symbol, params));
     }
 
-    private Object fetchMarketCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarketInterface fetchMarketCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // this method is for retrieving trading fees and limits per market
         // it requires private access and API keys properly set up
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        return (this.fetchMarketById((String) (((market) == null ? null : (market).get("id"))), parameters)).join();
+        return new MarketInterface((this.fetchMarketById((String) (((market) == null ? null : (market).get("id"))), params)).join());
     }
 
-    public CompletableFuture<MarketInterface> fetchMarketById(String id, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketByIdCore(id, parameters)).thenApply(res -> res == null ? null : new MarketInterface(res));
+    public CompletableFuture<MarketInterface> fetchMarketById(String id, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketByIdCore(id, params));
     }
 
-    private Object fetchMarketByIdCore(String id, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarketInterface fetchMarketByIdCore(String id, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // this method is for retrieving trading fees and limits per market
         // it requires private access and API keys properly set up
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market", id);
-        Map<String, Object> response = (this.privateGetOrdersChance(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetOrdersChance(this.extend(request, params))).join();
         //
         //     {
         //         "bid_fee": "0.0015",
@@ -208,9 +208,9 @@ public class Upbit extends UpbitApi {
         //         }
         //     }
         //
-        Map<String, Object> marketInfo = this.safeDict(response, "market", (Map<String, Object>) null);
-        Map<String, Object> bid = this.safeDict(marketInfo, "bid", (Map<String, Object>) null);
-        Map<String, Object> ask = this.safeDict(marketInfo, "ask", (Map<String, Object>) null);
+        Map<String, Object> marketInfo = this.safeDict(response, "market", null);
+        Map<String, Object> bid = this.safeDict(marketInfo, "bid", null);
+        Map<String, Object> ask = this.safeDict(marketInfo, "ask", null);
         String marketId = this.safeString(marketInfo, "id");
         String baseId = this.safeString(ask, "currency");
         String quoteId = this.safeString(bid, "currency");
@@ -272,25 +272,21 @@ public class Upbit extends UpbitApi {
         _m2.put("cost", _m6);
         _m2.put("info", response);
         _m0.put("limits", _m2);
-        return this.safeMarketStructure(_m0);
+        return java.util.Optional.ofNullable(this.safeMarketStructure(_m0)).map(MarketInterface::new).orElse(null);
     }
 
     /**
-     * @method
-     * @name upbit#fetchMarkets
      * @see https://docs.upbit.com/kr/reference/list-trading-pairs
      * @see https://global-docs.upbit.com/reference/list-trading-pairs
      * @description retrieves data on all markets for upbit
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> response = (this.publicGetMarketAll(parameters)).join();
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> response = (this.publicGetMarketAll(params)).join();
         //
         //    [
         //        {
@@ -378,7 +374,7 @@ public class Upbit extends UpbitApi {
         result.put("timestamp", null);
         result.put("datetime", null);
         for (int i = 0; i < (int) ((long) (response).size()); i++) {
-            Map<String, Object> balance = this.safeDict(response, i, (Map<String, Object>) null);
+            Map<String, Object> balance = this.safeDict(response, i, null);
             String currencyId = this.safeString(balance, "currency");
             String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> account = this.account();
@@ -392,24 +388,20 @@ public class Upbit extends UpbitApi {
     }
 
     /**
-     * @method
-     * @name upbit#fetchBalance
      * @see https://docs.upbit.com/kr/reference/get-balance
      * @see https://global-docs.upbit.com/reference/get-balance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> response = (this.privateGetAccounts(parameters)).join();
+        List<Object> response = (this.privateGetAccounts(params)).join();
         //
         //     [ {          currency: "BTC",
         //                   "balance": "0.005",
@@ -422,26 +414,22 @@ public class Upbit extends UpbitApi {
         //         "avg_krw_buy_price": "250000",
         //                  "modified":  false    }   ]
         //
-        return this.parseBalanceList(response);
+        return new Balances(this.parseBalanceList(response));
     }
 
     /**
-     * @method
-     * @name upbit#fetchOrderBooks
      * @see https://docs.upbit.com/kr/reference/list-orderbooks
      * @see https://global-docs.upbit.com/reference/list-orderbooks
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data for multiple markets
      * @param {string[]|undefined} symbols list of unified market symbols, all symbols fetched if undefined, default is undefined
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure} indexed by market symbol
      */
-    public CompletableFuture<OrderBooks> fetchOrderBooks(List<String> symbols, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBooksCore(symbols, limit, parameters)).thenApply(OrderBooks::new);
+    public CompletableFuture<OrderBooks> fetchOrderBooks(List<String> symbols, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBooksCore(symbols, limit, params));
     }
 
-    private Object fetchOrderBooksCore(List<String> symbols, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBooks fetchOrderBooksCore(List<String> symbols, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -459,7 +447,7 @@ public class Upbit extends UpbitApi {
         if (((limit) != null)) {
             (request).put("count", limit);
         }
-        List<Object> response = (this.publicGetOrderbook(this.extend(request, parameters))).join();
+        List<Object> response = (this.publicGetOrderbook(this.extend(request, params))).join();
         //
         //     [ {          market:   "BTC-ETH",
         //               "timestamp":    1542899030043,
@@ -489,11 +477,11 @@ public class Upbit extends UpbitApi {
         //                               "bid_size": 0.4650305 }    ] }   ]
         //
         Map<String, Object> result = new HashMap<String, Object>();
-        List<Object> orderbooks = (List<Object>) (Object) (this.toArray(response));
+        List<Object> orderbooks = this.toArray(response);
         for (int i = 0; i < (int) ((long) (orderbooks).size()); i++) {
             Map<String, Object> orderbook = this.safeDict(orderbooks, i, new HashMap<String, Object>());
             String marketId = this.safeString(orderbook, "market");
-            String symbol = this.safeSymbol(marketId, (Map<String, Object>) null, "-", null);
+            String symbol = this.safeSymbol(marketId, null, "-", null);
             Long timestamp = this.safeInteger(orderbook, "timestamp");
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("symbol", symbol);
@@ -504,29 +492,23 @@ public class Upbit extends UpbitApi {
             _m0.put("nonce", null);
             (result).put(symbol, _m0);
         }
-        return result;
+        return new OrderBooks(result);
     }
 
     /**
-     * @method
-     * @name upbit#fetchOrderBook
      * @see https://docs.upbit.com/kr/reference/list-orderbooks
      * @see https://global-docs.upbit.com/reference/list-orderbooks
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> orderbooks = (Map<String, Object>) (Object) ((this.fetchOrderBooks(new ArrayList<String>(Arrays.asList(symbol)), limit, parameters)).join());
-        Map<String, Object> orderbook = this.safeDict(orderbooks, symbol, (Map<String, Object>) null);
-        return orderbook;
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> orderbooks = (this.fetchOrderBooks(new ArrayList<String>(Arrays.asList(symbol)), limit, params)).join();
+        Map<String, Object> orderbook = this.safeDict(orderbooks, symbol, null);
+        return new OrderBook(orderbook);
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -587,24 +569,20 @@ public class Upbit extends UpbitApi {
     }
 
     /**
-     * @method
-     * @name upbit#fetchTickers
      * @see https://docs.upbit.com/kr/reference/list-tickers
      * @see https://global-docs.upbit.com/reference/list-tickers
      * @see https://docs.upbit.com/kr/reference/tickers_by_quote
      * @see https://global-docs.upbit.com/reference/tickers_by_quote
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.quote_currencies] comma-separated quote currency ids to fetch all tickers for, defaults to every quote currency of the loaded markets, only used when symbols is undefined
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -630,18 +608,17 @@ public class Upbit extends UpbitApi {
             }
             Map<String, Object> request = new HashMap<String, Object>();
             request.put("quote_currencies", quoteCurrencies);
-            return this.parseTickers((this.publicGetTickerAll(this.extend(request, parameters))).join(), symbolsNormalized, new HashMap<String, Object>());
+            return new Tickers(this.parseTickers((this.publicGetTickerAll(this.extend(request, params))).join(), symbolsNormalized, new HashMap<String, Object>()));
         }
         List<String> ids = this.marketIds(symbolsNormalized);
-        List<Object> promises = new ArrayList<Object>();
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
         List<String> queries = this.idsQueryStrings(ids);
         for (int i3 = 0; i3 < (int) ((long) (queries).size()); i3++) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("markets", this.safeString(queries, i3, ""));
-            (promises).add(this.publicGetTicker(this.extend(_m0, parameters)));
+            (promises).add(this.publicGetTicker(this.extend(_m0, params)));
         }
-        List<CompletableFuture<?>> _pf1 = (promises).stream().map(_pi2 -> (_pi2 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi2).getFuture() : (CompletableFuture<?>) _pi2)).collect(Collectors.toList());
-        List<Object> responses = (CompletableFuture.allOf(_pf1.toArray(new CompletableFuture<?>[0])).thenApply(_pd3 -> (List<Object>) new ArrayList<Object>(_pf1.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd1 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         List<Object> tickers = this.arraysConcat(this.toArray(responses));
         //
         //     [ {                market: "BTC-ETH",
@@ -671,12 +648,12 @@ public class Upbit extends UpbitApi {
         //           "lowest_52_week_date": "2017-12-08",
         //                     "timestamp":  1542883543813  } ]
         //
-        return this.parseTickers(tickers, symbolsNormalized, new HashMap<String, Object>());
+        return new Tickers(this.parseTickers(tickers, symbolsNormalized, new HashMap<String, Object>()));
     }
 
     public List<String> idsQueryStrings(List<String> ids) {
         String idsString = "";
-        List<String> queries = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> queries = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (ids).size()); i++) {
             if (!java.util.Objects.equals(idsString, "")) {
                 idsString = (idsString + ",");
@@ -694,24 +671,19 @@ public class Upbit extends UpbitApi {
     }
 
     /**
-     * @method
-     * @name upbit#fetchTicker
      * @see https://docs.upbit.com/kr/reference/list-tickers
      * @see https://global-docs.upbit.com/reference/list-tickers
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> tickers = (Map<String, Object>) (Object) ((this.fetchTickers(new ArrayList<String>(Arrays.asList(symbol)), parameters)).join());
-        Map<String, Object> ticker = this.safeDict(tickers, symbol, (Map<String, Object>) null);
-        return ticker;
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> tickers = (this.fetchTickers(new ArrayList<String>(Arrays.asList(symbol)), params)).join();
+        Map<String, Object> ticker = this.safeDict(tickers, symbol, null);
+        return new Ticker(ticker);
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -761,7 +733,7 @@ public class Upbit extends UpbitApi {
         String amount = this.safeString2(trade, "trade_volume", "volume");
         String marketId = this.safeString2(trade, "market", "code");
         Map<String, Object> marketResolved = this.safeMarket(marketId, market, "-", null);
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String feeCost = this.safeString(trade, (askOrBid + "_fee"));
         if (((feeCost) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -787,23 +759,16 @@ public class Upbit extends UpbitApi {
     }
 
     /**
-     * @method
-     * @name upbit#fetchTrades
      * @see https://docs.upbit.com/kr/reference/list-pair-trades
      * @see https://global-docs.upbit.com/reference/list-pair-trades
      * @description get the list of most recent trades for a particular symbol
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -812,7 +777,7 @@ public class Upbit extends UpbitApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market", ((market) == null ? null : (market).get("id")));
         request.put("count", limitResolved);
-        List<Object> response = (this.publicGetTradesTicks(this.extend(request, parameters))).join();
+        List<Object> response = (this.publicGetTradesTicks(this.extend(request, params))).join();
         //
         //     [ {             market: "BTC-ETH",
         //             "trade_date_utc": "2018-11-22",
@@ -835,32 +800,27 @@ public class Upbit extends UpbitApi {
         //                    "ask_bid": "ASK",
         //              "sequential_id":  15428917910540000 }  ]
         //
-        return this.parseTrades(response, market, since, limitResolved, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(response, market, since, limitResolved, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name upbit#fetchTradingFee
      * @see https://docs.upbit.com/kr/reference/available-order-information
      * @see https://global-docs.upbit.com/reference/available-order-information
      * @description fetch the trading fees for a market
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, parameters)).thenApply(TradingFeeInterface::new);
+    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, params));
     }
 
-    private Object fetchTradingFeeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFeeInterface fetchTradingFeeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.privateGetOrdersChance(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetOrdersChance(this.extend(request, params))).join();
         //
         //     {
         //         "bid_fee": "0.0005",
@@ -908,29 +868,23 @@ public class Upbit extends UpbitApi {
         _m0.put("taker", this.parseNumber(taker));
         _m0.put("percentage", true);
         _m0.put("tierBased", false);
-        return _m0;
+        return new TradingFeeInterface(_m0);
     }
 
-    /**
-     * @method
-     * @name upbit#fetchTradingFees
-     * @description fetch the trading fees for markets
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [trading fee structure]{@link https://docs.ccxt.com/?id=trading-fee-structure}
-     */
-    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(parameters)).thenApply(TradingFees::new);
+    /** @description fetch the trading fees for markets */
+    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(params));
     }
 
-    private Object fetchTradingFeesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFees fetchTradingFeesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> fetchMarketResponse = (this.fetchMarkets(parameters)).join();
+        List<Object> fetchMarketResponse = (this.fetchMarkets(params)).join();
         Map<String, Object> response = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (fetchMarketResponse).size()); i++) {
-            Map<String, Object> item = this.safeDict(fetchMarketResponse, i, (Map<String, Object>) null);
+            Map<String, Object> item = this.safeDict(fetchMarketResponse, i, null);
             Map<String, Object> element = new HashMap<String, Object>();
             (element).put("maker", this.safeNumber(item, "maker", null));
             (element).put("taker", this.safeNumber(item, "taker", null));
@@ -943,7 +897,7 @@ public class Upbit extends UpbitApi {
                 (response).put(feeSymbol, element);
             }
         }
-        return response;
+        return new TradingFees(response);
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -966,25 +920,18 @@ public class Upbit extends UpbitApi {
     }
 
     /**
-     * @method
-     * @name upbit#fetchOHLCV
      * @see https://docs.upbit.com/kr/reference/list-candles-minutes
      * @see https://global-docs.upbit.com/reference/list-candles-minutes
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1000,7 +947,7 @@ public class Upbit extends UpbitApi {
             // convert `since` to `to` value
             (request).put("to", this.iso8601(this.sum(since, Long.valueOf(((java.util.Objects.requireNonNullElse(timeframePeriod, 0L).longValue() * java.util.Objects.requireNonNullElse(limitResolved, 0L).longValue()) * 1000L)))));
         }
-        List<Object> response = (this.requestCandlesByTimeframe(timeframeValue, timeframePeriod, request, parameters)).join();
+        List<Object> response = (this.requestCandlesByTimeframe(timeframeValue, timeframePeriod, request, params)).join();
         //
         //     [
         //         {
@@ -1031,28 +978,28 @@ public class Upbit extends UpbitApi {
         //         }
         //     ]
         //
-        List<Object> ohlcvs = (List<Object>) (Object) (this.toArray(response));
-        return this.parseOHLCVs(ohlcvs, market, timeframe, since, limitResolved, false);
+        List<Object> ohlcvs = this.toArray(response);
+        return BaseExchange.toArray(this.parseOHLCVs(ohlcvs, market, timeframe, since, limitResolved, false), OHLCV.class, OHLCV::new);
     }
 
-    public CompletableFuture<List<Object>> requestCandlesByTimeframe(String timeframeValue, Long timeframePeriod, Map<String, Object> request, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.requestCandlesByTimeframeCore(timeframeValue, timeframePeriod, request, parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> requestCandlesByTimeframe(String timeframeValue, Long timeframePeriod, Map<String, Object> request, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.requestCandlesByTimeframeCore(timeframeValue, timeframePeriod, request, params));
     }
 
-    private Object requestCandlesByTimeframeCore(String timeframeValue, Long timeframePeriod, Map<String, Object> request, Map<String, Object> parameters) {
+    private List<Object> requestCandlesByTimeframeCore(String timeframeValue, Long timeframePeriod, Map<String, Object> request, Map<String, Object> params) {
         if (java.util.Objects.equals(timeframeValue, "minutes")) {
             Long numMinutes = Long.valueOf(Math.round((java.util.Objects.requireNonNullElse(timeframePeriod, 0L).doubleValue() / 60.0)));
             (request).put("unit", numMinutes);
-            return (this.publicGetCandlesTimeframeUnit(this.extend(request, parameters))).join();
+            return (this.publicGetCandlesTimeframeUnit(this.extend(request, params))).join();
         }
-        return (this.publicGetCandlesTimeframe(this.extend(request, parameters))).join();
+        return (this.publicGetCandlesTimeframe(this.extend(request, params))).join();
     }
 
-    public String calcOrderPrice(String symbol, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public String calcOrderPrice(String symbol, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String quoteAmount = null;
         Boolean createMarketBuyOrderRequiresPrice = this.safeBool(this.options, "createMarketBuyOrderRequiresPrice", false);
-        String cost = this.safeString(parameters, "cost");
+        String cost = this.safeString(params, "cost");
         if (((cost) != null)) {
             quoteAmount = this.costToPrecision(symbol, cost);
         } else if (Boolean.TRUE.equals(createMarketBuyOrderRequiresPrice)) {
@@ -1076,42 +1023,37 @@ public class Upbit extends UpbitApi {
     }
 
     /**
-     * @method
-     * @name upbit#createOrder
      * @description create a trade order
      * @see https://docs.upbit.com/kr/reference/new-order
      * @see https://global-docs.upbit.com/reference/new-order
      * @see https://docs.upbit.com/kr/reference/order-test
      * @see https://global-docs.upbit.com/reference/order-test
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type supports 'market' and 'limit'. if params.ordType is set to best, a best-type order will be created regardless of the value of type.
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much you want to trade in units of the base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.cost] for market buy and best buy orders, the quote quantity that can be used as an alternative for the amount
      * @param {string} [params.ordType] this field can be used to place a ‘best’ type order
      * @param {string} [params.timeInForce] 'IOC' or 'FOK' for limit or best type orders, 'PO' for limit orders. this field is required when the order type is 'best'.
      * @param {string} [params.selfTradePrevention] 'reduce', 'cancel_maker', 'cancel_taker' {@link https://global-docs.upbit.com/docs/smp}
      * @param {boolean} [params.test] If test is true, testOrder will be executed. It allows you to validate the request without creating an actual order. Default is false.
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        String clientOrderId = this.safeString(parameters, "clientOrderId");
-        String customType = this.safeString2(parameters, "ordType", "ord_type");
-        Boolean postOnly = this.isPostOnly(java.util.Objects.equals(type, "market"), false, parameters);
-        String timeInForce = this.safeStringLower2(parameters, "timeInForce", "time_in_force");
-        String selfTradePrevention = this.safeString2(parameters, "selfTradePrevention", "smp_type");
-        Boolean test = this.safeBool(parameters, "test", false);
+        String clientOrderId = this.safeString(params, "clientOrderId");
+        String customType = this.safeString2(params, "ordType", "ord_type");
+        Boolean postOnly = this.isPostOnly(java.util.Objects.equals(type, "market"), false, params);
+        String timeInForce = this.safeStringLower2(params, "timeInForce", "time_in_force");
+        String selfTradePrevention = this.safeString2(params, "selfTradePrevention", "smp_type");
+        Boolean test = this.safeBool(params, "test", false);
         if (((Boolean.TRUE.equals(postOnly)) && ((((selfTradePrevention) != null))))) {
             throw new ExchangeError((this.id + " createOrder() does not support post_only and selfTradePrevention simultaneously."));
         }
@@ -1136,7 +1078,7 @@ public class Upbit extends UpbitApi {
         } else if (java.util.Objects.equals(type, "market")) {
             if (java.util.Objects.equals(side, "buy")) {
                 (request).put("ord_type", "price");
-                String orderPrice = this.calcOrderPrice(symbol, amount, price, parameters);
+                String orderPrice = this.calcOrderPrice(symbol, amount, price, params);
                 (request).put("price", orderPrice);
             } else {
                 if (((amount) == null)) {
@@ -1148,7 +1090,7 @@ public class Upbit extends UpbitApi {
         } else {
             throw new InvalidOrder((this.id + " createOrder() supports only limit or market types in the type argument."));
         }
-        Map<String, Object> paramsOrdType = parameters;
+        Map<String, Object> paramsOrdType = params;
         if (java.util.Objects.equals(customType, "best")) {
             paramsOrdType = this.omit(paramsOrdType, new ArrayList<String>(Arrays.asList("ordType", "ord_type")));
             (request).put("ord_type", "best");
@@ -1182,7 +1124,7 @@ public class Upbit extends UpbitApi {
         Map<String, Object> paramsRequest = this.omit(paramsOrdType, new ArrayList<String>(Arrays.asList("timeInForce", "time_in_force", "postOnly", "clientOrderId", "cost", "selfTradePrevention", "smp_type", "test")));
         if (Boolean.TRUE.equals(test)) {
             Map<String, Object> order = (this.privatePostOrdersTest(this.extend(request, paramsRequest))).join();
-            return this.parseOrder(order, (Map<String, Object>) null);
+            return new Order(this.parseOrder(order, null));
         }
         //
         //     {
@@ -1205,32 +1147,27 @@ public class Upbit extends UpbitApi {
         //     }
         //
         Map<String, Object> response = (this.privatePostOrders(this.extend(request, paramsRequest))).join();
-        return this.parseOrder(response, (Map<String, Object>) null);
+        return new Order(this.parseOrder(response, null));
     }
 
     /**
-     * @method
-     * @name upbit#cancelOrder
      * @see https://docs.upbit.com/kr/reference/cancel-order
      * @see https://global-docs.upbit.com/reference/cancel-order
      * @description cancels an open order
-     * @param {string} id order id
      * @param {string} symbol not used by cancelOrder ()
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("uuid", id);
-        Map<String, Object> response = (this.privateDeleteOrder(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateDeleteOrder(this.extend(request, params))).join();
         //
         //     {
         //         "uuid": "cdd92199-2897-4e14-9448-f923320408ad",
@@ -1250,12 +1187,10 @@ public class Upbit extends UpbitApi {
         //         "trades_count": 0
         //     }
         //
-        return this.parseOrder(response, (Map<String, Object>) null);
+        return new Order(this.parseOrder(response, null));
     }
 
     /**
-     * @method
-     * @name upbit#editOrder
      * @see https://docs.upbit.com/kr/reference/cancel-and-new-order
      * @see https://global-docs.upbit.com/reference/cancel-and-new-order
      * @description canceled existing order and create new order. It's only generated same side and symbol as the canceled order. it returns the data of the canceled order, except for `new_order_uuid` and `new_identifier`. to get the details of the new order, use `fetchOrder(new_order_uuid)`.
@@ -1265,35 +1200,33 @@ public class Upbit extends UpbitApi {
      * @param {string} side the side of the new order. it must be the same as the side of the previous order.
      * @param {number} amount the amount of the asset you want to buy or sell. It could be overridden by specifying the new_volume parameter in params.
      * @param {number} price the price of the asset you want to buy or sell. It could be overridden by specifying the new_price parameter in params.
-     * @param {object} [params] extra parameters specific to the exchange API endpoint.
      * @param {string} [params.clientOrderId] to identify the previous order, either the id or this field is required in this method.
      * @param {float} [params.cost] for market buy and best buy orders, the quote quantity that can be used as an alternative for the amount.
      * @param {string} [params.newTimeInForce] 'IOC' or 'FOK' for limit or best type orders, 'PO' for limit orders. this field is required when the order type is 'best'.
      * @param {string} [params.newClientOrderId] the order ID that the user can define.
      * @param {string} [params.newOrdType] this field only accepts limit, price, market, or best. You can refer to the Upbit developer documentation for details on how to use this field.
      * @param {string} [params.selfTradePrevention] 'reduce', 'cancel_maker', 'cancel_taker' {@link https://global-docs.upbit.com/docs/smp}
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        String prevClientOrderId = this.safeString(parameters, "clientOrderId");
-        String customType = this.safeString2(parameters, "newOrdType", "new_ord_type");
-        String clientOrderId = this.safeString(parameters, "newClientOrderId");
-        Boolean postOnly = this.isPostOnly(java.util.Objects.equals(type, "market"), false, parameters);
-        String timeInForce = this.safeStringLower2(parameters, "newTimeInForce", "new_time_in_force");
-        String selfTradePrevention = this.safeString2(parameters, "selfTradePrevention", "new_smp_type");
+        String prevClientOrderId = this.safeString(params, "clientOrderId");
+        String customType = this.safeString2(params, "newOrdType", "new_ord_type");
+        String clientOrderId = this.safeString(params, "newClientOrderId");
+        Boolean postOnly = this.isPostOnly(java.util.Objects.equals(type, "market"), false, params);
+        String timeInForce = this.safeStringLower2(params, "newTimeInForce", "new_time_in_force");
+        String selfTradePrevention = this.safeString2(params, "selfTradePrevention", "new_smp_type");
         if (((Boolean.TRUE.equals(postOnly)) && ((((selfTradePrevention) != null))))) {
             throw new ExchangeError((this.id + " editOrder() does not support post_only and selfTradePrevention simultaneously."));
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, "clientOrderId");
+        Map<String, Object> paramsOmitted = this.omit(params, "clientOrderId");
         if (((id) != null)) {
             (request).put("prev_order_uuid", id);
         } else if (((prevClientOrderId) != null)) {
@@ -1384,32 +1317,25 @@ public class Upbit extends UpbitApi {
         (result).put("identifier", this.safeString(response, "new_order_identifier"));
         (result).put("side", this.safeString(response, "side"));
         (result).put("market", this.safeString(response, "market"));
-        return this.parseOrder(result, (Map<String, Object>) null);
+        return new Order(this.parseOrder(result, null));
     }
 
     /**
-     * @method
-     * @name upbit#fetchDeposits
      * @see https://docs.upbit.com/kr/reference/list-deposits
      * @see https://global-docs.upbit.com/reference/list-deposits
      * @description fetch all deposits made to an account
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("currency", ((currency) == null ? null : (currency).get("id")));
@@ -1417,7 +1343,7 @@ public class Upbit extends UpbitApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        List<Object> response = (this.privateGetDeposits(this.extend(request, parameters))).join();
+        List<Object> response = (this.privateGetDeposits(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -1434,38 +1360,34 @@ public class Upbit extends UpbitApi {
         //         ...,
         //     ]
         //
-        return this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name upbit#fetchDeposit
      * @description fetch information on a deposit
      * @see https://docs.upbit.com/kr/reference/get-deposit
      * @see https://global-docs.upbit.com/reference/get-deposit
      * @param {string} id the unique id for the deposit
      * @param {string} [code] unified currency code of the currency deposited
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.txid] withdrawal transaction id, the id argument is reserved for uuid
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Map<String, Object>> fetchDeposit(String id, String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositCore(id, code, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Transaction> fetchDeposit(String id, String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositCore(id, code, params));
     }
 
-    private Object fetchDepositCore(String id, String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Transaction fetchDepositCore(String id, String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("uuid", id);
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("currency", ((currency) == null ? null : (currency).get("id")));
         }
-        Map<String, Object> response = (this.privateGetDeposit(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetDeposit(this.extend(request, params))).join();
         //
         //     {
         //         "type": "deposit",
@@ -1481,32 +1403,25 @@ public class Upbit extends UpbitApi {
         //         "transaction_type": "default"
         //     }
         //
-        return this.parseTransaction(response, currency);
+        return new Transaction(this.parseTransaction(response, currency));
     }
 
     /**
-     * @method
-     * @name upbit#fetchWithdrawals
      * @see https://docs.upbit.com/kr/reference/list-withdrawals
      * @see https://global-docs.upbit.com/reference/list-withdrawals
      * @description fetch all withdrawals made from an account
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("currency", ((currency) == null ? null : (currency).get("id")));
@@ -1514,7 +1429,7 @@ public class Upbit extends UpbitApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        List<Object> response = (this.privateGetWithdraws(this.extend(request, parameters))).join();
+        List<Object> response = (this.privateGetWithdraws(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -1532,38 +1447,34 @@ public class Upbit extends UpbitApi {
         //         ...,
         //     ]
         //
-        return this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name upbit#fetchWithdrawal
      * @description fetch data on a currency withdrawal via the withdrawal id
      * @see https://docs.upbit.com/kr/reference/get-withdrawal
      * @see https://global-docs.upbit.com/reference/get-withdrawal
      * @param {string} id the unique id for the withdrawal
      * @param {string} [code] unified currency code of the currency withdrawn
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.txid] withdrawal transaction id, the id argument is reserved for uuid
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Map<String, Object>> fetchWithdrawal(String id, String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalCore(id, code, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Transaction> fetchWithdrawal(String id, String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalCore(id, code, params));
     }
 
-    private Object fetchWithdrawalCore(String id, String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Transaction fetchWithdrawalCore(String id, String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("uuid", id);
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("currency", ((currency) == null ? null : (currency).get("id")));
         }
-        Map<String, Object> response = (this.privateGetWithdraw(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetWithdraw(this.extend(request, params))).join();
         //
         //     {
         //         "type": "withdraw",
@@ -1579,7 +1490,7 @@ public class Upbit extends UpbitApi {
         //         "transaction_type": "default"
         //     }
         //
-        return this.parseTransaction(response, currency);
+        return new Transaction(this.parseTransaction(response, currency));
     }
 
     public String parseTransactionStatus(String status) {
@@ -1768,7 +1679,7 @@ public class Upbit extends UpbitApi {
             price = null;
         }
         String average = null;
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String feeCost = this.safeString(order, "paid_fee");
         String marketId = this.safeString(order, "market");
         Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
@@ -1788,7 +1699,7 @@ public class Upbit extends UpbitApi {
             }
             cost = "0";
             for (int i = 0; i < java.util.Objects.requireNonNullElse(numTrades, 0L).intValue(); i++) {
-                Map<String, Object> trade = this.safeDict(trades, i, (Map<String, Object>) null);
+                Map<String, Object> trade = this.safeDict(trades, i, null);
                 cost = Precise.stringAdd(cost, this.safeString(trade, "cost"));
                 if (Boolean.TRUE.equals(getFeesFromTrades)) {
                     Map<String, Object> tradeFee = this.safeDict(trade, "fee", new HashMap<String, Object>());
@@ -1832,29 +1743,23 @@ public class Upbit extends UpbitApi {
     }
 
     /**
-     * @method
-     * @name upbit#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://docs.upbit.com/kr/reference/list-open-orders
      * @see https://global-docs.upbit.com/reference/list-open-orders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of open order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.state] default is 'wait', set to 'watch' for stop limit orders
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("market", ((market) == null ? null : (market).get("id")));
@@ -1862,7 +1767,7 @@ public class Upbit extends UpbitApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        List<Object> response = (this.privateGetOrdersOpen(this.extend(request, parameters))).join();
+        List<Object> response = (this.privateGetOrdersOpen(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -1885,34 +1790,27 @@ public class Upbit extends UpbitApi {
         //         }
         //     ]
         //
-        return this.parseOrders(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(response, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name upbit#fetchClosedOrders
      * @description fetches information on multiple closed orders made by the user
      * @see https://docs.upbit.com/kr/reference/list-closed-orders
      * @see https://global-docs.upbit.com/reference/list-closed-orders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest order
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("state", "done");
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("market", ((market) == null ? null : (market).get("id")));
@@ -1923,7 +1821,7 @@ public class Upbit extends UpbitApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("end_time", request, parameters, 1.0);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("end_time", request, params, 1.0);
         Map<String, Object> requestUntil = _arr0.first();
         Map<String, Object> paramsUntil = _arr0.second();
         List<Object> response = (this.privateGetOrdersClosed(this.extend(requestUntil, paramsUntil))).join();
@@ -1950,34 +1848,29 @@ public class Upbit extends UpbitApi {
         //         }
         //     ]
         //
-        return this.parseOrders(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(response, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name upbit#fetchCanceledOrders
      * @description fetches information on multiple canceled orders made by the user
      * @see https://docs.upbit.com/kr/reference/list-closed-orders
      * @see https://global-docs.upbit.com/reference/list-closed-orders
-     * @param {string} symbol unified market symbol of the market orders were made in
      * @param {int} [since] timestamp in ms of the earliest order, default is undefined
      * @param {int} [limit] max number of orders to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest order
-     * @returns {object} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("state", "cancel");
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("market", ((market) == null ? null : (market).get("id")));
@@ -1988,7 +1881,7 @@ public class Upbit extends UpbitApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("end_time", request, parameters, 1.0);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("end_time", request, params, 1.0);
         Map<String, Object> requestUntil = _arr0.first();
         Map<String, Object> paramsUntil = _arr0.second();
         List<Object> response = (this.privateGetOrdersClosed(this.extend(requestUntil, paramsUntil))).join();
@@ -2015,32 +1908,27 @@ public class Upbit extends UpbitApi {
         //         }
         //     ]
         //
-        return this.parseOrders(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(response, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name upbit#fetchOrder
      * @see https://docs.upbit.com/kr/reference/get-order
      * @see https://global-docs.upbit.com/reference/get-order
      * @description fetches information on an order made by the user
-     * @param {string} id order id
      * @param {string} symbol not used by upbit fetchOrder
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("uuid", id);
-        Map<String, Object> response = (this.privateGetOrder(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetOrder(this.extend(request, params))).join();
         //
         //     {
         //         "uuid": "a08f09b1-1718-42e2-9358-f0e5e083d3ee",
@@ -2084,29 +1972,25 @@ public class Upbit extends UpbitApi {
         //         ]
         //     }
         //
-        return this.parseOrder(response, (Map<String, Object>) null);
+        return new Order(this.parseOrder(response, null));
     }
 
     /**
-     * @method
-     * @name upbit#fetchDepositAddresses
      * @see https://docs.upbit.com/kr/reference/list-deposit-addresses
      * @see https://global-docs.upbit.com/reference/list-deposit-addresses
      * @description fetch deposit addresses for multiple currencies and chain types
      * @param {string[]|undefined} codes list of unified currency codes, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [address structures]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<List<DepositAddress>> fetchDepositAddresses(List<String> codes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesCore(codes, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(DepositAddress::new).collect(Collectors.toList()));
+    public CompletableFuture<List<DepositAddress>> fetchDepositAddresses(List<String> codes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesCore(codes, params));
     }
 
-    private Object fetchDepositAddressesCore(List<String> codes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<DepositAddress> fetchDepositAddressesCore(List<String> codes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> response = (this.privateGetDepositsCoinAddresses(parameters)).join();
+        List<Object> response = (this.privateGetDepositsCoinAddresses(params)).join();
         //
         //     [
         //         {
@@ -2126,7 +2010,7 @@ public class Upbit extends UpbitApi {
         //         }
         //     ]
         //
-        return this.parseDepositAddresses(response, codes, false, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseDepositAddresses(response, codes, false, new HashMap<String, Object>()), DepositAddress.class, DepositAddress::new);
     }
 
     public Map<String, Object> parseDepositAddress(Map<String, Object> depositAddress, Map<String, Object> currency) {
@@ -2154,27 +2038,22 @@ public class Upbit extends UpbitApi {
     }
 
     /**
-     * @method
-     * @name upbit#fetchDepositAddress
      * @see https://docs.upbit.com/kr/reference/get-deposit-address
      * @see https://global-docs.upbit.com/reference/get-deposit-address
      * @description fetch the deposit address for a currency associated with this account
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} params.network deposit chain, can view all chains via this.publicGetWalletAssets, default is eth, unless the currency has a default chain within this.options['networks']
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
-        List<?> _arr0 = (List<?>) (this.handleNetworkCodeAndParams(parameters));
+        List<?> _arr0 = (List<?>) (this.handleNetworkCodeAndParams(params));
         String networkCode = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsNetworkCode = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((networkCode) == null)) {
@@ -2192,25 +2071,21 @@ public class Upbit extends UpbitApi {
         //        secondary_address: '167029435'
         //    }
         //
-        return this.parseDepositAddress(response, (Map<String, Object>) null);
+        return new DepositAddress(this.parseDepositAddress(response, null));
     }
 
     /**
-     * @method
-     * @name upbit#createDepositAddress
      * @see https://docs.upbit.com/kr/reference/create-deposit-address
      * @see https://global-docs.upbit.com/reference/create-deposit-address
      * @description create a currency deposit address
      * @param {string} code unified currency code of the currency for the deposit address
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> createDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> createDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createDepositAddressCore(code, params));
     }
 
-    private Object createDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress createDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2218,7 +2093,7 @@ public class Upbit extends UpbitApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("currency", ((currency) == null ? null : (currency).get("id")));
         // https://github.com/ccxt/ccxt/issues/6452
-        Map<String, Object> response = (this.privatePostDepositsGenerateCoinAddress(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostDepositsGenerateCoinAddress(this.extend(request, params))).join();
         //
         // https://docs.upbit.com/v1.0/reference#%EC%9E%85%EA%B8%88-%EC%A3%BC%EC%86%8C-%EC%83%9D%EC%84%B1-%EC%9A%94%EC%B2%AD
         // can be any of the two responses:
@@ -2238,29 +2113,24 @@ public class Upbit extends UpbitApi {
         if (((message) != null)) {
             throw new AddressPending((((this.id + " is generating ") + code) + " deposit address, call fetchDepositAddress or createDepositAddress one more time later to retrieve the generated address"));
         }
-        return this.parseDepositAddress(response, (Map<String, Object>) null);
+        return new DepositAddress(this.parseDepositAddress(response, null));
     }
 
     /**
-     * @method
-     * @name upbit#withdraw
      * @see https://docs.upbit.com/kr/reference/withdraw
      * @see https://global-docs.upbit.com/reference/withdraw
      * @description make a withdrawal
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "tag", null));
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "tag", null));
         String tagResolved = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsTag = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((this.markets) == null)) {
@@ -2284,7 +2154,7 @@ public class Upbit extends UpbitApi {
                 (request).put("secondary_address", tagResolved);
             }
             Map<String, Object> withdrawal = (this.privatePostWithdrawsCoin(this.extend(request, paramsOmitted))).join();
-            return this.parseTransaction(withdrawal, (Map<String, Object>) null);
+            return new Transaction(this.parseTransaction(withdrawal, null));
         }
         //
         //     {
@@ -2301,17 +2171,17 @@ public class Upbit extends UpbitApi {
         //     }
         //
         Map<String, Object> response = (this.privatePostWithdrawsKrw(this.extend(request, paramsTag))).join();
-        return this.parseTransaction(response, (Map<String, Object>) null);
+        return new Transaction(this.parseTransaction(response, null));
     }
 
     public Long nonce() {
         return this.milliseconds();
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String baseApiUrl = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), apiName);
         if (((baseApiUrl) == null)) {
@@ -2320,8 +2190,8 @@ public class Upbit extends UpbitApi {
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("hostname", this.hostname);
         String url = this.implodeParams(baseApiUrl, _m0);
-        url = (url + ((("/" + this.version) + "/") + this.implodeParams(path, parameters)));
-        Map<String, Object> query = (Map<String, Object>) (this.omit(parameters, this.extractParams(path)));
+        url = (url + ((("/" + this.version) + "/") + this.implodeParams(path, params)));
+        Map<String, Object> query = (Map<String, Object>) (this.omit(params, this.extractParams(path)));
         Long numQueryKeys = Long.valueOf((long) (new ArrayList<String>((query).keySet())).size());
         if (!java.util.Objects.equals(method, "POST")) {
             if (((numQueryKeys) != null && ((numQueryKeys).longValue() > (0L)))) {
@@ -2331,7 +2201,7 @@ public class Upbit extends UpbitApi {
         Boolean hasBody = (((((java.util.Objects.equals(apiName, "private"))) && ((!java.util.Objects.equals(method, "GET"))))) && ((!java.util.Objects.equals(method, "DELETE"))));
         String requestBody = null;
         if (Boolean.TRUE.equals(hasBody)) {
-            requestBody = this.json(parameters);
+            requestBody = this.json(params);
         }
         Map<String, Object> headers = new HashMap<String, Object>();
         if (java.util.Objects.equals(apiName, "private")) {
@@ -2379,7 +2249,7 @@ public class Upbit extends UpbitApi {
         //   { 'error': { 'message': "잘못된 엑세스 키입니다.", 'name': "invalid_access_key" } },
         //   { 'error': { 'message': "Jwt 토큰 검증에 실패했습니다.", 'name': "jwt_verification" } }
         //
-        Map<String, Object> error = this.safeDict(response, "error", (Map<String, Object>) null);
+        Map<String, Object> error = this.safeDict(response, "error", null);
         if (((error) != null)) {
             String message = this.safeString(error, "message");
             String name = this.safeString(error, "name");

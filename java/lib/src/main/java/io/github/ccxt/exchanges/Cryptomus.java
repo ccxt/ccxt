@@ -10,6 +10,7 @@ import io.github.ccxt.types.Balances;
 import io.github.ccxt.types.MarketInterface;
 import io.github.ccxt.types.Order;
 import io.github.ccxt.types.OrderBook;
+import io.github.ccxt.types.Pair;
 import io.github.ccxt.types.Ticker;
 import io.github.ccxt.types.Trade;
 import io.github.ccxt.types.TradingFees;
@@ -19,7 +20,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Cryptomus extends CryptomusApi {
     public Cryptomus() {
@@ -35,20 +35,16 @@ public class Cryptomus extends CryptomusApi {
     }
 
     /**
-     * @method
-     * @name cryptomus#fetchMarkets
      * @description retrieves data on all markets for the exchange
      * @see https://doc.cryptomus.com/methods/exchange/list-of-available-trading-pairs
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetV2UserApiExchangeMarkets(parameters)).join();
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetV2UserApiExchangeMarkets(params)).join();
         //
         //     {
         //         "result": [
@@ -68,7 +64,7 @@ public class Cryptomus extends CryptomusApi {
         //         ]
         //     }
         //
-        List<Object> result = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
+        List<Object> result = this.safeList(response, "result", new ArrayList<Object>());
         return this.parseMarkets(result);
     }
 
@@ -158,20 +154,17 @@ public class Cryptomus extends CryptomusApi {
     }
 
     /**
-     * @method
-     * @name cryptomus#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://doc.cryptomus.com/personal/market-cap/assets
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetV1ExchangeMarketAssets(parameters)).join();
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetV1ExchangeMarketAssets(params)).join();
         //
         //     {
         //         'state': '0',
@@ -190,18 +183,18 @@ public class Cryptomus extends CryptomusApi {
         //         ]
         //     }
         //
-        List<Object> coins = (List<Object>) (Object) (this.safeList(response, "result", (List<Object>) null));
+        List<Object> coins = this.safeList(response, "result", null);
         Map<String, Object> groupedById = this.groupBy(coins, "currency_code");
         List<String> keys = new ArrayList<String>((groupedById).keySet());
         Map<String, Object> result = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (keys).size()); i++) {
             String key = ((keys) == null || (i) < 0 || (i) >= (keys).size() ? null : (keys).get(i));
             List<Object> chains = (List<Object>) (((groupedById) == null ? null : (groupedById).get(key)));
-            String id = this.safeString(this.safeDict(chains, 0L, (Map<String, Object>) null), "currency_code");
+            String id = this.safeString(this.safeDict(chains, 0L, null), "currency_code");
             String code = this.safeCurrencyCode(id, null);
             Map<String, Object> networks = new HashMap<String, Object>();
             for (int j = 0; j < (int) ((long) (chains).size()); j++) {
-                Map<String, Object> networkEntry = this.safeDict(chains, j, (Map<String, Object>) null);
+                Map<String, Object> networkEntry = this.safeDict(chains, j, null);
                 String networkId = this.safeString(networkEntry, "network_code");
                 String networkCode = this.networkIdToCode(networkId, code);
                 if (((networkCode) != null)) {
@@ -240,33 +233,28 @@ public class Cryptomus extends CryptomusApi {
     }
 
     /**
-     * @method
-     * @name cryptomus#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://doc.cryptomus.com/methods/exchange/get-current-market-price
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetV2UserApiExchangeMarketsPrice(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetV2UserApiExchangeMarketsPrice(this.extend(request, params))).join();
         //
         //     {
         //         "price": "78450.4"
         //     }
         //
-        return this.parseTicker(response, market);
+        return new Ticker(this.parseTicker(response, market));
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -302,22 +290,16 @@ public class Cryptomus extends CryptomusApi {
     }
 
     /**
-     * @method
-     * @name cryptomus#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://doc.cryptomus.com/personal/market-cap/orderbook
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.level] 0 or 1 or 2 or 3 or 4 or 5 - the level of volume
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -325,8 +307,8 @@ public class Cryptomus extends CryptomusApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("currencyPair", ((market) == null ? null : (market).get("id")));
         Long level = 0L;
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "fetchOrderBook", "level", level));
-        Long levelOption = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "fetchOrderBook", "level", level));
+        Long levelOption = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsLevel = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         (request).put("level", levelOption);
         Map<String, Object> response = (this.publicGetV1ExchangeMarketOrderBookCurrencyPair(this.extend(request, paramsLevel))).join();
@@ -351,33 +333,27 @@ public class Cryptomus extends CryptomusApi {
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
         Long timestamp = this.safeTimestamp(data, "timestamp");
-        return this.parseOrderBook(data, symbol, timestamp, "bids", "asks", "price", "quantity", null);
+        return new OrderBook(this.parseOrderBook(data, symbol, timestamp, "bids", "asks", "price", "quantity", null));
     }
 
     /**
-     * @method
-     * @name cryptomus#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://doc.cryptomus.com/personal/market-cap/trades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
      * @param {int} [limit] the maximum amount of trades to fetch (maximum value is 100)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("currencyPair", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetV1ExchangeMarketTradesCurrencyPair(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetV1ExchangeMarketTradesCurrencyPair(this.extend(request, params))).join();
         //
         //     {
         //         "data": [
@@ -392,12 +368,12 @@ public class Cryptomus extends CryptomusApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", (List<Object>) null));
+        List<Object> data = this.safeList(response, "data", null);
         List<Object> dataList = new ArrayList<Object>();
         if (((data) != null)) {
             dataList = data;
         }
-        return this.parseTrades(dataList, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(dataList, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -433,24 +409,20 @@ public class Cryptomus extends CryptomusApi {
     }
 
     /**
-     * @method
-     * @name cryptomus#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://doc.cryptomus.com/personal/converts/balance
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> response = (this.privateGetV2UserApiExchangeAccountBalance(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetV2UserApiExchangeAccountBalance(this.extend(request, params))).join();
         //
         //     {
         //         "result": [
@@ -462,8 +434,8 @@ public class Cryptomus extends CryptomusApi {
         //         ]
         //     }
         //
-        List<Object> result = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
-        return this.parseBalanceList(result);
+        List<Object> result = this.safeList(response, "result", new ArrayList<Object>());
+        return new Balances(this.parseBalanceList(result));
     }
 
     public Balances parseBalanceList(List<Object> balance) {
@@ -477,7 +449,7 @@ public class Cryptomus extends CryptomusApi {
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", balance);
         for (int i = 0; i < (int) ((long) (balance).size()); i++) {
-            Map<String, Object> balanceEntry = this.safeDict(balance, i, (Map<String, Object>) null);
+            Map<String, Object> balanceEntry = this.safeDict(balance, i, null);
             String currencyId = this.safeString(balanceEntry, "ticker");
             String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> account = this.account();
@@ -491,27 +463,22 @@ public class Cryptomus extends CryptomusApi {
     }
 
     /**
-     * @method
-     * @name cryptomus#createOrder
      * @description create a trade order
      * @see https://doc.cryptomus.com/personal/exchange/market-order-creation
      * @see https://doc.cryptomus.com/personal/exchange/limit-order-creation
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit' or for spot
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of you want to trade in units of the base currency
      * @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders (only for limit orders)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.cost] *market buy only* the quote quantity that can be used as an alternative for the amount
      * @param {string} [params.clientOrderId] a unique identifier for the order (optional)
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -520,8 +487,8 @@ public class Cryptomus extends CryptomusApi {
         request.put("market", ((market) == null ? null : (market).get("id")));
         request.put("direction", side);
         request.put("tag", "ccxt");
-        String clientOrderId = this.safeString(parameters, "clientOrderId");
-        Map<String, Object> paramsOmitted = (((((clientOrderId) != null))) ? (this.omit(parameters, "clientOrderId")) : (parameters));
+        String clientOrderId = this.safeString(params, "clientOrderId");
+        Map<String, Object> paramsOmitted = (((((clientOrderId) != null))) ? (this.omit(params, "clientOrderId")) : (params));
         if (((clientOrderId) != null)) {
             (request).put("client_order_id", clientOrderId);
         }
@@ -532,13 +499,13 @@ public class Cryptomus extends CryptomusApi {
         String costParam = this.safeString(paramsOmitted, "cost");
         String cost = costParam;
         if (java.util.Objects.equals(type, "market")) {
-            List<Object> requiresPriceAndParams = this.handleOptionBoolAndParams(paramsCost, "createOrder", "createMarketBuyOrderRequiresPrice", true);
+            Pair<Boolean, Map<String, Object>> requiresPriceAndParams = this.handleOptionBoolAndParams(paramsCost, "createOrder", "createMarketBuyOrderRequiresPrice", true);
             Map<String, Object> paramsMarket = paramsCost;
             if (Boolean.TRUE.equals(sideBuy)) {
-                paramsMarket = (Map<String, Object>) (((requiresPriceAndParams) == null || (1) < 0 || (1) >= (requiresPriceAndParams).size() ? null : (requiresPriceAndParams).get(1)));
+                paramsMarket = ((requiresPriceAndParams) == null ? null : (requiresPriceAndParams).second());
             }
             if (Boolean.TRUE.equals(sideBuy)) {
-                Boolean createMarketBuyOrderRequiresPrice = (Boolean) (((requiresPriceAndParams) == null || (0) < 0 || (0) >= (requiresPriceAndParams).size() ? null : (requiresPriceAndParams).get(0)));
+                Boolean createMarketBuyOrderRequiresPrice = ((requiresPriceAndParams) == null ? null : (requiresPriceAndParams).first());
                 if (Boolean.TRUE.equals(createMarketBuyOrderRequiresPrice)) {
                     if ((((((price) == null))) && ((((costParam) == null))))) {
                         throw new InvalidOrder((this.id + " createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option of param to false and pass the cost to spend in the amount argument"));
@@ -558,7 +525,7 @@ public class Cryptomus extends CryptomusApi {
             //     }
             //
             Map<String, Object> response = (this.privatePostV2UserApiExchangeOrdersMarket(this.extend(request, paramsMarket))).join();
-            return this.parseOrder(response, market);
+            return new Order(this.parseOrder(response, market));
         } else if (java.util.Objects.equals(type, "limit")) {
             if (((price) == null)) {
                 throw new ArgumentsRequired((((this.id + " createOrder() requires a price parameter for a ") + type) + " order"));
@@ -566,34 +533,29 @@ public class Cryptomus extends CryptomusApi {
             (request).put("quantity", amountToString);
             (request).put("price", price);
             Map<String, Object> response2 = (this.privatePostV2UserApiExchangeOrders(this.extend(request, paramsCost))).join();
-            return this.parseOrder(response2, market);
+            return new Order(this.parseOrder(response2, market));
         } else {
             throw new ArgumentsRequired((this.id + " createOrder() requires a type parameter (limit or market)"));
         }
     }
 
     /**
-     * @method
-     * @name cryptomus#cancelOrder
      * @description cancels an open limit order
      * @see https://doc.cryptomus.com/personal/exchange/limit-order-cancellation
-     * @param {string} id order id
      * @param {string} symbol unified symbol of the market the order was made in (not used in cryptomus)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         (request).put("orderId", id);
-        Map<String, Object> response = (this.privateDeleteV2UserApiExchangeOrdersOrderId(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateDeleteV2UserApiExchangeOrdersOrderId(this.extend(request, params))).join();
         //
         //     {
         //         "success": true
@@ -601,36 +563,32 @@ public class Cryptomus extends CryptomusApi {
         //
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
-        return this.safeOrder(_m0, null);
+        return new Order(this.safeOrder(_m0, null));
     }
 
     /**
-     * @method
-     * @name cryptomus#fetchOrders
      * @description fetches information on multiple orders made by the user
      * @see https://doc.cryptomus.com/personal/exchange/history-of-completed-orders
      * @param {string} symbol unified market symbol of the market orders were made in (not used in cryptomus)
      * @param {int} [since] the earliest time in ms to fetch orders for (not used in cryptomus)
      * @param {int} [limit] the maximum number of order structures to retrieve (not used in cryptomus)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.direction] order direction 'buy' or 'sell'
      * @param {string} [params.order_id] order id
      * @param {string} [params.client_order_id] client order id
      * @param {string} [params.limit] A special parameter that sets the maximum number of records the request will return
      * @param {string} [params.offset] A special parameter that sets the number of records from the beginning of the list
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("market", ((market) == null ? null : (market).get("id")));
@@ -638,7 +596,7 @@ public class Cryptomus extends CryptomusApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.privateGetV2UserApiExchangeOrdersHistory(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetV2UserApiExchangeOrdersHistory(this.extend(request, params))).join();
         //
         //     {
         //         "result": [
@@ -678,40 +636,35 @@ public class Cryptomus extends CryptomusApi {
         //         ]
         //     }
         //
-        List<Object> result = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
+        List<Object> result = this.safeList(response, "result", new ArrayList<Object>());
         List<Object> orders = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (result).size()); i++) {
             (orders).add(this.parseOrder(this.safeDict(result, i, new HashMap<String, Object>()), market));
         }
-        return orders;
+        return (List<Order>) (Object) (orders);
     }
 
     /**
-     * @method
-     * @name cryptomus#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://doc.cryptomus.com/personal/exchange/list-of-active-orders
-     * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch open orders for (not used in cryptomus)
      * @param {int} [limit] the maximum number of  open orders structures to retrieve (not used in cryptomus)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.direction] order direction 'buy' or 'sell'
      * @param {string} [params.order_id] order id
      * @param {string} [params.client_order_id] client order id
      * @param {string} [params.limit] A special parameter that sets the maximum number of records the request will return
      * @param {string} [params.offset] A special parameter that sets the number of records from the beginning of the list
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -719,7 +672,7 @@ public class Cryptomus extends CryptomusApi {
         if (((market) != null)) {
             (request).put("market", ((market) == null ? null : (market).get("id")));
         }
-        Map<String, Object> response = (this.privateGetV2UserApiExchangeOrders(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetV2UserApiExchangeOrders(this.extend(request, params))).join();
         //
         //     {
         //         "result": [
@@ -739,8 +692,8 @@ public class Cryptomus extends CryptomusApi {
         //             ...
         //         ]
         //     }
-        List<Object> result = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
-        return this.parseOrders(result, market, null, null, new HashMap<String, Object>());
+        List<Object> result = this.safeList(response, "result", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(result, market, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     public Order parseOrder(Map<String, Object> order, Map<String, Object> market) {
@@ -810,9 +763,9 @@ public class Cryptomus extends CryptomusApi {
         String type = this.safeString(order, "type");
         String side = this.safeString(order, "direction");
         Double price = this.safeNumber(order, "price", null);
-        List<Object> transaction = (List<Object>) (Object) (this.safeList(deal, "transactions", new ArrayList<Object>()));
-        Map<String, Object> fee = (Map<String, Object>) null;
-        Map<String, Object> firstTx = this.safeDict(transaction, 0L, (Map<String, Object>) null);
+        List<Object> transaction = this.safeList(deal, "transactions", new ArrayList<Object>());
+        Map<String, Object> fee = null;
+        Map<String, Object> firstTx = this.safeDict(transaction, 0L, null);
         String feeCurrency = this.safeString(firstTx, "feeCurrency");
         if (((feeCurrency) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -865,20 +818,17 @@ public class Cryptomus extends CryptomusApi {
     }
 
     /**
-     * @method
-     * @name cryptomus#fetchTradingFees
      * @description fetch the trading fees for multiple markets
      * @see https://trade-docs.coinlist.co/?javascript--nodejs#list-fees
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
-    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(parameters)).thenApply(TradingFees::new);
+    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(params));
     }
 
-    private Object fetchTradingFeesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.privateGetV2UserApiExchangeAccountTariffs(parameters)).join();
+    private TradingFees fetchTradingFeesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.privateGetV2UserApiExchangeAccountTariffs(params)).join();
         //
         //     {
         //         result: {
@@ -933,12 +883,12 @@ public class Cryptomus extends CryptomusApi {
         String takerFee = this.safeString(currentFeeTier, "taker_percent");
         makerFee = Precise.stringDiv(makerFee, "100");
         takerFee = Precise.stringDiv(takerFee, "100");
-        List<Object> feeTiers = (List<Object>) (Object) (this.safeList(data, "tariff_steps", new ArrayList<Object>()));
+        List<Object> feeTiers = this.safeList(data, "tariff_steps", new ArrayList<Object>());
         Map<String, Object> result = new HashMap<String, Object>();
-        Map<String, Object> tiers = this.parseFeeTiers(feeTiers, (Map<String, Object>) null);
+        Map<String, Object> tiers = this.parseFeeTiers(feeTiers, null);
         List<String> symbols = this.symbols;
         if (((symbols) == null)) {
-            return result;
+            return new TradingFees(result);
         }
         for (int i = 0; i < (int) ((long) (symbols).size()); i++) {
             String symbol = ((symbols) == null || (i) < 0 || (i) >= (symbols).size() ? null : (symbols).get(i));
@@ -952,14 +902,14 @@ public class Cryptomus extends CryptomusApi {
             _m0.put("tiers", tiers);
             (result).put(symbol, _m0);
         }
-        return result;
+        return new TradingFees(result);
     }
 
     public Map<String, Object> parseFeeTiers(List<Object> feeTiers, Map<String, Object> market) {
         List<Object> takerFees = new ArrayList<Object>();
         List<Object> makerFees = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (feeTiers).size()); i++) {
-            Map<String, Object> tier = this.safeDict(feeTiers, i, (Map<String, Object>) null);
+            Map<String, Object> tier = this.safeDict(feeTiers, i, null);
             Double turnover = this.safeNumber(tier, "from_turnover", null);
             String taker = this.safeString(tier, "taker_percent");
             String maker = this.safeString(tier, "maker_percent");
@@ -974,12 +924,12 @@ public class Cryptomus extends CryptomusApi {
         return _m0;
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String endpoint = this.implodeParams(path, parameters);
-        Object paramsOmitted = this.omit(parameters, this.extractParams(path));
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String endpoint = this.implodeParams(path, params);
+        Object paramsOmitted = this.omit(params, this.extractParams(path));
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String apiUrl = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), apiName);
         if (((apiUrl) == null)) {

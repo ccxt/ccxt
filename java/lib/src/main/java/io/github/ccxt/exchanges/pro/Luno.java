@@ -15,7 +15,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Luno extends io.github.ccxt.exchanges.Luno {
     public Luno() {
@@ -31,22 +30,16 @@ public class Luno extends io.github.ccxt.exchanges.Luno {
     }
 
     /**
-     * @method
-     * @name luno#watchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://www.luno.com/en/developers/api#tag/Streaming-API
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
      * @param {int} [limit] the maximum amount of    trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -66,13 +59,13 @@ public class Luno extends io.github.ccxt.exchanges.Luno {
         Map<String, Object> subscribe = new HashMap<String, Object>();
         subscribe.put("api_key_id", this.apiKey);
         subscribe.put("api_key_secret", this.secret);
-        Map<String, Object> request = this.deepExtend(subscribe, parameters);
+        Map<String, Object> request = this.deepExtend(subscribe, params);
         io.github.ccxt.ws.ArrayCache trades = (this.<io.github.ccxt.ws.ArrayCache>watch(url, messageHash, request, subscriptionHash, subscription)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolValue, limit);
         }
-        return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
     }
 
     public void handleTrades(Client client, Map<String, Object> message, Map<String, Object> subscription) {
@@ -91,7 +84,7 @@ public class Luno extends io.github.ccxt.exchanges.Luno {
         //         "timestamp": 1660598775360
         //     }
         //
-        List<Object> rawTrades = (List<Object>) (Object) (this.safeList(message, "trade_updates", new ArrayList<Object>()));
+        List<Object> rawTrades = this.safeList(message, "trade_updates", new ArrayList<Object>());
         Long length = Long.valueOf((long) (rawTrades).size());
         if (java.util.Objects.equals(length, 0L)) {
             return;
@@ -144,22 +137,16 @@ public class Luno extends io.github.ccxt.exchanges.Luno {
     }
 
     /**
-     * @method
-     * @name luno#watchOrderBook
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://www.luno.com/en/developers/api#tag/Streaming-API
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {objectConstructor} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] accepts l2 or l3 for level 2 or level 3 order book
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -179,9 +166,9 @@ public class Luno extends io.github.ccxt.exchanges.Luno {
         Map<String, Object> subscribe = new HashMap<String, Object>();
         subscribe.put("api_key_id", this.apiKey);
         subscribe.put("api_key_secret", this.secret);
-        Map<String, Object> request = this.deepExtend(subscribe, parameters);
+        Map<String, Object> request = this.deepExtend(subscribe, params);
         io.github.ccxt.ws.WsOrderBook orderbook = (this.<io.github.ccxt.ws.WsOrderBook>watch(url, messageHash, request, subscriptionHash, subscription)).join();
-        return (orderbook).limit();
+        return new OrderBook((orderbook).limit());
     }
 
     public void handleOrderBook(Client client, Map<String, Object> message, Map<String, Object> subscription) {
@@ -224,7 +211,7 @@ public class Luno extends io.github.ccxt.exchanges.Luno {
             (this.orderbooks).put(symbol, this.indexedOrderBook(new HashMap<String, Object>()));
         }
         Map<String, Object> orderbook = ((this.orderbooks) == null ? null : (this.orderbooks).get(symbol));
-        List<Object> asks = (List<Object>) (Object) (this.safeList(message, "asks", (List<Object>) null));
+        List<Object> asks = this.safeList(message, "asks", null);
         if (((asks) == null)) {
             Boolean inSequence = this.handleOrderBookSequence(client, message, symbol, (io.github.ccxt.ws.WsOrderBook) (Object) (orderbook));
             if (!(Boolean.TRUE.equals(inSequence))) {
@@ -266,7 +253,7 @@ public class Luno extends io.github.ccxt.exchanges.Luno {
         if (priceKey == null) { priceKey = "price"; }
         if (amountKey == null) { amountKey = "volume"; }
         if (thirdKey == null) { thirdKey = 2L; }
-        List<Object> bidasksValue = (List<Object>) (Object) (this.toArray(bidasks));
+        List<Object> bidasksValue = this.toArray(bidasks);
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (bidasksValue).size()); i++) {
             (result).add(this.customParseBidAsk(((bidasksValue) == null || (i) < 0 || (i) >= (bidasksValue).size() ? null : (bidasksValue).get(i)), priceKey, amountKey, thirdKey));
@@ -335,7 +322,7 @@ public class Luno extends io.github.ccxt.exchanges.Luno {
         io.github.ccxt.ws.OrderBookSide bidsOrderSide = (io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("bids")));
         // trade updates are applied first, matching the ordering of the
         // reference luno streaming client
-        List<Object> tradeUpdates = (List<Object>) (Object) (this.safeList(message, "trade_updates", new ArrayList<Object>()));
+        List<Object> tradeUpdates = this.safeList(message, "trade_updates", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (tradeUpdates).size()); i++) {
             Object tradeUpdate = ((tradeUpdates) == null || (i) < 0 || (i) >= (tradeUpdates).size() ? null : (tradeUpdates).get(i));
             String makerOrderId = this.safeString(tradeUpdate, "maker_order_id");
@@ -350,7 +337,7 @@ public class Luno extends io.github.ccxt.exchanges.Luno {
                 }
             }
         }
-        Map<String, Object> createUpdate = this.safeDict(message, "create_update", (Map<String, Object>) null);
+        Map<String, Object> createUpdate = this.safeDict(message, "create_update", null);
         if (((createUpdate) != null)) {
             List<Object> bidAskArray = this.customParseBidAsk(createUpdate, "price", "volume", "order_id");
             String type = this.safeString(createUpdate, "type");
@@ -360,7 +347,7 @@ public class Luno extends io.github.ccxt.exchanges.Luno {
                 (bidsOrderSide).storeArray(bidAskArray);
             }
         }
-        Map<String, Object> deleteUpdate = this.safeDict(message, "delete_update", (Map<String, Object>) null);
+        Map<String, Object> deleteUpdate = this.safeDict(message, "delete_update", null);
         if (((deleteUpdate) != null)) {
             String orderId = this.safeString(deleteUpdate, "order_id");
             (asksOrderSide).storeArray(new ArrayList<Object>(Arrays.asList(0L, 0L, orderId)));
@@ -369,9 +356,6 @@ public class Luno extends io.github.ccxt.exchanges.Luno {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name luno#reduceOrderVolume
      * @description reduces the outstanding volume of the order with the given id inside one side of a level-3 orderbook after a trade, deleting the order when it is fully filled
      * @param {object} orderSide the bids or asks side of an indexed orderbook
      * @param {string} orderId the exchange-specific id of the maker order that traded
@@ -381,7 +365,7 @@ public class Luno extends io.github.ccxt.exchanges.Luno {
     public Boolean reduceOrderVolume(io.github.ccxt.ws.OrderBookSide orderSide, String orderId, String tradedAmount) {
         Boolean searching = true;
         for (Long i = 0L; Boolean.TRUE.equals(searching); i++) {
-            List<Object> order = (List<Object>) (Object) (this.safeList(orderSide, i, (List<Object>) null));
+            List<Object> order = this.safeList(orderSide, i, null);
             searching = (((order) != null));
             String entryId = this.safeString(order, 2L);
             if (((Boolean.TRUE.equals(searching)) && ((java.util.Objects.equals(entryId, orderId))))) {
@@ -401,9 +385,6 @@ public class Luno extends io.github.ccxt.exchanges.Luno {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name luno#handleOrderBookSequence
      * @description checks the sequence number of an orderbook delta frame against the stored book, and on a gap tears the connection down so that the next watch call resubscribes and receives a fresh snapshot
      * @param {object} client the websocket client the frame arrived on
      * @param {object} message the delta frame
@@ -462,7 +443,7 @@ public class Luno extends io.github.ccxt.exchanges.Luno {
         List<Object> subscriptions = new ArrayList<Object>((subscriptionsByHash).values());
         // After a sequence gap, ignore frames until the stream has a subscription again.
         for (int i = 0; i < (int) ((long) (subscriptions).size()); i++) {
-            Map<String, Object> subscription = this.safeDict(subscriptions, i, (Map<String, Object>) null);
+            Map<String, Object> subscription = this.safeDict(subscriptions, i, null);
             if (((subscription) != null)) {
                 this.handleOrderBook(client, message, subscription);
                 this.handleTrades(client, message, subscription);

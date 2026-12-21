@@ -44,7 +44,7 @@ public partial class bittrade : Exchange
             throw new ExchangeError((this.id + " markets not loaded"));
         }
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        for (int i = 0; i < (symbolsResolved).Count; i++)
+        for (int i = 0; i < ((symbolsResolved)?.Count ?? 0); i++)
         {
             string symbol = this.safeString(symbolsResolved, i);
             Dictionary<string, object> limits = await this.FetchTradingLimitsById(this.marketId(symbol), parameters);
@@ -953,7 +953,7 @@ public partial class bittrade : Exchange
         {
             // pick the first account
             await this.loadAccounts();
-            for (int i = 0; i < (this.accounts).Count; i++)
+            for (int i = 0; i < ((this.accounts)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> account = this.safeDict(this.accounts, i);
                 if ((this.safeString(account, "type") == "spot"))
@@ -1138,9 +1138,7 @@ public partial class bittrade : Exchange
         if ((((type == "market")) && ((side == "buy"))))
         {
             string quoteAmount = null;
-            (bool?, IDictionary<string, object>) _tuple4 = this.handleOptionBoolAndParams(paramsOmitted, "createOrder", "createMarketBuyOrderRequiresPrice", true);
-            bool? createMarketBuyOrderRequiresPrice = _tuple4.Item1;
-            IDictionary<string, object> paramsRequiresPrice = _tuple4.Item2;
+            (bool? createMarketBuyOrderRequiresPrice, IDictionary<string, object> paramsRequiresPrice) = this.handleOptionBoolAndParams(paramsOmitted, "createOrder", "createMarketBuyOrderRequiresPrice", true);
             double? cost = this.safeNumber(paramsRequiresPrice, "cost");
             paramsOrder = this.omit(paramsRequiresPrice, "cost");
             if ((cost != null))
@@ -1321,7 +1319,7 @@ public partial class bittrade : Exchange
         }
         List<object> failed = this.safeList2(orders, "errors", "failed", new List<object>() {});
         List<ccxt.Order> result = new List<ccxt.Order>();
-        for (int i = 0; i < (success).Count; i++)
+        for (int i = 0; i < ((success)?.Count ?? 0); i++)
         {
             string order = this.safeString(success, i);
             result.Add(this.safeOrder(new Dictionary<string, object>() { { "info", order }, { "id", order }, { "status", "canceled" } }));
@@ -1544,9 +1542,7 @@ public partial class bittrade : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple5 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple5[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple5[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         if ((this.markets == null))
         {
             await this.loadMarkets();

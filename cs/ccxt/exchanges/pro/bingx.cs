@@ -18,19 +18,15 @@ public partial class bingx : ccxt.bingx
         string subType = null;
         string url = null;
         IDictionary<string, object> query = null;
-        IList<object> _tuple1 = this.handleMarketTypeAndParams(methodName, market, parameters);
-        marketType = ((string)_tuple1[0]);
-        query = ((IDictionary<string, object>)_tuple1[1]);
-        IList<object> _tuple2 = this.handleSubTypeAndParams(methodName, market, query, "linear");
-        subType = ((string)_tuple2[0]);
-        query = ((IDictionary<string, object>)_tuple2[1]);
+        (marketType, query) = this.handleMarketTypeAndParams(methodName, market, parameters);
+        (subType, query) = this.handleSubTypeAndParams(methodName, market, query, "linear");
         if ((marketType == "swap"))
         {
-            url = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item3) == true ? _item3 : null), subType);
+            url = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item1) == true ? _item1 : null), subType);
         }
         else
         {
-            url = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item4) == true ? _item4 : null), marketType);
+            url = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item2) == true ? _item2 : null), marketType);
         }
         string id = this.uuid();
         Dictionary<string, object> request = new Dictionary<string, object>() { { "id", id }, { "dataType", dataType }, { "reqType", "unsub" } };
@@ -68,16 +64,12 @@ public partial class bingx : ccxt.bingx
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> _tuple5 = this.handleMarketTypeAndParams("watchTicker", market, parameters);
-        string marketType = ((string)_tuple5[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple5[1]);
-        IList<object> _tuple6 = this.handleSubTypeAndParams("watchTicker", market, paramsMarketType, "linear");
-        string subType = ((string)_tuple6[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple6[1]);
-        string url = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item7) == true ? _item7 : null), marketType);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchTicker", market, parameters);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("watchTicker", market, paramsMarketType, "linear");
+        string url = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item3) == true ? _item3 : null), marketType);
         if ((marketType == "swap"))
         {
-            url = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item8) == true ? _item8 : null), subType);
+            url = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item4) == true ? _item4 : null), subType);
         }
         string messageHash = this.getMessageHash("ticker", ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null)));
         string uuid = this.uuid();
@@ -186,15 +178,15 @@ public partial class bingx : ccxt.bingx
         string symbol = this.safeString(market, "symbol", "");
         // the Coin-M stream is a distinct endpoint, so it identifies an inverse
         // ticker even when the market id could not be resolved
-        string inverseUrl = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item9) == true ? _item9 : null), "inverse");
+        string inverseUrl = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item5) == true ? _item5 : null), "inverse");
         bool isInverse = (((inverseUrl != null)) && (((client.url).IndexOf(inverseUrl) == 0L)));
         ccxt.Ticker ticker = this.parseWsTicker(data, market, isInverse);
-        Dictionary<string, object> _payload10 = ccxt.BaseExchange.FromTicker(ticker);
-        this.tickers[symbol] = _payload10;
-        client.resolve(_payload10, this.getMessageHash("ticker", symbol));
+        Dictionary<string, object> _payload6 = ccxt.BaseExchange.FromTicker(ticker);
+        this.tickers[symbol] = _payload6;
+        client.resolve(_payload6, this.getMessageHash("ticker", symbol));
         if ((this.safeString(message, "dataType") == "all@ticker"))
         {
-            client.resolve(_payload10, this.getMessageHash("ticker"));
+            client.resolve(_payload6, this.getMessageHash("ticker"));
         }
     }
 
@@ -291,16 +283,12 @@ public partial class bingx : ccxt.bingx
         }
         Dictionary<string, object> market = this.market(symbol);
         string symbolValue = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
-        IList<object> _tuple11 = this.handleMarketTypeAndParams("watchTrades", market, parameters);
-        string marketType = ((string)_tuple11[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple11[1]);
-        IList<object> _tuple12 = this.handleSubTypeAndParams("watchTrades", market, paramsMarketType, "linear");
-        string subType = ((string)_tuple12[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple12[1]);
-        string url = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item13) == true ? _item13 : null), marketType);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchTrades", market, parameters);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("watchTrades", market, paramsMarketType, "linear");
+        string url = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item7) == true ? _item7 : null), marketType);
         if ((marketType == "swap"))
         {
-            url = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item14) == true ? _item14 : null), subType);
+            url = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item8) == true ? _item8 : null), subType);
         }
         string messageHash = ("trade::" + symbolValue);
         string uuid = this.uuid();
@@ -317,8 +305,7 @@ public partial class bingx : ccxt.bingx
             limitResolved = trades.getLimit(symbolValue, limit);
         }
         List<object> result = this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
-        (bool?, IDictionary<string, object>) _tuple15 = this.handleOptionBoolAndParams(new Dictionary<string, object>() {}, "watchTrades", "ignoreDuplicates", true);
-        bool? ignoreDuplicates = _tuple15.Item1;
+        (bool? ignoreDuplicates, _) = this.handleOptionBoolAndParams(new Dictionary<string, object>() {}, "watchTrades", "ignoreDuplicates", true);
         if ((ignoreDuplicates == true))
         {
             List<object> filtered = this.removeRepeatedTradesFromArray(result);
@@ -466,7 +453,7 @@ public partial class bingx : ccxt.bingx
             this.trades[symbol] = new ccxt.pro.ArrayCache(limit);
         }
         ccxt.pro.ArrayCache stored = ((ccxt.pro.ArrayCache)(this.trades != null && symbol != null && this.trades.ContainsKey(symbol) ? this.trades[symbol] : null));
-        for (int j = 0; j < (trades).Count; j++)
+        for (int j = 0; j < ((trades)?.Count ?? 0); j++)
         {
             stored.append(ccxt.BaseExchange.FromTrade(trades[j]));
         }
@@ -493,16 +480,12 @@ public partial class bingx : ccxt.bingx
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> _tuple16 = this.handleMarketTypeAndParams("watchOrderBook", market, parameters);
-        string marketType = ((string)_tuple16[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple16[1]);
-        IList<object> _tuple17 = this.handleSubTypeAndParams("watchOrderBook", market, paramsMarketType, "linear");
-        string subType = ((string)_tuple17[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple17[1]);
-        string url = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item18) == true ? _item18 : null), marketType);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchOrderBook", market, parameters);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("watchOrderBook", market, paramsMarketType, "linear");
+        string url = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item9) == true ? _item9 : null), marketType);
         if ((marketType == "swap"))
         {
-            url = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item19) == true ? _item19 : null), subType);
+            url = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item10) == true ? _item10 : null), subType);
         }
         IDictionary<string, object> options = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("watchOrderBook") ? this.options["watchOrderBook"] : null));
         string depth = this.safeString(options, "depth", "100");
@@ -806,7 +789,7 @@ public partial class bingx : ccxt.bingx
         {
             return;
         }
-        IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key21 && this.ohlcvs?.TryGetValue(_key21, out var _item20) == true ? _item20 : new Dictionary<string, object>() {});
+        IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key12 && this.ohlcvs?.TryGetValue(_key12, out var _item11) == true ? _item11 : new Dictionary<string, object>() {});
         if (!(((symbolOhlcvs != null && unifiedTimeframe != null && symbolOhlcvs.ContainsKey(unifiedTimeframe)))))
         {
             IDictionary<string, object> subscription = this.safeDict(client.subscriptions, dataType);
@@ -814,11 +797,11 @@ public partial class bingx : ccxt.bingx
             // when handleMessage routes a non-OHLCV-originated subscription here (or the
             // subscription dict was reset on reconnect), fall back to the OHLCVLimit option.
             Int64? limit = this.safeInteger(subscription, "limit", this.safeInteger(this.options, "OHLCVLimit", 1000));
-            this.ohlcvs[symbol] = ((symbol) is string _key23 && this.ohlcvs?.TryGetValue(_key23, out var _item22) == true ? _item22 : new Dictionary<string, object>() {});
-            ((symbol) is string _key25 && this.ohlcvs?.TryGetValue(_key25, out var _item24) == true ? _item24 : null)[unifiedTimeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
+            this.ohlcvs[symbol] = ((symbol) is string _key14 && this.ohlcvs?.TryGetValue(_key14, out var _item13) == true ? _item13 : new Dictionary<string, object>() {});
+            ((symbol) is string _key16 && this.ohlcvs?.TryGetValue(_key16, out var _item15) == true ? _item15 : null)[unifiedTimeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
         }
-        ccxt.pro.ArrayCacheByTimestamp stored = ((unifiedTimeframe) is string _key29 && ((symbol) is string _key27 && this.ohlcvs?.TryGetValue(_key27, out var _item26) == true ? _item26 : null)?.TryGetValue(_key29, out var _item28) == true && _item28 is ccxt.pro.ArrayCacheByTimestamp _found30 ? _found30 : null);
-        for (int i = 0; i < (candles).Count; i++)
+        ccxt.pro.ArrayCacheByTimestamp stored = ((unifiedTimeframe) is string _key20 && ((symbol) is string _key18 && this.ohlcvs?.TryGetValue(_key18, out var _item17) == true ? _item17 : null)?.TryGetValue(_key20, out var _item19) == true && _item19 is ccxt.pro.ArrayCacheByTimestamp _found21 ? _found21 : null);
+        for (int i = 0; i < ((candles)?.Count ?? 0); i++)
         {
             object candle = candles[i];
             List<object> parsed = this.parseWsOHLCV(candle, market);
@@ -858,20 +841,16 @@ public partial class bingx : ccxt.bingx
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> _tuple31 = this.handleMarketTypeAndParams("watchOHLCV", market, parameters);
-        string marketType = ((string)_tuple31[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple31[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchOHLCV", market, parameters);
         if ((marketType == null))
         {
             throw new BadRequest((this.id + " watchOHLCV could not resolve the market type"));
         }
-        IList<object> _tuple32 = this.handleSubTypeAndParams("watchOHLCV", market, paramsMarketType, "linear");
-        string subType = ((string)_tuple32[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple32[1]);
-        string url = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item33) == true ? _item33 : null), marketType);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("watchOHLCV", market, paramsMarketType, "linear");
+        string url = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item22) == true ? _item22 : null), marketType);
         if ((marketType == "swap"))
         {
-            url = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item34) == true ? _item34 : null), subType);
+            url = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item23) == true ? _item23 : null), subType);
         }
         if ((url == null))
         {
@@ -959,11 +938,8 @@ public partial class bingx : ccxt.bingx
             market = this.market(symbol);
         }
         string symbolResolved = ((((market != null))) ? ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null)) : symbol);
-        IList<object> _tuple35 = this.handleMarketTypeAndParams("watchOrders", market, parameters);
-        string type = ((string)_tuple35[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple35[1]);
-        IList<object> _tuple36 = this.handleSubTypeAndParams("watchOrders", market, paramsMarketType, "linear");
-        string subType = ((string)_tuple36[0]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchOrders", market, parameters);
+        (string subType, _) = this.handleSubTypeAndParams("watchOrders", market, paramsMarketType, "linear");
         bool isSpot = ((type == "spot"));
         string spotHash = "spot:private";
         string swapHash = "swap:private";
@@ -999,11 +975,11 @@ public partial class bingx : ccxt.bingx
             {
                 throw new NotSupported((this.id + " watchOrders is not supported for inverse swap markets yet"));
             }
-            baseUrl = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item37) == true ? _item37 : null), subType);
+            baseUrl = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item24) == true ? _item24 : null), subType);
         }
         else
         {
-            baseUrl = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item38) == true ? _item38 : null), type);
+            baseUrl = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item25) == true ? _item25 : null), type);
             request = new Dictionary<string, object>() { { "id", uuid }, { "reqType", "sub" }, { "dataType", "spot.executionReport" } };
         }
         string userStreamKey = this.safeString(this.options, "listenKey");
@@ -1049,11 +1025,8 @@ public partial class bingx : ccxt.bingx
             market = this.market(symbol);
         }
         string symbolResolved = ((((market != null))) ? ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null)) : symbol);
-        IList<object> _tuple39 = this.handleMarketTypeAndParams("watchMyTrades", market, parameters);
-        string type = ((string)_tuple39[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple39[1]);
-        IList<object> _tuple40 = this.handleSubTypeAndParams("watchMyTrades", market, paramsMarketType, "linear");
-        string subType = ((string)_tuple40[0]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchMyTrades", market, parameters);
+        (string subType, _) = this.handleSubTypeAndParams("watchMyTrades", market, paramsMarketType, "linear");
         bool isSpot = ((type == "spot"));
         string spotHash = "spot:private";
         string swapHash = "swap:private";
@@ -1089,11 +1062,11 @@ public partial class bingx : ccxt.bingx
             {
                 throw new NotSupported((this.id + " watchMyTrades is not supported for inverse swap markets yet"));
             }
-            baseUrl = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item41) == true ? _item41 : null), subType);
+            baseUrl = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item26) == true ? _item26 : null), subType);
         }
         else
         {
-            baseUrl = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item42) == true ? _item42 : null), type);
+            baseUrl = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item27) == true ? _item27 : null), type);
             request = new Dictionary<string, object>() { { "id", uuid }, { "reqType", "sub" }, { "dataType", "spot.executionReport" } };
         }
         string userStreamKey = this.safeString(this.options, "listenKey");
@@ -1130,12 +1103,8 @@ public partial class bingx : ccxt.bingx
             await this.loadMarkets();
         }
         await this.authenticate();
-        IList<object> _tuple43 = this.handleMarketTypeAndParams("watchBalance", null, parameters);
-        string type = ((string)_tuple43[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple43[1]);
-        IList<object> _tuple44 = this.handleSubTypeAndParams("watchBalance", null, paramsMarketType, "linear");
-        string subType = ((string)_tuple44[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple44[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchBalance", null, parameters);
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("watchBalance", null, paramsMarketType, "linear");
         bool isSpot = ((type == "spot"));
         string spotSubHash = "spot:balance";
         string swapSubHash = "swap:private";
@@ -1162,11 +1131,11 @@ public partial class bingx : ccxt.bingx
             }
             // swap balance updates are pushed automatically over the listenKey connection,
             // so we must not send a subscription message (an empty one is rejected with 80014)
-            baseUrl = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item45) == true ? _item45 : null), subType);
+            baseUrl = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item28) == true ? _item28 : null), subType);
         }
         else
         {
-            baseUrl = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item46) == true ? _item46 : null), type);
+            baseUrl = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item29) == true ? _item29 : null), type);
             request = new Dictionary<string, object>() { { "id", uuid }, { "dataType", "ACCOUNT_UPDATE" } };
         }
         string userStreamKey = this.safeString(this.options, "listenKey");
@@ -1177,11 +1146,8 @@ public partial class bingx : ccxt.bingx
         string url = ((baseUrl + "?listenKey=") + userStreamKey);
         WebSocketClient client = this.client(url);
         this.setBalanceCache(client, type, subType, subscriptionHash, paramsSubType);
-        (bool?, IDictionary<string, object>) _tuple47 = this.handleOptionBoolAndParams(paramsSubType, "watchBalance", "fetchBalanceSnapshot", true);
-        bool? fetchBalanceSnapshot = _tuple47.Item1;
-        IDictionary<string, object> paramsFetchBalanceSnapshot = _tuple47.Item2;
-        (bool?, IDictionary<string, object>) _tuple48 = this.handleOptionBoolAndParams(paramsFetchBalanceSnapshot, "watchBalance", "awaitBalanceSnapshot", false);
-        bool? awaitBalanceSnapshot = _tuple48.Item1;
+        (bool? fetchBalanceSnapshot, IDictionary<string, object> paramsFetchBalanceSnapshot) = this.handleOptionBoolAndParams(paramsSubType, "watchBalance", "fetchBalanceSnapshot", true);
+        (bool? awaitBalanceSnapshot, _) = this.handleOptionBoolAndParams(paramsFetchBalanceSnapshot, "watchBalance", "awaitBalanceSnapshot", false);
         if (((fetchBalanceSnapshot == true) && (awaitBalanceSnapshot == true)))
         {
             await client.future((type + ":fetchBalanceSnapshot"));
@@ -1196,8 +1162,7 @@ public partial class bingx : ccxt.bingx
         {
             return;
         }
-        (bool?, IDictionary<string, object>) _tuple49 = this.handleOptionBoolAndParams(parameters, "watchBalance", "fetchBalanceSnapshot", true);
-        bool? fetchBalanceSnapshot = _tuple49.Item1;
+        (bool? fetchBalanceSnapshot, _) = this.handleOptionBoolAndParams(parameters, "watchBalance", "fetchBalanceSnapshot", true);
         if ((fetchBalanceSnapshot == true))
         {
             string messageHash = (type + ":fetchBalanceSnapshot");
@@ -1253,12 +1218,8 @@ public partial class bingx : ccxt.bingx
             market = this.getMarketFromSymbols(symbolsNormalized);
             messageHash = ("::" + String.Join(",", symbolsNormalized));
         }
-        IList<object> _tuple50 = this.handleMarketTypeAndParams("watchPositions", market, parameters, "swap");
-        string type = ((string)_tuple50[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple50[1]);
-        IList<object> _tuple51 = this.handleSubTypeAndParams("watchPositions", market, paramsMarketType, "linear");
-        string subType = ((string)_tuple51[0]);
-        IDictionary<string, object> paramsSubType = ((IDictionary<string, object>)_tuple51[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchPositions", market, parameters, "swap");
+        (string subType, IDictionary<string, object> paramsSubType) = this.handleSubTypeAndParams("watchPositions", market, paramsMarketType, "linear");
         if ((type == null))
         {
             throw new NotSupported((this.id + " watchPositions could not resolve the market type"));
@@ -1273,7 +1234,7 @@ public partial class bingx : ccxt.bingx
         }
         string subscriptionHash = "swap:private";
         messageHash = ("swap:positions" + messageHash);
-        string baseUrl = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item52) == true ? _item52 : null), subType);
+        string baseUrl = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item30) == true ? _item30 : null), subType);
         string userStreamKey = this.safeString(this.options, "listenKey");
         if (((baseUrl == null) || (userStreamKey == null)))
         {
@@ -1282,11 +1243,8 @@ public partial class bingx : ccxt.bingx
         string url = ((baseUrl + "?listenKey=") + userStreamKey);
         WebSocketClient client = this.client(url);
         this.setPositionsCache(client, type, symbolsNormalized);
-        (bool?, IDictionary<string, object>) _tuple53 = this.handleOptionBoolAndParams(paramsSubType, "watchPositions", "fetchPositionsSnapshot", true);
-        bool? fetchPositionsSnapshot = _tuple53.Item1;
-        IDictionary<string, object> paramsFetchPositionsSnapshot = _tuple53.Item2;
-        (bool?, IDictionary<string, object>) _tuple54 = this.handleOptionBoolAndParams(paramsFetchPositionsSnapshot, "watchPositions", "awaitPositionsSnapshot", false);
-        bool? awaitPositionsSnapshot = _tuple54.Item1;
+        (bool? fetchPositionsSnapshot, IDictionary<string, object> paramsFetchPositionsSnapshot) = this.handleOptionBoolAndParams(paramsSubType, "watchPositions", "fetchPositionsSnapshot", true);
+        (bool? awaitPositionsSnapshot, _) = this.handleOptionBoolAndParams(paramsFetchPositionsSnapshot, "watchPositions", "awaitPositionsSnapshot", false);
         string uuid = this.uuid();
         Dictionary<string, object> subscription = new Dictionary<string, object>() { { "unsubscribe", false }, { "id", uuid } };
         if ((((fetchPositionsSnapshot == true) && (awaitPositionsSnapshot == true)) && (this.positions == null)))
@@ -1329,7 +1287,7 @@ public partial class bingx : ccxt.bingx
         List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions(null, new Dictionary<string, object>() { { "type", type }, { "subType", "linear" } }));
         this.positions = ((ccxt.pro.ArrayCache)new ccxt.pro.ArrayCacheBySymbolBySide());
         ccxt.pro.ArrayCache cache = this.positions;
-        for (int i = 0; i < (positions).Count; i++)
+        for (int i = 0; i < ((positions)?.Count ?? 0); i++)
         {
             IDictionary<string, object> position = ((IDictionary<string, object>)positions[i]);
             double? contracts = this.safeNumber(position, "contracts", 0);
@@ -1436,7 +1394,7 @@ public partial class bingx : ccxt.bingx
             cache.append(position);
         }
         List<object> messageHashes = this.findMessageHashes(client, "swap:positions::");
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string messageHash = this.safeString(messageHashes, i, "");
             List<object> parts = new List<object>((messageHash).Split(new string[] { "::" }, StringSplitOptions.None));
@@ -1497,7 +1455,7 @@ public partial class bingx : ccxt.bingx
             for (int i = 0; i < (types).Count; i++)
             {
                 string type = ((string)types[i]);
-                string baseUrl = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item55) == true ? _item55 : null), type);
+                string baseUrl = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item31) == true ? _item31 : null), type);
                 if ((baseUrl == null))
                 {
                     continue;
@@ -1505,7 +1463,7 @@ public partial class bingx : ccxt.bingx
                 string url = ((baseUrl + "?listenKey=") + listenKey);
                 WebSocketClient client = this.client(url);
                 List<object> messageHashes = this.findMessageHashes(client, "");
-                for (int j = 0; j < (messageHashes).Count; j++)
+                for (int j = 0; j < ((messageHashes)?.Count ?? 0); j++)
                 {
                     string messageHash = ((string)messageHashes[j]);
                     client.reject(error, messageHash);
@@ -1714,7 +1672,7 @@ public partial class bingx : ccxt.bingx
                 {
                     // Linear scan bounded by ordersLimit (default 1000), avoiding cache-specific maps.
                     // Match both id and symbol: several cached orders can share a symbol.
-                    for (int i = 0; i < (orderRows).Count; i++)
+                    for (int i = 0; i < ((orderRows)?.Count ?? 0); i++)
                     {
                         IDictionary<string, object> previousOrder = ((IDictionary<string, object>)orderRows[i]);
                         if ((((this.safeString(previousOrder, "id") == orderId)) && ((this.safeString(previousOrder, "symbol") == parsedOrder.symbol))))
@@ -1732,7 +1690,7 @@ public partial class bingx : ccxt.bingx
             }
         }
         stored.append(ccxt.BaseExchange.FromOrder(parsedOrder));
-        string symbol = (parsedOrder.symbol is { Length: > 0 } _text56 ? _text56 : "");
+        string symbol = (parsedOrder.symbol is { Length: > 0 } _text32 ? _text32 : "");
         string spotHash = "spot:order";
         string swapHash = "swap:order";
         string messageHash = swapHash;
@@ -1819,7 +1777,7 @@ public partial class bingx : ccxt.bingx
         string marketId = this.safeString(result, "s");
         Dictionary<string, object> market = this.safeMarket(marketId, null, "-", type);
         ccxt.Trade parsed = this.parseTrade(result, market);
-        string symbol = (parsed.symbol is { Length: > 0 } _text57 ? _text57 : "");
+        string symbol = (parsed.symbol is { Length: > 0 } _text33 ? _text33 : "");
         string spotHash = "spot:mytrades";
         string swapHash = "swap:mytrades";
         string messageHash = swapHash;
@@ -1873,7 +1831,7 @@ public partial class bingx : ccxt.bingx
         IDictionary<string, object> a = this.safeDict(message, "a", new Dictionary<string, object>() {});
         List<object> data = this.safeList(a, "B", new List<object>() {});
         Int64? timestamp = this.safeInteger2(message, "T", "E");
-        string spotUrl = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item58) == true ? _item58 : null), "spot");
+        string spotUrl = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item34) == true ? _item34 : null), "spot");
         bool isSpot = (((spotUrl != null)) && (((client.url).IndexOf(spotUrl) == 0L)));
         string type = "swap";
         if (isSpot)

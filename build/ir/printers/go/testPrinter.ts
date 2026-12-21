@@ -948,7 +948,7 @@ export class GoTestPrinter {
         if (method === 'isDictionary') return this.testType(this.expression(args[0]), 'isDict');
         if (method === 'jsonStringifyWithNull') return expr(`${receiver.code}.Json(${this.args(args)})`, 'string');
         const call = `${receiver.code}.${cap(method)}(${this.args(args, ARGUMENTS[method])})`;
-        if (method === 'safeTicker' || method === 'safePosition') return expr(`ccxt.${method.slice(4)}ToMap(${call})`, MAP);
+        if (method === 'safeTicker' || method === 'safePosition' || method === 'safeTrade' || method === 'safeOrder') return expr(`ccxt.${method.slice(4)}ToMap(${call})`, MAP);
         return expr(call, returnType(method));
     }
     private dictionary(e: Extract<IRExpr, { kind: 'dictLit' }>): Expr {

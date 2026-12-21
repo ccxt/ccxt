@@ -18,7 +18,7 @@ public partial class toobit : ccxt.toobit
 
     public override void handleListMessage(WebSocketClient client, IList<object> message)
     {
-        for (int i = 0; i < (message).Count; i++)
+        for (int i = 0; i < ((message)?.Count ?? 0); i++)
         {
             // a non-object element reads as {}, which carries no event name and is ignored
             this.handleListItem(client, this.safeDict(message, i, new Dictionary<string, object>() {}));
@@ -178,7 +178,7 @@ public partial class toobit : ccxt.toobit
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             messageHashes.Add(("trade::" + symbol));
@@ -232,7 +232,7 @@ public partial class toobit : ccxt.toobit
         ccxt.pro.ArrayCache stored = ((ccxt.pro.ArrayCache)(this.trades != null && symbol != null && this.trades.ContainsKey(symbol) ? this.trades[symbol] : null));
         List<object> data = this.safeList(message, "data", new List<object>() {});
         List<object> parsedTrades = this.arrayConcat(this.parseWsTrades(data, market), new List<object>() {});
-        for (int i = 0; i < (parsedTrades).Count; i++)
+        for (int i = 0; i < ((parsedTrades)?.Count ?? 0); i++)
         {
             stored.append(parsedTrades[i]);
         }
@@ -292,7 +292,7 @@ public partial class toobit : ccxt.toobit
         IDictionary<string, object> timeframes = this.safeDict((this.options != null && this.options.ContainsKey("ws") ? this.options["ws"] : null), "timeframes", new Dictionary<string, object>() {});
         List<object> marketIds = new List<object>();
         string selectedTimeframe = "";
-        for (int i = 0; i < (symbolsAndTimeframes).Count; i++)
+        for (int i = 0; i < ((symbolsAndTimeframes)?.Count ?? 0); i++)
         {
             List<object> data = this.safeList(symbolsAndTimeframes, i);
             string symbolStr = this.safeString(data, 0, "");
@@ -441,7 +441,7 @@ public partial class toobit : ccxt.toobit
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             messageHashes.Add(("ticker::" + symbol));
@@ -505,7 +505,7 @@ public partial class toobit : ccxt.toobit
             return;
         }
         Dictionary<string, object> newTickers = new Dictionary<string, object>() {};
-        for (int i = 0; i < (data).Count; i++)
+        for (int i = 0; i < ((data)?.Count ?? 0); i++)
         {
             IDictionary<string, object> ticker = this.safeDict(data, i, new Dictionary<string, object>() {});
             ccxt.Ticker parsed = this.parseWsTicker(ticker);
@@ -568,17 +568,15 @@ public partial class toobit : ccxt.toobit
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
-        (string?, IDictionary<string, object>) _tuple23 = this.handleOptionStringAndParams(parameters, "watchOrderBookForSymbols", "channel", "depth");
-        string channel = _tuple23.Item1;
-        IDictionary<string, object> paramsChannel = _tuple23.Item2;
+        (string channel, IDictionary<string, object> paramsChannel) = this.handleOptionStringAndParams(parameters, "watchOrderBookForSymbols", "channel", "depth");
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
             messageHashes.Add(((("orderBook::" + symbol) + "::") + channel));
         }
         IList<object> marketIds = this.marketIds(symbolsNormalized);
-        string url = ((((string)((this.urlsApiSections?.TryGetValue("ws", out var _item24) == true ? _item24 : null)?.TryGetValue("common", out var _item25) == true ? _item25 : null))) + "/quote/ws/v1");
+        string url = ((((string)((this.urlsApiSections?.TryGetValue("ws", out var _item23) == true ? _item23 : null)?.TryGetValue("common", out var _item24) == true ? _item24 : null))) + "/quote/ws/v1");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", String.Join(",", marketIds) }, { "topic", channel }, { "event", "sub" } };
         ccxt.pro.IOrderBook orderbook = await this.watchMultiple<ccxt.pro.IOrderBook>(url, messageHashes, this.extend(request, paramsChannel), messageHashes);
         return orderbook.limit().Copy();
@@ -715,9 +713,7 @@ public partial class toobit : ccxt.toobit
             await this.loadMarkets();
         }
         await this.authenticate();
-        IList<object> _tuple26 = this.handleMarketTypeAndParams("watchBalance", null, parameters);
-        string marketType = ((string)_tuple26[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple26[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchBalance", null, parameters);
         bool isSpot = ((marketType == "spot"));
         string type = "contract";
         if (isSpot)
@@ -933,7 +929,7 @@ public partial class toobit : ccxt.toobit
         orders.append(ccxt.BaseExchange.FromOrder(order));
         string messageHash = "orders";
         client.resolve(orders, messageHash);
-        messageHash = ("orders:" + (order.symbol is { Length: > 0 } _text27 ? _text27 : ""));
+        messageHash = ("orders:" + (order.symbol is { Length: > 0 } _text25 ? _text25 : ""));
         client.resolve(orders, messageHash);
     }
 
@@ -1026,7 +1022,7 @@ public partial class toobit : ccxt.toobit
         }
         ccxt.Trade trade = this.parseMyTrade(message);
         myTrades.append(ccxt.BaseExchange.FromTrade(trade));
-        string messageHash = ("myTrades:" + (trade.symbol is { Length: > 0 } _text28 ? _text28 : ""));
+        string messageHash = ("myTrades:" + (trade.symbol is { Length: > 0 } _text26 ? _text26 : ""));
         client.resolve(myTrades, messageHash);
         messageHash = "myTrades";
         client.resolve(myTrades, messageHash);
@@ -1123,7 +1119,7 @@ public partial class toobit : ccxt.toobit
         List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions(null, parameters));
         this.positionsByType[type] = ((ccxt.pro.ArrayCache)new ccxt.pro.ArrayCacheBySymbolBySide());
         ccxt.pro.ArrayCache cache = (this.positionsByType != null && type != null && this.positionsByType.ContainsKey(type) ? this.positionsByType[type] : null);
-        for (int i = 0; i < (positions).Count; i++)
+        for (int i = 0; i < ((positions)?.Count ?? 0); i++)
         {
             IDictionary<string, object> position = ((IDictionary<string, object>)positions[i]);
             cache.append(position);
@@ -1178,7 +1174,7 @@ public partial class toobit : ccxt.toobit
         // included, so a local `positions` rewrites the hash prefix below to
         // ':$positions::' and find_message_hashes () matches nothing in PHP
         List<object> messageHashes = this.findMessageHashes(client, (accountType + ":positions::"));
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string messageHash = ((string)messageHashes[i]);
             List<object> parts = new List<object>((messageHash).Split(new string[] { "::" }, StringSplitOptions.None));
@@ -1281,7 +1277,7 @@ public partial class toobit : ccxt.toobit
             string url = this.getUserStreamUrl();
             WebSocketClient client = this.client(url);
             List<object> messageHashes = this.findMessageHashes(client, "");
-            for (int i = 0; i < (messageHashes).Count; i++)
+            for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
             {
                 string messageHash = ((string)messageHashes[i]);
                 client.reject(error, messageHash);
@@ -1296,7 +1292,7 @@ public partial class toobit : ccxt.toobit
 
     public virtual string getUserStreamUrl()
     {
-        string wsBaseUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item29) == true ? _item29 : null)?.TryGetValue("common", out var _item30) == true ? _item30 : null));
+        string wsBaseUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item27) == true ? _item27 : null)?.TryGetValue("common", out var _item28) == true ? _item28 : null));
         string listenKey = this.safeString((this.options != null && this.options.ContainsKey("ws") ? this.options["ws"] : null), "listenKey", "");
         return ((wsBaseUrl + "/api/v1/ws/") + listenKey);
     }

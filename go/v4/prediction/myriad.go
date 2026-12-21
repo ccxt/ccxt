@@ -299,7 +299,7 @@ func (this *Myriad) FetchMarketsAsync(optionalArgs ...any) <-chan ccxt.AsyncResu
 	go this.fetchMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Myriad) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.MarketInterface], optionalArgs ...any) any {
+func (this *Myriad) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -343,7 +343,6 @@ func (this *Myriad) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.MarketInter
 	}
 	this.Events = eventsDict
 	ch <- ccxt.AsyncResult[[]ccxt.MarketInterface]{Value: ccxt.MarketInterfacesFromList(flatMarkets)}
-	return nil
 }
 
 /**
@@ -363,7 +362,7 @@ func (this *Myriad) FetchRawMarketsBySearchAsync(queries []string, optionalArgs 
 	go this.fetchRawMarketsBySearchBody(ch, queries, optionalArgs...)
 	return ch
 }
-func (this *Myriad) fetchRawMarketsBySearchBody(ch chan ccxt.AsyncResult[[]map[string]any], queries []string, optionalArgs ...any) any {
+func (this *Myriad) fetchRawMarketsBySearchBody(ch chan ccxt.AsyncResult[[]map[string]any], queries []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -397,7 +396,6 @@ func (this *Myriad) fetchRawMarketsBySearchBody(ch chan ccxt.AsyncResult[[]map[s
 		}
 	}
 	ch <- ccxt.AsyncResult[[]map[string]any]{Value: ccxt.MapSliceFromList(rawMarkets)}
-	return nil
 }
 
 /**
@@ -415,7 +413,7 @@ func (this *Myriad) FetchRawMarketsListAsync(optionalArgs ...any) <-chan ccxt.As
 	go this.fetchRawMarketsListBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Myriad) fetchRawMarketsListBody(ch chan ccxt.AsyncResult[[]map[string]any], optionalArgs ...any) any {
+func (this *Myriad) fetchRawMarketsListBody(ch chan ccxt.AsyncResult[[]map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -462,7 +460,6 @@ func (this *Myriad) fetchRawMarketsListBody(ch chan ccxt.AsyncResult[[]map[strin
 		}
 	}
 	ch <- ccxt.AsyncResult[[]map[string]any]{Value: ccxt.MapSliceFromList(allRawMarkets)}
-	return nil
 }
 
 /**
@@ -479,7 +476,7 @@ func (this *Myriad) FetchEventAsync(id string, optionalArgs ...any) <-chan ccxt.
 	go this.fetchEventBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Myriad) fetchEventBody(ch chan ccxt.AsyncResult[ccxt.PredictionEvent], id string, optionalArgs ...any) any {
+func (this *Myriad) fetchEventBody(ch chan ccxt.AsyncResult[ccxt.PredictionEvent], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -492,7 +489,7 @@ func (this *Myriad) fetchEventBody(ch chan ccxt.AsyncResult[ccxt.PredictionEvent
 		var orderBookEvent map[string]any = this.ParseEvent(this.Extend(map[string]any{}, rawQuestion))
 		this.IndexEventOutcomes(orderBookEvent)
 		ch <- ccxt.AsyncResult[ccxt.PredictionEvent]{Value: ccxt.PredictionEventFromMap(orderBookEvent)}
-		return nil
+		return
 	}
 	r1 := <-this.FetchRawMarketByIdAsync(id, params)
 	if r1.Err != nil {
@@ -503,7 +500,6 @@ func (this *Myriad) fetchEventBody(ch chan ccxt.AsyncResult[ccxt.PredictionEvent
 	var event map[string]any = this.ParseMarketToEvent(response, market)
 	this.IndexEventOutcomes(event)
 	ch <- ccxt.AsyncResult[ccxt.PredictionEvent]{Value: ccxt.PredictionEventFromMap(event)}
-	return nil
 }
 
 /**
@@ -520,7 +516,7 @@ func (this *Myriad) FetchRawMarketByIdAsync(id string, optionalArgs ...any) <-ch
 	go this.fetchRawMarketByIdBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Myriad) fetchRawMarketByIdBody(ch chan ccxt.AsyncResult[map[string]any], id string, optionalArgs ...any) any {
+func (this *Myriad) fetchRawMarketByIdBody(ch chan ccxt.AsyncResult[map[string]any], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -539,7 +535,6 @@ func (this *Myriad) fetchRawMarketByIdBody(ch chan ccxt.AsyncResult[map[string]a
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[map[string]any]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -556,7 +551,7 @@ func (this *Myriad) FetchRawQuestionByIdAsync(id string, optionalArgs ...any) <-
 	go this.fetchRawQuestionByIdBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Myriad) fetchRawQuestionByIdBody(ch chan ccxt.AsyncResult[map[string]any], id string, optionalArgs ...any) any {
+func (this *Myriad) fetchRawQuestionByIdBody(ch chan ccxt.AsyncResult[map[string]any], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -616,16 +611,15 @@ func (this *Myriad) fetchRawQuestionByIdBody(ch chan ccxt.AsyncResult[map[string
 			var qHandle string = this.ShortenSlug(qSlug)
 			if (((strings.ToLower(*qId) == idLower) || (strings.ToLower(*qSlug) == idLower)) || (strings.ToLower(*qTitle) == idLower)) || ((qHandle != "") && (strings.ToLower(qHandle) == idLower)) {
 				ch <- ccxt.AsyncResult[map[string]any]{Value: q}
-				return nil
+				return
 			}
 		}
 		panic(e)
 	}
 	if tryReturned2 {
-		return nil
+		return
 	}
 	ch <- ccxt.AsyncResult[map[string]any]{Value: nil}
-	return nil
 }
 
 /**
@@ -642,7 +636,7 @@ func (this *Myriad) FetchRawQuestionsBySearchAsync(queries []string, optionalArg
 	go this.fetchRawQuestionsBySearchBody(ch, queries, optionalArgs...)
 	return ch
 }
-func (this *Myriad) fetchRawQuestionsBySearchBody(ch chan ccxt.AsyncResult[[]map[string]any], queries []string, optionalArgs ...any) any {
+func (this *Myriad) fetchRawQuestionsBySearchBody(ch chan ccxt.AsyncResult[[]map[string]any], queries []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -676,7 +670,6 @@ func (this *Myriad) fetchRawQuestionsBySearchBody(ch chan ccxt.AsyncResult[[]map
 		}
 	}
 	ch <- ccxt.AsyncResult[[]map[string]any]{Value: ccxt.MapSliceFromList(rawQuestions)}
-	return nil
 }
 
 /**
@@ -693,7 +686,7 @@ func (this *Myriad) FetchRawQuestionsListAsync(optionalArgs ...any) <-chan ccxt.
 	go this.fetchRawQuestionsListBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Myriad) fetchRawQuestionsListBody(ch chan ccxt.AsyncResult[[]map[string]any], optionalArgs ...any) any {
+func (this *Myriad) fetchRawQuestionsListBody(ch chan ccxt.AsyncResult[[]map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -712,7 +705,11 @@ func (this *Myriad) fetchRawQuestionsListBody(ch chan ccxt.AsyncResult[[]map[str
 			"page":  page,
 		}
 		if state != nil {
-			request["state"] = state
+			if state != nil {
+				request["state"] = *state
+			} else {
+				request["state"] = nil
+			}
 		}
 		r := <-this.MyriadPublicGetQuestions(this.Extend(request, rest))
 		if r.Err != nil {
@@ -750,7 +747,6 @@ func (this *Myriad) fetchRawQuestionsListBody(ch chan ccxt.AsyncResult[[]map[str
 		}
 	}
 	ch <- ccxt.AsyncResult[[]map[string]any]{Value: ccxt.MapSliceFromList(allRawQuestions)}
-	return nil
 }
 
 /**
@@ -768,7 +764,7 @@ func (this *Myriad) FetchPositionsAsync(optionalArgs ...any) <-chan ccxt.AsyncRe
 	go this.fetchPositionsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Myriad) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionPosition], optionalArgs ...any) any {
+func (this *Myriad) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionPosition], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var outcomes []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -843,7 +839,6 @@ func (this *Myriad) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 		}
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionPosition]{Value: ccxt.PredictionPositionsFromList(result)}
-	return nil
 }
 
 /**
@@ -905,7 +900,7 @@ func (this *Myriad) FetchTradeQuoteAsync(outcome string, side string, amount flo
 	go this.fetchTradeQuoteBody(ch, outcome, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Myriad) fetchTradeQuoteBody(ch chan ccxt.AsyncResult[map[string]any], outcome string, side string, amount float64, optionalArgs ...any) any {
+func (this *Myriad) fetchTradeQuoteBody(ch chan ccxt.AsyncResult[map[string]any], outcome string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -957,7 +952,6 @@ func (this *Myriad) fetchTradeQuoteBody(ch chan ccxt.AsyncResult[map[string]any]
 	ch <- ccxt.AsyncResult[map[string]any]{Value: this.ParseTradeQuote(this.Extend(response, map[string]any{
 		"action": sideStr,
 	}), outcomeObj)}
-	return nil
 }
 
 /**
@@ -1039,7 +1033,7 @@ func (this *Myriad) EthRpcAsync(rpcUrl *string, method string, rpcParams []any) 
 	go this.ethRpcBody(ch, rpcUrl, method, rpcParams)
 	return ch
 }
-func (this *Myriad) ethRpcBody(ch chan ccxt.AsyncResult[any], rpcUrl *string, method string, rpcParams []any) any {
+func (this *Myriad) ethRpcBody(ch chan ccxt.AsyncResult[any], rpcUrl *string, method string, rpcParams []any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var payload map[string]any = map[string]any{
@@ -1065,15 +1059,14 @@ func (this *Myriad) ethRpcBody(ch chan ccxt.AsyncResult[any], rpcUrl *string, me
 	receipt, _ := response["result"].(map[string]any)
 	if receipt != nil {
 		ch <- ccxt.AsyncResult[any]{Value: receipt}
-		return nil
+		return
 	}
 	var hex *string = this.SafeString(response, "result")
 	if hex != nil {
 		ch <- ccxt.AsyncResult[any]{Value: hex}
-		return nil
+		return
 	}
 	ch <- ccxt.AsyncResult[any]{Value: nil}
-	return nil
 }
 
 func (this *Myriad) EnsureErc20AllowanceAsync(rpcUrl *string, networkId *string, token *string, owner *string, spender *string) <-chan ccxt.AsyncResult[bool] {
@@ -1081,7 +1074,7 @@ func (this *Myriad) EnsureErc20AllowanceAsync(rpcUrl *string, networkId *string,
 	go this.ensureErc20AllowanceBody(ch, rpcUrl, networkId, token, owner, spender)
 	return ch
 }
-func (this *Myriad) ensureErc20AllowanceBody(ch chan ccxt.AsyncResult[bool], rpcUrl *string, networkId *string, token *string, owner *string, spender *string) any {
+func (this *Myriad) ensureErc20AllowanceBody(ch chan ccxt.AsyncResult[bool], rpcUrl *string, networkId *string, token *string, owner *string, spender *string) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	// allowance(owner, spender)
@@ -1099,7 +1092,7 @@ func (this *Myriad) ensureErc20AllowanceBody(ch chan ccxt.AsyncResult[bool], rpc
 	// a max-approved allowance is ~32 bytes (64 nibbles); anything much smaller needs (re)approval
 	if int64(len(trimmed)) >= 50 {
 		ch <- ccxt.AsyncResult[bool]{Value: false}
-		return nil
+		return
 	}
 	// approve(spender, maxUint256)
 	var maxUint string = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
@@ -1116,7 +1109,6 @@ func (this *Myriad) ensureErc20AllowanceBody(ch chan ccxt.AsyncResult[bool], rpc
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: false}
-	return nil
 }
 
 /**
@@ -1140,7 +1132,7 @@ func (this *Myriad) CreateOrderAsync(outcome string, typeVar string, side string
 	go this.createOrderBody(ch, outcome, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Myriad) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder], outcome string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Myriad) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder], outcome string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var price *float64 = ccxt.GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -1164,7 +1156,7 @@ func (this *Myriad) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrde
 			panic(r1.Err)
 		}
 		ch <- ccxt.AsyncResult[ccxt.PredictionOrder]{Value: r1.Value}
-		return nil
+		return
 	}
 	// the on-chain AMM path requires native gas and has not been verified end to end; keep it behind
 	// an explicit opt-in so callers do not silently hit an untested signing/broadcast path
@@ -1177,7 +1169,6 @@ func (this *Myriad) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrde
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[ccxt.PredictionOrder]{Value: r2.Value}
-	return nil
 }
 
 /**
@@ -1192,7 +1183,7 @@ func (this *Myriad) CreateOrderbookOrderAsync(outcome *string, typeVar *string, 
 	go this.createOrderbookOrderBody(ch, outcome, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Myriad) createOrderbookOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder], outcome *string, typeVar *string, side *string, amount *float64, optionalArgs ...any) any {
+func (this *Myriad) createOrderbookOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder], outcome *string, typeVar *string, side *string, amount *float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var price *float64 = ccxt.GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -1255,25 +1246,36 @@ func (this *Myriad) createOrderbookOrderBody(ch chan ccxt.AsyncResult[ccxt.Predi
 	}
 	var typeStr string = tern3
 	if this.SafeString(parsed, "side") == nil {
-		parsed["side"] = sideStr
+		if sideStr != nil {
+			parsed["side"] = *sideStr
+		} else {
+			parsed["side"] = nil
+		}
 	}
 	if this.SafeString(parsed, "type") == nil {
 		parsed["type"] = typeStr
 	}
 	if this.SafeString(parsed, "timeInForce") == nil {
-		parsed["timeInForce"] = timeInForce
+		if timeInForce != nil {
+			parsed["timeInForce"] = *timeInForce
+		} else {
+			parsed["timeInForce"] = nil
+		}
 	}
 	if (this.SafeNumber(parsed, "price") == nil) && (price != nil) {
-		parsed["price"] = price
+		parsed["price"] = *price
 	}
 	if this.SafeNumber(parsed, "amount") == nil {
-		parsed["amount"] = amount
+		if amount != nil {
+			parsed["amount"] = *amount
+		} else {
+			parsed["amount"] = nil
+		}
 	}
 	if this.SafeString(parsed, "status") == nil {
 		parsed["status"] = "open"
 	}
 	ch <- ccxt.AsyncResult[ccxt.PredictionOrder]{Value: ccxt.PredictionOrderFromMap(parsed)}
-	return nil
 }
 
 /**
@@ -1386,7 +1388,7 @@ func (this *Myriad) CreateOrdersAsync(orders []map[string]any, optionalArgs ...a
 	go this.createOrdersBody(ch, orders, optionalArgs...)
 	return ch
 }
-func (this *Myriad) createOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], orders []map[string]any, optionalArgs ...any) any {
+func (this *Myriad) createOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], orders []map[string]any, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1425,7 +1427,6 @@ func (this *Myriad) createOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionO
 		result = append(result, placed)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(result)}
-	return nil
 }
 
 /**
@@ -1451,7 +1452,7 @@ func (this *Myriad) EditOrderAsync(id string, outcome string, typeVar string, si
 	go this.editOrderBody(ch, id, outcome, typeVar, side, optionalArgs...)
 	return ch
 }
-func (this *Myriad) editOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder], id string, outcome string, typeVar string, side string, optionalArgs ...any) any {
+func (this *Myriad) editOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder], id string, outcome string, typeVar string, side string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var amount *float64 = ccxt.GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -1470,7 +1471,6 @@ func (this *Myriad) editOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder]
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[ccxt.PredictionOrder]{Value: r2.Value}
-	return nil
 }
 
 /**
@@ -1495,7 +1495,7 @@ func (this *Myriad) CreateAmmOrderAsync(outcome string, typeVar string, side str
 	go this.createAmmOrderBody(ch, outcome, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Myriad) createAmmOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder], outcome string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Myriad) createAmmOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder], outcome string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
@@ -1570,7 +1570,7 @@ func (this *Myriad) createAmmOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
 			}
 		}
 		ch <- ccxt.AsyncResult[ccxt.PredictionOrder]{Value: ccxt.PredictionOrderFromMap(this.ParseTradeTx(txHashParam, quote, outcomeObj, sideStr))}
-		return nil
+		return
 	}
 	var ptr4 string = "0x0"
 	r4 := <-this.SendEvmTransactionAsync(rpcUrl, float64(this.ParseToInt(networkId)), &fromAddress, predictionMarket, &ptr4, calldata, gasLimit)
@@ -1585,7 +1585,6 @@ func (this *Myriad) createAmmOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
 		}
 	}
 	ch <- ccxt.AsyncResult[ccxt.PredictionOrder]{Value: ccxt.PredictionOrderFromMap(this.ParseTradeTx(sentHash, quote, outcomeObj, sideStr))}
-	return nil
 }
 
 /**
@@ -1603,7 +1602,7 @@ func (this *Myriad) CreateMarketBuyOrderWithCostAsync(outcome string, cost float
 	go this.createMarketBuyOrderWithCostBody(ch, outcome, cost, optionalArgs...)
 	return ch
 }
-func (this *Myriad) createMarketBuyOrderWithCostBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder], outcome string, cost float64, optionalArgs ...any) any {
+func (this *Myriad) createMarketBuyOrderWithCostBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder], outcome string, cost float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1618,7 +1617,6 @@ func (this *Myriad) createMarketBuyOrderWithCostBody(ch chan ccxt.AsyncResult[cc
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[ccxt.PredictionOrder]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -2053,7 +2051,7 @@ func (this *Myriad) FetchAmmOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncRe
 	go this.fetchAmmOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Myriad) fetchAmmOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], optionalArgs ...any) any {
+func (this *Myriad) fetchAmmOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var outcome *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -2063,7 +2061,7 @@ func (this *Myriad) fetchAmmOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 	var requestedStatus *string = this.SafeStringLower(params, "status")
 	if (((requestedStatus != nil && *requestedStatus == "open") || (requestedStatus != nil && *requestedStatus == "cancelled")) || (requestedStatus != nil && *requestedStatus == "canceled")) || (requestedStatus != nil && *requestedStatus == "expired") {
 		ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: []ccxt.PredictionOrder{}}
-		return nil
+		return
 	}
 	var trader *string = this.SafeString2(params, "trader", "address", this.WalletAddressOrUndefined())
 	if trader == nil {
@@ -2091,7 +2089,7 @@ func (this *Myriad) fetchAmmOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 		request["since"] = int64(*since / 1000)
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	var paramsOmitted map[string]any = this.OmitDict(params, []string{"trader", "address", "status"})
 	r1 := <-this.MyriadPublicGetUsersAddressEvents(this.Extend(request, paramsOmitted))
@@ -2147,7 +2145,6 @@ func (this *Myriad) fetchAmmOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 	}
 	var sorted []any = this.SortBy(result, "timestamp", true)
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(this.FilterByOutcomeSinceLimit(sorted, outcomeSymbol, since, limit, false))}
-	return nil
 }
 
 /**
@@ -2168,7 +2165,7 @@ func (this *Myriad) CancelOrderAsync(id string, optionalArgs ...any) <-chan ccxt
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Myriad) cancelOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder], id string, optionalArgs ...any) any {
+func (this *Myriad) cancelOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var outcome *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -2248,10 +2245,9 @@ func (this *Myriad) cancelOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrde
 		}
 		var market map[string]any = ccxt.StructResultMap(r2.Value, ccxt.PredictionOutcomeToMap)
 		ch <- ccxt.AsyncResult[ccxt.PredictionOrder]{Value: ccxt.PredictionOrderFromMap(this.ParsePredictionOrder(wrapper, market))}
-		return nil
+		return
 	}
 	ch <- ccxt.AsyncResult[ccxt.PredictionOrder]{Value: ccxt.PredictionOrderFromMap(this.ParsePredictionOrder(wrapper, nil))}
-	return nil
 }
 
 /**
@@ -2268,7 +2264,7 @@ func (this *Myriad) CancelAllOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncR
 	go this.cancelAllOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Myriad) cancelAllOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], optionalArgs ...any) any {
+func (this *Myriad) cancelAllOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var outcome *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -2325,7 +2321,6 @@ func (this *Myriad) cancelAllOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 		"info":   response,
 		"status": "canceled",
 	})})}
-	return nil
 }
 
 /**
@@ -2345,7 +2340,7 @@ func (this *Myriad) CancelOrdersAsync(ids []string, optionalArgs ...any) <-chan 
 	go this.cancelOrdersBody(ch, ids, optionalArgs...)
 	return ch
 }
-func (this *Myriad) cancelOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], ids []string, optionalArgs ...any) any {
+func (this *Myriad) cancelOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], ids []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
@@ -2429,7 +2424,6 @@ func (this *Myriad) cancelOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionO
 	//     }
 	//
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(this.ParsePredictionOrders(wrappers))}
-	return nil
 }
 
 /**
@@ -2447,7 +2441,7 @@ func (this *Myriad) FetchOrderAsync(id string, optionalArgs ...any) <-chan ccxt.
 	go this.fetchOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Myriad) fetchOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder], id string, optionalArgs ...any) any {
+func (this *Myriad) fetchOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var outcome *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -2492,10 +2486,9 @@ func (this *Myriad) fetchOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder
 		}
 		var market map[string]any = ccxt.StructResultMap(r1.Value, ccxt.PredictionOutcomeToMap)
 		ch <- ccxt.AsyncResult[ccxt.PredictionOrder]{Value: ccxt.PredictionOrderFromMap(this.ParsePredictionOrder(response, market))}
-		return nil
+		return
 	}
 	ch <- ccxt.AsyncResult[ccxt.PredictionOrder]{Value: ccxt.PredictionOrderFromMap(this.ParsePredictionOrder(response, nil))}
-	return nil
 }
 
 /**
@@ -2516,7 +2509,7 @@ func (this *Myriad) FetchOrdersAsync(outcome *string, since *int64, limit *int64
 	go this.fetchOrdersBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *Myriad) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], outcome *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Myriad) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], outcome *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	if params == nil {
@@ -2552,7 +2545,7 @@ func (this *Myriad) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOr
 			panic(r1.Err)
 		}
 		ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: r1.Value}
-		return nil
+		return
 	}
 	r2 := <-this.MyriadPublicGetOrders(this.Extend(request, paramsOmitted))
 	if r2.Err != nil {
@@ -2603,7 +2596,6 @@ func (this *Myriad) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOr
 	// outcome ids — and filter by the requested outcome client-side
 	var orders []any = this.ParsePredictionOrders(data)
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(this.FilterByOutcomeSinceLimit(orders, outcomeSymbol, since, limit, false))}
-	return nil
 }
 
 /**
@@ -2622,7 +2614,7 @@ func (this *Myriad) FetchOpenOrdersAsync(outcome *string, since *int64, limit *i
 	go this.fetchOpenOrdersBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *Myriad) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], outcome *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Myriad) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], outcome *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	if params == nil {
@@ -2636,7 +2628,6 @@ func (this *Myriad) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -2655,7 +2646,7 @@ func (this *Myriad) FetchClosedOrdersAsync(outcome *string, since *int64, limit 
 	go this.fetchClosedOrdersBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *Myriad) fetchClosedOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], outcome *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Myriad) fetchClosedOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], outcome *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	if params == nil {
@@ -2669,7 +2660,6 @@ func (this *Myriad) fetchClosedOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predic
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -2688,7 +2678,7 @@ func (this *Myriad) FetchCanceledOrdersAsync(optionalArgs ...any) <-chan ccxt.As
 	go this.fetchCanceledOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Myriad) fetchCanceledOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], optionalArgs ...any) any {
+func (this *Myriad) fetchCanceledOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var outcome *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -2703,7 +2693,6 @@ func (this *Myriad) fetchCanceledOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Pred
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -2724,7 +2713,7 @@ func (this *Myriad) FetchMyTradesAsync(outcome *string, since *int64, limit *int
 	go this.fetchMyTradesBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *Myriad) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], outcome *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Myriad) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], outcome *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	if params == nil {
@@ -2745,7 +2734,6 @@ func (this *Myriad) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Prediction
 		trades = append(trades, this.OrderToTrade(order))
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: ccxt.PredictionTradesFromList(this.FilterByValueSinceLimit(trades, "outcome", outcome, since, limit, "timestamp", true))}
-	return nil
 }
 
 func (this *Myriad) OrderToTrade(order map[string]any) map[string]any {
@@ -2798,7 +2786,7 @@ func (this *Myriad) FetchBalanceAsync(optionalArgs ...any) <-chan ccxt.AsyncResu
 	go this.fetchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Myriad) fetchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) any {
+func (this *Myriad) fetchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2841,11 +2829,18 @@ func (this *Myriad) fetchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], op
 		},
 	}
 	var account map[string]any = this.Account()
-	account["free"] = balanceString
-	account["total"] = balanceString
+	if balanceString != nil {
+		account["free"] = *balanceString
+	} else {
+		account["free"] = nil
+	}
+	if balanceString != nil {
+		account["total"] = *balanceString
+	} else {
+		account["total"] = nil
+	}
 	result[*currency] = account
 	ch <- ccxt.AsyncResult[ccxt.Balances]{Value: ccxt.BalancesFromMap(this.SafeBalance(result))}
-	return nil
 }
 
 func (this *Myriad) HexToDecimalString(hexValue string) *string {
@@ -3171,7 +3166,7 @@ func (this *Myriad) FetchTickerAsync(outcome string, optionalArgs ...any) <-chan
 	go this.fetchTickerBody(ch, outcome, optionalArgs...)
 	return ch
 }
-func (this *Myriad) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTicker], outcome string, optionalArgs ...any) any {
+func (this *Myriad) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTicker], outcome string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -3266,7 +3261,6 @@ func (this *Myriad) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTick
 	//     }
 	//
 	ch <- ccxt.AsyncResult[ccxt.PredictionTicker]{Value: ccxt.PredictionTickerFromMap(this.ParsePredictionTicker(response, outcomeObj))}
-	return nil
 }
 
 /**
@@ -3283,7 +3277,7 @@ func (this *Myriad) FetchTradingFeeAsync(outcome string, optionalArgs ...any) <-
 	go this.fetchTradingFeeBody(ch, outcome, optionalArgs...)
 	return ch
 }
-func (this *Myriad) fetchTradingFeeBody(ch chan ccxt.AsyncResult[ccxt.PredictionTradingFee], outcome string, optionalArgs ...any) any {
+func (this *Myriad) fetchTradingFeeBody(ch chan ccxt.AsyncResult[ccxt.PredictionTradingFee], outcome string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -3322,7 +3316,6 @@ func (this *Myriad) fetchTradingFeeBody(ch chan ccxt.AsyncResult[ccxt.Prediction
 		"percentage": true,
 		"tierBased":  false,
 	})}
-	return nil
 }
 
 /**
@@ -3482,7 +3475,7 @@ func (this *Myriad) FetchOrderBookAsync(outcome string, optionalArgs ...any) <-c
 	go this.fetchOrderBookBody(ch, outcome, optionalArgs...)
 	return ch
 }
-func (this *Myriad) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrderBook], outcome string, optionalArgs ...any) any {
+func (this *Myriad) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrderBook], outcome string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
@@ -3513,7 +3506,7 @@ func (this *Myriad) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
 		//     }
 		//
 		ch <- ccxt.AsyncResult[ccxt.PredictionOrderBook]{Value: ccxt.PredictionOrderBookFromMap(this.SafePredictionOrderBook(this.ParseWeiOrderBook(obResponse, this.SafeOutcomeSymbol(&outcome, outcomeObj)), outcomeObj))}
-		return nil
+		return
 	}
 	var request map[string]any = map[string]any{
 		"id":         marketId,
@@ -3636,7 +3629,6 @@ func (this *Myriad) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
 		"nonce":     nil,
 	}
 	ch <- ccxt.AsyncResult[ccxt.PredictionOrderBook]{Value: ccxt.PredictionOrderBookFromMap(this.SafePredictionOrderBook(orderbook, outcomeObj))}
-	return nil
 }
 
 /**
@@ -3692,7 +3684,7 @@ func (this *Myriad) FetchOHLCVAsync(outcome string, timeframe *string, since *in
 	go this.fetchOHLCVBody(ch, outcome, timeframe, since, limit, params)
 	return ch
 }
-func (this *Myriad) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outcome string, timeframe *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Myriad) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outcome string, timeframe *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	if timeframe == nil {
@@ -3821,7 +3813,6 @@ func (this *Myriad) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outco
 		}
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.ParseOHLCVs(usablePoints, outcomeObj, *timeframe, since, limit, false))}
-	return nil
 }
 
 /**
@@ -3895,7 +3886,7 @@ func (this *Myriad) FetchTickersAsync(optionalArgs ...any) <-chan ccxt.AsyncResu
 	go this.fetchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Myriad) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.PredictionTicker], optionalArgs ...any) any {
+func (this *Myriad) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.PredictionTicker], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var outcomes []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -3974,7 +3965,6 @@ func (this *Myriad) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pr
 		}
 	}
 	ch <- ccxt.AsyncResult[map[string]ccxt.PredictionTicker]{Value: ccxt.PredictionTickerMapFromMap(result)}
-	return nil
 }
 
 /**
@@ -3993,7 +3983,7 @@ func (this *Myriad) FetchTradesAsync(outcome string, since *int64, limit *int64,
 	go this.fetchTradesBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *Myriad) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], outcome string, since *int64, limit *int64, params map[string]any) any {
+func (this *Myriad) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], outcome string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	if params == nil {
@@ -4013,7 +4003,7 @@ func (this *Myriad) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTr
 		"network_id": networkId,
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	r1 := <-this.MyriadPublicGetMarketsIdEvents(this.Extend(request, params))
 	if r1.Err != nil {
@@ -4060,7 +4050,6 @@ func (this *Myriad) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTr
 		trades = append(trades, row)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: ccxt.PredictionTradesFromList(this.ParsePredictionTrades(trades, outcomeObj, since, limit))}
-	return nil
 }
 
 /**
@@ -4120,7 +4109,7 @@ func (this *Myriad) FetchEventsAsync(optionalArgs ...any) <-chan ccxt.AsyncResul
 	go this.fetchEventsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Myriad) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEvent], optionalArgs ...any) any {
+func (this *Myriad) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEvent], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4315,7 +4304,6 @@ func (this *Myriad) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEv
 	// the client-side pass — raw markets don't carry a matching event-level tags field
 	var postParams map[string]any = this.OmitDict(params, []string{"tags"})
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionEvent]{Value: ccxt.PredictionEventsFromList(this.ApplyEventFetchParams(result, postParams, queries))}
-	return nil
 }
 
 /**
@@ -4425,7 +4413,7 @@ func (this *Myriad) ConnectCentrifugoAsync(url *string) <-chan ccxt.AsyncResult[
 	go this.connectCentrifugoBody(ch, url)
 	return ch
 }
-func (this *Myriad) connectCentrifugoBody(ch chan ccxt.AsyncResult[bool], url *string) any {
+func (this *Myriad) connectCentrifugoBody(ch chan ccxt.AsyncResult[bool], url *string) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	// Centrifugo requires an anonymous connect command before any subscribe. This sends it once per
@@ -4448,12 +4436,12 @@ func (this *Myriad) connectCentrifugoBody(ch chan ccxt.AsyncResult[bool], url *s
 			panic(r.Err)
 		}
 		ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r.Value)}
-		return nil
+		return
 	}
 	if *this.SafeBool(this.Options, "wsConnected", false) {
 		// the connect reply already arrived on this connection — safe to subscribe immediately
 		ch <- ccxt.AsyncResult[bool]{Value: false}
-		return nil
+		return
 	}
 	// connect is in flight (sent by a concurrent subscribe) — wait on the shared reply future
 	r1 := <-client.Future("centrifugoConnected")
@@ -4461,15 +4449,14 @@ func (this *Myriad) connectCentrifugoBody(ch chan ccxt.AsyncResult[bool], url *s
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r1.Value)}
-	return nil
 }
 
 func (this *Myriad) PongAsync(client ccxt.ClientInterface, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
 	ch := make(chan ccxt.AsyncResult[bool], 1)
-	go this.pongBody(ch, client, optionalArgs...)
+	go this.pongBody(ch, client)
 	return ch
 }
-func (this *Myriad) pongBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface, optionalArgs ...any) any {
+func (this *Myriad) pongBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	// Centrifugo server pings are empty frames; reply with the same empty frame to keep the link alive
@@ -4478,15 +4465,14 @@ func (this *Myriad) pongBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientI
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: false}
-	return nil
 }
 
 func (this *Myriad) SubscribeMyriadChannelAsync(messageHash string, channel string, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go this.subscribeMyriadChannelBody(ch, messageHash, channel, optionalArgs...)
+	go this.subscribeMyriadChannelBody(ch, messageHash, channel)
 	return ch
 }
-func (this *Myriad) subscribeMyriadChannelBody(ch chan ccxt.AsyncResult[any], messageHash string, channel string, optionalArgs ...any) any {
+func (this *Myriad) subscribeMyriadChannelBody(ch chan ccxt.AsyncResult[any], messageHash string, channel string) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	v1, _ := this.UrlsApi["ws"].(string)
@@ -4508,7 +4494,6 @@ func (this *Myriad) subscribeMyriadChannelBody(ch chan ccxt.AsyncResult[any], me
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[any]{Value: r1.Value}
-	return nil
 }
 
 func (this *Myriad) HandleTextMessage(client ccxt.ClientInterface, message string) {
@@ -4589,7 +4574,7 @@ func (this *Myriad) WatchOrderBookAsync(outcome string, optionalArgs ...any) <-c
 	go this.watchOrderBookBody(ch, outcome, optionalArgs...)
 	return ch
 }
-func (this *Myriad) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], outcome string, optionalArgs ...any) any {
+func (this *Myriad) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], outcome string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -4651,7 +4636,6 @@ func (this *Myriad) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookIn
 	v3, _ := r3.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v3
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 func (this *Myriad) SeedOrderBookAsync(outcome string, sym *string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
@@ -4659,7 +4643,7 @@ func (this *Myriad) SeedOrderBookAsync(outcome string, sym *string, optionalArgs
 	go this.seedOrderBookBody(ch, outcome, sym, optionalArgs...)
 	return ch
 }
-func (this *Myriad) seedOrderBookBody(ch chan ccxt.AsyncResult[bool], outcome string, sym *string, optionalArgs ...any) any {
+func (this *Myriad) seedOrderBookBody(ch chan ccxt.AsyncResult[bool], outcome string, sym *string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -4673,7 +4657,6 @@ func (this *Myriad) seedOrderBookBody(ch chan ccxt.AsyncResult[bool], outcome st
 	orderbook.Reset(snapshot)
 	this.Orderbooks.Store(sym, orderbook)
 	ch <- ccxt.AsyncResult[bool]{Value: false}
-	return nil
 }
 
 func (this *Myriad) HandleOrderBook(client ccxt.ClientInterface, data map[string]any) {
@@ -4740,7 +4723,7 @@ func (this *Myriad) WatchTradesAsync(outcome string, optionalArgs ...any) <-chan
 	go this.watchTradesBody(ch, outcome, optionalArgs...)
 	return ch
 }
-func (this *Myriad) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], outcome string, optionalArgs ...any) any {
+func (this *Myriad) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], outcome string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -4771,7 +4754,6 @@ func (this *Myriad) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTr
 	v2, _ := r1.Value.(ccxt.WsArrayCache)
 	var trades ccxt.WsArrayCache = v2
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: ccxt.PredictionTradesFromList(this.FilterBySinceLimit(trades, since, limit, "timestamp", true))}
-	return nil
 }
 
 /**
@@ -4791,7 +4773,7 @@ func (this *Myriad) WatchMyTradesAsync(optionalArgs ...any) <-chan ccxt.AsyncRes
 	go this.watchMyTradesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Myriad) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], optionalArgs ...any) any {
+func (this *Myriad) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var outcome *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -4822,7 +4804,6 @@ func (this *Myriad) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Prediction
 	}
 	var trades any = r1.Value
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: ccxt.PredictionTradesFromList(this.FilterByValueSinceLimit(trades, "outcome", sym, since, limit, "timestamp", true))}
-	return nil
 }
 
 func (this *Myriad) WalletAddressOrUndefined() *string {
@@ -4956,7 +4937,7 @@ func (this *Myriad) WatchTickerAsync(outcome string, optionalArgs ...any) <-chan
 	go this.watchTickerBody(ch, outcome, optionalArgs...)
 	return ch
 }
-func (this *Myriad) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTicker], outcome string, optionalArgs ...any) any {
+func (this *Myriad) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTicker], outcome string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4984,7 +4965,6 @@ func (this *Myriad) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTick
 	}
 	v2, _ := r1.Value.(map[string]any)
 	ch <- ccxt.AsyncResult[ccxt.PredictionTicker]{Value: ccxt.PredictionTickerFromMap(v2)}
-	return nil
 }
 
 /**
@@ -5001,7 +4981,7 @@ func (this *Myriad) WatchTickersAsync(optionalArgs ...any) <-chan ccxt.AsyncResu
 	go this.watchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Myriad) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.PredictionTicker], optionalArgs ...any) any {
+func (this *Myriad) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.PredictionTicker], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var outcomes []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -5051,7 +5031,6 @@ func (this *Myriad) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pr
 	var tickers any = r2.Value
 	v5, _ := this.FilterByArray(tickers, "outcome", resolvedSymbols, true).(map[string]any)
 	ch <- ccxt.AsyncResult[map[string]ccxt.PredictionTicker]{Value: ccxt.PredictionTickerMapFromMap(v5)}
-	return nil
 }
 
 /**
@@ -5071,7 +5050,7 @@ func (this *Myriad) WatchOHLCVAsync(outcome string, optionalArgs ...any) <-chan 
 	go this.watchOHLCVBody(ch, outcome, optionalArgs...)
 	return ch
 }
-func (this *Myriad) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outcome string, optionalArgs ...any) any {
+func (this *Myriad) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outcome string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
@@ -5092,7 +5071,6 @@ func (this *Myriad) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outco
 		result = append(result, []any{candle[0], candle[1], candle[2], candle[3], candle[4], candle[5]})
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.FilterBySinceLimit(result, since, limit, 0, true))}
-	return nil
 }
 
 func (this *Myriad) HandleTicker(client ccxt.ClientInterface, data map[string]any) {
@@ -5164,7 +5142,7 @@ func (this *Myriad) WatchOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncResul
 	go this.watchOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Myriad) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], optionalArgs ...any) any {
+func (this *Myriad) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var outcome *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -5196,7 +5174,6 @@ func (this *Myriad) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOr
 	}
 	var orders any = r1.Value
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(this.FilterByOutcomeSinceLimit(orders, outcomeResolved, since, limit, true))}
-	return nil
 }
 
 func (this *Myriad) HandleOrder(client ccxt.ClientInterface, data map[string]any) {
@@ -5270,7 +5247,7 @@ func (this *Myriad) WatchPositionsAsync(optionalArgs ...any) <-chan ccxt.AsyncRe
 	go this.watchPositionsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Myriad) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionPosition], optionalArgs ...any) any {
+func (this *Myriad) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionPosition], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var outcomes []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -5316,11 +5293,10 @@ func (this *Myriad) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 	var positions []any = r3.Value
 	if this.NewUpdates {
 		ch <- ccxt.AsyncResult[[]ccxt.PredictionPosition]{Value: ccxt.PredictionPositionsFromList(positions)}
-		return nil
+		return
 	}
 	v2, _ := this.FilterByOutcomesSinceLimit(positions, outcomes, since, limit, true).([]any)
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionPosition]{Value: ccxt.PredictionPositionsFromList(v2)}
-	return nil
 }
 
 func (this *Myriad) SeedPositionBalancesAsync(trader string) <-chan ccxt.AsyncResult[bool] {
@@ -5328,7 +5304,7 @@ func (this *Myriad) SeedPositionBalancesAsync(trader string) <-chan ccxt.AsyncRe
 	go this.seedPositionBalancesBody(ch, trader)
 	return ch
 }
-func (this *Myriad) seedPositionBalancesBody(ch chan ccxt.AsyncResult[bool], trader string) any {
+func (this *Myriad) seedPositionBalancesBody(ch chan ccxt.AsyncResult[bool], trader string) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	r := <-this.FetchPositionsAsync(nil, map[string]any{
@@ -5350,7 +5326,6 @@ func (this *Myriad) seedPositionBalancesBody(ch chan ccxt.AsyncResult[bool], tra
 	}
 	this.Options.Store("positionBalances", balances)
 	ch <- ccxt.AsyncResult[bool]{Value: false}
-	return nil
 }
 
 func (this *Myriad) HandlePosition(client ccxt.ClientInterface, data map[string]any) {
@@ -5367,9 +5342,9 @@ func (this *Myriad) HandlePosition(client ccxt.ClientInterface, data map[string]
 	// the channel pushes a signed share delta per fill/redeem/split/merge (no absolute balance);
 	// apply it to the REST-seeded balance keyed by outcome id to maintain a running contracts figure
 	var deltaStr string = *this.SafeString(data, "delta", "0")
-	var firstChar string = deltaStr[:1]
+	var firstChar string = deltaStr[:min(1, len(deltaStr))]
 	if firstChar == "+" {
-		deltaStr = deltaStr[1:]
+		deltaStr = deltaStr[min(1, len(deltaStr)):]
 	}
 	var deltaShares *string = ccxt.Precise.StringDiv(deltaStr, "1000000000000000000")
 	var contracts *float64 = nil
@@ -5385,7 +5360,11 @@ func (this *Myriad) HandlePosition(client ccxt.ClientInterface, data map[string]
 		var prior *string = this.SafeString(balances, posId, "0")
 		var updated *string = ccxt.Precise.StringAdd(prior, deltaShares)
 		if posId != nil {
-			balances[*posId] = updated
+			if updated != nil {
+				balances[*posId] = *updated
+			} else {
+				balances[*posId] = nil
+			}
 		}
 		this.Options.Store("positionBalances", balances)
 		contracts = this.ParseNumber(updated)

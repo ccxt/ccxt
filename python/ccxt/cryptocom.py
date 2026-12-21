@@ -2456,7 +2456,7 @@ class cryptocom(Exchange, ImplicitAPI):
         low = self.safe_number(ticker, 'l')
         bid = self.safe_number(ticker, 'b')
         ask = self.safe_number(ticker, 'k')
-        percentage = self.safe_string(ticker, 'c')
+        percentage = Precise.string_mul(self.safe_string(ticker, 'c'), '100')
         baseVolume = self.safe_string(ticker, 'v')
         quoteVolume = self.safe_string(ticker, 'vv') if (marketResolved['quote'] == 'USD') else None
         return self.safe_ticker({
@@ -2783,13 +2783,12 @@ class cryptocom(Exchange, ImplicitAPI):
         }
 
     def custom_handle_margin_mode_and_params(self, methodName: str, params: dict = {}) -> list:
-        # *
-        # @ignore
-        # @method
-        # @description marginMode specified by params["marginMode"], this.options["marginMode"], this.options["defaultMarginMode"], params["margin"] = true or this.options["defaultType"] = 'margin'
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {Array} the marginMode in lowercase
-        #
+        """
+        @ignore
+        marginMode specified by params["marginMode"], this.options["marginMode"], this.options["defaultMarginMode"], params["margin"] = True or this.options["defaultType"] = 'margin'
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns Array: the marginMode in lowercase
+        """
         defaultType = self.safe_string(self.options, 'defaultType')
         isMargin = self.safe_bool(params, 'margin', False)
         paramsOmitted = self.omit(params, 'margin')

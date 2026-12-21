@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::dydx::Dydx;
 use crate::exchange::ExchangeRuntime;
 
@@ -103,7 +104,7 @@ impl Dydx {
     }
 
     /// Auto-generated wrapper for the `indexerGetOrders` implicit endpoint.
-    pub async fn indexer_get_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn indexer_get_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("indexer_get_orders", optional_args).await
     }
 

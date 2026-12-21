@@ -1578,7 +1578,7 @@ class xt extends Exchange {
         //                 "minStepPrice": "0.0001",
         //                 "minPrice": null,
         //                 "maxPrice": null,
-        //                 "deliveryDate": 1669879634000,
+        //                 "deliveryDate": null,
         //                 "deliveryPrice": null,
         //                 "deliveryCompletion": false,
         //                 "cnDesc": null,
@@ -1602,7 +1602,7 @@ class xt extends Exchange {
         return $result;
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         //
         // spot
         //
@@ -1712,7 +1712,7 @@ class xt extends Exchange {
         //         "minStepPrice": "0.0001",
         //         "minPrice": null,
         //         "maxPrice": null,
-        //         "deliveryDate": 1669879634000,
+        //         "deliveryDate": null,
         //         "deliveryPrice": null,
         //         "deliveryCompletion": false,
         //         "cnDesc": null,

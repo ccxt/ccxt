@@ -185,6 +185,7 @@ class lighter extends lighter$1["default"] {
                         'orderBookOrders': { 'cost': 1 },
                         'orderBooks': { 'cost': 1 },
                         'recentTrades': { 'cost': 1 },
+                        'trades': { 'cost': 1 },
                         // transaction
                         'blockTxs': { 'cost': 1 },
                         'nextNonce': { 'cost': 1 },
@@ -379,19 +380,87 @@ class lighter extends lighter$1["default"] {
                 'default': {
                     'sandbox': true,
                     'createOrder': {
+                        'marginMode': false,
+                        'triggerPrice': false,
+                        'triggerPriceType': undefined,
+                        'triggerDirection': false,
+                        'stopLossPrice': false,
+                        'takeProfitPrice': false,
+                        'attachedStopLossTakeProfit': undefined,
                         'timeInForce': {
+                            // the venue enum is IOC, GTT and post-only, and createOrderRequest maps
+                            // only 'ioc' and 'gtt', so a GTC spelling would be dropped on the wire
+                            'GTC': false,
                             'IOC': true,
-                            'FOK': true,
+                            'FOK': false,
                             'PO': true,
                             'GTD': false,
                         },
+                        'hedged': false,
                         'leverage': false,
-                        'marketBuyRequiresPrice': false,
+                        'marketBuyRequiresPrice': true,
                         'marketBuyByCost': false,
                         'selfTradePrevention': false,
                         'trailing': false,
                         'iceberg': false,
                     },
+                    'createOrders': undefined,
+                    'fetchMyTrades': {
+                        'marginMode': false,
+                        'limit': 100,
+                        'daysBack': undefined,
+                        'untilDays': undefined,
+                        'symbolRequired': false,
+                    },
+                    'fetchOrder': undefined,
+                    'fetchOpenOrders': {
+                        'marginMode': false,
+                        'limit': undefined,
+                        'trigger': false,
+                        'trailing': false,
+                        'symbolRequired': true,
+                    },
+                    'fetchOrders': undefined,
+                    'fetchClosedOrders': {
+                        'marginMode': false,
+                        'limit': 100,
+                        'daysBack': undefined,
+                        'daysBackCanceled': undefined,
+                        'untilDays': undefined,
+                        'trigger': false,
+                        'trailing': false,
+                        'symbolRequired': true,
+                    },
+                    'fetchOHLCV': {
+                        'limit': undefined,
+                    },
+                },
+                'spot': {
+                    'extends': 'default',
+                },
+                'forPerps': {
+                    'extends': 'default',
+                    'createOrder': {
+                        'triggerPrice': true,
+                        'stopLossPrice': true,
+                        'takeProfitPrice': true,
+                        'attachedStopLossTakeProfit': {
+                            'triggerPriceType': {
+                                'last': false,
+                                'mark': false,
+                                'index': false,
+                            },
+                            'triggerPrice': true,
+                            'type': true,
+                            'price': true,
+                        },
+                    },
+                },
+                'swap': {
+                    'linear': {
+                        'extends': 'forPerps',
+                    },
+                    'inverse': undefined,
                 },
             },
         });
@@ -775,7 +844,7 @@ class lighter extends lighter$1["default"] {
          * @param {string} type 'market' or 'limit'
          * @param {string} side 'buy' or 'sell'
          * @param {float} amount how much you want to trade in units of the base currency
-         * @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
+         * @param {float} price order price in units of the quote currency, required for both limit and market orders
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @param {int} [params.nonce] nonce for the account
          * @param {int} [params.apiKeyIndex] apiKeyIndex
@@ -1025,7 +1094,7 @@ class lighter extends lighter$1["default"] {
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
-     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+     * @param {float} price order price in units of the quote currency, required for both limit and market orders
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.timeInForce] 'GTT' or 'IOC', default is 'GTT'
      * @param {int} [params.clientOrderId] client order id, should be unique for each order, default is a random number
@@ -2989,10 +3058,6 @@ class lighter extends lighter$1["default"] {
             return await this.fetchPaginatedCallCursor('fetchMyTrades', symbol, since, limit, paramsPaginate, 'next_cursor', 'cursor', undefined, 50);
         }
         const [accountIndex, paramsAccountIndex] = await this.handleAccountIndex(paramsPaginate, 'fetchMyTrades', 'accountIndex', 'account_index');
-        const [apiKeyIndex, paramsApiKeyIndex] = this.handleApiKeyIndex(paramsAccountIndex, 'fetchMyTrades', 'apiKeyIndex', 'api_key_index');
-        const strAccountIndex = this.numberToString(accountIndex);
-        const strApiKeyIndex = this.numberToString(apiKeyIndex);
-        await this.loadAccount(this.safeInteger(this.options, 'chainId'), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex);
         const request = {
             'sort_by': 'timestamp',
             'limit': 100,
@@ -3001,7 +3066,8 @@ class lighter extends lighter$1["default"] {
         if (limit !== undefined) {
             request['limit'] = Math.min(limit, 100);
         }
-        const [until, paramsUntil] = this.handleOptionIntegerAndParams2(paramsApiKeyIndex, 'fetchMyTrades', 'until', 'from');
+        const paramsOmitted = this.omit(paramsAccountIndex, ['apiKeyIndex', 'api_key_index']);
+        const [until, paramsUntil] = this.handleOptionIntegerAndParams2(paramsOmitted, 'fetchMyTrades', 'until', 'from');
         if (until !== undefined) {
             request['from'] = until;
         }
@@ -3010,7 +3076,7 @@ class lighter extends lighter$1["default"] {
             market = this.market(symbol);
             request['market_id'] = market['id'];
         }
-        const response = await this.privateGetTrades(this.extend(request, paramsUntil));
+        const response = await this.publicGetTrades(this.extend(request, paramsUntil));
         //
         //     {
         //         "code": 200,

@@ -355,9 +355,7 @@ public partial class coinbaseinternational : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple1 = this.handleOptionBoolAndParams(paramsResolved, "fetchOHLCV", "paginate", false);
-        bool? paginate = _tuple1.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple1.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(paramsResolved, "fetchOHLCV", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 10000);
@@ -454,9 +452,7 @@ public partial class coinbaseinternational : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("fetchFundingRateHistory", parameters);
-        (bool?, IDictionary<string, object>) _tuple2 = this.handleOptionBoolAndParams(paramsResolved, "fetchFundingRateHistory", "paginate", false);
-        bool? paginate = _tuple2.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple2.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(paramsResolved, "fetchFundingRateHistory", "paginate", false);
         if ((paginate == true))
         {
             throw new NotSupported((this.id + " fetchFundingRateHistory() automatic pagination is not implemented; use since and params.until"));
@@ -560,7 +556,7 @@ public partial class coinbaseinternational : Exchange
             throw new ArgumentsRequired((this.id + " fetchTickers() requires a symbols argument"));
         }
         Dictionary<string, object> tickers = new Dictionary<string, object>() {};
-        for (int i = 0; i < (symbolsResolved).Count; i++)
+        for (int i = 0; i < ((symbolsResolved)?.Count ?? 0); i++)
         {
             string symbol = this.safeString(symbolsResolved, i, "");
             if ((symbol == ""))
@@ -1059,7 +1055,7 @@ public partial class coinbaseinternational : Exchange
     public virtual Dictionary<string, object> parseBalanceList(object response, IList<object> summaries)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response } };
-        for (int i = 0; i < (summaries).Count; i++)
+        for (int i = 0; i < ((summaries)?.Count ?? 0); i++)
         {
             IDictionary<string, object> data = this.safeDict(summaries, i);
             string currencyId = this.safeString(data, "currency");
@@ -2217,9 +2213,7 @@ public partial class coinbaseinternational : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("fetchOpenOrders", parameters);
-        (bool?, IDictionary<string, object>) _tuple3 = this.handleOptionBoolAndParams(paramsResolved, "fetchOpenOrders", "paginate", false);
-        bool? paginate = _tuple3.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple3.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(paramsResolved, "fetchOpenOrders", "paginate", false);
         if ((paginate == true))
         {
             throw new NotSupported((this.id + " fetchOpenOrders() does not support pagination"));
@@ -2291,9 +2285,7 @@ public partial class coinbaseinternational : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("fetchMyTrades", parameters);
-        (bool?, IDictionary<string, object>) _tuple4 = this.handleOptionBoolAndParams(paramsResolved, "fetchMyTrades", "paginate", false);
-        bool? paginate = _tuple4.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple4.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(paramsResolved, "fetchMyTrades", "paginate", false);
         if ((paginate == true))
         {
             throw new NotSupported((this.id + " fetchMyTrades() automatic pagination is not implemented; use since, until or native pagination parameters"));
@@ -2713,7 +2705,7 @@ public partial class coinbaseinternational : Exchange
         string rpcMethod = ((access + "/") + path);
         IDictionary<string, object> requestParams = this.handleRouteAndParams("sign", parameters);
         bool isNativeDeribit = this.isNativeDeribitCredentials();
-        string baseApiUrl = ((string)(this.urlsApi?.TryGetValue("rest", out var _item5) == true ? _item5 : null));
+        string baseApiUrl = ((string)(this.urlsApi?.TryGetValue("rest", out var _item1) == true ? _item1 : null));
         if (isNativeDeribit)
         {
             baseApiUrl = "https://www.deribit.com/api/v2";
@@ -2805,9 +2797,7 @@ public partial class coinbaseinternational : Exchange
     public virtual Dictionary<string, object> handleRouteAndParams(string methodName, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple6 = this.handleOptionStringAndParams(parameters, methodName, "route", "auto");
-        string route = _tuple6.Item1;
-        IDictionary<string, object> paramsResolved = _tuple6.Item2;
+        (string route, IDictionary<string, object> paramsResolved) = this.handleOptionStringAndParams(parameters, methodName, "route", "auto");
         bool deribit = this.resolveRoute(route);
         bool? previousBackend = this.safeBool(this.options, "routeBackend");
         bool configuredBackend = this.isNativeDeribitCredentials();

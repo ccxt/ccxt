@@ -33,7 +33,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Modetrade extends ModetradeApi {
     public Modetrade() {
@@ -54,20 +53,16 @@ public class Modetrade extends ModetradeApi {
     }
 
     /**
-     * @method
-     * @name modetrade#fetchStatus
      * @description the latest known information on the availability of the exchange API
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-system-maintenance-status
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
      */
-    public CompletableFuture<Status> fetchStatus(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(parameters)).thenApply(Status::new);
+    public CompletableFuture<Status> fetchStatus(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(params));
     }
 
-    private Object fetchStatusCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.v1PublicGetPublicSystemInfo(parameters)).join();
+    private Status fetchStatusCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.v1PublicGetPublicSystemInfo(params)).join();
         //
         //     {
         //         "success": true,
@@ -93,24 +88,21 @@ public class Modetrade extends ModetradeApi {
         _m0.put("eta", null);
         _m0.put("url", null);
         _m0.put("info", response);
-        return _m0;
+        return new Status(_m0);
     }
 
     /**
-     * @method
-     * @name modetrade#fetchTime
      * @description fetches the current integer timestamp in milliseconds from the exchange server
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-system-maintenance-status
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.longValue() : null);
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(params));
     }
 
-    private Object fetchTimeCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.v1PublicGetPublicSystemInfo(parameters)).join();
+    private Long fetchTimeCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.v1PublicGetPublicSystemInfo(params)).join();
         //
         //     {
         //         "success": true,
@@ -223,20 +215,16 @@ public class Modetrade extends ModetradeApi {
     }
 
     /**
-     * @method
-     * @name modetrade#fetchMarkets
      * @description retrieves data on all markets for modetrade
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-available-symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.v1PublicGetPublicInfo(parameters)).join();
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.v1PublicGetPublicInfo(params)).join();
         //
         //   {
         //     "success": true,
@@ -274,25 +262,22 @@ public class Modetrade extends ModetradeApi {
         //   }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
         return this.parseMarkets(rows);
     }
 
     /**
-     * @method
-     * @name modetrade#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-supported-collateral-info
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.v1PublicGetPublicToken(parameters)).join();
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.v1PublicGetPublicToken(params)).join();
         //
         // {
         //     "success": true,
@@ -316,13 +301,13 @@ public class Modetrade extends ModetradeApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> tokenRows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
+        List<Object> tokenRows = this.safeList(data, "rows", new ArrayList<Object>());
         return this.parseCurrencies(tokenRows);
     }
 
     public io.github.ccxt.types.CurrencyInterface parseCurrency(Object rawCurrency) {
         String currencyId = this.safeString(rawCurrency, "token");
-        List<Object> networks = (List<Object>) (Object) (this.safeList(rawCurrency, "chain_details", new ArrayList<Object>()));
+        List<Object> networks = this.safeList(rawCurrency, "chain_details", new ArrayList<Object>());
         String code = this.safeCurrencyCode(currencyId, null);
         String minPrecision = null;
         Map<String, Object> resultingNetworks = new HashMap<String, Object>();
@@ -381,7 +366,7 @@ public class Modetrade extends ModetradeApi {
 
     public Map<String, Object> parseTokenAndFeeTemp(Map<String, Object> item, String feeTokenKey, String feeAmountKey) {
         String feeCost = this.safeString(item, feeAmountKey);
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((feeCost) != null)) {
             String feeCurrencyId = this.safeString(item, feeTokenKey);
             String feeCurrencyCode = this.safeCurrencyCode(feeCurrencyId, null);
@@ -456,22 +441,15 @@ public class Modetrade extends ModetradeApi {
     }
 
     /**
-     * @method
-     * @name modetrade#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-trades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -481,7 +459,7 @@ public class Modetrade extends ModetradeApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.v1PublicGetPublicMarketTrades(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PublicGetPublicMarketTrades(this.extend(request, params))).join();
         //
         // {
         //     "success": true,
@@ -498,8 +476,8 @@ public class Modetrade extends ModetradeApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
-        return this.parseTrades(rows, market, since, limit, new HashMap<String, Object>());
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(rows, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public Map<String, Object> parseFundingRate(Map<String, Object> fundingRate, Map<String, Object> market) {
@@ -556,45 +534,35 @@ public class Modetrade extends ModetradeApi {
     }
 
     /**
-     * @method
-     * @name modetrade#fetchFundingInterval
      * @description fetch the current funding rate interval
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-predicted-funding-rate-for-one-market
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingInterval(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingIntervalCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingInterval(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingIntervalCore(symbol, params));
     }
 
-    private Object fetchFundingIntervalCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchFundingRate(symbol, parameters)).join();
+    private FundingRate fetchFundingIntervalCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new FundingRate((this.fetchFundingRate(symbol, params)).join());
     }
 
     /**
-     * @method
-     * @name modetrade#fetchFundingRate
      * @description fetch the current funding rate
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-predicted-funding-rate-for-one-market
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, params));
     }
 
-    private Object fetchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.v1PublicGetPublicFundingRateSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PublicGetPublicFundingRateSymbol(this.extend(request, params))).join();
         //
         // {
         //     "success": true,
@@ -611,29 +579,25 @@ public class Modetrade extends ModetradeApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseFundingRate(data, market);
+        return new FundingRate(this.parseFundingRate(data, market));
     }
 
     /**
-     * @method
-     * @name modetrade#fetchFundingRates
      * @description fetch the current funding rate for multiple markets
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-predicted-funding-rates-for-all-markets
      * @param {string[]} symbols unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, parameters)).thenApply(FundingRates::new);
+    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, params));
     }
 
-    private Object fetchFundingRatesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRates fetchFundingRatesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Map<String, Object> response = (this.v1PublicGetPublicFundingRates(parameters)).join();
+        Map<String, Object> response = (this.v1PublicGetPublicFundingRates(params)).join();
         //
         // {
         //     "success": true,
@@ -652,37 +616,33 @@ public class Modetrade extends ModetradeApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
-        return this.parseFundingRates(rows, symbolsNormalized);
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
+        return new FundingRates(this.parseFundingRates(rows, symbolsNormalized));
     }
 
     /**
-     * @method
-     * @name modetrade#fetchFundingRateHistory
      * @description fetches historical funding rate prices
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-funding-rate-history-for-one-market
      * @param {string} symbol unified symbol of the market to fetch the funding rate history for
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest funding rate
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
-    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingRateHistory::new).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingRateHistory> fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchFundingRateHistory", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallIncremental("fetchFundingRateHistory", this::fetchFundingRateHistory, symbol, since, limit, paramsPaginate, "page", 25L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallIncremental("fetchFundingRateHistory", this::fetchFundingRateHistory, symbol, since, limit, paramsPaginate, "page", 25L)).join()), FundingRateHistory.class, FundingRateHistory::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         String symbolResolved = null;
@@ -718,7 +678,7 @@ public class Modetrade extends ModetradeApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> result = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
+        List<Object> result = this.safeList(data, "rows", new ArrayList<Object>());
         List<Object> rates = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (result).size()); i++) {
             Object entry = ((result) == null || (i) < 0 || (i) >= (result).size() ? null : (result).get(i));
@@ -732,7 +692,7 @@ public class Modetrade extends ModetradeApi {
             _m2.put("datetime", this.iso8601(timestamp));
             (rates).add(_m2);
         }
-        return this.filterBySymbolSinceLimit(this.sortBy(rates, "timestamp"), symbolResolved, since, limit, false);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(this.sortBy(rates, "timestamp"), symbolResolved, since, limit, false), FundingRateHistory.class, FundingRateHistory::new);
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -788,27 +748,22 @@ public class Modetrade extends ModetradeApi {
     }
 
     /**
-     * @method
-     * @name modetrade#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-info-for-one-symbol
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.v1PublicGetPublicFuturesSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PublicGetPublicFuturesSymbol(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
@@ -824,29 +779,25 @@ public class Modetrade extends ModetradeApi {
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("timestamp", timestamp);
         Map<String, Object> ticker = this.extend(_m0, data);
-        return this.parseTicker(ticker, market);
+        return new Ticker(this.parseTicker(ticker, market));
     }
 
     /**
-     * @method
-     * @name modetrade#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-info-for-all-symbols
      * @param {string[]} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Map<String, Object> response = (this.v1PublicGetPublicFutures(parameters)).join();
+        Map<String, Object> response = (this.v1PublicGetPublicFutures(params)).join();
         //
         //     {
         //         "success": true,
@@ -862,7 +813,7 @@ public class Modetrade extends ModetradeApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
         Long timestamp = this.safeInteger(response, "timestamp");
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (rows).size()); i++) {
@@ -874,9 +825,9 @@ public class Modetrade extends ModetradeApi {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("timestamp", timestamp);
             Map<String, Object> ticker = this.extend(_m0, row);
-            (result).add(this.parseTicker(ticker, (Map<String, Object>) null));
+            (result).add(this.parseTicker(ticker, null));
         }
-        return this.filterByArrayTickers(result, "symbol", symbolsNormalized);
+        return new Tickers(this.filterByArrayTickers(result, "symbol", symbolsNormalized));
     }
 
     public Map<String, Object> parseOpenInterest(Object interest, Map<String, Object> market) {
@@ -908,57 +859,51 @@ public class Modetrade extends ModetradeApi {
     }
 
     /**
-     * @method
-     * @name modetrade#fetchOpenInterest
      * @description retrieves the open interest of a contract trading pair
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-info-for-one-symbol
      * @param {string} symbol unified CCXT market symbol
      * @param {object} [params] exchange specific parameters
-     * @returns {object} an [open interest structure]{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, parameters)).thenApply(OpenInterest::new);
+    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, params));
     }
 
-    private Object fetchOpenInterestCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OpenInterest fetchOpenInterestCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.v1PublicGetPublicFuturesSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PublicGetPublicFuturesSymbol(this.extend(request, params))).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
         Long timestamp = this.safeInteger(response, "timestamp");
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("timestamp", timestamp);
         Map<String, Object> interest = this.extend(_m0, data);
-        return this.parseOpenInterest(interest, market);
+        return new OpenInterest(this.parseOpenInterest(interest, market));
     }
 
     /**
-     * @method
-     * @name modetrade#fetchOpenInterests
      * @description retrieves the open interest for a list of contract trading pairs
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-market-info-for-all-symbols
      * @param {string[]} [symbols] a list of unified CCXT market symbols
      * @param {object} [params] exchange specific parameters
-     * @returns {object} a dictionary of [open interest structures]{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    public CompletableFuture<OpenInterests> fetchOpenInterests(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestsCore(symbols, parameters)).thenApply(OpenInterests::new);
+    public CompletableFuture<OpenInterests> fetchOpenInterests(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestsCore(symbols, params));
     }
 
-    private Object fetchOpenInterestsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OpenInterests fetchOpenInterestsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Map<String, Object> response = (this.v1PublicGetPublicFutures(parameters)).join();
+        Map<String, Object> response = (this.v1PublicGetPublicFutures(params)).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
         Long timestamp = this.safeInteger(response, "timestamp");
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (rows).size()); i++) {
@@ -970,9 +915,9 @@ public class Modetrade extends ModetradeApi {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("timestamp", timestamp);
             Map<String, Object> interest = this.extend(_m0, row);
-            (result).add(this.parseOpenInterest(interest, (Map<String, Object>) null));
+            (result).add(this.parseOpenInterest(interest, null));
         }
-        return this.indexBy(this.filterByArray(result, "symbol", symbolsNormalized, false), "symbol");
+        return new OpenInterests(this.indexBy(this.filterByArray(result, "symbol", symbolsNormalized, false), "symbol"));
     }
 
     public Map<String, Object> parseIncome(Map<String, Object> income, Map<String, Object> market) {
@@ -1009,34 +954,29 @@ public class Modetrade extends ModetradeApi {
     }
 
     /**
-     * @method
-     * @name modetrade#fetchFundingHistory
      * @description fetch the history of funding payments paid and received on this account
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-funding-fee-history
-     * @param {string} [symbol] unified market symbol
      * @param {int} [since] the earliest time in ms to fetch funding history for
      * @param {int} [limit] the maximum number of funding history structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
-    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingHistory::new).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingHistory> fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchFundingHistory", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallIncremental("fetchFundingHistory", this::fetchFundingHistory, symbol, since, limit, paramsPaginate, "page", 500L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallIncremental("fetchFundingHistory", this::fetchFundingHistory, symbol, since, limit, paramsPaginate, "page", 500L)).join()), FundingHistory.class, FundingHistory::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
@@ -1077,28 +1017,25 @@ public class Modetrade extends ModetradeApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
-        return this.parseIncomes(rows, market, since, limit);
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseIncomes(rows, market, since, limit), FundingHistory.class, FundingHistory::new);
     }
 
     /**
-     * @method
-     * @name modetrade#fetchTradingFees
      * @description fetch the trading fees for multiple markets
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-account-information
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
-    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(parameters)).thenApply(TradingFees::new);
+    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(params));
     }
 
-    private Object fetchTradingFeesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFees fetchTradingFeesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.v1PrivateGetClientInfo(parameters)).join();
+        Map<String, Object> response = (this.v1PrivateGetClientInfo(params)).join();
         //
         // {
         //     "success": true,
@@ -1144,25 +1081,19 @@ public class Modetrade extends ModetradeApi {
                 (result).put(symbol, _m0);
             }
         }
-        return result;
+        return new TradingFees(result);
     }
 
     /**
-     * @method
-     * @name modetrade#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/orderbook-snapshot
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1172,7 +1103,7 @@ public class Modetrade extends ModetradeApi {
         if (((limit) != null)) {
             (request).put("max_level", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 1000L));
         }
-        Map<String, Object> response = (this.v1PrivateGetOrderbookSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PrivateGetOrderbookSymbol(this.extend(request, params))).join();
         //
         // {
         //     "success": true,
@@ -1192,7 +1123,7 @@ public class Modetrade extends ModetradeApi {
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
         Long timestamp = this.safeInteger(data, "timestamp");
-        return this.parseOrderBook(data, symbol, timestamp, "bids", "asks", "price", "quantity", null);
+        return new OrderBook(this.parseOrderBook(data, symbol, timestamp, "bids", "asks", "price", "quantity", null));
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -1200,24 +1131,18 @@ public class Modetrade extends ModetradeApi {
     }
 
     /**
-     * @method
-     * @name modetrade#fetchOHLCV
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/public/get-kline
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] max=1000, max=100 when since is defined and is less than (now - (999 * (timeframe in ms)))
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1228,7 +1153,7 @@ public class Modetrade extends ModetradeApi {
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 1000L));
         }
-        Map<String, Object> response = (this.v1PrivateGetKline(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PrivateGetKline(this.extend(request, params))).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
         //
         // {
@@ -1250,8 +1175,8 @@ public class Modetrade extends ModetradeApi {
         //     }
         // }
         //
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
-        return this.parseOHLCVs(rows, market, timeframe, since, limit, false);
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOHLCVs(rows, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
     }
 
     public Order parseOrder(Map<String, Object> order, Map<String, Object> market) {
@@ -1321,18 +1246,18 @@ public class Modetrade extends ModetradeApi {
         String remaining = Precise.stringSub(cost, filled);
         Double fee = this.safeNumber2(order, "total_fee", "totalFee", null);
         String feeCurrency = this.safeString2(order, "fee_asset", "feeAsset");
-        List<Object> transactions = (List<Object>) (Object) (this.safeList(order, "Transactions", (List<Object>) null));
+        List<Object> transactions = this.safeList(order, "Transactions", null);
         Double triggerPrice = this.safeNumber(order, "triggerPrice", null);
         Double takeProfitPrice = null;
         Double stopLossPrice = null;
-        List<Object> childOrders = (List<Object>) (Object) (this.safeList(order, "childOrders", (List<Object>) null));
+        List<Object> childOrders = this.safeList(order, "childOrders", null);
         if (((childOrders) != null)) {
-            Map<String, Object> first = this.safeDict(childOrders, 0L, (Map<String, Object>) null);
-            List<Object> innerChildOrders = (List<Object>) (Object) (this.safeList(first, "childOrders", new ArrayList<Object>()));
+            Map<String, Object> first = this.safeDict(childOrders, 0L, null);
+            List<Object> innerChildOrders = this.safeList(first, "childOrders", new ArrayList<Object>());
             Long innerChildOrdersLength = Long.valueOf((long) (innerChildOrders).size());
             if (((innerChildOrdersLength) != null && ((innerChildOrdersLength).longValue() > (0L)))) {
-                Map<String, Object> takeProfitOrder = this.safeDict(innerChildOrders, 0L, (Map<String, Object>) null);
-                Map<String, Object> stopLossOrder = this.safeDict(innerChildOrders, 1L, (Map<String, Object>) null);
+                Map<String, Object> takeProfitOrder = this.safeDict(innerChildOrders, 0L, null);
+                Map<String, Object> stopLossOrder = this.safeDict(innerChildOrders, 1L, null);
                 takeProfitPrice = this.safeNumber(takeProfitOrder, "triggerPrice", null);
                 stopLossPrice = this.safeNumber(stopLossOrder, "triggerPrice", null);
             }
@@ -1412,8 +1337,8 @@ public class Modetrade extends ModetradeApi {
         return this.safeStringLower(types, type, type);
     }
 
-    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((side) == null)) {
             throw new ArgumentsRequired((this.id + " requires a side argument"));
         }
@@ -1421,19 +1346,14 @@ public class Modetrade extends ModetradeApi {
             throw new ArgumentsRequired((this.id + " requires a type argument"));
         }
         /**
-         * @method
-         * @ignore
-         * @name modetrade#createOrderRequest
          * @description helper function to build the request
-         * @param {string} symbol unified symbol of the market to create an order in
          * @param {string} type 'market' or 'limit'
          * @param {string} side 'buy' or 'sell'
          * @param {float} amount how much you want to trade in units of the base currency
          * @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {object} request to be sent to the exchange
          */
-        Boolean reduceOnly = this.safeBool2(parameters, "reduceOnly", "reduce_only", null);
+        Boolean reduceOnly = this.safeBool2(params, "reduceOnly", "reduce_only", null);
         String orderType = (type).toUpperCase();
         Map<String, Object> market = this.market(symbol);
         if (((side) == null)) {
@@ -1443,17 +1363,17 @@ public class Modetrade extends ModetradeApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("side", orderSide);
-        String triggerPrice = this.safeString2(parameters, "triggerPrice", "stopPrice");
-        Map<String, Object> stopLoss = this.safeDict(parameters, "stopLoss", (Map<String, Object>) null);
-        Map<String, Object> takeProfit = this.safeDict(parameters, "takeProfit", (Map<String, Object>) null);
-        Boolean hasStopLoss = (((((stopLoss) != null))) || ((((this.safeString(parameters, "stopLoss")) != null))));
-        Boolean hasTakeProfit = (((((takeProfit) != null))) || ((((this.safeString(parameters, "takeProfit")) != null))));
-        String algoType = this.safeString(parameters, "algoType");
-        List<Object> paramsChildOrders = (List<Object>) (Object) (this.safeList(parameters, "childOrders", (List<Object>) null));
+        String triggerPrice = this.safeString2(params, "triggerPrice", "stopPrice");
+        Map<String, Object> stopLoss = this.safeDict(params, "stopLoss", null);
+        Map<String, Object> takeProfit = this.safeDict(params, "takeProfit", null);
+        Boolean hasStopLoss = (((((stopLoss) != null))) || ((((this.safeString(params, "stopLoss")) != null))));
+        Boolean hasTakeProfit = (((((takeProfit) != null))) || ((((this.safeString(params, "takeProfit")) != null))));
+        String algoType = this.safeString(params, "algoType");
+        List<Object> paramsChildOrders = this.safeList(params, "childOrders", null);
         Boolean isConditional = ((((((((triggerPrice) != null)) || (Boolean.TRUE.equals(hasStopLoss)))) || (Boolean.TRUE.equals(hasTakeProfit)))) || ((((paramsChildOrders) != null))));
         Boolean isMarket = java.util.Objects.equals(orderType, "MARKET");
-        String timeInForce = this.safeStringLower(parameters, "timeInForce");
-        Boolean postOnly = this.isPostOnly(isMarket, false, parameters);
+        String timeInForce = this.safeStringLower(params, "timeInForce");
+        Boolean postOnly = this.isPostOnly(isMarket, false, params);
         String orderQtyKey = "order_quantity";
         if (Boolean.TRUE.equals(isConditional)) {
             orderQtyKey = "quantity";
@@ -1487,7 +1407,7 @@ public class Modetrade extends ModetradeApi {
         } else if (!java.util.Objects.equals(algoType, "POSITIONAL_TP_SL")) {
             (request).put(orderQtyKey, this.amountToPrecision(symbol, amount));
         }
-        String clientOrderId = this.safeStringN(parameters, new ArrayList<String>(Arrays.asList("clOrdID", "clientOrderId", "client_order_id")));
+        String clientOrderId = this.safeStringN(params, new ArrayList<String>(Arrays.asList("clOrdID", "clientOrderId", "client_order_id")));
         if (((clientOrderId) != null)) {
             (request).put("client_order_id", clientOrderId);
         }
@@ -1507,7 +1427,7 @@ public class Modetrade extends ModetradeApi {
                 closeSide = "SELL";
             }
             if (Boolean.TRUE.equals(hasStopLoss)) {
-                Double stopLossScalar = this.safeNumber(parameters, "stopLoss", null);
+                Double stopLossScalar = this.safeNumber(params, "stopLoss", null);
                 Double stopLossLimit = this.safeNumber(stopLoss, "price", null);
                 Double stopLossTrigger = this.safeNumber(stopLoss, "triggerPrice", this.safeNumber(stopLoss, "price", stopLossScalar));
                 Map<String, Object> stopLossOrder = new HashMap<String, Object>();
@@ -1523,7 +1443,7 @@ public class Modetrade extends ModetradeApi {
                 (childOrders).add(stopLossOrder);
             }
             if (Boolean.TRUE.equals(hasTakeProfit)) {
-                Double takeProfitScalar = this.safeNumber(parameters, "takeProfit", null);
+                Double takeProfitScalar = this.safeNumber(params, "takeProfit", null);
                 Double takeProfitLimit = this.safeNumber(takeProfit, "price", null);
                 Double takeProfitTrigger = this.safeNumber(takeProfit, "triggerPrice", this.safeNumber(takeProfit, "price", takeProfitScalar));
                 Map<String, Object> takeProfitOrder = new HashMap<String, Object>();
@@ -1541,22 +1461,18 @@ public class Modetrade extends ModetradeApi {
             (outterOrder).put("child_orders", childOrders);
             (request).put("child_orders", new ArrayList<Object>(Arrays.asList(outterOrder)));
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("reduceOnly", "reduce_only", "clOrdID", "clientOrderId", "client_order_id", "postOnly", "timeInForce", "stopPrice", "triggerPrice", "stopLoss", "takeProfit")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("reduceOnly", "reduce_only", "clOrdID", "clientOrderId", "client_order_id", "postOnly", "timeInForce", "stopPrice", "triggerPrice", "stopLoss", "takeProfit")));
         return this.extend(request, paramsOmitted);
     }
 
     /**
-     * @method
-     * @name modetrade#createOrder
      * @description create a trade order
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/create-order
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/create-algo-order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.triggerPrice] The price a trigger order is triggered at
      * @param {object} [params.takeProfit] *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered (perpetual swap markets only)
      * @param {float} [params.takeProfit.triggerPrice] take profit trigger price
@@ -1568,22 +1484,21 @@ public class Modetrade extends ModetradeApi {
      * @param {string} [params.timeInForce] 'IOC', 'FOK' or 'PO'
      * @param {object[]} [params.childOrders] *algo order only* a list of child orders passed through to the exchange
      * @param {string} [params.clientOrderId] a unique id for the order
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> request = this.createOrderRequest(symbol, type, side, amount, price, parameters);
-        Map<String, Object> response = (this.submitOrder(request, parameters)).join();
+        Map<String, Object> request = this.createOrderRequest(symbol, type, side, amount, price, params);
+        Map<String, Object> response = (this.submitOrder(request, params)).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", (List<Object>) null));
+        List<Object> rows = this.safeList(data, "rows", null);
         Map<String, Object> orderData = data;
         if (((rows) != null)) {
             // an order with an attached stop loss or take profit answers with
@@ -1595,19 +1510,19 @@ public class Modetrade extends ModetradeApi {
         Map<String, Object> parsedInput = this.extend(orderData, _m0);
         Map<String, Object> order = this.parseOrder(parsedInput, market);
         (order).put("type", type);
-        return order;
+        return new Order(order);
     }
 
-    public CompletableFuture<Map<String, Object>> submitOrder(Map<String, Object> request, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.submitOrderCore(request, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> submitOrder(Map<String, Object> request, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.submitOrderCore(request, params));
     }
 
-    private Object submitOrderCore(Map<String, Object> request, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String triggerPrice = this.safeString2(parameters, "triggerPrice", "stopPrice");
-        Boolean hasStopLoss = (((((this.safeDict(parameters, "stopLoss", (Map<String, Object>) null)) != null))) || ((((this.safeString(parameters, "stopLoss")) != null))));
-        Boolean hasTakeProfit = (((((this.safeDict(parameters, "takeProfit", (Map<String, Object>) null)) != null))) || ((((this.safeString(parameters, "takeProfit")) != null))));
-        List<Object> childOrders = (List<Object>) (Object) (this.safeList(parameters, "childOrders", (List<Object>) null));
+    private Map<String, Object> submitOrderCore(Map<String, Object> request, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String triggerPrice = this.safeString2(params, "triggerPrice", "stopPrice");
+        Boolean hasStopLoss = (((((this.safeDict(params, "stopLoss", null)) != null))) || ((((this.safeString(params, "stopLoss")) != null))));
+        Boolean hasTakeProfit = (((((this.safeDict(params, "takeProfit", null)) != null))) || ((((this.safeString(params, "takeProfit")) != null))));
+        List<Object> childOrders = this.safeList(params, "childOrders", null);
         Boolean isConditional = ((((((((triggerPrice) != null)) || (Boolean.TRUE.equals(hasStopLoss)))) || (Boolean.TRUE.equals(hasTakeProfit)))) || ((((childOrders) != null))));
         if (Boolean.TRUE.equals(isConditional)) {
             //
@@ -1644,26 +1559,22 @@ public class Modetrade extends ModetradeApi {
     }
 
     /**
-     * @method
-     * @name modetrade#createOrders
      * @description *contract only* create a list of trade orders
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/batch-create-order
      * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, params));
     }
 
-    private Object createOrdersCore(List<?> orders, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> createOrdersCore(List<?> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<Object> ordersRequests = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (orders).size()); i++) {
-            Map<String, Object> rawOrder = this.safeDict(orders, i, (Map<String, Object>) null);
+            Map<String, Object> rawOrder = this.safeDict(orders, i, null);
             String marketId = this.safeString(rawOrder, "symbol");
             if (((marketId) == null)) {
                 throw new ArgumentsRequired((this.id + " createOrders() requires a symbol for each order"));
@@ -1674,9 +1585,9 @@ public class Modetrade extends ModetradeApi {
             Double price = this.safeNumber(rawOrder, "price", null);
             Map<String, Object> orderParams = this.safeDict(rawOrder, "params", new HashMap<String, Object>());
             String triggerPrice = this.safeString2(orderParams, "triggerPrice", "stopPrice");
-            Map<String, Object> stopLoss = this.safeDict(orderParams, "stopLoss", (Map<String, Object>) null);
-            Map<String, Object> takeProfit = this.safeDict(orderParams, "takeProfit", (Map<String, Object>) null);
-            List<Object> childOrders = (List<Object>) (Object) (this.safeList(orderParams, "childOrders", (List<Object>) null));
+            Map<String, Object> stopLoss = this.safeDict(orderParams, "stopLoss", null);
+            Map<String, Object> takeProfit = this.safeDict(orderParams, "takeProfit", null);
+            List<Object> childOrders = this.safeList(orderParams, "childOrders", null);
             Boolean isConditional = ((((((((triggerPrice) != null)) || (((stopLoss) != null)))) || (((takeProfit) != null)))) || ((((childOrders) != null))));
             if (Boolean.TRUE.equals(isConditional)) {
                 throw new NotSupported((this.id + " createOrders() only support non-stop order"));
@@ -1686,7 +1597,7 @@ public class Modetrade extends ModetradeApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("orders", ordersRequests);
-        Map<String, Object> response = (this.v1PrivatePostBatchOrder(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PrivatePostBatchOrder(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
@@ -1705,45 +1616,39 @@ public class Modetrade extends ModetradeApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
-        return this.parseOrders(rows, null, null, null, new HashMap<String, Object>());
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(rows, null, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name modetrade#editOrder
      * @description edit a trade order
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/edit-order
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/edit-algo-order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.triggerPrice] The price a trigger order is triggered at
      * @param {float} [params.stopLossPrice] price to trigger stop-loss orders
      * @param {float} [params.takeProfitPrice] price to trigger take-profit orders
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("order_id", id);
-        String triggerPrice = this.safeStringN(parameters, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice", "takeProfitPrice", "stopLossPrice")));
+        String triggerPrice = this.safeStringN(params, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice", "takeProfitPrice", "stopLossPrice")));
         if (((triggerPrice) != null)) {
             (request).put("triggerPrice", this.priceToPrecision(symbol, triggerPrice));
         }
-        List<Object> childOrders = (List<Object>) (Object) (this.safeList(parameters, "childOrders", (List<Object>) null));
+        List<Object> childOrders = this.safeList(params, "childOrders", null);
         Boolean isConditional = (((((triggerPrice) != null))) || ((((childOrders) != null))));
         String orderQtyKey = "order_quantity";
         if (Boolean.TRUE.equals(isConditional)) {
@@ -1759,12 +1664,12 @@ public class Modetrade extends ModetradeApi {
         if (((amount) != null)) {
             (request).put(orderQtyKey, this.amountToPrecision(symbol, amount));
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("stopPrice", "triggerPrice", "takeProfitPrice", "stopLossPrice", "trailingTriggerPrice", "trailingAmount", "trailingPercent")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("stopPrice", "triggerPrice", "takeProfitPrice", "stopLossPrice", "trailingTriggerPrice", "trailingAmount", "trailingPercent")));
         if (Boolean.TRUE.equals(isConditional)) {
             Map<String, Object> algoResponse = (this.v1PrivatePutAlgoOrder(this.extend(request, paramsOmitted))).join();
             Map<String, Object> algoData = this.safeDict(algoResponse, "data", new HashMap<String, Object>());
             (algoData).put("timestamp", this.safeInteger(algoResponse, "timestamp"));
-            return this.parseOrder(algoData, market);
+            return new Order(this.parseOrder(algoData, market));
         } else {
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
             if (((side) != null)) {
@@ -1802,40 +1707,34 @@ public class Modetrade extends ModetradeApi {
             //
             Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
             (data).put("timestamp", this.safeInteger(response, "timestamp"));
-            return this.parseOrder(data, market);
+            return new Order(this.parseOrder(data, market));
         }
     }
 
     /**
-     * @method
-     * @name modetrade#cancelOrder
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-order
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-order-by-client_order_id
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-algo-order
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-algo-order-by-client_order_id
      * @description cancels an open order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] whether the order is a stop/algo order
      * @param {string} [params.clientOrderId] a unique id for the order
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Boolean trigger = this.safeBool2(parameters, "stop", "trigger", false);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("stop", "trigger")));
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Boolean trigger = this.safeBool2(params, "stop", "trigger", false);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("stop", "trigger")));
         if ((((!(Boolean.TRUE.equals(trigger)))) && ((((symbol) == null))))) {
             throw new ArgumentsRequired((this.id + " cancelOrder() requires a symbol argument"));
         }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -1867,21 +1766,21 @@ public class Modetrade extends ModetradeApi {
             (extendParams).put("id", id);
         }
         if (Boolean.TRUE.equals(trigger)) {
-            return this.extend(this.parseOrder(response, (Map<String, Object>) null), extendParams);
+            return new Order(this.extend(this.parseOrder(response, null), extendParams));
         }
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.extend(this.parseOrder(data, (Map<String, Object>) null), extendParams);
+        return new Order(this.extend(this.parseOrder(data, null), extendParams));
     }
 
-    public CompletableFuture<Map<String, Object>> requestOrderCancellation(String id, String clientOrderId, Boolean trigger, Map<String, Object> request, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.requestOrderCancellationCore(id, clientOrderId, trigger, request, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> requestOrderCancellation(String id, String clientOrderId, Boolean trigger, Map<String, Object> request, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.requestOrderCancellationCore(id, clientOrderId, trigger, request, params));
     }
 
-    private Object requestOrderCancellationCore(String id, String clientOrderId, Boolean trigger, Map<String, Object> request, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> requestOrderCancellationCore(String id, String clientOrderId, Boolean trigger, Map<String, Object> request, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((clientOrderId) != null)) {
             (request).put("client_order_id", clientOrderId);
-            Map<String, Object> paramsClientOrder = this.omit(parameters, new ArrayList<String>(Arrays.asList("clOrdID", "clientOrderId", "client_order_id")));
+            Map<String, Object> paramsClientOrder = this.omit(params, new ArrayList<String>(Arrays.asList("clOrdID", "clientOrderId", "client_order_id")));
             if (java.util.Objects.equals(trigger, true)) {
                 return (this.v1PrivateDeleteAlgoClientOrder(this.extend(request, paramsClientOrder))).join();
             }
@@ -1889,41 +1788,36 @@ public class Modetrade extends ModetradeApi {
         }
         (request).put("order_id", id);
         if (java.util.Objects.equals(trigger, true)) {
-            return (this.v1PrivateDeleteAlgoOrder(this.extend(request, parameters))).join();
+            return (this.v1PrivateDeleteAlgoOrder(this.extend(request, params))).join();
         }
-        return (this.v1PrivateDeleteOrder(this.extend(request, parameters))).join();
+        return (this.v1PrivateDeleteOrder(this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name modetrade#cancelOrders
      * @description cancel multiple orders
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/batch-cancel-orders
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/batch-cancel-orders-by-client_order_id
      * @param {string[]} ids order ids
-     * @param {string} [symbol] unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string[]} [params.client_order_ids] max length 10 e.g. ["my_id_1","my_id_2"], encode the double quotes. No space after comma
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, params));
     }
 
-    private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<String> clientOrderIds = (List<String>) (Object) (this.safeListN(parameters, new ArrayList<String>(Arrays.asList("clOrdIDs", "clientOrderIds", "client_order_ids")), null));
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("clOrdIDs", "clientOrderIds", "client_order_ids")));
+        List<String> clientOrderIds = (List<String>) (Object) (this.safeListN(params, new ArrayList<String>(Arrays.asList("clOrdIDs", "clientOrderIds", "client_order_ids")), null));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("clOrdIDs", "clientOrderIds", "client_order_ids")));
         Map<String, Object> request = new HashMap<String, Object>();
         if (((clientOrderIds) != null)) {
             (request).put("client_order_ids", String.join(",", clientOrderIds));
             Map<String, Object> clientResponse = (this.v1PrivateDeleteClientBatchOrder(this.extend(request, paramsOmitted))).join();
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("info", clientResponse);
-            return new ArrayList<Object>(Arrays.asList(this.safeOrder(_m0, null)));
+            return new ArrayList<Order>(Arrays.asList(this.safeOrder(_m0, null)));
         }
         (request).put("order_ids", String.join(",", ids));
         //
@@ -1938,31 +1832,26 @@ public class Modetrade extends ModetradeApi {
         Map<String, Object> response = (this.v1PrivateDeleteBatchOrder(this.extend(request, paramsOmitted))).join();
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("info", response);
-        return new ArrayList<Object>(Arrays.asList(this.safeOrder(_m1, null)));
+        return new ArrayList<Order>(Arrays.asList(this.safeOrder(_m1, null)));
     }
 
     /**
-     * @method
-     * @name modetrade#cancelAllOrders
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-all-pending-algo-orders
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/cancel-all-pending-orders
      * @description cancel all open orders in a market
-     * @param {string} [symbol] unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] whether the order is a stop/algo order
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Boolean trigger = this.safeBool2(parameters, "stop", "trigger", null);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("stop", "trigger")));
+        Boolean trigger = this.safeBool2(params, "stop", "trigger", null);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("stop", "trigger")));
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
             Map<String, Object> market = this.market(symbol);
@@ -1987,44 +1876,39 @@ public class Modetrade extends ModetradeApi {
             Map<String, Object> algoResponse = (this.v1PrivateDeleteAlgoOrders(this.extend(request, paramsOmitted))).join();
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("info", algoResponse);
-            return new ArrayList<Object>(Arrays.asList(this.safeOrder(_m0, null)));
+            return new ArrayList<Order>(Arrays.asList(this.safeOrder(_m0, null)));
         }
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("info", (this.v1PrivateDeleteOrders(this.extend(request, paramsOmitted))).join());
-        return new ArrayList<Object>(Arrays.asList(this.safeOrder(_m1, null)));
+        return new ArrayList<Order>(Arrays.asList(this.safeOrder(_m1, null)));
     }
 
     /**
-     * @method
-     * @name modetrade#fetchOrder
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-order-by-order_id
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-order-by-client_order_id
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-order-by-order_id
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-order-by-client_order_id
      * @description fetches information on an order made by the user
      * @param {string} id the order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] whether the order is a stop/algo order
      * @param {string} [params.clientOrderId] a unique id for the order
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Boolean trigger = this.safeBool2(parameters, "stop", "trigger", false);
-        String clientOrderId = this.safeStringN(parameters, new ArrayList<String>(Arrays.asList("clOrdID", "clientOrderId", "client_order_id")));
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("stop", "trigger", "clOrdID", "clientOrderId", "client_order_id")));
+        Boolean trigger = this.safeBool2(params, "stop", "trigger", false);
+        String clientOrderId = this.safeStringN(params, new ArrayList<String>(Arrays.asList("clOrdID", "clientOrderId", "client_order_id")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("stop", "trigger", "clOrdID", "clientOrderId", "client_order_id")));
         Map<String, Object> response = (this.requestOrderDetails(id, clientOrderId, java.util.Objects.equals(trigger, true), paramsOmitted)).join();
         //
         // {
@@ -2054,66 +1938,60 @@ public class Modetrade extends ModetradeApi {
         // }
         //
         Map<String, Object> orders = this.safeDict(response, "data", response);
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), orders), market);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), orders), market));
     }
 
-    public CompletableFuture<Map<String, Object>> requestOrderDetails(String id, String clientOrderId, Boolean trigger, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.requestOrderDetailsCore(id, clientOrderId, trigger, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> requestOrderDetails(String id, String clientOrderId, Boolean trigger, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.requestOrderDetailsCore(id, clientOrderId, trigger, params));
     }
 
-    private Object requestOrderDetailsCore(String id, String clientOrderId, Boolean trigger, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> requestOrderDetailsCore(String id, String clientOrderId, Boolean trigger, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         if ((((((clientOrderId) != null))) && ((!java.util.Objects.equals(clientOrderId, ""))))) {
             (request).put("client_order_id", clientOrderId);
             if (java.util.Objects.equals(trigger, true)) {
-                return (this.v1PrivateGetAlgoClientOrderClientOrderId(this.extend(request, parameters))).join();
+                return (this.v1PrivateGetAlgoClientOrderClientOrderId(this.extend(request, params))).join();
             }
-            return (this.v1PrivateGetClientOrderClientOrderId(this.extend(request, parameters))).join();
+            return (this.v1PrivateGetClientOrderClientOrderId(this.extend(request, params))).join();
         }
         (request).put("oid", id);
         if (java.util.Objects.equals(trigger, true)) {
-            return (this.v1PrivateGetAlgoOrderOid(this.extend(request, parameters))).join();
+            return (this.v1PrivateGetAlgoOrderOid(this.extend(request, params))).join();
         }
-        return (this.v1PrivateGetOrderOid(this.extend(request, parameters))).join();
+        return (this.v1PrivateGetOrderOid(this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name modetrade#fetchOrders
      * @description fetches information on multiple orders made by the user
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-orders
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-orders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve, max 500, or max 100 when params.trigger (or the legacy params.stop) is true
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] whether the order is a stop/algo order
      * @param {boolean} [params.is_triggered] whether the order has been triggered (false by default)
      * @param {string} [params.side] 'buy' or 'sell'
      * @param {boolean} [params.paginate] set to true if you want to fetch orders with pagination
      * @param {int} params.until timestamp in ms of the latest order to fetch
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Boolean isTrigger = this.safeBool2(parameters, "stop", "trigger", false);
+        Boolean isTrigger = this.safeBool2(params, "stop", "trigger", false);
         Long maxLimit = Long.valueOf((((Boolean.TRUE.equals(isTrigger))) ? (100L) : (500L)));
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOrders", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallIncremental("fetchOrders", this::fetchOrders, symbol, since, limit, paramsPaginate, "page", maxLimit)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallIncremental("fetchOrders", this::fetchOrders, symbol, since, limit, paramsPaginate, "page", maxLimit)).join()), Order.class, Order::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> paramsOmitted = this.omit(paramsPaginate, new ArrayList<String>(Arrays.asList("stop", "trigger")));
         if (((symbol) != null)) {
             market = this.market(symbol);
@@ -2136,8 +2014,8 @@ public class Modetrade extends ModetradeApi {
         if (Boolean.TRUE.equals(isTrigger)) {
             Map<String, Object> algoResponse = (this.v1PrivateGetAlgoOrders(this.extend(requestUntil, paramsUntil))).join();
             Map<String, Object> algoData = this.safeDict(algoResponse, "data", algoResponse);
-            List<Object> algoOrders = (List<Object>) (Object) (this.safeList(algoData, "rows", new ArrayList<Object>()));
-            return this.parseOrders(algoOrders, market, since, limit, new HashMap<String, Object>());
+            List<Object> algoOrders = this.safeList(algoData, "rows", new ArrayList<Object>());
+            return BaseExchange.toArray(this.parseOrders(algoOrders, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
         }
         Map<String, Object> response = (this.v1PrivateGetOrders(this.extend(requestUntil, paramsUntil))).join();
         //
@@ -2175,102 +2053,82 @@ public class Modetrade extends ModetradeApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", response);
-        List<Object> orders = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
-        return this.parseOrders(orders, market, since, limit, new HashMap<String, Object>());
+        List<Object> orders = this.safeList(data, "rows", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(orders, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name modetrade#fetchOpenOrders
      * @description fetches information on multiple orders made by the user
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-orders
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-orders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve, max 500, or max 100 when params.trigger (or the legacy params.stop) is true
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] whether the order is a stop/algo order
      * @param {boolean} [params.is_triggered] whether the order has been triggered (false by default)
      * @param {string} [params.side] 'buy' or 'sell'
      * @param {int} params.until timestamp in ms of the latest order to fetch
      * @param {boolean} [params.paginate] set to true if you want to fetch orders with pagination
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("status", "INCOMPLETE");
-        Map<String, Object> extendedParams = this.extend(parameters, _m0);
+        Map<String, Object> extendedParams = this.extend(params, _m0);
         return (this.fetchOrders(symbol, since, limit, extendedParams)).join();
     }
 
     /**
-     * @method
-     * @name modetrade#fetchClosedOrders
      * @description fetches information on multiple orders made by the user
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-orders
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-algo-orders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve, max 500, or max 100 when params.trigger (or the legacy params.stop) is true
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] whether the order is a stop/algo order
      * @param {boolean} [params.is_triggered] whether the order has been triggered (false by default)
      * @param {string} [params.side] 'buy' or 'sell'
      * @param {int} params.until timestamp in ms of the latest order to fetch
      * @param {boolean} [params.paginate] set to true if you want to fetch orders with pagination
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("status", "COMPLETED");
-        Map<String, Object> extendedParams = this.extend(parameters, _m0);
+        Map<String, Object> extendedParams = this.extend(params, _m0);
         return (this.fetchOrders(symbol, since, limit, extendedParams)).join();
     }
 
     /**
-     * @method
-     * @name modetrade#fetchOrderTrades
      * @description fetch all the trades made from a single order
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-all-trades-of-specific-order
-     * @param {string} id order id
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, params));
     }
 
-    private Object fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("oid", id);
-        Map<String, Object> response = (this.v1PrivateGetOrderOidTrades(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PrivateGetOrderOidTrades(this.extend(request, params))).join();
         //
         // {
         //     "success": true,
@@ -2293,40 +2151,33 @@ public class Modetrade extends ModetradeApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> trades = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
-        return this.parseTrades(trades, market, since, limit, parameters);
+        List<Object> trades = this.safeList(data, "rows", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, params), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name modetrade#fetchMyTrades
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-trades
      * @description fetch all trades made by the user
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.paginate] set to true if you want to fetch trades with pagination
      * @param {int} params.until timestamp in ms of the latest trade to fetch
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchMyTrades", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallIncremental("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, "page", 500L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallIncremental("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, "page", 500L)).join()), Trade.class, Trade::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
@@ -2370,16 +2221,16 @@ public class Modetrade extends ModetradeApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> trades = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
-        return this.parseTrades(trades, market, since, limit, paramsUntil);
+        List<Object> trades = this.safeList(data, "rows", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, paramsUntil), Trade.class, Trade::new);
     }
 
     public Balances parseBalance(Map<String, Object> response) {
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
-        List<Object> balances = (List<Object>) (Object) (this.safeList(response, "holding", new ArrayList<Object>()));
+        List<Object> balances = this.safeList(response, "holding", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (balances).size()); i++) {
-            Map<String, Object> balance = this.safeDict(balances, i, (Map<String, Object>) null);
+            Map<String, Object> balance = this.safeDict(balances, i, null);
             String code = this.safeCurrencyCode(this.safeString(balance, "token"), null);
             Map<String, Object> account = this.account();
             (account).put("total", this.safeString(balance, "holding"));
@@ -2392,23 +2243,19 @@ public class Modetrade extends ModetradeApi {
     }
 
     /**
-     * @method
-     * @name modetrade#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-current-holding
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.v1PrivateGetClientHolding(parameters)).join();
+        Map<String, Object> response = (this.v1PrivateGetClientHolding(params)).join();
         //
         // {
         //     "success": true,
@@ -2425,20 +2272,20 @@ public class Modetrade extends ModetradeApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseBalance(data);
+        return new Balances(this.parseBalance(data));
     }
 
-    public CompletableFuture<List<Object>> getAssetHistoryRows(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.getAssetHistoryRowsCore(code, since, limit, parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> getAssetHistoryRows(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.getAssetHistoryRowsCore(code, since, limit, params));
     }
 
-    private Object getAssetHistoryRowsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> getAssetHistoryRowsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("token", this.safeString(currency, "id"));
@@ -2449,8 +2296,8 @@ public class Modetrade extends ModetradeApi {
         if (((limit) != null)) {
             (request).put("size", limit);
         }
-        String transactionType = this.safeString(parameters, "type");
-        Map<String, Object> paramsOmitted = this.omit(parameters, "type");
+        String transactionType = this.safeString(params, "type");
+        Map<String, Object> paramsOmitted = this.omit(params, "type");
         if (((transactionType) != null)) {
             (request).put("type", transactionType);
         }
@@ -2481,7 +2328,7 @@ public class Modetrade extends ModetradeApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(data, "rows", new ArrayList<Object>()));
+        List<Object> rows = this.safeList(data, "rows", new ArrayList<Object>());
         return rows;
     }
 
@@ -2511,7 +2358,7 @@ public class Modetrade extends ModetradeApi {
         }
         Long timestamp = this.safeInteger(item, "created_time");
         Double feeCost = this.parseNumber(this.safeString(item, "fee"));
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((feeCost) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("currency", code);
@@ -2547,28 +2394,24 @@ public class Modetrade extends ModetradeApi {
     }
 
     /**
-     * @method
-     * @name modetrade#fetchLedger
      * @description fetch the history of changes, actions done by the user or operations that altered the balance of the user
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-asset-history
      * @param {string} [code] unified currency code, default is undefined
      * @param {int} [since] timestamp in ms of the earliest ledger entry, default is undefined
      * @param {int} [limit] max number of ledger entries to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
-    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(LedgerEntry::new).collect(Collectors.toList()));
+    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, params));
     }
 
-    private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> rows = (this.getAssetHistoryRows(code, since, limit, parameters)).join();
-        Map<String, Object> currency = (Map<String, Object>) null;
+    private List<LedgerEntry> fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> rows = (this.getAssetHistoryRows(code, since, limit, params)).join();
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
-        return this.parseLedger(rows, currency, since, limit, parameters);
+        return BaseExchange.toArray(this.parseLedger(rows, currency, since, limit, params), LedgerEntry.class, LedgerEntry::new);
     }
 
     public Map<String, Object> parseTransaction(Map<String, Object> transaction, Map<String, Object> currency) {
@@ -2593,7 +2436,7 @@ public class Modetrade extends ModetradeApi {
             movementDirection = "withdrawal";
         }
         Double feeCost = this.parseNumber(this.safeString(transaction, "fee"));
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((feeCost) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("currency", code);
@@ -2642,69 +2485,51 @@ public class Modetrade extends ModetradeApi {
     }
 
     /**
-     * @method
-     * @name modetrade#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-asset-history
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("side", "DEPOSIT");
-        return (this.fetchDepositsWithdrawals(code, since, limit, this.extend(request, parameters))).join();
+        return (this.fetchDepositsWithdrawals(code, since, limit, this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name modetrade#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-asset-history
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("side", "WITHDRAW");
-        return (this.fetchDepositsWithdrawals(code, since, limit, this.extend(request, parameters))).join();
+        return (this.fetchDepositsWithdrawals(code, since, limit, this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name modetrade#fetchDepositsWithdrawals
      * @description fetch history of deposits and withdrawals
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-asset-history
      * @param {string} [code] unified currency code for the currency of the deposit/withdrawals, default is undefined
      * @param {int} [since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
      * @param {int} [limit] max number of deposit/withdrawals to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
-        List<Object> rows = (this.getAssetHistoryRows(code, since, limit, this.extend(request, parameters))).join();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        List<Object> rows = (this.getAssetHistoryRows(code, since, limit, this.extend(request, params))).join();
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
@@ -2719,17 +2544,17 @@ public class Modetrade extends ModetradeApi {
         //         "success":true
         //     }
         //
-        Map<String, Object> paramsOmitted = this.omit(parameters, "side");
-        return this.parseTransactions(rows, currency, since, limit, paramsOmitted);
+        Map<String, Object> paramsOmitted = this.omit(params, "side");
+        return BaseExchange.toArray(this.parseTransactions(rows, currency, since, limit, paramsOmitted), Transaction.class, Transaction::new);
     }
 
-    public CompletableFuture<Double> getWithdrawNonce(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.getWithdrawNonceCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.doubleValue() : null);
+    public CompletableFuture<Double> getWithdrawNonce(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.getWithdrawNonceCore(params));
     }
 
-    private Object getWithdrawNonceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.v1PrivateGetWithdrawNonce(parameters)).join();
+    private Double getWithdrawNonceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.v1PrivateGetWithdrawNonce(params)).join();
         //
         //     {
         //         "success": true,
@@ -2759,23 +2584,18 @@ public class Modetrade extends ModetradeApi {
     }
 
     /**
-     * @method
-     * @name modetrade#withdraw
      * @description make a withdrawal
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/create-withdraw-request
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2786,14 +2606,14 @@ public class Modetrade extends ModetradeApi {
         }
         Map<String, Object> currency = this.currency(codeUpper);
         String verifyingContractAddress = this.safeString(this.options, "verifyingContractAddress");
-        String chainId = this.safeString(parameters, "chainId");
+        String chainId = this.safeString(params, "chainId");
         Map<String, Object> currencyNetworks = this.safeDict(currency, "networks", new HashMap<String, Object>());
         Map<String, Object> coinNetwork = (((((chainId) == null))) ? (new HashMap<String, Object>()) : (this.safeDict(currencyNetworks, chainId, new HashMap<String, Object>())));
         Double coinNetworkId = this.safeNumber(coinNetwork, "id", null);
         if (((coinNetworkId) == null)) {
             throw new BadRequest((this.id + " withdraw() require chainId parameter"));
         }
-        Double withdrawNonce = (this.getWithdrawNonce(parameters)).join();
+        Double withdrawNonce = (this.getWithdrawNonce(params)).join();
         Long nonce = this.nonce();
         Map<String, Object> domain = new HashMap<String, Object>();
         domain.put("chainId", chainId);
@@ -2838,7 +2658,7 @@ public class Modetrade extends ModetradeApi {
         request.put("userAddress", address);
         request.put("verifyingContract", verifyingContractAddress);
         request.put("message", withdrawRequest);
-        Map<String, Object> paramsOmitted = this.omit(parameters, "chainId");
+        Map<String, Object> paramsOmitted = this.omit(params, "chainId");
         Map<String, Object> response = (this.v1PrivatePostWithdrawRequest(this.extend(request, paramsOmitted))).join();
         //
         //     {
@@ -2850,7 +2670,7 @@ public class Modetrade extends ModetradeApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseTransaction(data, currency);
+        return new Transaction(this.parseTransaction(data, currency));
     }
 
     public Map<String, Object> parseLeverage(Map<String, Object> leverage, Map<String, Object> market) {
@@ -2865,25 +2685,20 @@ public class Modetrade extends ModetradeApi {
     }
 
     /**
-     * @method
-     * @name modetrade#fetchLeverage
      * @description fetch the set leverage for a market
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-account-information
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [leverage structure]{@link https://docs.ccxt.com/?id=leverage-structure}
      */
-    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, parameters)).thenApply(Leverage::new);
+    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, params));
     }
 
-    private Object fetchLeverageCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Leverage fetchLeverageCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> response = (this.v1PrivateGetClientInfo(parameters)).join();
+        Map<String, Object> response = (this.v1PrivateGetClientInfo(params)).join();
         //
         // {
         //     "success": true,
@@ -2912,25 +2727,20 @@ public class Modetrade extends ModetradeApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseLeverage(data, market);
+        return new Leverage(this.parseLeverage(data, market));
     }
 
     /**
-     * @method
-     * @name modetrade#setLeverage
      * @description set the level of leverage for a market
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/update-leverage-setting
      * @param {int} [leverage] the rate of leverage
-     * @param {string} [symbol] unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, params));
     }
 
-    private Object setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2941,7 +2751,7 @@ public class Modetrade extends ModetradeApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("leverage", leverage);
-        return (this.v1PrivatePostClientLeverage(this.extend(request, parameters))).join();
+        return (this.v1PrivatePostClientLeverage(this.extend(request, params))).join();
     }
 
     public Map<String, Object> parsePosition(Map<String, Object> position, Map<String, Object> market) {
@@ -3015,20 +2825,16 @@ public class Modetrade extends ModetradeApi {
     }
 
     /**
-     * @method
-     * @name modetrade#fetchPosition
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-one-position-info
      * @description fetch data on an open position
      * @param {string} symbol unified market symbol of the market the position is held in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, parameters)).thenApply(Position::new);
+    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, params));
     }
 
-    private Object fetchPositionCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Position fetchPositionCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -3038,7 +2844,7 @@ public class Modetrade extends ModetradeApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.v1PrivateGetPositionSymbol(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PrivateGetPositionSymbol(this.extend(request, params))).join();
         //
         // {
         //     "success": true,
@@ -3066,28 +2872,23 @@ public class Modetrade extends ModetradeApi {
         // }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parsePosition(data, market);
+        return new Position(this.parsePosition(data, market));
     }
 
     /**
-     * @method
-     * @name modetrade#fetchPositions
      * @description fetch all open positions
      * @see https://orderly.network/docs/build-on-omnichain/restful-api/private/get-all-positions-info
-     * @param {string[]} [symbols] list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.v1PrivateGetPositions(parameters)).join();
+        Map<String, Object> response = (this.v1PrivateGetPositions(params)).join();
         //
         // {
         //     "success": true,
@@ -3127,27 +2928,27 @@ public class Modetrade extends ModetradeApi {
         // }
         //
         Map<String, Object> result = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> positions = (List<Object>) (Object) (this.safeList(result, "rows", new ArrayList<Object>()));
-        return this.parsePositions(positions, symbols, new HashMap<String, Object>());
+        List<Object> positions = this.safeList(result, "rows", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parsePositions(positions, symbols, new HashMap<String, Object>()), Position.class, Position::new);
     }
 
     public Long nonce() {
         return this.milliseconds();
     }
 
-    public Map<String, Object> sign(String path, List<String> section, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> section, String method, Object params) {
         if (section == null) { section = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String version = ((section) == null || (0) < 0 || (0) >= (section).size() ? null : (section).get(0));
         String access = ((section) == null || (1) < 0 || (1) >= (section).size() ? null : (section).get(1));
-        String pathWithParams = this.implodeParams(path, parameters);
+        String pathWithParams = this.implodeParams(path, params);
         String apiUrl = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), access);
         if (((apiUrl) == null)) {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
         }
         String url = (((apiUrl + "/") + version) + "/");
-        Map<String, Object> paramsSorted = this.keysort(this.omit(parameters, this.extractParams(path)));
+        Map<String, Object> paramsSorted = this.keysort(this.omit(params, this.extractParams(path)));
         if (java.util.Objects.equals(access, "public")) {
             url = (url + pathWithParams);
             if ((((long) (new ArrayList<String>((paramsSorted).keySet())).size()) > (0L))) {
@@ -3162,7 +2963,7 @@ public class Modetrade extends ModetradeApi {
                 if (!(Boolean.TRUE.equals(isSandboxMode))) {
                     String brokerId = this.safeString(this.options, "brokerId", "CCXTMODE");
                     if (java.util.Objects.equals(path, "batch-order")) {
-                        List<Object> ordersList = (List<Object>) (Object) (this.safeList(paramsSorted, "orders", new ArrayList<Object>()));
+                        List<Object> ordersList = this.safeList(paramsSorted, "orders", new ArrayList<Object>());
                         List<Object> taggedOrders = new ArrayList<Object>();
                         for (int i = 0; i < (int) ((long) (ordersList).size()); i++) {
                             Map<String, Object> _m0 = new HashMap<String, Object>();

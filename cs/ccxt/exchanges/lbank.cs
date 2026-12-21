@@ -22,9 +22,7 @@ public partial class lbank : Exchange
     public async override Task<Int64> FetchTime(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple1 = this.handleMarketTypeAndParams("fetchTime", null, parameters);
-        string type = ((string)_tuple1[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple1[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchTime", null, parameters);
         Dictionary<string, object> response = ((((type == "swap"))) ? await this.contractPublicGetCfdOpenApiV1PubGetTime(paramsMarketType) : await this.spotPublicGetTimestamp(paramsMarketType));
         //
         // spot
@@ -104,7 +102,7 @@ public partial class lbank : Exchange
             string id = this.safeString(this.safeDict(chains, 0, new Dictionary<string, object>() {}), "assetCode");
             string code = this.safeCurrencyCode(id);
             Dictionary<string, object> networks = new Dictionary<string, object>() {};
-            for (int j = 0; j < (chains).Count; j++)
+            for (int j = 0; j < ((chains)?.Count ?? 0); j++)
             {
                 IDictionary<string, object> networkEntry = this.safeDict(chains, j);
                 string networkId = this.safeString(networkEntry, "chain");
@@ -306,7 +304,7 @@ public partial class lbank : Exchange
         if (((market != null && market.ContainsKey("swap") ? market["swap"] : null) is true))
         {
             ccxt.Tickers responseForSwap = await this.FetchTickers(new List<object>() { marketSymbol }, parameters);
-            ccxt.Ticker swapTicker = ((marketSymbol) is string _key3 && (responseForSwap).tickers?.TryGetValue(_key3, out var _item2) == true ? _item2 : default(ccxt.Ticker));
+            ccxt.Ticker swapTicker = ((marketSymbol) is string _key2 && (responseForSwap).tickers?.TryGetValue(_key2, out var _item1) == true ? _item1 : default(ccxt.Ticker));
             return swapTicker;
         }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
@@ -358,15 +356,13 @@ public partial class lbank : Exchange
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         if ((symbolsNormalized != null))
         {
-            Int64 symbolsLength = (symbolsNormalized).Count;
+            Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
             if ((symbolsLength > 0L))
             {
                 market = this.market(((string)symbolsNormalized[0]));
             }
         }
-        IList<object> _tuple4 = this.handleMarketTypeAndParams("fetchTickers", market, parameters);
-        string type = ((string)_tuple4[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple4[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchTickers", market, parameters);
         Dictionary<string, object> request = ((((type == "swap"))) ? new Dictionary<string, object>() { { "productGroup", "SwapU" } } : new Dictionary<string, object>() { { "symbol", "all" } });
         Dictionary<string, object> query = this.extend(request, paramsMarketType);
         Dictionary<string, object> response = ((((type == "swap"))) ? await this.contractPublicGetCfdOpenApiV1PubMarketData(query) : await this.spotPublicGetTicker24hr(query));
@@ -440,9 +436,7 @@ public partial class lbank : Exchange
         Dictionary<string, object> market = this.market(symbol);
         Int64? limitResolved = ((((limit == null))) ? 60L : limit);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
-        IList<object> _tuple5 = this.handleMarketTypeAndParams("fetchOrderBook", market, parameters);
-        string type = ((string)_tuple5[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple5[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchOrderBook", market, parameters);
         string limitKey = ((((type == "swap"))) ? "depth" : "size");
         request[limitKey] = limitResolved;
         Dictionary<string, object> query = this.extend(request, paramsMarketType);
@@ -845,7 +839,7 @@ public partial class lbank : Exchange
         List<object> balances = this.safeList(data, "balances");
         if ((balances != null))
         {
-            for (int i = 0; i < (balances).Count; i++)
+            for (int i = 0; i < ((balances)?.Count ?? 0); i++)
             {
                 IDictionary<string, object> item = this.safeDict(balances, i);
                 string currencyId = this.safeString(item, "asset");
@@ -915,7 +909,7 @@ public partial class lbank : Exchange
         Dictionary<string, object> market = this.market(symbol);
         string marketSymbol = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         ccxt.FundingRates responseForSwap = await this.FetchFundingRates(new List<object>() { marketSymbol }, parameters);
-        ccxt.FundingRate fundingRate = ((((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))) is string _key7 && (responseForSwap).fundingRates?.TryGetValue(_key7, out var _item6) == true ? _item6 : default(ccxt.FundingRate));
+        ccxt.FundingRate fundingRate = ((((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))) is string _key4 && (responseForSwap).fundingRates?.TryGetValue(_key4, out var _item3) == true ? _item3 : default(ccxt.FundingRate));
         return fundingRate;
     }
 
@@ -1066,7 +1060,7 @@ public partial class lbank : Exchange
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> market = this.market(symbol);
         ccxt.TradingFees result = await this.FetchTradingFees(this.extend(parameters, new Dictionary<string, object>() { { "category", (market != null && market.ContainsKey("id") ? market["id"] : null) } }));
-        ccxt.TradingFeeInterface fee = ((symbol) is string _key9 && (result).tradingFees?.TryGetValue(_key9, out var _item8) == true ? _item8 : default(ccxt.TradingFeeInterface));
+        ccxt.TradingFeeInterface fee = ((symbol) is string _key6 && (result).tradingFees?.TryGetValue(_key6, out var _item5) == true ? _item5 : default(ccxt.TradingFeeInterface));
         return fee;
     }
 
@@ -1192,9 +1186,7 @@ public partial class lbank : Exchange
                 request["type"] = ((side + "_") + "market");
                 string quoteAmount = null;
                 bool? createMarketBuyOrderRequiresPrice = true;
-                (bool?, IDictionary<string, object>) _tuple10 = this.handleOptionBoolAndParams(paramsRequest, "createOrder", "createMarketBuyOrderRequiresPrice", true);
-                createMarketBuyOrderRequiresPrice = _tuple10.Item1;
-                paramsRequest = _tuple10.Item2;
+                (createMarketBuyOrderRequiresPrice, paramsRequest) = this.handleOptionBoolAndParams(paramsRequest, "createOrder", "createMarketBuyOrderRequiresPrice", true);
                 double? cost = this.safeNumber(paramsRequest, "cost");
                 paramsRequest = this.omit(paramsRequest, "cost");
                 if ((cost != null))
@@ -1900,9 +1892,7 @@ public partial class lbank : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple11 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple11[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple11[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         this.checkAddress(address, code, tagWithdrawTag);
         if ((this.markets == null))
         {
@@ -2441,7 +2431,7 @@ public partial class lbank : Exchange
         //    ]
         //
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> fee = ((IDictionary<string, object>)response[i]);
             bool? canWithdraw = this.safeBool(fee, "canWithDraw", false);
@@ -2542,7 +2532,7 @@ public partial class lbank : Exchange
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsOmitted = this.omit(parameters, this.extractParams(path));
-        string apiUrl = ((string)(this.urlsApi?.TryGetValue("rest", out var _item12) == true ? _item12 : null));
+        string apiUrl = ((string)(this.urlsApi?.TryGetValue("rest", out var _item7) == true ? _item7 : null));
         if ((apiUrl == null))
         {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
@@ -2555,7 +2545,7 @@ public partial class lbank : Exchange
         }
         else
         {
-            string contractUrl = ((string)(this.urlsApi?.TryGetValue("contract", out var _item13) == true ? _item13 : null));
+            string contractUrl = ((string)(this.urlsApi?.TryGetValue("contract", out var _item8) == true ? _item8 : null));
             if ((contractUrl == null))
             {
                 throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));

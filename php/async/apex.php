@@ -675,9 +675,10 @@ class apex extends Exchange {
 
     private function do_fetch_markets($params = array()) {
         /**
-         * retrieves data on all markets for apex
+         * retrieves crypto and stock perpetual markets for apex (stock contracts are supported for public market data only)
          *
          * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-all-config-data-v3
+         * @see https://api-docs.omni.apex.exchange/#rwa-real-world-assets-post-create-rwa-order
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} an array of objects representing market data
@@ -686,6 +687,7 @@ class apex extends Exchange {
         $data = $this->safe_dict($response, 'data', array());
         $contractConfig = $this->safe_dict($data, 'contractConfig', array());
         $perpetualContract = $this->safe_list($contractConfig, 'perpetualContract', array());
+        $stockContract = $this->safe_list($contractConfig, 'stockContract', array());
         // {
         //     "perpetualContract":[
         //         {
@@ -740,10 +742,10 @@ class apex extends Exchange {
         //         }
         //     ]
         // }
-        return $this->parse_markets($perpetualContract);
+        return $this->parse_markets(array_merge($perpetualContract, $stockContract));
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $id = $this->safe_string($market, 'symbol');
         $id2 = $this->safe_string($market, 'crossSymbolName');
         $quoteId = $this->safe_string($market, 'l2PairId');

@@ -30,7 +30,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Cryptocom extends CryptocomApi {
     public Cryptocom() {
@@ -46,24 +45,21 @@ public class Cryptocom extends CryptocomApi {
     }
 
     /**
-     * @method
-     * @name cryptocom#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-currency-networks
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // this endpoint requires authentication
         if (!(Boolean.TRUE.equals(this.checkRequiredCredentials(false)))) {
             return new HashMap<String, Object>();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchCurrencies", "skipFetchCurrencies", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchCurrencies", "skipFetchCurrencies", false);
         Boolean skipFetchCurrencies = _arr0.first();
         Map<String, Object> paramsSkipFetchCurrencies = _arr0.second();
         if (Boolean.TRUE.equals(skipFetchCurrencies)) {
@@ -77,14 +73,14 @@ public class Cryptocom extends CryptocomApi {
         return this.parseCurrencies(enhancedArray);
     }
 
-    public CompletableFuture<Map<String, Object>> requestCurrencyNetworks(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.requestCurrencyNetworksCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> requestCurrencyNetworks(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.requestCurrencyNetworksCore(params));
     }
 
-    private Object requestCurrencyNetworksCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> requestCurrencyNetworksCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         try {
-            return (this.v1PrivatePostPrivateGetCurrencyNetworks(parameters)).join();
+            return (this.v1PrivatePostPrivateGetCurrencyNetworks(params)).join();
         } catch (Throwable _ex0) {
             Throwable e = (_ex0 instanceof java.util.concurrent.CompletionException && _ex0.getCause() != null) ? _ex0.getCause() : _ex0;
             String erString = this.exceptionMessage(e, true);
@@ -101,7 +97,7 @@ public class Cryptocom extends CryptocomApi {
         String id = this.safeString(currency, "_coin_id");
         String code = this.safeCurrencyCode(id, null);
         Map<String, Object> networks = new HashMap<String, Object>();
-        List<Object> chains = (List<Object>) (Object) (this.safeList(currency, "network_list", new ArrayList<Object>()));
+        List<Object> chains = this.safeList(currency, "network_list", new ArrayList<Object>());
         for (int j = 0; j < (int) ((long) (chains).size()); j++) {
             Object chain = ((chains) == null || (j) < 0 || (j) >= (chains).size() ? null : (chains).get(j));
             String networkId = this.safeString(chain, "network_id");
@@ -147,20 +143,16 @@ public class Cryptocom extends CryptocomApi {
     }
 
     /**
-     * @method
-     * @name cryptocom#fetchMarkets
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#public-get-instruments
      * @description retrieves data on all markets for cryptocom
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.v1PublicGetPublicGetInstruments(parameters)).join();
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.v1PublicGetPublicGetInstruments(params)).join();
         //
         //     {
         //         "id": 1,
@@ -249,7 +241,7 @@ public class Cryptocom extends CryptocomApi {
         //     }
         //
         Map<String, Object> resultResponse = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> data = (List<Object>) (Object) (this.safeList(resultResponse, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(resultResponse, "data", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             Object market = ((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i));
@@ -349,25 +341,21 @@ public class Cryptocom extends CryptocomApi {
     }
 
     /**
-     * @method
-     * @name cryptocom#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#public-get-tickers
      * @see https://exchange-docs.crypto.com/derivatives/index.html#public-get-tickers
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbols) != null)) {
             String symbol = null;
@@ -379,7 +367,7 @@ public class Cryptocom extends CryptocomApi {
             market = this.market(symbol);
             (request).put("instrument_name", ((market) == null ? null : (market).get("id")));
         }
-        Map<String, Object> response = (this.v1PublicGetPublicGetTickers(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PublicGetPublicGetTickers(this.extend(request, params))).join();
         //
         //     {
         //         "id": -1,
@@ -405,63 +393,54 @@ public class Cryptocom extends CryptocomApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> data = (List<Object>) (Object) (this.safeList(result, "data", new ArrayList<Object>()));
-        return this.parseTickers(data, symbols, new HashMap<String, Object>());
+        List<Object> data = this.safeList(result, "data", new ArrayList<Object>());
+        return new Tickers(this.parseTickers(data, symbols, new HashMap<String, Object>()));
     }
 
     /**
-     * @method
-     * @name cryptocom#fetchTicker
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#public-get-tickers
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         String symbolValue = this.symbol(symbol);
-        Map<String, Object> tickers = (Map<String, Object>) (Object) ((this.fetchTickers(new ArrayList<String>(Arrays.asList(symbolValue)), parameters)).join());
-        Map<String, Object> ticker = this.safeDict(tickers, symbolValue, (Map<String, Object>) null);
-        return ticker;
+        Map<String, Object> tickers = (this.fetchTickers(new ArrayList<String>(Arrays.asList(symbolValue)), params)).join();
+        Map<String, Object> ticker = this.safeDict(tickers, symbolValue, null);
+        return new Ticker(ticker);
     }
 
     /**
-     * @method
-     * @name cryptocom#fetchOrders
      * @description fetches information on multiple orders made by the user
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-order-history
      * @param {string} symbol unified market symbol of the market the orders were made in
      * @param {int} [since] the earliest time in ms to fetch orders for, max date range is one day
      * @param {int} [limit] the maximum number of order structures to retrieve, default 100 max 100
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms for the ending date filter, default is the current time
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOrders", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDynamic("fetchOrders", this::fetchOrders, symbol, since, limit, paramsPaginate, null, true)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDynamic("fetchOrders", this::fetchOrders, symbol, since, limit, paramsPaginate, null, true)).join()), Order.class, Order::new);
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
             market = this.market(symbol);
@@ -519,37 +498,31 @@ public class Cryptocom extends CryptocomApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> orders = (List<Object>) (Object) (this.safeList(data, "data", new ArrayList<Object>()));
-        return this.parseOrders(orders, market, since, limit, new HashMap<String, Object>());
+        List<Object> orders = this.safeList(data, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(orders, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name cryptocom#fetchTrades
      * @description get a list of the most recent trades for a particular symbol
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#public-get-trades
-     * @param {string} symbol unified symbol of the market to fetch trades for
      * @param {int} [since] timestamp in ms of the earliest trade to fetch, maximum date range is one day
-     * @param {int} [limit] the maximum number of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms for the ending date filter, default is the current time
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchTrades", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchTrades", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDynamic("fetchTrades", this::fetchTrades, symbol, since, limit, paramsPaginate, null, true)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDynamic("fetchTrades", this::fetchTrades, symbol, since, limit, paramsPaginate, null, true)).join()), Trade.class, Trade::new);
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -587,39 +560,32 @@ public class Cryptocom extends CryptocomApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> trades = (List<Object>) (Object) (this.safeList(result, "data", new ArrayList<Object>()));
-        return this.parseTrades(trades, market, since, limit, new HashMap<String, Object>());
+        List<Object> trades = this.safeList(result, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name cryptocom#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#public-get-candlestick
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms for the ending date filter, default is the current time
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOHLCV", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 300L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 300L)).join()), OHLCV.class, OHLCV::new);
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -670,26 +636,21 @@ public class Cryptocom extends CryptocomApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> data = (List<Object>) (Object) (this.safeList(result, "data", new ArrayList<Object>()));
-        return this.parseOHLCVs(data, market, timeframe, since, limitResolved, false);
+        List<Object> data = this.safeList(result, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOHLCVs(data, market, timeframe, since, limitResolved, false), OHLCV.class, OHLCV::new);
     }
 
     /**
-     * @method
-     * @name cryptocom#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#public-get-book
-     * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] the number of order book entries to return, max 50
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -699,7 +660,7 @@ public class Cryptocom extends CryptocomApi {
         if ((((((limit) != null))) && ((!java.util.Objects.equals(limit, 0L))))) {
             (request).put("depth", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 50L));
         }
-        Map<String, Object> response = (this.v1PublicGetPublicGetBook(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PublicGetPublicGetBook(this.extend(request, params))).join();
         //
         //     {
         //         "id": -1,
@@ -719,20 +680,20 @@ public class Cryptocom extends CryptocomApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> data = (List<Object>) (Object) (this.safeList(result, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(result, "data", new ArrayList<Object>());
         Map<String, Object> orderBook = this.safeDict(data, 0L, new HashMap<String, Object>());
         Long timestamp = this.safeInteger(orderBook, "t");
-        return this.parseOrderBook(orderBook, symbol, timestamp, null, null, null, null, null);
+        return new OrderBook(this.parseOrderBook(orderBook, symbol, timestamp, null, null, null, null, null));
     }
 
     public Balances parseBalance(Map<String, Object> response) {
         Map<String, Object> responseResult = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> data = (List<Object>) (Object) (this.safeList(responseResult, "data", new ArrayList<Object>()));
-        List<Object> positionBalances = (List<Object>) (Object) (this.safeList(this.safeDict(data, 0L, (Map<String, Object>) null), "position_balances", new ArrayList<Object>()));
+        List<Object> data = this.safeList(responseResult, "data", new ArrayList<Object>());
+        List<Object> positionBalances = this.safeList(this.safeDict(data, 0L, null), "position_balances", new ArrayList<Object>());
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
         for (int i = 0; i < (int) ((long) (positionBalances).size()); i++) {
-            Map<String, Object> balance = this.safeDict(positionBalances, i, (Map<String, Object>) null);
+            Map<String, Object> balance = this.safeDict(positionBalances, i, null);
             String currencyId = this.safeString(balance, "instrument_name");
             String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> account = this.account();
@@ -746,23 +707,19 @@ public class Cryptocom extends CryptocomApi {
     }
 
     /**
-     * @method
-     * @name cryptocom#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-user-balance
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.v1PrivatePostPrivateUserBalance(parameters)).join();
+        Map<String, Object> response = (this.v1PrivatePostPrivateUserBalance(params)).join();
         //
         //     {
         //         "id": 1687300499018,
@@ -806,35 +763,29 @@ public class Cryptocom extends CryptocomApi {
         //         }
         //     }
         //
-        return this.parseBalance(response);
+        return new Balances(this.parseBalance(response));
     }
 
     /**
-     * @method
-     * @name cryptocom#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-order-detail
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("order_id", id);
-        Map<String, Object> response = (this.v1PrivatePostPrivateGetOrderDetail(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PrivatePostPrivateGetOrderDetail(this.extend(request, params))).join();
         //
         //     {
         //         "id": 1686872583882,
@@ -869,11 +820,11 @@ public class Cryptocom extends CryptocomApi {
         //     }
         //
         Map<String, Object> order = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), order), market);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), order), market));
     }
 
-    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> market = this.market(symbol);
         String uppercaseType = (type).toUpperCase();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -885,12 +836,12 @@ public class Cryptocom extends CryptocomApi {
         }
         String broker = this.safeString(this.options, "broker", "CCXT");
         (request).put("broker_id", broker);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("createOrder", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("createOrder", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
-        List<Object> _arr1 = this.customHandleMarginModeAndParams("createOrder", paramsMarketType);
-        String marginMode = (String) ((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0)));
-        Map<String, Object> paramsValue = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Pair<String, Map<String, Object>> _arr1 = this.customHandleMarginModeAndParams("createOrder", paramsMarketType);
+        String marginMode = _arr1.first();
+        Map<String, Object> paramsValue = _arr1.second();
         if ((((java.util.Objects.equals(marketType, "margin"))) || ((((marginMode) != null))))) {
             (request).put("spot_margin", "MARGIN");
         } else if (java.util.Objects.equals(marketType, "spot")) {
@@ -967,34 +918,29 @@ public class Cryptocom extends CryptocomApi {
     }
 
     /**
-     * @method
-     * @name cryptocom#createOrder
      * @description create a trade order
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-create-order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market', 'limit', 'stop_loss', 'stop_limit', 'take_profit', 'take_profit_limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.timeInForce] 'GTC', 'IOC', 'FOK' or 'PO'
      * @param {string} [params.ref_price_type] 'MARK_PRICE', 'INDEX_PRICE', 'LAST_PRICE' which trigger price type to use, default is MARK_PRICE
      * @param {float} [params.triggerPrice] price to trigger a trigger order
      * @param {float} [params.stopLossPrice] price to trigger a stop-loss trigger order
      * @param {float} [params.takeProfitPrice] price to trigger a take-profit trigger order
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> request = this.createOrderRequest(symbol, type, side, amount, price, parameters);
+        Map<String, Object> request = this.createOrderRequest(symbol, type, side, amount, price, params);
         Map<String, Object> response = (this.v1PrivatePostPrivateCreateOrder(request)).join();
         //
         //     {
@@ -1008,31 +954,27 @@ public class Cryptocom extends CryptocomApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), result), market);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), result), market));
     }
 
     /**
-     * @method
-     * @name cryptocom#createOrders
      * @description create a list of trade orders
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-create-order-list-list
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-create-order-list-oco
      * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, params));
     }
 
-    private Object createOrdersCore(List<?> orders, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> createOrdersCore(List<?> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<Object> ordersRequests = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (orders).size()); i++) {
-            Map<String, Object> rawOrder = this.safeDict(orders, i, (Map<String, Object>) null);
+            Map<String, Object> rawOrder = this.safeDict(orders, i, null);
             String marketId = this.safeString(rawOrder, "symbol");
             String type = this.safeString(rawOrder, "type");
             String side = this.safeString(rawOrder, "side");
@@ -1042,11 +984,11 @@ public class Cryptocom extends CryptocomApi {
             Map<String, Object> orderRequest = this.createAdvancedOrderRequest(marketId, type, side, amount, price, orderParams);
             (ordersRequests).add(orderRequest);
         }
-        String contigency = this.safeString(parameters, "contingency_type", "LIST");
+        String contigency = this.safeString(params, "contingency_type", "LIST");
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("contingency_type", contigency);
         request.put("order_list", ordersRequests);
-        Map<String, Object> response = (this.v1PrivatePostPrivateCreateOrderList(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PrivatePostPrivateCreateOrderList(this.extend(request, params))).join();
         //
         // {
         //     "id": 12,
@@ -1088,9 +1030,9 @@ public class Cryptocom extends CryptocomApi {
         //       } ]
         //   }
         //
-        List<Object> ordersList = (List<Object>) (Object) (this.safeList(response, "result", (List<Object>) null));
+        List<Object> ordersList = this.safeList(response, "result", null);
         if (((ordersList) != null)) {
-            return this.parseOrders(ordersList, null, null, null, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseOrders(ordersList, null, null, null, new HashMap<String, Object>()), Order.class, Order::new);
         }
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
         String listId = this.safeString(result, "list_id");
@@ -1098,13 +1040,13 @@ public class Cryptocom extends CryptocomApi {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("order_id", listId);
             List<Object> ocoOrders = new ArrayList<Object>(Arrays.asList(_m0));
-            return this.parseOrders(ocoOrders, null, null, null, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseOrders(ocoOrders, null, null, null, new HashMap<String, Object>()), Order.class, Order::new);
         }
-        return this.parseOrders(this.addKeyInArrayItems(result, "id"), null, null, null, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(this.addKeyInArrayItems(result, "id"), null, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
-    public Map<String, Object> createAdvancedOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> createAdvancedOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((type) == null)) {
             throw new ArgumentsRequired((this.id + " requires a type argument"));
         }
@@ -1125,7 +1067,7 @@ public class Cryptocom extends CryptocomApi {
         }
         String broker = this.safeString(this.options, "broker", "CCXT");
         (request).put("broker_id", broker);
-        String timeInForce = this.safeStringUpper2(parameters, "timeInForce", "time_in_force");
+        String timeInForce = this.safeStringUpper2(params, "timeInForce", "time_in_force");
         if (((timeInForce) != null)) {
             if (java.util.Objects.equals(timeInForce, "GTC")) {
                 (request).put("time_in_force", "GOOD_TILL_CANCEL");
@@ -1137,14 +1079,14 @@ public class Cryptocom extends CryptocomApi {
                 (request).put("time_in_force", timeInForce);
             }
         }
-        Boolean postOnly = this.safeBool(parameters, "postOnly", false);
+        Boolean postOnly = this.safeBool(params, "postOnly", false);
         if ((((Boolean.TRUE.equals(postOnly))) || ((java.util.Objects.equals(timeInForce, "PO"))))) {
             (request).put("exec_inst", new ArrayList<String>(Arrays.asList("POST_ONLY")));
             (request).put("time_in_force", "GOOD_TILL_CANCEL");
         }
-        String triggerPrice = this.safeStringN(parameters, new ArrayList<String>(Arrays.asList("stopPrice", "triggerPrice", "ref_price")));
-        Double stopLossPrice = this.safeNumber(parameters, "stopLossPrice", null);
-        Double takeProfitPrice = this.safeNumber(parameters, "takeProfitPrice", null);
+        String triggerPrice = this.safeStringN(params, new ArrayList<String>(Arrays.asList("stopPrice", "triggerPrice", "ref_price")));
+        Double stopLossPrice = this.safeNumber(params, "stopLossPrice", null);
+        Double takeProfitPrice = this.safeNumber(params, "takeProfitPrice", null);
         Boolean isTrigger = (((triggerPrice) != null));
         Boolean isStopLossTrigger = (((stopLossPrice) != null));
         Boolean isTakeProfitTrigger = (((takeProfitPrice) != null));
@@ -1189,11 +1131,11 @@ public class Cryptocom extends CryptocomApi {
             (request).put("type", uppercaseType);
         }
         Boolean isMarketBuy = (((java.util.Objects.equals(side, "buy"))) && (((((((java.util.Objects.equals(uppercaseType, "MARKET"))) || ((java.util.Objects.equals(uppercaseType, "STOP_LOSS"))))) || ((java.util.Objects.equals(uppercaseType, "TAKE_PROFIT")))))));
-        Object paramsMarketBuy = parameters;
+        Object paramsMarketBuy = params;
         if (Boolean.TRUE.equals(isMarketBuy)) {
             // use createmarketBuy logic here
             String quoteAmount = null;
-            Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "createOrder", "createMarketBuyOrderRequiresPrice", true);
+            Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "createOrder", "createMarketBuyOrderRequiresPrice", true);
             Boolean createMarketBuyOrderRequiresPrice = _arr0.first();
             Map<String, Object> paramsCreateMarketBuy = _arr0.second();
             Double cost = this.safeNumber2(paramsCreateMarketBuy, "cost", "notional", null);
@@ -1221,49 +1163,44 @@ public class Cryptocom extends CryptocomApi {
     }
 
     /**
-     * @method
-     * @name cryptocom#editOrder
      * @description edit a trade order
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-amend-order
-     * @param {string} id order id
      * @param {string} symbol unified market symbol of the order to edit
      * @param {string} [type] not used by cryptocom editOrder
      * @param {string} [side] not used by cryptocom editOrder
      * @param {float} amount (mandatory) how much of the currency you want to trade in units of the base currency
      * @param {float} price (mandatory) the price for the order, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.clientOrderId] the original client order id of the order to edit, required if id is not provided
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> request = this.editOrderRequest(id, symbol, amount, price, parameters);
+        Map<String, Object> request = this.editOrderRequest(id, symbol, amount, price, params);
         Map<String, Object> response = (this.v1PrivatePostPrivateAmendOrder(request)).join();
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), result), (Map<String, Object>) null);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), result), null));
     }
 
-    public Map<String, Object> editOrderRequest(String id, String symbol, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> editOrderRequest(String id, String symbol, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         if (((id) != null)) {
             (request).put("order_id", id);
         } else {
-            String originalClientOrderId = this.safeString2(parameters, "orig_client_oid", "clientOrderId");
+            String originalClientOrderId = this.safeString2(params, "orig_client_oid", "clientOrderId");
             if (((originalClientOrderId) == null)) {
                 throw new ArgumentsRequired((this.id + " editOrder() requires an id argument or orig_client_oid parameter"));
             } else {
                 (request).put("orig_client_oid", originalClientOrderId);
             }
         }
-        Map<String, Object> paramsOmitted = (((((id) == null))) ? (this.omit(parameters, new ArrayList<String>(Arrays.asList("orig_client_oid", "clientOrderId")))) : (parameters));
+        Map<String, Object> paramsOmitted = (((((id) == null))) ? (this.omit(params, new ArrayList<String>(Arrays.asList("orig_client_oid", "clientOrderId")))) : (params));
         if ((((((amount) == null))) || ((((price) == null))))) {
             throw new ArgumentsRequired((this.id + " editOrder() requires both amount and price arguments. If you do not want to change the amount or price, you should pass the original values"));
         }
@@ -1273,61 +1210,53 @@ public class Cryptocom extends CryptocomApi {
     }
 
     /**
-     * @method
-     * @name cryptocom#cancelAllOrders
      * @description cancel all open orders
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-cancel-all-orders
      * @param {string} [symbol] unified market symbol of the orders to cancel
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} Returns exchange raw message{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("instrument_name", ((market) == null ? null : (market).get("id")));
         }
-        Map<String, Object> response = (this.v1PrivatePostPrivateCancelAllOrders(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PrivatePostPrivateCancelAllOrders(this.extend(request, params))).join();
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
-        return new ArrayList<Object>(Arrays.asList(this.safeOrder(_m0, null)));
+        return new ArrayList<Order>(Arrays.asList(this.safeOrder(_m0, null)));
     }
 
     /**
-     * @method
-     * @name cryptocom#cancelOrder
      * @description cancels an open order
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-cancel-order
      * @param {string} id the order id of the order to cancel
-     * @param {string} [symbol] unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("order_id", id);
-        Map<String, Object> response = (this.v1PrivatePostPrivateCancelOrder(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PrivatePostPrivateCancelOrder(this.extend(request, params))).join();
         //
         //     {
         //         "id": 1686882846638,
@@ -1341,25 +1270,20 @@ public class Cryptocom extends CryptocomApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), result), market);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), result), market));
     }
 
     /**
-     * @method
-     * @name cryptocom#cancelOrders
      * @description cancel multiple orders
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-cancel-order-list-list
      * @param {string[]} ids order ids
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, params));
     }
 
-    private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " cancelOrders() requires a symbol argument"));
         }
@@ -1378,32 +1302,28 @@ public class Cryptocom extends CryptocomApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("contingency_type", "LIST");
         request.put("order_list", orderRequests);
-        Map<String, Object> response = (this.v1PrivatePostPrivateCancelOrderList(this.extend(request, parameters))).join();
-        List<Object> result = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
-        return this.parseOrders(result, market, null, null, parameters);
+        Map<String, Object> response = (this.v1PrivatePostPrivateCancelOrderList(this.extend(request, params))).join();
+        List<Object> result = this.safeList(response, "result", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(result, market, null, null, params), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name cryptocom#cancelOrdersForSymbols
      * @description cancel multiple orders for multiple symbols
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-cancel-order-list-list
      * @param {CancellationRequest[]} orders each order should contain the parameters required by cancelOrder namely id and symbol, example [{"id": "a", "symbol": "BTC/USDT"}, {"id": "b", "symbol": "ETH/USDT"}]
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrdersForSymbols(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersForSymbolsCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelOrdersForSymbols(List<?> orders, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersForSymbolsCore(orders, params));
     }
 
-    private Object cancelOrdersForSymbolsCore(List<?> orders, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersForSymbolsCore(List<?> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<Object> orderRequests = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (orders).size()); i++) {
-            Map<String, Object> order = this.safeDict(orders, i, (Map<String, Object>) null);
+            Map<String, Object> order = this.safeDict(orders, i, null);
             String id = this.safeString(order, "id");
             String symbol = this.safeString(order, "symbol");
             Map<String, Object> market = this.market(symbol);
@@ -1415,38 +1335,32 @@ public class Cryptocom extends CryptocomApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("contingency_type", "LIST");
         request.put("order_list", orderRequests);
-        Map<String, Object> response = (this.v1PrivatePostPrivateCancelOrderList(this.extend(request, parameters))).join();
-        List<Object> result = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
-        return this.parseOrders(result, (Map<String, Object>) null, null, null, parameters);
+        Map<String, Object> response = (this.v1PrivatePostPrivateCancelOrderList(this.extend(request, params))).join();
+        List<Object> result = this.safeList(response, "result", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(result, null, null, null, params), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name cryptocom#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-open-orders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of open order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("instrument_name", ((market) == null ? null : (market).get("id")));
         }
-        Map<String, Object> response = (this.v1PrivatePostPrivateGetOpenOrders(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PrivatePostPrivateGetOpenOrders(this.extend(request, params))).join();
         //
         //     {
         //         "id": 1686806134961,
@@ -1485,40 +1399,34 @@ public class Cryptocom extends CryptocomApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> orders = (List<Object>) (Object) (this.safeList(data, "data", new ArrayList<Object>()));
-        return this.parseOrders(orders, market, since, limit, new HashMap<String, Object>());
+        List<Object> orders = this.safeList(data, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(orders, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name cryptocom#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-trades
-     * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch trades for, maximum date range is one day
-     * @param {int} [limit] the maximum number of trade structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms for the ending date filter, default is the current time
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchMyTrades", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDynamic("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, 100L, true)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDynamic("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, 100L, true)).join()), Trade.class, Trade::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("instrument_name", ((market) == null ? null : (market).get("id")));
@@ -1565,41 +1473,36 @@ public class Cryptocom extends CryptocomApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> trades = (List<Object>) (Object) (this.safeList(result, "data", new ArrayList<Object>()));
-        return this.parseTrades(trades, market, since, limit, new HashMap<String, Object>());
+        List<Object> trades = this.safeList(result, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
-    public List<Object> parseAddress(String addressString) {
+    public Pair<String, String> parseAddress(String addressString) {
         if (((((addressString) != null)) && ((((long) ((addressString) == null ? -1 : (addressString).indexOf("?"))) > (0L))))) {
             List<String> addressParts = new ArrayList<String>(Arrays.asList((addressString).split(java.util.regex.Pattern.quote("?"), -1)));
             String address = ((addressParts) == null || (0) < 0 || (0) >= (addressParts).size() ? null : (addressParts).get(0));
             String rawTag = ((addressParts) == null || (1) < 0 || (1) >= (addressParts).size() ? null : (addressParts).get(1));
             List<String> splitted = new ArrayList<String>(Arrays.asList((rawTag).split(java.util.regex.Pattern.quote("="), -1)));
             String tag = this.safeString(splitted, 1L);
-            return new ArrayList<Object>(Arrays.asList(address, tag));
+            return new Pair<>(address, tag);
         }
-        return new ArrayList<Object>(Arrays.asList(addressString, null));
+        return new Pair<>(addressString, null);
     }
 
     /**
-     * @method
-     * @name cryptocom#withdraw
      * @description make a withdrawal
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-create-withdrawal
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "tag", null));
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "tag", null));
         String tagWithdrawTag = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsWithdrawTag = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         this.checkAddress(address, code, tagWithdrawTag);
@@ -1638,32 +1541,29 @@ public class Cryptocom extends CryptocomApi {
         //        }
         //     }
         //
-        Map<String, Object> result = this.safeDict(response, "result", (Map<String, Object>) null);
-        return this.parseTransaction(result, currency);
+        Map<String, Object> result = this.safeDict(response, "result", null);
+        return new Transaction(this.parseTransaction(result, currency));
     }
 
     /**
-     * @method
-     * @name cryptocom#fetchDepositAddressesByNetwork
      * @description fetch a dictionary of addresses for a currency, indexed by network
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-deposit-address
      * @param {string} code unified currency code of the currency for the deposit address
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [address structures]{@link https://docs.ccxt.com/?id=address-structure} indexed by the network
      */
-    public CompletableFuture<Map<String, Object>> fetchDepositAddressesByNetwork(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesByNetworkCore(code, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> fetchDepositAddressesByNetwork(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressesByNetworkCore(code, params));
     }
 
-    private Object fetchDepositAddressesByNetworkCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchDepositAddressesByNetworkCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.safeCurrency(code, null);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("currency", ((currency) == null ? null : (currency).get("id")));
-        Map<String, Object> response = (this.v1PrivatePostPrivateGetDepositAddress(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PrivatePostPrivateGetDepositAddress(this.extend(request, params))).join();
         //
         //     {
         //         "id": 1234555011221,
@@ -1684,7 +1584,7 @@ public class Cryptocom extends CryptocomApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> addresses = (List<Object>) (Object) (this.safeList(data, "deposit_address_list", new ArrayList<Object>()));
+        List<Object> addresses = this.safeList(data, "deposit_address_list", new ArrayList<Object>());
         Long addressesLength = Long.valueOf((long) (addresses).size());
         if (java.util.Objects.equals(addressesLength, 0L)) {
             throw new ExchangeError((this.id + " fetchDepositAddressesByNetwork() generating address..."));
@@ -1695,9 +1595,9 @@ public class Cryptocom extends CryptocomApi {
             String addressString = this.safeString(value, "address");
             String currencyId = this.safeString(value, "currency");
             String responseCode = this.safeCurrencyCode(currencyId, null);
-            List<Object> _arr0 = this.parseAddress(addressString);
-            String address = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-            String tag = (String) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+            Pair<String, String> _arr0 = this.parseAddress(addressString);
+            String address = _arr0.first();
+            String tag = _arr0.second();
             this.checkAddress(address, null, null);
             String networkId = this.safeString(value, "network");
             String network = this.networkIdToCode(networkId, responseCode);
@@ -1715,57 +1615,45 @@ public class Cryptocom extends CryptocomApi {
     }
 
     /**
-     * @method
-     * @name cryptocom#fetchDepositAddress
      * @description fetch the deposit address for a currency associated with this account
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-deposit-address
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String networkParam = this.safeStringUpper(parameters, "network");
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("network")));
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String networkParam = this.safeStringUpper(params, "network");
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("network")));
         Map<String, Object> depositAddressesRaw = (this.fetchDepositAddressesByNetwork(code, paramsOmitted)).join();
         Map<String, Object> depositAddresses = depositAddressesRaw;
         if (((networkParam) != null)) {
             String network = this.safeString(this.networkAliases, networkParam, networkParam);
             if (((depositAddresses) != null && (depositAddresses).containsKey(network))) {
-                return this.safeDict(depositAddresses, network, (Map<String, Object>) null);
+                return new DepositAddress(this.safeDict(depositAddresses, network, null));
             }
         }
         Map<String, Object> addressesCopy = this.extend(new HashMap<String, Object>(), depositAddresses);
         List<String> keys = new ArrayList<String>((addressesCopy).keySet());
-        return this.safeDict(depositAddresses, this.safeString(keys, 0L), (Map<String, Object>) null);
+        return new DepositAddress(this.safeDict(depositAddresses, this.safeString(keys, 0L), null));
     }
 
     /**
-     * @method
-     * @name cryptocom#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-deposit-history
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms for the ending date filter, default is the current time
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((code) != null)) {
             currency = this.safeCurrency(code, null);
@@ -1778,8 +1666,8 @@ public class Cryptocom extends CryptocomApi {
         if (((limit) != null)) {
             (request).put("page_size", limit);
         }
-        Long until = this.safeInteger(parameters, "until");
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("until")));
+        Long until = this.safeInteger(params, "until");
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("until")));
         if (((until) != null)) {
             (request).put("end_ts", until);
         }
@@ -1807,32 +1695,25 @@ public class Cryptocom extends CryptocomApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> depositList = (List<Object>) (Object) (this.safeList(data, "deposit_list", new ArrayList<Object>()));
-        return this.parseTransactions(depositList, currency, since, limit, new HashMap<String, Object>());
+        List<Object> depositList = this.safeList(data, "deposit_list", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTransactions(depositList, currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name cryptocom#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-withdrawal-history
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms for the ending date filter, default is the current time
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((code) != null)) {
             currency = this.safeCurrency(code, null);
@@ -1845,8 +1726,8 @@ public class Cryptocom extends CryptocomApi {
         if (((limit) != null)) {
             (request).put("page_size", limit);
         }
-        Long until = this.safeInteger(parameters, "until");
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("until")));
+        Long until = this.safeInteger(params, "until");
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("until")));
         if (((until) != null)) {
             (request).put("end_ts", until);
         }
@@ -1876,8 +1757,8 @@ public class Cryptocom extends CryptocomApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> withdrawalList = (List<Object>) (Object) (this.safeList(data, "withdrawal_list", new ArrayList<Object>()));
-        return this.parseTransactions(withdrawalList, currency, since, limit, new HashMap<String, Object>());
+        List<Object> withdrawalList = this.safeList(data, "withdrawal_list", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTransactions(withdrawalList, currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -1923,7 +1804,7 @@ public class Cryptocom extends CryptocomApi {
         Double low = this.safeNumber(ticker, "l", null);
         Double bid = this.safeNumber(ticker, "b", null);
         Double ask = this.safeNumber(ticker, "k", null);
-        String percentage = this.safeString(ticker, "c");
+        String percentage = Precise.stringMul(this.safeString(ticker, "c"), "100");
         String baseVolume = this.safeString(ticker, "v");
         String quoteVolume = (((java.util.Objects.equals(((marketResolved) == null ? null : (marketResolved).get("quote")), "USD"))) ? (this.safeString(ticker, "vv")) : (null));
         Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -2101,7 +1982,7 @@ public class Cryptocom extends CryptocomApi {
         Long created = this.safeInteger(order, "create_time");
         String marketId = this.safeString(order, "instrument_name");
         String symbol = this.safeSymbol(marketId, market, null, null);
-        List<Object> execInst = (List<Object>) (Object) (this.safeList(order, "exec_inst", (List<Object>) null));
+        List<Object> execInst = this.safeList(order, "exec_inst", null);
         Boolean postOnly = null;
         if (((execInst) != null)) {
             postOnly = false;
@@ -2217,14 +2098,14 @@ public class Cryptocom extends CryptocomApi {
             status = this.parseDepositStatus(rawStatus);
         }
         String addressString = this.safeString(transaction, "address");
-        List<Object> _arr0 = this.parseAddress(addressString);
-        String address = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
-        String tag = (String) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
+        Pair<String, String> _arr0 = this.parseAddress(addressString);
+        String address = _arr0.first();
+        String tag = _arr0.second();
         String currencyId = this.safeString(transaction, "currency");
         String code = this.safeCurrencyCode(currencyId, currency);
         Long timestamp = this.safeInteger(transaction, "create_time");
         Double feeCost = this.safeNumber(transaction, "fee", null);
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((feeCost) != null)) {
             Map<String, Object> _m1 = new HashMap<String, Object>();
             _m1.put("currency", code);
@@ -2255,20 +2136,17 @@ public class Cryptocom extends CryptocomApi {
         return _m2;
     }
 
-    public List<Object> customHandleMarginModeAndParams(String methodName, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Pair<String, Map<String, Object>> customHandleMarginModeAndParams(String methodName, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         /**
-         * @ignore
-         * @method
          * @description marginMode specified by params["marginMode"], this.options["marginMode"], this.options["defaultMarginMode"], params["margin"] = true or this.options["defaultType"] = 'margin'
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {Array} the marginMode in lowercase
          */
         String defaultType = this.safeString(this.options, "defaultType");
-        Boolean isMargin = this.safeBool(parameters, "margin", false);
-        Map<String, Object> paramsOmitted = this.omit(parameters, "margin");
+        Boolean isMargin = this.safeBool(params, "margin", false);
+        Map<String, Object> paramsOmitted = this.omit(params, "margin");
         String marginMode = null;
-        Map<String, Object> paramsMarginMode = (Map<String, Object>) null;
+        Map<String, Object> paramsMarginMode = null;
         Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams(methodName, paramsOmitted, null);
         marginMode = _arr0.first();
         paramsMarginMode = _arr0.second();
@@ -2279,7 +2157,7 @@ public class Cryptocom extends CryptocomApi {
         } else if ((((java.util.Objects.equals(defaultType, "margin"))) || ((Boolean.TRUE.equals(isMargin))))) {
             marginMode = "cross";
         }
-        return new ArrayList<Object>(Arrays.asList(marginMode, paramsMarginMode));
+        return new Pair<>(marginMode, paramsMarginMode);
     }
 
     public Map<String, Object> parseDepositWithdrawFee(Object fee, Map<String, Object> currency) {
@@ -2299,7 +2177,7 @@ public class Cryptocom extends CryptocomApi {
         //        ]
         //    }
         //
-        List<Object> networkList = (List<Object>) (Object) (this.safeList(fee, "network_list", new ArrayList<Object>()));
+        List<Object> networkList = this.safeList(fee, "network_list", new ArrayList<Object>());
         Long networkListLength = Long.valueOf((long) (networkList).size());
         Map<String, Object> networks = new HashMap<String, Object>();
         Map<String, Object> withdrawFees = new HashMap<String, Object>();
@@ -2307,7 +2185,7 @@ public class Cryptocom extends CryptocomApi {
         withdrawFees.put("percentage", null);
         if (((networkList) != null)) {
             for (int i = 0; i < java.util.Objects.requireNonNullElse(networkListLength, 0L).intValue(); i++) {
-                Map<String, Object> networkInfo = this.safeDict(networkList, i, (Map<String, Object>) null);
+                Map<String, Object> networkInfo = this.safeDict(networkList, i, null);
                 String networkId = this.safeString(networkInfo, "network_id");
                 String currencyCode = this.safeString(currency, "code");
                 String networkCode = this.networkIdToCode(networkId, currencyCode);
@@ -2341,52 +2219,43 @@ public class Cryptocom extends CryptocomApi {
     }
 
     /**
-     * @method
-     * @name cryptocom#fetchDepositWithdrawFees
      * @description fetch deposit and withdraw fees
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-currency-networks
      * @param {string[]|undefined} codes list of unified currency codes
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<DepositWithdrawFees> fetchDepositWithdrawFees(List<String> codes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeesCore(codes, parameters)).thenApply(DepositWithdrawFees::new);
+    public CompletableFuture<DepositWithdrawFees> fetchDepositWithdrawFees(List<String> codes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeesCore(codes, params));
     }
 
-    private Object fetchDepositWithdrawFeesCore(List<String> codes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositWithdrawFees fetchDepositWithdrawFeesCore(List<String> codes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.v1PrivatePostPrivateGetCurrencyNetworks(parameters)).join();
-        Map<String, Object> data = this.safeDict(response, "result", (Map<String, Object>) null);
-        List<Object> currencyMap = (List<Object>) (Object) (this.safeList(data, "currency_map", (List<Object>) null));
-        return this.parseDepositWithdrawFees(currencyMap, codes, "full_name");
+        Map<String, Object> response = (this.v1PrivatePostPrivateGetCurrencyNetworks(params)).join();
+        Map<String, Object> data = this.safeDict(response, "result", null);
+        List<Object> currencyMap = this.safeList(data, "currency_map", null);
+        return new DepositWithdrawFees(this.parseDepositWithdrawFees(currencyMap, codes, "full_name"));
     }
 
     /**
-     * @method
-     * @name cryptocom#fetchLedger
      * @description fetch the history of changes, actions done by the user or operations that altered the balance of the user
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-transactions
-     * @param {string} [code] unified currency code
      * @param {int} [since] timestamp in ms of the earliest ledger entry
      * @param {int} [limit] max number of ledger entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms for the ending date filter, default is the current time
-     * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
-    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(LedgerEntry::new).collect(Collectors.toList()));
+    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, params));
     }
 
-    private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<LedgerEntry> fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.safeCurrency(code, null);
         }
@@ -2396,8 +2265,8 @@ public class Cryptocom extends CryptocomApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Long until = this.safeInteger(parameters, "until");
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("until")));
+        Long until = this.safeInteger(params, "until");
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("until")));
         if (((until) != null)) {
             (request).put("end_time", until);
         }
@@ -2432,8 +2301,8 @@ public class Cryptocom extends CryptocomApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> ledger = (List<Object>) (Object) (this.safeList(result, "data", new ArrayList<Object>()));
-        return this.parseLedger(ledger, currency, since, limit, new HashMap<String, Object>());
+        List<Object> ledger = this.safeList(result, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseLedger(ledger, currency, since, limit, new HashMap<String, Object>()), LedgerEntry.class, LedgerEntry::new);
     }
 
     public Map<String, Object> parseLedgerEntry(Map<String, Object> item, Map<String, Object> currency) {
@@ -2518,23 +2387,20 @@ public class Cryptocom extends CryptocomApi {
     }
 
     /**
-     * @method
-     * @name cryptocom#fetchAccounts
      * @description fetch all the accounts associated with a profile
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-accounts
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [account structures]{@link https://docs.ccxt.com/?id=account-structure} indexed by the account type
      */
-    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Account::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(params));
     }
 
-    private Object fetchAccountsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Account> fetchAccountsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.v1PrivatePostPrivateGetAccounts(parameters)).join();
+        Map<String, Object> response = (this.v1PrivatePostPrivateGetAccounts(params)).join();
         //
         //     {
         //         "id": 1234567894321,
@@ -2568,9 +2434,9 @@ public class Cryptocom extends CryptocomApi {
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
         Map<String, Object> masterAccount = this.safeDict(result, "master_account", new HashMap<String, Object>());
-        List<Object> accounts = (List<Object>) (Object) (this.safeList(result, "sub_account_list", new ArrayList<Object>()));
+        List<Object> accounts = this.safeList(result, "sub_account_list", new ArrayList<Object>());
         (accounts).add(masterAccount);
-        return this.parseAccounts(accounts, parameters);
+        return BaseExchange.toArray(this.parseAccounts(accounts, params), Account.class, Account::new);
     }
 
     public Map<String, Object> parseAccount(Map<String, Object> account) {
@@ -2608,33 +2474,30 @@ public class Cryptocom extends CryptocomApi {
     }
 
     /**
-     * @method
-     * @name cryptocom#fetchSettlementHistory
      * @description fetches historical settlement records
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#public-get-expired-settlement-price
      * @param {string} symbol unified market symbol of the settlement history
-     * @param {int} [since] timestamp in ms
      * @param {int} [limit] number of records
      * @param {object} [params] exchange specific params
      * @param {int} [params.type] 'future', 'option'
      * @returns {object[]} a list of [settlement history objects]{@link https://docs.ccxt.com/?id=settlement-history-structure}
      */
-    public CompletableFuture<List<Object>> fetchSettlementHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSettlementHistoryCore(symbol, since, limit, parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchSettlementHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchSettlementHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchSettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchSettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         String type = null;
-        Map<String, Object> paramsMarketType = (Map<String, Object>) null;
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchSettlementHistory", market, parameters, null);
+        Map<String, Object> paramsMarketType = null;
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchSettlementHistory", market, params, null);
         type = _arr0.first();
         paramsMarketType = _arr0.second();
         this.checkRequiredArgument("fetchSettlementHistory", type, "type", new ArrayList<String>(Arrays.asList("future", "option", "WARRANT", "FUTURE")));
@@ -2662,9 +2525,9 @@ public class Cryptocom extends CryptocomApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> data = (List<Object>) (Object) (this.safeList(result, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(result, "data", new ArrayList<Object>());
         List<Object> settlements = this.parseSettlements(data, market);
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(settlements, "timestamp"));
+        List<Object> sorted = this.sortBy(settlements, "timestamp");
         return this.filterBySymbolSinceLimit(sorted, symbol, since, limit, false);
     }
 
@@ -2708,20 +2571,16 @@ public class Cryptocom extends CryptocomApi {
     }
 
     /**
-     * @method
-     * @name cryptocom#fetchFundingRate
      * @description fetches historical funding rates
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#public-get-valuations
      * @param {string} symbol unified symbol of the market to fetch the funding rate history for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, params));
     }
 
-    private Object fetchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2733,7 +2592,7 @@ public class Cryptocom extends CryptocomApi {
         request.put("instrument_name", ((market) == null ? null : (market).get("id")));
         request.put("valuation_type", "estimated_funding_rate");
         request.put("count", 1L);
-        Map<String, Object> response = (this.v1PublicGetPublicGetValuations(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PublicGetPublicGetValuations(this.extend(request, params))).join();
         //
         //     {
         //         "id": -1,
@@ -2751,9 +2610,9 @@ public class Cryptocom extends CryptocomApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> data = (List<Object>) (Object) (this.safeList(result, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(result, "data", new ArrayList<Object>());
         Map<String, Object> entry = this.safeDict(data, 0L, new HashMap<String, Object>());
-        return this.parseFundingRate(entry, market);
+        return new FundingRate(this.parseFundingRate(entry, market));
     }
 
     public Map<String, Object> parseFundingRate(Map<String, Object> contract, Map<String, Object> market) {
@@ -2791,35 +2650,31 @@ public class Cryptocom extends CryptocomApi {
     }
 
     /**
-     * @method
-     * @name cryptocom#fetchFundingRateHistory
      * @description fetches historical funding rates
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#public-get-valuations
      * @param {string} symbol unified symbol of the market to fetch the funding rate history for
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of [funding rate structures] to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms for the ending date filter, default is the current time
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
-    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingRateHistory::new).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingRateHistory> fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchFundingRateHistory() requires a symbol argument"));
         }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchFundingRateHistory", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDynamic("fetchFundingRateHistory", this::fetchFundingRateHistory, symbol, since, limit, paramsPaginate, 1000L, true)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDynamic("fetchFundingRateHistory", this::fetchFundingRateHistory, symbol, since, limit, paramsPaginate, 1000L, true)).join()), FundingRateHistory.class, FundingRateHistory::new);
         }
         Map<String, Object> market = this.market(symbol);
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) {
@@ -2857,7 +2712,7 @@ public class Cryptocom extends CryptocomApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> data = (List<Object>) (Object) (this.safeList(result, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(result, "data", new ArrayList<Object>());
         String marketId = this.safeString(result, "instrument_name");
         List<Object> rates = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
@@ -2871,32 +2726,28 @@ public class Cryptocom extends CryptocomApi {
             _m1.put("datetime", this.iso8601(timestamp));
             (rates).add(_m1);
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(rates, "timestamp"));
-        return this.filterBySymbolSinceLimit(sorted, (String) (((market) == null ? null : (market).get("symbol"))), since, limit, false);
+        List<Object> sorted = this.sortBy(rates, "timestamp");
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(sorted, (String) (((market) == null ? null : (market).get("symbol"))), since, limit, false), FundingRateHistory.class, FundingRateHistory::new);
     }
 
     /**
-     * @method
-     * @name cryptocom#fetchPosition
      * @description fetch data on a single open contract trade position
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-positions
      * @param {string} symbol unified market symbol of the market the position is held in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, parameters)).thenApply(Position::new);
+    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, params));
     }
 
-    private Object fetchPositionCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Position fetchPositionCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instrument_name", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.v1PrivatePostPrivateGetPositions(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PrivatePostPrivateGetPositions(this.extend(request, params))).join();
         //
         //     {
         //         "id": 1688015952050,
@@ -2920,31 +2771,26 @@ public class Cryptocom extends CryptocomApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> data = (List<Object>) (Object) (this.safeList(result, "data", new ArrayList<Object>()));
-        return this.parsePosition(this.safeDict(data, 0L, new HashMap<String, Object>()), market);
+        List<Object> data = this.safeList(result, "data", new ArrayList<Object>());
+        return new Position(this.parsePosition(this.safeDict(data, 0L, new HashMap<String, Object>()), market));
     }
 
     /**
-     * @method
-     * @name cryptocom#fetchPositions
      * @description fetch all open positions
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-positions
-     * @param {string[]|undefined} symbols list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbolsNormalized) != null)) {
             Long symbolsLength = Long.valueOf((long) (symbolsNormalized).size());
             if (((symbolsLength) != null && ((symbolsLength).longValue() > (1L)))) {
@@ -2954,7 +2800,7 @@ public class Cryptocom extends CryptocomApi {
             market = this.market(symbol);
             (request).put("instrument_name", ((market) == null ? null : (market).get("id")));
         }
-        Map<String, Object> response = (this.v1PrivatePostPrivateGetPositions(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PrivatePostPrivateGetPositions(this.extend(request, params))).join();
         //
         //     {
         //         "id": 1688015952050,
@@ -2978,15 +2824,15 @@ public class Cryptocom extends CryptocomApi {
         //     }
         //
         Map<String, Object> responseResult = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> positions = (List<Object>) (Object) (this.safeList(responseResult, "data", new ArrayList<Object>()));
+        List<Object> positions = this.safeList(responseResult, "data", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (positions).size()); i++) {
             String marketId = this.safeString(((positions) == null || (i) < 0 || (i) >= (positions).size() ? null : (positions).get(i)), "instrument_name");
-            Map<String, Object> marketInner = this.safeMarket(marketId, (Map<String, Object>) null, null, "contract");
+            Map<String, Object> marketInner = this.safeMarket(marketId, null, null, "contract");
             Map<String, Object> position = this.parsePosition(this.safeDict(positions, i, new HashMap<String, Object>()), marketInner);
             (result).add(position);
         }
-        return this.filterByArrayPositions(result, "symbol", null);
+        return BaseExchange.toArray(this.filterByArrayPositions(result, "symbol", null), Position.class, Position::new);
     }
 
     public Map<String, Object> parsePosition(Map<String, Object> position, Map<String, Object> market) {
@@ -3061,7 +2907,7 @@ public class Cryptocom extends CryptocomApi {
         for (int i = 0; i < (int) ((long) (paramsKeys).size()); i++) {
             String key = this.safeString(paramsKeys, i, "");
             returnString = (returnString + key);
-            List<Object> value = (List<Object>) (Object) (this.safeList(objectDict, key, (List<Object>) null));
+            List<Object> value = this.safeList(objectDict, key, null);
             if (((value) != null)) {
                 for (int j = 0; j < (int) ((long) (value).size()); j++) {
                     String itemString = this.safeString(value, j, "");
@@ -3091,25 +2937,21 @@ public class Cryptocom extends CryptocomApi {
     }
 
     /**
-     * @method
-     * @name cryptocom#closePosition
      * @description closes open positions for a market
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-close-position
      * @param {string} symbol Unified CCXT market symbol
      * @param {string} [side] not used by cryptocom.closePositions
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     *
      * EXCHANGE SPECIFIC PARAMETERS
      * @param {string} [params.type] LIMIT or MARKET
      * @param {number} [params.price] for limit orders only
      * @returns {object[]} [A list of position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<Order> closePosition(String symbol, String side, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.closePositionCore(symbol, side, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> closePosition(String symbol, String side, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.closePositionCore(symbol, side, params));
     }
 
-    private Object closePositionCore(String symbol, String side, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order closePositionCore(String symbol, String side, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -3118,15 +2960,15 @@ public class Cryptocom extends CryptocomApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instrument_name", ((market) == null ? null : (market).get("id")));
         request.put("type", "MARKET");
-        String type = this.safeStringUpper(parameters, "type");
-        String price = this.safeString(parameters, "price");
+        String type = this.safeStringUpper(params, "type");
+        String price = this.safeString(params, "price");
         if (((type) != null)) {
             (request).put("type", type);
         }
         if (((price) != null)) {
             (request).put("price", this.priceToPrecision(precisionSymbol, price));
         }
-        Map<String, Object> response = (this.v1PrivatePostPrivateClosePosition(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PrivatePostPrivateClosePosition(this.extend(request, params))).join();
         //
         //    {
         //        "id" : 1700830813298,
@@ -3138,32 +2980,27 @@ public class Cryptocom extends CryptocomApi {
         //        }
         //    }
         //
-        Map<String, Object> result = this.safeDict(response, "result", (Map<String, Object>) null);
-        return this.parseOrder(this.extend(new HashMap<String, Object>(), result), market);
+        Map<String, Object> result = this.safeDict(response, "result", null);
+        return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), result), market));
     }
 
     /**
-     * @method
-     * @name cryptocom#fetchTradingFee
      * @description fetch the trading fees for a market
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-instrument-fee-rate
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, parameters)).thenApply(TradingFeeInterface::new);
+    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, params));
     }
 
-    private Object fetchTradingFeeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFeeInterface fetchTradingFeeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instrument_name", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.v1PrivatePostPrivateGetInstrumentFeeRate(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v1PrivatePostPrivateGetInstrumentFeeRate(this.extend(request, params))).join();
         //
         //    {
         //        "id": 1,
@@ -3180,27 +3017,24 @@ public class Cryptocom extends CryptocomApi {
         //    }
         //
         Map<String, Object> data = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseTradingFee(data, market);
+        return new TradingFeeInterface(this.parseTradingFee(data, market));
     }
 
     /**
-     * @method
-     * @name cryptocom#fetchTradingFees
      * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#private-get-fee-rate
      * @description fetch the trading fees for multiple markets
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
-    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(parameters)).thenApply(TradingFees::new);
+    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(params));
     }
 
-    private Object fetchTradingFeesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFees fetchTradingFeesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.v1PrivatePostPrivateGetFeeRate(parameters)).join();
+        Map<String, Object> response = (this.v1PrivatePostPrivateGetFeeRate(params)).join();
         //
         //   {
         //       "id": 1,
@@ -3217,7 +3051,7 @@ public class Cryptocom extends CryptocomApi {
         //   }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseTradingFees(result);
+        return new TradingFees(this.parseTradingFees(result));
     }
 
     public Map<String, Object> parseTradingFees(Map<String, Object> response) {
@@ -3277,11 +3111,11 @@ public class Cryptocom extends CryptocomApi {
         return _m0;
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> requestHeaders = (Map<String, Object>) null;
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> requestHeaders = null;
         String requestBody = null;
         String type = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String access = ((api) == null || (1) < 0 || (1) >= (api).size() ? null : (api).get(1));
@@ -3290,7 +3124,7 @@ public class Cryptocom extends CryptocomApi {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
         }
         String url = ((apiUrl + "/") + path);
-        Map<String, Object> query = (Map<String, Object>) (this.omit(parameters, this.extractParams(path)));
+        Map<String, Object> query = (Map<String, Object>) (this.omit(params, this.extractParams(path)));
         if (java.util.Objects.equals(access, "public")) {
             if ((((long) (new ArrayList<String>((query).keySet())).size()) > (0L))) {
                 url = (url + ("?" + this.urlencode(query)));
@@ -3298,7 +3132,7 @@ public class Cryptocom extends CryptocomApi {
         } else {
             this.checkRequiredCredentials(true);
             String nonce = this.numberToString(this.nonce());
-            Map<String, Object> requestParams = this.extend(new HashMap<String, Object>(), parameters);
+            Map<String, Object> requestParams = this.extend(new HashMap<String, Object>(), params);
             List<String> paramsKeys = new ArrayList<String>((requestParams).keySet());
             String strSortKey = this.paramsToString(requestParams, 0L);
             String payload = ((((path + nonce) + this.apiKey) + strSortKey) + nonce);
@@ -3307,7 +3141,7 @@ public class Cryptocom extends CryptocomApi {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("id", nonce);
             _m0.put("method", path);
-            _m0.put("params", parameters);
+            _m0.put("params", params);
             _m0.put("api_key", this.apiKey);
             _m0.put("sig", signature);
             _m0.put("nonce", nonce);

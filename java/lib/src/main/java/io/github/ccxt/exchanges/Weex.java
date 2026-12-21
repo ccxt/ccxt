@@ -57,20 +57,16 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @name weex#fetchStatus
      * @description the latest known information on the availability of the exchange API
      * @see https://www.weex.com/api-doc/spot/ConfigAPI/Ping
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
      */
-    public CompletableFuture<Status> fetchStatus(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(parameters)).thenApply(Status::new);
+    public CompletableFuture<Status> fetchStatus(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(params));
     }
 
-    private Object fetchStatusCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetApiV3Ping(parameters)).join();
+    private Status fetchStatusCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetApiV3Ping(params)).join();
         // returns an empty response if the exchange is alive, otherwise will trigger an error
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("status", "ok");
@@ -78,26 +74,23 @@ public class Weex extends WeexApi {
         _m0.put("eta", null);
         _m0.put("url", null);
         _m0.put("info", response);
-        return _m0;
+        return new Status(_m0);
     }
 
     /**
-     * @method
-     * @name weex#fetchTime
      * @description fetches the current integer timestamp in milliseconds from the exchange server
      * @see https://www.weex.com/api-doc/spot/ConfigAPI/GetServerTime
      * @see https://www.weex.com/api-doc/contract/Market_API/GetServerTime
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'spot' or 'swap', default is 'spot'
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.longValue() : null);
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(params));
     }
 
-    private Object fetchTimeCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTime", (Map<String, Object>) null, parameters, null);
+    private Long fetchTimeCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTime", null, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         //
@@ -112,20 +105,17 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @name weex#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://www.weex.com/api-doc/spot/ConfigAPI/CurrencyInfo
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> response = (this.publicGetApiV3Coins(parameters)).join();
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> response = (this.publicGetApiV3Coins(params)).join();
         //
         //     [
         //         {
@@ -244,7 +234,7 @@ public class Weex extends WeexApi {
         String code = this.safeCurrencyCode(currencyId, null);
         String name = this.safeString(rawCurrency, "name");
         Map<String, Object> networks = new HashMap<String, Object>();
-        List<Object> chains = (List<Object>) (Object) (this.safeList(rawCurrency, "networkList", new ArrayList<Object>()));
+        List<Object> chains = this.safeList(rawCurrency, "networkList", new ArrayList<Object>());
         for (int j = 0; j < (int) ((long) (chains).size()); j++) {
             Map<String, Object> chain = this.safeDict(chains, j, new HashMap<String, Object>());
             String networkId = this.safeString(chain, "network");
@@ -307,30 +297,25 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @name weex#fetchMarkets
      * @description retrieves data on all markets for exchagne
      * @see https://www.weex.com/api-doc/spot/ConfigAPI/GetProductInfo // spot
      * @see https://www.weex.com/api-doc/contract/Market_API/GetContractInfo // contract
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (Boolean.TRUE.equals(this.safeBool(this.options, "adjustForTimeDifference", false))) {
             (this.loadTimeDifference(new HashMap<String, Object>())).join();
         }
-        List<Object> promises = new ArrayList<Object>(Arrays.asList(this.publicGetApiV3ExchangeInfo(parameters), this.contractGetCapiV3MarketExchangeInfo(parameters)));
-        List<CompletableFuture<?>> _pf1 = (promises).stream().map(_pi2 -> (_pi2 instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) _pi2).getFuture() : (CompletableFuture<?>) _pi2)).collect(Collectors.toList());
-        List<Object> _arr0 = (CompletableFuture.allOf(_pf1.toArray(new CompletableFuture<?>[0])).thenApply(_pd3 -> (List<Object>) new ArrayList<Object>(_pf1.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.publicGetApiV3ExchangeInfo(params), this.contractGetCapiV3MarketExchangeInfo(params)));
+        List<Object> _arr0 = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd1 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
         Map<String, Object> spotResponse = (Map<String, Object>) (Object) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> contractResponse = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
-        List<Object> spotArray = (List<Object>) (Object) (this.safeList(spotResponse, "symbols", new ArrayList<Object>()));
-        List<Object> contractArray = (List<Object>) (Object) (this.safeList(contractResponse, "symbols", new ArrayList<Object>()));
+        List<Object> spotArray = this.safeList(spotResponse, "symbols", new ArrayList<Object>());
+        List<Object> contractArray = this.safeList(contractResponse, "symbols", new ArrayList<Object>());
         List<Object> result = this.arrayConcat(spotArray, contractArray);
         return this.parseMarkets(result);
     }
@@ -497,28 +482,24 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @name weex#fetchTickers
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://www.weex.com/api-doc/spot/MarketDataAPI/GetAllTickerInfo // spot
      * @see https://www.weex.com/api-doc/contract/Market_API/GetTicker24h // contract
      * @param {string} symbols unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'spot' or 'swap', default is 'spot' (used if symbols are not provided)
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, true, false);
         Map<String, Object> market = this.getMarketFromSymbols(symbolsNormalized);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTickers", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchTickers", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Long symbolsLength = 0L;
@@ -576,34 +557,30 @@ public class Weex extends WeexApi {
         //
         // A single ticker is returned as an object instead of a list.
         if (((response) instanceof List)) {
-            return this.parseTickers(response, symbolsNormalized, new HashMap<String, Object>());
+            return new Tickers(this.parseTickers(response, symbolsNormalized, new HashMap<String, Object>()));
         }
-        return this.parseTickers(new ArrayList<Object>(Arrays.asList(response)), symbolsNormalized, new HashMap<String, Object>());
+        return new Tickers(this.parseTickers(new ArrayList<Object>(Arrays.asList(response)), symbolsNormalized, new HashMap<String, Object>()));
     }
 
     /**
-     * @method
-     * @name weex#fetchBidsAsks
      * @description fetches the bid and ask price and volume for multiple markets
      * @see https://www.weex.com/api-doc/spot/MarketDataAPI/GetBookTicker // spot
      * @see https://www.weex.com/api-doc/contract/Market_API/GetBookTicker // contract
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'spot' or 'swap', default is 'spot' (used if symbols are not provided)
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchBidsAsks(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBidsAsksCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchBidsAsks(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBidsAsksCore(symbols, params));
     }
 
-    private Object fetchBidsAsksCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchBidsAsksCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, true, false);
         Map<String, Object> market = this.getMarketFromSymbols(symbolsNormalized);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBidsAsks", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBidsAsks", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         List<Object> response = (((java.util.Objects.equals(marketType, "spot"))) ? ((this.publicGetApiV3MarketTickerBookTicker(paramsMarketType)).join()) : ((this.contractGetCapiV3MarketTickerBookTicker(paramsMarketType)).join()));
@@ -618,10 +595,10 @@ public class Weex extends WeexApi {
             Map<String, Object> rawTicker = this.safeDict(tickers, i, new HashMap<String, Object>());
             // book tickers have no markPrice, so resolve the market from the endpoint type to disambiguate the spot/swap market id in parseTicker
             String marketId = this.safeString(rawTicker, "symbol");
-            Map<String, Object> tickerMarket = this.safeMarket(marketId, (Map<String, Object>) null, null, marketType);
+            Map<String, Object> tickerMarket = this.safeMarket(marketId, null, null, marketType);
             (results).add(this.parseTicker(rawTicker, tickerMarket));
         }
-        return this.filterByArrayTickers(results, "symbol", symbolsNormalized);
+        return new Tickers(this.filterByArrayTickers(results, "symbol", symbolsNormalized));
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -721,26 +698,23 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @name weex#fetchLastPrices
      * @description fetches the last price for multiple markets
      * @see https://www.weex.com/api-doc/spot/MarketDataAPI/GetTickerInfo
      * @param {string[]} [symbols] unified symbols of the markets to fetch the last prices for, all spot markets are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of lastprice structures
      */
-    public CompletableFuture<LastPrices> fetchLastPrices(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLastPricesCore(symbols, parameters)).thenApply(LastPrices::new);
+    public CompletableFuture<LastPrices> fetchLastPrices(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLastPricesCore(symbols, params));
     }
 
-    private Object fetchLastPricesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private LastPrices fetchLastPricesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, true, false);
         Map<String, Object> market = this.getMarketFromSymbols(symbolsNormalized);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchLastPrices", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchLastPrices", market, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if (!java.util.Objects.equals(type, "spot")) {
@@ -755,7 +729,7 @@ public class Weex extends WeexApi {
         //         }
         //     ]
         //
-        return this.parseLastPrices(response, symbolsNormalized, new HashMap<String, Object>());
+        return new LastPrices(this.parseLastPrices(response, symbolsNormalized, new HashMap<String, Object>()));
     }
 
     public Map<String, Object> parseLastPrice(Map<String, Object> entry, Map<String, Object> market) {
@@ -778,21 +752,17 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @name weex#fetchMarkPrice
      * @description fetches mark price for the market
      * @see https://www.weex.com/api-doc/contract/Market_API/GetSymbolPrice
      * @param {string} symbol unified symbol of the market to fetch the mark price for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.priceType] "MARK" (default) or "INDEX", with "INDEX" the price is returned as the indexPrice of the ticker
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchMarkPrice(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarkPriceCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchMarkPrice(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarkPriceCore(symbol, params));
     }
 
-    private Object fetchMarkPriceCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchMarkPriceCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -800,7 +770,7 @@ public class Weex extends WeexApi {
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("contract"))))) {
             throw new NotSupported((this.id + " fetchMarkPrice() supports contract markets only"));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "fetchMarkPrice", "priceType", "MARK");
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "fetchMarkPrice", "priceType", "MARK");
         String priceType = _arr0.first();
         Map<String, Object> paramsPriceType = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -821,29 +791,25 @@ public class Weex extends WeexApi {
         } else {
             (ticker).put("markPrice", this.safeString(ticker, "price"));
         }
-        return this.parseTicker(ticker, market);
+        return new Ticker(this.parseTicker(ticker, market));
     }
 
     /**
-     * @method
-     * @name weex#fetchMarkPrices
      * @description fetches mark prices for multiple markets
      * @see https://www.weex.com/api-doc/contract/Market_API/GetCurrentFundingRate
      * @param {string[]} [symbols] unified symbols of the markets to fetch the mark prices for, all contract markets are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchMarkPrices(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarkPricesCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchMarkPrices(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarkPricesCore(symbols, params));
     }
 
-    private Object fetchMarkPricesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchMarkPricesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, "swap", true, false, false);
-        List<Object> response = (this.contractGetCapiV3MarketPremiumIndex(parameters)).join();
+        List<Object> response = (this.contractGetCapiV3MarketPremiumIndex(params)).join();
         //
         //     [
         //         {
@@ -859,26 +825,21 @@ public class Weex extends WeexApi {
         //         }
         //     ]
         //
-        return this.parseTickers(response, symbolsNormalized, new HashMap<String, Object>());
+        return new Tickers(this.parseTickers(response, symbolsNormalized, new HashMap<String, Object>()));
     }
 
     /**
-     * @method
-     * @name weex#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://www.weex.com/api-doc/spot/MarketDataAPI/GetDepthData // spot
      * @see https://www.weex.com/api-doc/contract/Market_API/GetDepthData // contract
-     * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] the maximum amount of order book entries to return (default 15, max 200)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -888,7 +849,7 @@ public class Weex extends WeexApi {
         if ((((((limit) != null))) && ((((limit) != null && ((limit).longValue() > (15L))))))) {
             (request).put("limit", 200L);
         }
-        Map<String, Object> response = (this.requestDepth(market, this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.requestDepth(market, this.extend(request, params))).join();
         //
         //     {
         //         "asks": [
@@ -908,14 +869,14 @@ public class Weex extends WeexApi {
         //
         Map<String, Object> orderbook = this.parseOrderBook(response, symbol, null, null, null, null, null, null);
         (orderbook).put("nonce", this.safeInteger(response, "lastUpdateId"));
-        return orderbook;
+        return new OrderBook(orderbook);
     }
 
     public CompletableFuture<Map<String, Object>> requestDepth(Map<String, Object> market, Map<String, Object> request) {
-        return BaseExchange.supplyAsync(() -> this.requestDepthCore(market, request)).thenApply(res -> (Map<String, Object>) res);
+        return BaseExchange.supplyAsync(() -> this.requestDepthCore(market, request));
     }
 
-    private Object requestDepthCore(Map<String, Object> market, Map<String, Object> request) {
+    private Map<String, Object> requestDepthCore(Map<String, Object> market, Map<String, Object> request) {
         if (Boolean.TRUE.equals(this.safeBool(market, "spot", false))) {
             return (this.publicGetApiV3MarketDepth(request)).join();
         }
@@ -923,60 +884,46 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @name weex#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://www.weex.com/api-doc/spot/MarketDataAPI/GetKLineData // spot
      * @see https://www.weex.com/api-doc/contract/Market_API/GetKlines // contract last price
      * @see https://www.weex.com/api-doc/contract/Market_API/GetIndexPriceKlines // contract index price
      * @see https://www.weex.com/api-doc/contract/Market_API/GetMarkPriceKlines // contract mark price
      * @see https://www.weex.com/api-doc/contract/Market_API/GetHistoryKlines // contract historical klines
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] the maximum amount of candles to fetch (default 100, max 300)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * Check fetchSpotOHLCV() and fetchContractOHLCV() for more details on the extra parameters that can be used in params
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) {
-            return (this.fetchSpotOHLCV(symbol, timeframe, since, limit, parameters)).join();
+            return (this.fetchSpotOHLCV(symbol, timeframe, since, limit, params)).join();
         } else {
-            return (this.fetchContractOHLCV(symbol, timeframe, since, limit, parameters)).join();
+            return (this.fetchContractOHLCV(symbol, timeframe, since, limit, params)).join();
         }
     }
 
     /**
-     * @method
-     * @ignore
-     * @name weex#fetchSpotOHLCV
      * @description helper method for fetchOHLCV
      * @see https://www.weex.com/api-doc/spot/MarketDataAPI/GetKLineData
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchSpotOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSpotOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchSpotOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchSpotOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchSpotOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchSpotOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -984,48 +931,41 @@ public class Weex extends WeexApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("interval", this.safeString(this.timeframes, timeframe, timeframe));
-        List<Object> response = (this.publicGetApiV3MarketKlines(this.extend(request, parameters))).join();
-        return this.parseOHLCVs(this.toArray(response), market, timeframe, since, limit, false);
+        List<Object> response = (this.publicGetApiV3MarketKlines(this.extend(request, params))).join();
+        return BaseExchange.toArray(this.parseOHLCVs(this.toArray(response), market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
     }
 
     /**
-     * @method
-     * @ignore
-     * @name weex#fetchContractOHLCV
      * @description helper method for fetchOHLCV
      * @see https://www.weex.com/api-doc/contract/Market_API/GetKlines // contract last price
      * @see https://www.weex.com/api-doc/contract/Market_API/GetIndexPriceKlines // contract index price
      * @see https://www.weex.com/api-doc/contract/Market_API/GetMarkPriceKlines // contract mark price
      * @see https://www.weex.com/api-doc/contract/Market_API/GetHistoryKlines // contract historical klines
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] the maximum amount of candles to fetch (default 100, max 100 for historical klines, max 1000 for other contract klines)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest candle to fetch
      * @param {boolean} [params.paginate] whether to automatically paginate requests until the required number of candles is returned
      * @param {boolean} [params.historical] whether to fetch historical klines (default is false, forced to true when since or until is set because the recent klines endpoints ignore time filters). If false, will fetch last price klines
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchContractOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchContractOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchContractOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchContractOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchContractOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchContractOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Long maxHistoricalLimit = 100L;
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOHLCV", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
             Map<String, Object> _m1 = new HashMap<String, Object>();
             _m1.put("historical", true);
             Map<String, Object> paramsExtended = this.extend(paramsPaginate, _m1);
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsExtended, maxHistoricalLimit)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsExtended, maxHistoricalLimit)).join()), OHLCV.class, OHLCV::new);
         }
         Long until = this.safeInteger(paramsPaginate, "until");
         Pair<Boolean, Map<String, Object>> _arr2 = this.handleOptionBoolAndParams(paramsPaginate, "fetchOHLCV", "historical", false);
@@ -1085,21 +1025,21 @@ public class Weex extends WeexApi {
             (request).put("startTime", startTime);
             (request).put("endTime", endTime);
             List<Object> history = (this.contractGetCapiV3MarketHistoryKlines(this.extend(request, paramsOmitted))).join();
-            return this.parseOHLCVs(this.toArray(history), market, timeframe, since, limitResolved, false);
+            return BaseExchange.toArray(this.parseOHLCVs(this.toArray(history), market, timeframe, since, limitResolved, false), OHLCV.class, OHLCV::new);
         }
         if (((limitResolved) != null)) {
             (request).put("limit", limitResolved);
         }
         if (java.util.Objects.equals(priceType, "MARK")) {
             List<Object> markKlines = (this.contractGetCapiV3MarketMarkPriceKlines(this.extend(request, paramsOmitted))).join();
-            return this.parseOHLCVs(this.toArray(markKlines), market, timeframe, since, limitResolved, false);
+            return BaseExchange.toArray(this.parseOHLCVs(this.toArray(markKlines), market, timeframe, since, limitResolved, false), OHLCV.class, OHLCV::new);
         }
         if (java.util.Objects.equals(priceType, "INDEX")) {
             List<Object> indexKlines = (this.contractGetCapiV3MarketIndexPriceKlines(this.extend(request, paramsOmitted))).join();
-            return this.parseOHLCVs(this.toArray(indexKlines), market, timeframe, since, limitResolved, false);
+            return BaseExchange.toArray(this.parseOHLCVs(this.toArray(indexKlines), market, timeframe, since, limitResolved, false), OHLCV.class, OHLCV::new);
         }
         List<Object> klines = (this.contractGetCapiV3MarketKlines(this.extend(request, paramsOmitted))).join();
-        return this.parseOHLCVs(this.toArray(klines), market, timeframe, since, limitResolved, false);
+        return BaseExchange.toArray(this.parseOHLCVs(this.toArray(klines), market, timeframe, since, limitResolved, false), OHLCV.class, OHLCV::new);
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -1107,23 +1047,17 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @name weex#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://www.weex.com/api-doc/spot/MarketDataAPI/GetTradeData // spot
      * @see https://www.weex.com/api-doc/contract/Market_API/GetRecentTrades // contract
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
      * @param {int} [limit] the maximum amount of trades to fetch (default 100, max 1000)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1146,10 +1080,10 @@ public class Weex extends WeexApi {
         //         }
         //     ]
         //
-        Map<String, Object> query = this.extend(request, parameters);
+        Map<String, Object> query = this.extend(request, params);
         List<Object> response = ((Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) ? ((this.publicGetApiV3MarketTrades(query)).join()) : ((this.contractGetCapiV3MarketTrades(query)).join()));
         List<Object> trades = (List<Object>) (Object) ((((((response) == null))) ? (new ArrayList<Object>()) : (this.toArray(response))));
-        return this.parseTrades(trades, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -1222,7 +1156,7 @@ public class Weex extends WeexApi {
         } else {
             isSpot = (Boolean) (((market) == null ? null : (market).get("spot")));
         }
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String commission = this.safeString(trade, "commission");
         if (((commission) != null)) {
             String commissionAsset = this.safeString(trade, "commissionAsset");
@@ -1264,28 +1198,26 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @name weex#fetchOpenInterest
      * @description retrieves the open interest of a contract trading pair
      * @see https://www.weex.com/api-doc/contract/Market_API/GetOpenInterest
      * @param {string} symbol unified CCXT market symbol
      * @param {object} [params] exchange specific parameters
      * @returns {object} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, parameters)).thenApply(OpenInterest::new);
+    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, params));
     }
 
-    private Object fetchOpenInterestCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OpenInterest fetchOpenInterestCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.contractGetCapiV3MarketOpenInterest(this.extend(request, parameters))).join();
-        return this.parseOpenInterest(response, market);
+        Map<String, Object> response = (this.contractGetCapiV3MarketOpenInterest(this.extend(request, params))).join();
+        return new OpenInterest(this.parseOpenInterest(response, market));
     }
 
     public Map<String, Object> parseOpenInterest(Object interest, Map<String, Object> market) {
@@ -1310,21 +1242,17 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @name weex#fetchFundingRates
      * @description fetch the funding rate for multiple markets
      * @see https://www.weex.com/api-doc/contract/Market_API/GetCurrentFundingRate
-     * @param {string[]|undefined} symbols list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subType] "linear" or "inverse"
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexed by market symbols
      */
-    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, parameters)).thenApply(FundingRates::new);
+    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, params));
     }
 
-    private Object fetchFundingRatesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRates fetchFundingRatesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1338,7 +1266,7 @@ public class Weex extends WeexApi {
             Map<String, Object> market = this.getMarketFromSymbols(symbolsNormalized);
             (request).put("symbol", this.safeString(market, "id"));
         }
-        List<Object> response = (this.contractGetCapiV3MarketPremiumIndex(this.extend(request, parameters))).join();
+        List<Object> response = (this.contractGetCapiV3MarketPremiumIndex(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -1354,7 +1282,7 @@ public class Weex extends WeexApi {
         //         }
         //     ]
         //
-        return this.parseFundingRates(response, symbolsNormalized);
+        return new FundingRates(this.parseFundingRates(response, symbolsNormalized));
     }
 
     public Map<String, Object> parseFundingRate(Map<String, Object> contract, Map<String, Object> market) {
@@ -1393,23 +1321,19 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @name weex#fetchFundingRateHistory
      * @description fetches historical funding rate prices
      * @see https://www.weex.com/api-doc/contract/Market_API/GetFundingRateHistory
      * @param {string} symbol unified symbol of the market to fetch the funding rate history for
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of funding rate records to fetch (default 100, max 1000)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest funding rate
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
-    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingRateHistory::new).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingRateHistory> fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchFundingRateHistory() requires a symbol argument"));
         }
@@ -1425,11 +1349,11 @@ public class Weex extends WeexApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, parameters, 1.0);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, params, 1.0);
         Map<String, Object> requestUntil = _arr0.first();
         Map<String, Object> paramsUntil = _arr0.second();
         List<Object> response = (this.contractGetCapiV3MarketFundingRate(this.extend(requestUntil, paramsUntil))).join();
-        return this.parseFundingRateHistories(response, market, since, limit);
+        return BaseExchange.toArray(this.parseFundingRateHistories(response, market, since, limit), FundingRateHistory.class, FundingRateHistory::new);
     }
 
     public Map<String, Object> parseFundingRateHistory(Map<String, Object> contract, Map<String, Object> market) {
@@ -1454,24 +1378,20 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @name weex#fetchBalance
      * @see https://www.weex.com/api-doc/spot/AccountAPI/GetAccountBalance // spot
      * @see https://www.weex.com/api-doc/contract/Account_API/GetAccountBalance // contract
      * @see https://www.weex.com/api-doc/contract/demo/GetAccountBalance // contract in sandbox mode
      * @description query for balance and get the amount of funds available for trading or funds locked in positions
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'spot' or 'swap' (default is 'spot', in sandbox mode only 'swap' is available and is used by default)
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String requestedType = this.safeString(parameters, "type");
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBalance", (Map<String, Object>) null, parameters, null);
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String requestedType = this.safeString(params, "type");
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchBalance", null, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Boolean sandboxMode = this.safeBool(this.options, "sandboxMode", false);
@@ -1510,7 +1430,7 @@ public class Weex extends WeexApi {
             //         "uid": 8886281669
             //     }
             //
-            return this.parseBalanceList((this.privateGetApiV3Account(paramsMarketType)).join());
+            return new Balances(this.parseBalanceList((this.privateGetApiV3Account(paramsMarketType)).join()));
         } else {
             //
             //     [
@@ -1524,9 +1444,9 @@ public class Weex extends WeexApi {
             //     ]
             //
             if (Boolean.TRUE.equals(sandboxMode)) {
-                return this.parseBalanceList((this.contractPrivateGetCapiV3SimBalance(paramsMarketType)).join());
+                return new Balances(this.parseBalanceList((this.contractPrivateGetCapiV3SimBalance(paramsMarketType)).join()));
             }
-            return this.parseBalanceList((this.contractPrivateGetCapiV3AccountBalance(paramsMarketType)).join());
+            return new Balances(this.parseBalanceList((this.contractPrivateGetCapiV3AccountBalance(paramsMarketType)).join()));
         }
     }
 
@@ -1536,7 +1456,7 @@ public class Weex extends WeexApi {
         Boolean sandboxMode = this.safeBool(this.options, "sandboxMode", false);
         List<Object> balances = (List<Object>) (Object) ((((((response) instanceof List))) ? (response) : (this.safeList(response, "balances", new ArrayList<Object>()))));
         for (int i = 0; i < (int) ((long) (balances).size()); i++) {
-            Map<String, Object> entry = this.safeDict(balances, i, (Map<String, Object>) null);
+            Map<String, Object> entry = this.safeDict(balances, i, null);
             String currencyId = this.safeString(entry, "asset");
             if ((((Boolean.TRUE.equals(sandboxMode))) && ((java.util.Objects.equals(currencyId, "SUSDT"))))) {
                 currencyId = "USDT";
@@ -1554,37 +1474,32 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @name weex#fetchTransfers
      * @description fetch a history of internal transfers made on an account
      * @see https://www.weex.com/api-doc/spot/AccountAPI/TransferRecords
      * @param {string} [code] unified currency code of the currency transferred
-     * @param {int} [since] the earliest time in ms to fetch transfers for
      * @param {int} [limit] the maximum number of transfers structures to retrieve (default 10, max 100)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(TransferEntry::new).collect(Collectors.toList()));
+    public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, params));
     }
 
-    private Object fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<TransferEntry> fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
         Long maxLimit = 100L;
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchTransfers", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchTransfers", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (this.fetchPaginatedCallDynamic("fetchTransfers", this::fetchTransfers, code, since, limit, paramsPaginate, maxLimit, true)).join();
+            return BaseExchange.toArray((this.fetchPaginatedCallDynamic("fetchTransfers", this::fetchTransfers, code, since, limit, paramsPaginate, maxLimit, true)).join(), TransferEntry.class, TransferEntry::new);
         }
         if (((since) != null)) {
             (request).put("after", since);
@@ -1610,7 +1525,7 @@ public class Weex extends WeexApi {
         //         }
         //     ]
         //
-        return this.parseTransfers(response, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransfers(response, currency, since, limit, new HashMap<String, Object>()), TransferEntry.class, TransferEntry::new);
     }
 
     public Map<String, Object> parseTransfer(Map<String, Object> transfer, Map<String, Object> currency) {
@@ -1638,8 +1553,6 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @name weex#createOrder
      * @description Create an order on the exchange
      * @see https://www.weex.com/api-doc/spot/orderApi/PlaceOrder // spot
      * @see https://www.weex.com/api-doc/contract/Transaction_API/PlaceOrder // contract
@@ -1651,34 +1564,30 @@ public class Weex extends WeexApi {
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount the amount of currency to trade
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params]  extra parameters specific to the exchange API endpoint
      * Check createSpotOrder() and createContractOrder() for more details on the extra parameters that can be used in params
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("contract")))) {
-            return (this.createContractOrder(symbol, type, side, amount, price, parameters)).join();
+            return new Order((this.createContractOrder(symbol, type, side, amount, price, params)).join());
         } else {
             Boolean sandboxMode = this.safeBool(this.options, "sandboxMode", false);
             if (Boolean.TRUE.equals(sandboxMode)) {
                 throw new NotSupported((this.id + " createOrder() only supports swap markets in sandbox mode"));
             }
-            return (this.createSpotOrder(symbol, type, side, amount, price, parameters)).join();
+            return new Order((this.createSpotOrder(symbol, type, side, amount, price, params)).join());
         }
     }
 
     /**
-     * @method
-     * @name weex#createSpotOrder
      * @description helper method for creating spot orders
      * @see https://www.weex.com/api-doc/spot/orderApi/PlaceOrder
      * @param {string} symbol Unified CCXT market symbol
@@ -1686,22 +1595,20 @@ public class Weex extends WeexApi {
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount the amount of currency to trade
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params]  extra parameters specific to the exchange API endpoint
      * @param {string} [params.clientOrderId] client order id
      * @param {string} [params.timeInForce] 'GTC', 'IOC', or 'FOK'
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createSpotOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createSpotOrderCore(symbol, type, side, amount, price, parameters)).thenApply(res -> res == null ? null : new Order(res));
+    public CompletableFuture<Order> createSpotOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createSpotOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createSpotOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createSpotOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> request = this.createSpotOrderRequest(symbol, type, side, amount, price, parameters);
+        Map<String, Object> request = this.createSpotOrderRequest(symbol, type, side, amount, price, params);
         //
         //     {
         //         "symbol": "DOGEUSDT",
@@ -1714,11 +1621,11 @@ public class Weex extends WeexApi {
         if (((response) == null)) {
             throw new NullResponse((this.id + " parseOrder() returned empty response"));
         }
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
-    public Map<String, Object> createSpotOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> createSpotOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((type) == null)) {
             throw new ArgumentsRequired((this.id + " requires a type argument"));
         }
@@ -1737,8 +1644,8 @@ public class Weex extends WeexApi {
         if (java.util.Objects.equals(type, "limit")) {
             (request).put("price", this.priceToPrecision(symbol, price));
         }
-        String clientOrderId = this.safeString(parameters, "clientOrderId");
-        Map<String, Object> paramsOmitted = this.omit(parameters, "clientOrderId");
+        String clientOrderId = this.safeString(params, "clientOrderId");
+        Map<String, Object> paramsOmitted = this.omit(params, "clientOrderId");
         if (((clientOrderId) == null)) {
             String partner = this.safeString(paramsOmitted, "partner", "b-WEEX111125");
             clientOrderId = ((partner + "-") + this.uuid22());
@@ -1749,8 +1656,6 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @name weex#createContractOrder
      * @description helper method for creating contract orders
      * @see https://www.weex.com/api-doc/contract/Transaction_API/PlaceOrder
      * @see https://www.weex.com/api-doc/contract/Transaction_API/PlacePendingOrder
@@ -1760,7 +1665,6 @@ public class Weex extends WeexApi {
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount the amount of currency to trade
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.clientOrderId] client order id
      * @param {object} [params.takeProfit] *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered and the triggerPriceType
      * @param {float} [params.takeProfit.triggerPrice] The price at which the take profit order will be triggered, takeProfit.stopPrice is supported as an alias
@@ -1777,19 +1681,18 @@ public class Weex extends WeexApi {
      * @param {float} [params.triggerPrice] the price at which a trigger (entry conditional) order is triggered, cannot be used together with stopLossPrice or takeProfitPrice
      * @param {bool} [params.reduceOnly] A mark to reduce the position size only. Set to false by default. Need to set the position size when reduceOnly is true.
      * @param {string} [params.timeInForce] GTC, IOC, or FOK (default is GTC for limit orders, not supported for trigger orders)
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createContractOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createContractOrderCore(symbol, type, side, amount, price, parameters)).thenApply(res -> res == null ? null : new Order(res));
+    public CompletableFuture<Order> createContractOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createContractOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createContractOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createContractOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> request = this.createContractOrderRequest(symbol, type, side, amount, price, parameters);
+        Map<String, Object> request = this.createContractOrderRequest(symbol, type, side, amount, price, params);
         String triggerPrice = this.safeString(request, "triggerPrice");
         Boolean sandboxMode = this.safeBool(this.options, "sandboxMode", false);
         if (((triggerPrice) != null)) {
@@ -1800,24 +1703,24 @@ public class Weex extends WeexApi {
             if (((algoOrder) == null)) {
                 throw new NullResponse((this.id + " createOrder() returned empty response"));
             }
-            return this.parseOrder(algoOrder, market);
+            return new Order(this.parseOrder(algoOrder, market));
         }
         if (Boolean.TRUE.equals(sandboxMode)) {
             Map<String, Object> simulationOrder = (this.contractPrivatePostCapiV3SimOrder(request)).join();
             if (((simulationOrder) == null)) {
                 throw new NullResponse((this.id + " createOrder() returned empty response"));
             }
-            return this.parseOrder(simulationOrder, market);
+            return new Order(this.parseOrder(simulationOrder, market));
         }
         Map<String, Object> response = (this.contractPrivatePostCapiV3Order(request)).join();
         if (((response) == null)) {
             throw new NullResponse((this.id + " createOrder() returned empty response"));
         }
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
-    public Map<String, Object> createContractOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> createContractOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((type) == null)) {
             throw new ArgumentsRequired((this.id + " requires a type argument"));
         }
@@ -1837,7 +1740,7 @@ public class Weex extends WeexApi {
         if (!(Boolean.TRUE.equals(isMarketOrder))) {
             (request).put("price", this.priceToPrecision(symbol, price));
         }
-        List<?> _arr0 = (List<?>) (this.handleTriggerPricesAndParams(symbol, parameters, true));
+        List<?> _arr0 = (List<?>) (this.handleTriggerPricesAndParams(symbol, params, true));
         String triggerPrice = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         String stopLossPrice = (String) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         String takeProfitPrice = (String) ((_arr0 == null || 2 >= _arr0.size() ? null : _arr0.get(2)));
@@ -1859,9 +1762,9 @@ public class Weex extends WeexApi {
             positionSide = "SHORT";
         }
         (request).put("positionSide", positionSide);
-        Map<String, Object> takeProfit = this.safeDict(parameters, "takeProfit", (Map<String, Object>) null);
+        Map<String, Object> takeProfit = this.safeDict(params, "takeProfit", null);
         Boolean hasTakeProfit = (((takeProfit) != null));
-        Map<String, Object> stopLoss = this.safeDict(parameters, "stopLoss", (Map<String, Object>) null);
+        Map<String, Object> stopLoss = this.safeDict(params, "stopLoss", null);
         Boolean hasStopLoss = (((stopLoss) != null));
         // the exchange accepts but silently ignores execution prices for attached take profit / stop loss, they always execute at market price
         if (((Boolean.TRUE.equals(hasTakeProfit)) && ((((this.safeNumber(takeProfit, "price", null)) != null))))) {
@@ -1870,13 +1773,13 @@ public class Weex extends WeexApi {
         if (((Boolean.TRUE.equals(hasStopLoss)) && ((((this.safeNumber(stopLoss, "price", null)) != null))))) {
             throw new NotSupported((this.id + " createOrder() does not support the price field inside the stopLoss params, the attached stop loss executes at market price"));
         }
-        String timeInForce = this.safeString(parameters, "timeInForce");
-        String clientOrderId = this.safeString(parameters, "clientOrderId");
+        String timeInForce = this.safeString(params, "timeInForce");
+        String clientOrderId = this.safeString(params, "clientOrderId");
         if (((clientOrderId) == null)) {
-            String partner = this.safeString(parameters, "partner", "b-WEEX111125");
+            String partner = this.safeString(params, "partner", "b-WEEX111125");
             clientOrderId = ((partner + "-") + this.uuid22());
         }
-        String callerMethodName = this.safeString(parameters, "callerMethodName");
+        String callerMethodName = this.safeString(params, "callerMethodName");
         if (Boolean.TRUE.equals(isTrigger)) {
             // entry conditional order, triggers a regular order when the trigger price is reached
             if (java.util.Objects.equals(callerMethodName, "createOrders")) {
@@ -1886,11 +1789,11 @@ public class Weex extends WeexApi {
                 throw new BadRequest((this.id + " createOrder() cannot use the timeInForce parameter with trigger orders"));
             }
             (request).put("clientAlgoId", clientOrderId);
-            (parameters).put("triggerPrice", this.priceToPrecision(symbol, triggerPrice));
+            (params).put("triggerPrice", this.priceToPrecision(symbol, triggerPrice));
             if (Boolean.TRUE.equals(isMarketOrder)) {
-                (parameters).put("type", "STOP_MARKET");
+                (params).put("type", "STOP_MARKET");
             } else {
-                (parameters).put("type", "STOP");
+                (params).put("type", "STOP");
             }
             // conditional orders attach take profit / stop loss through the preset* fields instead of tpTriggerPrice/slTriggerPrice
             if (Boolean.TRUE.equals(hasStopLoss)) {
@@ -1898,7 +1801,7 @@ public class Weex extends WeexApi {
                 (request).put("presetStopLossPrice", this.priceToPrecision(symbol, stopLossTriggerPrice));
                 String stopLossPriceType = this.safeString(stopLoss, "triggerPriceType");
                 if (((stopLossPriceType) != null)) {
-                    (parameters).put("SlWorkingType", this.encodeTriggerPriceType(stopLossPriceType));
+                    (params).put("SlWorkingType", this.encodeTriggerPriceType(stopLossPriceType));
                 }
             }
             if (Boolean.TRUE.equals(hasTakeProfit)) {
@@ -1906,7 +1809,7 @@ public class Weex extends WeexApi {
                 (request).put("presetTakeProfitPrice", this.priceToPrecision(symbol, takeProfitTriggerPrice));
                 String takeProfitPriceType = this.safeString(takeProfit, "triggerPriceType");
                 if (((takeProfitPriceType) != null)) {
-                    (parameters).put("TpWorkingType", this.encodeTriggerPriceType(takeProfitPriceType));
+                    (params).put("TpWorkingType", this.encodeTriggerPriceType(takeProfitPriceType));
                 }
             }
         } else if (((Boolean.TRUE.equals(isStopLoss)) || (Boolean.TRUE.equals(isTakeProfit)))) {
@@ -1924,26 +1827,26 @@ public class Weex extends WeexApi {
             }
             (request).put("clientAlgoId", clientOrderId);
             if (Boolean.TRUE.equals(isStopLoss)) {
-                String stopLossPriceType2 = this.safeString2(parameters, "stopLossPriceType", "triggerPriceType");
+                String stopLossPriceType2 = this.safeString2(params, "stopLossPriceType", "triggerPriceType");
                 if (((stopLossPriceType2) != null)) {
-                    (parameters).put("SlWorkingType", this.encodeTriggerPriceType(stopLossPriceType2));
+                    (params).put("SlWorkingType", this.encodeTriggerPriceType(stopLossPriceType2));
                 }
-                (parameters).put("triggerPrice", this.priceToPrecision(symbol, stopLossPrice));
+                (params).put("triggerPrice", this.priceToPrecision(symbol, stopLossPrice));
                 if (Boolean.TRUE.equals(isMarketOrder)) {
-                    (parameters).put("type", "STOP_MARKET");
+                    (params).put("type", "STOP_MARKET");
                 } else {
-                    (parameters).put("type", "STOP");
+                    (params).put("type", "STOP");
                 }
             } else if (Boolean.TRUE.equals(isTakeProfit)) {
-                String takeProfitPriceType2 = this.safeString2(parameters, "takeProfitPriceType", "triggerPriceType");
+                String takeProfitPriceType2 = this.safeString2(params, "takeProfitPriceType", "triggerPriceType");
                 if (((takeProfitPriceType2) != null)) {
-                    (parameters).put("TpWorkingType", this.encodeTriggerPriceType(takeProfitPriceType2));
+                    (params).put("TpWorkingType", this.encodeTriggerPriceType(takeProfitPriceType2));
                 }
-                (parameters).put("triggerPrice", this.priceToPrecision(symbol, takeProfitPrice));
+                (params).put("triggerPrice", this.priceToPrecision(symbol, takeProfitPrice));
                 if (Boolean.TRUE.equals(isMarketOrder)) {
-                    (parameters).put("type", "TAKE_PROFIT_MARKET");
+                    (params).put("type", "TAKE_PROFIT_MARKET");
                 } else {
-                    (parameters).put("type", "TAKE_PROFIT");
+                    (params).put("type", "TAKE_PROFIT");
                 }
             }
         } else {
@@ -1956,7 +1859,7 @@ public class Weex extends WeexApi {
                 (request).put("slTriggerPrice", this.priceToPrecision(symbol, stopLossTriggerPrice2));
                 String stopLossPriceType3 = this.safeString(stopLoss, "triggerPriceType");
                 if (((stopLossPriceType3) != null)) {
-                    (parameters).put("SlWorkingType", this.encodeTriggerPriceType(stopLossPriceType3));
+                    (params).put("SlWorkingType", this.encodeTriggerPriceType(stopLossPriceType3));
                 }
             }
             if (Boolean.TRUE.equals(hasTakeProfit)) {
@@ -1964,11 +1867,11 @@ public class Weex extends WeexApi {
                 (request).put("tpTriggerPrice", this.priceToPrecision(symbol, takeProfitTriggerPrice2));
                 String takeProfitPriceType3 = this.safeString(takeProfit, "triggerPriceType");
                 if (((takeProfitPriceType3) != null)) {
-                    (parameters).put("TpWorkingType", this.encodeTriggerPriceType(takeProfitPriceType3));
+                    (params).put("TpWorkingType", this.encodeTriggerPriceType(takeProfitPriceType3));
                 }
             }
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("takeProfit", "stopLoss", "stopLossPrice", "takeProfitPrice", "triggerPriceType", "stopLossPriceType", "takeProfitPriceType", "clientOrderId", "callerMethodName")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("takeProfit", "stopLoss", "stopLossPrice", "takeProfitPrice", "triggerPriceType", "stopLossPriceType", "takeProfitPriceType", "clientOrderId", "callerMethodName")));
         return this.extend(request, paramsOmitted);
     }
 
@@ -1980,33 +1883,27 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @name weex#cancelOrder
      * @description cancels an open order
      * @see https://www.weex.com/api-doc/spot/orderApi/CancelOrder // spot
      * @see https://www.weex.com/api-doc/contract/Transaction_API/CancelOrder // contract
-     * @param {string} id order id
-     * @param {string} [symbol] unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'spot' or 'swap' (default is 'spot')
      * @param {boolean} [params.trigger] *contract orders only* whether the order to cancel is a trigger order
      * @param {string} [params.clientOrderId] *non-trigger orders only* a unique id for the order
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelOrder", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelOrder", market, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Boolean trigger = this.safeBool(paramsMarketType, "trigger", false);
@@ -2042,51 +1939,47 @@ public class Weex extends WeexApi {
             if (((spotResponse) == null)) {
                 throw new NullResponse((this.id + " parseOrder() returned empty response"));
             }
-            return this.extend(this.parseOrder(spotResponse, market), extendedParams);
+            return new Order(this.extend(this.parseOrder(spotResponse, market), extendedParams));
         }
         if (Boolean.TRUE.equals(trigger)) {
             Map<String, Object> algoResponse = (this.contractPrivateDeleteCapiV3AlgoOrder(this.extend(request, paramsOmitted))).join();
             if (((algoResponse) == null)) {
                 throw new NullResponse((this.id + " parseOrder() returned empty response"));
             }
-            return this.extend(this.parseOrder(algoResponse, market), extendedParams);
+            return new Order(this.extend(this.parseOrder(algoResponse, market), extendedParams));
         }
         Map<String, Object> response = (this.contractPrivateDeleteCapiV3Order(this.extend(request, paramsOmitted))).join();
         if (((response) == null)) {
             throw new NullResponse((this.id + " parseOrder() returned empty response"));
         }
-        return this.extend(this.parseOrder(response, market), extendedParams);
+        return new Order(this.extend(this.parseOrder(response, market), extendedParams));
     }
 
     /**
-     * @method
-     * @name weex#cancelAllOrders
      * @description cancel all open orders
      * @see https://www.weex.com/api-doc/spot/orderApi/Cancel-Symbol-Orders // spot
      * @see https://www.weex.com/api-doc/contract/Transaction_API/CancelAllOrders // contract
      * @see https://www.weex.com/api-doc/contract/Transaction_API/CancelAllPendingOrders // contract trigger
      * @param {string} symbol unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'spot' or 'swap', used if symbol is not provided (default is 'spot')
      * @param {boolean} [params.trigger] *swap only* true for cancelling trigger orders (default is false)
-     * @returns Response from the exchange
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelAllOrders", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelAllOrders", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Boolean trigger = this.safeBool(paramsMarketType, "trigger", false);
@@ -2097,46 +1990,42 @@ public class Weex extends WeexApi {
             if (((symbol) == null)) {
                 throw new ArgumentsRequired((this.id + " cancelAllOrders() requires a symbol argument for spot markets"));
             }
-            return this.parseOrders((this.privateDeleteApiV3OpenOrders(this.extend(request, paramsOmitted))).join(), market, null, null, extendedParams);
+            return BaseExchange.toArray(this.parseOrders((this.privateDeleteApiV3OpenOrders(this.extend(request, paramsOmitted))).join(), market, null, null, extendedParams), Order.class, Order::new);
         }
         if (Boolean.TRUE.equals(trigger)) {
-            return this.parseOrders((this.contractPrivateDeleteCapiV3AlgoOpenOrders(this.extend(request, paramsOmitted))).join(), market, null, null, extendedParams);
+            return BaseExchange.toArray(this.parseOrders((this.contractPrivateDeleteCapiV3AlgoOpenOrders(this.extend(request, paramsOmitted))).join(), market, null, null, extendedParams), Order.class, Order::new);
         }
-        return this.parseOrders((this.contractPrivateDeleteCapiV3AllOpenOrders(this.extend(request, paramsOmitted))).join(), market, null, null, extendedParams);
+        return BaseExchange.toArray(this.parseOrders((this.contractPrivateDeleteCapiV3AllOpenOrders(this.extend(request, paramsOmitted))).join(), market, null, null, extendedParams), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name weex#cancelOrders
      * @description cancel multiple orders
      * @see https://www.weex.com/api-doc/spot/orderApi/BulkCancel // spot
      * @see https://www.weex.com/api-doc/contract/Transaction_API/CancelOrdersBatch // contract
      * @param {string[]} ids order ids
      * @param {string} [symbol] unified market symbol, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string[]} [params.clientOrderIds] client order ids (could be an alternative to ids)
      * @param {string} [params.type] 'spot' or 'swap', used if symbol is not provided (default is 'spot')
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, params));
     }
 
-    private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelOrders", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("cancelOrders", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Boolean isSpot = (java.util.Objects.equals(marketType, "spot"));
-        List<Object> clientOrderIds = (List<Object>) (Object) (this.safeList(paramsMarketType, "clientOrderIds", (List<Object>) null));
+        List<Object> clientOrderIds = this.safeList(paramsMarketType, "clientOrderIds", null);
         Map<String, Object> paramsOmitted = this.omit(paramsMarketType, "clientOrderIds");
         if (((clientOrderIds) != null)) {
             if (Boolean.TRUE.equals(isSpot)) {
@@ -2157,41 +2046,35 @@ public class Weex extends WeexApi {
         extendedParams.put("status", "canceled");
         if (Boolean.TRUE.equals(isSpot)) {
             Map<String, Object> spotResponse = (this.privateDeleteApiV3OrderBatch(this.extend(request, paramsOmitted))).join();
-            List<Object> spotOrders = (List<Object>) (Object) (this.safeList(spotResponse, "orderList", new ArrayList<Object>()));
-            return this.parseOrders(spotOrders, market, null, null, extendedParams);
+            List<Object> spotOrders = this.safeList(spotResponse, "orderList", new ArrayList<Object>());
+            return BaseExchange.toArray(this.parseOrders(spotOrders, market, null, null, extendedParams), Order.class, Order::new);
         }
         Map<String, Object> contractResponse = (this.contractPrivateDeleteCapiV3BatchOrders(this.extend(request, paramsOmitted))).join();
-        List<Object> contractOrders = (List<Object>) (Object) (this.safeList(contractResponse, "orderList", new ArrayList<Object>()));
-        return this.parseOrders(contractOrders, market, null, null, extendedParams);
+        List<Object> contractOrders = this.safeList(contractResponse, "orderList", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(contractOrders, market, null, null, extendedParams), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name weex#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://www.weex.com/api-doc/spot/orderApi/OrderDetails // spot
      * @see https://www.weex.com/api-doc/contract/Transaction_API/GetSingleOrderInfo // contract
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'spot' or 'swap', used if symbol is not provided (default is 'spot')
      * @param {string} [params.clientOrderId] *spot only* a unique id for the order, used if id is not provided
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOrder", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOrder", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Boolean isSpot = (java.util.Objects.equals(marketType, "spot"));
@@ -2231,44 +2114,38 @@ public class Weex extends WeexApi {
             if (((spotOrder) == null)) {
                 throw new NullResponse((this.id + " parseOrder() returned empty response"));
             }
-            return this.parseOrder(spotOrder, market);
+            return new Order(this.parseOrder(spotOrder, market));
         }
         Map<String, Object> contractOrder = (this.contractPrivateGetCapiV3Order(this.extend(request, paramsOmitted))).join();
         if (((contractOrder) == null)) {
             throw new NullResponse((this.id + " parseOrder() returned empty response"));
         }
-        return this.parseOrder(contractOrder, market);
+        return new Order(this.parseOrder(contractOrder, market));
     }
 
     /**
-     * @method
-     * @name weex#fetchOpenOrders
      * @see https://www.weex.com/api-doc/spot/orderApi/UnfinishedOrders // spot
      * @see https://www.weex.com/api-doc/contract/Transaction_API/GetCurrentOrderStatus // contract
      * @see https://www.weex.com/api-doc/contract/Transaction_API/GetCurrentPendingOrders // contract trigger
      * @description fetch all unfilled currently open orders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'spot' or 'swap', used if symbol is not provided (default is 'spot')
      * @param {boolean} [params.trigger] *swap only* whether to fetch trigger orders (default is false)
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOpenOrders", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchOpenOrders", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Boolean isSpot = (java.util.Objects.equals(marketType, "spot"));
@@ -2280,7 +2157,7 @@ public class Weex extends WeexApi {
             if (Boolean.TRUE.equals(isSpot)) {
                 throw new NotSupported((this.id + " fetchOpenOrders() pagination is not supported for spot markets"));
             }
-            return (this.fetchPaginatedCallDynamic("fetchOpenOrders", this::fetchOpenOrders, symbol, since, limit, paramsPaginate, maxLimit, true)).join();
+            return BaseExchange.toArray((this.fetchPaginatedCallDynamic("fetchOpenOrders", this::fetchOpenOrders, symbol, since, limit, paramsPaginate, maxLimit, true)).join(), Order.class, Order::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
@@ -2309,7 +2186,7 @@ public class Weex extends WeexApi {
             //         }
             //     ]
             //
-            return this.parseOrders((this.privateGetApiV3OpenOrders(this.extend(request, paramsPaginate))).join(), market, since, limit, extendedParams);
+            return BaseExchange.toArray(this.parseOrders((this.privateGetApiV3OpenOrders(this.extend(request, paramsPaginate))).join(), market, since, limit, extendedParams), Order.class, Order::new);
         } else {
             if (((since) != null)) {
                 (request).put("startTime", since);
@@ -2354,7 +2231,7 @@ public class Weex extends WeexApi {
                 //         }
                 //     ]
                 //
-                return this.parseOrders((this.contractPrivateGetCapiV3OpenAlgoOrders(this.extend(requestUntil, paramsOmitted))).join(), market, since, limit, extendedParams);
+                return BaseExchange.toArray(this.parseOrders((this.contractPrivateGetCapiV3OpenAlgoOrders(this.extend(requestUntil, paramsOmitted))).join(), market, since, limit, extendedParams), Order.class, Order::new);
             } else {
                 //
                 //     [
@@ -2380,40 +2257,33 @@ public class Weex extends WeexApi {
                 //         }
                 //     ]
                 //
-                return this.parseOrders((this.contractPrivateGetCapiV3OpenOrders(this.extend(requestUntil, paramsUntil))).join(), market, since, limit, extendedParams);
+                return BaseExchange.toArray(this.parseOrders((this.contractPrivateGetCapiV3OpenOrders(this.extend(requestUntil, paramsUntil))).join(), market, since, limit, extendedParams), Order.class, Order::new);
             }
         }
     }
 
     /**
-     * @method
-     * @name weex#fetchClosedOrders
      * @description fetches information on multiple closed orders made by the user
      * @see https://www.weex.com/api-doc/spot/orderApi/HistoryOrders // spot
      * @see https://www.weex.com/api-doc/contract/Transaction_API/GetOrderHistory // contract
      * @see https://www.weex.com/api-doc/contract/demo/GetOrderHistory // contract in sandbox mode
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch orders for
      * @param {string} [params.type] 'spot' or 'swap', used if symbol is not provided (default is 'spot')
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchClosedOrders", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchClosedOrders", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if (java.util.Objects.equals(marketType, "spot")) {
@@ -2421,41 +2291,34 @@ public class Weex extends WeexApi {
                 throw new ArgumentsRequired((this.id + " fetchClosedOrders() requires a symbol argument for spot markets"));
             }
             List<Object> spotOrders = (List<Object>) (Object) ((this.fetchOrders(symbol, since, null, paramsMarketType)).join());
-            return (List<Object>) (Object) (this.filterBy(spotOrders, "status", "closed"));
+            return BaseExchange.toArray(this.filterBy(spotOrders, "status", "closed"), Order.class, Order::new);
         }
         List<Object> contractOrders = (List<Object>) (Object) ((this.fetchCanceledAndClosedOrders(symbol, since, limit, paramsMarketType)).join());
-        return (List<Object>) (Object) (this.filterBy(contractOrders, "status", "closed"));
+        return BaseExchange.toArray(this.filterBy(contractOrders, "status", "closed"), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name weex#fetchCanceledOrders
      * @description fetches information on multiple canceled orders made by the user
      * @see https://www.weex.com/api-doc/spot/orderApi/HistoryOrders // spot
      * @see https://www.weex.com/api-doc/contract/Transaction_API/GetOrderHistory // contract
      * @see https://www.weex.com/api-doc/contract/demo/GetOrderHistory // contract in sandbox mode
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch orders for
      * @param {string} [params.type] 'spot' or 'swap', used if symbol is not provided (default is 'spot')
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchCanceledOrders", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchCanceledOrders", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if (java.util.Objects.equals(marketType, "spot")) {
@@ -2463,31 +2326,25 @@ public class Weex extends WeexApi {
                 throw new ArgumentsRequired((this.id + " fetchCanceledOrders() requires a symbol argument for spot markets"));
             }
             List<Object> spotOrders = (List<Object>) (Object) ((this.fetchOrders(symbol, since, null, paramsMarketType)).join());
-            return (List<Object>) (Object) (this.filterBy(spotOrders, "status", "canceled"));
+            return BaseExchange.toArray(this.filterBy(spotOrders, "status", "canceled"), Order.class, Order::new);
         }
         List<Object> contractOrders = (List<Object>) (Object) ((this.fetchCanceledAndClosedOrders(symbol, since, limit, paramsMarketType)).join());
-        return (List<Object>) (Object) (this.filterBy(contractOrders, "status", "canceled"));
+        return BaseExchange.toArray(this.filterBy(contractOrders, "status", "canceled"), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name weex#fetchOrders
      * @description fetches information on multiple spot orders made by the user
      * @see https://www.weex.com/api-doc/spot/orderApi/HistoryOrders // spot
      * @param {string} symbol unified market symbol of the market orders were made in (required for spot orders)
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {object} [params.until] end time, ms
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOrders() requires a symbol argument"));
         }
@@ -2499,11 +2356,11 @@ public class Weex extends WeexApi {
             throw new NotSupported((this.id + " fetchOrders() supports spot markets only"));
         }
         Long maxLimit = 1000L;
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOrders", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (this.fetchPaginatedCallDynamic("fetchOrders", this::fetchOrders, symbol, since, limit, paramsPaginate, maxLimit, true)).join();
+            return BaseExchange.toArray((this.fetchPaginatedCallDynamic("fetchOrders", this::fetchOrders, symbol, since, limit, paramsPaginate, maxLimit, true)).join(), Order.class, Order::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
@@ -2537,38 +2394,32 @@ public class Weex extends WeexApi {
         //         }
         //     ]
         //
-        return this.parseOrders(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(response, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name weex#fetchCanceledAndClosedOrders
      * @description fetches information on multiple closed and canceled orders made by the user
      * @see https://www.weex.com/api-doc/contract/Transaction_API/GetOrderHistory // contract
      * @see https://www.weex.com/api-doc/contract/demo/GetOrderHistory // contract in sandbox mode
      * @param {string} [symbol] unified market symbol of the market orders were made in (required for spot orders)
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {object} [params.until] end time, ms
      * @param {string} [params.type] 'spot' or 'swap', used if symbol is not provided (default is 'spot')
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchCanceledAndClosedOrders", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchCanceledAndClosedOrders", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if (java.util.Objects.equals(marketType, "spot")) {
@@ -2579,7 +2430,7 @@ public class Weex extends WeexApi {
         Map<String, Object> paramsPaginate = _arr1.second();
         Long maxLimit = 1000L;
         if (Boolean.TRUE.equals(paginate)) {
-            return (this.fetchPaginatedCallDynamic("fetchCanceledAndClosedOrders", this::fetchCanceledAndClosedOrders, symbol, since, limit, paramsPaginate, maxLimit, true)).join();
+            return BaseExchange.toArray((this.fetchPaginatedCallDynamic("fetchCanceledAndClosedOrders", this::fetchCanceledAndClosedOrders, symbol, since, limit, paramsPaginate, maxLimit, true)).join(), Order.class, Order::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
@@ -2620,9 +2471,9 @@ public class Weex extends WeexApi {
         //     ]
         //
         if (Boolean.TRUE.equals(sandboxMode)) {
-            return this.parseOrders((this.contractPrivateGetCapiV3SimOrderHistory(this.extend(requestUntil, paramsUntil))).join(), market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseOrders((this.contractPrivateGetCapiV3SimOrderHistory(this.extend(requestUntil, paramsUntil))).join(), market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
         }
-        return this.parseOrders((this.contractPrivateGetCapiV3OrderHistory(this.extend(requestUntil, paramsUntil))).join(), market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders((this.contractPrivateGetCapiV3OrderHistory(this.extend(requestUntil, paramsUntil))).join(), market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     public Order parseOrder(Map<String, Object> order, Map<String, Object> market) {
@@ -2835,60 +2686,45 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @name weex#fetchOrderTrades
      * @description fetch all the trades made from a single order
      * @see https://www.weex.com/api-doc/spot/orderApi/TransactionDetails // spot
      * @see https://www.weex.com/api-doc/contract/Transaction_API/GetTradeDetails // contract
-     * @param {string} id order id
-     * @param {string} [symbol] unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, params));
     }
 
-    private Object fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("orderId", id);
-        return (this.fetchMyTrades(symbol, since, limit, this.extend(request, parameters))).join();
+        return (this.fetchMyTrades(symbol, since, limit, this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name weex#fetchMyTrades
      * @see https://www.weex.com/api-doc/spot/orderApi/TransactionDetails // spot
      * @see https://www.weex.com/api-doc/contract/Transaction_API/GetTradeDetails // contract
      * @description fetch all trades made by the user
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @param {string} [params.type] 'spot' or 'swap', used if symbol is not provided (default is 'spot')
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchMyTrades", market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("fetchMyTrades", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Boolean isSpot = (java.util.Objects.equals(marketType, "spot"));
@@ -2900,7 +2736,7 @@ public class Weex extends WeexApi {
         Map<String, Object> paramsPaginate = _arr1.second();
         Long maxLimit = 100L;
         if (Boolean.TRUE.equals(paginate)) {
-            return (this.fetchPaginatedCallDynamic("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, maxLimit, true)).join();
+            return BaseExchange.toArray((this.fetchPaginatedCallDynamic("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, maxLimit, true)).join(), Trade.class, Trade::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
@@ -2933,7 +2769,7 @@ public class Weex extends WeexApi {
             //
             List<Object> spotTrades = (this.privateGetApiV3MyTrades(this.extend(requestUntil, paramsUntil))).join();
             List<Object> trades = (List<Object>) (Object) ((((((spotTrades) == null))) ? (new ArrayList<Object>()) : (this.toArray(spotTrades))));
-            return this.parseTrades(trades, market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
         } else {
             //
             //     [
@@ -2957,13 +2793,11 @@ public class Weex extends WeexApi {
             //
             List<Object> contractTrades = (this.contractPrivateGetCapiV3UserTrades(this.extend(requestUntil, paramsUntil))).join();
             List<Object> trades2 = (List<Object>) (Object) ((((((contractTrades) == null))) ? (new ArrayList<Object>()) : (this.toArray(contractTrades))));
-            return this.parseTrades(trades2, market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseTrades(trades2, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
         }
     }
 
     /**
-     * @method
-     * @name weex#fetchLedger
      * @description fetch the history of changes, actions done by the user or operations that altered the balance of the user
      * @see https://www.weex.com/api-doc/spot/AccountAPI/GetBillRecords // spot
      * @see https://www.weex.com/api-doc/spot/AccountAPI/GetFundBillRecords // funding
@@ -2971,35 +2805,33 @@ public class Weex extends WeexApi {
      * @param {string} [code] unified currency code, default is undefined
      * @param {int} [since] timestamp in ms of the earliest ledger entry, default is undefined
      * @param {int} [limit] max number of ledger entries to return, default is undefined, max is 100
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest ledger entry
      * @param {string} [params.type] 'spot', 'funding' or 'swap' (default is 'spot')
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
-    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(LedgerEntry::new).collect(Collectors.toList()));
+    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, params));
     }
 
-    private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<LedgerEntry> fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchLedger", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchLedger", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         Long maxLimit = 100L;
         if (Boolean.TRUE.equals(paginate)) {
-            return (this.fetchPaginatedCallDynamic("fetchLedger", this::fetchLedger, code, since, limit, paramsPaginate, maxLimit, true)).join();
+            return BaseExchange.toArray((this.fetchPaginatedCallDynamic("fetchLedger", this::fetchLedger, code, since, limit, paramsPaginate, maxLimit, true)).join(), LedgerEntry.class, LedgerEntry::new);
         }
-        Pair<String, Map<String, Object>> _arr1 = this.handleMarketTypeAndParams("fetchLedger", (Map<String, Object>) null, paramsPaginate, null);
+        Pair<String, Map<String, Object>> _arr1 = this.handleMarketTypeAndParams("fetchLedger", null, paramsPaginate, null);
         String marketType = _arr1.first();
         Map<String, Object> paramsMarketType = _arr1.second();
         Object accountsByType = ((this.options) == null ? null : (this.options).get("accountsByType"));
         String accountType = this.safeString(accountsByType, marketType, marketType);
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
@@ -3017,8 +2849,8 @@ public class Weex extends WeexApi {
             Map<String, Object> requestUntil = _arr2.first();
             Map<String, Object> paramsUntil = _arr2.second();
             Map<String, Object> contractResponse = (this.contractPrivatePostCapiV3AccountIncome(this.extend(requestUntil, paramsUntil))).join();
-            List<Object> contractItems = (List<Object>) (Object) (this.safeList(contractResponse, "items", new ArrayList<Object>()));
-            return this.parseLedger(contractItems, currency, since, limit, new HashMap<String, Object>());
+            List<Object> contractItems = this.safeList(contractResponse, "items", new ArrayList<Object>());
+            return BaseExchange.toArray(this.parseLedger(contractItems, currency, since, limit, new HashMap<String, Object>()), LedgerEntry.class, LedgerEntry::new);
         } else if (java.util.Objects.equals(accountType, "funding")) {
             if (((since) != null)) {
                 (request).put("startTime", since);
@@ -3030,8 +2862,8 @@ public class Weex extends WeexApi {
             Map<String, Object> requestUntil2 = _arr3.first();
             Map<String, Object> paramsUntil2 = _arr3.second();
             Map<String, Object> fundingResponse = (this.privatePostApiV3AccountFundingBills(this.extend(requestUntil2, paramsUntil2))).join();
-            List<Object> fundingItems = (List<Object>) (Object) (this.safeList(fundingResponse, "items", new ArrayList<Object>()));
-            return this.parseLedger(fundingItems, currency, since, limit, new HashMap<String, Object>());
+            List<Object> fundingItems = this.safeList(fundingResponse, "items", new ArrayList<Object>());
+            return BaseExchange.toArray(this.parseLedger(fundingItems, currency, since, limit, new HashMap<String, Object>()), LedgerEntry.class, LedgerEntry::new);
         } else {
             if (((since) != null)) {
                 (request).put("after", since);
@@ -3043,8 +2875,8 @@ public class Weex extends WeexApi {
             Map<String, Object> requestUntil3 = _arr4.first();
             Map<String, Object> paramsUntil3 = _arr4.second();
             List<Object> billsResponse = (this.privatePostApiV3AccountBills(this.extend(requestUntil3, paramsUntil3))).join();
-            List<Object> billsItems = (List<Object>) (Object) (this.toArray(billsResponse));
-            return this.parseLedger(billsItems, currency, since, limit, new HashMap<String, Object>());
+            List<Object> billsItems = this.toArray(billsResponse);
+            return BaseExchange.toArray(this.parseLedger(billsItems, currency, since, limit, new HashMap<String, Object>()), LedgerEntry.class, LedgerEntry::new);
         }
     }
 
@@ -3152,34 +2984,29 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @name weex#fetchFundingHistory
      * @description fetch the history of funding payments paid and received on this account
      * @see https://www.weex.com/api-doc/contract/Account_API/GetContractBills
-     * @param {string} [symbol] unified market symbol
      * @param {int} [since] the earliest time in ms to fetch funding history for
      * @param {int} [limit] the maximum number of funding history structures to retrieve (default 20, max 100)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest funding history entry, requires since to be set, the span may not exceed 100 days
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [funding history structures]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
-    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingHistory::new).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingHistory> fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchFundingHistory", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDynamic("fetchFundingHistory", this::fetchFundingHistory, symbol, since, limit, paramsPaginate, 100L, true)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDynamic("fetchFundingHistory", this::fetchFundingHistory, symbol, since, limit, paramsPaginate, 100L, true)).join()), FundingHistory.class, FundingHistory::new);
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("incomeType", "position_funding");
         if (((symbol) != null)) {
@@ -3227,8 +3054,8 @@ public class Weex extends WeexApi {
         //         ]
         //     }
         //
-        List<Object> items = (List<Object>) (Object) (this.safeList(response, "items", new ArrayList<Object>()));
-        return this.parseIncomes(items, market, since, limit);
+        List<Object> items = this.safeList(response, "items", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseIncomes(items, market, since, limit), FundingHistory.class, FundingHistory::new);
     }
 
     public Map<String, Object> parseIncome(Map<String, Object> income, Map<String, Object> market) {
@@ -3260,67 +3087,53 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @name weex#fetchPositions
      * @description fetch all open positions
      * @see https://www.weex.com/api-doc/contract/Account_API/GetAllPositions
      * @see https://www.weex.com/api-doc/contract/demo/GetAllPositions // sandbox mode
-     * @param {string[]} [symbols] list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         Boolean sandboxMode = this.safeBool(this.options, "sandboxMode", false);
         if (Boolean.TRUE.equals(sandboxMode)) {
-            return this.parsePositions((this.contractPrivateGetCapiV3SimPositionAllPosition(parameters)).join(), symbolsNormalized, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parsePositions((this.contractPrivateGetCapiV3SimPositionAllPosition(params)).join(), symbolsNormalized, new HashMap<String, Object>()), Position.class, Position::new);
         }
-        return this.parsePositions((this.contractPrivateGetCapiV3AccountPositionAllPosition(parameters)).join(), symbolsNormalized, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parsePositions((this.contractPrivateGetCapiV3AccountPositionAllPosition(params)).join(), symbolsNormalized, new HashMap<String, Object>()), Position.class, Position::new);
     }
 
     /**
-     * @method
-     * @name weex#fetchPosition
      * @description fetch data on an open position
      * @see https://www.weex.com/api-doc/contract/Account_API/GetSinglePosition
      * @param {string} symbol unified market symbol of the market the position is held in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, parameters)).thenApply(Position::new);
+    public CompletableFuture<Position> fetchPosition(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(symbol, params));
     }
 
-    private Object fetchPositionCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> positions = (List<Object>) (Object) ((this.fetchPositionsForSymbol(symbol, parameters)).join());
-        return this.safeDict(positions, 0L, (Map<String, Object>) null);
+    private Position fetchPositionCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> positions = (List<Object>) (Object) ((this.fetchPositionsForSymbol(symbol, params)).join());
+        return new Position(this.safeDict(positions, 0L, null));
     }
 
     /**
-     * @method
      * @description fetch open positions for a single market
-     * @name weex#fetchPositionsForSymbol
      * @see https://www.weex.com/api-doc/contract/Account_API/GetSinglePosition
      * @description fetch all open positions for specific symbol
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositionsForSymbol(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsForSymbolCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositionsForSymbol(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsForSymbolCore(symbol, params));
     }
 
-    private Object fetchPositionsForSymbolCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsForSymbolCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -3329,12 +3142,12 @@ public class Weex extends WeexApi {
         Boolean sandboxMode = this.safeBool(this.options, "sandboxMode", false);
         if (Boolean.TRUE.equals(sandboxMode)) {
             // the demo trading API does not provide a single-position endpoint
-            return (this.fetchPositions(new ArrayList<String>(Arrays.asList(marketSymbol)), parameters)).join();
+            return BaseExchange.toArray((this.fetchPositions(new ArrayList<String>(Arrays.asList(marketSymbol)), params)).join(), Position.class, Position::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        List<Object> response = (this.contractPrivateGetCapiV3AccountPositionSinglePosition(this.extend(request, parameters))).join();
-        return this.parsePositions(response, new ArrayList<String>(Arrays.asList(marketSymbol)), new HashMap<String, Object>());
+        List<Object> response = (this.contractPrivateGetCapiV3AccountPositionSinglePosition(this.extend(request, params))).join();
+        return BaseExchange.toArray(this.parsePositions(response, new ArrayList<String>(Arrays.asList(marketSymbol)), new HashMap<String, Object>()), Position.class, Position::new);
     }
 
     public Map<String, Object> parsePosition(Map<String, Object> position, Map<String, Object> market) {
@@ -3469,23 +3282,19 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @name weex#closeAllPositions
      * @description closes all open positions for a market type
      * @see https://www.weex.com/api-doc/contract/Transaction_API/ClosePositions
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} A list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> closeAllPositions(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.closeAllPositionsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> closeAllPositions(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.closeAllPositionsCore(params));
     }
 
-    private Object closeAllPositionsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> closeAllPositionsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> response = (this.contractPrivatePostCapiV3ClosePositions(parameters)).join();
+        List<Object> response = (this.contractPrivatePostCapiV3ClosePositions(params)).join();
         //
         //     [
         //         {
@@ -3496,51 +3305,42 @@ public class Weex extends WeexApi {
         //         }
         //     ]
         //
-        return this.parsePositions(response, null, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parsePositions(response, null, new HashMap<String, Object>()), Position.class, Position::new);
     }
 
     /**
-     * @method
-     * @name weex#closePosition
      * @description closes open positions for a market
      * @see https://www.weex.com/api-doc/contract/Transaction_API/ClosePositions
      * @param {string} symbol Unified CCXT market symbol
      * @param {string} [side] not used by current exchange
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> closePosition(String symbol, String side, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.closePositionCore(symbol, side, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> closePosition(String symbol, String side, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.closePositionCore(symbol, side, params));
     }
 
-    private Object closePositionCore(String symbol, String side, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order closePositionCore(String symbol, String side, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        List<Object> response = (this.contractPrivatePostCapiV3ClosePositions(this.extend(request, parameters))).join();
+        List<Object> response = (this.contractPrivatePostCapiV3ClosePositions(this.extend(request, params))).join();
         Map<String, Object> order = this.safeDict(response, 0L, new HashMap<String, Object>());
-        return this.parseOrder(order, market);
+        return new Order(this.parseOrder(order, market));
     }
 
     /**
-     * @method
-     * @name weex#fetchTradingFee
      * @see https://www.weex.com/api-doc/contract/Account_API/GetCommissionRate // contract
      * @description fetch the trading fees for a contract market
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, parameters)).thenApply(TradingFeeInterface::new);
+    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, params));
     }
 
-    private Object fetchTradingFeeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFeeInterface fetchTradingFeeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -3551,7 +3351,7 @@ public class Weex extends WeexApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.contractPrivateGetCapiV3AccountCommissionRate(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.contractPrivateGetCapiV3AccountCommissionRate(this.extend(request, params))).join();
         //
         //     {
         //         "symbol": "DOGEUSDT",
@@ -3559,7 +3359,7 @@ public class Weex extends WeexApi {
         //         "takerCommissionRate": "0.0008"
         //     }
         //
-        return this.parseTradingFee(response, market);
+        return new TradingFeeInterface(this.parseTradingFee(response, market));
     }
 
     public Map<String, Object> parseTradingFee(Map<String, Object> fee, Map<String, Object> market) {
@@ -3583,27 +3383,22 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @name weex#fetchMarginMode
      * @description fetches the margin mode of a specific symbol
      * @see https://www.weex.com/api-doc/contract/Account_API/GetSymbolConfig
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [margin mode structure]{@link https://docs.ccxt.com/?id=margin-mode-structure}
      */
-    public CompletableFuture<MarginMode> fetchMarginMode(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarginModeCore(symbol, parameters)).thenApply(MarginMode::new);
+    public CompletableFuture<MarginMode> fetchMarginMode(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarginModeCore(symbol, params));
     }
 
-    private Object fetchMarginModeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginMode fetchMarginModeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        List<Object> response = (this.contractPrivateGetCapiV3AccountSymbolConfig(this.extend(request, parameters))).join();
+        List<Object> response = (this.contractPrivateGetCapiV3AccountSymbolConfig(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -3617,30 +3412,26 @@ public class Weex extends WeexApi {
         //     ]
         //
         Map<String, Object> marginMode = this.safeDict(response, 0L, new HashMap<String, Object>());
-        return this.parseMarginMode(marginMode, market);
+        return new MarginMode(this.parseMarginMode(marginMode, market));
     }
 
     /**
-     * @method
-     * @name weex#fetchMarginModes
      * @description fetches margin modes the symbols, with symbols=undefined all markets are returned
      * @see https://www.weex.com/api-doc/contract/Account_API/GetSymbolConfig
      * @param {string[]} symbols unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [margin mode structures]{@link https://docs.ccxt.com/?id=margin-mode-structure}
      */
-    public CompletableFuture<MarginModes> fetchMarginModes(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarginModesCore(symbols, parameters)).thenApply(MarginModes::new);
+    public CompletableFuture<MarginModes> fetchMarginModes(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarginModesCore(symbols, params));
     }
 
-    private Object fetchMarginModesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginModes fetchMarginModesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        List<Object> response = (this.contractPrivateGetCapiV3AccountSymbolConfig(parameters)).join();
-        return this.parseMarginModes(this.toArray(response), symbolsNormalized, "symbol", "swap");
+        List<Object> response = (this.contractPrivateGetCapiV3AccountSymbolConfig(params)).join();
+        return new MarginModes(this.parseMarginModes(this.toArray(response), symbolsNormalized, "symbol", "swap"));
     }
 
     public Map<String, Object> parseMarginMode(Map<String, Object> marginMode, Map<String, Object> market) {
@@ -3661,21 +3452,16 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @name weex#setMarginMode
      * @description set margin mode to 'cross' or 'isolated'
      * @see https://www.weex.com/api-doc/contract/Account_API/ChangeMarginModeTRADE
      * @param {string} marginMode 'cross' or 'isolated'
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, params));
     }
 
-    private Object setMarginModeCore(String marginMode, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setMarginModeCore(String marginMode, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setMarginMode() requires a symbol argument"));
         }
@@ -3686,7 +3472,7 @@ public class Weex extends WeexApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("marginType", this.encodeMarginMode(marginMode));
-        return (this.contractPrivatePostCapiV3AccountMarginType(this.extend(request, parameters))).join();
+        return (this.contractPrivatePostCapiV3AccountMarginType(this.extend(request, params))).join();
     }
 
     public String encodeMarginMode(String marginMode) {
@@ -3701,52 +3487,42 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @name weex#fetchLeverage
      * @description fetch the set leverage for a market
      * @see https://www.weex.com/api-doc/contract/Account_API/GetSymbolConfig
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [leverage structure]{@link https://docs.ccxt.com/?id=leverage-structure}
      */
-    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, parameters)).thenApply(Leverage::new);
+    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, params));
     }
 
-    private Object fetchLeverageCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Leverage fetchLeverageCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        List<Object> response = (this.contractPrivateGetCapiV3AccountSymbolConfig(this.extend(request, parameters))).join();
+        List<Object> response = (this.contractPrivateGetCapiV3AccountSymbolConfig(this.extend(request, params))).join();
         Map<String, Object> marginMode = this.safeDict(response, 0L, new HashMap<String, Object>());
-        return this.parseLeverage(marginMode, market);
+        return new Leverage(this.parseLeverage(marginMode, market));
     }
 
     /**
-     * @method
-     * @name weex#fetchLeverages
      * @description fetch the set leverage for all markets
      * @see https://www.weex.com/api-doc/contract/Account_API/GetSymbolConfig
-     * @param {string[]} [symbols] a list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [leverage structures]{@link https://docs.ccxt.com/?id=leverage-structure}
      */
-    public CompletableFuture<Leverages> fetchLeverages(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLeveragesCore(symbols, parameters)).thenApply(Leverages::new);
+    public CompletableFuture<Leverages> fetchLeverages(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLeveragesCore(symbols, params));
     }
 
-    private Object fetchLeveragesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Leverages fetchLeveragesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        List<Object> response = (this.contractPrivateGetCapiV3AccountSymbolConfig(parameters)).join();
-        return this.parseLeverages(this.toArray(response), symbolsNormalized, "symbol", "swap");
+        List<Object> response = (this.contractPrivateGetCapiV3AccountSymbolConfig(params)).join();
+        return new Leverages(this.parseLeverages(this.toArray(response), symbolsNormalized, "symbol", "swap"));
     }
 
     public Map<String, Object> parseLeverage(Map<String, Object> leverage, Map<String, Object> market) {
@@ -3770,13 +3546,9 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @name weex#setLeverage
      * @description set the level of leverage for a market
      * @see https://www.weex.com/api-doc/contract/Account_API/UpdateLeverageTRADE
      * @param {float} leverage the rate of leverage
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] 'cross' or 'isolated' (default is 'cross' if specific leverage parameters are not provided)
      * @param {number} [params.crossLeverage] *cross margin mode only* leverage for cross margin mode when marginMode is 'cross'
      * @param {number} [params.isolatedLongLeverage] *isolated margin mode only* leverage for long positions when marginMode is 'isolated'
@@ -3786,14 +3558,13 @@ public class Weex extends WeexApi {
      * or to cross margin mode if marginMode is 'cross'
      * If marginMode is not provided and specific leverage parameters are not provided too
      * the leverage value will be applied to cross leverage
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, params));
     }
 
-    private Object setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument"));
         }
@@ -3803,7 +3574,7 @@ public class Weex extends WeexApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("setLeverage", parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("setLeverage", params, null);
         String marginMode = _arr0.first();
         Map<String, Object> paramsMarginMode = _arr0.second();
         if (((marginMode) != null)) {
@@ -3824,52 +3595,43 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @name weex#fetchPositionMode
      * @description fetchs the position mode, hedged or one way
      * @see https://www.weex.com/api-doc/contract/Account_API/GetSymbolConfig
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an object detailing whether the market is in hedged or one-way mode
      */
-    public CompletableFuture<PositionModeInfo> fetchPositionMode(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionModeCore(symbol, parameters)).thenApply(PositionModeInfo::new);
+    public CompletableFuture<PositionModeInfo> fetchPositionMode(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionModeCore(symbol, params));
     }
 
-    private Object fetchPositionModeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PositionModeInfo fetchPositionModeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        List<Object> response = (this.contractPrivateGetCapiV3AccountSymbolConfig(this.extend(request, parameters))).join();
+        List<Object> response = (this.contractPrivateGetCapiV3AccountSymbolConfig(this.extend(request, params))).join();
         Map<String, Object> entry = this.safeDict(response, 0L, new HashMap<String, Object>());
         String separatedType = this.safeString(entry, "separatedType");
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
         _m0.put("hedged", (java.util.Objects.equals(separatedType, "SEPARATED")));
-        return _m0;
+        return new PositionModeInfo(_m0);
     }
 
     /**
-     * @method
-     * @name weex#setPositionMode
      * @description set hedged to true or false for a market
      * @see https://www.weex.com/api-doc/contract/Account_API/ChangeMarginModeTRADE
      * @param {bool} hedged set to true to use dualSidePosition
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} params.marginMode 'cross' or 'isolated' (default is 'cross')
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setPositionMode(Boolean hedged, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setPositionModeCore(hedged, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> setPositionMode(Boolean hedged, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setPositionModeCore(hedged, symbol, params));
     }
 
-    private Object setPositionModeCore(Boolean hedged, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setPositionModeCore(Boolean hedged, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setPositionMode() requires a symbol argument"));
         }
@@ -3877,7 +3639,7 @@ public class Weex extends WeexApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("setPositionMode", parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarginModeAndParams("setPositionMode", params, null);
         String marginMode = _arr0.first();
         Map<String, Object> paramsMarginMode = _arr0.second();
         if (((marginMode) == null)) {
@@ -3894,20 +3656,20 @@ public class Weex extends WeexApi {
         return (this.contractPrivatePostCapiV3AccountMarginType(this.extend(request, paramsMarginMode))).join();
     }
 
-    public CompletableFuture<Map<String, Object>> modifyMarginHelper(String symbol, Double amount, Long type, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, type, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<MarginModification> modifyMarginHelper(String symbol, Double amount, Long type, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, type, params));
     }
 
-    private Object modifyMarginHelperCore(String symbol, Double amount, Long type, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginModification modifyMarginHelperCore(String symbol, Double amount, Long type, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        String isolatedPositionId = this.safeStringN(parameters, new ArrayList<String>(Arrays.asList("positionId", "id", "isolatedPositionId")));
+        String isolatedPositionId = this.safeStringN(params, new ArrayList<String>(Arrays.asList("positionId", "id", "isolatedPositionId")));
         if (((isolatedPositionId) == null)) {
             throw new ArgumentsRequired((this.id + " modifyMarginHelper() requires a positionId parameter"));
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("positionId", "id")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("positionId", "id")));
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("isolatedPositionId", isolatedPositionId);
@@ -3921,7 +3683,7 @@ public class Weex extends WeexApi {
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("amount", this.parseNumber(amount));
         _m0.put("type", parsedType);
-        return this.extend(this.parseMarginModification(response, market), _m0);
+        return new MarginModification(this.extend(this.parseMarginModification(response, market), _m0));
     }
 
     public Map<String, Object> parseMarginModification(Map<String, Object> data, Map<String, Object> market) {
@@ -3953,49 +3715,36 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @name weex#reduceMargin
      * @description remove margin from a position
      * @see https://www.weex.com/api-doc/contract/Account_API/AdjustPositionMarginTRADE
-     * @param {string} symbol unified market symbol
      * @param {float} amount the amount of margin to remove
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} params.positionId the id of the position to reduce margin from, required
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
-    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, params));
     }
 
-    private Object reduceMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.modifyMarginHelper(symbol, amount, 2L, parameters)).join();
+    private MarginModification reduceMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new MarginModification((this.modifyMarginHelper(symbol, amount, 2L, params)).join());
     }
 
     /**
-     * @method
-     * @name weex#addMargin
      * @description add margin
      * @see https://www.weex.com/api-doc/contract/Account_API/AdjustPositionMarginTRADE
-     * @param {string} symbol unified market symbol
      * @param {float} amount amount of margin to add
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} params.positionId the id of the position to add margin to, required
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
-    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, params));
     }
 
-    private Object addMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.modifyMarginHelper(symbol, amount, 1L, parameters)).join();
+    private MarginModification addMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new MarginModification((this.modifyMarginHelper(symbol, amount, 1L, params)).join());
     }
 
     /**
-     * @method
-     * @ignore
-     * @name weex#toSandboxMarketId
      * @description get the market id to send in a request, converting to the demo-trading market id (e.g. BTCSUSDT) when sandbox mode is enabled, only valid for USDT-margined linear markets which is all the demo environment provides
      * @param {object} market a unified market structure
      * @returns {string} the market id for the request
@@ -4011,9 +3760,6 @@ public class Weex extends WeexApi {
     }
 
     /**
-     * @method
-     * @ignore
-     * @name weex#fromSandboxMarketId
      * @description convert a demo-trading market id (e.g. BTCSUSDT) from a response back into the live market id (e.g. BTCUSDT) when sandbox mode is enabled
      * @param {string} [marketId] a market id from an exchange response
      * @returns {string} the live market id
@@ -4037,13 +3783,13 @@ public class Weex extends WeexApi {
         (this.options).put("sandboxMode", enable);
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
-        String endpoint = this.implodeParams(path, parameters);
-        Object query = this.omit(parameters, this.extractParams(path));
+        String endpoint = this.implodeParams(path, params);
+        Object query = this.omit(params, this.extractParams(path));
         Boolean isBatch = ((((long) ((path) == null ? -1 : (path).indexOf("batch"))) >= (0L)));
         if (((!(Boolean.TRUE.equals(isBatch))) && (((((java.util.Objects.equals(method, "GET"))) || ((java.util.Objects.equals(method, "DELETE")))))))) {
             if (!(this.isEmpty(query))) {

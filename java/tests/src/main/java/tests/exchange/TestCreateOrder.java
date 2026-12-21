@@ -142,13 +142,13 @@ public class TestCreateOrder extends BaseTest {
                 // ### close the traded position ###
                 //
                 Double amountToClose = exchange.safeNumber(entryorderFetched, "filled", null);
-                Map<String, Object> parameters = new HashMap<String, Object>();
+                Map<String, Object> params = new HashMap<String, Object>();
                 // as we want to close position, we should use 'reduceOnly' to ensure we don't open a margined position accidentally, because some exchanges might have automatically enabled margin-mode (on spot) or hedge-mode (on contracts)
                 if (isSwapFuture) {
-                    parameters.put("reduceOnly", true);
+                    params.put("reduceOnly", true);
                 }
                 Object exitorderPriceArg = (Objects.equals((market == null ? null : market.get("spot")), true) ? null : exitorderPrice);
-                Object exitorderFilled = tcoCreateOrderSafe(exchange, ((String) symbol), "market", exitSide, amountToClose, (exitorderPriceArg == null ? null : ((Number) exitorderPriceArg).doubleValue()), parameters, skippedProperties).join();
+                Object exitorderFilled = tcoCreateOrderSafe(exchange, ((String) symbol), "market", exitSide, amountToClose, (exitorderPriceArg == null ? null : ((Number) exitorderPriceArg).doubleValue()), params, skippedProperties).join();
                 String exitorderId = exchange.safeString(exitorderFilled, "id");
                 Object exitorderFetched = TestSharedMethods.fetchOrder(exchange, ((String) symbol), exitorderId, skippedProperties).join();
                 tcoAssertFilledOrder(exchange, market, logPrefix, skippedProperties, exitorderFilled, exitorderFetched, exitSide, amountToClose);
@@ -216,10 +216,10 @@ public class TestCreateOrder extends BaseTest {
 
     // ----------------------------------------------------------------------------
     // ----------------------------------------------------------------------------
-    public CompletableFuture<Order> tcoCreateOrderSafe(Exchange exchange, String symbol, String orderType, String side, Double amount, Double price, Map<String, Object> parameters, Map<String, Object> skippedProperties) {
+    public CompletableFuture<Order> tcoCreateOrderSafe(Exchange exchange, String symbol, String orderType, String side, Double amount, Double price, Map<String, Object> params, Map<String, Object> skippedProperties) {
         return BaseExchange.supplyAsync(() -> {
-            tcoDebug(exchange, symbol, ((((((((("Executing createOrder " + orderType) + " ") + side) + " ") + amount) + " ") + price) + " ") + exchange.json(parameters)));
-            Object order = exchange.createOrder(symbol, orderType, side, amount, price, parameters).join();
+            tcoDebug(exchange, symbol, ((((((((("Executing createOrder " + orderType) + " ") + side) + " ") + amount) + " ") + price) + " ") + exchange.json(params)));
+            Object order = exchange.createOrder(symbol, orderType, side, amount, price, params).join();
             try {
                 TestOrder.testOrder(exchange, skippedProperties, "createOrder", order, symbol, System.currentTimeMillis());
             } catch (Exception e) {

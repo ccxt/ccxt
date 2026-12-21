@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::tokocrypto::Tokocrypto;
 use crate::exchange::ExchangeRuntime;
 
@@ -28,22 +29,22 @@ impl Tokocrypto {
     }
 
     /// Auto-generated wrapper for the `binanceGetTrades` implicit endpoint.
-    pub async fn binance_get_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn binance_get_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("binance_get_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `binanceGetAggTrades` implicit endpoint.
-    pub async fn binance_get_agg_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn binance_get_agg_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("binance_get_agg_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `binanceGetHistoricalTrades` implicit endpoint.
-    pub async fn binance_get_historical_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn binance_get_historical_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("binance_get_historical_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `binanceGetKlines` implicit endpoint.
-    pub async fn binance_get_klines(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn binance_get_klines(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("binance_get_klines", optional_args).await
     }
 
@@ -58,7 +59,7 @@ impl Tokocrypto {
     }
 
     /// Auto-generated wrapper for the `binanceGetTickerBookTicker` implicit endpoint.
-    pub async fn binance_get_ticker_book_ticker(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn binance_get_ticker_book_ticker(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("binance_get_ticker_book_ticker", optional_args).await
     }
 

@@ -21,7 +21,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
     public Whitebit() {
@@ -37,24 +36,17 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
     }
 
     /**
-     * @method
-     * @name whitebit#watchOHLCV
      * @description watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://docs.whitebit.com/public/websocket/#kline
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -69,12 +61,12 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
         String messageHash = ("candles:" + symbolValue);
         List<Object> reqParams = new ArrayList<Object>(Arrays.asList(marketId, interval));
         String method = "candles_subscribe";
-        io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp ohlcv = (io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp) ((this.watchPublic(messageHash, method, reqParams, parameters)).join());
+        io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp ohlcv = (io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp) ((this.watchPublic(messageHash, method, reqParams, params)).join());
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(ohlcv, symbolValue, limit);
         }
-        return this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true);
+        return BaseExchange.toArray(this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true), OHLCV.class, OHLCV::new);
     }
 
     public Map<String, Object> handleOHLCV(Client client, Map<String, Object> message) {
@@ -96,9 +88,9 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
         //     "id": null
         // }
         //
-        List<Object> parameters = (List<Object>) (Object) (this.safeList(message, "params", new ArrayList<Object>()));
-        for (int i = 0; i < (int) ((long) (parameters).size()); i++) {
-            List<Object> data = (List<Object>) (((parameters) == null || (i) < 0 || (i) >= (parameters).size() ? null : (parameters).get(i)));
+        List<Object> params = this.safeList(message, "params", new ArrayList<Object>());
+        for (int i = 0; i < (int) ((long) (params).size()); i++) {
+            List<Object> data = (List<Object>) (((params) == null || (i) < 0 || (i) >= (params).size() ? null : (params).get(i)));
             String marketId = this.safeString(data, 7L);
             Map<String, Object> market = this.safeMarket(marketId, null, null, null);
             String symbol = this.safeString(market, "symbol", "");
@@ -119,21 +111,15 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
     }
 
     /**
-     * @method
-     * @name whitebit#watchOrderBook
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.whitebit.com/public/websocket/#market-depth
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -142,11 +128,11 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
         String messageHash = (("orderbook" + ":") + ((market) == null ? null : (market).get("symbol")));
         String method = "depth_subscribe";
         String defaultPriceInterval = this.safeString(((this.options) == null ? null : (this.options).get("watchOrderBook")), "priceInterval", "0");
-        String priceInterval = this.safeString(parameters, "priceInterval", defaultPriceInterval);
-        Map<String, Object> paramsOmitted = this.omit(parameters, "priceInterval");
+        String priceInterval = this.safeString(params, "priceInterval", defaultPriceInterval);
+        Map<String, Object> paramsOmitted = this.omit(params, "priceInterval");
         List<Object> reqParams = new ArrayList<Object>(Arrays.asList(((market) == null ? null : (market).get("id")), limitValue, priceInterval, true));
         Map<String, Object> orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.watchPublic(messageHash, method, reqParams, paramsOmitted)).join());
-        return ((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit();
+        return new OrderBook(((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit());
     }
 
     public void handleOrderBook(Client client, Map<String, Object> message) {
@@ -187,12 +173,12 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
         //     "id":null
         //  }
         //
-        List<Object> parameters = (List<Object>) (Object) (this.safeList(message, "params", new ArrayList<Object>()));
-        Boolean isSnapshot = this.safeBool(parameters, 0L, false);
-        String marketId = this.safeString(parameters, 2L);
+        List<Object> params = this.safeList(message, "params", new ArrayList<Object>());
+        Boolean isSnapshot = this.safeBool(params, 0L, false);
+        String marketId = this.safeString(params, 2L);
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String symbol = (String) (((market) == null ? null : (market).get("symbol")));
-        Map<String, Object> data = this.safeDict(parameters, 1L, (Map<String, Object>) null);
+        Map<String, Object> data = this.safeDict(params, 1L, null);
         Long timestamp = this.safeTimestamp(data, "timestamp");
         if (!((((this.orderbooks) != null && (this.orderbooks).containsKey(symbol))))) {
             io.github.ccxt.ws.WsOrderBook ob = this.orderBook();
@@ -205,8 +191,8 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
             Map<String, Object> snapshot = this.parseOrderBook(data, symbol, null, null, null, null, null, null);
             ((io.github.ccxt.ws.WsOrderBook) (orderbook)).reset(snapshot);
         } else {
-            List<Object> asks = (List<Object>) (Object) (this.safeList(data, "asks", new ArrayList<Object>()));
-            List<Object> bids = (List<Object>) (Object) (this.safeList(data, "bids", new ArrayList<Object>()));
+            List<Object> asks = this.safeList(data, "asks", new ArrayList<Object>());
+            List<Object> bids = this.safeList(data, "bids", new ArrayList<Object>());
             this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("asks"))), asks);
             this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("bids"))), bids);
         }
@@ -227,20 +213,15 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
     }
 
     /**
-     * @method
-     * @name whitebit#watchTicker
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://docs.whitebit.com/public/websocket/#market-statistics
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, params));
     }
 
-    private Object watchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker watchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -249,24 +230,20 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
         String method = "market_subscribe";
         String messageHash = ("ticker:" + symbolValue);
         // every time we want to subscribe to another market we have to "re-subscribe" sending it all again
-        return (Map<String, Object>) (Object) ((this.watchMultipleSubscription(messageHash, method, symbolValue, false, parameters)).join());
+        return new Ticker((Map<String, Object>) (Object) ((this.watchMultipleSubscription(messageHash, method, symbolValue, false, params)).join()));
     }
 
     /**
-     * @method
-     * @name whitebit#watchTickers
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
      * @see https://docs.whitebit.com/public/websocket/#market-statistics
      * @param {string[]} [symbols] unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> watchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> watchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickersCore(symbols, params));
     }
 
-    private Object watchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers watchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -274,7 +251,7 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
         String method = "market_subscribe";
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         Long id = this.incrementingNonce();
-        List<String> messageHashes = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> messageHashes = new ArrayList<String>();
         List<Object> args = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (symbolsNormalized).size()); i++) {
             Map<String, Object> market = this.market(((symbolsNormalized) == null || (i) < 0 || (i) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i)));
@@ -285,8 +262,8 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
         request.put("id", id);
         request.put("method", method);
         request.put("params", args);
-        (this.<Object>watchMultiple(url, messageHashes, this.extend(request, parameters), messageHashes, null)).join();
-        return this.filterByArray(this.tickers, "symbol", symbolsNormalized, true);
+        (this.<Object>watchMultiple(url, messageHashes, this.extend(request, params), messageHashes, null)).join();
+        return new Tickers(this.filterByArray(this.tickers, "symbol", symbolsNormalized, true));
     }
 
     public Map<String, Object> handleTicker(Client client, Map<String, Object> message) {
@@ -309,7 +286,7 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
         //       "id": null
         //   }
         //
-        List<Object> tickers = (List<Object>) (Object) (this.safeList(message, "params", new ArrayList<Object>()));
+        List<Object> tickers = this.safeList(message, "params", new ArrayList<Object>());
         String marketId = this.safeString(tickers, 0L);
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String symbol = this.safeString(market, "symbol", "");
@@ -340,22 +317,15 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
     }
 
     /**
-     * @method
-     * @name whitebit#watchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://docs.whitebit.com/public/websocket/#market-trades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -364,12 +334,12 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
         String messageHash = (("trades" + ":") + symbolValue);
         String method = "trades_subscribe";
         // every time we want to subscribe to another market we have to 're-subscribe' sending it all again
-        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.watchMultipleSubscription(messageHash, method, symbolValue, false, parameters)).join());
+        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.watchMultipleSubscription(messageHash, method, symbolValue, false, params)).join());
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolValue, limit);
         }
-        return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
     }
 
     public void handleTrades(Client client, Map<String, Object> message) {
@@ -397,8 +367,8 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
         //        ]
         //    }
         //
-        List<Object> parameters = (List<Object>) (Object) (this.safeList(message, "params", new ArrayList<Object>()));
-        String marketId = this.safeString(parameters, 0L);
+        List<Object> params = this.safeList(message, "params", new ArrayList<Object>());
+        String marketId = this.safeString(params, 0L);
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String symbol = this.safeString(market, "symbol", "");
         if (!((((this.trades) != null && (this.trades).containsKey(symbol))))) {
@@ -406,7 +376,7 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
             (this.trades).put(symbol, new ArrayCache(java.util.Objects.requireNonNullElse(limit, 0L).intValue()));
         }
         io.github.ccxt.ws.ArrayCache stored = (io.github.ccxt.ws.ArrayCache) (((this.trades) == null ? null : (this.trades).get(symbol)));
-        List<Object> data = (List<Object>) (Object) (this.safeList(parameters, 1L, new ArrayList<Object>()));
+        List<Object> data = this.safeList(params, 1L, new ArrayList<Object>());
         List<Object> parsedTrades = this.parseTrades(data, market, null, null, new HashMap<String, Object>());
         // every re-subscribe replays the recent trades of the markets already subscribed
         String tradeIdPrefix = (("tradeId:" + symbol) + ":");
@@ -430,22 +400,15 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
     }
 
     /**
-     * @method
-     * @name whitebit#watchMyTrades
      * @description watches trades made by the user
      * @see https://docs.whitebit.com/private/websocket/#deals
-     * @param {str} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " watchMyTrades() requires a symbol argument"));
         }
@@ -457,12 +420,12 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
         String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
         String messageHash = ("myTrades:" + symbolValue);
         String method = "deals_subscribe";
-        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.watchMultipleSubscription(messageHash, method, symbolValue, true, parameters)).join());
+        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.watchMultipleSubscription(messageHash, method, symbolValue, true, params)).join());
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolValue, limit);
         }
-        return this.filterBySymbolSinceLimit(trades, symbolValue, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(trades, symbolValue, since, limitResolved, true), Trade.class, Trade::new);
     }
 
     public void handleMyTrades(Client client, Map<String, Object> message, Map<String, Object> subscription) {
@@ -485,13 +448,13 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
         //       "id": null
         //   }
         //
-        List<Object> trade = (List<Object>) (Object) (this.safeList(message, "params", new ArrayList<Object>()));
+        List<Object> trade = this.safeList(message, "params", new ArrayList<Object>());
         if (((this.myTrades) == null)) {
             Long limit = this.safeInteger(this.options, "tradesLimit", 1000L);
             this.myTrades = new ArrayCache(java.util.Objects.requireNonNullElse(limit, 0L).intValue());
         }
         io.github.ccxt.ws.ArrayCache stored = (io.github.ccxt.ws.ArrayCache) (this.myTrades);
-        Map<String, Object> parsed = this.parseWsTrade((Map<String, Object>) (Object) (trade), (Map<String, Object>) null);
+        Map<String, Object> parsed = this.parseWsTrade((Map<String, Object>) (Object) (trade), null);
         (stored).append(parsed);
         String symbol = this.safeString(parsed, "symbol", "");
         String messageHash = ("myTrades:" + symbol);
@@ -521,7 +484,7 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
         String amount = this.safeString(trade, 5L);
         String marketId = this.safeString(trade, 2L);
         Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String feeCost = this.safeString(trade, 6L);
         if (((feeCost) != null)) {
             String feeCurrencyId = this.safeString(trade, 10L);
@@ -568,22 +531,15 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
     }
 
     /**
-     * @method
-     * @name whitebit#watchOrders
      * @description watches information on multiple orders made by the user
      * @see https://docs.whitebit.com/private/websocket/#orders-pending
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " watchOrders() requires a symbol argument"));
         }
@@ -595,12 +551,12 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
         String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
         String messageHash = ("orders:" + symbolValue);
         String method = "ordersPending_subscribe";
-        io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById trades = (io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById) ((this.watchMultipleSubscription(messageHash, method, symbolValue, false, parameters)).join());
+        io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById trades = (io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById) ((this.watchMultipleSubscription(messageHash, method, symbolValue, false, params)).join());
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolValue, limit);
         }
-        return this.filterBySymbolSinceLimit(trades, symbolValue, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(trades, symbolValue, since, limitResolved, true), Order.class, Order::new);
     }
 
     public void handleOrder(Client client, Map<String, Object> message, Map<String, Object> subscription) {
@@ -630,17 +586,17 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
         //     "id": null
         // }
         //
-        List<Object> parameters = (List<Object>) (Object) (this.safeList(message, "params", new ArrayList<Object>()));
-        Map<String, Object> data = this.safeDict(parameters, 1L, (Map<String, Object>) null);
+        List<Object> params = this.safeList(message, "params", new ArrayList<Object>());
+        Map<String, Object> data = this.safeDict(params, 1L, null);
         if (((this.orders) == null)) {
             Long limit = this.safeInteger(this.options, "ordersLimit", 1000L);
             this.orders = new ArrayCache.ArrayCacheBySymbolById(java.util.Objects.requireNonNullElse(limit, 0L).intValue());
         }
         io.github.ccxt.ws.ArrayCache stored = (io.github.ccxt.ws.ArrayCache) (this.orders);
-        Long status = this.safeInteger(parameters, 0L);
+        Long status = this.safeInteger(params, 0L);
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("status", status);
-        Map<String, Object> parsed = this.parseWsOrder(this.extend(data, _m0), (Map<String, Object>) null);
+        Map<String, Object> parsed = this.parseWsOrder(this.extend(data, _m0), null);
         (stored).append(parsed);
         String symbol = this.safeString(parsed, "symbol", "");
         String messageHash = ("orders:" + symbol);
@@ -699,7 +655,7 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
             side = "sell";
         }
         String dealFee = this.safeString(order, "deal_fee");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((dealFee) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("cost", this.parseNumber(dealFee));
@@ -755,27 +711,23 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
     }
 
     /**
-     * @method
-     * @name whitebit#watchBalance
      * @description watch balance and get the amount of funds available for trading or funds locked in orders
      * @see https://docs.whitebit.com/private/websocket/#balance-spot
      * @see https://docs.whitebit.com/private/websocket/#balance-margin
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {str} [params.type] spot or contract if not provided this.options['defaultType'] is used
      * @param {bool} [params.fetchBalanceSnapshot] whether to fetch the initial balance snapshot over REST, default is true
      * @param {bool} [params.awaitBalanceSnapshot] whether to wait for the balance snapshot before providing updates, default is true
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> watchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> watchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(params));
     }
 
-    private Object watchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances watchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchBalance", (Map<String, Object>) null, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchBalance", null, params, null);
         String type = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         String messageHash = "wallet:";
@@ -800,7 +752,7 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
         }
         // an empty params array subscribes to updates for all assets,
         // listing all tickers explicitly is rejected with "invalid argument"
-        return (this.watchPrivate(messageHash, method, new ArrayList<Object>(), paramsAwaitBalanceSnapshot)).join();
+        return new Balances((this.watchPrivate(messageHash, method, new ArrayList<Object>(), paramsAwaitBalanceSnapshot)).join());
     }
 
     public void setBalanceCache(Client client, String type, String subscriptionHash) {
@@ -881,7 +833,7 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
             return;
         }
         Boolean isMargin = ((((long) ((method) == null ? -1 : (method).indexOf("Margin"))) >= (0L)));
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "params", new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, "params", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             Map<String, Object> balanceDict = this.safeDict(data, i, new HashMap<String, Object>());
             (this.balance).put("info", this.safeDict(data, i, new HashMap<String, Object>()));
@@ -920,35 +872,35 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
         (client).resolve(this.balance, messageHash);
     }
 
-    public CompletableFuture<Object> watchPublic(String messageHash, String method, List<Object> reqParams, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPublicCore(messageHash, method, reqParams, parameters));
+    public CompletableFuture<Object> watchPublic(String messageHash, String method, List<Object> reqParams, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchPublicCore(messageHash, method, reqParams, params));
     }
 
-    private Object watchPublicCore(String messageHash, String method, List<Object> reqParams, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object watchPublicCore(String messageHash, String method, List<Object> reqParams, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         Long id = this.incrementingNonce();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("id", id);
         request.put("method", method);
         request.put("params", reqParams);
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         return (this.<Object>watch(url, messageHash, message, messageHash, null)).join();
     }
 
-    public CompletableFuture<Object> watchMultipleSubscription(String messageHash, String method, String symbol, Boolean isNested, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMultipleSubscriptionCore(messageHash, method, symbol, isNested, parameters));
+    public CompletableFuture<Object> watchMultipleSubscription(String messageHash, String method, String symbol, Boolean isNested, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchMultipleSubscriptionCore(messageHash, method, symbol, isNested, params));
     }
 
-    private Object watchMultipleSubscriptionCore(String messageHash, String method, String symbol, Boolean isNested, Map<String, Object> parameters) {
+    private Object watchMultipleSubscriptionCore(String messageHash, String method, String symbol, Boolean isNested, Map<String, Object> params) {
         if (isNested == null) { isNested = false; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         Long id = this.incrementingNonce();
-        Map<String, Object> request = (Map<String, Object>) null;
+        Map<String, Object> request = null;
         List<Object> marketIds = new ArrayList<Object>();
         if ((((((url) == null))) || (!((((this.clients) != null && (this.clients).containsKey(url))))))) {
             Map<String, Object> subscription = new HashMap<String, Object>();
@@ -966,7 +918,7 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
             _m1.put("method", method);
             _m1.put("params", marketIds);
             request = _m1;
-            Map<String, Object> message = this.extend(request, parameters);
+            Map<String, Object> message = this.extend(request, params);
             return (this.<Object>watch(url, messageHash, message, method, subscription)).join();
         } else {
             Client client = this.client(url);
@@ -1006,12 +958,12 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
         }
     }
 
-    public CompletableFuture<Balances> watchPrivate(String messageHash, String method, List<Object> reqParams, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPrivateCore(messageHash, method, reqParams, parameters)).thenApply(res -> res == null ? null : new Balances(res));
+    public CompletableFuture<Balances> watchPrivate(String messageHash, String method, List<Object> reqParams, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchPrivateCore(messageHash, method, reqParams, params));
     }
 
-    private Object watchPrivateCore(String messageHash, String method, List<Object> reqParams, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances watchPrivateCore(String messageHash, String method, List<Object> reqParams, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         (this.authenticate(new HashMap<String, Object>())).join();
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
@@ -1020,16 +972,16 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
         request.put("id", id);
         request.put("method", method);
         request.put("params", reqParams);
-        Map<String, Object> message = this.extend(request, parameters);
-        return (this.<Map<String, Object>>watch(url, messageHash, message, messageHash, null)).join();
+        Map<String, Object> message = this.extend(request, params);
+        return new Balances((this.<Map<String, Object>>watch(url, messageHash, message, messageHash, null)).join());
     }
 
-    public CompletableFuture<Double> authenticate(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.doubleValue() : null);
+    public CompletableFuture<Double> authenticate(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(params));
     }
 
-    private Object authenticateCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Double authenticateCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         Client client = this.client(url);
@@ -1052,12 +1004,12 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
             // subscriptions['authenticated'] immediately, long before the
             // venue acks the authorize frame
             ((client).future(messageHash)).getFuture().join();
-            return authorized;
+            return ((authorized) == null ? null : Double.valueOf((authorized).doubleValue()));
         }
-        Map<String, Object> authenticated = this.safeDict(client.subscriptions, subscribeHash, (Map<String, Object>) null);
+        Map<String, Object> authenticated = this.safeDict(client.subscriptions, subscribeHash, null);
         if (((authenticated) != null)) {
             // a previous flight already completed the handshake on the client
-            return authorized;
+            return ((authorized) == null ? null : Double.valueOf((authorized).doubleValue()));
         }
         // register the flight BEFORE the first await, so a caller arriving
         // during the fetch or the authorize round-trip finds it and waits
@@ -1113,7 +1065,7 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
         // rethrows the failure to the leader and attaches the handler that
         // keeps an alone-leader rejection from crashing the process
         (future).getFuture().join();
-        return authorized;
+        return ((authorized) == null ? null : Double.valueOf((authorized).doubleValue()));
     }
 
     public Map<String, Object> handleAuthenticate(Client client, Map<String, Object> message) {
@@ -1134,7 +1086,7 @@ public class Whitebit extends io.github.ccxt.exchanges.Whitebit {
         //         "id": 1656090882
         //     }
         //
-        Map<String, Object> error = this.safeDict(message, "error", (Map<String, Object>) null);
+        Map<String, Object> error = this.safeDict(message, "error", null);
         try {
             if (((error) != null)) {
                 String code = this.safeString(message, "code");

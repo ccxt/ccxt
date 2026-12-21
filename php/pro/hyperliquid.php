@@ -6,9 +6,9 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
+use ccxt\ExchangeError;
 use ccxt\ArgumentsRequired;
 use ccxt\NotSupported;
-use ccxt\ExchangeError;
 use ccxt\RequestTimeout;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -101,7 +101,11 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         $wrapped = $this->wrap_as_post_action($ordersRequest);
         $request = $this->safe_dict($wrapped, 'request', array());
         $requestId = $this->safe_string($wrapped, 'requestId');
-        $response = Async\await($this->watch($url, $requestId, $request, $requestId));
+        if ($requestId === null) {
+            throw new ExchangeError($this->id . ' missing WebSocket order request ID');
+        }
+        $postHash = 'post:' . $requestId;
+        $response = Async\await($this->watch($url, $postHash, $request, $postHash));
         $responseOjb = $this->safe_dict($response, 'response', array());
         $data = $this->safe_dict($responseOjb, 'data', array());
         $statuses = $this->safe_list($data, 'statuses', array());
@@ -182,7 +186,11 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         $wrapped = $this->wrap_as_post_action($postRequest);
         $request = $this->safe_dict($wrapped, 'request', array());
         $requestId = $this->safe_string($wrapped, 'requestId');
-        $response = Async\await($this->watch($url, $requestId, $request, $requestId));
+        if ($requestId === null) {
+            throw new ExchangeError($this->id . ' missing WebSocket order request ID');
+        }
+        $postHash = 'post:' . $requestId;
+        $response = Async\await($this->watch($url, $postHash, $request, $postHash));
         // response is the same as in this.editOrder
         $responseObject = $this->safe_dict($response, 'response', array());
         $dataObject = $this->safe_dict($responseObject, 'data', array());
@@ -218,7 +226,11 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         $wrapped = $this->wrap_as_post_action($request);
         $wsRequest = $this->safe_dict($wrapped, 'request', array());
         $requestId = $this->safe_string($wrapped, 'requestId');
-        $response = Async\await($this->watch($url, $requestId, $wsRequest, $requestId));
+        if ($requestId === null) {
+            throw new ExchangeError($this->id . ' missing WebSocket order request ID');
+        }
+        $postHash = 'post:' . $requestId;
+        $response = Async\await($this->watch($url, $postHash, $wsRequest, $postHash));
         $responseObj = $this->safe_dict($response, 'response', array());
         $data = $this->safe_dict($responseObj, 'data', array());
         $statuses = $this->safe_list($data, 'statuses', array());
@@ -1359,7 +1371,9 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         $id = $this->safe_string($data, 'id');
         $response = $this->safe_dict($data, 'response');
         $payload = $this->safe_dict($response, 'payload');
-        $client->resolve($payload, $id);
+        if ($id !== null) {
+            $client->resolve($payload, 'post:' . $id);
+        }
     }
 
     public function watch_balance($params = array()): PromiseInterface {
@@ -1932,7 +1946,17 @@ class hyperliquid extends \ccxt\async\hyperliquid {
                 }
             }
             $error = new ExchangeError($this->id . ' ' . $ret_msg);
-            $client->reject($error);
+            // An uncorrelated error is not proof that an in-flight order failed.
+            // Settle these futures with an unknown outcome rather than leave them hanging.
+            $messageHashes = $this->find_message_hashes($client, '');
+            for ($i = 0; $i < count($messageHashes); $i++) {
+                $pendingHash = $messageHashes[$i];
+                if (mb_strpos($pendingHash, 'post:') === 0) {
+                    $client->reject(new RequestTimeout($this->id . ' order outcome unknown: ' . $ret_msg), $pendingHash);
+                } else {
+                    $client->reject($error, $pendingHash);
+                }
+            }
             return true;
         }
         $data = $this->safe_dict($message, 'data', array());
@@ -1940,24 +1964,25 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         if ($id === null) {
             $id = $this->safe_string($data, 'id');
         }
+        $messageHash = ($id === null) ? null : 'post:' . $id;
         $response = $this->safe_dict($data, 'response', array());
         $payload = $this->safe_dict($response, 'payload', array());
         $status = $this->safe_string($payload, 'status');
         if ($status !== null && $status !== 'ok') {
             $error = new ExchangeError($this->id . ' ' . $this->json($payload));
-            $client->reject($error, $id);
+            $client->reject($error, $messageHash);
             return true;
         }
         $type = $this->safe_string($payload, 'type');
         if ($type === 'error') {
             $error = new ExchangeError($this->id . ' ' . $this->json($payload));
-            $client->reject($error, $id);
+            $client->reject($error, $messageHash);
             return true;
         }
         try {
             $this->handle_errors(0, '', '', '', array(), $this->json($payload), $payload, array(), null);
         } catch (Exception $e) {
-            $client->reject($e, $id);
+            $client->reject($e, $messageHash);
             return true;
         }
         return false;
@@ -1995,6 +2020,10 @@ class hyperliquid extends \ccxt\async\hyperliquid {
     }
 
     public function expire_pending_unsubscribe(Client $client, string $subHash, string $unsubHash): PromiseInterface {
+        return Async\async(self::do_expire_pending_unsubscribe(...))($client, $subHash, $unsubHash);
+    }
+
+    private function do_expire_pending_unsubscribe(Client $client, string $subHash, string $unsubHash) {
         if (is_array($client->subscriptions) && array_key_exists($unsubHash ?? '', $client->subscriptions)) {
             $error = new RequestTimeout($this->id . ' unsubscribe ' . $subHash . ' was not acknowledged');
             $client->reject($error, $unsubHash);

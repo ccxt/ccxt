@@ -362,7 +362,7 @@ class btcturk extends Exchange {
         return $this->parse_markets($markets);
     }
 
-    public function parse_market(array $entry): array {
+    public function parse_market(array $entry): ?array {
         $id = $this->safe_string($entry, 'name');
         $baseId = $this->safe_string($entry, 'numerator');
         $quoteId = $this->safe_string($entry, 'denominator');
@@ -1208,7 +1208,7 @@ class btcturk extends Exchange {
         $isQueryMethod = ($method === 'GET') || ($method === 'DELETE');
         if ($isQueryMethod) {
             $query = $this->urlencode($params);
-            if (strlen($query) > 0) {
+            if (mb_strlen($query) > 0) {
                 $url .= '?' . $query;
             }
         }

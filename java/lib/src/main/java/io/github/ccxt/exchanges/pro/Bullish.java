@@ -19,7 +19,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Bullish extends io.github.ccxt.exchanges.Bullish {
     public Bullish() {
@@ -69,13 +68,13 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
         return message;
     }
 
-    public CompletableFuture<Object> watchPublic(String url, String messageHash, Map<String, Object> request, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPublicCore(url, messageHash, request, parameters));
+    public CompletableFuture<Object> watchPublic(String url, String messageHash, Map<String, Object> request, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchPublicCore(url, messageHash, request, params));
     }
 
-    private Object watchPublicCore(String url, String messageHash, Map<String, Object> request, Map<String, Object> parameters) {
+    private Object watchPublicCore(String url, String messageHash, Map<String, Object> request, Map<String, Object> params) {
         if (request == null) { request = new HashMap<String, Object>(); }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String id = String.valueOf(this.requestId());
         Map<String, Object> message = new HashMap<String, Object>();
         message.put("jsonrpc", "2.0");
@@ -87,29 +86,25 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
         if (((wsUrl) == null)) {
             throw new ExchangeError((this.id + " watchPublic() has no public websocket url"));
         }
-        return (this.<Object>watch((wsUrl + url), messageHash, this.deepExtend(message, parameters), messageHash, null)).join();
+        return (this.<Object>watch((wsUrl + url), messageHash, this.deepExtend(message, params), messageHash, null)).join();
     }
 
     /**
-     * @ignore
-     * @method
-     * @name bullish#unsubscribePublic
      * @description sends an unsubscribe command for one public topic and registers the pending unsubscription under the request id
      * @param {string} url path of the public websocket endpoint the subscription was opened on
      * @param {string} topic unified cache topic: trades, orderbook
      * @param {string} messageHash message hash the subscription was opened with
      * @param {string} symbol unified symbol of the market to unsubscribe from
      * @param {object} request exchange-specific topic and symbol of the subscription
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    public CompletableFuture<Object> unsubscribePublic(String url, String topic, String messageHash, String symbol, Map<String, Object> request, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unsubscribePublicCore(url, topic, messageHash, symbol, request, parameters));
+    public CompletableFuture<Object> unsubscribePublic(String url, String topic, String messageHash, String symbol, Map<String, Object> request, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unsubscribePublicCore(url, topic, messageHash, symbol, request, params));
     }
 
-    private Object unsubscribePublicCore(String url, String topic, String messageHash, String symbol, Map<String, Object> request, Map<String, Object> parameters) {
+    private Object unsubscribePublicCore(String url, String topic, String messageHash, String symbol, Map<String, Object> request, Map<String, Object> params) {
         if (request == null) { request = new HashMap<String, Object>(); }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String wsUrl = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("public") : null));
         if (((wsUrl) == null)) {
             throw new ExchangeError((this.id + " unsubscribePublic() has no public websocket url"));
@@ -131,7 +126,7 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
         subscription.put("symbols", symbols);
         subscription.put("subMessageHash", messageHash);
         subscription.put("messageHash", unsubHash);
-        return (this.<Object>watch((wsUrl + url), unsubHash, this.deepExtend(message, parameters), requestId, subscription)).join();
+        return (this.<Object>watch((wsUrl + url), unsubHash, this.deepExtend(message, params), requestId, subscription)).join();
     }
 
     public void handleUnSubscription(Client client, Map<String, Object> subscription) {
@@ -158,15 +153,15 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
         }
     }
 
-    public CompletableFuture<Object> watchPrivate(String messageHash, String subscribeHash, Map<String, Object> request, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPrivateCore(messageHash, subscribeHash, request, parameters));
+    public CompletableFuture<Object> watchPrivate(String messageHash, String subscribeHash, Map<String, Object> request, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchPrivateCore(messageHash, subscribeHash, request, params));
     }
 
-    private Object watchPrivateCore(String messageHash, String subscribeHash, Map<String, Object> request, Map<String, Object> parameters) {
+    private Object watchPrivateCore(String messageHash, String subscribeHash, Map<String, Object> request, Map<String, Object> params) {
         if (request == null) { request = new HashMap<String, Object>(); }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("private") : null));
-        String token = (String) ((this.handleToken((Map<String, Object>) null)).join());
+        String token = (String) ((this.handleToken(null)).join());
         Map<String, Object> cookies = new HashMap<String, Object>();
         cookies.put("JWT_COOKIE", token);
         Map<String, Object> wsDict = this.safeDict(this.options, "ws", new HashMap<String, Object>());
@@ -179,43 +174,39 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
         message.put("method", "subscribe");
         message.put("params", request);
         message.put("id", id);
-        Object result = (this.<Object>watch(url, messageHash, this.deepExtend(message, parameters), subscribeHash, null)).join();
+        Object result = (this.<Object>watch(url, messageHash, this.deepExtend(message, params), subscribeHash, null)).join();
         return result;
     }
 
     /**
-     * @ignore
-     * @method
-     * @name bullish#unsubscribePrivate
      * @description sends an unsubscribe command for one private topic and registers the pending unsubscription under the request id
      * @param {string} topic unified cache topic: orders, myTrades, positions
      * @param {string} subscribeHash hash the subscription was opened with, per-symbol message hashes start with it
      * @param {object} request exchange-specific topic of the subscription
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tradingAccountId] the trading account id the subscription was opened with
      * @returns {any} status of the unwatch request
      */
-    public CompletableFuture<Object> unsubscribePrivate(String topic, String subscribeHash, Map<String, Object> request, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unsubscribePrivateCore(topic, subscribeHash, request, parameters));
+    public CompletableFuture<Object> unsubscribePrivate(String topic, String subscribeHash, Map<String, Object> request, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unsubscribePrivateCore(topic, subscribeHash, request, params));
     }
 
-    private Object unsubscribePrivateCore(String topic, String subscribeHash, Map<String, Object> request, Map<String, Object> parameters) {
+    private Object unsubscribePrivateCore(String topic, String subscribeHash, Map<String, Object> request, Map<String, Object> params) {
         if (request == null) { request = new HashMap<String, Object>(); }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("private") : null));
-        String token = (String) ((this.handleToken((Map<String, Object>) null)).join());
+        String token = (String) ((this.handleToken(null)).join());
         Map<String, Object> cookies = new HashMap<String, Object>();
         cookies.put("JWT_COOKIE", token);
         Map<String, Object> wsDict = this.safeDict(this.options, "ws", new HashMap<String, Object>());
         (wsDict).put("cookies", cookies);
         (this.options).put("ws", wsDict);
-        String tradingAccountId = this.safeString(parameters, "tradingAccountId");
-        Map<String, Object> paramsOmitted = parameters;
+        String tradingAccountId = this.safeString(params, "tradingAccountId");
+        Map<String, Object> paramsOmitted = params;
         Map<String, Object> requestParams = request;
         if (((tradingAccountId) != null)) {
             Map<String, Object> accountRequest = new HashMap<String, Object>();
             accountRequest.put("tradingAccountId", tradingAccountId);
-            paramsOmitted = this.omit(parameters, "tradingAccountId");
+            paramsOmitted = this.omit(params, "tradingAccountId");
             requestParams = this.extend(request, accountRequest);
         }
         String requestId = String.valueOf(this.requestId());
@@ -238,22 +229,15 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
     }
 
     /**
-     * @method
-     * @name bullish#watchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#overview--unified-anonymous-trades-websocket-unauthenticated
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -263,29 +247,26 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("topic", "anonymousTrades");
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.watchPublic(url, messageHash, request, parameters)).join());
+        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.watchPublic(url, messageHash, request, params)).join());
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbol, limit);
         }
-        return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name bullish#unWatchTrades
      * @description unsubscribes from the trades channel
      * @see https://docs.exchange.bullish.com/websocket/api/ws-mkt-data-trades/operation-send-unsubscribe
      * @param {string} symbol unified symbol of the market to unsubscribe from
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, params));
     }
 
-    private Object unWatchTradesCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchTradesCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -297,7 +278,7 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("topic", "anonymousTrades");
         request.put("symbol", marketId);
-        return (this.unsubscribePublic(url, "trades", messageHash, marketSymbol, request, parameters)).join();
+        return (this.unsubscribePublic(url, "trades", messageHash, marketSymbol, request, params)).join();
     }
 
     public void handleTrades(Client client, Map<String, Object> message) {
@@ -332,7 +313,7 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
             return;
         }
         Map<String, Object> market = this.market(symbol);
-        List<Object> rawTrades = (List<Object>) (Object) (this.safeList(data, "trades", new ArrayList<Object>()));
+        List<Object> rawTrades = this.safeList(data, "trades", new ArrayList<Object>());
         List<Object> trades = this.parseTrades(rawTrades, market, null, null, new HashMap<String, Object>());
         Map<String, Object> tradesBySymbol = this.trades;
         if (!((((tradesBySymbol) != null && (tradesBySymbol).containsKey(symbol))))) {
@@ -341,7 +322,7 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
             this.trades = tradesBySymbol;
         }
         io.github.ccxt.ws.ArrayCache tradesArray = (io.github.ccxt.ws.ArrayCache) (((tradesBySymbol) == null ? null : (tradesBySymbol).get(symbol)));
-        List<Object> tradesList = (List<Object>) (Object) (this.toArray(trades));
+        List<Object> tradesList = this.toArray(trades);
         for (int i = 0; i < (int) ((long) (tradesList).size()); i++) {
             (tradesArray).append(((tradesList) == null || (i) < 0 || (i) >= (tradesList).size() ? null : (tradesList).get(i)));
         }
@@ -351,20 +332,15 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
     }
 
     /**
-     * @method
-     * @name bullish#watchTicker
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#overview--anonymous-market-data-price-tick-unauthenticated
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, params));
     }
 
-    private Object watchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker watchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -375,7 +351,7 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
             throw new ExchangeError((this.id + " watchTicker() has no public websocket url"));
         }
         String messageHash = ("ticker::" + symbolValue);
-        return (this.<Map<String, Object>>watch(((wsUrl + "/trading-api/v1/market-data/tick/") + this.safeString(market, "id", "")), messageHash, parameters, messageHash, null)).join();
+        return new Ticker((this.<Map<String, Object>>watch(((wsUrl + "/trading-api/v1/market-data/tick/") + this.safeString(market, "id", "")), messageHash, params, messageHash, null)).join());
     }
 
     public void handleTicker(Client client, Map<String, Object> message) {
@@ -439,21 +415,15 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
     }
 
     /**
-     * @method
-     * @name bullish#watchOrderBook
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#overview--multi-orderbook-websocket-unauthenticated
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -463,25 +433,22 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("topic", "l2Orderbook");
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.watchPublic(url, messageHash, request, parameters)).join());
-        return ((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit();
+        Map<String, Object> orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.watchPublic(url, messageHash, request, params)).join());
+        return new OrderBook(((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit());
     }
 
     /**
-     * @method
-     * @name bullish#unWatchOrderBook
      * @description unsubscribes from the orderbook channel
      * @see https://docs.exchange.bullish.com/websocket/api/ws-mkt-data-orderbook/operation-send-unsubscribe
      * @param {string} symbol unified symbol of the market to unsubscribe from
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    public CompletableFuture<Object> unWatchOrderBook(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchOrderBookCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchOrderBook(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOrderBookCore(symbol, params));
     }
 
-    private Object unWatchOrderBookCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchOrderBookCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -493,7 +460,7 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("topic", "l2Orderbook");
         request.put("symbol", marketId);
-        return (this.unsubscribePublic(url, "orderbook", messageHash, marketSymbol, request, parameters)).join();
+        return (this.unsubscribePublic(url, "orderbook", messageHash, marketSymbol, request, params)).join();
     }
 
     public void handleOrderBook(Client client, Map<String, Object> message) {
@@ -530,13 +497,13 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
             this.orderbooks = (Map<String, io.github.ccxt.ws.WsOrderBook>) (Object) (orderbooks);
         }
         io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) (((orderbooks) == null ? null : (orderbooks).get(symbol)));
-        List<Object> bids = this.separateBidsOrAsks((List<Object>) (Object) (this.safeList(data, "bids", new ArrayList<Object>())));
-        List<Object> asks = this.separateBidsOrAsks((List<Object>) (Object) (this.safeList(data, "asks", new ArrayList<Object>())));
+        List<Object> bids = this.separateBidsOrAsks(this.safeList(data, "bids", new ArrayList<Object>()));
+        List<Object> asks = this.separateBidsOrAsks(this.safeList(data, "asks", new ArrayList<Object>()));
         Map<String, Object> snapshot = new HashMap<String, Object>();
         snapshot.put("bids", bids);
         snapshot.put("asks", asks);
         Map<String, Object> parsed = this.parseOrderBook(snapshot, symbol, timestamp, null, null, null, null, null);
-        List<Object> sequenceNumberRange = (List<Object>) (Object) (this.safeList(data, "sequenceNumberRange", new ArrayList<Object>()));
+        List<Object> sequenceNumberRange = this.safeList(data, "sequenceNumberRange", new ArrayList<Object>());
         Long sequenceNumberRangeLength = Long.valueOf((long) (sequenceNumberRange).size());
         if (((sequenceNumberRangeLength) != null && ((sequenceNumberRangeLength).longValue() > (0L)))) {
             Long lastIndex = Long.valueOf((java.util.Objects.requireNonNullElse(sequenceNumberRangeLength, 0L).longValue() - 1L));
@@ -552,7 +519,7 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
         // 300 = '54885.0000000'
         // 301 = '0.06141566'
         // 302 ='53714.0000000'
-        List<Object> entries = (List<Object>) (Object) (this.toArray(entry));
+        List<Object> entries = this.toArray(entry);
         for (int i = 0; i < (int) ((long) (entries).size()); i++) {
             if (((((long) (i) % 2L)) != (0L))) {
                 continue;
@@ -564,23 +531,16 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
     }
 
     /**
-     * @method
-     * @name bullish#watchOrders
      * @description watches information on multiple orders made by the user
      * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#overview--private-data-websocket-authenticated
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tradingAccountId] the trading account id to fetch entries for
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -593,8 +553,8 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("topic", "orders");
-        String tradingAccountId = this.safeString(parameters, "tradingAccountId");
-        Map<String, Object> paramsOmitted = (((((tradingAccountId) != null))) ? (this.omit(parameters, "tradingAccountId")) : (parameters));
+        String tradingAccountId = this.safeString(params, "tradingAccountId");
+        Map<String, Object> paramsOmitted = (((((tradingAccountId) != null))) ? (this.omit(params, "tradingAccountId")) : (params));
         if (((tradingAccountId) != null)) {
             (request).put("tradingAccountId", tradingAccountId);
         }
@@ -603,31 +563,28 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, symbolResolved, limit);
         }
-        return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name bullish#unWatchOrders
      * @description unsubscribes from the orders channel, the subscription is account-wide so all symbols are unsubscribed
      * @see https://docs.exchange.bullish.com/websocket/api/ws-private-data/operation-send-unsubscribe
      * @param {string} [symbol] not used by bullish unWatchOrders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tradingAccountId] the trading account id the subscription was opened with
      * @returns {any} status of the unwatch request
      */
-    public CompletableFuture<Object> unWatchOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchOrdersCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOrdersCore(symbol, params));
     }
 
-    private Object unWatchOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("topic", "orders");
-        return (this.unsubscribePrivate("orders", "orders", request, parameters)).join();
+        return (this.unsubscribePrivate("orders", "orders", request, params)).join();
     }
 
     public void handleOrders(Client client, Map<String, Object> message) {
@@ -681,7 +638,7 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
             Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>());
             (rawOrders).add(data);
         } else {
-            rawOrders = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+            rawOrders = this.safeList(message, "data", new ArrayList<Object>());
         }
         Long numRawOrders = Long.valueOf((long) (rawOrders).size());
         if (((numRawOrders) != null && ((numRawOrders).longValue() > (0L)))) {
@@ -711,23 +668,17 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
     }
 
     /**
-     * @method
-     * @name bullish#watchMyTrades
      * @description watches information on multiple trades made by the user
      * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#overview--private-data-websocket-authenticated
      * @param {string} symbol unified market symbol of the market trades were made in
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trade structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tradingAccountId] the trading account id to fetch entries for
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -740,8 +691,8 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("topic", "trades");
-        String tradingAccountId = this.safeString(parameters, "tradingAccountId");
-        Map<String, Object> paramsOmitted = (((((tradingAccountId) != null))) ? (this.omit(parameters, "tradingAccountId")) : (parameters));
+        String tradingAccountId = this.safeString(params, "tradingAccountId");
+        Map<String, Object> paramsOmitted = (((((tradingAccountId) != null))) ? (this.omit(params, "tradingAccountId")) : (params));
         if (((tradingAccountId) != null)) {
             (request).put("tradingAccountId", tradingAccountId);
         }
@@ -750,31 +701,28 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolResolved, limit);
         }
-        return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name bullish#unWatchMyTrades
      * @description unsubscribes from the user trades channel, the subscription is account-wide so all symbols are unsubscribed
      * @see https://docs.exchange.bullish.com/websocket/api/ws-private-data/operation-send-unsubscribe
      * @param {string} [symbol] not used by bullish unWatchMyTrades
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tradingAccountId] the trading account id the subscription was opened with
      * @returns {any} status of the unwatch request
      */
-    public CompletableFuture<Object> unWatchMyTrades(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchMyTradesCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchMyTrades(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchMyTradesCore(symbol, params));
     }
 
-    private Object unWatchMyTradesCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchMyTradesCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("topic", "trades");
-        return (this.unsubscribePrivate("myTrades", "myTrades", request, parameters)).join();
+        return (this.unsubscribePrivate("myTrades", "myTrades", request, params)).join();
     }
 
     public void handleMyTrades(Client client, Map<String, Object> message) {
@@ -821,7 +769,7 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
             Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>());
             (rawTrades).add(data);
         } else {
-            rawTrades = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+            rawTrades = this.safeList(message, "data", new ArrayList<Object>());
         }
         Long numRawTrades = Long.valueOf((long) (rawTrades).size());
         if (((numRawTrades) != null && ((numRawTrades).longValue() > (0L)))) {
@@ -851,33 +799,29 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
     }
 
     /**
-     * @method
-     * @name bullish#watchBalance
      * @description watch balance and get the amount of funds available for trading or funds locked in orders
      * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#overview--private-data-websocket-authenticated
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tradingAccountId] the trading account id to fetch entries for
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> watchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> watchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(params));
     }
 
-    private Object watchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances watchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("topic", "assetAccounts");
         String messageHash = "balance";
-        String tradingAccountId = this.safeString(parameters, "tradingAccountId");
-        Map<String, Object> paramsOmitted = (((((tradingAccountId) != null))) ? (this.omit(parameters, "tradingAccountId")) : (parameters));
+        String tradingAccountId = this.safeString(params, "tradingAccountId");
+        Map<String, Object> paramsOmitted = (((((tradingAccountId) != null))) ? (this.omit(params, "tradingAccountId")) : (params));
         if (((tradingAccountId) != null)) {
             (request).put("tradingAccountId", tradingAccountId);
             messageHash = (messageHash + ("::" + tradingAccountId));
         }
-        return (Map<String, Object>) (Object) ((this.watchPrivate(messageHash, messageHash, request, paramsOmitted)).join());
+        return new Balances((Map<String, Object>) (Object) ((this.watchPrivate(messageHash, messageHash, request, paramsOmitted)).join()));
     }
 
     public void handleBalance(Client client, Map<String, Object> message) {
@@ -931,7 +875,7 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
         }
         String messageType = this.safeString(message, "type");
         if (java.util.Objects.equals(messageType, "snapshot")) {
-            List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+            List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
             Map<String, Object> parsed = this.parseBalanceList(data);
             List<String> parsedKeys = new ArrayList<String>((parsed).keySet());
             Map<String, Object> balance = this.safeDict(this.balance, tradingAccountId, new HashMap<String, Object>());
@@ -956,28 +900,22 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
         }
         String messageHash = "balance";
         String tradingAccountIdHash = ("::" + tradingAccountId);
-        Map<String, Object> accountBalance = this.safeDict(this.balance, tradingAccountId, (Map<String, Object>) null);
+        Map<String, Object> accountBalance = this.safeDict(this.balance, tradingAccountId, null);
         (client).resolve(accountBalance, messageHash);
         (client).resolve(accountBalance, (messageHash + tradingAccountIdHash));
     }
 
     /**
-     * @method
-     * @name bullish#watchPositions
      * @see https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#overview--private-data-websocket-authenticated
      * @description watch all open positions
-     * @param {string[]} [symbols] list of unified market symbols
      * @param {int} [since] the earliest time in ms to fetch positions for
-     * @param {int} [limit] the maximum number of positions to retrieve
-     * @param {object} params extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/en/latest/manual.html#position-structure}
      */
-    public CompletableFuture<List<Position>> watchPositions(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> watchPositions(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, params));
     }
 
-    private Object watchPositionsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> watchPositionsCore(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -990,35 +928,32 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("topic", "derivativesPositionsV2");
-        List<Object> positions = (List<Object>) (Object) ((this.watchPrivate(messageHash, subscribeHash, request, parameters)).join());
+        List<Object> positions = (List<Object>) (Object) ((this.watchPrivate(messageHash, subscribeHash, request, params)).join());
         if (this.newUpdates) {
-            return positions;
+            return BaseExchange.toArray(positions, Position.class, Position::new);
         }
-        return this.filterBySymbolsSinceLimit(positions, symbolsNormalized, since, limit, true);
+        return BaseExchange.toArray(this.filterBySymbolsSinceLimit(positions, symbolsNormalized, since, limit, true), Position.class, Position::new);
     }
 
     /**
-     * @method
-     * @name bullish#unWatchPositions
      * @description unsubscribes from the positions channel, the subscription is account-wide so all symbols are unsubscribed
      * @see https://docs.exchange.bullish.com/websocket/api/ws-private-data/operation-send-unsubscribe
      * @param {string[]} [symbols] not used by bullish unWatchPositions
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tradingAccountId] the trading account id the subscription was opened with
      * @returns {any} status of the unwatch request
      */
-    public CompletableFuture<Object> unWatchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchPositionsCore(symbols, parameters));
+    public CompletableFuture<Object> unWatchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchPositionsCore(symbols, params));
     }
 
-    private Object unWatchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("topic", "derivativesPositionsV2");
-        return (this.unsubscribePrivate("positions", "positions", request, parameters)).join();
+        return (this.unsubscribePrivate("positions", "positions", request, params)).join();
     }
 
     public void handlePositions(Client client, Map<String, Object> message) {
@@ -1031,7 +966,7 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
             Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>());
             (rawPositions).add(data);
         } else {
-            rawPositions = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+            rawPositions = this.safeList(message, "data", new ArrayList<Object>());
         }
         if (((this.positions) == null)) {
             this.positions = new ArrayCache.ArrayCacheBySymbolBySide();
@@ -1100,7 +1035,7 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
         if ((((((messageId) == null))) || (!((((client.subscriptions) != null && (client.subscriptions).containsKey(messageId))))))) {
             return;
         }
-        Map<String, Object> subscription = this.safeDict(client.subscriptions, messageId, (Map<String, Object>) null);
+        Map<String, Object> subscription = this.safeDict(client.subscriptions, messageId, null);
         if ((((((subscription) == null))) || (!(Boolean.TRUE.equals(this.safeBool(subscription, "unsubscribe", false)))))) {
             return;
         }
@@ -1123,8 +1058,8 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
 
     public void handleMessage(Client client, Map<String, Object> message) {
         String dataType = this.safeString(message, "dataType");
-        Map<String, Object> result = this.safeDict(message, "result", (Map<String, Object>) null);
-        Map<String, Object> errorResponse = this.safeDict(message, "error", (Map<String, Object>) null);
+        Map<String, Object> result = this.safeDict(message, "result", null);
+        Map<String, Object> errorResponse = this.safeDict(message, "error", null);
         if (((result) != null)) {
             String response = this.safeString(result, "message");
             if (java.util.Objects.equals(response, "Keep alive pong")) {
@@ -1132,7 +1067,7 @@ public class Bullish extends io.github.ccxt.exchanges.Bullish {
             }
             String messageId = this.safeString(message, "id");
             if ((((((messageId) != null))) && ((((client.subscriptions) != null && (client.subscriptions).containsKey(messageId)))))) {
-                Map<String, Object> subscription = this.safeDict(client.subscriptions, messageId, (Map<String, Object>) null);
+                Map<String, Object> subscription = this.safeDict(client.subscriptions, messageId, null);
                 if ((((((subscription) != null))) && (Boolean.TRUE.equals(this.safeBool(subscription, "unsubscribe", false))))) {
                     this.handleUnSubscription(client, subscription);
                 }

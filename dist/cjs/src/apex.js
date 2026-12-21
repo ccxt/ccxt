@@ -581,8 +581,9 @@ class apex extends apex$1["default"] {
     /**
      * @method
      * @name apex#fetchMarkets
-     * @description retrieves data on all markets for apex
+     * @description retrieves crypto and stock perpetual markets for apex (stock contracts are supported for public market data only)
      * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-all-config-data-v3
+     * @see https://api-docs.omni.apex.exchange/#rwa-real-world-assets-post-create-rwa-order
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of objects representing market data
      */
@@ -591,6 +592,7 @@ class apex extends apex$1["default"] {
         const data = this.safeDict(response, 'data', {});
         const contractConfig = this.safeDict(data, 'contractConfig', {});
         const perpetualContract = this.safeList(contractConfig, 'perpetualContract', []);
+        const stockContract = this.safeList(contractConfig, 'stockContract', []);
         // {
         //     "perpetualContract":[
         //         {
@@ -645,7 +647,7 @@ class apex extends apex$1["default"] {
         //         }
         //     ]
         // }
-        return this.parseMarkets(perpetualContract);
+        return this.parseMarkets(this.arrayConcat(perpetualContract, stockContract));
     }
     parseMarket(market) {
         const id = this.safeString(market, 'symbol');

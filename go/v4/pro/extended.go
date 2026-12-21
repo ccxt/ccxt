@@ -74,7 +74,7 @@ func (this *Extended) WatchOrderBookAsync(symbol string, optionalArgs ...any) <-
 	go this.watchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Extended) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) any {
+func (this *Extended) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -104,7 +104,6 @@ func (this *Extended) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBook
 	var orderbook ccxt.OrderBookInterface
 	orderbook, _ = r1.Value.(ccxt.OrderBookInterface)
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 func (this *Extended) HandleOrderBook(client ccxt.ClientInterface, message map[string]any) {
@@ -148,7 +147,11 @@ func (this *Extended) HandleOrderBook(client ccxt.ClientInterface, message map[s
 	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(symbol)
 	if typeVar != nil && *typeVar == "SNAPSHOT" {
 		var snapshot map[string]any = this.ParseOrderBook(data, symbol, timestamp, "b", "a", "p", "q")
-		snapshot["nonce"] = nonce
+		if nonce != nil {
+			snapshot["nonce"] = *nonce
+		} else {
+			snapshot["nonce"] = nil
+		}
 		(orderbook).Reset(snapshot)
 		client.Resolve(orderbook, messageHash)
 		return
@@ -194,7 +197,7 @@ func (this *Extended) WatchPrivateAsync(messageHash string, optionalArgs ...any)
 	go this.watchPrivateBody(ch, messageHash, optionalArgs...)
 	return ch
 }
-func (this *Extended) watchPrivateBody(ch chan ccxt.AsyncResult[any], messageHash string, optionalArgs ...any) any {
+func (this *Extended) watchPrivateBody(ch chan ccxt.AsyncResult[any], messageHash string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var subscription map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
@@ -248,7 +251,6 @@ func (this *Extended) watchPrivateBody(ch chan ccxt.AsyncResult[any], messageHas
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[any]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -267,7 +269,7 @@ func (this *Extended) WatchOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncRes
 	go this.watchOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Extended) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) any {
+func (this *Extended) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -301,7 +303,6 @@ func (this *Extended) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], op
 		limitResolved = orders.GetLimit(symbolResolved, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.FilterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true))}
-	return nil
 }
 
 /**
@@ -317,7 +318,7 @@ func (this *Extended) WatchBalanceAsync(optionalArgs ...any) <-chan ccxt.AsyncRe
 	go this.watchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Extended) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) any {
+func (this *Extended) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -333,7 +334,6 @@ func (this *Extended) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], 
 	}
 	v1, _ := r1.Value.(map[string]any)
 	ch <- ccxt.AsyncResult[ccxt.Balances]{Value: ccxt.BalancesFromMap(v1)}
-	return nil
 }
 
 func (this *Extended) HandleBalance(client ccxt.ClientInterface, message map[string]any) {
@@ -421,7 +421,7 @@ func (this *Extended) WatchMyTradesAsync(optionalArgs ...any) <-chan ccxt.AsyncR
 	go this.watchMyTradesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Extended) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optionalArgs ...any) any {
+func (this *Extended) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -455,7 +455,6 @@ func (this *Extended) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], 
 		limitResolved = trades.GetLimit(symbolResolved, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true))}
-	return nil
 }
 
 func (this *Extended) HandleMyTrades(client ccxt.ClientInterface, message map[string]any) {
@@ -521,12 +520,7 @@ func (this *Extended) HandleMyTrades(client ccxt.ClientInterface, message map[st
 		client.Resolve(stored, messageHash)
 	}
 	client.Resolve(stored, "myTrades")
-	var subscriptionsByHash map[string]any = client.SubscriptionsSnapshot()
-	keys3 := make([]string, 0, len(subscriptionsByHash))
-	for k := range subscriptionsByHash {
-		keys3 = append(keys3, k)
-	}
-	var subscriptions []string = keys3
+	var subscriptions []string = client.SubscriptionKeys()
 	for i := int64(0); i < int64(len(subscriptions)); i++ {
 		var messageHash string = subscriptions[i]
 		if int64(strings.Index(messageHash, "myTrades:")) == 0 {
@@ -551,7 +545,7 @@ func (this *Extended) WatchPositionsAsync(optionalArgs ...any) <-chan ccxt.Async
 	go this.watchPositionsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Extended) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position], optionalArgs ...any) any {
+func (this *Extended) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -579,10 +573,9 @@ func (this *Extended) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Positio
 	var positions []any = v1
 	if this.NewUpdates {
 		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(positions)}
-		return nil
+		return
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(this.FilterBySymbolsSinceLimit(this.Positions, symbolsNormalized, since, limit, true))}
-	return nil
 }
 
 func (this *Extended) HandlePositions(client ccxt.ClientInterface, message map[string]any) {
@@ -717,12 +710,7 @@ func (this *Extended) HandleOrders(client ccxt.ClientInterface, message map[stri
 		client.Resolve(orders, messageHash)
 	}
 	client.Resolve(orders, "orders")
-	var subscriptionsByHash map[string]any = client.SubscriptionsSnapshot()
-	keys3 := make([]string, 0, len(subscriptionsByHash))
-	for k := range subscriptionsByHash {
-		keys3 = append(keys3, k)
-	}
-	var subscriptions []string = keys3
+	var subscriptions []string = client.SubscriptionKeys()
 	for i := int64(0); i < int64(len(subscriptions)); i++ {
 		var messageHash string = subscriptions[i]
 		if int64(strings.Index(messageHash, "orders:")) == 0 {
@@ -745,7 +733,7 @@ func (this *Extended) WatchFundingRateAsync(symbol string, optionalArgs ...any) 
 	go this.watchFundingRateBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Extended) watchFundingRateBody(ch chan ccxt.AsyncResult[ccxt.FundingRate], symbol string, optionalArgs ...any) any {
+func (this *Extended) watchFundingRateBody(ch chan ccxt.AsyncResult[ccxt.FundingRate], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -772,7 +760,6 @@ func (this *Extended) watchFundingRateBody(ch chan ccxt.AsyncResult[ccxt.Funding
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[ccxt.FundingRate]{Value: ccxt.FundingRateFromMap(r1.Value)}
-	return nil
 }
 
 func (this *Extended) HandleFundingRate(client ccxt.ClientInterface, message map[string]any) {
@@ -841,7 +828,7 @@ func (this *Extended) WatchMarkPriceAsync(symbol string, optionalArgs ...any) <-
 	go this.watchMarkPriceBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Extended) watchMarkPriceBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) any {
+func (this *Extended) watchMarkPriceBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -869,7 +856,6 @@ func (this *Extended) watchMarkPriceBody(ch chan ccxt.AsyncResult[ccxt.Ticker], 
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: ccxt.TickerFromMap(r1.Value)}
-	return nil
 }
 
 func (this *Extended) HandleMarkPrice(client ccxt.ClientInterface, message map[string]any) {
@@ -921,7 +907,7 @@ func (this *Extended) WatchTradesAsync(symbol string, optionalArgs ...any) <-cha
 	go this.watchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Extended) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) any {
+func (this *Extended) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -955,7 +941,6 @@ func (this *Extended) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], sy
 		limitResolved = trades.GetLimit(symbolValue, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
-	return nil
 }
 
 func (this *Extended) HandleTrades(client ccxt.ClientInterface, message map[string]any) {
@@ -1006,7 +991,11 @@ func (this *Extended) HandleTrades(client ccxt.ClientInterface, message map[stri
 	}
 	if this.SafeString(subscription, "symbol") != nil {
 		var nonceUpdate map[string]any = map[string]any{}
-		nonceUpdate["nonce"] = nonce
+		if nonce != nil {
+			nonceUpdate["nonce"] = *nonce
+		} else {
+			nonceUpdate["nonce"] = nil
+		}
 		client.SubscriptionSet(messageHash, this.Extend(subscription, nonceUpdate))
 	}
 	for i := int64(0); i < int64(len(data)); i++ {
@@ -1039,7 +1028,7 @@ func (this *Extended) WatchOHLCVAsync(symbol string, optionalArgs ...any) <-chan
 	go this.watchOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Extended) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) any {
+func (this *Extended) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
@@ -1093,7 +1082,6 @@ func (this *Extended) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], sym
 		limitResolved = ohlcv.GetLimit(symbolValue, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.FilterBySinceLimit(ohlcv, since, limitResolved, 0, true))}
-	return nil
 }
 
 func (this *Extended) HandleOHLCV(client ccxt.ClientInterface, message map[string]any) {
@@ -1154,7 +1142,11 @@ func (this *Extended) HandleOHLCV(client ccxt.ClientInterface, message map[strin
 	}
 	if messageHash != nil {
 		var candleNonceUpdate map[string]any = map[string]any{}
-		candleNonceUpdate["nonce"] = nonce
+		if nonce != nil {
+			candleNonceUpdate["nonce"] = *nonce
+		} else {
+			candleNonceUpdate["nonce"] = nil
+		}
 		client.SubscriptionSet(messageHash, this.Extend(subscription, candleNonceUpdate))
 	}
 	data, _ := message["data"].([]any)
@@ -1166,12 +1158,7 @@ func (this *Extended) HandleOHLCV(client ccxt.ClientInterface, message map[strin
 }
 
 func (this *Extended) FindSubscription(client ccxt.ClientInterface, name string) map[string]any {
-	var subscriptionsByHash map[string]any = client.SubscriptionsSnapshot()
-	keys1 := make([]string, 0, len(subscriptionsByHash))
-	for k := range subscriptionsByHash {
-		keys1 = append(keys1, k)
-	}
-	var keys []string = keys1
+	var keys []string = client.SubscriptionKeys()
 	for i := int64(0); i < int64(len(keys)); i++ {
 		var key string = keys[i]
 		var subscription map[string]any = client.SubscriptionDict(key)

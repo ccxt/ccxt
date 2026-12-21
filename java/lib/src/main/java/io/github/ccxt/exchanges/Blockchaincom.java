@@ -22,7 +22,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Blockchaincom extends BlockchaincomApi {
     public Blockchaincom() {
@@ -38,19 +37,15 @@ public class Blockchaincom extends BlockchaincomApi {
     }
 
     /**
-     * @method
-     * @name blockchaincom#fetchMarkets
      * @description retrieves data on all markets for blockchaincom
      * @see https://api.blockchain.com/v3/#getsymbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         //
         //     "USDC-GBP": {
         //         "base_currency": "USDC",
@@ -73,12 +68,12 @@ public class Blockchaincom extends BlockchaincomApi {
         //         "imbalance": 0
         //     }
         //
-        Map<String, Object> markets = (this.publicGetSymbols(parameters)).join();
+        Map<String, Object> markets = (this.publicGetSymbols(params)).join();
         List<String> marketIds = new ArrayList<String>((markets).keySet());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (marketIds).size()); i++) {
             String marketId = ((marketIds) == null || (i) < 0 || (i) >= (marketIds).size() ? null : (marketIds).get(i));
-            Map<String, Object> market = this.safeDict(markets, marketId, (Map<String, Object>) null);
+            Map<String, Object> market = this.safeDict(markets, marketId, null);
             String baseId = this.safeString(market, "base_currency");
             String quoteId = this.safeString(market, "counter_currency");
             String base = this.safeCurrencyCode(baseId, null);
@@ -174,40 +169,29 @@ public class Blockchaincom extends BlockchaincomApi {
     }
 
     /**
-     * @method
-     * @name blockchaincom#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://api.blockchain.com/v3/#getl3orderbook
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchL2OrderBook(symbol, limit, parameters)).join();
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new OrderBook((this.fetchL2OrderBook(symbol, limit, params)).join());
     }
 
     /**
-     * @method
-     * @name blockchaincom#fetchL3OrderBook
      * @description fetches level 3 information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://api.blockchain.com/v3/#getl3orderbook
-     * @param {string} symbol unified market symbol
      * @param {int} [limit] max number of orders to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBookL3> fetchL3OrderBook(Object symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchL3OrderBookCore(symbol, limit, parameters)).thenApply(OrderBookL3::new);
+    public CompletableFuture<OrderBookL3> fetchL3OrderBook(Object symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchL3OrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchL3OrderBookCore(Object symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBookL3 fetchL3OrderBookCore(Object symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -217,16 +201,16 @@ public class Blockchaincom extends BlockchaincomApi {
         if (((limit) != null)) {
             (request).put("depth", limit);
         }
-        Map<String, Object> response = (this.publicGetL3Symbol(this.extend(request, parameters))).join();
-        return this.parseOrderBookL3(response, (String) (((market) == null ? null : (market).get("symbol"))), null, "bids", "asks", "px", "qty", "num");
+        Map<String, Object> response = (this.publicGetL3Symbol(this.extend(request, params))).join();
+        return new OrderBookL3(this.parseOrderBookL3(response, (String) (((market) == null ? null : (market).get("symbol"))), null, "bids", "asks", "px", "qty", "num"));
     }
 
-    public CompletableFuture<OrderBook> fetchL2OrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchL2OrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchL2OrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchL2OrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchL2OrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchL2OrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -236,8 +220,8 @@ public class Blockchaincom extends BlockchaincomApi {
         if (((limit) != null)) {
             (request).put("depth", limit);
         }
-        Map<String, Object> response = (this.publicGetL2Symbol(this.extend(request, parameters))).join();
-        return this.parseOrderBook(response, ((market) == null ? null : (market).get("symbol")), null, "bids", "asks", "px", "qty", null);
+        Map<String, Object> response = (this.publicGetL2Symbol(this.extend(request, params))).join();
+        return new OrderBook(this.parseOrderBook(response, ((market) == null ? null : (market).get("symbol")), null, "bids", "asks", "px", "qty", null));
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -279,50 +263,41 @@ public class Blockchaincom extends BlockchaincomApi {
     }
 
     /**
-     * @method
-     * @name blockchaincom#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://api.blockchain.com/v3/#gettickerbysymbol
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetTickersSymbol(this.extend(request, parameters))).join();
-        return this.parseTicker(response, market);
+        Map<String, Object> response = (this.publicGetTickersSymbol(this.extend(request, params))).join();
+        return new Ticker(this.parseTicker(response, market));
     }
 
     /**
-     * @method
-     * @name blockchaincom#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://api.blockchain.com/v3/#gettickers
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> tickers = (this.publicGetTickers(parameters)).join();
-        return this.parseTickers(tickers, symbols, new HashMap<String, Object>());
+        List<Object> tickers = (this.publicGetTickers(params)).join();
+        return new Tickers(this.parseTickers(tickers, symbols, new HashMap<String, Object>()));
     }
 
     public String parseOrderState(String state) {
@@ -394,32 +369,27 @@ public class Blockchaincom extends BlockchaincomApi {
     }
 
     /**
-     * @method
-     * @name blockchaincom#createOrder
      * @description create a trade order
      * @see https://api.blockchain.com/v3/#createorder
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        String orderType = this.safeString(parameters, "ordType", type);
+        String orderType = this.safeString(params, "ordType", type);
         String uppercaseOrderType = (orderType).toUpperCase();
-        String clientOrderId = this.safeString2(parameters, "clientOrderId", "clOrdId", this.uuid16());
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("ordType", "clientOrderId", "clOrdId")));
+        String clientOrderId = this.safeString2(params, "clientOrderId", "clOrdId", this.uuid16());
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("ordType", "clientOrderId", "clOrdId")));
         this.checkRequiredArgument("createOrder", side, "side", new ArrayList<Object>());
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("ordType", uppercaseOrderType);
@@ -457,49 +427,39 @@ public class Blockchaincom extends BlockchaincomApi {
             (request).put("stopPx", this.priceToPrecision(symbol, triggerPrice));
         }
         Map<String, Object> response = (this.privatePostOrders(this.extend(request, paramsOmitted2))).join();
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     /**
-     * @method
-     * @name blockchaincom#cancelOrder
      * @description cancels an open order
      * @see https://api.blockchain.com/v3/#deleteorder
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("orderId", id);
-        Map<String, Object> response = (this.privateDeleteOrdersOrderId(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateDeleteOrdersOrderId(this.extend(request, params))).join();
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("id", id);
         _m0.put("info", response);
-        return this.safeOrder(_m0, null);
+        return new Order(this.safeOrder(_m0, null));
     }
 
     /**
-     * @method
-     * @name blockchaincom#cancelAllOrders
      * @description cancel all open orders
      * @see https://api.blockchain.com/v3/#deleteallorders
      * @param {string} [symbol] unified market symbol of the market to cancel orders in, all markets are used if undefined, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // cancels all open orders if no symbol specified
         // cancels all open orders of specified symbol, if symbol is specified
         if (((this.markets) == null)) {
@@ -510,33 +470,30 @@ public class Blockchaincom extends BlockchaincomApi {
             String marketId = this.marketId(symbol);
             (request).put("symbol", marketId);
         }
-        Map<String, Object> response = (this.privateDeleteOrders(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateDeleteOrders(this.extend(request, params))).join();
         //
         // {}
         //
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
-        return new ArrayList<Object>(Arrays.asList(this.safeOrder(_m0, null)));
+        return new ArrayList<Order>(Arrays.asList(this.safeOrder(_m0, null)));
     }
 
     /**
-     * @method
-     * @name blockchaincom#fetchTradingFees
      * @description fetch the trading fees for multiple markets
      * @see https://api.blockchain.com/v3/#getfees
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
-    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(parameters)).thenApply(TradingFees::new);
+    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(params));
     }
 
-    private Object fetchTradingFeesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFees fetchTradingFeesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.privateGetFees(parameters)).join();
+        Map<String, Object> response = (this.privateGetFees(params)).join();
         //
         //     {
         //         "makerRate": "0.002",
@@ -557,91 +514,73 @@ public class Blockchaincom extends BlockchaincomApi {
             _m0.put("taker", takerFee);
             (result).put(symbol, _m0);
         }
-        return result;
+        return new TradingFees(result);
     }
 
     /**
-     * @method
-     * @name blockchaincom#fetchCanceledOrders
      * @description fetches information on multiple canceled orders made by the user
      * @see https://api.blockchain.com/v3/#getorders
-     * @param {string} symbol unified market symbol of the market orders were made in
      * @param {int} [since] timestamp in ms of the earliest order, default is undefined
      * @param {int} [limit] max number of orders to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String state = "CANCELED";
-        return (this.fetchOrdersByState(state, symbol, since, limit, parameters)).join();
+        return (this.fetchOrdersByState(state, symbol, since, limit, params)).join();
     }
 
     /**
-     * @method
-     * @name blockchaincom#fetchClosedOrders
      * @description fetches information on multiple closed orders made by the user
      * @see https://api.blockchain.com/v3/#getorders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String state = "FILLED";
-        return (this.fetchOrdersByState(state, symbol, since, limit, parameters)).join();
+        return (this.fetchOrdersByState(state, symbol, since, limit, params)).join();
     }
 
     /**
-     * @method
-     * @name blockchaincom#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://api.blockchain.com/v3/#getorders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String state = "OPEN";
-        return (this.fetchOrdersByState(state, symbol, since, limit, parameters)).join();
+        return (this.fetchOrdersByState(state, symbol, since, limit, params)).join();
     }
 
-    public CompletableFuture<List<Order>> fetchOrdersByState(String state, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersByStateCore(state, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrdersByState(String state, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersByStateCore(state, symbol, since, limit, params));
     }
 
-    private Object fetchOrdersByStateCore(String state, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersByStateCore(String state, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("status", state);
         request.put("limit", 100L);
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("symbol", ((market) == null ? null : (market).get("id")));
         }
-        List<Object> response = (this.privateGetOrders(this.extend(request, parameters))).join();
-        return this.parseOrders(response, market, since, limit, new HashMap<String, Object>());
+        List<Object> response = (this.privateGetOrders(this.extend(request, params))).join();
+        return BaseExchange.toArray(this.parseOrders(response, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -668,7 +607,7 @@ public class Blockchaincom extends BlockchaincomApi {
         String datetime = this.iso8601(timestamp);
         Map<String, Object> marketResolved = this.safeMarket(marketId, market, "-", null);
         String symbol = this.safeString(marketResolved, "symbol", "");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String feeCostString = this.safeString(trade, "fee");
         if (((feeCostString) != null)) {
             String feeCurrency = this.safeString(marketResolved, "quote", "");
@@ -695,22 +634,15 @@ public class Blockchaincom extends BlockchaincomApi {
     }
 
     /**
-     * @method
-     * @name blockchaincom#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://api.blockchain.com/v3/#getfills
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -718,37 +650,32 @@ public class Blockchaincom extends BlockchaincomApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             (request).put("symbol", this.marketId(symbol));
             market = this.market(symbol);
         }
-        List<Object> trades = (this.privateGetFills(this.extend(request, parameters))).join();
-        return this.parseTrades(trades, market, since, limit, parameters);
+        List<Object> trades = (this.privateGetFills(this.extend(request, params))).join();
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, params), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name blockchaincom#fetchDepositAddress
      * @description fetch the deposit address for a currency associated with this account
      * @see https://api.blockchain.com/v3/#getdepositaddress
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("currency", ((currency) == null ? null : (currency).get("id")));
-        Map<String, Object> response = (this.privatePostDepositsCurrency(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostDepositsCurrency(this.extend(request, params))).join();
         String rawAddress = this.safeString(response, "address");
         String tag = null;
         String address = null;
@@ -764,7 +691,7 @@ public class Blockchaincom extends BlockchaincomApi {
         _m0.put("network", null);
         _m0.put("address", address);
         _m0.put("tag", tag);
-        return _m0;
+        return new DepositAddress(_m0);
     }
 
     public String parseTransactionState(String state) {
@@ -820,7 +747,7 @@ public class Blockchaincom extends BlockchaincomApi {
             id = withdrawalId;
         }
         Double feeCost = (((java.util.Objects.equals(type, "withdrawal"))) ? (this.safeNumber(transaction, "fee", null)) : (null));
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((feeCost) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("currency", code);
@@ -854,23 +781,18 @@ public class Blockchaincom extends BlockchaincomApi {
     }
 
     /**
-     * @method
-     * @name blockchaincom#withdraw
      * @description make a withdrawal
      * @see https://api.blockchain.com/v3/#createwithdrawal
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -880,7 +802,7 @@ public class Blockchaincom extends BlockchaincomApi {
         request.put("currency", ((currency) == null ? null : (currency).get("id")));
         request.put("beneficiary", address);
         request.put("sendMax", false);
-        Map<String, Object> response = (this.privatePostWithdrawals(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostWithdrawals(this.extend(request, params))).join();
         //
         //     {
         //         "amount": "30.0",
@@ -892,26 +814,19 @@ public class Blockchaincom extends BlockchaincomApi {
         //         "timestamp": "1634218452595"
         //     },
         //
-        return this.parseTransaction(response, currency);
+        return new Transaction(this.parseTransaction(response, currency));
     }
 
     /**
-     * @method
-     * @name blockchaincom#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://api.blockchain.com/v3/#getwithdrawals
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -919,56 +834,45 @@ public class Blockchaincom extends BlockchaincomApi {
         if (((since) != null)) {
             (request).put("from", since);
         }
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
-        List<Object> response = (this.privateGetWithdrawals(this.extend(request, parameters))).join();
-        return this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>());
+        List<Object> response = (this.privateGetWithdrawals(this.extend(request, params))).join();
+        return BaseExchange.toArray(this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name blockchaincom#fetchWithdrawal
      * @description fetch data on a currency withdrawal via the withdrawal id
      * @see https://api.blockchain.com/v3/#getwithdrawalbyid
      * @param {string} id withdrawal id
      * @param {string} code not used by blockchaincom.fetchWithdrawal
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Map<String, Object>> fetchWithdrawal(String id, String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalCore(id, code, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Transaction> fetchWithdrawal(String id, String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalCore(id, code, params));
     }
 
-    private Object fetchWithdrawalCore(String id, String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Transaction fetchWithdrawalCore(String id, String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("withdrawalId", id);
-        Map<String, Object> response = (this.privateGetWithdrawalsWithdrawalId(this.extend(request, parameters))).join();
-        return this.parseTransaction(response, (Map<String, Object>) null);
+        Map<String, Object> response = (this.privateGetWithdrawalsWithdrawalId(this.extend(request, params))).join();
+        return new Transaction(this.parseTransaction(response, null));
     }
 
     /**
-     * @method
-     * @name blockchaincom#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://api.blockchain.com/v3/#getdeposits
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -976,59 +880,51 @@ public class Blockchaincom extends BlockchaincomApi {
         if (((since) != null)) {
             (request).put("from", since);
         }
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
-        List<Object> response = (this.privateGetDeposits(this.extend(request, parameters))).join();
-        return this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>());
+        List<Object> response = (this.privateGetDeposits(this.extend(request, params))).join();
+        return BaseExchange.toArray(this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name blockchaincom#fetchDeposit
      * @description fetch information on a deposit
      * @see https://api.blockchain.com/v3/#getdepositbyid
      * @param {string} id deposit id
      * @param {string} code not used by fetchDeposit ()
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Map<String, Object>> fetchDeposit(String id, String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositCore(id, code, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Transaction> fetchDeposit(String id, String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositCore(id, code, params));
     }
 
-    private Object fetchDepositCore(String id, String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Transaction fetchDepositCore(String id, String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        String depositId = this.safeString(parameters, "depositId", id);
+        String depositId = this.safeString(params, "depositId", id);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("depositId", depositId);
-        Map<String, Object> deposit = (this.privateGetDepositsDepositId(this.extend(request, parameters))).join();
-        return this.parseTransaction(deposit, (Map<String, Object>) null);
+        Map<String, Object> deposit = (this.privateGetDepositsDepositId(this.extend(request, params))).join();
+        return new Transaction(this.parseTransaction(deposit, null));
     }
 
     /**
-     * @method
-     * @name blockchaincom#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://api.blockchain.com/v3/#getaccounts
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        String accountName = this.safeString(parameters, "account", "primary");
-        Map<String, Object> paramsOmitted = this.omit(parameters, "account");
+        String accountName = this.safeString(params, "account", "primary");
+        Map<String, Object> paramsOmitted = this.omit(params, "account");
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("account", accountName);
         Map<String, Object> response = (this.privateGetAccounts(this.extend(request, paramsOmitted))).join();
@@ -1047,14 +943,14 @@ public class Blockchaincom extends BlockchaincomApi {
         //         ]
         //     }
         //
-        List<Object> balances = (List<Object>) (Object) (this.safeList(response, accountName, (List<Object>) null));
+        List<Object> balances = this.safeList(response, accountName, null);
         if (((balances) == null)) {
             throw new ExchangeError((((this.id + " fetchBalance() could not find the \"") + accountName) + "\" account"));
         }
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
         for (int i = 0; i < (int) ((long) (balances).size()); i++) {
-            Map<String, Object> entry = this.safeDict(balances, i, (Map<String, Object>) null);
+            Map<String, Object> entry = this.safeDict(balances, i, null);
             String currencyId = this.safeString(entry, "currency");
             String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> account = this.account();
@@ -1062,25 +958,21 @@ public class Blockchaincom extends BlockchaincomApi {
             (account).put("total", this.safeString(entry, "balance"));
             (result).put(code, account);
         }
-        return this.safeBalance(result);
+        return new Balances(this.safeBalance(result));
     }
 
     /**
-     * @method
-     * @name blockchaincom#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://api.blockchain.com/v3/#getorderbyid
      * @param {string} id the order id
      * @param {string} symbol not used by blockchaincom fetchOrder
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // note: only works with exchange-order-id
         // does not work with clientOrderId
         if (((this.markets) == null)) {
@@ -1088,7 +980,7 @@ public class Blockchaincom extends BlockchaincomApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("orderId", id);
-        Map<String, Object> response = (this.privateGetOrdersOrderId(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetOrdersOrderId(this.extend(request, params))).join();
         //
         //     {
         //         "exOrdId": 11111111,
@@ -1107,21 +999,21 @@ public class Blockchaincom extends BlockchaincomApi {
         //         "timestamp": 1592830770594
         //     }
         //
-        return this.parseOrder(response, (Map<String, Object>) null);
+        return new Order(this.parseOrder(response, null));
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String requestPath = ("/" + this.implodeParams(path, parameters));
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String requestPath = ("/" + this.implodeParams(path, params));
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String apiUrl = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), apiName);
         if (((apiUrl) == null)) {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
         }
         String url = (apiUrl + requestPath);
-        Map<String, Object> query = (Map<String, Object>) (this.omit(parameters, this.extractParams(path)));
+        Map<String, Object> query = (Map<String, Object>) (this.omit(params, this.extractParams(path)));
         Boolean isPrivate = (java.util.Objects.equals(apiName, "private"));
         Boolean isPrivatePost = ((Boolean.TRUE.equals(isPrivate)) && ((!java.util.Objects.equals(method, "GET"))));
         Map<String, Object> privateHeaders = new HashMap<String, Object>();
@@ -1129,7 +1021,7 @@ public class Blockchaincom extends BlockchaincomApi {
         if (Boolean.TRUE.equals(isPrivatePost)) {
             (privateHeaders).put("Content-Type", "application/json");
         }
-        Map<String, Object> requestHeaders = (Map<String, Object>) null;
+        Map<String, Object> requestHeaders = null;
         if (Boolean.TRUE.equals(isPrivate)) {
             requestHeaders = privateHeaders;
         }

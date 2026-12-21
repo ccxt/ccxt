@@ -73,6 +73,7 @@ export default class kraken extends Exchange {
                 'fetchIndexOHLCV': false,
                 'fetchIsolatedBorrowRate': false,
                 'fetchIsolatedBorrowRates': false,
+                'fetchL3OrderBook': true,
                 'fetchLedger': true,
                 'fetchLedgerEntry': true,
                 'fetchLeverageTiers': false,
@@ -116,6 +117,7 @@ export default class kraken extends Exchange {
                 'api': {
                     'public': 'https://api.kraken.com',
                     'private': 'https://api.kraken.com',
+                    'funding': 'https://api.kraken.com',
                     'zendesk': 'https://kraken.zendesk.com/api/v2/help_center/en-us/articles', // use the public zendesk api to receive article bodies and bypass new anti-spam protections
                 },
                 'www': 'https://www.kraken.com',
@@ -235,6 +237,35 @@ export default class kraken extends Exchange {
                         'Earn/DeallocateStatus': { 'cost': 3 },
                         'Earn/Strategies': { 'cost': 3 },
                         'Earn/Allocations': { 'cost': 3 },
+                        'GetClosedStrategies': { 'cost': 3 },
+                        'GetOpenStrategies': { 'cost': 3 },
+                        'ListAccountTransfers': { 'cost': 3 },
+                        'QueryStrategies': { 'cost': 3 },
+                    },
+                },
+                'funding': {
+                    'get': {
+                        'v1/fees/{method_id}': { 'cost': 3 }, // Calculate Funding Fees
+                        'v1/addresses': { 'cost': 3 }, // List Funding Addresses
+                        'v1/assets/{direction}': { 'cost': 3 }, // List Funding Assets
+                        'v2/deposit/addresses': { 'cost': 3 }, // List Funding Claimed Addresses (v2)
+                        'v1/limits/deposit/{asset_class}/{asset}': { 'cost': 3 }, // List Funding Deposit Limits
+                        'v1/deposits': { 'cost': 3 }, // List Funding Deposits
+                        'v1/methods/{direction}': { 'cost': 3 }, // List Funding Methods
+                        'v1/networks': { 'cost': 3 }, // List Funding Networks
+                        'v1/limits/withdrawal/{asset_class}/{asset}': { 'cost': 3 }, // List Funding Withdrawal Limits
+                        'v1/withdrawals': { 'cost': 3 }, // List Funding Withdrawals
+                    },
+                    'post': {
+                        'v1/addresses': { 'cost': 3 }, // Create Funding Address
+                        'v1/withdrawals': { 'cost': 3 }, // Create Funding Withdrawal
+                    },
+                    'put': {
+                        'v1/deposit/address': { 'cost': 3 }, // Claim Funding Deposit Address
+                        'v1/addresses/{id}': { 'cost': 3 }, // Update Funding Address
+                    },
+                    'delete': {
+                        'v1/addresses/{id}': { 'cost': 3 }, // Delete Funding Address
                     },
                 },
             },
@@ -1062,6 +1093,55 @@ export default class kraken extends Exchange {
             orderbook = this.safeDict(result, wsName, orderbook);
         }
         return this.parseOrderBook(orderbook, symbol);
+    }
+    /**
+     * @method
+     * @name kraken#fetchL3OrderBook
+     * @description fetches level 3 information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+     * @see https://docs.kraken.com/api-reference/market-data/query-l3-order-book
+     * @param {string} symbol unified market symbol
+     * @param {int} [limit] max number of price levels to return per side, kraken accepts 0 (the full book), 10, 25, 100, 250 or 1000
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/#/?id=order-book-structure}
+     */
+    async fetchL3OrderBook(symbol, limit = undefined, params = {}) {
+        await this.loadMarkets();
+        const market = this.market(symbol);
+        const request = {
+            'pair': market['id'],
+        };
+        if (limit !== undefined) {
+            request['depth'] = limit;
+        }
+        const response = await this.privatePostLevel3(this.extend(request, params));
+        //
+        // {
+        //     error: [],
+        //     result: {
+        //         pair: 'XBTUSDT',
+        //         bids: [
+        //             {
+        //                 price: '48304.80000',
+        //                 qty: '0.03828557',
+        //                 order_id: 'O757NP-E3KIB-4L2SMS',
+        //                 timestamp: '1796801095369962784'
+        //             },
+        //             ...
+        //         ],
+        //         asks: [
+        //             {
+        //                 price: '48313.60000',
+        //                 qty: '0.08013473',
+        //                 order_id: 'OZGVSH-T6IQP-O73FL4',
+        //                 timestamp: '1796801095893426346'
+        //             },
+        //             ...
+        //         ]
+        //     }
+        // }
+        //
+        const result = this.safeDict(response, 'result');
+        return this.parseOrderBookL3(result, market['symbol'], undefined, 'bids', 'asks', 'price', 'qty', 'order_id');
     }
     parseTicker(ticker, market = undefined) {
         //
@@ -2090,7 +2170,7 @@ export default class kraken extends Exchange {
         }
         const flags = this.safeString(orderOmitted, 'oflags', '');
         let isPostOnly = flags.indexOf('post') > -1;
-        const average = this.safeNumber(orderOmitted, 'price');
+        const average = this.safeString(orderOmitted, 'price');
         if (marketResolved !== undefined) {
             symbol = this.safeString(marketResolved, 'symbol');
             const feeCost = this.safeString(orderOmitted, 'fee');
@@ -3712,6 +3792,52 @@ export default class kraken extends Exchange {
                 // rawencode is used to address https://github.com/ccxt/ccxt/issues/12872
                 url += '?' + this.urlencodeNested(params);
             }
+        }
+        else if (apiName === 'funding') {
+            url = '/funding/' + this.implodeParams(path, params);
+            const paramsOmitted = this.omit(params, this.extractParams(path));
+            this.checkRequiredCredentials();
+            const nonce = this.incrementingNonce().toString();
+            let queryParams = {};
+            let bodyParams = {};
+            if ((method === 'GET') || (method === 'DELETE')) {
+                queryParams = paramsOmitted;
+            }
+            else {
+                const accountId = this.safeString(paramsOmitted, 'account_id');
+                if (accountId !== undefined) {
+                    queryParams['account_id'] = accountId;
+                }
+                bodyParams = this.omit(paramsOmitted, 'account_id');
+            }
+            const query = this.urlencodeNested(queryParams);
+            if (query !== '') {
+                url += '?' + query;
+            }
+            // a request without body parameters is sent without a body, the signature then covers the nonce only
+            let body = undefined;
+            let bodySigned = '';
+            if (!this.isEmpty(bodyParams)) {
+                bodySigned = this.json(bodyParams);
+                body = bodySigned;
+            }
+            const nonceAndBody = nonce + bodySigned;
+            const hash = this.hash(this.encode(nonceAndBody), sha256, 'binary');
+            const signaturePayload = this.binaryConcat(this.encode(url), hash);
+            const signature = this.hmac(signaturePayload, this.base64ToBinary(this.secret), sha512, 'base64');
+            const headersSigned = {
+                'API-Key': this.apiKey,
+                'API-Sign': signature,
+                'API-Nonce': nonce,
+            };
+            if (body !== undefined) {
+                headersSigned['Content-Type'] = 'application/json';
+            }
+            const baseApiUrl = this.safeString(this.urls['api'], apiName);
+            if (baseApiUrl === undefined) {
+                throw new ExchangeError(this.id + ' sign() has no API URL for this endpoint');
+            }
+            return { 'url': baseApiUrl + url, 'method': method, 'body': body, 'headers': headersSigned };
         }
         else if (apiName === 'private') {
             const price = this.safeString(params, 'price');

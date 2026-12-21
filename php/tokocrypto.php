@@ -859,7 +859,7 @@ class tokocrypto extends Exchange {
         return $this->parse_markets($list);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $baseId = $this->safe_string($market, 'baseAsset');
         $quoteId = $this->safe_string($market, 'quoteAsset');
         $id = $this->safe_string($market, 'symbol');
@@ -2414,7 +2414,7 @@ class tokocrypto extends Exchange {
         $data = $this->safe_dict($response, 'data', array());
         $address = $this->safe_string($data, 'address');
         $tag = $this->safe_string($data, 'addressTag', '');
-        if (strlen($tag) === 0) {
+        if (mb_strlen($tag) === 0) {
             $tag = null;
         }
         $this->check_address($address);
@@ -2617,7 +2617,7 @@ class tokocrypto extends Exchange {
         $address = $this->safe_string($transaction, 'address');
         $tag = $this->safe_string($transaction, 'addressTag'); // set but unused
         if ($tag !== null) {
-            if (strlen($tag) < 1) {
+            if (mb_strlen($tag) < 1) {
                 $tag = null;
             }
         }

@@ -610,6 +610,10 @@ class hollaex(Exchange, ImplicitAPI):
             networkId = networkIds[j]
             networkEntry = self.safe_dict(rawNetworks, networkId)
             networkCode = self.network_id_to_code(networkId, code)
+            # tokens can pay the withdrawal fee in the network coin (link on eth pays eth)
+            networkFee = None
+            if self.safe_string(networkEntry, 'symbol') == id:
+                networkFee = self.safe_number(networkEntry, 'value')
             if networkCode is not None:
                 networks[networkCode] = {
                     'id': networkId,
@@ -617,7 +621,7 @@ class hollaex(Exchange, ImplicitAPI):
                     'active': self.safe_bool(networkEntry, 'active'),
                     'deposit': None,
                     'withdraw': None,
-                    'fee': self.safe_number(networkEntry, 'value'),
+                    'fee': networkFee,
                     'precision': None,
                     'limits': {
                         'withdraw': {
@@ -1009,7 +1013,7 @@ class hollaex(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch (max 500)
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int [params.until]: timestamp in ms of the latest candle to fetch
+        :param int [params.until]: upper timestamp in ms; with since and no limit, the full range is requested
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
@@ -1025,14 +1029,21 @@ class hollaex(Exchange, ImplicitAPI):
         if paginateOption:
             return await self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, maxLimit)
         now = self.milliseconds()
-        # the exchange has not a lot of trades, so if we count until by limit and limit is small, it may return empty result
-        until = self.safe_integer(paramsPaginate, 'until', now)
-        timeDelta = self.parse_timeframe(timeframe) * maxLimit * 1000
+        until = self.safe_integer(paramsPaginate, 'until')
+        untilResolved = until if (until is not None) else now
+        duration = self.parse_timeframe(timeframe) * 1000
+        toSeconds = self.parse_to_int(untilResolved / 1000)
         if since is None:
-            request['from'] = self.parse_to_int((until - timeDelta) / 1000)  # convert to seconds
+            # without since, look back maxLimit bars instead of limit: the exchange has few trades, so a short window may be empty
+            request['from'] = self.parse_to_int((untilResolved - duration * maxLimit) / 1000)
         else:
-            request['from'] = self.parse_to_int(since / 1000)  # convert to seconds
-        request['to'] = self.parse_to_int(until / 1000)  # convert to seconds
+            request['from'] = self.parse_to_int(since / 1000)
+            # preserve an explicit since-until range unless the caller or paginator supplies a limit
+            if (until is None) or (limit is not None):
+                limitValue = maxLimit if (limit is None) else min(limit, maxLimit)
+                windowEnd = (since + (duration * limitValue - 1))
+                toSeconds = self.parse_to_int(min(untilResolved, windowEnd) / 1000)
+        request['to'] = toSeconds
         paramsOmitted = self.omit(paramsPaginate, 'until')
         response = await self.publicGetChart(self.extend(request, paramsOmitted))
         #
@@ -2037,7 +2048,9 @@ class hollaex(Exchange, ImplicitAPI):
                 if networkCode is None:
                     raise ArgumentsRequired(self.id + ' requires a networkCode argument')
                 networkCodeUpper = networkCode.upper()  # default to the upper case network code
-                withdrawalFee = self.safe_number(value, 'value')
+                withdrawalFee = None
+                if currencyId == self.safe_string(fee, 'symbol'):
+                    withdrawalFee = self.safe_number(value, 'value')
                 networks[networkCodeUpper] = {
                     'deposit': None,
                     'withdraw': withdrawalFee,

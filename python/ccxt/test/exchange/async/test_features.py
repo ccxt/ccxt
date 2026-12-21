@@ -15,7 +15,7 @@ sys.path.append(root)
 from ccxt.test.exchange.base import test_shared_methods  # noqa E402
 
 async def test_features(exchange, skipped_properties):
-    market_types = ['spot', 'swap', 'future', 'option']
+    market_types = ['spot', 'swap', 'cfd', 'future', 'option']
     sub_types = ['linear', 'inverse']
     features = exchange.features
     keys = list(features.keys())

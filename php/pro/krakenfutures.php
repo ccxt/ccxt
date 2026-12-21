@@ -1014,9 +1014,8 @@ class krakenfutures extends \ccxt\async\krakenfutures {
         // no longer open on the venue - it filled or was cancelled while we were
         // disconnected. the snapshot does not say which, so mark it canceled
         // instead of leaving it open in the cache forever
-        $cachedRows = $this->to_array($cachedOrders);
-        $ordersBySymbol = $this->index_by($cachedRows, 'symbol');
-        $cachedSymbols = (is_array($ordersBySymbol) ? array_keys($ordersBySymbol) : array());
+        $cachedHashmap = $cachedOrders->hashmap;
+        $cachedSymbols = (is_array($cachedHashmap) ? array_keys($cachedHashmap) : array());
         for ($i = 0; $i < count($cachedSymbols); $i++) {
             $cachedSymbol = $cachedSymbols[$i];
             $ordersById = $this->safe_dict($cachedOrders->hashmap, $cachedSymbol, array());
@@ -1259,26 +1258,26 @@ class krakenfutures extends \ccxt\async\krakenfutures {
         $marketId = $this->safe_string($ticker, 'product_id');
         $marketResolved = $this->safe_market($marketId, $market);
         $symbol = $marketResolved['symbol'];
-        $timestamp = $this->parse8601($this->safe_string($ticker, 'lastTime'));
+        $timestamp = $this->safe_integer($ticker, 'time'); // server time in milliseconds
         $last = $this->safe_string($ticker, 'last');
         return $this->safe_ticker(array(
             'info' => $ticker,
             'symbol' => $symbol,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
-            'high' => null,
-            'low' => null,
+            'high' => $this->safe_string($ticker, 'high'),
+            'low' => $this->safe_string($ticker, 'low'),
             'bid' => $this->safe_string($ticker, 'bid'),
             'bidVolume' => $this->safe_string($ticker, 'bid_size'),
             'ask' => $this->safe_string($ticker, 'ask'),
             'askVolume' => $this->safe_string($ticker, 'ask_size'),
             'vwap' => null,
-            'open' => null,
+            'open' => $this->safe_string($ticker, 'open'),
             'close' => $last,
             'last' => $last,
             'previousClose' => null,
-            'change' => $this->safe_string($ticker, 'change'),
-            'percentage' => null,
+            'change' => null,
+            'percentage' => $this->safe_string($ticker, 'change'),
             'average' => null,
             'baseVolume' => $this->safe_string($ticker, 'volume'),
             'quoteVolume' => $this->safe_string($ticker, 'volumeQuote'),

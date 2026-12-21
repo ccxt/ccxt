@@ -499,9 +499,7 @@ public partial class modetrade : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple1 = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
-        bool? paginate = _tuple1.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple1.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallIncremental("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, paramsPaginate, "page", 25);
@@ -518,9 +516,7 @@ public partial class modetrade : Exchange
         {
             request["start_t"] = since;
         }
-        IList<object> _tuple2 = this.handleUntilOption("end_t", request, paramsPaginate, 0.001);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple2[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple2[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end_t", request, paramsPaginate, 0.001);
         Dictionary<string, object> response = await this.v1PublicGetPublicFundingRateHistory(this.extend(requestUntil, paramsUntil));
         //
         // {
@@ -796,9 +792,7 @@ public partial class modetrade : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple3 = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "paginate", false);
-        bool? paginate = _tuple3.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple3.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallIncremental("fetchFundingHistory", this.FetchFundingHistory, symbol, since, limit, paramsPaginate, "page", 500);
@@ -903,7 +897,7 @@ public partial class modetrade : Exchange
         List<object> symbols = this.symbols;
         if ((symbols != null))
         {
-            for (int i = 0; i < (symbols).Count; i++)
+            for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
             {
                 string symbol = ((string)symbols[i]);
                 result[symbol] = new Dictionary<string, object>() { { "info", response }, { "symbol", symbol }, { "maker", this.parseNumber(Precise.stringDiv(maker, "10000")) }, { "taker", this.parseNumber(Precise.stringDiv(taker, "10000")) }, { "percentage", true }, { "tierBased", true } };
@@ -1396,7 +1390,7 @@ public partial class modetrade : Exchange
             await this.loadMarkets();
         }
         List<object> ordersRequests = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string marketId = this.safeString(rawOrder, "symbol");
@@ -1846,9 +1840,7 @@ public partial class modetrade : Exchange
         }
         bool? isTrigger = this.safeBool2(parameters, "stop", "trigger", false);
         Int64 maxLimit = ((((isTrigger == true))) ? 100L : 500L);
-        (bool?, IDictionary<string, object>) _tuple4 = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
-        bool? paginate = _tuple4.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple4.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallIncremental("fetchOrders", this.FetchOrders, symbol, since, limit, paramsPaginate, "page", maxLimit);
@@ -1877,9 +1869,7 @@ public partial class modetrade : Exchange
         {
             request["algo_type"] = "STOP";
         }
-        IList<object> _tuple5 = this.handleUntilOption("end_t", request, paramsOmitted);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple5[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple5[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end_t", request, paramsOmitted);
         if ((isTrigger == true))
         {
             Dictionary<string, object> algoResponse = await this.v1PrivateGetAlgoOrders(this.extend(requestUntil, paramsUntil));
@@ -2055,9 +2045,7 @@ public partial class modetrade : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple6 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
-        bool? paginate = _tuple6.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple6.Item2;
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallIncremental("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate, "page", 500);
@@ -2081,9 +2069,7 @@ public partial class modetrade : Exchange
         {
             request["size"] = 500;
         }
-        IList<object> _tuple7 = this.handleUntilOption("end_t", request, paramsPaginate);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple7[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple7[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end_t", request, paramsPaginate);
         Dictionary<string, object> response = await this.v1PrivateGetTrades(this.extend(requestUntil, paramsUntil));
         //
         // {

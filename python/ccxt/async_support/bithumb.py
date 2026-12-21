@@ -1701,19 +1701,17 @@ class bithumb(Exchange, ImplicitAPI):
         return self.parse_orders(data, market)
 
     def create_order_request(self, symbol: str, type: OrderType, side: OrderSide, amount: Num, price: Num = None, params: dict = {}) -> dict:
-        # *
-        # @method
-        # @ignore
-        # @name bithumb#createOrderRequest
-        # @description helper function to build the request *for generation 2 createOrder and createOrders only*
-        # @param {string} symbol unified symbol of the market to create an order in
-        # @param {string} type 'market' or 'limit'
-        # @param {string} side 'buy' or 'sell'
-        # @param {float} amount how much you want to trade in units of the base currency
-        # @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency
-        # @param {object} [params] extra parameters specific to the exchange API endpoint
-        # @returns {object} request to be sent to the exchange
-        #
+        """
+        @ignore
+        helper function to build the request *for generation 2 createOrder and createOrders only*
+        :param str symbol: unified symbol of the market to create an order in
+        :param str type: 'market' or 'limit'
+        :param str side: 'buy' or 'sell'
+        :param float amount: how much you want to trade in units of the base currency
+        :param float [price]: the price that the order is to be fulfilled, in units of the quote currency
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: request to be sent to the exchange
+        """
         market = self.market(symbol)
         request = {
             'market': self.get_gen2_market_id(market),

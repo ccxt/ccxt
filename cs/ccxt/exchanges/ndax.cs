@@ -236,7 +236,7 @@ public partial class ndax : Exchange
         Dictionary<string, object> result = new Dictionary<string, object>() { { "symbol", symbol }, { "bids", new List<object>() {} }, { "asks", new List<object>() {} }, { "timestamp", null }, { "datetime", null }, { "nonce", null } };
         List<object> bids = new List<object>();
         List<object> asks = new List<object>();
-        for (int i = 0; i < (orderbook).Count; i++)
+        for (int i = 0; i < ((orderbook)?.Count ?? 0); i++)
         {
             List<object> level = this.safeList(orderbook, i);
             Int64? newTimestamp = this.safeInteger(level, 2);
@@ -766,7 +766,7 @@ public partial class ndax : Exchange
         //     [ 449 ] // comma-separated list of account ids
         //
         List<ccxt.Account> result = new List<ccxt.Account>();
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             string accountId = this.safeString(response, i);
             result.Add(new ccxt.Account(new Dictionary<string, object>() { { "id", accountId }, { "type", null }, { "currency", null }, { "info", accountId } }));
@@ -777,7 +777,7 @@ public partial class ndax : Exchange
     public virtual Dictionary<string, object> parseBalanceList(IList<object> response)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() { { "info", response }, { "timestamp", null }, { "datetime", null } };
-        for (int i = 0; i < (response).Count; i++)
+        for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             IDictionary<string, object> balance = this.safeDict(response, i);
             string currencyId = this.safeString(balance, "ProductId");
@@ -1736,7 +1736,7 @@ public partial class ndax : Exchange
         //
         string depositInfoString = this.safeString(depositAddress, "DepositInfo", "[]");
         IList<object> depositInfo = JsonHelper.DeserializeList(depositInfoString);
-        Int64 depositInfoLength = (depositInfo).Count;
+        Int64 depositInfoLength = ((depositInfo)?.Count ?? 0);
         string lastString = this.safeString(depositInfo, (depositInfoLength - 1L), "");
         List<object> parts = new List<object>((lastString).Split(new string[] { "?memo=" }, StringSplitOptions.None));
         string address = this.safeString(parts, 0);

@@ -93,7 +93,7 @@ create a trade order
 | type | <code>string</code> | Yes | 'market' or 'limit' |
 | side | <code>string</code> | Yes | 'buy' or 'sell' |
 | amount | <code>float</code> | Yes | how much of currency you want to trade in units of base currency |
-| price | <code>float</code> | No | the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders |
+| price | <code>float</code> | Yes | order price in units of the quote currency, required for both limit and market orders |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.timeInForce | <code>string</code> | No | 'GTT' or 'IOC', default is 'GTT' |
 | params.clientOrderId | <code>int</code> | No | client order id, should be unique for each order, default is a random number |
@@ -106,7 +106,7 @@ create a trade order
 
 
 ```javascript
-lighter.createOrder (symbol, type, side, amount, price?, params?)
+lighter.createOrder (symbol, type, side, amount, price, params?)
 ```
 
 

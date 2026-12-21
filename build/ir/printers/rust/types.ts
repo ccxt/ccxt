@@ -4,8 +4,10 @@ import {
     assertNever,
     isNullableType,
     unwrapNullable,
+    type IRExpr,
     type IRType,
 } from '../../types.js';
+import type { RustMethodContext } from './context.js';
 
 // ---------------------------------------------------------------------------
 // Identifiers, snake_case naming, string escaping
@@ -74,7 +76,7 @@ export function escapeRustString(value: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// Closed Algebraic RustTy & TypedExpr
+// Closed Algebraic RustTy & Place/Borrow-First TypedExpr
 // ---------------------------------------------------------------------------
 
 export type RustTy =
@@ -90,9 +92,13 @@ export type RustTy =
     | 'OptBool'
     | 'Dict'
     | 'OptDict'
+    | 'DictRef'
+    | 'OptDictRef'
     | 'IndexMap'
     | 'List'
     | 'OptList'
+    | 'ListRef'
+    | 'OptListRef'
     | 'VecValue'
     | 'VecString'
     | 'OptVecString'
@@ -126,11 +132,24 @@ export type RustTy =
     | 'TupleOptI64Dict'
     | 'TupleDictDict'
     | 'Void'
-    | 'Value';
+    | 'Value'
+    | 'ValRef';
 
 export interface TypedExpr {
     code: string;
     ty: RustTy;
+    /** True when `code` names an uncloned place (local, param, or struct field). */
+    place?: boolean;
+    /** True when `place` is a `varRef` proven dead after this AST node (safe to move). */
+    canMove?: boolean;
+    /** True when `code` borrows from `self` (must materialize before `&mut self` calls). */
+    borrowsSelf?: boolean;
+    /** IR variable name when `code` is a direct local/param place. */
+    varName?: string;
+    /** Optional dispatch is valid only when the consumer asks for this exact endpoint shape. */
+    endpoint?: { shape: 'Dict' | 'List'; code: string };
+    /** Originating IRExpr AST node. */
+    node?: IRExpr;
 }
 
 export function typed(code: string, ty: RustTy): TypedExpr {
@@ -147,6 +166,11 @@ export function isCopyTy(ty: RustTy): boolean {
     case 'OptBool':
     case 'StrRef':
     case 'OptStrRef':
+    case 'DictRef':
+    case 'OptDictRef':
+    case 'ListRef':
+    case 'OptListRef':
+    case 'ValRef':
     case 'MarketRef':
     case 'OptMarketRef':
     case 'CurrencyRef':
@@ -159,6 +183,57 @@ export function isCopyTy(ty: RustTy): boolean {
     }
 }
 
+export function isRefTy(ty: RustTy): boolean {
+    switch (ty) {
+    case 'StrRef':
+    case 'OptStrRef':
+    case 'DictRef':
+    case 'OptDictRef':
+    case 'ListRef':
+    case 'OptListRef':
+    case 'ValRef':
+    case 'MarketRef':
+    case 'OptMarketRef':
+    case 'CurrencyRef':
+    case 'OptCurrencyRef':
+    case 'ClientHandleRef':
+    case 'SideRef':
+        return true;
+    default:
+        return false;
+    }
+}
+
+/** Read-only / borrow consumption of a `TypedExpr`: NEVER emits `.clone()`. */
+export function borrow(e: TypedExpr): string {
+    return e.code;
+}
+
+/** True when `e` can be consumed by value without cloning (rvalue, Copy, or last-use move). */
+export function canMoveExpr(e: TypedExpr, ctx?: RustMethodContext): boolean {
+    if (!e.place || isCopyTy(e.ty) || e.ty === 'SideRef' || e.ty === 'RestInstance') {
+        return true;
+    }
+    if (e.canMove) {
+        return true;
+    }
+    if (ctx && e.node && ctx.lastUseNodes?.has(e.node)) {
+        return true;
+    }
+    return false;
+}
+
+/** Owned consumption of `e`: moves rvalues and last-use locals; clones only live non-Copy places. */
+export function owned(ctx: RustMethodContext | undefined, e: TypedExpr): string {
+    if (canMoveExpr(e, ctx)) {
+        return e.code;
+    }
+    if (e.ty === 'Dict' || e.ty === 'List') {
+        return `Arc::clone(&(${e.code}))`;
+    }
+    return `(${e.code}).clone()`;
+}
+
 export function isOptionalTy(ty: RustTy): boolean {
     switch (ty) {
     case 'OptString':
@@ -167,7 +242,9 @@ export function isOptionalTy(ty: RustTy): boolean {
     case 'OptF64':
     case 'OptBool':
     case 'OptDict':
+    case 'OptDictRef':
     case 'OptList':
+    case 'OptListRef':
     case 'OptVecString':
     case 'OptBytes':
     case 'OptMarket':
@@ -190,7 +267,9 @@ export function makeOptionalTy(ty: RustTy): RustTy {
     case 'f64': return 'OptF64';
     case 'bool': return 'OptBool';
     case 'Dict': case 'IndexMap': return 'OptDict';
+    case 'DictRef': return 'OptDictRef';
     case 'List': case 'VecValue': return 'OptList';
+    case 'ListRef': return 'OptListRef';
     case 'VecString': return 'OptVecString';
     case 'Bytes': return 'OptBytes';
     case 'Market': return 'OptMarket';
@@ -211,7 +290,9 @@ export function unwrapOptionalTy(ty: RustTy): RustTy {
     case 'OptF64': return 'f64';
     case 'OptBool': return 'bool';
     case 'OptDict': return 'Dict';
+    case 'OptDictRef': return 'DictRef';
     case 'OptList': return 'List';
+    case 'OptListRef': return 'ListRef';
     case 'OptVecString': return 'VecString';
     case 'OptBytes': return 'Bytes';
     case 'OptMarket': return 'Market';
@@ -220,6 +301,25 @@ export function unwrapOptionalTy(ty: RustTy): RustTy {
     case 'OptCurrencyRef': return 'CurrencyRef';
     case 'OptCache': return 'Cache';
     case 'OptBook': return 'Book';
+    default: return ty;
+    }
+}
+
+/** Convert any borrowed `*Ref` carrier type (except `SideRef` mut param) into its owned local `RustTy`. */
+export function toOwnedTy(ty: RustTy): RustTy {
+    switch (ty) {
+    case 'StrRef': return 'String';
+    case 'OptStrRef': return 'OptString';
+    case 'DictRef': return 'Dict';
+    case 'OptDictRef': return 'OptDict';
+    case 'ListRef': return 'List';
+    case 'OptListRef': return 'OptList';
+    case 'ValRef': return 'Value';
+    case 'MarketRef': return 'Market';
+    case 'OptMarketRef': return 'OptMarket';
+    case 'CurrencyRef': return 'Currency';
+    case 'OptCurrencyRef': return 'OptCurrency';
+    case 'ClientHandleRef': return 'ClientHandle';
     default: return ty;
     }
 }
@@ -236,45 +336,50 @@ export function rustTyToSyntax(ty: RustTy): string {
     case 'OptF64': return 'Option<f64>';
     case 'bool': return 'bool';
     case 'OptBool': return 'Option<bool>';
-    case 'Dict': return 'crate::value::Dict';
-    case 'OptDict': return 'Option<crate::value::Dict>';
-    case 'IndexMap': return 'indexmap::IndexMap<String, Value>';
-    case 'List': return 'crate::value::List';
-    case 'OptList': return 'Option<crate::value::List>';
+    case 'Dict': return 'Dict';
+    case 'OptDict': return 'Option<Dict>';
+    case 'DictRef': return '&Dict';
+    case 'OptDictRef': return 'Option<&Dict>';
+    case 'IndexMap': return 'IndexMap<String, Value>';
+    case 'List': return 'List';
+    case 'OptList': return 'Option<List>';
+    case 'ListRef': return '&List';
+    case 'OptListRef': return 'Option<&List>';
     case 'VecValue': return 'Vec<Value>';
     case 'VecString': return 'Vec<String>';
     case 'OptVecString': return 'Option<Vec<String>>';
-    case 'Bytes': return 'crate::value::Bytes';
-    case 'OptBytes': return 'Option<crate::value::Bytes>';
-    case 'Market': return 'crate::types::Market';
-    case 'OptMarket': return 'Option<crate::types::Market>';
-    case 'MarketRef': return '&crate::types::Market';
-    case 'OptMarketRef': return 'Option<&crate::types::Market>';
-    case 'Currency': return 'crate::types::Currency';
-    case 'OptCurrency': return 'Option<crate::types::Currency>';
-    case 'CurrencyRef': return '&crate::types::Currency';
-    case 'OptCurrencyRef': return 'Option<&crate::types::Currency>';
-    case 'ClientHandle': return 'crate::pro::ws_client::ClientHandle';
-    case 'ClientHandleRef': return '&crate::pro::ws_client::ClientHandle';
-    case 'Cache': return 'crate::pro::cache::Cache';
-    case 'OptCache': return 'Option<crate::pro::cache::Cache>';
-    case 'Book': return 'crate::pro::order_book::Book';
-    case 'OptBook': return 'Option<crate::pro::order_book::Book>';
-    case 'Side': return 'crate::pro::order_book::Side';
-    case 'SideRef': return '&mut crate::pro::order_book::Side';
-    case 'Precise': return 'crate::precise::Precise';
+    case 'Bytes': return 'Bytes';
+    case 'OptBytes': return 'Option<Bytes>';
+    case 'Market': return 'Market';
+    case 'OptMarket': return 'Option<Market>';
+    case 'MarketRef': return '&Market';
+    case 'OptMarketRef': return 'Option<&Market>';
+    case 'Currency': return 'Currency';
+    case 'OptCurrency': return 'Option<Currency>';
+    case 'CurrencyRef': return '&Currency';
+    case 'OptCurrencyRef': return 'Option<&Currency>';
+    case 'ClientHandle': return 'ClientHandle';
+    case 'ClientHandleRef': return '&ClientHandle';
+    case 'Cache': return 'Cache';
+    case 'OptCache': return 'Option<Cache>';
+    case 'Book': return 'Book';
+    case 'OptBook': return 'Option<Book>';
+    case 'Side': return 'Side';
+    case 'SideRef': return '&mut Side';
+    case 'Precise': return 'Precise';
     case 'RestInstance': return '_'; // local type is fixed by the imported constructor
-    case 'Flight': return 'crate::pro::ws_client::Flight';
-    case 'CaughtError': return 'crate::error::CaughtError';
-    case 'ExchangeError': return 'crate::error::ExchangeError';
-    case 'TupleValDict': return '(Value, crate::value::Dict)';
-    case 'TupleOptStrDict': return '(Option<String>, crate::value::Dict)';
-    case 'TupleStrDict': return '(String, crate::value::Dict)';
-    case 'TupleOptBoolDict': return '(Option<bool>, crate::value::Dict)';
-    case 'TupleOptI64Dict': return '(Option<i64>, crate::value::Dict)';
-    case 'TupleDictDict': return '(crate::value::Dict, crate::value::Dict)';
+    case 'Flight': return 'Flight';
+    case 'CaughtError': return 'CaughtError';
+    case 'ExchangeError': return 'ExchangeError';
+    case 'TupleValDict': return '(Value, Dict)';
+    case 'TupleOptStrDict': return '(Option<String>, Dict)';
+    case 'TupleStrDict': return '(String, Dict)';
+    case 'TupleOptBoolDict': return '(Option<bool>, Dict)';
+    case 'TupleOptI64Dict': return '(Option<i64>, Dict)';
+    case 'TupleDictDict': return '(Dict, Dict)';
     case 'Void': return '()';
     case 'Value': return 'Value';
+    case 'ValRef': return '&Value';
     default:
         return assertNever(ty, 'rustTyToSyntax');
     }
@@ -310,6 +415,8 @@ export function irTypeToRustTy(t: IRType, rawTypeName?: string): RustTy {
     if (raw === 'OrderBook' || raw === 'PredictionOrderBook') return 'Dict';
     if (raw === 'WsOrderBook') return 'OptBook';
     if (raw === 'Int') return 'OptI64';
+    if (raw === 'int') return isNullableType(t) ? 'OptI64' : 'i64';
+    if (/^\[\s*(?:int|Int)\s*,\s*(?:Dict|object)\s*\]$/.test(raw)) return 'TupleOptI64Dict';
     if (raw === 'Num') return 'OptF64';
     if (raw === 'Str') return 'OptString';
     if (raw === 'Bool') return 'OptBool';
@@ -386,52 +493,168 @@ export function irTypeToRustTy(t: IRType, rawTypeName?: string): RustTy {
 // Zero-closure, zero-`match Value::` Coercion Engine
 // ---------------------------------------------------------------------------
 
-export function coerce(expr: TypedExpr, target: RustTy): string {
-    const { code: c, ty } = expr;
-    if (ty === target) return c;
+export function coerce(expr: TypedExpr, target: RustTy, ctx?: RustMethodContext): string {
+    const { code: c, ty, endpoint } = expr;
+    if (endpoint) {
+        if (target === `Opt${endpoint.shape}`) return endpoint.code;
+        if (target === endpoint.shape) return `(${endpoint.code}).unwrap_or_default()`;
+    }
+    if (ty === target) {
+        return isRefTy(target) ? c : owned(ctx, expr);
+    }
+
+    const moving = canMoveExpr(expr, ctx);
 
     if (target === 'Void') {
-        return `{ let _ = ${c}; }`;
+        return expr.place ? `{ let _ = &(${c}); }` : `{ let _ = ${c}; }`;
+    }
+
+    // ---- Reference coercions ----
+    if (target === 'StrRef') return toStrArg(expr);
+    if (target === 'OptStrRef') {
+        if (ty === 'Value' && c === 'Value::Null') return 'None';
+        return toOptStrArg(expr);
+    }
+    if (target === 'ValRef') {
+        if (ty === 'Value' && c === 'Value::Null') return '&NULL';
+        if (ty === 'Value') return `&(${c})`;
+        if (ty === 'Market' || ty === 'MarketRef' || ty === 'Currency' || ty === 'CurrencyRef') return `&(${c}).raw`;
+        if (ty === 'OptMarket') return `(if let Some(__m) = (${c}).as_ref() { &__m.raw } else { &NULL })`;
+        if (ty === 'OptMarketRef') return `(if let Some(__m) = ${c} { &__m.raw } else { &NULL })`;
+        if (ty === 'OptCurrency') return `(if let Some(__c) = (${c}).as_ref() { &__c.raw } else { &NULL })`;
+        if (ty === 'OptCurrencyRef') return `(if let Some(__c) = ${c} { &__c.raw } else { &NULL })`;
+        return `&(${coerce(expr, 'Value', ctx)})`;
+    }
+    if (target === 'DictRef') {
+        if (ty === 'Dict') return `&(${c})`;
+        if (ty === 'OptDict') return `(${c}).as_ref().unwrap_or_else(|| empty_dict())`;
+        if (ty === 'OptDictRef') return `(${c}).unwrap_or_else(|| empty_dict())`;
+        if (ty === 'Value') return `(if let Value::Dict(__d) = &(${c}) { __d } else { empty_dict() })`;
+        if (ty === 'ValRef') return `(if let Value::Dict(__d) = ${c} { __d } else { empty_dict() })`;
+        return `&(${coerce(expr, 'Dict', ctx)})`;
+    }
+    if (target === 'OptDictRef') {
+        if (ty === 'Value' && c === 'Value::Null') return 'None';
+        if (ty === 'Dict') return `Some(&(${c}))`;
+        if (ty === 'DictRef') return `Some(${c})`;
+        if (ty === 'OptDict') return `(${c}).as_ref()`;
+        if (ty === 'Value' || ty === 'ValRef') return `(${c}).as_dict()`;
+        return `(${coerce(expr, 'OptDict', ctx)}).as_ref()`;
+    }
+    if (target === 'ListRef') {
+        if (ty === 'List') return `&(${c})`;
+        if (ty === 'OptList') return `(${c}).as_ref().unwrap_or_else(|| empty_list())`;
+        if (ty === 'OptListRef') return `(${c}).unwrap_or_else(|| empty_list())`;
+        if (ty === 'Value') return `(if let Value::Arr(__a) = &(${c}) { __a } else { empty_list() })`;
+        if (ty === 'ValRef') return `(if let Value::Arr(__a) = ${c} { __a } else { empty_list() })`;
+        return `&(${coerce(expr, 'List', ctx)})`;
+    }
+    if (target === 'OptListRef') {
+        if (ty === 'Value' && c === 'Value::Null') return 'None';
+        if (ty === 'List') return `Some(&(${c}))`;
+        if (ty === 'ListRef') return `Some(${c})`;
+        if (ty === 'OptList') return `(${c}).as_ref()`;
+        if (ty === 'Value' || ty === 'ValRef') return `(${c}).as_list()`;
+        return `(${coerce(expr, 'OptList', ctx)}).as_ref()`;
+    }
+    if (target === 'MarketRef') {
+        if (ty === 'Market') return `&(${c})`;
+        return `&(${coerce(expr, 'Market', ctx)})`;
+    }
+    if (target === 'OptMarketRef') {
+        if (ty === 'Value' && c === 'Value::Null') return 'None';
+        if (ty === 'MarketRef') return `Some(${c})`;
+        if (ty === 'Market') return `Some(&(${c}))`;
+        if (ty === 'OptMarket') return `(${c}).as_ref()`;
+        return `(${coerce(expr, 'OptMarket', ctx)}).as_ref()`;
+    }
+    if (target === 'CurrencyRef') {
+        if (ty === 'Currency') return `&(${c})`;
+        return `&(${coerce(expr, 'Currency', ctx)})`;
+    }
+    if (target === 'OptCurrencyRef') {
+        if (ty === 'Value' && c === 'Value::Null') return 'None';
+        if (ty === 'CurrencyRef') return `Some(${c})`;
+        if (ty === 'Currency') return `Some(&(${c}))`;
+        if (ty === 'OptCurrency') return `(${c}).as_ref()`;
+        return `(${coerce(expr, 'OptCurrency', ctx)}).as_ref()`;
+    }
+    if (target === 'ClientHandleRef') {
+        if (ty === 'ClientHandle') return `&(${c})`;
+        return `&(${coerce(expr, 'ClientHandle', ctx)})`;
     }
 
     // ---- Coerce anything -> Value ----
     if (target === 'Value') {
         switch (ty) {
-        case 'Value': return c;
+        case 'Value': return moving ? c : `(${c}).clone()`;
+        case 'ValRef': return `(${c}).clone()`;
         case 'Void': return `{ ${c}; Value::Null }`;
-        case 'String': case 'StrRef': case 'OptString': case 'OptStrRef':
+        case 'StrRef': case 'OptStrRef':
         case 'i64': case 'OptI64': case 'f64': case 'OptF64': case 'bool':
-        case 'Dict': case 'Bytes': case 'OptBytes':
         case 'OptMarketRef': case 'OptCurrencyRef':
-        case 'Cache': case 'OptCache':
-        case 'Book': case 'OptBook':
-        case 'Side': case 'ExchangeError':
-        case 'OptVecString': case 'TupleDictDict':
+        case 'DictRef': case 'OptDictRef': case 'ListRef':
             return `Value::from(${c})`;
+        case 'OptListRef':
+            return `(if let Some(__a) = ${c} { Value::from(__a) } else { Value::Null })`;
+        case 'String':
+            return moving ? `Value::from(${c})` : `Value::from((${c}).as_str())`;
+        case 'OptString':
+            return moving ? `Value::from(${c})` : `Value::from((${c}).as_deref())`;
+        case 'Dict':
+            return moving ? `Value::Dict(${c})` : `Value::from(&(${c}))`;
+        case 'OptDict':
+            return moving
+                ? `(if let Some(__d) = ${c} { Value::Dict(__d) } else { Value::Null })`
+                : `(if let Some(__d) = (${c}).as_ref() { Value::from(__d) } else { Value::Null })`;
+        case 'IndexMap':
+            return moving ? `Value::Map(${c})` : `Value::Map((${c}).clone())`;
+        case 'List':
+            return moving ? `Value::Arr(${c})` : `Value::from(&(${c}))`;
+        case 'OptList':
+            return moving
+                ? `(if let Some(__a) = ${c} { Value::Arr(__a) } else { Value::Null })`
+                : `Value::from(&(${c}))`;
+        case 'VecValue':
+            return moving ? `Value::Array(${c})` : `Value::Array((${c}).clone())`;
+        case 'VecString':
+            return moving
+                ? `Value::Array((${c}).into_iter().map(Value::from).collect())`
+                : `{ let __src = &(${c}); let mut __out: Vec<Value> = Vec::with_capacity(__src.len()); for __s in __src.iter() { __out.push(Value::from(__s.as_str())); } Value::Array(__out) }`;
+        case 'OptVecString':
+            return moving
+                ? `Value::from(${c})`
+                : `(if let Some(__v) = (${c}).as_ref() { let mut __out: Vec<Value> = Vec::with_capacity(__v.len()); for __s in __v.iter() { __out.push(Value::from(__s.as_str())); } Value::Array(__out) } else { Value::Null })`;
+        case 'Bytes':
+            return moving ? `Value::from(${c})` : `Value::from(&(${c}))`;
+        case 'OptBytes':
+            return moving
+                ? `Value::from(${c})`
+                : `(if let Some(__b) = (${c}).as_ref() { Value::from(__b) } else { Value::Null })`;
+        case 'Market': case 'Currency':
+            return moving ? `(${c}).raw` : `(${c}).raw.clone()`;
+        case 'OptMarket':
+            return moving
+                ? `(if let Some(__m) = ${c} { __m.raw } else { Value::Null })`
+                : `(if let Some(__m) = (${c}).as_ref() { __m.raw.clone() } else { Value::Null })`;
+        case 'OptCurrency':
+            return moving
+                ? `(if let Some(__c) = ${c} { __c.raw } else { Value::Null })`
+                : `(if let Some(__c) = (${c}).as_ref() { __c.raw.clone() } else { Value::Null })`;
         case 'MarketRef': case 'CurrencyRef':
             return `(${c}).raw.clone()`;
+        case 'Cache': case 'Book':
+            return moving ? `Value::from(${c})` : `Value::from(&(${c}))`;
+        case 'OptCache': case 'OptBook':
+            return moving
+                ? `Value::from(${c})`
+                : `(if let Some(__x) = (${c}).as_ref() { Value::from(__x) } else { Value::Null })`;
+        case 'Side': case 'ExchangeError': case 'TupleDictDict':
+            return `Value::from(${owned(ctx, expr)})`;
         case 'CaughtError':
             return `Value::from((${c}).message())`;
         case 'OptBool':
             return `(if let Some(__b) = ${c} { Value::Bool(__b) } else { Value::Null })`;
-        case 'OptDict':
-            return `(if let Some(__d) = ${c} { Value::Dict(__d) } else { Value::Null })`;
-        case 'IndexMap':
-            return `Value::Map(${c})`;
-        case 'List':
-            return `Value::Arr(${c})`;
-        case 'OptList':
-            return `(if let Some(__a) = ${c} { Value::Arr(__a) } else { Value::Null })`;
-        case 'VecValue':
-            return `Value::Array(${c})`;
-        case 'VecString':
-            return `Value::Array((${c}).into_iter().map(Value::from).collect())`;
-        case 'Market': case 'Currency':
-            return `(${c}).raw`;
-        case 'OptMarket':
-            return `(if let Some(__m) = ${c} { __m.raw } else { Value::Null })`;
-        case 'OptCurrency':
-            return `(if let Some(__c) = ${c} { __c.raw } else { Value::Null })`;
         case 'ClientHandle': case 'ClientHandleRef':
             return `(${c}).as_value()`;
         case 'SideRef':
@@ -441,13 +664,13 @@ export function coerce(expr: TypedExpr, target: RustTy): string {
         case 'Precise':
             return `Value::from((${c}).to_string())`;
         case 'Flight':
-            return `Value::from(&(${c}))`;
+            return moving ? `Value::from(${c})` : `Value::from(&(${c}))`;
         case 'TupleValDict':
-            return `{ let (__a, __b) = ${c}; Value::Array(vec![__a, Value::Dict(__b)]) }`;
+            return `{ let (__a, __b) = ${owned(ctx, expr)}; Value::Array(vec![__a, Value::Dict(__b)]) }`;
         case 'TupleStrDict': case 'TupleOptStrDict': case 'TupleOptI64Dict':
-            return `{ let (__a, __b) = ${c}; Value::Array(vec![Value::from(__a), Value::Dict(__b)]) }`;
+            return `{ let (__a, __b) = ${owned(ctx, expr)}; Value::Array(vec![Value::from(__a), Value::Dict(__b)]) }`;
         case 'TupleOptBoolDict':
-            return `{ let (__a, __b) = ${c}; Value::Array(vec![if let Some(__v) = __a { Value::Bool(__v) } else { Value::Null }, Value::Dict(__b)]) }`;
+            return `{ let (__a, __b) = ${owned(ctx, expr)}; Value::Array(vec![if let Some(__v) = __a { Value::Bool(__v) } else { Value::Null }, Value::Dict(__b)]) }`;
         default:
             return assertNever(ty, 'coerce->Value');
         }
@@ -457,7 +680,7 @@ export function coerce(expr: TypedExpr, target: RustTy): string {
     if (target === 'String') {
         switch (ty) {
         case 'StrRef': return `(${c}).to_string()`;
-        case 'OptString': return `(${c}).unwrap_or_default()`;
+        case 'OptString': return moving ? `(${c}).unwrap_or_default()` : `(${c}).as_deref().unwrap_or("").to_string()`;
         case 'OptStrRef': return `(${c}).unwrap_or("").to_string()`;
         case 'i64': case 'f64': case 'bool': case 'Precise': case 'CaughtError': case 'ExchangeError':
             return `(${c}).to_string()`;
@@ -465,27 +688,29 @@ export function coerce(expr: TypedExpr, target: RustTy): string {
         case 'OptF64': return `(if let Some(__n) = ${c} { __n.to_string() } else { String::new() })`;
         case 'OptBool': return `(if let Some(__b) = ${c} { __b.to_string() } else { String::new() })`;
         case 'Value':
-            return `{ let __v = ${c}; if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }`;
+            return `{ let __v = &(${c}); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }`;
+        case 'ValRef':
+            return `{ let __v: &Value = ${c}; if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }`;
         default:
-            return `{ let __v = ${coerce(expr, 'Value')}; __v.as_text().as_deref().unwrap_or("").to_string() }`;
+            return `{ let __v = ${coerce(expr, 'Value', ctx)}; __v.as_text().as_deref().unwrap_or("").to_string() }`;
         }
     }
 
     // ---- Coerce -> OptString ----
     if (target === 'OptString') {
         switch (ty) {
-        case 'String': return `Some(${c})`;
+        case 'String': return `Some(${owned(ctx, expr)})`;
         case 'StrRef': return `Some((${c}).to_string())`;
-        case 'OptStrRef': return `(${c}).map(str::to_owned)`;
+        case 'OptStrRef': return `(if let Some(__s) = ${c} { Some(__s.to_string()) } else { None })`;
         case 'i64': case 'f64': case 'bool': case 'Precise': case 'CaughtError': case 'ExchangeError':
             return `Some((${c}).to_string())`;
         case 'OptI64': return `(if let Some(__n) = ${c} { Some(__n.to_string()) } else { None })`;
         case 'OptF64': return `(if let Some(__n) = ${c} { Some(__n.to_string()) } else { None })`;
         case 'OptBool': return `(if let Some(__b) = ${c} { Some(__b.to_string()) } else { None })`;
-        case 'Value':
-            return `(${c}).as_text().map(std::borrow::Cow::into_owned)`;
+        case 'Value': case 'ValRef':
+            return `(${c}).as_text().map(Cow::into_owned)`;
         default:
-            return `(${coerce(expr, 'Value')}).as_text().map(std::borrow::Cow::into_owned)`;
+            return `(${coerce(expr, 'Value', ctx)}).as_text().map(Cow::into_owned)`;
         }
     }
 
@@ -497,11 +722,14 @@ export function coerce(expr: TypedExpr, target: RustTy): string {
         case 'OptF64': return `((${c}).unwrap_or(0.0) as i64)`;
         case 'bool': return `(if ${c} { 1i64 } else { 0i64 })`;
         case 'String': case 'StrRef': return `(${c}).trim().parse::<i64>().unwrap_or(0)`;
-        case 'OptString': return `(if let Some(__s) = ${c} { __s.trim().parse::<i64>().unwrap_or(0) } else { 0 })`;
+        case 'OptString': return `(if let Some(__s) = (${c}).as_deref() { __s.trim().parse::<i64>().unwrap_or(0) } else { 0 })`;
+        case 'OptStrRef': return `(if let Some(__s) = ${c} { __s.trim().parse::<i64>().unwrap_or(0) } else { 0 })`;
         case 'Value':
-            return `{ let __v = ${c}; if let Some(__i) = __v.as_i64() { __i } else { __v.as_f64().unwrap_or(0.0) as i64 } }`;
+            return `{ let __v = &(${c}); if let Some(__i) = __v.as_i64() { __i } else { __v.as_f64().unwrap_or(0.0) as i64 } }`;
+        case 'ValRef':
+            return `{ let __v: &Value = ${c}; if let Some(__i) = __v.as_i64() { __i } else { __v.as_f64().unwrap_or(0.0) as i64 } }`;
         default:
-            return `{ let __v = ${coerce(expr, 'Value')}; if let Some(__i) = __v.as_i64() { __i } else { __v.as_f64().unwrap_or(0.0) as i64 } }`;
+            return `{ let __v = ${coerce(expr, 'Value', ctx)}; if let Some(__i) = __v.as_i64() { __i } else { __v.as_f64().unwrap_or(0.0) as i64 } }`;
         }
     }
     if (target === 'OptI64') {
@@ -510,11 +738,14 @@ export function coerce(expr: TypedExpr, target: RustTy): string {
         case 'f64': return `Some((${c}) as i64)`;
         case 'OptF64': return `(if let Some(__f) = ${c} { Some(__f as i64) } else { None })`;
         case 'String': case 'StrRef': return `(${c}).trim().parse::<i64>().ok()`;
-        case 'OptString': return `(if let Some(__s) = ${c} { __s.trim().parse::<i64>().ok() } else { None })`;
+        case 'OptString': return `(if let Some(__s) = (${c}).as_deref() { __s.trim().parse::<i64>().ok() } else { None })`;
+        case 'OptStrRef': return `(if let Some(__s) = ${c} { __s.trim().parse::<i64>().ok() } else { None })`;
         case 'Value':
-            return `{ let __v = ${c}; if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } }`;
+            return `{ let __v = &(${c}); if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } }`;
+        case 'ValRef':
+            return `{ let __v: &Value = ${c}; if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } }`;
         default:
-            return `{ let __v = ${coerce(expr, 'Value')}; if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } }`;
+            return `{ let __v = ${coerce(expr, 'Value', ctx)}; if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } }`;
         }
     }
 
@@ -525,9 +756,10 @@ export function coerce(expr: TypedExpr, target: RustTy): string {
         case 'i64': return `((${c}) as f64)`;
         case 'OptI64': return `((${c}).unwrap_or(0) as f64)`;
         case 'String': case 'StrRef': return `(${c}).trim().parse::<f64>().unwrap_or(0.0)`;
-        case 'OptString': return `(if let Some(__s) = ${c} { __s.trim().parse::<f64>().unwrap_or(0.0) } else { 0.0 })`;
-        case 'Value': return `(${c}).as_f64().unwrap_or(0.0)`;
-        default: return `(${coerce(expr, 'Value')}).as_f64().unwrap_or(0.0)`;
+        case 'OptString': return `(if let Some(__s) = (${c}).as_deref() { __s.trim().parse::<f64>().unwrap_or(0.0) } else { 0.0 })`;
+        case 'OptStrRef': return `(if let Some(__s) = ${c} { __s.trim().parse::<f64>().unwrap_or(0.0) } else { 0.0 })`;
+        case 'Value': case 'ValRef': return `(${c}).as_f64().unwrap_or(0.0)`;
+        default: return `(${coerce(expr, 'Value', ctx)}).as_f64().unwrap_or(0.0)`;
         }
     }
     if (target === 'OptF64') {
@@ -536,9 +768,10 @@ export function coerce(expr: TypedExpr, target: RustTy): string {
         case 'i64': return `Some((${c}) as f64)`;
         case 'OptI64': return `(if let Some(__i) = ${c} { Some(__i as f64) } else { None })`;
         case 'String': case 'StrRef': return `(${c}).trim().parse::<f64>().ok()`;
-        case 'OptString': return `(if let Some(__s) = ${c} { __s.trim().parse::<f64>().ok() } else { None })`;
-        case 'Value': return `(${c}).as_f64()`;
-        default: return `(${coerce(expr, 'Value')}).as_f64()`;
+        case 'OptString': return `(if let Some(__s) = (${c}).as_deref() { __s.trim().parse::<f64>().ok() } else { None })`;
+        case 'OptStrRef': return `(if let Some(__s) = ${c} { __s.trim().parse::<f64>().ok() } else { None })`;
+        case 'Value': case 'ValRef': return `(${c}).as_f64()`;
+        default: return `(${coerce(expr, 'Value', ctx)}).as_f64()`;
         }
     }
 
@@ -546,15 +779,15 @@ export function coerce(expr: TypedExpr, target: RustTy): string {
     if (target === 'bool') {
         switch (ty) {
         case 'OptBool': return `(${c}).unwrap_or(false)`;
-        case 'Value': return `(${c}).as_bool().unwrap_or(false)`;
-        default: return `(${coerce(expr, 'Value')}).as_bool().unwrap_or(false)`;
+        case 'Value': case 'ValRef': return `(${c}).as_bool().unwrap_or(false)`;
+        default: return `(${coerce(expr, 'Value', ctx)}).as_bool().unwrap_or(false)`;
         }
     }
     if (target === 'OptBool') {
         switch (ty) {
         case 'bool': return `Some(${c})`;
-        case 'Value': return `(${c}).as_bool()`;
-        default: return `(${coerce(expr, 'Value')}).as_bool()`;
+        case 'Value': case 'ValRef': return `(${c}).as_bool()`;
+        default: return `(${coerce(expr, 'Value', ctx)}).as_bool()`;
         }
     }
 
@@ -563,187 +796,320 @@ export function coerce(expr: TypedExpr, target: RustTy): string {
     // ---- Coerce -> Dict / OptDict / IndexMap ----
     if (target === 'Dict') {
         switch (ty) {
-        case 'OptDict': return `(${c}).unwrap_or_default()`;
-        case 'IndexMap': return `std::sync::Arc::new(${c})`;
-        default: return `${coerce(expr, 'OptDict')}.unwrap_or_default()`;
+        case 'DictRef': return `Arc::clone(${c})`;
+        case 'OptDict':
+            return moving
+                ? `(${c}).unwrap_or_default()`
+                : `(if let Some(__d) = (${c}).as_ref() { Arc::clone(__d) } else { Dict::default() })`;
+        case 'OptDictRef':
+            return `(if let Some(__d) = ${c} { Arc::clone(__d) } else { Dict::default() })`;
+        case 'IndexMap': return `Arc::new(${owned(ctx, expr)})`;
+        case 'Value':
+            return moving
+                ? `<Dict as EndpointBody>::from_body(${c}).unwrap_or_default()`
+                : `(if let Value::Dict(__d) = &(${c}) { Arc::clone(__d) } else { Dict::default() })`;
+        case 'ValRef':
+            return `(if let Value::Dict(__d) = ${c} { Arc::clone(__d) } else { Dict::default() })`;
+        default: return `${coerce(expr, 'OptDict', ctx)}.unwrap_or_default()`;
         }
     }
     if (target === 'OptDict') {
         switch (ty) {
-        case 'Dict': return `Some(${c})`;
-        case 'IndexMap': return `Some(std::sync::Arc::new(${c}))`;
-        default: return `<crate::value::Dict as crate::value::EndpointBody>::from_body(${coerce(expr, 'Value')})`;
+        case 'Dict': return `Some(${owned(ctx, expr)})`;
+        case 'DictRef': return `Some(Arc::clone(${c}))`;
+        case 'OptDictRef': return `(if let Some(__d) = ${c} { Some(Arc::clone(__d)) } else { None })`;
+        case 'IndexMap': return `Some(Arc::new(${owned(ctx, expr)}))`;
+        case 'Value':
+            return moving
+                ? `<Dict as EndpointBody>::from_body(${c})`
+                : `(if let Value::Dict(__d) = &(${c}) { Some(Arc::clone(__d)) } else { None })`;
+        case 'ValRef':
+            return `(if let Value::Dict(__d) = ${c} { Some(Arc::clone(__d)) } else { None })`;
+        default: return `<Dict as EndpointBody>::from_body(${coerce(expr, 'Value', ctx)})`;
         }
     }
     if (target === 'IndexMap') {
         switch (ty) {
-        case 'Dict': return `(*(${c})).clone()`;
-        case 'OptDict': return `(if let Some(__d) = ${c} { (*__d).clone() } else { indexmap::IndexMap::new() })`;
-        default: return `(if let Value::Dict(__d) = ${coerce(expr, 'Value')} { (*__d).clone() } else { indexmap::IndexMap::new() })`;
+        case 'Dict':
+            return moving
+                ? `Arc::try_unwrap(${c}).unwrap_or_else(|__d| (*__d).clone())`
+                : `(*(${c})).clone()`;
+        case 'DictRef': return `(**(${c})).clone()`;
+        case 'OptDict':
+            return moving
+                ? `(if let Some(__d) = ${c} { Arc::try_unwrap(__d).unwrap_or_else(|__x| (*__x).clone()) } else { IndexMap::new() })`
+                : `(if let Some(__d) = (${c}).as_ref() { (**__d).clone() } else { IndexMap::new() })`;
+        case 'OptDictRef':
+            return `(if let Some(__d) = ${c} { (**__d).clone() } else { IndexMap::new() })`;
+        case 'Value':
+            return moving
+                ? `(if let Value::Dict(__d) = ${c} { Arc::try_unwrap(__d).unwrap_or_else(|__x| (*__x).clone()) } else { IndexMap::new() })`
+                : `(if let Value::Dict(__d) = &(${c}) { (**__d).clone() } else { IndexMap::new() })`;
+        case 'ValRef':
+            return `(if let Value::Dict(__d) = ${c} { (**__d).clone() } else { IndexMap::new() })`;
+        default: return `(if let Value::Dict(__d) = ${coerce(expr, 'Value', ctx)} { (*__d).clone() } else { IndexMap::new() })`;
         }
     }
 
     // ---- Coerce -> List / OptList / VecValue / VecString / OptVecString ----
     if (target === 'List') {
         switch (ty) {
-        case 'OptList': return `(${c}).unwrap_or_default()`;
-        case 'VecValue': return `std::sync::Arc::new(${c})`;
-        case 'VecString': return `std::sync::Arc::new((${c}).into_iter().map(Value::from).collect::<Vec<Value>>())`;
-        case 'OptVecString': return `std::sync::Arc::new((${c}).unwrap_or_default().into_iter().map(Value::from).collect::<Vec<Value>>())`;
-        case 'Bytes': return `(${c}).0`;
-        case 'OptBytes': return `(if let Some(__b) = ${c} { __b.0 } else { crate::value::List::default() })`;
-        default: return `${coerce(expr, 'OptList')}.unwrap_or_default()`;
+        case 'ListRef': return `Arc::clone(${c})`;
+        case 'OptList':
+            return moving
+                ? `(${c}).unwrap_or_default()`
+                : `(if let Some(__a) = (${c}).as_ref() { Arc::clone(__a) } else { List::default() })`;
+        case 'OptListRef':
+            return `(if let Some(__a) = ${c} { Arc::clone(__a) } else { List::default() })`;
+        case 'VecValue': return `Arc::new(${owned(ctx, expr)})`;
+        case 'VecString':
+            return moving
+                ? `Arc::new((${c}).into_iter().map(Value::from).collect::<Vec<Value>>())`
+                : `{ let __src = &(${c}); let mut __out: Vec<Value> = Vec::with_capacity(__src.len()); for __s in __src.iter() { __out.push(Value::from(__s.as_str())); } Arc::new(__out) }`;
+        case 'OptVecString':
+            return moving
+                ? `Arc::new((${c}).unwrap_or_default().into_iter().map(Value::from).collect::<Vec<Value>>())`
+                : `{ let mut __out: Vec<Value> = Vec::new(); if let Some(__v) = (${c}).as_ref() { __out.reserve(__v.len()); for __s in __v.iter() { __out.push(Value::from(__s.as_str())); } } Arc::new(__out) }`;
+        case 'Bytes': return moving ? `(${c}).0` : `Arc::clone(&(${c}).0)`;
+        case 'OptBytes':
+            return moving
+                ? `(if let Some(__b) = ${c} { __b.0 } else { List::default() })`
+                : `(if let Some(__b) = (${c}).as_ref() { Arc::clone(&__b.0) } else { List::default() })`;
+        case 'Value':
+            return moving
+                ? `<List as EndpointBody>::from_body(${c}).unwrap_or_default()`
+                : `(if let Value::Arr(__a) = &(${c}) { Arc::clone(__a) } else { List::default() })`;
+        case 'ValRef':
+            return `(if let Value::Arr(__a) = ${c} { Arc::clone(__a) } else { List::default() })`;
+        default: return `${coerce(expr, 'OptList', ctx)}.unwrap_or_default()`;
         }
     }
     if (target === 'OptList') {
         switch (ty) {
-        case 'List': return `Some(${c})`;
-        case 'VecValue': return `Some(std::sync::Arc::new(${c}))`;
-        case 'VecString': return `Some(std::sync::Arc::new((${c}).into_iter().map(Value::from).collect::<Vec<Value>>()))`;
-        case 'OptVecString': return `(if let Some(__v) = ${c} { Some(std::sync::Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None })`;
-        case 'Bytes': return `Some((${c}).0)`;
-        case 'OptBytes': return `(if let Some(__b) = ${c} { Some(__b.0) } else { None })`;
-        default: return `<crate::value::List as crate::value::EndpointBody>::from_body(${coerce(expr, 'Value')})`;
+        case 'List': return `Some(${owned(ctx, expr)})`;
+        case 'ListRef': return `Some(Arc::clone(${c}))`;
+        case 'OptListRef': return `(if let Some(__a) = ${c} { Some(Arc::clone(__a)) } else { None })`;
+        case 'VecValue': return `Some(Arc::new(${owned(ctx, expr)}))`;
+        case 'VecString':
+            return moving
+                ? `Some(Arc::new((${c}).into_iter().map(Value::from).collect::<Vec<Value>>()))`
+                : `{ let __src = &(${c}); let mut __out: Vec<Value> = Vec::with_capacity(__src.len()); for __s in __src.iter() { __out.push(Value::from(__s.as_str())); } Some(Arc::new(__out)) }`;
+        case 'OptVecString':
+            return moving
+                ? `(if let Some(__v) = ${c} { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None })`
+                : `(if let Some(__v) = (${c}).as_ref() { let mut __out: Vec<Value> = Vec::with_capacity(__v.len()); for __s in __v.iter() { __out.push(Value::from(__s.as_str())); } Some(Arc::new(__out)) } else { None })`;
+        case 'Bytes': return moving ? `Some((${c}).0)` : `Some(Arc::clone(&(${c}).0))`;
+        case 'OptBytes':
+            return moving
+                ? `(if let Some(__b) = ${c} { Some(__b.0) } else { None })`
+                : `(if let Some(__b) = (${c}).as_ref() { Some(Arc::clone(&__b.0)) } else { None })`;
+        case 'Value':
+            return moving
+                ? `<List as EndpointBody>::from_body(${c})`
+                : `(if let Value::Arr(__a) = &(${c}) { Some(Arc::clone(__a)) } else { None })`;
+        case 'ValRef':
+            return `(if let Value::Arr(__a) = ${c} { Some(Arc::clone(__a)) } else { None })`;
+        default: return `<List as EndpointBody>::from_body(${coerce(expr, 'Value', ctx)})`;
         }
     }
     if (target === 'VecValue') {
         switch (ty) {
-        case 'List': return `(*(${c})).clone()`;
-        case 'OptList': return `(if let Some(__a) = ${c} { (*__a).clone() } else { Vec::new() })`;
-        default: return `(if let Value::Arr(__a) = ${coerce(expr, 'Value')} { (*__a).clone() } else { Vec::new() })`;
+        case 'List':
+            return moving
+                ? `Arc::try_unwrap(${c}).unwrap_or_else(|__a| (*__a).clone())`
+                : `(*(${c})).clone()`;
+        case 'ListRef': return `(**(${c})).clone()`;
+        case 'OptList':
+            return moving
+                ? `(if let Some(__a) = ${c} { Arc::try_unwrap(__a).unwrap_or_else(|__x| (*__x).clone()) } else { Vec::new() })`
+                : `(if let Some(__a) = (${c}).as_ref() { (**__a).clone() } else { Vec::new() })`;
+        case 'OptListRef':
+            return `(if let Some(__a) = ${c} { (**__a).clone() } else { Vec::new() })`;
+        case 'Value':
+            return moving
+                ? `(if let Value::Arr(__a) = ${c} { Arc::try_unwrap(__a).unwrap_or_else(|__x| (*__x).clone()) } else { Vec::new() })`
+                : `(if let Value::Arr(__a) = &(${c}) { (**__a).clone() } else { Vec::new() })`;
+        case 'ValRef':
+            return `(if let Value::Arr(__a) = ${c} { (**__a).clone() } else { Vec::new() })`;
+        default: return `(if let Value::Arr(__a) = ${coerce(expr, 'Value', ctx)} { (*__a).clone() } else { Vec::new() })`;
         }
     }
     if (target === 'VecString') {
         switch (ty) {
-        case 'OptVecString': return `(${c}).unwrap_or_default()`;
-        case 'List': return `{ let mut __out: Vec<String> = Vec::new(); for __el in (${c}).iter() { __out.push(__el.to_string()); } __out }`;
-        case 'OptList': return `{ let mut __out: Vec<String> = Vec::new(); if let Some(__a) = ${c} { for __el in __a.iter() { __out.push(__el.to_string()); } } __out }`;
-        default: return `(${coerce(expr, 'Value')}).to_opt_str_vec().unwrap_or_default()`;
+        case 'OptVecString': return moving ? `(${c}).unwrap_or_default()` : `(${c}).clone().unwrap_or_default()`;
+        case 'List': case 'ListRef': case 'VecValue':
+            return `{ let __src = &(${c}); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } __out }`;
+        case 'OptList':
+            return `{ let mut __out: Vec<String> = Vec::new(); if let Some(__a) = (${c}).as_ref() { __out.reserve(__a.len()); for __el in __a.iter() { __out.push(__el.to_string()); } } __out }`;
+        case 'OptListRef':
+            return `{ let mut __out: Vec<String> = Vec::new(); if let Some(__a) = ${c} { __out.reserve(__a.len()); for __el in __a.iter() { __out.push(__el.to_string()); } } __out }`;
+        case 'Value': case 'ValRef':
+            return `(${c}).to_opt_str_vec().unwrap_or_default()`;
+        default:
+            return `(${coerce(expr, 'Value', ctx)}).to_opt_str_vec().unwrap_or_default()`;
         }
     }
     if (target === 'OptVecString') {
         switch (ty) {
-        case 'VecString': return `Some(${c})`;
-        case 'List': return `{ let mut __out: Vec<String> = Vec::new(); for __el in (${c}).iter() { __out.push(__el.to_string()); } Some(__out) }`;
-        case 'OptList': return `(if let Some(__a) = ${c} { let mut __out: Vec<String> = Vec::new(); for __el in __a.iter() { __out.push(__el.to_string()); } Some(__out) } else { None })`;
-        default: return `(${coerce(expr, 'Value')}).to_opt_str_vec()`;
+        case 'VecString': return `Some(${owned(ctx, expr)})`;
+        case 'List': case 'ListRef': case 'VecValue':
+            return `{ let __src = &(${c}); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } Some(__out) }`;
+        case 'OptList':
+            return `(if let Some(__a) = (${c}).as_ref() { let mut __out: Vec<String> = Vec::with_capacity(__a.len()); for __el in __a.iter() { __out.push(__el.to_string()); } Some(__out) } else { None })`;
+        case 'OptListRef':
+            return `(if let Some(__a) = ${c} { let mut __out: Vec<String> = Vec::with_capacity(__a.len()); for __el in __a.iter() { __out.push(__el.to_string()); } Some(__out) } else { None })`;
+        case 'Value': case 'ValRef':
+            return `(${c}).to_opt_str_vec()`;
+        default:
+            return `(${coerce(expr, 'Value', ctx)}).to_opt_str_vec()`;
         }
     }
 
     // ---- Coerce -> Bytes / OptBytes ----
     if (target === 'Bytes') {
         switch (ty) {
-        case 'OptBytes': return `(${c}).unwrap_or_default()`;
-        case 'List': return `crate::value::Bytes(${c})`;
-        default: return `(if let Value::Arr(__a) = ${coerce(expr, 'Value')} { crate::value::Bytes(__a) } else { crate::value::Bytes::default() })`;
+        case 'OptBytes':
+            return moving
+                ? `(${c}).unwrap_or_default()`
+                : `(if let Some(__b) = (${c}).as_ref() { Bytes(Arc::clone(&__b.0)) } else { Bytes::default() })`;
+        case 'List': return `Bytes(${owned(ctx, expr)})`;
+        case 'ListRef': return `Bytes(Arc::clone(${c}))`;
+        case 'VecValue': return `Bytes(Arc::new(${owned(ctx, expr)}))`;
+        case 'Value':
+            return moving
+                ? `(if let Value::Arr(__a) = ${c} { Bytes(__a) } else { Bytes::default() })`
+                : `(if let Value::Arr(__a) = &(${c}) { Bytes(Arc::clone(__a)) } else { Bytes::default() })`;
+        case 'ValRef':
+            return `(if let Value::Arr(__a) = ${c} { Bytes(Arc::clone(__a)) } else { Bytes::default() })`;
+        default: return `(if let Value::Arr(__a) = ${coerce(expr, 'Value', ctx)} { Bytes(__a) } else { Bytes::default() })`;
         }
     }
     if (target === 'OptBytes') {
         switch (ty) {
-        case 'Bytes': return `Some(${c})`;
-        case 'List': return `Some(crate::value::Bytes(${c}))`;
-        default: return `(if let Value::Arr(__a) = ${coerce(expr, 'Value')} { Some(crate::value::Bytes(__a)) } else { None })`;
+        case 'Bytes': return `Some(${owned(ctx, expr)})`;
+        case 'List': return `Some(Bytes(${owned(ctx, expr)}))`;
+        case 'ListRef': return `Some(Bytes(Arc::clone(${c})))`;
+        case 'VecValue': return `Some(Bytes(Arc::new(${owned(ctx, expr)})))`;
+        case 'Value':
+            return moving
+                ? `(if let Value::Arr(__a) = ${c} { Some(Bytes(__a)) } else { None })`
+                : `(if let Value::Arr(__a) = &(${c}) { Some(Bytes(Arc::clone(__a))) } else { None })`;
+        case 'ValRef':
+            return `(if let Value::Arr(__a) = ${c} { Some(Bytes(Arc::clone(__a))) } else { None })`;
+        default: return `(if let Value::Arr(__a) = ${coerce(expr, 'Value', ctx)} { Some(Bytes(__a)) } else { None })`;
         }
     }
 
     // ---- Coerce -> Market / OptMarket / Currency / OptCurrency ----
     if (target === 'Market') {
         switch (ty) {
-        case 'OptMarket': return `(${c}).unwrap_or_default()`;
+        case 'OptMarket': return moving ? `(${c}).unwrap_or_default()` : `(${c}).clone().unwrap_or_default()`;
         case 'MarketRef': return `(${c}).clone()`;
-        case 'OptMarketRef': return `(${c}).cloned().unwrap_or_default()`;
-        default: return `crate::types::Market::from_value(${coerce(expr, 'Value')})`;
+        case 'OptMarketRef': return `(if let Some(__m) = ${c} { __m.clone() } else { Market::default() })`;
+        default: return `Market::from_value(${coerce(expr, 'Value', ctx)})`;
         }
     }
     if (target === 'OptMarket') {
+        if (ty === 'Value' && c === 'Value::Null') return 'None';
         switch (ty) {
-        case 'Market': return `Some(${c})`;
+        case 'Market': return `Some(${owned(ctx, expr)})`;
         case 'MarketRef': return `Some((${c}).clone())`;
-        case 'OptMarketRef': return `(${c}).cloned()`;
-        default: return `{ let __v = ${coerce(expr, 'Value')}; if matches!(&__v, Value::Null) { None } else { Some(crate::types::Market::from_value(__v)) } }`;
+        case 'OptMarketRef': return `(if let Some(__m) = ${c} { Some(__m.clone()) } else { None })`;
+        default: return `{ let __v = ${coerce(expr, 'Value', ctx)}; if matches!(&__v, Value::Null) { None } else { Some(Market::from_value(__v)) } }`;
         }
     }
     if (target === 'Currency') {
         switch (ty) {
-        case 'OptCurrency': return `(${c}).unwrap_or_default()`;
+        case 'OptCurrency': return moving ? `(${c}).unwrap_or_default()` : `(${c}).clone().unwrap_or_default()`;
         case 'CurrencyRef': return `(${c}).clone()`;
-        case 'OptCurrencyRef': return `(${c}).cloned().unwrap_or_default()`;
-        default: return `crate::types::Currency::from_value(${coerce(expr, 'Value')})`;
+        case 'OptCurrencyRef': return `(if let Some(__c) = ${c} { __c.clone() } else { Currency::default() })`;
+        default: return `Currency::from_value(${coerce(expr, 'Value', ctx)})`;
         }
     }
     if (target === 'OptCurrency') {
+        if (ty === 'Value' && c === 'Value::Null') return 'None';
         switch (ty) {
-        case 'Currency': return `Some(${c})`;
+        case 'Currency': return `Some(${owned(ctx, expr)})`;
         case 'CurrencyRef': return `Some((${c}).clone())`;
-        case 'OptCurrencyRef': return `(${c}).cloned()`;
-        default: return `{ let __v = ${coerce(expr, 'Value')}; if matches!(&__v, Value::Null) { None } else { Some(crate::types::Currency::from_value(__v)) } }`;
+        case 'OptCurrencyRef': return `(if let Some(__c) = ${c} { Some(__c.clone()) } else { None })`;
+        default: return `{ let __v = ${coerce(expr, 'Value', ctx)}; if matches!(&__v, Value::Null) { None } else { Some(Currency::from_value(__v)) } }`;
         }
     }
 
     // ---- Coerce -> WS Handles (ClientHandle, Cache, Book, Side, Flight) ----
     if (target === 'ClientHandle') {
         if (ty === 'ClientHandleRef') return `(${c}).clone()`;
-        return `crate::pro::ws_client::ClientHandle::from_value(&(${coerce(expr, 'Value')}))`;
+        if (ty === 'ValRef') return `ClientHandle::from_value(${c})`;
+        if (ty === 'Value') return `ClientHandle::from_value(&(${c}))`;
+        return `ClientHandle::from_value(&(${coerce(expr, 'Value', ctx)}))`;
     }
     if (target === 'OptCache') {
-        if (ty === 'Cache') return `Some(${c})`;
-        return `Option::<crate::pro::cache::Cache>::from(${coerce(expr, 'Value')})`;
+        if (ty === 'Cache') return `Some(${owned(ctx, expr)})`;
+        return `Option::<Cache>::from(${coerce(expr, 'Value', ctx)})`;
     }
     if (target === 'Cache') {
-        if (ty === 'OptCache') return `(if let Some(__c) = ${c} { __c } else { crate::pro::cache::ArrayCache::new(Value::Null) })`;
-        return `(if let Some(__c) = Option::<crate::pro::cache::Cache>::from(${coerce(expr, 'Value')}) { __c } else { crate::pro::cache::ArrayCache::new(Value::Null) })`;
+        if (ty === 'OptCache') return `(if let Some(__c) = ${owned(ctx, expr)} { __c } else { ArrayCache::new(Value::Null) })`;
+        return `(if let Some(__c) = Option::<Cache>::from(${coerce(expr, 'Value', ctx)}) { __c } else { ArrayCache::new(Value::Null) })`;
     }
     if (target === 'OptBook') {
-        if (ty === 'Book') return `Some(${c})`;
-        return `Option::<crate::pro::order_book::Book>::from(${coerce(expr, 'Value')})`;
+        if (ty === 'Book') return `Some(${owned(ctx, expr)})`;
+        return `Option::<Book>::from(${coerce(expr, 'Value', ctx)})`;
     }
     if (target === 'Book') {
-        if (ty === 'OptBook') return `(if let Some(__b) = ${c} { __b } else { crate::pro::order_book::Book::from_value(Value::Null) })`;
-        return `crate::pro::order_book::Book::from_value(${coerce(expr, 'Value')})`;
+        if (ty === 'OptBook') return `(if let Some(__b) = ${owned(ctx, expr)} { __b } else { Book::from_value(Value::Null) })`;
+        return `Book::from_value(${coerce(expr, 'Value', ctx)})`;
     }
     if (target === 'Side') {
         if (ty === 'SideRef') return `(${c}).clone()`;
-        return `crate::pro::order_book::Side::of(${coerce(expr, 'Value')})`;
+        return `Side::of(${coerce(expr, 'Value', ctx)})`;
     }
     if (target === 'Flight') {
-        return `crate::pro::ws_client::Flight::from_value(&(${coerce(expr, 'Value')}))`;
+        if (ty === 'ValRef') return `Flight::from_value(${c})`;
+        if (ty === 'Value') return `Flight::from_value(&(${c}))`;
+        return `Flight::from_value(&(${coerce(expr, 'Value', ctx)}))`;
     }
     if (target === 'ExchangeError') {
         if (ty === 'CaughtError') return `(${c}).to_exchange_error()`;
-        return `crate::error::ExchangeError::new("ExchangeError", ${coerce(expr, 'String')})`;
+        return `ExchangeError::new("ExchangeError", ${coerce(expr, 'String', ctx)})`;
     }
 
     // ---- Tuple coercions (for methods returning tuple pairs) ----
     if (target === 'TupleOptStrDict') {
-        if (ty === 'TupleStrDict') return `{ let (__a, __b) = ${c}; (Some(__a), __b) }`;
-        if (ty === 'TupleValDict') return `{ let (__a, __b) = ${c}; (__a.as_text().map(std::borrow::Cow::into_owned), __b) }`;
-        return `{ let __v = ${coerce(expr, 'Value')}; let __a = crate::value::KeyRead::read(&__v, &Value::Int(0)).as_text().map(std::borrow::Cow::into_owned); let __b = if let Value::Dict(__d) = crate::value::KeyRead::read(&__v, &Value::Int(1)) { __d } else { crate::value::Dict::default() }; (__a, __b) }`;
+        if (ty === 'TupleStrDict') return `{ let (__a, __b) = ${owned(ctx, expr)}; (Some(__a), __b) }`;
+        if (ty === 'TupleValDict') return `{ let (__a, __b) = ${owned(ctx, expr)}; (__a.as_text().map(Cow::into_owned), __b) }`;
+        const kr = toKeyReadArg(expr);
+        return `{ let __v = ${kr}; let __a = KeyRead::read(&__v, &Value::Int(0)).as_text().map(Cow::into_owned); let __b = if let Value::Dict(__d) = KeyRead::read(&__v, &Value::Int(1)) { __d } else { Dict::default() }; (__a, __b) }`;
     }
     if (target === 'TupleStrDict') {
-        if (ty === 'TupleOptStrDict') return `{ let (__a, __b) = ${c}; (__a.unwrap_or_default(), __b) }`;
-        if (ty === 'TupleValDict') return `{ let (__a, __b) = ${c}; (__a.as_text().as_deref().unwrap_or("").to_string(), __b) }`;
-        return `{ let __v = ${coerce(expr, 'Value')}; let __a = crate::value::KeyRead::read(&__v, &Value::Int(0)).as_text().as_deref().unwrap_or("").to_string(); let __b = if let Value::Dict(__d) = crate::value::KeyRead::read(&__v, &Value::Int(1)) { __d } else { crate::value::Dict::default() }; (__a, __b) }`;
+        if (ty === 'TupleOptStrDict') return `{ let (__a, __b) = ${owned(ctx, expr)}; (__a.unwrap_or_default(), __b) }`;
+        if (ty === 'TupleValDict') return `{ let (__a, __b) = ${owned(ctx, expr)}; (__a.as_text().as_deref().unwrap_or("").to_string(), __b) }`;
+        const kr = toKeyReadArg(expr);
+        return `{ let __v = ${kr}; let __a = KeyRead::read(&__v, &Value::Int(0)).as_text().as_deref().unwrap_or("").to_string(); let __b = if let Value::Dict(__d) = KeyRead::read(&__v, &Value::Int(1)) { __d } else { Dict::default() }; (__a, __b) }`;
     }
     if (target === 'TupleValDict') {
-        if (ty === 'TupleStrDict' || ty === 'TupleOptStrDict' || ty === 'TupleOptI64Dict') return `{ let (__a, __b) = ${c}; (Value::from(__a), __b) }`;
-        if (ty === 'TupleOptBoolDict') return `{ let (__a, __b) = ${c}; (if let Some(__x) = __a { Value::Bool(__x) } else { Value::Null }, __b) }`;
-        if (ty === 'TupleDictDict') return `{ let (__a, __b) = ${c}; (Value::Dict(__a), __b) }`;
-        return `{ let __v = ${coerce(expr, 'Value')}; let __a = crate::value::KeyRead::read(&__v, &Value::Int(0)); let __b = if let Value::Dict(__d) = crate::value::KeyRead::read(&__v, &Value::Int(1)) { __d } else { crate::value::Dict::default() }; (__a, __b) }`;
+        if (ty === 'TupleStrDict' || ty === 'TupleOptStrDict' || ty === 'TupleOptI64Dict') return `{ let (__a, __b) = ${owned(ctx, expr)}; (Value::from(__a), __b) }`;
+        if (ty === 'TupleOptBoolDict') return `{ let (__a, __b) = ${owned(ctx, expr)}; (if let Some(__x) = __a { Value::Bool(__x) } else { Value::Null }, __b) }`;
+        if (ty === 'TupleDictDict') return `{ let (__a, __b) = ${owned(ctx, expr)}; (Value::Dict(__a), __b) }`;
+        const kr = toKeyReadArg(expr);
+        return `{ let __v = ${kr}; let __a = KeyRead::read(&__v, &Value::Int(0)); let __b = if let Value::Dict(__d) = KeyRead::read(&__v, &Value::Int(1)) { __d } else { Dict::default() }; (__a, __b) }`;
     }
     if (target === 'TupleOptBoolDict') {
-        if (ty === 'TupleValDict') return `{ let (__a, __b) = ${c}; (__a.as_bool(), __b) }`;
-        return `{ let __v = ${coerce(expr, 'Value')}; let __a = crate::value::KeyRead::read(&__v, &Value::Int(0)).as_bool(); let __b = if let Value::Dict(__d) = crate::value::KeyRead::read(&__v, &Value::Int(1)) { __d } else { crate::value::Dict::default() }; (__a, __b) }`;
+        if (ty === 'TupleValDict') return `{ let (__a, __b) = ${owned(ctx, expr)}; (__a.as_bool(), __b) }`;
+        const kr = toKeyReadArg(expr);
+        return `{ let __v = ${kr}; let __a = KeyRead::read(&__v, &Value::Int(0)).as_bool(); let __b = if let Value::Dict(__d) = KeyRead::read(&__v, &Value::Int(1)) { __d } else { Dict::default() }; (__a, __b) }`;
     }
     if (target === 'TupleOptI64Dict') {
-        if (ty === 'TupleValDict') return `{ let (__a, __b) = ${c}; (__a.as_i64(), __b) }`;
-        return `{ let __v = ${coerce(expr, 'Value')}; let __a = crate::value::KeyRead::read(&__v, &Value::Int(0)).as_i64(); let __b = if let Value::Dict(__d) = crate::value::KeyRead::read(&__v, &Value::Int(1)) { __d } else { crate::value::Dict::default() }; (__a, __b) }`;
+        if (ty === 'TupleValDict') return `{ let (__a, __b) = ${owned(ctx, expr)}; (__a.as_i64(), __b) }`;
+        const kr = toKeyReadArg(expr);
+        return `{ let __v = ${kr}; let __a = KeyRead::read(&__v, &Value::Int(0)).as_i64(); let __b = if let Value::Dict(__d) = KeyRead::read(&__v, &Value::Int(1)) { __d } else { Dict::default() }; (__a, __b) }`;
     }
     if (target === 'TupleDictDict') {
-        if (ty === 'TupleValDict') return `{ let (__a, __b) = ${c}; (if let Value::Dict(__d) = __a { __d } else { crate::value::Dict::default() }, __b) }`;
-        return `{ let __v = ${coerce(expr, 'Value')}; let __a = if let Value::Dict(__d) = crate::value::KeyRead::read(&__v, &Value::Int(0)) { __d } else { crate::value::Dict::default() }; let __b = if let Value::Dict(__d) = crate::value::KeyRead::read(&__v, &Value::Int(1)) { __d } else { crate::value::Dict::default() }; (__a, __b) }`;
+        if (ty === 'TupleValDict') return `{ let (__a, __b) = ${owned(ctx, expr)}; (if let Value::Dict(__d) = __a { __d } else { Dict::default() }, __b) }`;
+        const kr = toKeyReadArg(expr);
+        return `{ let __v = ${kr}; let __a = if let Value::Dict(__d) = KeyRead::read(&__v, &Value::Int(0)) { __d } else { Dict::default() }; let __b = if let Value::Dict(__d) = KeyRead::read(&__v, &Value::Int(1)) { __d } else { Dict::default() }; (__a, __b) }`;
     }
 
-    return c;
+    return owned(ctx, expr);
 }
 
 /** Format a `TypedExpr` as a borrowed `&str` or displayable fragment inside `format!("{}{}", ...)`. */
@@ -764,15 +1130,18 @@ export function formatArgExpr(expr: TypedExpr): string {
     case 'OptBool':
         return `(if let Some(__b) = ${c} { __b.to_string() } else { String::new() })`;
     case 'Value':
-        return `{ let __v = ${c}; if let Value::Bool(__b) = &__v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }`;
+        return `{ let __v = &(${c}); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }`;
+    case 'ValRef':
+        return `{ let __v: &Value = ${c}; if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }`;
     default:
         return `{ let __v = ${coerce(expr, 'Value')}; __v.as_text().as_deref().unwrap_or("").to_string() }`;
     }
 }
 
-/** Convert a `TypedExpr` into an expression accepted by `impl KeyRead`. */
+/** Convert a `TypedExpr` into an expression accepted by `impl KeyRead`. NEVER calls `owned()`. */
 export function toKeyReadArg(expr: TypedExpr): string {
     const { code: c, ty } = expr;
+    if (ty === 'Value' && c === 'Value::Null') return '&NULL';
     switch (ty) {
     case 'Dict': case 'OptDict': case 'IndexMap':
     case 'List': case 'OptList': case 'VecValue':
@@ -782,68 +1151,93 @@ export function toKeyReadArg(expr: TypedExpr): string {
         return `&(${c})`;
     case 'MarketRef': case 'OptMarketRef':
     case 'CurrencyRef': case 'OptCurrencyRef':
+    case 'DictRef': case 'OptDictRef':
+    case 'ListRef': case 'ValRef':
         return c;
+    case 'OptListRef':
+        return `(if let Some(__a) = ${c} { __a.as_slice() } else { &[][..] })`;
+    case 'Bytes':
+        return `&(${c}).0`;
     default:
         return coerce(expr, 'Value');
     }
 }
 
-/** Convert a `TypedExpr` into an expression accepted by `impl ScalarArg`. */
+/** Convert a `TypedExpr` into an expression accepted by `impl ScalarArg`. NEVER calls `owned()`. */
 export function toScalarArg(expr: TypedExpr): string {
     const { code: c, ty } = expr;
+    if (ty === 'Value' && c === 'Value::Null') return '&NULL';
     switch (ty) {
     case 'String': case 'OptString':
     case 'i64': case 'OptI64':
     case 'f64': case 'OptF64':
     case 'Value':
         return `&(${c})`;
-    case 'StrRef': case 'OptStrRef':
+    case 'StrRef': case 'OptStrRef': case 'ValRef':
         return c;
     default:
         return coerce(expr, 'Value');
     }
 }
 
-/** Convert a `TypedExpr` into an expression accepted by `impl Rows`. */
-export function toRowsArg(expr: TypedExpr): string {
+/** Convert a `TypedExpr` into an expression accepted by `impl Rows`. NEVER calls `owned()` on borrowable containers. */
+export function toRowsArg(expr: TypedExpr, ctx?: RustMethodContext): string {
     const { code: c, ty } = expr;
+    const moving = canMoveExpr(expr, ctx);
     switch (ty) {
-    case 'List': case 'OptList': case 'Dict':
-    case 'Cache': case 'OptCache': case 'Value':
+    case 'List': case 'Value':
+        return moving ? c : `&(${c})`;
+    case 'OptList': case 'Dict':
+    case 'Cache': case 'OptCache':
         return `&(${c})`;
+    case 'ListRef': case 'DictRef': case 'ValRef': case 'OptDictRef': case 'OptListRef':
+        return c;
     default:
-        return coerce(expr, 'Value');
+        return coerce(expr, 'Value', ctx);
     }
 }
 
 /** Convert a `TypedExpr` into an expression accepted by `impl ExtendHead`. */
-export function toExtendHeadArg(expr: TypedExpr): string {
+export function toExtendHeadArg(expr: TypedExpr, ctx?: RustMethodContext): string {
     const { code: c, ty } = expr;
+    const moving = canMoveExpr(expr, ctx);
     switch (ty) {
-    case 'Dict': case 'OptDict': case 'IndexMap': case 'Value':
-        return `&(${c})`;
+    case 'Dict': case 'OptDict': case 'Value':
+        return moving ? c : `&(${c})`;
+    case 'IndexMap':
+        return moving ? `Value::Map(${c})` : `&(${c})`;
+    case 'DictRef': case 'ValRef': case 'OptDictRef':
+        return c;
     default:
-        return coerce(expr, 'Value');
+        return coerce(expr, 'Value', ctx);
     }
 }
 
 /** Convert a `TypedExpr` into an expression accepted by `impl OmitSource`. */
-export function toOmitSourceArg(expr: TypedExpr): string {
+export function toOmitSourceArg(expr: TypedExpr, ctx?: RustMethodContext): string {
     const { code: c, ty } = expr;
+    const moving = canMoveExpr(expr, ctx);
     switch (ty) {
     case 'Dict': case 'OptDict': case 'Value':
-        return `&(${c})`;
+        return moving ? c : `&(${c})`;
+    case 'IndexMap':
+        return moving ? `Value::Map(${c})` : coerce(expr, 'Value', ctx);
+    case 'DictRef': case 'ValRef': case 'OptDictRef':
+        return c;
     default:
-        return coerce(expr, 'Value');
+        return coerce(expr, 'Value', ctx);
     }
 }
 
 /** Convert a `TypedExpr` into an expression accepted by `impl CacheKey` (by reference). */
 export function toCacheKeyRef(expr: TypedExpr): string {
     const { code: c, ty } = expr;
+    if (ty === 'Value' && c === 'Value::Null') return '&NULL';
     switch (ty) {
     case 'String': case 'OptString': case 'StrRef': case 'OptStrRef': case 'Value':
         return `&(${c})`;
+    case 'ValRef':
+        return c;
     default:
         return `&(${coerce(expr, 'Value')})`;
     }
@@ -852,12 +1246,13 @@ export function toCacheKeyRef(expr: TypedExpr): string {
 /** Convert a `TypedExpr` into an `Option<&str>` expression (safe as a call argument). */
 export function toOptStrArg(expr: TypedExpr): string {
     const { code: c, ty } = expr;
+    if (ty === 'Value' && c === 'Value::Null') return 'None::<&str>';
     switch (ty) {
     case 'OptStrRef': return c;
     case 'StrRef': return `Some(${c})`;
     case 'String': return `Some((${c}).as_str())`;
     case 'OptString': return `(${c}).as_deref()`;
-    case 'Value': return `(${c}).as_str()`;
+    case 'Value': case 'ValRef': return `(${c}).as_str()`;
     default: return `(${coerce(expr, 'Value')}).as_str()`;
     }
 }
@@ -865,71 +1260,116 @@ export function toOptStrArg(expr: TypedExpr): string {
 /** Convert a `TypedExpr` into a `&str` expression (safe as a call argument). */
 export function toStrArg(expr: TypedExpr): string {
     const { code: c, ty } = expr;
+    if (ty === 'Value' && c === 'Value::Null') return '""';
     switch (ty) {
     case 'StrRef': return c;
     case 'OptStrRef': return `(${c}).unwrap_or("")`;
     case 'String': return `(${c}).as_str()`;
     case 'OptString': return `(${c}).as_deref().unwrap_or("")`;
-    case 'Value': return `(${c}).as_str().unwrap_or("")`;
+    case 'Value': case 'ValRef': return `(${c}).as_str().unwrap_or("")`;
     default: return `(${coerce(expr, 'Value')}).as_str().unwrap_or("")`;
     }
 }
 
 /** Convert a `TypedExpr` into an `impl Into<Value>` expression. */
-export function toIntoValueArg(expr: TypedExpr): string {
+export function toIntoValueArg(expr: TypedExpr, ctx?: RustMethodContext): string {
     const { code: c, ty } = expr;
+    const moving = canMoveExpr(expr, ctx);
     switch (ty) {
-    case 'Value': case 'String': case 'StrRef': case 'OptString': case 'OptStrRef':
+    case 'StrRef': case 'OptStrRef':
     case 'i64': case 'OptI64': case 'f64': case 'OptF64': case 'bool':
-    case 'Dict': case 'IndexMap': case 'VecValue': case 'Bytes': case 'OptBytes':
-    case 'Cache': case 'OptCache': case 'Book': case 'OptBook':
-    case 'Side': case 'ExchangeError':
     case 'OptMarketRef': case 'OptCurrencyRef':
+    case 'DictRef': case 'OptDictRef': case 'ListRef':
         return c;
+    case 'OptListRef':
+        return `(if let Some(__a) = ${c} { Value::from(__a) } else { Value::Null })`;
+    case 'Value':
+        return moving ? c : `(${c}).clone()`;
+    case 'ValRef':
+        return `(${c}).clone()`;
+    case 'String':
+        return moving ? c : `(${c}).as_str()`;
+    case 'OptString':
+        return moving ? c : `&(${c})`;
+    case 'Dict':
+        return moving ? c : `&(${c})`;
+    case 'OptDict':
+        return moving ? `(if let Some(__d) = ${c} { Value::Dict(__d) } else { Value::Null })` : `&(${c})`;
+    case 'List':
+        return moving ? `Value::Arr(${c})` : `&(${c})`;
+    case 'OptList':
+        return moving ? `(if let Some(__a) = ${c} { Value::Arr(__a) } else { Value::Null })` : `&(${c})`;
+    case 'IndexMap': case 'VecValue':
+        return moving ? c : coerce(expr, 'Value', ctx);
+    case 'Bytes': case 'Cache': case 'Book': case 'Flight':
+        return moving ? c : `&(${c})`;
+    case 'OptBytes':
+        return moving ? c : `(if let Some(__b) = (${c}).as_ref() { Value::from(__b) } else { Value::Null })`;
+    case 'OptCache': case 'OptBook':
+        return moving ? `Value::from(${c})` : `(if let Some(__x) = (${c}).as_ref() { Value::from(__x) } else { Value::Null })`;
+    case 'Side': case 'ExchangeError':
+        return owned(ctx, expr);
+    case 'Market': case 'Currency':
+        return moving ? `(${c}).raw` : `(${c}).raw.clone()`;
     case 'MarketRef': case 'CurrencyRef':
         return `(${c}).raw.clone()`;
     case 'CaughtError':
         return `Value::from((${c}).message())`;
-    case 'OptDict': case 'OptList': case 'List':
-        return `&(${c})`;
     default:
-        return coerce(expr, 'Value');
+        return coerce(expr, 'Value', ctx);
     }
 }
 
 /** Convert a `TypedExpr` into an `impl EncodeOperand` expression. */
-export function toEncodeOperandArg(expr: TypedExpr): string {
+export function toEncodeOperandArg(expr: TypedExpr, ctx?: RustMethodContext): string {
     const { code: c, ty } = expr;
+    const moving = canMoveExpr(expr, ctx);
     switch (ty) {
-    case 'Value': case 'Dict': case 'OptDict': case 'List': case 'OptList':
+    case 'Value':
         return `&(${c})`;
+    case 'Dict': case 'OptDict': case 'List': case 'OptList':
+    case 'OptString': case 'Bytes': case 'Cache': case 'Book': case 'Flight':
+        return moving ? toIntoValueArg(expr, ctx) : `&(${c})`;
+    case 'ValRef': case 'DictRef': case 'OptDictRef': case 'ListRef':
+    case 'StrRef': case 'OptStrRef':
+        return c;
+    case 'String':
+        return moving ? c : `(${c}).as_str()`;
     default:
-        return coerce(expr, 'Value');
+        return toIntoValueArg(expr, ctx);
     }
 }
 
 /** Convert a `TypedExpr` into an `impl PreciseArg` reference (`&...`). */
-export function toPreciseArgRef(expr: TypedExpr): string {
+export function toPreciseArgRef(expr: TypedExpr, ctx?: RustMethodContext): string {
     const { code: c, ty } = expr;
+    if (ty === 'Value' && c === 'Value::Null') return '&NULL';
     switch (ty) {
     case 'String': case 'OptString': case 'Value':
         return `&(${c})`;
-    case 'StrRef':
+    case 'StrRef': case 'ValRef':
         return c;
     case 'OptStrRef':
-        return `&(${c}).map(str::to_owned)`;
+        return `&(if let Some(__s) = ${c} { Some(__s.to_string()) } else { None })`;
     default:
-        return `&(${coerce(expr, 'Value')})`;
+        return `&(${coerce(expr, 'Value', ctx)})`;
     }
 }
 
 /** Convert a `TypedExpr` into an `impl ToErrorMessage` expression. */
-export function toErrorMsgArg(expr: TypedExpr): string {
+export function toErrorMsgArg(expr: TypedExpr, ctx?: RustMethodContext): string {
     const { code: c, ty } = expr;
+    const moving = canMoveExpr(expr, ctx);
     switch (ty) {
-    case 'String': case 'StrRef': case 'Value':
+    case 'StrRef': case 'ValRef':
         return c;
+    case 'String': case 'Value':
+        return moving ? c : `&(${c})`;
+    case 'OptString':
+        return `(${c}).as_deref().unwrap_or("")`;
+    case 'OptStrRef':
+        return `(${c}).unwrap_or("")`;
     default:
-        return coerce(expr, 'String');
+        return coerce(expr, 'String', ctx);
     }
 }

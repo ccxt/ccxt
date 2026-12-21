@@ -2,15 +2,29 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchMarginMode(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method = Value::Str("fetchMarginMode".into());
-    let mut marginMode = crate::live_dispatch::dispatch(&mut exchange, "fetch_margin_mode", vec![symbol.clone()]).await;
-    testMarginMode(exchange.clone(), skippedProperties.clone(), method.clone(), marginMode.clone());
+pub async fn testFetchMarginMode(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "fetchMarginMode";
+    let marginMode = live_dispatch::dispatch(&mut exchange, "fetch_margin_mode", vec![Value::from(symbol)]).await;
+    testMarginMode(&exchange, skippedProperties, method, match &marginMode { Value::Dict(d) => Some(d), _ => None });
     return Value::Bool(true);
 }

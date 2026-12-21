@@ -40,5 +40,27 @@ public partial class BaseTest
             ["bar"] = "b",
         }};
         AssertDeepEqual(exchange, null, "testFilterBy", currentValue, storedValue);
+        // Keep source order and duplicate rows when filtering a large symbol list.
+        List<object> symbols = new List<object> {"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"};
+        List<object> rows = new List<object> {};
+        List<object> expected = new List<object> {};
+        Dictionary<string, object> first = new Dictionary<string, object> {
+            ["symbol"] = "P",
+        };
+        Dictionary<string, object> second = new Dictionary<string, object> {
+            ["symbol"] = "A",
+        };
+        for (int i = 0; i < 32; i++)
+        {
+            rows.Add(first);
+            rows.Add(new Dictionary<string, object> {
+                ["symbol"] = "Q",
+            });
+            rows.Add(second);
+            expected.Add(first);
+            expected.Add(second);
+        }
+        object selected = exchange.filterByArray(rows, "symbol", symbols, false);
+        AssertDeepEqual(exchange, null, "testFilterByArray", selected, expected);
     }
 }

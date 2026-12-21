@@ -1065,9 +1065,7 @@ public partial class tokocrypto : Exchange
         bool isMarketOrder = ((requestedType == "MARKET"));
         // GTX is the venue spelling of post only, on top of the two unified spellings
         bool isPostOnlyTimeInForce = ((requestedTimeInForce == "GTX"));
-        IList<object> _tuple1 = this.handlePostOnly(isMarketOrder, isPostOnlyTimeInForce, parameters);
-        bool? postOnly = ((bool?)_tuple1[0]);
-        IDictionary<string, object> paramsPostOnly = ((IDictionary<string, object>)_tuple1[1]);
+        (bool? postOnly, IDictionary<string, object> paramsPostOnly) = this.handlePostOnly(isMarketOrder, isPostOnlyTimeInForce, parameters);
         // only supported for spot/margin api
         string typeResolved = type;
         if ((postOnly == true))
@@ -1164,9 +1162,7 @@ public partial class tokocrypto : Exchange
                 object precision = (marketPrecision != null && marketPrecision.ContainsKey("price") ? marketPrecision["price"] : null);
                 object quoteAmount = null;
                 bool? createMarketBuyOrderRequiresPrice = true;
-                (bool?, IDictionary<string, object>) _tuple2 = this.handleOptionBoolAndParams(paramsRequest, "createOrder", "createMarketBuyOrderRequiresPrice", true);
-                createMarketBuyOrderRequiresPrice = _tuple2.Item1;
-                paramsRequest = _tuple2.Item2;
+                (createMarketBuyOrderRequiresPrice, paramsRequest) = this.handleOptionBoolAndParams(paramsRequest, "createOrder", "createMarketBuyOrderRequiresPrice", true);
                 double? cost = this.safeNumber2(paramsRequest, "cost", "quoteOrderQty");
                 paramsRequest = this.omit(paramsRequest, new List<object>() { "cost", "quoteOrderQty" });
                 if ((cost != null))
@@ -1896,9 +1892,7 @@ public partial class tokocrypto : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple3 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple3[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple3[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         if ((this.markets == null))
         {
             await this.loadMarkets();
@@ -1910,9 +1904,7 @@ public partial class tokocrypto : Exchange
         {
             request["addressTag"] = tagWithdrawTag;
         }
-        (string?, IDictionary<string, object>) _tuple4 = this.handleNetworkCodeAndParams(paramsWithdrawTag);
-        string networkCode = _tuple4.Item1;
-        IDictionary<string, object> query = _tuple4.Item2;
+        (string networkCode, IDictionary<string, object> query) = this.handleNetworkCodeAndParams(paramsWithdrawTag);
         string networkId = this.networkCodeToId(networkCode, code);
         if ((networkId != null))
         {
@@ -1938,12 +1930,12 @@ public partial class tokocrypto : Exchange
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
         string apiName = ((string)api[0]);
-        Dictionary<string, object> restUrls = this.extend(new Dictionary<string, object>() {}, (this.urlsApi?.TryGetValue("rest", out var _item5) == true ? _item5 : null));
+        Dictionary<string, object> restUrls = this.extend(new Dictionary<string, object>() {}, (this.urlsApi?.TryGetValue("rest", out var _item1) == true ? _item1 : null));
         if (!(((restUrls != null && apiName != null && restUrls.ContainsKey(apiName)))))
         {
             throw new NotSupported((((this.id + " does not have a testnet/sandbox URL for ") + apiName) + " endpoints"));
         }
-        string baseApiUrl = this.safeString((this.urlsApi?.TryGetValue("rest", out var _item6) == true ? _item6 : null), apiName);
+        string baseApiUrl = this.safeString((this.urlsApi?.TryGetValue("rest", out var _item2) == true ? _item2 : null), apiName);
         if ((baseApiUrl == null))
         {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));

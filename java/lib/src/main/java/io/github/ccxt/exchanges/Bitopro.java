@@ -23,7 +23,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Bitopro extends BitoproApi {
     public Bitopro() {
@@ -39,20 +38,17 @@ public class Bitopro extends BitoproApi {
     }
 
     /**
-     * @method
-     * @name bitopro#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/public/get_currency_info.md
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetProvisioningCurrencies(parameters)).join();
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetProvisioningCurrencies(params)).join();
         //
         //     {
         //         "data":[
@@ -69,7 +65,7 @@ public class Bitopro extends BitoproApi {
         //         ]
         //     }
         //
-        List<Object> currencies = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> currencies = this.safeList(response, "data", new ArrayList<Object>());
         return this.parseCurrencies(currencies);
     }
 
@@ -107,21 +103,17 @@ public class Bitopro extends BitoproApi {
     }
 
     /**
-     * @method
-     * @name bitopro#fetchMarkets
      * @description retrieves data on all markets for bitopro
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/public/get_trading_pair_info.md
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> response = (this.publicGetProvisioningTradingPairs()).join();
-        List<Object> markets = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> markets = this.safeList(response, "data", new ArrayList<Object>());
         //
         //     {
         //         "data":[
@@ -252,27 +244,22 @@ public class Bitopro extends BitoproApi {
     }
 
     /**
-     * @method
-     * @name bitopro#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/public/get_ticker_data.md
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("pair", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetTickersPair(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetTickersPair(this.extend(request, params))).join();
         Map<String, Object> ticker = this.safeDict(response, "data", new HashMap<String, Object>());
         //
         //     {
@@ -287,29 +274,25 @@ public class Bitopro extends BitoproApi {
         //         }
         //     }
         //
-        return this.parseTicker(ticker, market);
+        return new Ticker(this.parseTicker(ticker, market));
     }
 
     /**
-     * @method
-     * @name bitopro#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/public/get_ticker_data.md
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> response = (this.publicGetTickers()).join();
-        List<Object> tickers = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> tickers = this.safeList(response, "data", new ArrayList<Object>());
         //
         //     {
         //         "data":[
@@ -325,25 +308,19 @@ public class Bitopro extends BitoproApi {
         //         ]
         //     }
         //
-        return this.parseTickers(tickers, symbols, new HashMap<String, Object>());
+        return new Tickers(this.parseTickers(tickers, symbols, new HashMap<String, Object>()));
     }
 
     /**
-     * @method
-     * @name bitopro#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/public/get_orderbook_data.md
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -353,7 +330,7 @@ public class Bitopro extends BitoproApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.publicGetOrderBookPair(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetOrderBookPair(this.extend(request, params))).join();
         //
         //     {
         //         "bids":[
@@ -374,7 +351,7 @@ public class Bitopro extends BitoproApi {
         //         ]
         //     }
         //
-        return this.parseOrderBook(response, ((market) == null ? null : (market).get("symbol")), null, "bids", "asks", "price", "amount", null);
+        return new OrderBook(this.parseOrderBook(response, ((market) == null ? null : (market).get("symbol")), null, "bids", "asks", "price", "amount", null));
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -428,7 +405,7 @@ public class Bitopro extends BitoproApi {
         if (((amount) == null)) {
             amount = this.safeString(trade, "baseAmount");
         }
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String feeAmount = this.safeString(trade, "fee");
         String feeSymbol = this.safeCurrencyCode(this.safeString(trade, "feeSymbol"), null);
         if (((feeAmount) != null)) {
@@ -465,30 +442,23 @@ public class Bitopro extends BitoproApi {
     }
 
     /**
-     * @method
-     * @name bitopro#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/public/get_trades_data.md
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("pair", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetTradesPair(this.extend(request, parameters))).join();
-        List<Object> trades = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        Map<String, Object> response = (this.publicGetTradesPair(this.extend(request, params))).join();
+        List<Object> trades = this.safeList(response, "data", new ArrayList<Object>());
         //
         //     {
         //         "data":[
@@ -501,29 +471,26 @@ public class Bitopro extends BitoproApi {
         //         ]
         //     }
         //
-        return this.parseTrades(trades, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name bitopro#fetchTradingFees
      * @description fetch the trading fees for multiple markets
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/public/get_limitations_and_fees.md
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
-    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(parameters)).thenApply(TradingFees::new);
+    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(params));
     }
 
-    private Object fetchTradingFeesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFees fetchTradingFeesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.publicGetProvisioningLimitationsAndFees(parameters)).join();
+        Map<String, Object> response = (this.publicGetProvisioningLimitationsAndFees(params)).join();
         Map<String, Object> tradingFeeRate = this.safeDict(response, "tradingFeeRate", new HashMap<String, Object>());
-        Map<String, Object> first = this.safeDict(tradingFeeRate, 0L, (Map<String, Object>) null);
+        Map<String, Object> first = this.safeDict(tradingFeeRate, 0L, null);
         //
         //     {
         //         "tradingFeeRate":[
@@ -600,7 +567,7 @@ public class Bitopro extends BitoproApi {
             _m0.put("tierBased", true);
             (result).put(symbol, _m0);
         }
-        return result;
+        return new TradingFees(result);
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -608,24 +575,17 @@ public class Bitopro extends BitoproApi {
     }
 
     /**
-     * @method
-     * @name bitopro#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/public/get_ohlc_data.md
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -653,8 +613,8 @@ public class Bitopro extends BitoproApi {
             (request).put("from", fromSeconds);
             (request).put("to", this.sum(fromSeconds, Long.valueOf((java.util.Objects.requireNonNullElse(limitResolved, 0L).longValue() * java.util.Objects.requireNonNullElse(timeframeInSeconds, 0L).longValue()))));
         }
-        Map<String, Object> response = (this.publicGetTradingHistoryPair(this.extend(request, parameters))).join();
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        Map<String, Object> response = (this.publicGetTradingHistoryPair(this.extend(request, params))).join();
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         //
         //     {
         //         "data":[
@@ -670,7 +630,7 @@ public class Bitopro extends BitoproApi {
         //     }
         //
         List<Object> sparse = this.parseOHLCVs(data, market, timeframe, since, limitResolved, false);
-        return this.insertMissingCandles(sparse, timeframeInMilliseconds, alignedSince, limitResolved);
+        return BaseExchange.toArray(this.insertMissingCandles(sparse, timeframeInMilliseconds, alignedSince, limitResolved), OHLCV.class, OHLCV::new);
     }
 
     public List<Object> insertMissingCandles(List<Object> candles, Long distanceInMs, Long since, Long limit) {
@@ -681,7 +641,7 @@ public class Bitopro extends BitoproApi {
             return candles;
         }
         List<Object> result = new ArrayList<Object>();
-        List<Object> firstCandle = (List<Object>) (Object) (this.safeList(candles, 0L, new ArrayList<Object>()));
+        List<Object> firstCandle = this.safeList(candles, 0L, new ArrayList<Object>());
         List<Object> copyFrom = firstCandle;
         Long timestamp = 0L;
         if (((since) == null)) {
@@ -697,7 +657,7 @@ public class Bitopro extends BitoproApi {
         Long candleLength = Long.valueOf((long) (candles).size());
         Long resultLength = 0L;
         while ((((((resultLength) != null && (limit) != null && ((resultLength).longValue() < (limit).longValue())))) && ((((i) != null && (candleLength) != null && ((i).longValue() < (candleLength).longValue())))))) {
-            List<Object> candle = (List<Object>) (Object) (this.safeList(candles, i, new ArrayList<Object>()));
+            List<Object> candle = this.safeList(candles, i, new ArrayList<Object>());
             Long candleTimestamp = this.safeInteger(candle, 0L);
             if (java.util.Objects.equals(candleTimestamp, timestamp)) {
                 (result).add(candle);
@@ -709,7 +669,7 @@ public class Bitopro extends BitoproApi {
             }
             timestamp = this.parseToInt(this.sum(timestamp, distanceInMs));
             resultLength = Long.valueOf((long) (result).size());
-            copyFrom = (List<Object>) (Object) (this.safeList(result, (java.util.Objects.requireNonNullElse(resultLength, 0L).longValue() - 1L), new ArrayList<Object>()));
+            copyFrom = this.safeList(result, (java.util.Objects.requireNonNullElse(resultLength, 0L).longValue() - 1L), new ArrayList<Object>());
         }
         return result;
     }
@@ -726,9 +686,9 @@ public class Bitopro extends BitoproApi {
         //
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
-        List<Object> rows = (List<Object>) (Object) (this.toArray(response));
+        List<Object> rows = this.toArray(response);
         for (int i = 0; i < (int) ((long) (rows).size()); i++) {
-            Map<String, Object> balance = this.safeDict(rows, i, (Map<String, Object>) null);
+            Map<String, Object> balance = this.safeDict(rows, i, null);
             String currencyId = this.safeString(balance, "currency");
             String code = this.safeCurrencyCode(currencyId, null);
             String amount = this.safeString(balance, "amount");
@@ -744,24 +704,20 @@ public class Bitopro extends BitoproApi {
     }
 
     /**
-     * @method
-     * @name bitopro#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/get_account_balance.md
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.privateGetAccountsBalance(parameters)).join();
-        List<Object> balances = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        Map<String, Object> response = (this.privateGetAccountsBalance(params)).join();
+        List<Object> balances = this.safeList(response, "data", new ArrayList<Object>());
         //
         //     {
         //         "data":[
@@ -775,7 +731,7 @@ public class Bitopro extends BitoproApi {
         //         ]
         //     }
         //
-        return this.parseBalanceList(balances);
+        return new Balances(this.parseBalanceList(balances));
     }
 
     public String parseOrderStatus(String status) {
@@ -851,7 +807,7 @@ public class Bitopro extends BitoproApi {
         if (java.util.Objects.equals(timeInForce, "POST_ONLY")) {
             postOnly = true;
         }
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String feeAmount = this.safeString(order, "fee");
         String feeSymbol = this.safeCurrencyCode(this.safeString(order, "feeSymbol"), null);
         if (Precise.stringGt(feeAmount, "0")) {
@@ -886,25 +842,20 @@ public class Bitopro extends BitoproApi {
     }
 
     /**
-     * @method
-     * @name bitopro#createOrder
      * @description create a trade order
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/create_an_order.md
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {object} [params.triggerPrice] the price at which a trigger order is triggered at
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -921,20 +872,20 @@ public class Bitopro extends BitoproApi {
         }
         if (java.util.Objects.equals(orderType, "STOP_LIMIT")) {
             (request).put("price", this.priceToPrecision(symbol, price));
-            String triggerPrice = this.safeString2(parameters, "triggerPrice", "stopPrice");
+            String triggerPrice = this.safeString2(params, "triggerPrice", "stopPrice");
             if (((triggerPrice) == null)) {
                 throw new InvalidOrder((((this.id + " createOrder() requires a triggerPrice parameter for ") + orderType) + " orders"));
             } else {
                 (request).put("stopPrice", this.priceToPrecision(symbol, triggerPrice));
             }
-            String condition = this.safeString(parameters, "condition");
+            String condition = this.safeString(params, "condition");
             if (((condition) == null)) {
                 throw new InvalidOrder((((this.id + " createOrder() requires a condition parameter for ") + orderType) + " orders"));
             } else {
                 (request).put("condition", condition);
             }
         }
-        Map<String, Object> paramsOmitted = (((java.util.Objects.equals(orderType, "STOP_LIMIT"))) ? (this.omit(parameters, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice")))) : (parameters));
+        Map<String, Object> paramsOmitted = (((java.util.Objects.equals(orderType, "STOP_LIMIT"))) ? (this.omit(params, new ArrayList<String>(Arrays.asList("triggerPrice", "stopPrice")))) : (params));
         Boolean postOnly = this.isPostOnly(java.util.Objects.equals(orderType, "MARKET"), false, paramsOmitted);
         if (Boolean.TRUE.equals(postOnly)) {
             (request).put("timeInForce", "POST_ONLY");
@@ -950,25 +901,19 @@ public class Bitopro extends BitoproApi {
         //         "timeInForce": "GTC"
         //     }
         //
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     /**
-     * @method
-     * @name bitopro#cancelOrder
      * @description cancels an open order
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/cancel_an_order.md
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " cancelOrder() requires a symbol argument"));
         }
@@ -979,7 +924,7 @@ public class Bitopro extends BitoproApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("id", id);
         request.put("pair", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.privateDeleteOrdersPairId(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateDeleteOrdersPairId(this.extend(request, params))).join();
         //
         //     {
         //         "orderId":"8777138788",
@@ -989,7 +934,7 @@ public class Bitopro extends BitoproApi {
         //         "amount":"0.01"
         //     }
         //
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     public List<Object> parseCancelOrders(Map<String, Object> data) {
@@ -997,7 +942,7 @@ public class Bitopro extends BitoproApi {
         List<Object> orders = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (dataKeys).size()); i++) {
             String marketId = ((dataKeys) == null || (i) < 0 || (i) >= (dataKeys).size() ? null : (dataKeys).get(i));
-            List<Object> orderIds = (List<Object>) (Object) (this.safeList(data, marketId, new ArrayList<Object>()));
+            List<Object> orderIds = this.safeList(data, marketId, new ArrayList<Object>());
             for (int j = 0; j < (int) ((long) (orderIds).size()); j++) {
                 Map<String, Object> _m0 = new HashMap<String, Object>();
                 _m0.put("info", ((orderIds) == null || (j) < 0 || (j) >= (orderIds).size() ? null : (orderIds).get(j)));
@@ -1010,21 +955,16 @@ public class Bitopro extends BitoproApi {
     }
 
     /**
-     * @method
-     * @name bitopro#cancelOrders
      * @description cancel multiple orders
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/cancel_batch_orders.md
      * @param {string[]} ids order ids
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, params));
     }
 
-    private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " cancelOrders() requires a symbol argument"));
         }
@@ -1037,7 +977,7 @@ public class Bitopro extends BitoproApi {
         if (((id) != null)) {
             (request).put(id, ids);
         }
-        Map<String, Object> response = (this.privatePutOrders(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePutOrders(this.extend(request, params))).join();
         //
         //     {
         //         "data":{
@@ -1049,24 +989,20 @@ public class Bitopro extends BitoproApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        return this.parseCancelOrders(data);
+        return BaseExchange.toArray(this.parseCancelOrders(data), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name bitopro#cancelAllOrders
      * @description cancel all open orders
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/cancel_all_orders.md
      * @param {string} [symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1074,11 +1010,11 @@ public class Bitopro extends BitoproApi {
         if (((symbol) != null)) {
             Map<String, Object> market = this.market(symbol);
             (request).put("pair", ((market) == null ? null : (market).get("id")));
-            Map<String, Object> pairResponse = (this.privateDeleteOrdersPair(this.extend(request, parameters))).join();
+            Map<String, Object> pairResponse = (this.privateDeleteOrdersPair(this.extend(request, params))).join();
             Map<String, Object> pairOrders = this.safeDict(pairResponse, "data", new HashMap<String, Object>());
-            return this.parseCancelOrders(pairOrders);
+            return BaseExchange.toArray(this.parseCancelOrders(pairOrders), Order.class, Order::new);
         }
-        Map<String, Object> response = (this.privateDeleteOrdersAll(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateDeleteOrdersAll(this.extend(request, params))).join();
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
         //
         //     {
@@ -1090,25 +1026,20 @@ public class Bitopro extends BitoproApi {
         //         }
         //     }
         //
-        return this.parseCancelOrders(data);
+        return BaseExchange.toArray(this.parseCancelOrders(data), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name bitopro#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/get_an_order_data.md
      * @param {string} id the order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOrder() requires a symbol argument"));
         }
@@ -1119,7 +1050,7 @@ public class Bitopro extends BitoproApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("orderId", id);
         request.put("pair", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.privateGetOrdersPairOrderId(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetOrdersPairOrderId(this.extend(request, params))).join();
         //
         //     {
         //         "id":"8777138788",
@@ -1143,26 +1074,19 @@ public class Bitopro extends BitoproApi {
         //         "updatedTimestamp":1644899002598
         //     }
         //
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     /**
-     * @method
-     * @name bitopro#fetchOrders
      * @description fetches information on multiple orders made by the user
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/get_orders_data.md
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOrders() requires a symbol argument"));
         }
@@ -1178,8 +1102,8 @@ public class Bitopro extends BitoproApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.privateGetOrdersAllPair(this.extend(request, parameters))).join();
-        List<Object> orders = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        Map<String, Object> response = (this.privateGetOrdersAllPair(this.extend(request, params))).join();
+        List<Object> orders = this.safeList(response, "data", new ArrayList<Object>());
         if (((orders) == null)) {
             orders = new ArrayList<Object>();
         }
@@ -1209,79 +1133,59 @@ public class Bitopro extends BitoproApi {
         //         ]
         //     }
         //
-        return this.parseOrders(orders, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseOrders(orders, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name bitopro#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/get_open_orders_data.md
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
             (request).put("pair", ((market) == null ? null : (market).get("id")));
         }
-        Map<String, Object> response = (this.privateGetOrdersOpen(this.extend(request, parameters))).join();
-        List<Object> orders = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOrders(orders, market, since, limit, new HashMap<String, Object>());
+        Map<String, Object> response = (this.privateGetOrdersOpen(this.extend(request, params))).join();
+        List<Object> orders = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(orders, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name bitopro#fetchClosedOrders
      * @description fetches information on multiple closed orders made by the user
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/get_orders_data.md
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("statusKind", "DONE");
-        return (this.fetchOrders(symbol, since, limit, this.extend(request, parameters))).join();
+        return (this.fetchOrders(symbol, since, limit, this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name bitopro#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/get_trades_data.md
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchMyTrades() requires a symbol argument"));
         }
@@ -1291,8 +1195,8 @@ public class Bitopro extends BitoproApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("pair", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.privateGetOrdersTradesPair(this.extend(request, parameters))).join();
-        List<Object> trades = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        Map<String, Object> response = (this.privateGetOrdersTradesPair(this.extend(request, params))).join();
+        List<Object> trades = this.safeList(response, "data", new ArrayList<Object>());
         //
         //     {
         //         "data":[
@@ -1312,7 +1216,7 @@ public class Bitopro extends BitoproApi {
         //         ]
         //     }
         //
-        return this.parseTrades(trades, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public String parseTransactionStatus(String status) {
@@ -1413,22 +1317,15 @@ public class Bitopro extends BitoproApi {
     }
 
     /**
-     * @method
-     * @name bitopro#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/get_deposit_invoices_data.md
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((code) == null)) {
             throw new ArgumentsRequired((this.id + " fetchDeposits() requires the code argument"));
         }
@@ -1444,8 +1341,8 @@ public class Bitopro extends BitoproApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.privateGetWalletDepositHistoryCurrency(this.extend(request, parameters))).join();
-        List<Object> result = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        Map<String, Object> response = (this.privateGetWalletDepositHistoryCurrency(this.extend(request, params))).join();
+        List<Object> result = this.safeList(response, "data", new ArrayList<Object>());
         //
         //     {
         //         "data":[
@@ -1467,26 +1364,19 @@ public class Bitopro extends BitoproApi {
         //
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("type", "deposit");
-        return this.parseTransactions(result, currency, since, limit, _m0);
+        return BaseExchange.toArray(this.parseTransactions(result, currency, since, limit, _m0), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name bitopro#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/get_withdraw_invoices_data.md
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((code) == null)) {
             throw new ArgumentsRequired((this.id + " fetchWithdrawals() requires the code argument"));
         }
@@ -1502,8 +1392,8 @@ public class Bitopro extends BitoproApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.privateGetWalletWithdrawHistoryCurrency(this.extend(request, parameters))).join();
-        List<Object> result = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        Map<String, Object> response = (this.privateGetWalletWithdrawHistoryCurrency(this.extend(request, params))).join();
+        List<Object> result = this.safeList(response, "data", new ArrayList<Object>());
         //
         //     {
         //         "data":[
@@ -1524,25 +1414,21 @@ public class Bitopro extends BitoproApi {
         //
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("type", "withdrawal");
-        return this.parseTransactions(result, currency, since, limit, _m0);
+        return BaseExchange.toArray(this.parseTransactions(result, currency, since, limit, _m0), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name bitopro#fetchWithdrawal
      * @description fetch data on a currency withdrawal via the withdrawal id
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/get_an_withdraw_invoice_data.md
      * @param {string} id withdrawal id
      * @param {string} code unified currency code of the currency withdrawn, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Map<String, Object>> fetchWithdrawal(String id, String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalCore(id, code, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Transaction> fetchWithdrawal(String id, String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalCore(id, code, params));
     }
 
-    private Object fetchWithdrawalCore(String id, String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Transaction fetchWithdrawalCore(String id, String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((code) == null)) {
             throw new ArgumentsRequired((this.id + " fetchWithdrawal() requires the code argument"));
         }
@@ -1553,7 +1439,7 @@ public class Bitopro extends BitoproApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("serial", id);
         request.put("currency", ((currency) == null ? null : (currency).get("id")));
-        Map<String, Object> response = (this.privateGetWalletWithdrawCurrencySerial(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetWalletWithdrawCurrencySerial(this.extend(request, params))).join();
         Map<String, Object> result = this.safeDict(response, "data", new HashMap<String, Object>());
         //
         //     {
@@ -1571,28 +1457,23 @@ public class Bitopro extends BitoproApi {
         //         }
         //     }
         //
-        return this.parseTransaction(result, currency);
+        return new Transaction(this.parseTransaction(result, currency));
     }
 
     /**
-     * @method
-     * @name bitopro#withdraw
      * @description make a withdrawal
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/create_an_withdraw_invoice.md
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "tag", null));
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "tag", null));
         String tagWithdrawTag = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsWithdrawTag = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((this.markets) == null)) {
@@ -1637,7 +1518,7 @@ public class Bitopro extends BitoproApi {
         //         }
         //     }
         //
-        return this.parseTransaction(result, currency);
+        return new Transaction(this.parseTransaction(result, currency));
     }
 
     public Map<String, Object> parseDepositWithdrawFee(Object fee, Map<String, Object> currency) {
@@ -1666,24 +1547,20 @@ public class Bitopro extends BitoproApi {
     }
 
     /**
-     * @method
-     * @name bitopro#fetchDepositWithdrawFees
      * @description fetch deposit and withdraw fees
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/public/get_currency_info.md
      * @param {string[]|undefined} codes list of unified currency codes
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<DepositWithdrawFees> fetchDepositWithdrawFees(List<String> codes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeesCore(codes, parameters)).thenApply(DepositWithdrawFees::new);
+    public CompletableFuture<DepositWithdrawFees> fetchDepositWithdrawFees(List<String> codes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositWithdrawFeesCore(codes, params));
     }
 
-    private Object fetchDepositWithdrawFeesCore(List<String> codes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositWithdrawFees fetchDepositWithdrawFeesCore(List<String> codes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.publicGetProvisioningCurrencies(parameters)).join();
+        Map<String, Object> response = (this.publicGetProvisioningCurrencies(params)).join();
         //
         //     {
         //         "data":[
@@ -1700,23 +1577,23 @@ public class Bitopro extends BitoproApi {
         //         ]
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseDepositWithdrawFees(data, codes, "currency");
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return new DepositWithdrawFees(this.parseDepositWithdrawFees(data, codes, "currency"));
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
-        String url = ("/" + this.implodeParams(path, parameters));
-        Map<String, Object> query = (Map<String, Object>) (this.omit(parameters, this.extractParams(path)));
+        String url = ("/" + this.implodeParams(path, params));
+        Map<String, Object> query = (Map<String, Object>) (this.omit(params, this.extractParams(path)));
         // keep `Object.keys (x).length` in one expression: the PHP transpiler rewrites that exact shape into
         // count(x), while a hoisted key list is printed as an array and `.length` then becomes strlen(array)
         Long queryLength = Long.valueOf((long) (new ArrayList<String>((query).keySet())).size());
         Map<String, Object> requestHeaders = new HashMap<String, Object>();
         Boolean isSignedBody = (((java.util.Objects.equals(apiName, "private"))) && (((((java.util.Objects.equals(method, "POST"))) || ((java.util.Objects.equals(method, "PUT")))))));
-        String signedBody = this.json(parameters);
+        String signedBody = this.json(params);
         String requestBody = null;
         if (Boolean.TRUE.equals(isSignedBody)) {
             requestBody = signedBody;

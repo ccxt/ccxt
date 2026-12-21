@@ -88,6 +88,13 @@ public partial class lighter : Exchange
         return await this.callAsync<Dictionary<string, object>> ("publicGetRecentTrades",parameters);
     }
 
+    /// <summary>Calls the publicGetTrades endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> publicGetTrades (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("publicGetTrades",parameters);
+    }
+
     /// <summary>Calls the publicGetBlockTxs endpoint.</summary>
     /// <returns>a JSON object</returns>
     public async Task<Dictionary<string, object>> publicGetBlockTxs (object parameters = null)

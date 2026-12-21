@@ -5,6 +5,7 @@
 
 import ccxt.async_support
 import hashlib
+from typing import Optional
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
 from ccxt.base.types import Balances, Currencies, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction
 from ccxt.async_support.base.ws.client import Client
@@ -758,7 +759,7 @@ class bitvavo(ccxt.async_support.bitvavo):
             self.handle_order_book_message(client, message, orderbook)
             client.resolve(orderbook, messageHash)
 
-    async def watch_order_book_snapshot(self, client: Client, message: dict, subscription: dict) -> OrderBook:
+    async def watch_order_book_snapshot(self, client: Client, message: dict, subscription: dict) -> Optional[OrderBook]:
         params = self.safe_dict(subscription, 'params')
         # multi-symbol watches share one subscription object without a marketId,
         # in that case the buffered delta message identifies the market

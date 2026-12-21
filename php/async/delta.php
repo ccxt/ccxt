@@ -344,25 +344,16 @@ class delta extends Exchange {
                     'sandbox' => true,
                     'createOrder' => array(
                         'marginMode' => false,
-                        'triggerPrice' => true,
-                        // todo implement
-                        'triggerPriceType' => array(
-                            'last' => true,
-                            'mark' => true,
-                            'index' => true,
-                        ),
+                        'triggerPrice' => false,
+                        'triggerPriceType' => null,
                         'triggerDirection' => false,
                         'stopLossPrice' => false,
                         'takeProfitPrice' => false,
-                        'attachedStopLossTakeProfit' => array(
-                            'triggerPriceType' => null,
-                            'price' => true,
-                        ),
-                        // todo implementation
+                        'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
-                            'IOC' => true,
-                            'FOK' => true,
-                            'PO' => true,
+                            'IOC' => false,
+                            'FOK' => false,
+                            'PO' => false,
                             'GTD' => false,
                         ),
                         'hedged' => false,

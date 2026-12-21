@@ -98,7 +98,7 @@ func (this *Lbank) UnSubscribeAsync(subHash string, request map[string]any, subs
 	go this.unSubscribeBody(ch, subHash, request, subscription, optionalArgs...)
 	return ch
 }
-func (this *Lbank) unSubscribeBody(ch chan ccxt.AsyncResult[bool], subHash string, request map[string]any, subscription map[string]any, optionalArgs ...any) any {
+func (this *Lbank) unSubscribeBody(ch chan ccxt.AsyncResult[bool], subHash string, request map[string]any, subscription map[string]any, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -132,7 +132,6 @@ func (this *Lbank) unSubscribeBody(ch chan ccxt.AsyncResult[bool], subHash strin
 	var unsubHash string = "unsubscribe:" + subHash
 	this.CleanUnsubscription(ccxt.AsClient(client), &subHash, &unsubHash, false)
 	ch <- ccxt.AsyncResult[bool]{Value: true}
-	return nil
 }
 
 /**
@@ -152,7 +151,7 @@ func (this *Lbank) FetchOHLCVWsAsync(symbol string, optionalArgs ...any) <-chan 
 	go this.fetchOHLCVWsBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Lbank) fetchOHLCVWsBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) any {
+func (this *Lbank) fetchOHLCVWsBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
@@ -185,7 +184,7 @@ func (this *Lbank) fetchOHLCVWsBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symb
 		message["start"] = int64(sinceInt / 1000)
 	}
 	if limit != nil {
-		message["size"] = limit
+		message["size"] = *limit
 	}
 	var request map[string]any = this.DeepExtend(message, params)
 	var requestId int64 = this.RequestId()
@@ -194,7 +193,6 @@ func (this *Lbank) fetchOHLCVWsBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symb
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(r1.Value)}
-	return nil
 }
 
 /**
@@ -214,7 +212,7 @@ func (this *Lbank) WatchOHLCVAsync(symbol string, optionalArgs ...any) <-chan cc
 	go this.watchOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Lbank) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) any {
+func (this *Lbank) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
@@ -253,7 +251,6 @@ func (this *Lbank) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol
 		limitResolved = ohlcv.GetLimit(symbol, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.FilterBySinceLimit(ohlcv, since, limitResolved, 0, true))}
-	return nil
 }
 
 /**
@@ -271,7 +268,7 @@ func (this *Lbank) UnWatchOHLCVAsync(symbol string, optionalArgs ...any) <-chan 
 	go this.unWatchOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Lbank) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Lbank) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
@@ -307,7 +304,6 @@ func (this *Lbank) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol strin
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
-	return nil
 }
 
 func (this *Lbank) HandleOHLCV(client ccxt.ClientInterface, message map[string]any) {
@@ -437,7 +433,7 @@ func (this *Lbank) FetchTickerWsAsync(symbol string, optionalArgs ...any) <-chan
 	go this.fetchTickerWsBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Lbank) fetchTickerWsBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) any {
+func (this *Lbank) fetchTickerWsBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -464,7 +460,6 @@ func (this *Lbank) fetchTickerWsBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symb
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: ccxt.TickerFromMap(r1.Value)}
-	return nil
 }
 
 /**
@@ -481,7 +476,7 @@ func (this *Lbank) WatchTickerAsync(symbol string, optionalArgs ...any) <-chan c
 	go this.watchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Lbank) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) any {
+func (this *Lbank) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -507,7 +502,6 @@ func (this *Lbank) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: ccxt.TickerFromMap(r1.Value)}
-	return nil
 }
 
 func (this *Lbank) HandleTicker(client ccxt.ClientInterface, message map[string]any) {
@@ -610,7 +604,7 @@ func (this *Lbank) FetchTradesWsAsync(symbol string, optionalArgs ...any) <-chan
 	go this.fetchTradesWsBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Lbank) fetchTradesWsBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) any {
+func (this *Lbank) fetchTradesWsBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 1, nil)
@@ -647,7 +641,6 @@ func (this *Lbank) fetchTradesWsBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], sym
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(r1.Value)}
-	return nil
 }
 
 /**
@@ -666,7 +659,7 @@ func (this *Lbank) WatchTradesAsync(symbol string, optionalArgs ...any) <-chan c
 	go this.watchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Lbank) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) any {
+func (this *Lbank) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -696,7 +689,6 @@ func (this *Lbank) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbo
 	var trades []any = r1.Value
 	var result []any = this.FilterBySinceLimit(trades, since, limit, "timestamp", true)
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.SortBy(result, "timestamp"))}
-	return nil
 }
 
 /**
@@ -713,7 +705,7 @@ func (this *Lbank) UnWatchTradesAsync(symbol string, optionalArgs ...any) <-chan
 	go this.unWatchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Lbank) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Lbank) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -740,7 +732,6 @@ func (this *Lbank) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol stri
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
-	return nil
 }
 
 func (this *Lbank) HandleTrades(client ccxt.ClientInterface, message map[string]any) {
@@ -790,7 +781,11 @@ func (this *Lbank) HandleTrades(client ccxt.ClientInterface, message map[string]
 	}
 	for i := int64(0); i < int64(len(rawTrades)); i++ {
 		var trade map[string]any = this.ParseWsTrade(rawTrades[i], market)
-		trade["symbol"] = symbol
+		if symbol != nil {
+			trade["symbol"] = *symbol
+		} else {
+			trade["symbol"] = nil
+		}
 		stored.Append(trade)
 	}
 	var messageHash string = "trades:" + *symbol
@@ -873,7 +868,7 @@ func (this *Lbank) WatchOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncResult
 	go this.watchOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Lbank) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) any {
+func (this *Lbank) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -924,7 +919,6 @@ func (this *Lbank) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optio
 	}
 	var orders ccxt.ArrayCacheInterface = ccxt.AsArrayCache(r2.Value)
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.FilterBySymbolSinceLimit(orders, symbolResolved, since, limit, true))}
-	return nil
 }
 
 func (this *Lbank) HandleOrders(client ccxt.ClientInterface, message map[string]any) {
@@ -1077,7 +1071,7 @@ func (this *Lbank) WatchBalanceAsync(optionalArgs ...any) <-chan ccxt.AsyncResul
 	go this.watchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Lbank) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) any {
+func (this *Lbank) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1105,7 +1099,6 @@ func (this *Lbank) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], opt
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[ccxt.Balances]{Value: ccxt.BalancesFromMap(r2.Value)}
-	return nil
 }
 
 func (this *Lbank) HandleBalance(client ccxt.ClientInterface, message map[string]any) {
@@ -1161,7 +1154,7 @@ func (this *Lbank) FetchOrderBookWsAsync(symbol string, optionalArgs ...any) <-c
 	go this.fetchOrderBookWsBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Lbank) fetchOrderBookWsBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) any {
+func (this *Lbank) fetchOrderBookWsBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -1199,7 +1192,6 @@ func (this *Lbank) fetchOrderBookWsBody(ch chan ccxt.AsyncResult[ccxt.OrderBookI
 	v4, _ := r1.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v4
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 /**
@@ -1217,7 +1209,7 @@ func (this *Lbank) WatchOrderBookAsync(symbol string, optionalArgs ...any) <-cha
 	go this.watchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Lbank) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) any {
+func (this *Lbank) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -1256,7 +1248,6 @@ func (this *Lbank) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInt
 	v4, _ := r1.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v4
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 func (this *Lbank) HandleOrderBook(client ccxt.ClientInterface, message map[string]any) {
@@ -1357,7 +1348,7 @@ func (this *Lbank) HandlePingAsync(client ccxt.ClientInterface, message map[stri
 	go this.handlePingBody(ch, client, message)
 	return ch
 }
-func (this *Lbank) handlePingBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface, message map[string]any) any {
+func (this *Lbank) handlePingBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface, message map[string]any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	//
@@ -1387,7 +1378,6 @@ func (this *Lbank) handlePingBody(ch chan ccxt.AsyncResult[bool], client ccxt.Cl
 		this.OnError(client, e)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: false}
-	return nil
 }
 
 func (this *Lbank) HandleMessage(client ccxt.ClientInterface, message map[string]any) {
@@ -1444,7 +1434,7 @@ func (this *Lbank) AuthenticateAsync(optionalArgs ...any) <-chan ccxt.AsyncResul
 	go this.authenticateBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Lbank) authenticateBody(ch chan ccxt.AsyncResult[*string], optionalArgs ...any) any {
+func (this *Lbank) authenticateBody(ch chan ccxt.AsyncResult[*string], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1467,7 +1457,7 @@ func (this *Lbank) authenticateBody(ch chan ccxt.AsyncResult[*string], optionalA
 			panic(r.Err)
 		}
 		ch <- ccxt.AsyncResult[*string]{Value: this.SafeString(client.SubscriptionDict("authenticated"), "key")}
-		return nil
+		return
 	}
 	var future *ccxt.Future = client.ReusableFuture(messageHash)
 	var caughtErr2 any
@@ -1536,7 +1526,6 @@ func (this *Lbank) authenticateBody(ch chan ccxt.AsyncResult[*string], optionalA
 		panic(r3.Err)
 	}
 	ch <- ccxt.AsyncResult[*string]{Value: this.SafeString(client.SubscriptionDict("authenticated"), "key")}
-	return nil
 }
 
 func NewLbank(userConfig map[string]any) *Lbank {

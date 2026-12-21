@@ -1498,7 +1498,7 @@ class bingx extends Exchange {
         return $this->parse_markets($markets);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $id = $this->safe_string($market, 'symbol');
         $symbolParts = explode('-', $id);
         $baseId = $this->safe_string($symbolParts, 0);
@@ -4645,7 +4645,7 @@ class bingx extends Exchange {
         $side = $this->safe_string_lower_2($orderData, 'side', 'S');
         $timestamp = $this->safe_integer_n($orderData, array('time', 'transactTime', 'E', 'createdTime'));
         $transactTime = $this->safe_string($orderData, 'transactTime', '');
-        if (strlen($transactTime) === 10) {
+        if (mb_strlen($transactTime) === 10) {
             // spot conditional orders are created with transactTime in seconds
             $timestamp = $this->safe_timestamp($orderData, 'transactTime');
         }

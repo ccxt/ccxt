@@ -1588,7 +1588,7 @@ class bithumb extends Exchange {
                 $transactionDate = $parts[0];
                 $rawTransactionTime = $this->safe_string($parts, 1, '');
                 $transactionTime = $rawTransactionTime;
-                if (strlen($rawTransactionTime) < 8) {
+                if (mb_strlen($rawTransactionTime) < 8) {
                     $transactionTime = '0' . $rawTransactionTime;
                 }
                 $kstTimestamp = $this->parse8601($transactionDate . ' ' . $transactionTime);
@@ -3381,13 +3381,13 @@ class bithumb extends Exchange {
                     if ($valueString === null) {
                         $valueString = $this->json($item);
                     }
-                    if (strlen($result) > 0) {
+                    if (mb_strlen($result) > 0) {
                         $result .= '&';
                     }
                     $result .= $encodedKey . '=' . $this->encode_uri_component($valueString);
                 }
             } else {
-                if (strlen($result) > 0) {
+                if (mb_strlen($result) > 0) {
                     $result .= '&';
                 }
                 $encodedKey = $this->encode_uri_component($key);

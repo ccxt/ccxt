@@ -818,7 +818,7 @@ class modetrade extends Exchange {
         return $this->safe_integer($response, 'timestamp');
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         //
         //   {
         //     "symbol": "PERP_BTC_USDC",

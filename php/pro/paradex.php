@@ -412,6 +412,10 @@ class paradex extends \ccxt\async\paradex {
     }
 
     public function expire_pending_unsubscribe(Client $client, string $unsubHash, ?string $requestId): PromiseInterface {
+        return Async\async(self::do_expire_pending_unsubscribe(...))($client, $unsubHash, $requestId);
+    }
+
+    private function do_expire_pending_unsubscribe(Client $client, string $unsubHash, ?string $requestId) {
         $unsubscription = $this->safe_dict($client->subscriptions, $unsubHash, array());
         $pendingId = $this->safe_string($unsubscription, 'id');
         if ($requestId === $pendingId) {
@@ -2177,7 +2181,7 @@ class paradex extends \ccxt\async\paradex {
         // template ids this decoder does not know (the schema says to skip them), and malformed frames.
         //
         $frameHex = ((string) bin2hex($message));
-        $frameLength = $this->parse_to_int(strlen($frameHex) / 2);
+        $frameLength = $this->parse_to_int(mb_strlen($frameHex) / 2);
         if ($frameLength < 8) {
             return array();
         }

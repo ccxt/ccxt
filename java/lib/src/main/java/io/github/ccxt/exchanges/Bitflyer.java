@@ -21,7 +21,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Bitflyer extends BitflyerApi {
     public Bitflyer() {
@@ -68,20 +67,16 @@ public class Bitflyer extends BitflyerApi {
     }
 
     /**
-     * @method
-     * @name bitflyer#fetchMarkets
      * @description retrieves data on all markets for bitflyer
      * @see https://lightning.bitflyer.com/docs?lang=en#market-list
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> jp_markets = (this.publicGetGetmarkets(parameters)).join();
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> jp_markets = (this.publicGetGetmarkets(params)).join();
         //
         //     [
         //         // spot
@@ -98,14 +93,14 @@ public class Bitflyer extends BitflyerApi {
         //         },
         //     ];
         //
-        List<Object> us_markets = (this.publicGetGetmarketsUsa(parameters)).join();
+        List<Object> us_markets = (this.publicGetGetmarketsUsa(params)).join();
         //
         //     [
         //         { "product_code": "BTC_USD", "market_type": "Spot" },
         //         { "product_code": "BTC_JPY", "market_type": "Spot" },
         //     ];
         //
-        List<Object> eu_markets = (this.publicGetGetmarketsEu(parameters)).join();
+        List<Object> eu_markets = (this.publicGetGetmarketsEu(params)).join();
         //
         //     [
         //         { "product_code": "BTC_EUR", "market_type": "Spot" },
@@ -247,7 +242,7 @@ public class Bitflyer extends BitflyerApi {
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
         for (int i = 0; i < (int) ((long) (response).size()); i++) {
-            Map<String, Object> balance = this.safeDict(response, i, (Map<String, Object>) null);
+            Map<String, Object> balance = this.safeDict(response, i, null);
             String currencyId = this.safeString(balance, "currency_code");
             String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> account = this.account();
@@ -261,23 +256,19 @@ public class Bitflyer extends BitflyerApi {
     }
 
     /**
-     * @method
-     * @name bitflyer#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://lightning.bitflyer.com/docs?lang=en#get-account-asset-balance
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> response = (this.privateGetGetbalance(parameters)).join();
+        List<Object> response = (this.privateGetGetbalance(params)).join();
         //
         //     [
         //         {
@@ -297,33 +288,27 @@ public class Bitflyer extends BitflyerApi {
         //         }
         //     ]
         //
-        return this.parseBalanceList(response);
+        return new Balances(this.parseBalanceList(response));
     }
 
     /**
-     * @method
-     * @name bitflyer#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://lightning.bitflyer.com/docs?lang=en#order-book
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("product_code", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> orderbook = (this.publicGetGetboard(this.extend(request, parameters))).join();
-        return this.parseOrderBook(orderbook, ((market) == null ? null : (market).get("symbol")), null, "bids", "asks", "price", "size", null);
+        Map<String, Object> orderbook = (this.publicGetGetboard(this.extend(request, params))).join();
+        return new OrderBook(this.parseOrderBook(orderbook, ((market) == null ? null : (market).get("symbol")), null, "bids", "asks", "price", "size", null));
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -355,28 +340,23 @@ public class Bitflyer extends BitflyerApi {
     }
 
     /**
-     * @method
-     * @name bitflyer#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://lightning.bitflyer.com/docs?lang=en#ticker
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("product_code", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetGetticker(this.extend(request, parameters))).join();
-        return this.parseTicker(response, market);
+        Map<String, Object> response = (this.publicGetGetticker(this.extend(request, params))).join();
+        return new Ticker(this.parseTicker(response, market));
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -442,22 +422,15 @@ public class Bitflyer extends BitflyerApi {
     }
 
     /**
-     * @method
-     * @name bitflyer#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://lightning.bitflyer.com/docs?lang=en#list-executions
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -467,7 +440,7 @@ public class Bitflyer extends BitflyerApi {
         if (((limit) != null)) {
             (request).put("count", limit);
         }
-        List<Object> response = (this.publicGetGetexecutions(this.extend(request, parameters))).join();
+        List<Object> response = (this.publicGetGetexecutions(this.extend(request, params))).join();
         //
         //    [
         //     {
@@ -481,31 +454,26 @@ public class Bitflyer extends BitflyerApi {
         //     },
         //    ]
         //
-        return this.parseTrades(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(response, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name bitflyer#fetchTradingFee
      * @description fetch the trading fees for a market
      * @see https://lightning.bitflyer.com/docs?lang=en#get-trading-commission
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, parameters)).thenApply(TradingFeeInterface::new);
+    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, params));
     }
 
-    private Object fetchTradingFeeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFeeInterface fetchTradingFeeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("product_code", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.privateGetGettradingcommission(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privateGetGettradingcommission(this.extend(request, params))).join();
         //
         //   {
         //       commission_rate: '0.0020'
@@ -519,28 +487,23 @@ public class Bitflyer extends BitflyerApi {
         _m0.put("taker", fee);
         _m0.put("percentage", null);
         _m0.put("tierBased", null);
-        return _m0;
+        return new TradingFeeInterface(_m0);
     }
 
     /**
-     * @method
-     * @name bitflyer#createOrder
      * @description create a trade order
      * @see https://lightning.bitflyer.com/docs?lang=en#send-a-new-order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -550,31 +513,25 @@ public class Bitflyer extends BitflyerApi {
         request.put("side", ((side)).toUpperCase());
         request.put("price", price);
         request.put("size", amount);
-        Map<String, Object> result = (this.privatePostSendchildorder(this.extend(request, parameters))).join();
+        Map<String, Object> result = (this.privatePostSendchildorder(this.extend(request, params))).join();
         // { "status": - 200, "error_message": "Insufficient funds", "data": null }
         String id = this.safeString(result, "child_order_acceptance_id");
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("id", id);
         _m0.put("info", result);
-        return this.safeOrder(_m0, null);
+        return new Order(this.safeOrder(_m0, null));
     }
 
     /**
-     * @method
-     * @name bitflyer#cancelOrder
      * @description cancels an open order
      * @see https://lightning.bitflyer.com/docs?lang=en#cancel-order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " cancelOrder() requires a symbol argument"));
         }
@@ -584,13 +541,13 @@ public class Bitflyer extends BitflyerApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("product_code", this.marketId(symbol));
         request.put("child_order_acceptance_id", id);
-        Map<String, Object> response = (this.privatePostCancelchildorder(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostCancelchildorder(this.extend(request, params))).join();
         //
         //    200 OK.
         //
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("info", response);
-        return this.safeOrder(_m0, null);
+        return new Order(this.safeOrder(_m0, null));
     }
 
     public String parseOrderStatus(String status) {
@@ -614,7 +571,7 @@ public class Bitflyer extends BitflyerApi {
         String side = this.safeStringLower(order, "side");
         String marketId = this.safeString(order, "product_code");
         String symbol = this.safeSymbol(marketId, market, null, null);
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         Double feeCost = this.safeNumber(order, "total_commission", null);
         if (((feeCost) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -650,23 +607,16 @@ public class Bitflyer extends BitflyerApi {
     }
 
     /**
-     * @method
-     * @name bitflyer#fetchOrders
      * @description fetches information on multiple orders made by the user
      * @see https://lightning.bitflyer.com/docs?lang=en#list-orders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
         if (limit == null) { limit = 100L; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOrders() requires a symbol argument"));
         }
@@ -677,102 +627,77 @@ public class Bitflyer extends BitflyerApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("product_code", ((market) == null ? null : (market).get("id")));
         request.put("count", limit);
-        List<Object> response = (this.privateGetGetchildorders(this.extend(request, parameters))).join();
+        List<Object> response = (this.privateGetGetchildorders(this.extend(request, params))).join();
         String marketSymbol = (String) (((market) == null ? null : (market).get("symbol")));
-        return (List<Object>) (Object) (this.filterBy(this.parseOrders(response, market, since, limit, new HashMap<String, Object>()), "symbol", marketSymbol));
+        return BaseExchange.toArray(this.filterBy(this.parseOrders(response, market, since, limit, new HashMap<String, Object>()), "symbol", marketSymbol), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name bitflyer#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://lightning.bitflyer.com/docs?lang=en#list-orders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
         if (limit == null) { limit = 100L; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("child_order_state", "ACTIVE");
-        return (this.fetchOrders(symbol, since, limit, this.extend(request, parameters))).join();
+        return (this.fetchOrders(symbol, since, limit, this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name bitflyer#fetchClosedOrders
      * @description fetches information on multiple closed orders made by the user
      * @see https://lightning.bitflyer.com/docs?lang=en#list-orders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
         if (limit == null) { limit = 100L; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("child_order_state", "COMPLETED");
-        return (this.fetchOrders(symbol, since, limit, this.extend(request, parameters))).join();
+        return (this.fetchOrders(symbol, since, limit, this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name bitflyer#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://lightning.bitflyer.com/docs?lang=en#list-orders
      * @param {string} id the order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchOrder() requires a symbol argument"));
         }
         List<Object> orders = (List<Object>) (Object) ((this.fetchOrders(symbol, null, 100L, new HashMap<String, Object>())).join());
         Map<String, Object> ordersById = this.indexBy(orders, "id");
-        Map<String, Object> found = this.safeDict(ordersById, id, (Map<String, Object>) null);
+        Map<String, Object> found = this.safeDict(ordersById, id, null);
         if (((found) != null)) {
-            return found;
+            return new Order(found);
         }
         throw new OrderNotFound(((this.id + " No order found with id ") + id));
     }
 
     /**
-     * @method
-     * @name bitflyer#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://lightning.bitflyer.com/docs?lang=en#list-executions
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchMyTrades() requires a symbol argument"));
         }
@@ -785,7 +710,7 @@ public class Bitflyer extends BitflyerApi {
         if (((limit) != null)) {
             (request).put("count", limit);
         }
-        List<Object> response = (this.privateGetGetexecutions(this.extend(request, parameters))).join();
+        List<Object> response = (this.privateGetGetexecutions(this.extend(request, params))).join();
         //
         //    [
         //     {
@@ -800,24 +725,19 @@ public class Bitflyer extends BitflyerApi {
         //     },
         //    ]
         //
-        return this.parseTrades(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(response, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name bitflyer#fetchPositions
      * @description fetch all open positions
      * @see https://lightning.bitflyer.com/docs?lang=en#get-open-interest-summary
-     * @param {string[]} symbols list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbols) == null)) {
             throw new ArgumentsRequired((this.id + " fetchPositions() requires a `symbols` argument, exactly one symbol in an array"));
         }
@@ -826,7 +746,7 @@ public class Bitflyer extends BitflyerApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("product_code", this.marketIds(symbols));
-        List<Object> response = (this.privateGetGetpositions(this.extend(request, parameters))).join();
+        List<Object> response = (this.privateGetGetpositions(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -845,27 +765,22 @@ public class Bitflyer extends BitflyerApi {
         //     ]
         //
         // todo unify parsePosition/parsePositions
-        return response;
+        return BaseExchange.toArray(response, Position.class, Position::new);
     }
 
     /**
-     * @method
-     * @name bitflyer#withdraw
      * @description make a withdrawal
      * @see https://lightning.bitflyer.com/docs?lang=en#withdrawing-funds
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkAddress(address, null, null);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -877,36 +792,29 @@ public class Bitflyer extends BitflyerApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("currency_code", ((currency) == null ? null : (currency).get("id")));
         request.put("amount", amount);
-        Map<String, Object> response = (this.privatePostWithdraw(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostWithdraw(this.extend(request, params))).join();
         //
         //     {
         //         "message_id": "69476620-5056-4003-bcbe-42658a2b041b"
         //     }
         //
-        return this.parseTransaction(response, currency);
+        return new Transaction(this.parseTransaction(response, currency));
     }
 
     /**
-     * @method
-     * @name bitflyer#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://lightning.bitflyer.com/docs?lang=en#get-crypto-assets-deposit-history
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((code) != null)) {
             currency = this.currency(code);
@@ -914,7 +822,7 @@ public class Bitflyer extends BitflyerApi {
         if (((limit) != null)) {
             (request).put("count", limit);
         }
-        List<Object> response = (this.privateGetGetcoinins(this.extend(request, parameters))).join();
+        List<Object> response = (this.privateGetGetcoinins(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -929,30 +837,23 @@ public class Bitflyer extends BitflyerApi {
         //         }
         //     ]
         //
-        return this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name bitflyer#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://lightning.bitflyer.com/docs?lang=en#get-crypto-assets-transaction-history
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((code) != null)) {
             currency = this.currency(code);
@@ -960,7 +861,7 @@ public class Bitflyer extends BitflyerApi {
         if (((limit) != null)) {
             (request).put("count", limit);
         }
-        List<Object> response = (this.privateGetGetcoinouts(this.extend(request, parameters))).join();
+        List<Object> response = (this.privateGetGetcoinouts(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -977,7 +878,7 @@ public class Bitflyer extends BitflyerApi {
         //         }
         //     ]
         //
-        return this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTransactions(response, currency, since, limit, new HashMap<String, Object>()), Transaction.class, Transaction::new);
     }
 
     public String parseDepositStatus(String status) {
@@ -1040,7 +941,7 @@ public class Bitflyer extends BitflyerApi {
         String rawStatus = this.safeString(transaction, "status");
         String type = null;
         String status = null;
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         String feeCost = this.safeString(transaction, "fee");
         if (((feeCost) != null)) {
             type = "withdrawal";
@@ -1079,34 +980,29 @@ public class Bitflyer extends BitflyerApi {
     }
 
     /**
-     * @method
-     * @name bitflyer#fetchFundingRate
      * @description fetch the current funding rate
      * @see https://lightning.bitflyer.com/docs#funding-rate
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, params));
     }
 
-    private Object fetchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("product_code", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicGetGetfundingrate(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetGetfundingrate(this.extend(request, params))).join();
         //
         //    {
         //        "current_funding_rate": -0.003750000000
         //        "next_funding_rate_settledate": "2024-04-15T13:00:00"
         //    }
         //
-        return this.parseFundingRate(response, market);
+        return new FundingRate(this.parseFundingRate(response, market));
     }
 
     public Map<String, Object> parseFundingRate(Map<String, Object> contract, Map<String, Object> market) {
@@ -1140,20 +1036,20 @@ public class Bitflyer extends BitflyerApi {
         return _m0;
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String bodySigned = null;
-        Map<String, Object> headersSigned = (Map<String, Object>) null;
+        Map<String, Object> headersSigned = null;
         String request = (("/" + this.version) + "/");
         if (java.util.Objects.equals(apiName, "private")) {
             request = (request + "me/");
         }
         request = (request + path);
         if (java.util.Objects.equals(method, "GET")) {
-            String query = this.urlencode(parameters);
+            String query = this.urlencode(params);
             if (!java.util.Objects.equals(query, "")) {
                 request = (request + ("?" + query));
             }
@@ -1167,9 +1063,9 @@ public class Bitflyer extends BitflyerApi {
             this.checkRequiredCredentials(true);
             String nonce = String.valueOf(this.nonce());
             String auth = ((nonce + method) + request);
-            if ((((long) (new ArrayList<String>(((Map<String, ?>) (parameters)).keySet())).size()) > (0L))) {
+            if ((((long) (new ArrayList<String>(((Map<String, ?>) (params)).keySet())).size()) > (0L))) {
                 if (!java.util.Objects.equals(method, "GET")) {
-                    String body = this.json(parameters);
+                    String body = this.json(params);
                     bodySigned = body;
                     auth = (auth + body);
                 }

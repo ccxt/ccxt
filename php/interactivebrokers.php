@@ -2432,7 +2432,7 @@ class interactivebrokers extends Exchange {
         return $this->parse_markets($markets);
     }
 
-    public function markets_endpoint_call(array $request, string $ep, mixed $defaultValue = null): array|null {
+    public function markets_endpoint_call(array $request, string $ep, mixed $defaultValue = null): ?array {
         $opts = $this->options['fetchMarkets'];
         $retries = $this->safe_integer($opts, 'endpointRetries', 3);
         $retryDelay = $this->safe_integer($opts, 'retryDelay', 1000);
@@ -2459,7 +2459,7 @@ class interactivebrokers extends Exchange {
         return null;
     }
 
-    public function ibkr_request_markets(array $request, string $ep): array|null {
+    public function ibkr_request_markets(array $request, string $ep): ?array {
         if ($ep === 'webapiGetV1ApiTrsrvSecdef') {
             return $this->webapiGetV1ApiTrsrvSecdef($request);
         } elseif ($ep === 'webapiPostV1ApiIserverScannerRun') {
@@ -2478,7 +2478,7 @@ class interactivebrokers extends Exchange {
         return null;
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         //
         //    {
         //        "conid": 479624278,
@@ -3264,7 +3264,7 @@ class interactivebrokers extends Exchange {
             $result = mb_substr($result, 1);
         }
         if (str_ends_with($result, '%')) {
-            $result = mb_substr($result, 0, strlen($result) - 1);
+            $result = mb_substr($result, 0, mb_strlen($result) - 1);
         }
         $multiplier = null;
         if (str_ends_with($result, 'K')) {
@@ -3275,7 +3275,7 @@ class interactivebrokers extends Exchange {
             $multiplier = '1000000000';
         }
         if ($multiplier !== null) {
-            return Precise::string_mul(mb_substr($result, 0, strlen($result) - 1), $multiplier);
+            return Precise::string_mul(mb_substr($result, 0, mb_strlen($result) - 1), $multiplier);
         }
         if ($result === '') {
             return null;

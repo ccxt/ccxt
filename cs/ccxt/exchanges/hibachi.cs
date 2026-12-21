@@ -10,11 +10,11 @@ public partial class hibachi : Exchange
         return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "id", "hibachi" }, { "name", "Hibachi" }, { "countries", new List<object>() { "US" } }, { "rateLimit", 100 }, { "userAgent", (this.userAgents != null && this.userAgents.ContainsKey("chrome") ? this.userAgents["chrome"] : null) }, { "certified", false }, { "pro", false }, { "dex", true }, { "has", new Dictionary<string, object>() { { "CORS", null }, { "spot", false }, { "margin", false }, { "swap", true }, { "future", false }, { "option", false }, { "addMargin", false }, { "cancelAllOrders", true }, { "cancelOrder", true }, { "cancelOrders", true }, { "cancelWithdraw", false }, { "closeAllPositions", false }, { "closePosition", false }, { "createConvertTrade", false }, { "createDepositAddress", false }, { "createMarketBuyOrderWithCost", false }, { "createMarketOrder", false }, { "createMarketOrderWithCost", false }, { "createMarketSellOrderWithCost", false }, { "createOrder", true }, { "createOrders", true }, { "createOrderWithTakeProfitAndStopLoss", false }, { "createReduceOnlyOrder", false }, { "createStopLimitOrder", false }, { "createStopLossOrder", false }, { "createStopMarketOrder", false }, { "createStopOrder", false }, { "createTakeProfitOrder", false }, { "createTrailingAmountOrder", false }, { "createTrailingPercentOrder", false }, { "createTriggerOrder", false }, { "editOrder", true }, { "editOrders", true }, { "fetchAccounts", false }, { "fetchBalance", true }, { "fetchCanceledOrders", true }, { "fetchClosedOrder", false }, { "fetchClosedOrders", true }, { "fetchConvertCurrencies", false }, { "fetchConvertQuote", false }, { "fetchCurrencies", false }, { "fetchDepositAddress", true }, { "fetchDeposits", true }, { "fetchDepositsWithdrawals", true }, { "fetchFundingHistory", false }, { "fetchFundingInterval", false }, { "fetchFundingIntervals", false }, { "fetchFundingRate", true }, { "fetchFundingRateHistory", true }, { "fetchFundingRates", false }, { "fetchIndexOHLCV", false }, { "fetchLedger", true }, { "fetchLeverage", false }, { "fetchMarginAdjustmentHistory", false }, { "fetchMarginMode", false }, { "fetchMarkets", true }, { "fetchMySettlementHistory", true }, { "fetchMyTrades", true }, { "fetchOHLCV", true }, { "fetchOpenInterest", true }, { "fetchOpenInterestHistory", false }, { "fetchOpenOrder", false }, { "fetchOpenOrders", true }, { "fetchOrder", true }, { "fetchOrderBook", true }, { "fetchOrders", false }, { "fetchOrdersByStatus", true }, { "fetchOrderTrades", false }, { "fetchPosition", false }, { "fetchPositionMode", false }, { "fetchPositions", true }, { "fetchPremiumIndexOHLCV", false }, { "fetchStatus", false }, { "fetchTicker", true }, { "fetchTickers", false }, { "fetchTime", true }, { "fetchTrades", true }, { "fetchTradingFee", false }, { "fetchTradingFees", true }, { "fetchTradingLimits", false }, { "fetchTransactions", "emulated" }, { "fetchTransfers", false }, { "fetchWithdrawals", true }, { "reduceMargin", false }, { "setLeverage", false }, { "setMargin", false }, { "setPositionMode", false }, { "transfer", false }, { "withdraw", true } } }, { "timeframes", new Dictionary<string, object>() { { "1m", "1min" }, { "5m", "5min" }, { "15m", "15min" }, { "1h", "1h" }, { "4h", "4h" }, { "1d", "1d" }, { "1w", "1w" } } }, { "urls", new Dictionary<string, object>() { { "logo", "https://github.com/user-attachments/assets/f267bf5b-5c6c-45e2-9ce4-fb0af8a9d9ab" }, { "api", new Dictionary<string, object>() { { "public", "https://data-api.hibachi.xyz" }, { "private", "https://api.hibachi.xyz" } } }, { "www", "https://www.hibachi.xyz/" }, { "doc", "https://api-doc.hibachi.xyz/" }, { "referral", new Dictionary<string, object>() { { "url", "https://hibachi.xyz/r/ZBL2YFWIHU" } } } } }, { "api", new Dictionary<string, object>() { { "public", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "market/exchange-info", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/inventory", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/data/prices", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/data/stats", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/data/trades", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/data/klines", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/data/open-interest", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/data/orderbook", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/data/funding-rates", new Dictionary<string, object>() { { "cost", 1 } } }, { "exchange/utc-timestamp", new Dictionary<string, object>() { { "cost", 1 } } } } } } }, { "private", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "capital/balance", new Dictionary<string, object>() { { "cost", 1 } } }, { "capital/history", new Dictionary<string, object>() { { "cost", 1 } } }, { "capital/deposit-info", new Dictionary<string, object>() { { "cost", 1 } } }, { "trade/account/info", new Dictionary<string, object>() { { "cost", 1 } } }, { "trade/account/trades", new Dictionary<string, object>() { { "cost", 1 } } }, { "trade/account/trading_history", new Dictionary<string, object>() { { "cost", 1 } } }, { "trade/account/settlements_history", new Dictionary<string, object>() { { "cost", 1 } } }, { "trade/orders", new Dictionary<string, object>() { { "cost", 1 } } }, { "trade/order", new Dictionary<string, object>() { { "cost", 1 } } }, { "trade/orders/history", new Dictionary<string, object>() { { "cost", 1 } } } } }, { "put", new Dictionary<string, object>() { { "trade/order", new Dictionary<string, object>() { { "cost", 1 } } } } }, { "delete", new Dictionary<string, object>() { { "trade/order", new Dictionary<string, object>() { { "cost", 1 } } }, { "trade/orders", new Dictionary<string, object>() { { "cost", 1 } } } } }, { "post", new Dictionary<string, object>() { { "trade/order", new Dictionary<string, object>() { { "cost", 1 } } }, { "trade/orders", new Dictionary<string, object>() { { "cost", 1 } } }, { "capital/withdraw", new Dictionary<string, object>() { { "cost", 1 } } }, { "capital/transfer", new Dictionary<string, object>() { { "cost", 1 } } }, { "trade/account/leverage", new Dictionary<string, object>() { { "cost", 1 } } } } } } } } }, { "requiredCredentials", new Dictionary<string, object>() { { "apiKey", true }, { "secret", false }, { "accountId", true }, { "privateKey", true } } }, { "fees", new Dictionary<string, object>() { { "trading", new Dictionary<string, object>() { { "tierBased", false }, { "percentage", true }, { "maker", this.parseNumber("0.00015") }, { "taker", this.parseNumber("0.00045") } } } } }, { "currencies", this.hardcodedCurrencies() }, { "options", new Dictionary<string, object>() {} }, { "features", new Dictionary<string, object>() { { "default", new Dictionary<string, object>() { { "sandbox", false }, { "createOrder", new Dictionary<string, object>() { { "marginMode", false }, { "triggerPrice", true }, { "triggerPriceType", null }, { "triggerDirection", null }, { "stopLossPrice", false }, { "takeProfitPrice", false }, { "attachedStopLossTakeProfit", null }, { "timeInForce", new Dictionary<string, object>() { { "IOC", true }, { "FOK", false }, { "PO", true }, { "GTD", false } } }, { "hedged", false }, { "trailing", false }, { "leverage", false }, { "marketBuyByCost", false }, { "marketBuyRequiresPrice", false }, { "selfTradePrevention", false }, { "iceberg", false } } }, { "createOrders", null }, { "fetchMyTrades", new Dictionary<string, object>() { { "marginMode", false }, { "limit", null }, { "daysBack", null }, { "untilDays", null }, { "symbolRequired", false } } }, { "fetchOrder", new Dictionary<string, object>() { { "marginMode", false }, { "trigger", false }, { "trailing", false }, { "symbolRequired", false } } }, { "fetchOpenOrders", new Dictionary<string, object>() { { "marginMode", false }, { "limit", null }, { "trigger", false }, { "trailing", false }, { "symbolRequired", false } } }, { "fetchOrders", null }, { "fetchClosedOrders", null }, { "fetchOHLCV", new Dictionary<string, object>() { { "limit", null } } } } }, { "swap", new Dictionary<string, object>() { { "linear", new Dictionary<string, object>() { { "extends", "default" } } }, { "inverse", null } } }, { "future", new Dictionary<string, object>() { { "linear", new Dictionary<string, object>() { { "extends", "default" } } }, { "inverse", null } } } } }, { "commonCurrencies", new Dictionary<string, object>() {} }, { "exceptions", new Dictionary<string, object>() { { "exact", new Dictionary<string, object>() { { "2", typeof(BadRequest) }, { "3", typeof(OrderNotFound) }, { "4", typeof(BadRequest) } } }, { "broad", new Dictionary<string, object>() {} } } }, { "precisionMode", TICK_SIZE } });
     }
 
-    public virtual double? getAccountId()
+    public virtual Int64? getAccountId()
     {
         this.checkRequiredCredentials();
         Int64? id = this.parseToInt(this.accountId);
-        return ((double?)id);
+        return id;
     }
 
     public override Dictionary<string, object> parseMarket(object market)
@@ -420,7 +420,7 @@ public partial class hibachi : Exchange
         double? takerFeeRate = this.safeNumber(response, "tradeTakerFeeRate");
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         List<object> symbols = this.symbols;
-        for (int i = 0; i < (symbols).Count; i++)
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbols[i]);
             result[symbol] = new Dictionary<string, object>() { { "info", response }, { "symbol", symbol }, { "maker", makerFeeRate }, { "taker", takerFeeRate }, { "percentage", true } };
@@ -428,7 +428,7 @@ public partial class hibachi : Exchange
         return new ccxt.TradingFees(result);
     }
 
-    public virtual byte[] orderMessage(IDictionary<string, object> market, double nonce, double feeRate, string type, string side, double? amount, double? price = null)
+    public virtual byte[] orderMessage(IDictionary<string, object> market, Int64? nonce, double feeRate, string type, string side, double? amount, double? price = null)
     {
         Int64? sideInternal = 0L;
         if ((side == "sell"))
@@ -475,14 +475,13 @@ public partial class hibachi : Exchange
             string priceInternal = Precise.stringDiv(Precise.stringDiv(Precise.stringMul(Precise.stringMul(priceStr, priceFactor), ("1e" + this.safeString(info, "settlementDecimals", ""))), underlying), one, 0);
             string price16 = this.intToBase16(this.parseToInt(priceInternal));
             string pricePadded = (price16).PadLeft(16, ("0")[0]);
-            // @ts-expect-error
             encodedPrice = this.base16ToBinary(pricePadded);
         }
         byte[] message = this.binaryConcat(encodedNonce, encodedMarketId, encodedQuantity, encodedSide, encodedPrice, encodedFeeRate);
         return message;
     }
 
-    public virtual Dictionary<string, object> createOrderRequest(double nonce, string symbol, string type, string side, double? amount, double? price = null, IDictionary<string, object> parameters = null)
+    public virtual Dictionary<string, object> createOrderRequest(Int64? nonce, string symbol, string type, string side, double? amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((type == null))
@@ -561,7 +560,7 @@ public partial class hibachi : Exchange
             await this.loadMarkets();
         }
         Int64? nonce = this.incrementingNonce();
-        Dictionary<string, object> request = this.createOrderRequest(((double)(nonce ?? 0L)), symbol, type, side, amount, price, parameters);
+        Dictionary<string, object> request = this.createOrderRequest(nonce, symbol, type, side, amount, price, parameters);
         request["accountId"] = this.getAccountId();
         Dictionary<string, object> response = await this.privatePostTradeOrder(request);
         //
@@ -591,7 +590,7 @@ public partial class hibachi : Exchange
         Int64? nonceValue = this.incrementingNonce();
         Int64? nonce = this.parseToInt(nonceValue);
         List<object> requestOrders = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string symbol = this.safeString(rawOrder, "symbol");
@@ -600,7 +599,7 @@ public partial class hibachi : Exchange
             double? amount = this.safeNumber(rawOrder, "amount");
             double? price = this.safeNumber(rawOrder, "price");
             IDictionary<string, object> orderParams = this.safeDict(rawOrder, "params", new Dictionary<string, object>() {});
-            Dictionary<string, object> orderRequest = this.createOrderRequest(((double)((nonce ?? 0L) + i)), symbol, type, side, amount, price, orderParams);
+            Dictionary<string, object> orderRequest = this.createOrderRequest(((nonce ?? 0L) + i), symbol, type, side, amount, price, orderParams);
             orderRequest["action"] = "place";
             requestOrders.Add(orderRequest);
         }
@@ -619,7 +618,7 @@ public partial class hibachi : Exchange
         return ret;
     }
 
-    public virtual Dictionary<string, object> editOrderRequest(double nonce, string id, string symbol, string type, string side, double? amount = null, double? price = null, IDictionary<string, object> parameters = null)
+    public virtual Dictionary<string, object> editOrderRequest(Int64? nonce, string id, string symbol, string type, string side, double? amount = null, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((type == null))
@@ -662,7 +661,7 @@ public partial class hibachi : Exchange
             await this.loadMarkets();
         }
         Int64? nonce = this.incrementingNonce();
-        Dictionary<string, object> request = this.editOrderRequest(((double)(nonce ?? 0L)), id, symbol, type, side, amount, price, parameters);
+        Dictionary<string, object> request = this.editOrderRequest(nonce, id, symbol, type, side, amount, price, parameters);
         request["accountId"] = this.getAccountId();
         await this.privatePutTradeOrder(request);
         // At this time the response body is empty. A 200 response means the update request is accepted and sent to process
@@ -691,7 +690,7 @@ public partial class hibachi : Exchange
         Int64? nonceValue = this.incrementingNonce();
         Int64? nonce = this.parseToInt(nonceValue);
         List<object> requestOrders = new List<object>();
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             IDictionary<string, object> rawOrder = this.safeDict(orders, i);
             string id = this.safeString(rawOrder, "id");
@@ -701,7 +700,7 @@ public partial class hibachi : Exchange
             double? amount = this.safeNumber(rawOrder, "amount");
             double? price = this.safeNumber(rawOrder, "price");
             IDictionary<string, object> orderParams = this.safeDict(rawOrder, "params", new Dictionary<string, object>() {});
-            Dictionary<string, object> orderRequest = this.editOrderRequest(((double)((nonce ?? 0L) + i)), id, symbol, type, side, amount, price, orderParams);
+            Dictionary<string, object> orderRequest = this.editOrderRequest(((nonce ?? 0L) + i), id, symbol, type, side, amount, price, orderParams);
             orderRequest["action"] = "modify";
             requestOrders.Add(orderRequest);
         }
@@ -767,7 +766,7 @@ public partial class hibachi : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         List<object> orders = new List<object>();
-        for (int i = 0; i < (ids).Count; i++)
+        for (int i = 0; i < ((ids)?.Count ?? 0); i++)
         {
             Dictionary<string, object> orderRequest = this.cancelOrderRequest(this.safeString(ids, i, ""));
             orderRequest["action"] = "cancel";
@@ -1145,9 +1144,7 @@ public partial class hibachi : Exchange
         {
             request["startTime"] = since;
         }
-        (Int64?, object) _tuple2 = this.handleOptionIntegerAndParams(parameters, "fetchOrdersByStatus", "until");
-        Int64? until = _tuple2.Item1;
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple2.Item2);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleOptionIntegerAndParams(parameters, "fetchOrdersByStatus", "until");
         if ((until != null))
         {
             request["endTime"] = until;
@@ -1201,7 +1198,7 @@ public partial class hibachi : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         List<ccxt.Order> orders = await this.FetchOrdersByStatus("filled", symbol, since, limit, parameters);
-        List<ccxt.Order> filtered = ccxt.BaseExchange.ToOrderList(this.filterBy(ccxt.BaseExchange.FromOrderList(orders), "status", "closed"));
+        List<ccxt.Order> filtered = this.filterOrdersByStatus(orders, "closed");
         return this.filterBySinceLimit(filtered, since, limit);
     }
 
@@ -1222,7 +1219,7 @@ public partial class hibachi : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         List<ccxt.Order> orders = await this.FetchOrdersByStatus(null, symbol, since, limit, parameters);
-        List<ccxt.Order> filtered = ccxt.BaseExchange.ToOrderList(this.filterBy(ccxt.BaseExchange.FromOrderList(orders), "status", "canceled"));
+        List<ccxt.Order> filtered = this.filterOrdersByStatus(orders, "canceled");
         return this.filterBySinceLimit(filtered, since, limit);
     }
 
@@ -1254,9 +1251,7 @@ public partial class hibachi : Exchange
         {
             request["fromMs"] = since;
         }
-        (Int64?, object) _tuple3 = this.handleOptionIntegerAndParams(parameters, "fetchOHLCV", "until");
-        Int64? until = _tuple3.Item1;
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple3.Item2);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleOptionIntegerAndParams(parameters, "fetchOHLCV", "until");
         if ((until != null))
         {
             request["toMs"] = until;
@@ -1751,7 +1746,7 @@ public partial class hibachi : Exchange
     public virtual List<Dictionary<string, object>> parseSettlements(IList<object> settlements, IDictionary<string, object> market = null)
     {
         List<Dictionary<string, object>> result = new List<Dictionary<string, object>>();
-        for (int i = 0; i < (settlements).Count; i++)
+        for (int i = 0; i < ((settlements)?.Count ?? 0); i++)
         {
             Dictionary<string, object> settlementRow = this.extend(new Dictionary<string, object>() {}, settlements[i]);
             result.Add(this.parseSettlement(settlementRow, market));
@@ -1792,9 +1787,7 @@ public partial class hibachi : Exchange
         {
             request["limit"] = limit;
         }
-        (Int64?, object) _tuple4 = this.handleOptionIntegerAndParams(parameters, "fetchMySettlementHistory", "until");
-        Int64? until = _tuple4.Item1;
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple4.Item2);
+        (Int64? until, IDictionary<string, object> paramsUntil) = this.handleOptionIntegerAndParams(parameters, "fetchMySettlementHistory", "until");
         if ((until != null))
         {
             request["endTime"] = this.parseToInt((((double)(until ?? 0L)) / 1000.0));
@@ -1895,13 +1888,14 @@ public partial class hibachi : Exchange
         //     "markPrice": "3514.288858",
         //     "spotPrice": "3514.715000",
         //     "symbol": "ETH/USDT-P",
+        //     "timestampMs": 1712707190000,
         //     "tradePrice": "2372.746570"
         // }
         //
         IDictionary<string, object> funding = this.safeDict(response, "fundingRateEstimation", new Dictionary<string, object>() {});
-        Int64 timestamp = this.milliseconds();
+        Int64? timestamp = this.safeInteger(response, "timestampMs");
         Int64? nextFundingTimestamp = this.safeIntegerProduct(funding, "nextFundingTimestamp", 1000);
-        return new ccxt.FundingRate(new Dictionary<string, object>() { { "info", funding }, { "symbol", (market != null && market.ContainsKey("symbol") ? market["symbol"] : null) }, { "markPrice", null }, { "indexPrice", null }, { "interestRate", this.parseNumber("0") }, { "estimatedSettlePrice", null }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "fundingRate", this.safeNumber(funding, "estimatedFundingRate") }, { "fundingTimestamp", nextFundingTimestamp }, { "fundingDatetime", this.iso8601(nextFundingTimestamp) }, { "nextFundingRate", null }, { "nextFundingTimestamp", null }, { "nextFundingDatetime", null }, { "previousFundingRate", null }, { "previousFundingTimestamp", null }, { "previousFundingDatetime", null }, { "interval", "8h" } });
+        return new ccxt.FundingRate(new Dictionary<string, object>() { { "info", response }, { "symbol", (market != null && market.ContainsKey("symbol") ? market["symbol"] : null) }, { "markPrice", this.safeNumber(response, "markPrice") }, { "indexPrice", this.safeNumber(response, "spotPrice") }, { "interestRate", this.parseNumber("0") }, { "estimatedSettlePrice", null }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "fundingRate", this.safeNumber(funding, "estimatedFundingRate") }, { "fundingTimestamp", nextFundingTimestamp }, { "fundingDatetime", this.iso8601(nextFundingTimestamp) }, { "nextFundingRate", null }, { "nextFundingTimestamp", null }, { "nextFundingDatetime", null }, { "previousFundingRate", null }, { "previousFundingTimestamp", null }, { "previousFundingDatetime", null }, { "interval", "1h" } });
     }
 
     /**

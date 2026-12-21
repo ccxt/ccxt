@@ -618,7 +618,7 @@ public partial class alpaca : ccxt.alpaca
 
     public virtual void handleCryptoMessage(WebSocketClient client, IList<object> message)
     {
-        for (int i = 0; i < (message).Count; i++)
+        for (int i = 0; i < ((message)?.Count ?? 0); i++)
         {
             IDictionary<string, object> data = this.safeDict(message, i, new Dictionary<string, object>() {});
             string T = this.safeString(data, "T");

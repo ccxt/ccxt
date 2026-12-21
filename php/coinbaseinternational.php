@@ -818,7 +818,7 @@ class coinbaseinternational extends Exchange {
         return $this->parse_markets($instruments);
     }
 
-    public function parse_market(array $market): array {
+    public function parse_market(array $market): ?array {
         $instrumentName = $this->safe_string($market, 'instrument_name', '');
         $lowercaseId = $this->safe_string_lower($market, 'instrument_name');
         $baseId = $this->safe_string($market, 'base_currency');
@@ -3614,7 +3614,7 @@ class coinbaseinternational extends Exchange {
             return false;
         }
         $useV2CloudApiKey = $this->safe_bool($this->options, 'v2CloudAPiKey', false);
-        return (strlen($this->secret) === 88) || $useV2CloudApiKey || str_ends_with($this->secret, '=');
+        return (mb_strlen($this->secret) === 88) || $useV2CloudApiKey || str_ends_with($this->secret, '=');
     }
 
     public function handle_route_and_params(string $methodName, $params = array()): array {
@@ -3682,7 +3682,7 @@ class coinbaseinternational extends Exchange {
         if ((mb_strpos($this->apiKey, 'organizations/') !== false) || (mb_strpos($this->secret, 'BEGIN') !== false) || $this->is_eddsa_secret()) {
             return false;
         }
-        return (strlen($this->apiKey) === 8) && (strlen($this->secret) === 43);
+        return (mb_strlen($this->apiKey) === 8) && (mb_strlen($this->secret) === 43);
     }
 
     public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {

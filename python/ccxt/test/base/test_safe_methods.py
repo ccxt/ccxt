@@ -420,6 +420,73 @@ def test_safe_bool():
     assert exchange.safe_bool_n(input_dict, ['a', 'b', 'bool']) is True
     assert exchange.safe_bool_n(input_list, [3, 2, 1]) is None
 
+def test_normalization_shortcuts():
+    exchange = ccxt.Exchange({
+        'id': 'sampleexchange',
+    })
+    trade_input = {
+        'price': '2.5',
+        'amount': '4.1',
+    }
+    trade = exchange.safe_trade(trade_input)
+    assert exchange.safe_number(trade, 'cost') == 10.25
+    fee = exchange.safe_dict(trade, 'fee')
+    # Typed wrappers may represent an empty fee as null.
+    assert exchange.safe_number(fee, 'cost') is None
+    assert exchange.safe_string(fee, 'currency') is None
+    trade_fees = exchange.safe_list(trade, 'fees')
+    assert trade_fees is not None
+    assert exchange.is_empty(trade_fees)
+    with_fee_input = {
+        'cost': '7.5',
+        'fee': {
+            'cost': '0.5',
+            'currency': 'USD',
+        },
+    }
+    with_fee = exchange.safe_trade(with_fee_input)
+    assert exchange.safe_number(with_fee, 'cost') == 7.5
+    fees = exchange.safe_list(with_fee, 'fees')
+    single_fee = exchange.safe_dict(fees, 0)
+    assert exchange.safe_number(single_fee, 'cost') == 0.5
+    order_input = {
+        'type': 'market',
+        'filled': '2',
+        'average': '3.25',
+        'trades': [],
+    }
+    order = exchange.safe_order(order_input)
+    assert exchange.safe_number(order, 'cost') == 6.5
+    assert exchange.safe_string(order, 'timeInForce') == 'IOC'
+    order_trades = exchange.safe_list(order, 'trades')
+    order_fees = exchange.safe_list(order, 'fees')
+    assert order_trades is not None
+    assert order_fees is not None
+    assert exchange.is_empty(order_trades)
+    assert exchange.is_empty(order_fees)
+    triggered_input = {
+        'type': 'market',
+        'triggerPrice': '25.5',
+        'fee': {
+            'cost': '1.5',
+        },
+    }
+    triggered = exchange.safe_order(triggered_input)
+    assert exchange.safe_string(triggered, 'timeInForce') is None
+    assert exchange.safe_number(triggered, 'triggerPrice') == 25.5
+    triggered_fees = exchange.safe_list(triggered, 'fees')
+    triggered_fee = exchange.safe_dict(triggered_fees, 0)
+    assert exchange.safe_number(triggered_fee, 'cost') == 1.5
+    ticker_input = {
+        'last': '12.5',
+        'baseVolume': '10',
+        'symbol': 'BTC/USD',
+    }
+    ticker = exchange.safe_ticker(ticker_input)
+    assert exchange.safe_number(ticker, 'vwap') is None
+    assert exchange.safe_number(ticker, 'last') == 12.5
+    assert exchange.safe_string(ticker, 'symbol') == 'BTC/USD'
+
 def test_cache_safe_calls():
     exchange = ccxt.Exchange({
         'id': 'sampleex',
@@ -521,3 +588,4 @@ def test_safe_methods():
     test_safe_number()
     test_safe_bool()
     test_cache_safe_calls()
+    test_normalization_shortcuts()

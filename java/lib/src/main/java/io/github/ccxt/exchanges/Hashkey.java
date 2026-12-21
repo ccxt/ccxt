@@ -37,7 +37,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Hashkey extends HashkeyApi {
     public Hashkey() {
@@ -53,20 +52,17 @@ public class Hashkey extends HashkeyApi {
     }
 
     /**
-     * @method
-     * @name hashkey#fetchTime
      * @description fetches the current integer timestamp in milliseconds from the exchange server
      * @see https://hashkeyglobal-apidoc.readme.io/reference/check-server-time
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters)).thenApply(res -> (res instanceof Number n) ? n.longValue() : null);
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(params));
     }
 
-    private Object fetchTimeCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetApiV1Time(parameters)).join();
+    private Long fetchTimeCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetApiV1Time(params)).join();
         //
         //     {
         //         "serverTime": 1721661553214
@@ -76,20 +72,16 @@ public class Hashkey extends HashkeyApi {
     }
 
     /**
-     * @method
-     * @name hashkey#fetchStatus
      * @description the latest known information on the availability of the exchange API
      * @see https://hashkeyglobal-apidoc.readme.io/reference/test-connectivity
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
      */
-    public CompletableFuture<Status> fetchStatus(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(parameters)).thenApply(Status::new);
+    public CompletableFuture<Status> fetchStatus(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(params));
     }
 
-    private Object fetchStatusCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetApiV1Ping(parameters)).join();
+    private Status fetchStatusCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetApiV1Ping(params)).join();
         //
         // {}
         //
@@ -99,26 +91,22 @@ public class Hashkey extends HashkeyApi {
         _m0.put("eta", null);
         _m0.put("url", null);
         _m0.put("info", response);
-        return _m0;
+        return new Status(_m0);
     }
 
     /**
-     * @method
-     * @name hashkey#fetchMarkets
      * @description retrieves data on all markets for the exchange
      * @see https://hashkeyglobal-apidoc.readme.io/reference/exchangeinfo
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.symbol] the id of the market to fetch
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters)).thenApply(res -> (List<Object>) res);
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private Object fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> response = (this.publicGetApiV1ExchangeInfo(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetApiV1ExchangeInfo(this.extend(request, params))).join();
         //
         //     {
         //         "timezone": "UTC",
@@ -294,8 +282,8 @@ public class Hashkey extends HashkeyApi {
         //         ]
         //     }
         //
-        List<Object> spotMarkets = (List<Object>) (Object) (this.safeList(response, "symbols", new ArrayList<Object>()));
-        List<Object> swapMarkets = (List<Object>) (Object) (this.safeList(response, "contracts", new ArrayList<Object>()));
+        List<Object> spotMarkets = this.safeList(response, "symbols", new ArrayList<Object>());
+        List<Object> swapMarkets = this.safeList(response, "contracts", new ArrayList<Object>());
         List<Object> markets = this.arrayConcat(spotMarkets, swapMarkets);
         if (this.isEmpty(markets)) {
             markets = new ArrayList<Object>(Arrays.asList(response));
@@ -487,7 +475,7 @@ public class Hashkey extends HashkeyApi {
                 subType = "linear";
             }
         }
-        List<Object> filtersList = (List<Object>) (Object) (this.safeList(market, "filters", new ArrayList<Object>()));
+        List<Object> filtersList = this.safeList(market, "filters", new ArrayList<Object>());
         Map<String, Object> filters = this.indexBy(filtersList, "filterType");
         Map<String, Object> priceFilter = this.safeDict(filters, "PRICE_FILTER", new HashMap<String, Object>());
         Map<String, Object> amountFilter = this.safeDict(filters, "LOT_SIZE", new HashMap<String, Object>());
@@ -503,11 +491,11 @@ public class Hashkey extends HashkeyApi {
             amountPrecisionString = Precise.stringDiv(amountPrecisionString, contractSizeString);
             amountMinLimitString = Precise.stringDiv(amountMinLimitString, contractSizeString);
             amountMaxLimitString = Precise.stringDiv(amountMaxLimitString, contractSizeString);
-            List<Object> riskLimits = (List<Object>) (Object) (this.safeList(market, "riskLimits", (List<Object>) null));
+            List<Object> riskLimits = this.safeList(market, "riskLimits", null);
             if (((riskLimits) != null)) {
-                Map<String, Object> first = this.safeDict(riskLimits, 0L, (Map<String, Object>) null);
+                Map<String, Object> first = this.safeDict(riskLimits, 0L, null);
                 Long arrayLength = Long.valueOf((long) (riskLimits).size());
-                Map<String, Object> last = this.safeDict(riskLimits, (java.util.Objects.requireNonNullElse(arrayLength, 0L).longValue() - 1L), (Map<String, Object>) null);
+                Map<String, Object> last = this.safeDict(riskLimits, (java.util.Objects.requireNonNullElse(arrayLength, 0L).longValue() - 1L), null);
                 String minInitialMargin = this.safeString(first, "initialMargin");
                 String maxInitialMargin = this.safeString(last, "initialMargin");
                 if (Precise.stringGt(minInitialMargin, maxInitialMargin)) {
@@ -524,7 +512,7 @@ public class Hashkey extends HashkeyApi {
         if (Boolean.TRUE.equals(isSpot)) {
             feeKey = "spot";
         }
-        Map<String, Object> fees = this.safeDict(tradingFees, feeKey, (Map<String, Object>) null);
+        Map<String, Object> fees = this.safeDict(tradingFees, feeKey, null);
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("id", marketId);
         _m0.put("symbol", symbol);
@@ -583,21 +571,18 @@ public class Hashkey extends HashkeyApi {
     }
 
     /**
-     * @method
-     * @name hashkey#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://hashkeyglobal-apidoc.readme.io/reference/exchangeinfo
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Object fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicGetApiV1ExchangeInfo(parameters)).join();
-        List<Object> coins = (List<Object>) (Object) (this.safeList(response, "coins", new ArrayList<Object>()));
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetApiV1ExchangeInfo(params)).join();
+        List<Object> coins = this.safeList(response, "coins", new ArrayList<Object>());
         //
         //     {
         //         ...
@@ -631,7 +616,7 @@ public class Hashkey extends HashkeyApi {
     public io.github.ccxt.types.CurrencyInterface parseCurrency(Object rawCurrency) {
         String currencyId = this.safeString(rawCurrency, "coinId");
         String code = this.safeCurrencyCode(currencyId, null);
-        List<Object> networks = (List<Object>) (Object) (this.safeList(rawCurrency, "chainTypes", (List<Object>) null));
+        List<Object> networks = this.safeList(rawCurrency, "chainTypes", null);
         Map<String, Object> parsedNetworks = new HashMap<String, Object>();
         for (int j = 0; j < (int) ((long) (networks).size()); j++) {
             Object network = ((networks) == null || (j) < 0 || (j) >= (networks).size() ? null : (networks).get(j));
@@ -691,21 +676,16 @@ public class Hashkey extends HashkeyApi {
     }
 
     /**
-     * @method
-     * @name hashkey#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-order-book
-     * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] the maximum amount of order book entries to return (maximum value is 200)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -715,7 +695,7 @@ public class Hashkey extends HashkeyApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        Map<String, Object> response = (this.publicGetQuoteV1Depth(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicGetQuoteV1Depth(this.extend(request, params))).join();
         //
         //     {
         //         "t": 1721681436393,
@@ -732,26 +712,20 @@ public class Hashkey extends HashkeyApi {
         //     }
         //
         Long timestamp = this.safeInteger(response, "t");
-        return this.parseOrderBook(response, symbol, timestamp, "b", "a", null, null, null);
+        return new OrderBook(this.parseOrderBook(response, symbol, timestamp, "b", "a", null, null, null));
     }
 
     /**
-     * @method
-     * @name hashkey#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-recent-trade-list
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
      * @param {int} [limit] the maximum amount of trades to fetch (maximum value is 100)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -761,7 +735,7 @@ public class Hashkey extends HashkeyApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        List<Object> response = (this.publicGetQuoteV1Trades(this.extend(request, parameters))).join();
+        List<Object> response = (this.publicGetQuoteV1Trades(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -773,20 +747,16 @@ public class Hashkey extends HashkeyApi {
         //         ...
         //     ]
         //
-        return this.parseTrades(response, market, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseTrades(response, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name hashkey#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-account-trade-list
      * @see https://hashkeyglobal-apidoc.readme.io/reference/query-futures-trades
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-sub-account-user
      * @param {string} symbol *is mandatory for swap markets* unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
      * @param {int} [limit] the maximum amount of trades to fetch (default 200, max 500)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'spot' or 'swap' - the type of the market to fetch trades for (default 'spot')
      * @param {int} [params.until] the latest time in ms to fetch trades for, only supports the last 30 days timeframe
      * @param {string} [params.fromId] srarting trade id
@@ -795,22 +765,22 @@ public class Hashkey extends HashkeyApi {
      * @param {string} [params.accountId] account id to fetch the orders from
      * @returns {Trade[]} a list of [trade structures]{@link https://github.com/ccxt/ccxt/wiki/Manual#trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String methodName = "fetchMyTrades";
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams(methodName, market, parameters, null);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams(methodName, market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if (((since) != null)) {
@@ -865,7 +835,7 @@ public class Hashkey extends HashkeyApi {
             //         ...
             //     ]
             //
-            return this.parseTrades(response, market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseTrades(response, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
         } else if (java.util.Objects.equals(marketType, "swap")) {
             if (((symbol) == null)) {
                 throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a symbol argument for swap markets"));
@@ -874,7 +844,7 @@ public class Hashkey extends HashkeyApi {
             if (((accountId) != null)) {
                 (request).put("subAccountId", accountId);
                 List<Object> response2 = (this.privateGetApiV1FuturesSubAccountUserTrades(this.extend(request, paramsAccountId))).join();
-                return this.parseTrades(response2, market, since, limit, new HashMap<String, Object>());
+                return BaseExchange.toArray(this.parseTrades(response2, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
             } else {
                 List<Object> response3 = (this.privateGetApiV1FuturesUserTrades(this.extend(request, paramsAccountId))).join();
                 //
@@ -896,7 +866,7 @@ public class Hashkey extends HashkeyApi {
                 //         }
                 //     ]
                 //
-                return this.parseTrades(response3, market, since, limit, new HashMap<String, Object>());
+                return BaseExchange.toArray(this.parseTrades(response3, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
             }
         } else {
             throw new NotSupported((((((this.id + " ") + methodName) + "() is not supported for ") + marketType) + " type of markets"));
@@ -981,8 +951,8 @@ public class Hashkey extends HashkeyApi {
         }
         String feeCost = this.safeString(trade, "commission");
         String feeCurrncyId = this.safeString(trade, "commissionAsset");
-        Map<String, Object> feeInfo = this.safeDict(trade, "fee", (Map<String, Object>) null);
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> feeInfo = this.safeDict(trade, "fee", null);
+        Map<String, Object> fee = null;
         if (((feeInfo) != null)) {
             feeCost = this.safeString(feeInfo, "fee");
             feeCurrncyId = this.safeString(feeInfo, "feeCoinId");
@@ -1011,35 +981,28 @@ public class Hashkey extends HashkeyApi {
     }
 
     /**
-     * @method
-     * @name hashkey#fetchOHLCV
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-kline
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest candle to fetch
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String methodName = "fetchOHLCV";
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, methodName, "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, methodName, "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 1000L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 1000L)).join()), OHLCV.class, OHLCV::new);
         }
         Map<String, Object> market = this.market(symbol);
         String timeframeValue = this.safeString(this.timeframes, timeframe, timeframe);
@@ -1075,8 +1038,8 @@ public class Hashkey extends HashkeyApi {
         //         ...
         //     ]
         //
-        List<Object> ohlcvs = (List<Object>) (Object) (this.toArray(response));
-        return this.parseOHLCVs(ohlcvs, market, timeframeValue, since, limit, false);
+        List<Object> ohlcvs = this.toArray(response);
+        return BaseExchange.toArray(this.parseOHLCVs(ohlcvs, market, timeframeValue, since, limit, false), OHLCV.class, OHLCV::new);
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -1097,27 +1060,22 @@ public class Hashkey extends HashkeyApi {
     }
 
     /**
-     * @method
-     * @name hashkey#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-24hr-ticker-price-change
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        List<Object> response = (this.publicGetQuoteV1Ticker24hr(this.extend(request, parameters))).join();
+        List<Object> response = (this.publicGetQuoteV1Ticker24hr(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -1135,30 +1093,26 @@ public class Hashkey extends HashkeyApi {
         //     ]
         //
         Map<String, Object> ticker = this.safeDict(response, 0L, new HashMap<String, Object>());
-        return this.parseTicker(ticker, market);
+        return new Ticker(this.parseTicker(ticker, market));
     }
 
     /**
-     * @method
-     * @name hashkey#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-24hr-ticker-price-change
      * @param {string[]} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        List<Object> response = (this.publicGetQuoteV1Ticker24hr(parameters)).join();
-        return this.parseTickers(response, symbolsNormalized, new HashMap<String, Object>());
+        List<Object> response = (this.publicGetQuoteV1Ticker24hr(params)).join();
+        return new Tickers(this.parseTickers(response, symbolsNormalized, new HashMap<String, Object>()));
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
@@ -1212,27 +1166,24 @@ public class Hashkey extends HashkeyApi {
     }
 
     /**
-     * @method
-     * @name hashkey#fetchLastPrices
      * @description fetches the last price for multiple markets
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-symbol-price-ticker
      * @param {string[]} [symbols] unified symbols of the markets to fetch the last prices
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.symbol] the id of the market to fetch last price for
      * @returns {object} a dictionary of lastprices structures
      */
-    public CompletableFuture<LastPrices> fetchLastPrices(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLastPricesCore(symbols, parameters)).thenApply(LastPrices::new);
+    public CompletableFuture<LastPrices> fetchLastPrices(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLastPricesCore(symbols, params));
     }
 
-    private Object fetchLastPricesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private LastPrices fetchLastPricesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         Map<String, Object> request = new HashMap<String, Object>();
-        List<Object> response = (this.publicGetQuoteV1TickerPrice(this.extend(request, parameters))).join();
+        List<Object> response = (this.publicGetQuoteV1TickerPrice(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -1242,7 +1193,7 @@ public class Hashkey extends HashkeyApi {
         //         ...
         //     ]
         //
-        return this.parseLastPrices(response, symbolsNormalized, new HashMap<String, Object>());
+        return new LastPrices(this.parseLastPrices(response, symbolsNormalized, new HashMap<String, Object>()));
     }
 
     public Map<String, Object> parseLastPrice(Map<String, Object> entry, Map<String, Object> market) {
@@ -1252,36 +1203,31 @@ public class Hashkey extends HashkeyApi {
         _m0.put("symbol", ((marketResolved) == null ? null : (marketResolved).get("symbol")));
         _m0.put("timestamp", null);
         _m0.put("datetime", null);
-        Number _num1 = (Number) (this.safeNumberOmitZero(entry, "p", null));
-        _m0.put("price", ((_num1) == null ? null : Double.valueOf((_num1).doubleValue())));
+        _m0.put("price", ((this.safeNumberOmitZero(entry, "p", null)) instanceof Number _n1 ? Double.valueOf(_n1.doubleValue()) : null));
         _m0.put("side", null);
         _m0.put("info", entry);
         return _m0;
     }
 
     /**
-     * @method
-     * @name hashkey#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-account-information
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.accountId] account ID, for Master Key only
      * @param {string} [params.type] 'spot' or 'swap' - the type of the market to fetch balance for (default 'spot')
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         String methodName = "fetchBalance";
         String marketType = "spot";
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams(methodName, (Map<String, Object>) null, parameters, marketType);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams(methodName, null, params, marketType);
         String marketTypeOption = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if (java.util.Objects.equals(marketTypeOption, "swap")) {
@@ -1299,7 +1245,7 @@ public class Hashkey extends HashkeyApi {
             //     ]
             //
             Map<String, Object> balance = this.safeDict(response, 0L, new HashMap<String, Object>());
-            return this.parseSwapBalance(balance);
+            return new Balances(this.parseSwapBalance(balance));
         } else if (java.util.Objects.equals(marketTypeOption, "spot")) {
             Map<String, Object> response2 = (this.privateGetApiV1Account(this.extend(request, paramsMarketType))).join();
             //
@@ -1318,7 +1264,7 @@ public class Hashkey extends HashkeyApi {
             //         "userId": "1732885739572845312"
             //     }
             //
-            return this.parseBalance(response2);
+            return new Balances(this.parseBalance(response2));
         } else {
             throw new NotSupported((((((this.id + " ") + methodName) + "() is not supported for ") + marketTypeOption) + " type of markets"));
         }
@@ -1343,9 +1289,9 @@ public class Hashkey extends HashkeyApi {
         //
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", balance);
-        List<Object> balances = (List<Object>) (Object) (this.safeList(balance, "balances", new ArrayList<Object>()));
+        List<Object> balances = this.safeList(balance, "balances", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (balances).size()); i++) {
-            Map<String, Object> balanceEntry = this.safeDict(balances, i, (Map<String, Object>) null);
+            Map<String, Object> balanceEntry = this.safeDict(balances, i, null);
             String code = this.safeCurrencyCode(this.safeString(balanceEntry, "asset"), null);
             Map<String, Object> account = this.account();
             (account).put("total", this.safeString(balanceEntry, "total"));
@@ -1385,28 +1331,24 @@ public class Hashkey extends HashkeyApi {
     }
 
     /**
-     * @method
-     * @name hashkey#fetchDepositAddress
      * @description fetch the deposit address for a currency associated with this account
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-deposit-address
      * @param {string} code unified currency code (default is 'USDT')
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.network] network for fetch deposit address (default is 'ERC20')
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("coin", ((currency) == null ? null : (currency).get("id")));
-        List<?> _arr0 = (List<?>) (this.handleNetworkCodeAndParams(parameters));
+        List<?> _arr0 = (List<?>) (this.handleNetworkCodeAndParams(params));
         String networkCodeInParams = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsNetworkCode = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         String networkCode = networkCodeInParams;
@@ -1429,7 +1371,7 @@ public class Hashkey extends HashkeyApi {
         //
         Map<String, Object> depositAddress = this.parseDepositAddress(response, currency);
         (depositAddress).put("network", networkCode);
-        return depositAddress;
+        return new DepositAddress(depositAddress);
     }
 
     public Map<String, Object> parseDepositAddress(Map<String, Object> depositAddress, Map<String, Object> currency) {
@@ -1461,30 +1403,26 @@ public class Hashkey extends HashkeyApi {
     }
 
     /**
-     * @method
-     * @name hashkey#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-deposit-history
      * @param {string} code unified currency code of the currency transferred
      * @param {int} [since] the earliest time in ms to fetch transfers for (default 24 hours ago)
      * @param {int} [limit] the maximum number of transfer structures to retrieve (default 50, max 200)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch transfers for (default time now)
      * @param {int} [params.fromId] starting ID (To be released)
-     * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String methodName = "fetchDeposits";
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("coin", ((currency) == null ? null : (currency).get("id")));
@@ -1495,8 +1433,8 @@ public class Hashkey extends HashkeyApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, methodName, "until", null));
-        Long until = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, methodName, "until", null));
+        Long until = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsUntil = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((until) != null)) {
             (request).put("endTime", until);
@@ -1516,35 +1454,31 @@ public class Hashkey extends HashkeyApi {
         //         }
         //     ]
         //
-        Map<String, Object> _m1 = new HashMap<String, Object>();
-        _m1.put("type", "deposit");
-        return this.parseTransactions(response, currency, since, limit, _m1);
+        Map<String, Object> _m2 = new HashMap<String, Object>();
+        _m2.put("type", "deposit");
+        return BaseExchange.toArray(this.parseTransactions(response, currency, since, limit, _m2), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name hashkey#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://hashkeyglobal-apidoc.readme.io/reference/withdrawal-records
      * @param {string} code unified currency code of the currency transferred
      * @param {int} [since] the earliest time in ms to fetch transfers for (default 24 hours ago)
      * @param {int} [limit] the maximum number of transfer structures to retrieve (default 50, max 200)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch transfers for (default time now)
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String methodName = "fetchWithdrawals";
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
             (request).put("coin", ((currency) == null ? null : (currency).get("id")));
@@ -1555,8 +1489,8 @@ public class Hashkey extends HashkeyApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, methodName, "until", null));
-        Long until = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, methodName, "until", null));
+        Long until = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsUntil = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((until) != null)) {
             (request).put("endTime", until);
@@ -1583,33 +1517,28 @@ public class Hashkey extends HashkeyApi {
         //         }
         //     ]
         //
-        Map<String, Object> _m1 = new HashMap<String, Object>();
-        _m1.put("type", "withdrawal");
-        return this.parseTransactions(response, currency, since, limit, _m1);
+        Map<String, Object> _m2 = new HashMap<String, Object>();
+        _m2.put("type", "withdrawal");
+        return BaseExchange.toArray(this.parseTransactions(response, currency, since, limit, _m2), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name hashkey#withdraw
      * @description make a withdrawal
      * @see https://hashkeyglobal-apidoc.readme.io/reference/withdraw
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @param {string} [params.network] network for withdraw
      * @param {string} [params.clientOrderId] client order id
      * @param {string} [params.platform] the platform to withdraw to (hashkey, HashKey HK)
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "tag", null));
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "tag", null));
         String tagWithdrawTag = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsWithdrawTag = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         this.checkAddress(address, code, tagWithdrawTag);
@@ -1639,7 +1568,7 @@ public class Hashkey extends HashkeyApi {
         //         "accountId": "1732885739589466115"
         //     }
         //
-        return this.parseTransaction(response, currency);
+        return new Transaction(this.parseTransaction(response, currency));
     }
 
     public Map<String, Object> parseTransaction(Map<String, Object> transaction, Map<String, Object> currency) {
@@ -1703,7 +1632,7 @@ public class Hashkey extends HashkeyApi {
         Long timestamp = this.safeInteger(transaction, "time");
         Double amount = this.safeNumber(transaction, "quantity", null);
         Double feeCost = this.safeNumber(transaction, "fee", null);
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((feeCost) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("cost", feeCost);
@@ -1752,25 +1681,20 @@ public class Hashkey extends HashkeyApi {
     }
 
     /**
-     * @method
-     * @name hashkey#transfer
      * @description transfer currency internally between wallets on the same account
      * @see https://hashkeyglobal-apidoc.readme.io/reference/new-account-transfer
-     * @param {string} code unified currency code
      * @param {float} amount amount to transfer
      * @param {string} fromAccount account id to transfer from
      * @param {string} toAccount account id to transfer to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.clientOrderId] a unique id for the transfer
      * @param {string} [params.remark] a note for the transfer
-     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, parameters)).thenApply(TransferEntry::new);
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, params));
     }
 
-    private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TransferEntry transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1780,7 +1704,7 @@ public class Hashkey extends HashkeyApi {
         request.put("quantity", this.currencyToPrecision(code, amount, null));
         request.put("fromAccountId", fromAccount);
         request.put("toAccountId", toAccount);
-        Map<String, Object> response = (this.privatePostApiV1AccountAssetTransfer(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostApiV1AccountAssetTransfer(this.extend(request, params))).join();
         //
         //     {
         //         "success": true,
@@ -1789,7 +1713,7 @@ public class Hashkey extends HashkeyApi {
         //         "orderId": "1740839420695806720"
         //     }
         //
-        return this.parseTransfer(response, currency);
+        return new TransferEntry(this.parseTransfer(response, currency));
     }
 
     public Map<String, Object> parseTransfer(Map<String, Object> transfer, Map<String, Object> currency) {
@@ -1814,23 +1738,20 @@ public class Hashkey extends HashkeyApi {
     }
 
     /**
-     * @method
-     * @name hashkey#fetchAccounts
      * @description fetch all the accounts associated with a profile
      * @see https://hashkeyglobal-apidoc.readme.io/reference/query-sub-account
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [account structures]{@link https://docs.ccxt.com/?id=account-structure} indexed by the account type
      */
-    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Account::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(params));
     }
 
-    private Object fetchAccountsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Account> fetchAccountsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> response = (this.privateGetApiV1AccountType(parameters)).join();
+        List<Object> response = (this.privateGetApiV1AccountType(params)).join();
         //
         //     [
         //         {
@@ -1842,7 +1763,7 @@ public class Hashkey extends HashkeyApi {
         //         ...
         //     ]
         //
-        return this.parseAccounts(response, parameters);
+        return BaseExchange.toArray(this.parseAccounts(response, params), Account.class, Account::new);
     }
 
     public Map<String, Object> parseAccount(Map<String, Object> account) {
@@ -1899,31 +1820,27 @@ public class Hashkey extends HashkeyApi {
     }
 
     /**
-     * @method
-     * @name hashkey#fetchLedger
      * @description fetch the history of changes, actions done by the user or operations that altered the balance of the user
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-account-transaction-list
      * @param {string} [code] unified currency code, default is undefined (not used)
      * @param {int} [since] timestamp in ms of the earliest ledger entry, default is undefined
      * @param {int} [limit] max number of ledger entries to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch entries for
      * @param {int} [params.flowType] trade, fee, transfer, deposit, withdrawal
      * @param {int} [params.accountType] spot, swap, custody
-     * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
-    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(LedgerEntry::new).collect(Collectors.toList()));
+    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, params));
     }
 
-    private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<LedgerEntry> fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String methodName = "fetchLedger";
         if (((since) == null)) {
             throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a since argument"));
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, methodName, "until", null));
-        Long until = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, methodName, "until", null));
+        Long until = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsUntil = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((until) == null)) {
             throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires an until argument"));
@@ -1938,15 +1855,15 @@ public class Hashkey extends HashkeyApi {
             (request).put("limit", limit);
         }
         (request).put("endTime", until);
-        Pair<String, Map<String, Object>> _arr1 = this.handleOptionStringAndParams(paramsUntil, methodName, "flowType", null);
-        String flowType = _arr1.first();
-        Map<String, Object> paramsFlowType = _arr1.second();
+        Pair<String, Map<String, Object>> _arr2 = this.handleOptionStringAndParams(paramsUntil, methodName, "flowType", null);
+        String flowType = _arr2.first();
+        Map<String, Object> paramsFlowType = _arr2.second();
         if (((flowType) != null)) {
             (request).put("flowType", this.encodeFlowType(flowType));
         }
-        Pair<String, Map<String, Object>> _arr2 = this.handleOptionStringAndParams(paramsFlowType, methodName, "accountType", null);
-        String accountType = _arr2.first();
-        Map<String, Object> paramsAccountType = _arr2.second();
+        Pair<String, Map<String, Object>> _arr3 = this.handleOptionStringAndParams(paramsFlowType, methodName, "accountType", null);
+        String accountType = _arr3.first();
+        Map<String, Object> paramsAccountType = _arr3.second();
         if (((accountType) != null)) {
             (request).put("accountType", this.encodeAccountType(accountType));
         }
@@ -1969,7 +1886,7 @@ public class Hashkey extends HashkeyApi {
         //         ...
         //     ]
         //
-        return this.parseLedger(response, currency, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parseLedger(response, currency, since, limit, new HashMap<String, Object>()), LedgerEntry.class, LedgerEntry::new);
     }
 
     public String parseLedgerEntryType(String type) {
@@ -2036,40 +1953,35 @@ public class Hashkey extends HashkeyApi {
     }
 
     /**
-     * @method
-     * @name hashkey#createOrder
      * @description create a trade order
      * @see https://hashkeyglobal-apidoc.readme.io/reference/test-new-order
      * @see https://hashkeyglobal-apidoc.readme.io/reference/create-order
      * @see https://hashkeyglobal-apidoc.readme.io/reference/create-new-futures-order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit' or 'LIMIT_MAKER' for spot, 'market' or 'limit' or 'STOP' for swap
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of you want to trade in units of the base currency
      * @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
      * @param {boolean} [params.test] *spot markets only* whether to use the test endpoint or not, default is false
      * @param {bool} [params.postOnly] if true, the order will only be posted to the order book and not executed immediately
      * @param {string} [params.timeInForce] "GTC" or "IOC" or "PO" for spot, 'GTC' or 'FOK' or 'IOC' or 'LIMIT_MAKER' or 'PO' for swap
      * @param {string} [params.clientOrderId] a unique id for the order - is mandatory for swap
      * @param {float} [params.triggerPrice] *swap markets only* The price at which a trigger order is triggered at
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) {
-            return (this.createSpotOrder(symbol, type, side, amount, price, parameters)).join();
+            return new Order((this.createSpotOrder(symbol, type, side, amount, price, params)).join());
         } else if (Boolean.TRUE.equals(((market) == null ? null : (market).get("swap")))) {
-            return (this.createSwapOrder(symbol, type, side, amount, price, parameters)).join();
+            return new Order((this.createSwapOrder(symbol, type, side, amount, price, params)).join());
         } else {
             String marketTypeValue = (String) (((market) == null ? null : (market).get("type")));
             throw new NotSupported((((this.id + " createOrder() is not supported for ") + marketTypeValue) + " type of markets"));
@@ -2077,20 +1989,15 @@ public class Hashkey extends HashkeyApi {
     }
 
     /**
-     * @method
-     * @name hashkey#createMarketBuyOrderWithCost
      * @description create a market buy order by providing the symbol and cost
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createMarketBuyOrderWithCost(String symbol, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(symbol, cost, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createMarketBuyOrderWithCost(String symbol, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(symbol, cost, params));
     }
 
-    private Object createMarketBuyOrderWithCostCore(String symbol, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createMarketBuyOrderWithCostCore(String symbol, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -2100,35 +2007,30 @@ public class Hashkey extends HashkeyApi {
         }
         Map<String, Object> req = new HashMap<String, Object>();
         req.put("cost", cost);
-        return (this.createOrder(symbol, "market", "buy", cost, null, this.extend(req, parameters))).join();
+        return new Order((this.createOrder(symbol, "market", "buy", cost, null, this.extend(req, params))).join());
     }
 
     /**
-     * @method
-     * @name hashkey#createSpotOrder
      * @description create a trade order on spot market
      * @see https://hashkeyglobal-apidoc.readme.io/reference/test-new-order
      * @see https://hashkeyglobal-apidoc.readme.io/reference/create-order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit' or 'LIMIT_MAKER'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of you want to trade in units of the base currency
      * @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.cost] *market buy only* the quote quantity that can be used as an alternative for the amount
      * @param {bool} [params.test] whether to use the test endpoint or not, default is false
      * @param {bool} [params.postOnly] if true, the order will only be posted to the order book and not executed immediately
      * @param {string} [params.timeInForce] 'GTC', 'IOC', or 'PO'
      * @param {string} [params.clientOrderId] a unique id for the order
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createSpotOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createSpotOrderCore(symbol, type, side, amount, price, parameters)).thenApply(res -> res == null ? null : new Order(res));
+    public CompletableFuture<Order> createSpotOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createSpotOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createSpotOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String triggerPrice = this.safeString2(parameters, "stopPrice", "triggerPrice");
+    private Order createSpotOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String triggerPrice = this.safeString2(params, "stopPrice", "triggerPrice");
         if (((triggerPrice) != null)) {
             throw new NotSupported((this.id + " trigger orders are not supported for spot markets"));
         }
@@ -2137,15 +2039,15 @@ public class Hashkey extends HashkeyApi {
         }
         Map<String, Object> market = this.market(symbol);
         Boolean isMarketBuy = (((java.util.Objects.equals(type, "market"))) && ((java.util.Objects.equals(side, "buy"))));
-        String cost = this.safeString(parameters, "cost");
+        String cost = this.safeString(params, "cost");
         if ((((!(Boolean.TRUE.equals(isMarketBuy)))) && ((((cost) != null))))) {
             throw new NotSupported((this.id + " createOrder() supports cost parameter for spot market buy orders only"));
         }
-        Map<String, Object> request = this.createSpotOrderRequest(symbol, type, side, amount, price, parameters);
-        Boolean test = this.safeBool(parameters, "test", false);
+        Map<String, Object> request = this.createSpotOrderRequest(symbol, type, side, amount, price, params);
+        Boolean test = this.safeBool(params, "test", false);
         if (Boolean.TRUE.equals(test)) {
             Map<String, Object> response = (this.privatePostApiV1SpotOrderTest(request)).join();
-            return this.parseOrder(response, market);
+            return new Order(this.parseOrder(response, market));
         } else if (((Boolean.TRUE.equals(isMarketBuy)) && ((((cost) == null))))) {
             Map<String, Object> response2 = (this.privatePostApiV11SpotOrder(request)).join();
             //
@@ -2167,7 +2069,7 @@ public class Hashkey extends HashkeyApi {
             //         "concentration": ""
             //     }
             //
-            return this.parseOrder(response2, market);
+            return new Order(this.parseOrder(response2, market));
         } else {
             Map<String, Object> response3 = (this.privatePostApiV1SpotOrder(request)).join();
             //
@@ -2228,12 +2130,12 @@ public class Hashkey extends HashkeyApi {
             //         "concentration": ""
             //     }
             //
-            return this.parseOrder(response3, market);
+            return new Order(this.parseOrder(response3, market));
         }
     }
 
-    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((type) == null)) {
             throw new ArgumentsRequired((this.id + " requires a type argument"));
         }
@@ -2242,17 +2144,17 @@ public class Hashkey extends HashkeyApi {
         }
         Map<String, Object> market = this.market(symbol);
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) {
-            return this.createSpotOrderRequest(symbol, type, side, amount, price, parameters);
+            return this.createSpotOrderRequest(symbol, type, side, amount, price, params);
         } else if (Boolean.TRUE.equals(((market) == null ? null : (market).get("swap")))) {
-            return this.createSwapOrderRequest(symbol, type, side, amount, price, parameters);
+            return this.createSwapOrderRequest(symbol, type, side, amount, price, params);
         } else {
             String marketTypeValue = (String) (((market) == null ? null : (market).get("type")));
             throw new NotSupported(((((this.id + " ") + "createOrderRequest() is not supported for ") + marketTypeValue) + " type of markets"));
         }
     }
 
-    public Map<String, Object> createSpotOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> createSpotOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((type) == null)) {
             throw new ArgumentsRequired((this.id + " requires a type argument"));
         }
@@ -2260,16 +2162,11 @@ public class Hashkey extends HashkeyApi {
             throw new ArgumentsRequired((this.id + " requires a side argument"));
         }
         /**
-         * @method
-         * @ignore
-         * @name hashkey#createSpotOrderRequest
          * @description helper function to build request
-         * @param {string} symbol unified symbol of the market to create an order in
          * @param {string} type 'market' or 'limit' or 'LIMIT_MAKER'
          * @param {string} side 'buy' or 'sell'
          * @param {float} amount how much of you want to trade in units of the base currency
          * @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @param {float} [params.cost] *market buy only* the quote quantity that can be used as an alternative for the amount
          * @param {bool} [params.postOnly] if true, the order will only be posted to the order book and not executed immediately
          * @param {string} [params.timeInForce] "GTC", "IOC", or "PO"
@@ -2285,7 +2182,7 @@ public class Hashkey extends HashkeyApi {
         if (((amount) != null)) {
             (request).put("quantity", this.amountToPrecision(symbol, amount));
         }
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "cost", null));
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "cost", null));
         String cost = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsCost = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((cost) != null)) {
@@ -2312,19 +2209,14 @@ public class Hashkey extends HashkeyApi {
         return this.extend(request, paramsClientOrderId);
     }
 
-    public Map<String, Object> createSwapOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> createSwapOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         /**
-         * @method
-         * @ignore
-         * @name hashkey#createSwapOrderRequest
          * @description helper function to build request
-         * @param {string} symbol unified symbol of the market to create an order in
          * @param {string} type 'market' or 'limit' or 'STOP'
          * @param {string} side 'buy' or 'sell'
          * @param {float} amount how much of you want to trade in units of the base currency
          * @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @param {bool} [params.postOnly] if true, the order will only be posted to the order book and not executed immediately
          * @param {bool} [params.reduceOnly] true or false whether the order is reduce only
          * @param {float} [params.triggerPrice] The price at which a trigger order is triggered at
@@ -2345,7 +2237,7 @@ public class Hashkey extends HashkeyApi {
             (request).put("price", this.priceToPrecision(symbol, price));
             (request).put("priceType", "INPUT");
         }
-        List<?> _arr0 = (List<?>) (this.handleParamBool(parameters, "reduceOnly", false));
+        List<?> _arr0 = (List<?>) (this.handleParamBool(params, "reduceOnly", false));
         Boolean reduceOnly = (Boolean) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsReduceOnly = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         String suffix = "_OPEN";
@@ -2380,35 +2272,30 @@ public class Hashkey extends HashkeyApi {
     }
 
     /**
-     * @method
-     * @name hashkey#createSwapOrder
      * @description create a trade order on swap market
      * @see https://hashkeyglobal-apidoc.readme.io/reference/create-new-futures-order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit' or 'STOP'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of you want to trade in units of the base currency
      * @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.postOnly] if true, the order will only be posted to the order book and not executed immediately
      * @param {bool} [params.reduceOnly] true or false whether the order is reduce only
      * @param {float} [params.triggerPrice] The price at which a trigger order is triggered at
      * @param {string} [params.timeInForce] 'GTC', 'FOK', 'IOC', 'LIMIT_MAKER' or 'PO'
      * @param {string} [params.clientOrderId] a unique id for the order
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createSwapOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createSwapOrderCore(symbol, type, side, amount, price, parameters)).thenApply(res -> res == null ? null : new Order(res));
+    public CompletableFuture<Order> createSwapOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createSwapOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createSwapOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createSwapOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Map<String, Object> request = this.createSwapOrderRequest(symbol, type, side, amount, price, parameters);
-        Map<String, Object> response = (this.privatePostApiV1FuturesOrder(this.extend(request, parameters))).join();
+        Map<String, Object> request = this.createSwapOrderRequest(symbol, type, side, amount, price, params);
+        Map<String, Object> response = (this.privatePostApiV1FuturesOrder(this.extend(request, params))).join();
         //
         //     {
         //         "time": "1722429951611",
@@ -2430,31 +2317,28 @@ public class Hashkey extends HashkeyApi {
         //         "contractMultiplier": "0.00100000"
         //     }
         //
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     /**
-     * @method
-     * @name hashkey#createOrders
      * @description create a list of trade orders (all orders should be of the same symbol)
      * @see https://hashkeyglobal-apidoc.readme.io/reference/create-multiple-orders
      * @see https://hashkeyglobal-apidoc.readme.io/reference/batch-create-new-futures-order
      * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
      * @param {object} [params] extra parameters specific to the api endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, params));
     }
 
-    private Object createOrdersCore(List<?> orders, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> createOrdersCore(List<?> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<Object> ordersRequests = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (orders).size()); i++) {
-            Map<String, Object> rawOrder = this.safeDict(orders, i, (Map<String, Object>) null);
+            Map<String, Object> rawOrder = this.safeDict(orders, i, null);
             String symbol = this.safeString(rawOrder, "symbol");
             String type = this.safeString(rawOrder, "type");
             String side = this.safeString(rawOrder, "side");
@@ -2468,12 +2352,12 @@ public class Hashkey extends HashkeyApi {
             }
             (ordersRequests).add(orderRequest);
         }
-        Map<String, Object> firstOrder = this.safeDict(ordersRequests, 0L, (Map<String, Object>) null);
+        Map<String, Object> firstOrder = this.safeDict(ordersRequests, 0L, null);
         Map<String, Object> market = this.market(this.safeString(firstOrder, "symbol"));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("orders", ordersRequests);
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) {
-            Map<String, Object> response = (this.privatePostApiV1SpotBatchOrders(this.extend(request, parameters))).join();
+            Map<String, Object> response = (this.privatePostApiV1SpotBatchOrders(this.extend(request, params))).join();
             //
             //     {
             //         "code": 0,
@@ -2501,9 +2385,9 @@ public class Hashkey extends HashkeyApi {
             //         "concentration": ""
             //     }
             //
-            return this.parseBatchOrders(response);
+            return BaseExchange.toArray(this.parseBatchOrders(response), Order.class, Order::new);
         } else if (Boolean.TRUE.equals(((market) == null ? null : (market).get("swap")))) {
-            Map<String, Object> response2 = (this.privatePostApiV1FuturesBatchOrders(this.extend(request, parameters))).join();
+            Map<String, Object> response2 = (this.privatePostApiV1FuturesBatchOrders(this.extend(request, params))).join();
             //
             //     {
             //         "code": "0000",
@@ -2539,7 +2423,7 @@ public class Hashkey extends HashkeyApi {
             //         ]
             //     }
             //
-            return this.parseBatchOrders(response2);
+            return BaseExchange.toArray(this.parseBatchOrders(response2), Order.class, Order::new);
         } else {
             String marketTypeValue = (String) (((market) == null ? null : (market).get("type")));
             throw new NotSupported(((((this.id + " ") + "createOrderRequest() is not supported for ") + marketTypeValue) + " type of markets"));
@@ -2547,7 +2431,7 @@ public class Hashkey extends HashkeyApi {
     }
 
     public List<Object> parseBatchOrders(Map<String, Object> response) {
-        List<Object> result = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
+        List<Object> result = this.safeList(response, "result", new ArrayList<Object>());
         List<Object> responseOrders = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (result).size()); i++) {
             Map<String, Object> responseEntry = this.safeDict(result, i, new HashMap<String, Object>());
@@ -2558,41 +2442,35 @@ public class Hashkey extends HashkeyApi {
     }
 
     /**
-     * @method
-     * @name hashkey#cancelOrder
      * @description cancels an open order
      * @see https://hashkeyglobal-apidoc.readme.io/reference/cancel-order
      * @see https://hashkeyglobal-apidoc.readme.io/reference/cancel-futures-order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'spot' or 'swap' - the type of the market to fetch entry for (default 'spot')
      * @param {string} [params.clientOrderId] a unique id for the order that can be used as an alternative for the id
      * @param {bool} [params.trigger] *swap markets only* true for canceling a trigger order (default false)
      * @param {bool} [params.stop] *swap markets only* an alternative for trigger param
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String methodName = "cancelOrder";
-        this.checkTypeParam(methodName, parameters);
+        this.checkTypeParam(methodName, params);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        String clientOrderId = this.safeString(parameters, "clientOrderId");
+        String clientOrderId = this.safeString(params, "clientOrderId");
         if (((clientOrderId) == null)) {
             (request).put("orderId", id);
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams(methodName, market, parameters, "spot");
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams(methodName, market, params, "spot");
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         if (java.util.Objects.equals(marketType, "spot")) {
@@ -2613,7 +2491,7 @@ public class Hashkey extends HashkeyApi {
             //         "side": "SELL"
             //     }
             //
-            return this.parseOrder(this.extend(new HashMap<String, Object>(), response), (Map<String, Object>) null);
+            return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), response), null));
         } else if (java.util.Objects.equals(marketType, "swap")) {
             Pair<Boolean, Map<String, Object>> _arr1 = this.handleOptionBoolAndParams2(paramsMarketType, methodName, "stop", "trigger", false);
             Boolean isTrigger = _arr1.first();
@@ -2650,29 +2528,26 @@ public class Hashkey extends HashkeyApi {
             //         "liquidationType": ""
             //     }
             //
-            return this.parseOrder(this.extend(new HashMap<String, Object>(), response2), (Map<String, Object>) null);
+            return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), response2), null));
         } else {
             throw new NotSupported((((((this.id + " ") + methodName) + "() is not supported for ") + marketType) + " type of markets"));
         }
     }
 
     /**
-     * @method
-     * @name hashkey#cancelAllOrders
      * @description cancel all open orders
      * @see https://hashkeyglobal-apidoc.readme.io/reference/cancel-all-open-orders
      * @see https://hashkeyglobal-apidoc.readme.io/reference/batch-cancel-futures-order
      * @param {string} symbol unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.side] 'buy' or 'sell'
      * @returns {object} response from exchange
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // Does not cancel trigger orders. For canceling trigger order use cancelOrder() or cancelOrders()
         String methodName = "cancelAllOrders";
         if (((symbol) == null)) {
@@ -2684,22 +2559,22 @@ public class Hashkey extends HashkeyApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        String side = this.safeString(parameters, "side");
+        String side = this.safeString(params, "side");
         if (((side) != null)) {
             (request).put("side", side);
         }
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) {
-            Map<String, Object> response = (this.privateDeleteApiV1SpotOpenOrders(this.extend(request, parameters))).join();
+            Map<String, Object> response = (this.privateDeleteApiV1SpotOpenOrders(this.extend(request, params))).join();
             //
             //     { "success": true }
             //
-            return this.parseCanceledBatch(response);
+            return BaseExchange.toArray(this.parseCanceledBatch(response), Order.class, Order::new);
         } else if (Boolean.TRUE.equals(((market) == null ? null : (market).get("swap")))) {
-            Map<String, Object> response2 = (this.privateDeleteApiV1FuturesBatchOrders(this.extend(request, parameters))).join();
+            Map<String, Object> response2 = (this.privateDeleteApiV1FuturesBatchOrders(this.extend(request, params))).join();
             //
             //     { "message": "success", "timestamp": "1723127222198", "code": "0000" }
             //
-            return this.parseCanceledBatch(response2);
+            return BaseExchange.toArray(this.parseCanceledBatch(response2), Order.class, Order::new);
         } else {
             String marketTypeValue = (String) (((market) == null ? null : (market).get("type")));
             throw new NotSupported((((((this.id + " ") + methodName) + "() is not supported for ") + marketTypeValue) + " type of markets"));
@@ -2713,23 +2588,19 @@ public class Hashkey extends HashkeyApi {
     }
 
     /**
-     * @method
-     * @name hashkey#cancelOrders
      * @description cancel multiple orders
      * @see https://hashkeyglobal-apidoc.readme.io/reference/cancel-multiple-orders
      * @see https://hashkeyglobal-apidoc.readme.io/reference/batch-cancel-futures-order-by-order-id
      * @param {string[]} ids order ids
      * @param {string} [symbol] unified market symbol (not used by hashkey)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'spot' or 'swap' - the type of the market to fetch entry for (default 'spot')
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, params));
     }
 
-    private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String methodName = "cancelOrders";
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -2737,12 +2608,12 @@ public class Hashkey extends HashkeyApi {
         Map<String, Object> request = new HashMap<String, Object>();
         String orderIds = String.join(",", ids);
         (request).put("ids", orderIds);
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         String marketType = "spot";
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams(methodName, market, parameters, marketType);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams(methodName, market, params, marketType);
         String marketTypeOption = _arr0.first();
         if (java.util.Objects.equals(marketTypeOption, "spot")) {
             Map<String, Object> response = (this.privateDeleteApiV1SpotCancelOrderByIds(request)).join();
@@ -2752,50 +2623,45 @@ public class Hashkey extends HashkeyApi {
             //         "result": []
             //     }
             //
-            return this.parseCanceledBatch(response);
+            return BaseExchange.toArray(this.parseCanceledBatch(response), Order.class, Order::new);
         } else if (java.util.Objects.equals(marketTypeOption, "swap")) {
             Map<String, Object> response2 = (this.privateDeleteApiV1FuturesCancelOrderByIds(request)).join();
-            return this.parseCanceledBatch(response2);
+            return BaseExchange.toArray(this.parseCanceledBatch(response2), Order.class, Order::new);
         } else {
             throw new NotSupported((((((this.id + " ") + methodName) + "() is not supported for ") + marketTypeOption) + " type of markets"));
         }
     }
 
     /**
-     * @method
-     * @name hashkey#fetchOrder
      * @description fetches information on an order made by the user
      * @see https://hashkeyglobal-apidoc.readme.io/reference/query-order
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-futures-order
      * @param {string} id the order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'spot' or 'swap' - the type of the market to fetch entry for (default 'spot')
      * @param {string} [params.clientOrderId] a unique id for the order that can be used as an alternative for the id
      * @param {string} [params.accountId] *spot markets only* account id to fetch the order from
      * @param {bool} [params.trigger] *swap markets only* true for fetching a trigger order (default false)
      * @param {bool} [params.stop] *swap markets only* an alternative for trigger param
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String methodName = "fetchOrder";
-        this.checkTypeParam(methodName, parameters);
+        this.checkTypeParam(methodName, params);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "clientOrderId", null));
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "clientOrderId", null));
         String clientOrderId = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsClientOrderId = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((clientOrderId) == null)) {
             (request).put("orderId", id);
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -2836,7 +2702,7 @@ public class Hashkey extends HashkeyApi {
             //         "sumFeeAmount": "0"
             //     }
             //
-            return this.parseOrder(this.extend(new HashMap<String, Object>(), response), (Map<String, Object>) null);
+            return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), response), null));
         } else if (java.util.Objects.equals(marketType, "swap")) {
             Pair<Boolean, Map<String, Object>> _arr2 = this.handleOptionBoolAndParams2(paramsMarketType, methodName, "stop", "trigger", false);
             Boolean isTrigger = _arr2.first();
@@ -2868,24 +2734,20 @@ public class Hashkey extends HashkeyApi {
             //         "liquidationType": ""
             //     }
             //
-            return this.parseOrder(this.extend(new HashMap<String, Object>(), response2), (Map<String, Object>) null);
+            return new Order(this.parseOrder(this.extend(new HashMap<String, Object>(), response2), null));
         } else {
             throw new NotSupported((((((this.id + " ") + methodName) + "() is not supported for ") + marketType) + " type of markets"));
         }
     }
 
     /**
-     * @method
-     * @name hashkey#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-current-open-orders
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-sub-account-open-orders
      * @see https://hashkeyglobal-apidoc.readme.io/reference/sub
      * @see https://hashkeyglobal-apidoc.readme.io/reference/query-open-futures-orders
      * @param {string} [symbol] unified market symbol of the market orders were made in - is mandatory for swap markets
-     * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve - default 500, maximum 1000
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'spot' or 'swap' - the type of the market to fetch entries for (default 'spot')
      * @param {string} [params.orderId] *spot markets only* the id of the order to fetch
      * @param {string} [params.side] *spot markets only* 'buy' or 'sell' - the side of the orders to fetch
@@ -2893,25 +2755,24 @@ public class Hashkey extends HashkeyApi {
      * @param {bool} [params.trigger] *swap markets only* true for fetching trigger orders (default false)
      * @param {bool} [params.stop] *swap markets only* an alternative for trigger param
      * @param {string} [params.accountId] account id to fetch the orders from
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String methodName = "fetchOpenOrders";
-        this.checkTypeParam(methodName, parameters);
+        this.checkTypeParam(methodName, params);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         String marketType = "spot";
-        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams(methodName, market, parameters, marketType);
+        Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams(methodName, market, params, marketType);
         String marketTypeOption = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
         Map<String, Object> _m1 = new HashMap<String, Object>();
@@ -2927,34 +2788,27 @@ public class Hashkey extends HashkeyApi {
     }
 
     /**
-     * @method
-     * @ignore
-     * @name hashkey#fetchOpenSpotOrders
      * @description fetch all unfilled currently open orders for spot markets
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-current-open-orders
      * @see https://hashkeyglobal-apidoc.readme.io/reference/sub
-     * @param {string} [symbol] unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve - default 500, maximum 1000
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.orderId] the id of the order to fetch
      * @param {string} [params.side] 'buy' or 'sell' - the side of the orders to fetch
      * @param {string} [params.accountId] account id to fetch the orders from
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenSpotOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenSpotOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenSpotOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenSpotOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenSpotOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenSpotOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         String methodName = "fetchOpenSpotOrders";
-        String methodNameOption = this.safeString(parameters, "methodName", methodName);
-        Map<String, Object> paramsMethodName = this.omit(parameters, "methodName");
-        Map<String, Object> market = (Map<String, Object>) null;
+        String methodNameOption = this.safeString(params, "methodName", methodName);
+        Map<String, Object> paramsMethodName = this.omit(params, "methodName");
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(paramsMethodName, methodNameOption, "accountId", null);
         String accountId = _arr0.first();
@@ -2962,7 +2816,7 @@ public class Hashkey extends HashkeyApi {
         if (((accountId) != null)) {
             (request).put("subAccountId", accountId);
             List<Object> response = (this.privateGetApiV1SpotSubAccountOpenOrders(this.extend(request, paramsAccountId))).join();
-            return this.parseOrders(response, market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseOrders(response, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
         } else {
             if (((symbol) != null)) {
                 market = this.market(symbol);
@@ -3000,36 +2854,30 @@ public class Hashkey extends HashkeyApi {
             //         }
             //     ]
             //
-            return this.parseOrders(response2, market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseOrders(response2, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
         }
     }
 
     /**
-     * @method
-     * @ignore
-     * @name hashkey#fetchOpenSwapOrders
      * @description fetch all unfilled currently open orders for swap markets
      * @see https://hashkeyglobal-apidoc.readme.io/reference/query-open-futures-orders
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-sub-account-open-orders
      * @param {string} symbol *is mandatory* unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve - maximum 500
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.fromOrderId] the id of the order to start from
      * @param {bool} [params.trigger] true for fetching trigger orders (default false)
      * @param {bool} [params.stop] an alternative for trigger param
      * @param {string} [params.accountId] account id to fetch the orders from
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenSwapOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenSwapOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenSwapOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenSwapOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenSwapOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenSwapOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String methodName = "fetchOpenSwapOrders";
-        String methodNameOption = this.safeString(parameters, "methodName", methodName);
-        Map<String, Object> paramsMethodName = this.omit(parameters, "methodName");
+        String methodNameOption = this.safeString(params, "methodName", methodName);
+        Map<String, Object> paramsMethodName = this.omit(params, "methodName");
         if (((symbol) == null)) {
             throw new ArgumentsRequired((((this.id + " ") + methodNameOption) + "() requires a symbol argument for swap market orders"));
         }
@@ -3054,7 +2902,7 @@ public class Hashkey extends HashkeyApi {
         if (((accountId) != null)) {
             (request).put("subAccountId", accountId);
             List<Object> response = (this.privateGetApiV1FuturesSubAccountOpenOrders(this.extend(request, paramsAccountId))).join();
-            return this.parseOrders(response, market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseOrders(response, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
         } else {
             List<Object> response2 = (this.privateGetApiV1FuturesOpenOrders(this.extend(request, paramsAccountId))).join();
             // 'LIMIT'
@@ -3100,21 +2948,17 @@ public class Hashkey extends HashkeyApi {
             //             "stopPrice": "3600"
             //         }
             //     ]
-            return this.parseOrders(response2, market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseOrders(response2, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
         }
     }
 
     /**
-     * @method
-     * @name hashkey#fetchCanceledAndClosedOrders
      * @description fetches information on multiple canceled and closed orders made by the user
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-all-orders
      * @see https://hashkeyglobal-apidoc.readme.io/reference/query-futures-history-orders
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-sub-account-history-orders
      * @param {string} symbol *is mandatory for swap markets* unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve - default 500, maximum 1000
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch entries for - only supports the last 90 days timeframe
      * @param {string} [params.type] 'spot' or 'swap' - the type of the market to fetch entries for (default 'spot')
      * @param {string} [params.orderId] *spot markets only* the id of the order to fetch
@@ -3123,16 +2967,15 @@ public class Hashkey extends HashkeyApi {
      * @param {bool} [params.trigger] *swap markets only* the id of the order to start from true for fetching trigger orders (default false)
      * @param {bool} [params.stop] *swap markets only* the id of the order to start from an alternative for trigger param
      * @param {string} [params.accountId] account id to fetch the orders from
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String methodName = "fetchCanceledAndClosedOrders";
-        this.checkTypeParam(methodName, parameters);
+        this.checkTypeParam(methodName, params);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -3143,22 +2986,22 @@ public class Hashkey extends HashkeyApi {
         if (((since) != null)) {
             (request).put("startTime", since);
         }
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, methodName, "until", null));
-        Long until = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) == null ? null : Long.valueOf(((Number) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)))).longValue()));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, methodName, "until", null));
+        Long until = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsUntil = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((until) != null)) {
             (request).put("endTime", until);
         }
-        Pair<String, Map<String, Object>> _arr1 = this.handleOptionStringAndParams(paramsUntil, methodName, "accountId", null);
-        String accountId = _arr1.first();
-        Map<String, Object> paramsAccountId = _arr1.second();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Pair<String, Map<String, Object>> _arr2 = this.handleOptionStringAndParams(paramsUntil, methodName, "accountId", null);
+        String accountId = _arr2.first();
+        Map<String, Object> paramsAccountId = _arr2.second();
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<String, Map<String, Object>> _arr2 = this.handleMarketTypeAndParams(methodName, market, paramsAccountId, "spot");
-        String marketType = _arr2.first();
-        Map<String, Object> paramsMarketType = _arr2.second();
+        Pair<String, Map<String, Object>> _arr3 = this.handleMarketTypeAndParams(methodName, market, paramsAccountId, "spot");
+        String marketType = _arr3.first();
+        Map<String, Object> paramsMarketType = _arr3.second();
         if (java.util.Objects.equals(marketType, "spot")) {
             if (((market) != null)) {
                 (request).put("symbol", ((market) == null ? null : (market).get("id")));
@@ -3196,15 +3039,15 @@ public class Hashkey extends HashkeyApi {
             //         ...
             //     ]
             //
-            return this.parseOrders(response, market, since, limit, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parseOrders(response, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
         } else if (java.util.Objects.equals(marketType, "swap")) {
             if (((symbol) == null)) {
                 throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a symbol argument for swap markets"));
             }
             (request).put("symbol", this.safeString(market, "id"));
-            Pair<Boolean, Map<String, Object>> _arr3 = this.handleOptionBoolAndParams2(paramsMarketType, methodName, "stop", "trigger", false);
-            Boolean isTrigger = _arr3.first();
-            Map<String, Object> paramsTrigger = _arr3.second();
+            Pair<Boolean, Map<String, Object>> _arr4 = this.handleOptionBoolAndParams2(paramsMarketType, methodName, "stop", "trigger", false);
+            Boolean isTrigger = _arr4.first();
+            Map<String, Object> paramsTrigger = _arr4.second();
             if (Boolean.TRUE.equals(isTrigger)) {
                 (request).put("type", "STOP");
             } else {
@@ -3213,7 +3056,7 @@ public class Hashkey extends HashkeyApi {
             if (((accountId) != null)) {
                 (request).put("subAccountId", accountId);
                 List<Object> response2 = (this.privateGetApiV1FuturesSubAccountHistoryOrders(this.extend(request, paramsTrigger))).join();
-                return this.parseOrders(response2, market, since, limit, new HashMap<String, Object>());
+                return BaseExchange.toArray(this.parseOrders(response2, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
             } else {
                 List<Object> response3 = (this.privateGetApiV1FuturesHistoryOrders(this.extend(request, paramsTrigger))).join();
                 //
@@ -3241,28 +3084,28 @@ public class Hashkey extends HashkeyApi {
                 //         }
                 //     ]
                 //
-                return this.parseOrders(response3, market, since, limit, new HashMap<String, Object>());
+                return BaseExchange.toArray(this.parseOrders(response3, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
             }
         } else {
             throw new NotSupported((((((this.id + " ") + methodName) + "() is not supported for ") + marketType) + " type of markets"));
         }
     }
 
-    public void checkTypeParam(String methodName, Map<String, Object> parameters) {
+    public void checkTypeParam(String methodName, Map<String, Object> params) {
         // some hashkey endpoints have a type param for swap markets that defines the type of an order
         // type param is reserved in ccxt for defining the type of the market
         // current method warns user if he provides the exchange specific value in type parameter
-        String paramsType = this.safeString(parameters, "type");
+        String paramsType = this.safeString(params, "type");
         if ((((((((paramsType) != null))) && ((!java.util.Objects.equals(paramsType, "spot"))))) && ((!java.util.Objects.equals(paramsType, "swap"))))) {
             throw new BadRequest((((((this.id + " ") + methodName) + " () type parameter can not be \"") + paramsType) + "\". It should define the type of the market (\"spot\" or \"swap\"). To define the type of an order use the trigger parameter (true for trigger orders)"));
         }
     }
 
-    public List<Object> handleTriggerOptionAndParams(Map<String, Object> parameters, String methodName, Boolean defaultValue) {
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams2(parameters, methodName, "stop", "trigger", defaultValue);
+    public Pair<Boolean, Map<String, Object>> handleTriggerOptionAndParams(Map<String, Object> params, String methodName, Boolean defaultValue) {
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams2(params, methodName, "stop", "trigger", defaultValue);
         Boolean isTriggerStop = _arr0.first();
         Map<String, Object> paramsStop = _arr0.second();
-        return new ArrayList<Object>(Arrays.asList(isTriggerStop, paramsStop));
+        return new Pair<>(isTriggerStop, paramsStop);
     }
 
     public Order parseOrder(Map<String, Object> order, Map<String, Object> market) {
@@ -3498,20 +3341,15 @@ public class Hashkey extends HashkeyApi {
     }
 
     /**
-     * @method
-     * @name hashkey#fetchFundingRate
      * @description fetch the current funding rate
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-futures-funding-rate
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, params));
     }
 
-    private Object fetchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -3519,45 +3357,41 @@ public class Hashkey extends HashkeyApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("timestamp", this.milliseconds());
-        List<Object> response = (this.publicGetApiV1FuturesFundingRate(this.extend(request, parameters))).join();
+        List<Object> response = (this.publicGetApiV1FuturesFundingRate(this.extend(request, params))).join();
         //
         //     [
         //         { "symbol": "ETHUSDT-PERPETUAL", "rate": "0.0001", "nextSettleTime": "1722297600000" }
         //     ]
         //
         Map<String, Object> rate = this.safeDict(response, 0L, new HashMap<String, Object>());
-        return this.parseFundingRate(rate, market);
+        return new FundingRate(this.parseFundingRate(rate, market));
     }
 
     /**
-     * @method
-     * @name hashkey#fetchFundingRates
      * @description fetch the funding rate for multiple markets
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-futures-funding-rate
-     * @param {string[]|undefined} symbols list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexed by market symbols
      */
-    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, parameters)).thenApply(FundingRates::new);
+    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, params));
     }
 
-    private Object fetchFundingRatesCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRates fetchFundingRatesCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("timestamp", this.milliseconds());
-        List<Object> response = (this.publicGetApiV1FuturesFundingRate(this.extend(request, parameters))).join();
+        List<Object> response = (this.publicGetApiV1FuturesFundingRate(this.extend(request, params))).join();
         //
         //     [
         //         { "symbol": "BTCUSDT-PERPETUAL", "rate": "0.0001", "nextSettleTime": "1722297600000" },
         //         { "symbol": "ETHUSDT-PERPETUAL", "rate": "0.0001", "nextSettleTime": "1722297600000" }
         //     ]
         //
-        return this.parseFundingRates(response, symbolsNormalized);
+        return new FundingRates(this.parseFundingRates(response, symbolsNormalized));
     }
 
     public Map<String, Object> parseFundingRate(Map<String, Object> contract, Map<String, Object> market) {
@@ -3595,24 +3429,20 @@ public class Hashkey extends HashkeyApi {
     }
 
     /**
-     * @method
-     * @name hashkey#fetchFundingRateHistory
      * @description fetches historical funding rate prices
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-futures-history-funding-rate
      * @param {string} symbol unified symbol of the market to fetch the funding rate history for
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.fromId] the id of the entry to start from
      * @param {int} [params.endId] the id of the entry to end with
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
-    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(FundingRateHistory::new).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingRateHistory> fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -3625,7 +3455,7 @@ public class Hashkey extends HashkeyApi {
         if (((limit) != null)) {
             (request).put("limit", limit);
         }
-        List<Object> response = (this.publicGetApiV1FuturesHistoryFundingRate(this.extend(request, parameters))).join();
+        List<Object> response = (this.publicGetApiV1FuturesHistoryFundingRate(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -3638,7 +3468,7 @@ public class Hashkey extends HashkeyApi {
         //     ]
         //
         List<Object> rates = new ArrayList<Object>();
-        List<Object> rows = (List<Object>) (Object) (this.toArray(response));
+        List<Object> rows = this.toArray(response);
         for (int i = 0; i < (int) ((long) (rows).size()); i++) {
             Object entry = ((rows) == null || (i) < 0 || (i) >= (rows).size() ? null : (rows).get(i));
             Long timestamp = this.safeInteger(entry, "settleTime");
@@ -3650,27 +3480,22 @@ public class Hashkey extends HashkeyApi {
             _m0.put("datetime", this.iso8601(timestamp));
             (rates).add(_m0);
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(rates, "timestamp"));
-        return this.filterBySinceLimit(sorted, since, limit, "timestamp", false);
+        List<Object> sorted = this.sortBy(rates, "timestamp");
+        return BaseExchange.toArray(this.filterBySinceLimit(sorted, since, limit, "timestamp", false), FundingRateHistory.class, FundingRateHistory::new);
     }
 
     /**
-     * @method
      * @description fetch open positions for a market
-     * @name hashkey#fetchPositions
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-futures-positions
      * @description fetch all open positions
-     * @param {string[]|undefined} symbols list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.side] 'LONG' or 'SHORT' - the direction of the position (if not provided, positions for both sides will be returned)
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String methodName = "fetchPositions";
         if ((((symbols) == null))) {
             throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a symbol argument with one single market symbol"));
@@ -3686,33 +3511,28 @@ public class Hashkey extends HashkeyApi {
         String firstSymbol = this.safeString(symbols, 0L, "");
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("methodName", "fetchPositions");
-        return (this.fetchPositionsForSymbol(firstSymbol, this.extend(_m0, parameters))).join();
+        return (this.fetchPositionsForSymbol(firstSymbol, this.extend(_m0, params))).join();
     }
 
     /**
-     * @method
      * @description fetch open positions for a single market
-     * @name hashkey#fetchPositionsForSymbol
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-futures-positions
      * @description fetch all open positions for specific symbol
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.side] 'LONG' or 'SHORT' - the direction of the position (if not provided, positions for both sides will be returned)
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositionsForSymbol(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsForSymbolCore(symbol, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositionsForSymbol(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsForSymbolCore(symbol, params));
     }
 
-    private Object fetchPositionsForSymbolCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsForSymbolCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         String methodName = "fetchPosition";
-        String methodNameOption = this.safeString(parameters, "methodName", methodName);
-        Map<String, Object> paramsMethodName = this.omit(parameters, "methodName");
+        String methodNameOption = this.safeString(params, "methodName", methodName);
+        Map<String, Object> paramsMethodName = this.omit(params, "methodName");
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) {
             throw new NotSupported((((this.id + " ") + methodNameOption) + "() supports swap markets only"));
         }
@@ -3740,7 +3560,7 @@ public class Hashkey extends HashkeyApi {
         //         }
         //     ]
         //
-        return this.parsePositions(response, new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parsePositions(response, new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>()), Position.class, Position::new);
     }
 
     public Map<String, Object> parsePosition(Map<String, Object> position, Map<String, Object> market) {
@@ -3780,27 +3600,22 @@ public class Hashkey extends HashkeyApi {
     }
 
     /**
-     * @method
-     * @name hashkey#fetchLeverage
      * @description fetch the set leverage for a market
      * @see https://hashkeyglobal-apidoc.readme.io/reference/query-futures-leverage-trade
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [leverage structure]{@link https://docs.ccxt.com/?id=leverage-structure}
      */
-    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, parameters)).thenApply(Leverage::new);
+    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, params));
     }
 
-    private Object fetchLeverageCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Leverage fetchLeverageCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
-        List<Object> response = (this.privateGetApiV1FuturesLeverage(this.extend(request, parameters))).join();
+        List<Object> response = (this.privateGetApiV1FuturesLeverage(this.extend(request, params))).join();
         //
         //     [
         //         {
@@ -3811,7 +3626,7 @@ public class Hashkey extends HashkeyApi {
         //     ]
         //
         Map<String, Object> leverage = this.safeDict(response, 0L, new HashMap<String, Object>());
-        return this.parseLeverage(leverage, market);
+        return new Leverage(this.parseLeverage(leverage, market));
     }
 
     public Map<String, Object> parseLeverage(Map<String, Object> leverage, Map<String, Object> market) {
@@ -3827,21 +3642,16 @@ public class Hashkey extends HashkeyApi {
     }
 
     /**
-     * @method
-     * @name hashkey#setLeverage
      * @description set the level of leverage for a market
      * @see https://hashkeyglobal-apidoc.readme.io/reference/change-futures-leverage-trade
      * @param {float} leverage the rate of leverage
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, params));
     }
 
-    private Object setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument"));
         }
@@ -3852,7 +3662,7 @@ public class Hashkey extends HashkeyApi {
         request.put("leverage", leverage);
         Map<String, Object> market = this.market(symbol);
         (request).put("symbol", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.privatePostApiV1FuturesLeverage(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.privatePostApiV1FuturesLeverage(this.extend(request, params))).join();
         //
         //     {
         //         "code": "0000",
@@ -3864,21 +3674,16 @@ public class Hashkey extends HashkeyApi {
     }
 
     /**
-     * @method
-     * @name hashkey#setMarginMode
      * @description set margin mode to 'cross' or 'isolated'
      * @see https://hashkeyglobal-apidoc.readme.io/reference/change-margin-type
      * @param {string} marginMode 'cross' or 'isolated'
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} response from the exchange
      */
-    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, params));
     }
 
-    private Object setMarginModeCore(String marginMode, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> setMarginModeCore(String marginMode, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " setMarginMode() requires a symbol argument"));
         }
@@ -3897,55 +3702,45 @@ public class Hashkey extends HashkeyApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("marginType", marginModeValue);
-        return (this.privatePostApiV1FuturesMarginType(this.extend(request, parameters))).join();
+        return (this.privatePostApiV1FuturesMarginType(this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name hashkey#addMargin
      * @description add margin
      * @see https://hashkeyglobal-apidoc.readme.io/reference/modify-isolated-position-margin
-     * @param {string} symbol unified market symbol
      * @param {float} amount amount of margin to add
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} params.side position side, either 'long' or 'short'
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
-    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> addMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.addMarginCore(symbol, amount, params));
     }
 
-    private Object addMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.modifyMarginHelper(symbol, amount, "add", parameters)).join();
+    private MarginModification addMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new MarginModification((this.modifyMarginHelper(symbol, amount, "add", params)).join());
     }
 
     /**
-     * @method
-     * @name hashkey#reduceMargin
      * @description remove margin from a position
      * @see https://hashkeyglobal-apidoc.readme.io/reference/modify-isolated-position-margin
-     * @param {string} symbol unified market symbol
      * @param {float} amount the amount of margin to remove
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} params.side position side, either 'long' or 'short'
-     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
-    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, parameters)).thenApply(MarginModification::new);
+    public CompletableFuture<MarginModification> reduceMargin(String symbol, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.reduceMarginCore(symbol, amount, params));
     }
 
-    private Object reduceMarginCore(String symbol, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.modifyMarginHelper(symbol, amount, "reduce", parameters)).join();
+    private MarginModification reduceMarginCore(String symbol, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return new MarginModification((this.modifyMarginHelper(symbol, amount, "reduce", params)).join());
     }
 
-    public CompletableFuture<Map<String, Object>> modifyMarginHelper(String symbol, Double amount, String type, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, type, parameters)).thenApply(res -> (Map<String, Object>) res);
+    public CompletableFuture<MarginModification> modifyMarginHelper(String symbol, Double amount, String type, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.modifyMarginHelperCore(symbol, amount, type, params));
     }
 
-    private Object modifyMarginHelperCore(String symbol, Double amount, String type, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private MarginModification modifyMarginHelperCore(String symbol, Double amount, String type, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -3953,8 +3748,8 @@ public class Hashkey extends HashkeyApi {
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) {
             throw new BadSymbol((this.id + " modifyMarginHelper() supports swap markets only"));
         }
-        String sideParam = this.safeString(parameters, "side");
-        Map<String, Object> paramsSide = this.omit(parameters, "side");
+        String sideParam = this.safeString(params, "side");
+        Map<String, Object> paramsSide = this.omit(params, "side");
         if (((sideParam) == null)) {
             throw new ArgumentsRequired((((this.id + " ") + type) + "Margin() requires a params[\"side\"] argument, either \"long\" or \"short\""));
         }
@@ -3982,7 +3777,7 @@ public class Hashkey extends HashkeyApi {
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("type", type);
         _m0.put("amount", amount);
-        return this.extend(this.parseMarginModification(response, market), _m0);
+        return new MarginModification(this.extend(this.parseMarginModification(response, market), _m0));
     }
 
     public Map<String, Object> parseMarginModification(Map<String, Object> data, Map<String, Object> market) {
@@ -4007,28 +3802,24 @@ public class Hashkey extends HashkeyApi {
     }
 
     /**
-     * @method
-     * @name hashkey#fetchLeverageTiers
      * @description retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes
      * @see https://hashkeyglobal-apidoc.readme.io/reference/exchangeinfo
-     * @param {string[]|undefined} symbols list of unified market symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [leverage tiers structures]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}, indexed by market symbols
      */
-    public CompletableFuture<LeverageTiers> fetchLeverageTiers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLeverageTiersCore(symbols, parameters)).thenApply(LeverageTiers::new);
+    public CompletableFuture<LeverageTiers> fetchLeverageTiers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLeverageTiersCore(symbols, params));
     }
 
-    private Object fetchLeverageTiersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private LeverageTiers fetchLeverageTiersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.publicGetApiV1ExchangeInfo(parameters)).join();
+        Map<String, Object> response = (this.publicGetApiV1ExchangeInfo(params)).join();
         // response is the same as in fetchMarkets()
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "contracts", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "contracts", new ArrayList<Object>());
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        return this.parseLeverageTiers(data, symbolsNormalized, "symbol");
+        return new LeverageTiers(this.parseLeverageTiers(data, symbolsNormalized, "symbol"));
     }
 
     public List<Object> parseMarketLeverageTiers(Object info, Map<String, Object> market) {
@@ -4109,7 +3900,7 @@ public class Hashkey extends HashkeyApi {
         //         ]
         //     }
         //
-        List<Object> riskLimits = (List<Object>) (Object) (this.safeList(info, "riskLimits", new ArrayList<Object>()));
+        List<Object> riskLimits = this.safeList(info, "riskLimits", new ArrayList<Object>());
         String marketId = this.safeString(info, "symbol");
         Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
         List<Object> tiers = new ArrayList<Object>();
@@ -4131,35 +3922,30 @@ public class Hashkey extends HashkeyApi {
     }
 
     /**
-     * @method
-     * @name hashkey#fetchTradingFee
      * @description fetch the trading fees for a market
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-vip-information // spot
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-futures-commission-rate-request-weight // swap
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, parameters)).thenApply(TradingFeeInterface::new);
+    public CompletableFuture<TradingFeeInterface> fetchTradingFee(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(symbol, params));
     }
 
-    private Object fetchTradingFeeCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFeeInterface fetchTradingFeeCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         String methodName = "fetchTradingFee";
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) {
-            Map<String, Object> fees = (Map<String, Object>) (Object) ((this.fetchTradingFees(parameters)).join());
-            Map<String, Object> fee = this.safeDict(fees, symbol, (Map<String, Object>) null);
-            return fee;
+            Map<String, Object> fees = (this.fetchTradingFees(params)).join();
+            Map<String, Object> fee = this.safeDict(fees, symbol, null);
+            return new TradingFeeInterface(fee);
         } else if (Boolean.TRUE.equals(((market) == null ? null : (market).get("swap")))) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("symbol", ((market) == null ? null : (market).get("id")));
-            Map<String, Object> swapResponse = (this.privateGetApiV1FuturesCommissionRate(this.extend(_m0, parameters))).join();
-            return this.parseTradingFee(swapResponse, market);
+            Map<String, Object> swapResponse = (this.privateGetApiV1FuturesCommissionRate(this.extend(_m0, params))).join();
+            return new TradingFeeInterface(this.parseTradingFee(swapResponse, market));
         } else {
             String marketTypeValue = (String) (((market) == null ? null : (market).get("type")));
             throw new NotSupported((((((this.id + " ") + methodName) + "() is not supported for ") + marketTypeValue) + " type of markets"));
@@ -4167,23 +3953,20 @@ public class Hashkey extends HashkeyApi {
     }
 
     /**
-     * @method
-     * @name hashkey#fetchTradingFees
      * @description *for spot markets only* fetch the trading fees for multiple markets
      * @see https://hashkeyglobal-apidoc.readme.io/reference/get-vip-information
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
-    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(parameters)).thenApply(TradingFees::new);
+    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(params));
     }
 
-    private Object fetchTradingFeesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFees fetchTradingFeesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.privateGetApiV1AccountVipInfo(parameters)).join();
+        Map<String, Object> response = (this.privateGetApiV1AccountVipInfo(params)).join();
         //
         //     {
         //         "code": 0,
@@ -4206,15 +3989,15 @@ public class Hashkey extends HashkeyApi {
         //         "updateTimestamp": "1722320137809"
         //     }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> result = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             Map<String, Object> fee = this.safeDict(data, i, new HashMap<String, Object>());
-            Map<String, Object> parsedFee = this.parseTradingFee(fee, (Map<String, Object>) null);
+            Map<String, Object> parsedFee = this.parseTradingFee(fee, null);
             String feeSymbol = this.safeString(parsedFee, "symbol", "");
             (result).put(feeSymbol, parsedFee);
         }
-        return result;
+        return new TradingFees(result);
     }
 
     public Map<String, Object> parseTradingFee(Map<String, Object> fee, Map<String, Object> market) {
@@ -4251,10 +4034,10 @@ public class Hashkey extends HashkeyApi {
         return _m0;
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String apiUrl = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), apiName);
         if (((apiUrl) == null)) {
@@ -4278,14 +4061,14 @@ public class Hashkey extends HashkeyApi {
             String bodySigned = null;
             if ((((java.util.Objects.equals(method, "POST"))) && (((((java.util.Objects.equals(path, "api/v1/spot/batchOrders"))) || ((java.util.Objects.equals(path, "api/v1/futures/batchOrders")))))))) {
                 (headersSigned).put("Content-Type", "application/json");
-                bodySigned = this.json(this.safeList(parameters, "orders", (List<Object>) null));
+                bodySigned = this.json(this.safeList(params, "orders", null));
                 signature = this.hmac(this.encode(this.customUrlencode(additionalParams)), this.encode(this.secret), sha256());
                 Map<String, Object> _m0 = new HashMap<String, Object>();
                 _m0.put("signature", signature);
                 query = this.customUrlencode(this.extend(additionalParams, _m0));
                 url = ((((apiUrl + "/") + path) + "?") + query);
             } else {
-                Map<String, Object> totalParams = this.extend(additionalParams, parameters);
+                Map<String, Object> totalParams = this.extend(additionalParams, params);
                 signature = this.hmac(this.encode(this.customUrlencode(totalParams)), this.encode(this.secret), sha256());
                 (totalParams).put("signature", signature);
                 query = this.customUrlencode(totalParams);
@@ -4305,7 +4088,7 @@ public class Hashkey extends HashkeyApi {
             _m1.put("headers", headersSigned);
             return _m1;
         } else {
-            query = this.urlencode(parameters);
+            query = this.urlencode(params);
             if ((((long) (query).length()) != (0L))) {
                 url = ((((apiUrl + "/") + path) + "?") + query);
             }
@@ -4318,9 +4101,9 @@ public class Hashkey extends HashkeyApi {
         return _m2;
     }
 
-    public String customUrlencode(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String result = this.urlencode(parameters);
+    public String customUrlencode(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String result = this.urlencode(params);
         result = (result).replaceFirst(java.util.regex.Pattern.quote("%2C"), java.util.regex.Matcher.quoteReplacement(","));
         return result;
     }
@@ -4333,9 +4116,9 @@ public class Hashkey extends HashkeyApi {
         String responseCodeString = this.safeString(response, "code");
         Long responseCodeInteger = this.safeInteger(response, "code");
         if (java.util.Objects.equals(responseCodeInteger, 0L)) {
-            List<Object> result = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
+            List<Object> result = this.safeList(response, "result", new ArrayList<Object>());
             for (int i = 0; i < (int) ((long) (result).size()); i++) {
-                Map<String, Object> entry = this.safeDict(result, i, (Map<String, Object>) null);
+                Map<String, Object> entry = this.safeDict(result, i, null);
                 Long entryCodeInteger = this.safeInteger(entry, "code");
                 if (!java.util.Objects.equals(entryCodeInteger, 0L)) {
                     errorInArray = true;

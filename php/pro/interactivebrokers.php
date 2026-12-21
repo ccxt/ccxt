@@ -855,7 +855,7 @@ class interactivebrokers extends \ccxt\async\interactivebrokers {
             $stored = $this->ohlcvs[$symbol][$timeframe];
             $duration = $this->parse_timeframe($timeframe) * 1000;
             $candleTimestamp = $this->parse_to_int($timestamp / $duration) * $duration;
-            $candles = $this->to_array($stored);
+            $candles = $stored;
             $length = count($candles);
             if ($length > 0) {
                 $candle = $this->safe_list($candles, $length - 1);

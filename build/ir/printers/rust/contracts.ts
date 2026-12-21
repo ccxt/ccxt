@@ -1,7 +1,8 @@
 // Rust contracts from rust/ccxt-common/src/{exchange,exchange_stubs,exchange_generated,prediction_exchange_generated,types}.rs.
 
-import { isNullableType, unwrapNullable, type IRMethod, type IRParam, type IRType } from '../../types.js';
-import { coerce, irTypeToRustTy, rustIdent, rustMethodIdent, rustTyToSyntax, typed, type RustTy } from './types.js';
+import { isNullableType, unwrapNullable, type IRExpr, type IRMethod, type IRParam, type IRStmt, type IRType } from '../../types.js';
+import { someIRNode } from '../../walk.js';
+import { coerce, irTypeToRustTy, isOptionalTy, isRefTy, rustIdent, rustMethodIdent, rustTyToSyntax, typed, type RustTy } from './types.js';
 
 // ---------------------------------------------------------------------------
 // Typed unified methods & Rust Result<T> return mapping
@@ -156,20 +157,20 @@ export function tsReturnToRustResultType(rawRet: string | undefined, irType: IRT
     switch (raw) {
     case 'Int': return 'Option<i64>';
     case 'Str': return 'Option<String>';
-    case 'Dict': case '{}': return 'Option<crate::value::Dict>';
+    case 'Dict': case '{}': return 'Option<Dict>';
     case 'void': case 'undefined': return '()';
-    case 'any': case 'unknown': return 'crate::Value';
+    case 'any': case 'unknown': return 'Value';
     }
     const array = raw.endsWith('[]') || (!raw && t.kind === 'array');
     const elem = t.kind === 'array' ? t.elem : t;
     const name = raw ? (array ? raw.slice(0, -2) : raw) : (elem.kind === 'struct' ? elem.name : '');
     const record = RESULT_ALIASES.get(name) ?? name;
-    if (resultRecords.has(record)) return array ? `Vec<crate::types::${record}>` : `crate::types::${record}`;
+    if (resultRecords.has(record)) return array ? `Vec<${record}>` : `${record}`;
     if (t.kind === 'void') return '()';
-    if (t.kind === 'dict') return 'Option<crate::value::Dict>';
+    if (t.kind === 'dict') return 'Option<Dict>';
     if (t.kind === 'nullable' && t.inner.kind === 'int') return 'Option<i64>';
     if (t.kind === 'nullable' && t.inner.kind === 'string') return 'Option<String>';
-    return 'crate::Value';
+    return 'Value';
 }
 
 // ---------------------------------------------------------------------------
@@ -184,7 +185,7 @@ export interface TypedParamSpec {
     bodyTy: RustTy;
     /** Binding statement emitted before `call_typed(async move { ... })`, or null if param is already owned & typed. */
     prologueBind: string | null;
-    /** Expression extracting the typed Rust parameter from `args: &[crate::Value]` at `idx` (zero closures). */
+    /** Expression extracting the typed Rust parameter from `args: &[Value]` at `idx` (zero closures). */
     fromDynArg: (idx: number) => string;
     /** Convert a Value expression at a direct call site for structured unified parameters. */
     fromValue?: (value: string) => string;
@@ -197,10 +198,10 @@ export function buildTypedParamSpec(p: IRParam, isLast: boolean): TypedParamSpec
     if (isParams) {
         return {
             rustName,
-            rustSigType: 'impl Into<crate::Params> + Send',
+            rustSigType: 'impl Into<Params> + Send',
             bodyTy: 'Dict',
-            prologueBind: `let mut ${rustName}: crate::value::Dict = if let Value::Dict(__d) = ${rustName}.into().into_value() { __d } else { crate::value::Dict::default() };`,
-            fromDynArg: (idx) => `crate::Params::from(args.get(${idx}).cloned().unwrap_or(crate::Value::Null))`,
+            prologueBind: `let mut ${rustName}: Dict = ${rustName}.into().into_dict();`,
+            fromDynArg: (idx) => `Params::from_arg(args, ${idx})`,
         };
     }
     const hasDefault = p.defaultValue !== undefined || p.isOptional;
@@ -211,28 +212,28 @@ export function buildTypedParamSpec(p: IRParam, isLast: boolean): TypedParamSpec
     const inner = unwrapNullable(p.type);
 
     if (raw === 'string[][]') {
-        const fromValue = (value: string): string => `(${value}).as_array().into_iter().flatten().map(crate::Value::to_opt_str_vec).map(Option::unwrap_or_default).collect::<Vec<Vec<String>>>()`;
+        const fromValue = (value: string): string => `(${value}).as_array().into_iter().flatten().map(Value::to_opt_str_vec).map(Option::unwrap_or_default).collect::<Vec<Vec<String>>>()`;
         return {
             rustName,
             rustSigType: 'Vec<Vec<String>>',
             bodyTy: 'List',
-            prologueBind: `let mut ${rustName}: crate::value::List = std::sync::Arc::new(${rustName}.into_iter().map(Some).map(Value::from).collect());`,
-            fromDynArg: (idx) => fromValue(`args.get(${idx}).unwrap_or(&crate::Value::Null)`),
+            prologueBind: `let mut ${rustName}: List = Arc::new(${rustName}.into_iter().map(Some).map(Value::from).collect());`,
+            fromDynArg: (idx) => fromValue(`arg_ref(args, ${idx})`),
             fromValue,
         };
     }
     if (raw === 'OrderRequest[]' || raw === 'PredictionOrderRequest[]' || raw === 'CancellationRequest[]' || raw === 'Order') {
         const item = raw === 'CancellationRequest[]' ? 'CancellationRequest' : 'OrderRequest';
-        const rustSigType = raw === 'Order' ? 'crate::types::Order' : `Vec<crate::types::${item}>`;
-        const fromValue = (value: string): string => `<${rustSigType} as crate::types::FromRaw>::from_raw(${value})`;
+        const rustSigType = raw === 'Order' ? 'Order' : `Vec<${item}>`;
+        const fromValue = (value: string): string => `<${rustSigType} as FromRaw>::from_raw(${value})`;
         return {
             rustName,
             rustSigType,
             bodyTy: raw === 'Order' ? 'Value' : 'List',
             prologueBind: raw === 'Order'
                 ? `let mut ${rustName} = ${rustName}.raw;`
-                : `let mut ${rustName}: crate::value::List = std::sync::Arc::new(${rustName}.into_iter().map(crate::types::IntoRaw::into_raw).collect());`,
-            fromDynArg: (idx) => fromValue(`args.get(${idx}).cloned().unwrap_or_default()`),
+                : `let mut ${rustName}: List = Arc::new(${rustName}.into_iter().map(IntoRaw::into_raw).collect());`,
+            fromDynArg: (idx) => fromValue(`arg_val(args, ${idx})`),
             fromValue,
         };
     }
@@ -242,16 +243,16 @@ export function buildTypedParamSpec(p: IRParam, isLast: boolean): TypedParamSpec
                 rustName,
                 rustSigType: 'Option<Vec<String>>',
                 bodyTy: 'OptList',
-                prologueBind: `let mut ${rustName}: Option<crate::value::List> = if let Some(__v) = ${rustName} { Some(std::sync::Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };`,
-                fromDynArg: (idx) => `args.get(${idx}).and_then(crate::Value::to_opt_str_vec)`,
+                prologueBind: `let mut ${rustName}: Option<List> = if let Some(__v) = ${rustName} { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };`,
+                fromDynArg: (idx) => `args.get(${idx}).and_then(Value::to_opt_str_vec)`,
             };
         }
         return {
             rustName,
             rustSigType: 'Vec<String>',
             bodyTy: 'List',
-            prologueBind: `let mut ${rustName}: crate::value::List = std::sync::Arc::new(${rustName}.into_iter().map(Value::from).collect::<Vec<Value>>());`,
-            fromDynArg: (idx) => `args.get(${idx}).and_then(crate::Value::to_opt_str_vec).unwrap_or_default()`,
+            prologueBind: `let mut ${rustName}: List = Arc::new(${rustName}.into_iter().map(Value::from).collect::<Vec<Value>>());`,
+            fromDynArg: (idx) => `args.get(${idx}).and_then(Value::to_opt_str_vec).unwrap_or_default()`,
         };
     }
     if (raw === 'Int' || raw === 'int' || inner.kind === 'int') {
@@ -261,7 +262,7 @@ export function buildTypedParamSpec(p: IRParam, isLast: boolean): TypedParamSpec
                 rustSigType: 'Option<i64>',
                 bodyTy: 'OptI64',
                 prologueBind: `let mut ${rustName}: Option<i64> = ${rustName};`,
-                fromDynArg: (idx) => `args.get(${idx}).and_then(crate::Value::as_i64)`,
+                fromDynArg: (idx) => `args.get(${idx}).and_then(Value::as_i64)`,
             };
         }
         return {
@@ -269,7 +270,7 @@ export function buildTypedParamSpec(p: IRParam, isLast: boolean): TypedParamSpec
             rustSigType: 'i64',
             bodyTy: 'i64',
             prologueBind: `let mut ${rustName}: i64 = ${rustName};`,
-            fromDynArg: (idx) => `args.get(${idx}).and_then(crate::Value::as_i64).unwrap_or(0)`,
+            fromDynArg: (idx) => `args.get(${idx}).and_then(Value::as_i64).unwrap_or(0)`,
         };
     }
     if (raw === 'Num' || raw === 'number' || inner.kind === 'float') {
@@ -279,7 +280,7 @@ export function buildTypedParamSpec(p: IRParam, isLast: boolean): TypedParamSpec
                 rustSigType: 'Option<f64>',
                 bodyTy: 'OptF64',
                 prologueBind: `let mut ${rustName}: Option<f64> = ${rustName};`,
-                fromDynArg: (idx) => `args.get(${idx}).and_then(crate::Value::as_f64)`,
+                fromDynArg: (idx) => `args.get(${idx}).and_then(Value::as_f64)`,
             };
         }
         return {
@@ -287,7 +288,7 @@ export function buildTypedParamSpec(p: IRParam, isLast: boolean): TypedParamSpec
             rustSigType: 'f64',
             bodyTy: 'f64',
             prologueBind: `let mut ${rustName}: f64 = ${rustName};`,
-            fromDynArg: (idx) => `args.get(${idx}).and_then(crate::Value::as_f64).unwrap_or(0.0)`,
+            fromDynArg: (idx) => `args.get(${idx}).and_then(Value::as_f64).unwrap_or(0.0)`,
         };
     }
     if (raw === 'Bool' || raw === 'boolean' || inner.kind === 'bool' || p.name === 'reload') {
@@ -297,7 +298,7 @@ export function buildTypedParamSpec(p: IRParam, isLast: boolean): TypedParamSpec
                 rustSigType: 'Option<bool>',
                 bodyTy: 'OptBool',
                 prologueBind: `let mut ${rustName}: Option<bool> = ${rustName};`,
-                fromDynArg: (idx) => `args.get(${idx}).and_then(crate::Value::as_bool)`,
+                fromDynArg: (idx) => `args.get(${idx}).and_then(Value::as_bool)`,
             };
         }
         return {
@@ -305,13 +306,13 @@ export function buildTypedParamSpec(p: IRParam, isLast: boolean): TypedParamSpec
             rustSigType: 'bool',
             bodyTy: 'bool',
             prologueBind: `let mut ${rustName}: bool = ${rustName};`,
-            fromDynArg: (idx) => `args.get(${idx}).and_then(crate::Value::as_bool).unwrap_or(false)`,
+            fromDynArg: (idx) => `args.get(${idx}).and_then(Value::as_bool).unwrap_or(false)`,
         };
     }
     if (raw === 'Str' || raw === 'string' || raw === 'OrderType' || raw === 'OrderSide' || inner.kind === 'string' || p.name === 'timeframe') {
         // Dynamic callers can supply numeric IDs. Borrow strings and retain
         // the decimal text of numbers for the duration of the awaited call.
-        const fromText = (idx: number) => `args.get(${idx}).and_then(crate::Value::as_text).as_deref()`;
+        const fromText = (idx: number) => `args.get(${idx}).and_then(Value::as_text).as_deref()`;
         // Note: if parameter has a non-null string default (e.g. timeframe: string = '1m'),
         // Rust unified signature takes Option<&str>, and body binds owned String with default!
         if (nullable) {
@@ -346,7 +347,7 @@ export function buildTypedParamSpec(p: IRParam, isLast: boolean): TypedParamSpec
         rustSigType: 'Value',
         bodyTy: 'Value',
         prologueBind: `let mut ${rustName}: Value = ${rustName};`,
-        fromDynArg: (idx) => `args.get(${idx}).cloned().unwrap_or(crate::Value::Null)`,
+        fromDynArg: (idx) => `arg_val(args, ${idx})`,
     };
 }
 
@@ -367,10 +368,72 @@ export interface NonUnifiedMethodSig {
     boxed?: boolean;
 }
 
-export function deriveNonUnifiedSig(params: Array<{ name: string; type: IRType; rawTypeName?: string; defaultValue?: unknown; isOptional?: boolean }>, returnType: IRType, rawReturnTypeName: string | undefined, methodName: string, isWs: boolean): NonUnifiedMethodSig {
+function rootVarNameOf(expr: IRExpr): string | undefined {
+    let cur: IRExpr = expr;
+    while (true) {
+        if (cur.kind === 'paren' || cur.kind === 'cast') cur = cur.expr;
+        else if (cur.kind === 'dictGet' || cur.kind === 'arrGet' || cur.kind === 'propGet') cur = cur.target;
+        else break;
+    }
+    return cur.kind === 'varRef' ? cur.name : undefined;
+}
+
+function bodyMutatesParam(body: readonly IRStmt[], paramName: string, isClientHandle: boolean): boolean {
+    return someIRNode(body, (n) => {
+        if (n.kind === 'arrayDestructure') {
+            return n.targets.some((t) => t?.name === paramName);
+        }
+        if (n.kind === 'update') {
+            return rootVarNameOf(n.operand) === paramName;
+        }
+        if (n.kind === 'assign' || n.kind === 'compoundAssign') {
+            if (isClientHandle && n.kind === 'assign' && n.target.kind === 'propGet'
+                && n.target.target.kind === 'varRef' && n.target.target.name === paramName
+                && (n.target.prop === 'lastPong' || n.target.prop === 'keepAlive')) {
+                return false;
+            }
+            return rootVarNameOf(n.target) === paramName;
+        }
+        if (n.kind === 'propSet') {
+            if (isClientHandle && n.target.kind === 'varRef' && n.target.name === paramName
+                && (n.prop === 'lastPong' || n.prop === 'keepAlive')) {
+                return false;
+            }
+            return rootVarNameOf(n.target) === paramName;
+        }
+        if (n.kind === 'dictSet' || n.kind === 'dictDelete' || n.kind === 'arrSet'
+            || n.kind === 'arrPush' || n.kind === 'arrPop' || n.kind === 'arrShift' || n.kind === 'arrReverse') {
+            return rootVarNameOf(n.target) === paramName;
+        }
+        return false;
+    });
+}
+
+function toBorrowedParamTy(ty: RustTy): RustTy {
+    switch (ty) {
+    case 'String': return 'StrRef';
+    case 'OptString': return 'OptStrRef';
+    case 'Dict': return 'DictRef';
+    case 'OptDict': return 'OptDictRef';
+    case 'List': return 'ListRef';
+    case 'OptList': return 'OptListRef';
+    case 'Market': return 'MarketRef';
+    case 'OptMarket': return 'OptMarketRef';
+    case 'Currency': return 'CurrencyRef';
+    case 'OptCurrency': return 'OptCurrencyRef';
+    case 'ClientHandle': return 'ClientHandleRef';
+    case 'Value': return 'ValRef';
+    default: return ty;
+    }
+}
+
+export function deriveNonUnifiedSig(params: Array<{ name: string; type: IRType; rawTypeName?: string; defaultValue?: unknown; isOptional?: boolean }>, returnType: IRType, rawReturnTypeName: string | undefined, methodName: string, isWs: boolean, body?: readonly IRStmt[]): NonUnifiedMethodSig {
     const snake = rustMethodIdent(methodName);
     if (snake === 'handle_delta') {
-        return { paramTys: ['SideRef', 'Value'], retTy: 'Void' };
+        return { paramTys: ['SideRef', 'ValRef'], retTy: 'Void' };
+    }
+    if (snake === 'safe_market') {
+        return { paramTys: ['OptStrRef', 'OptMarketRef', 'OptStrRef', 'OptStrRef'], retTy: 'Market' };
     }
     const paramTys: RustTy[] = params.map((p, index) => {
         // Unlike unified options, the transport's fourth argument is the raw
@@ -379,19 +442,23 @@ export function deriveNonUnifiedSig(params: Array<{ name: string; type: IRType; 
             return 'Value';
         }
         const pt = unwrapNullable(p.type);
+        let ty: RustTy;
         if ((pt.kind === 'class' && pt.name === 'Client') || (isWs && p.name === 'client')) {
-            return 'ClientHandle';
-        }
-        if (pt.kind === 'class' && pt.name === 'OrderBookSide') {
-            return 'Side';
-        }
-        let ty = irTypeToRustTy(p.type, p.rawTypeName);
-        if (p.defaultValue !== undefined || p.isOptional) {
-            // Keep non-null default types (like `priceKey: number = 0`, `bidsKey: string = 'bids'`, `params: Dict = {}`)
-            // as their base type; call sites pass defaults when omitted.
-            if ((p.defaultValue as { kind?: string } | undefined)?.kind === 'nullLit') {
-                ty = makeOptionalTyIfNotAlready(ty);
+            ty = 'ClientHandle';
+        } else if (pt.kind === 'class' && pt.name === 'OrderBookSide') {
+            ty = 'Side';
+        } else {
+            ty = irTypeToRustTy(p.type, p.rawTypeName);
+            if (p.defaultValue !== undefined || p.isOptional) {
+                // Keep non-null default types (like `priceKey: number = 0`, `bidsKey: string = 'bids'`, `params: Dict = {}`)
+                // as their base type; call sites pass defaults when omitted.
+                if ((p.defaultValue as { kind?: string } | undefined)?.kind === 'nullLit') {
+                    ty = makeOptionalTyIfNotAlready(ty);
+                }
             }
+        }
+        if (!(body && bodyMutatesParam(body, p.name, ty === 'ClientHandle'))) {
+            return toBorrowedParamTy(ty);
         }
         return ty;
     });
@@ -422,39 +489,41 @@ function makeOptionalTyIfNotAlready(ty: RustTy): RustTy {
     }
 }
 
-/** Extract a typed non-unified argument from `args: &[crate::Value]` (for `call_dynamic` / `dispatch_ws_handler`). */
-export function dynArgExtract(ty: RustTy, idx: number, copiedRef: boolean): string {
-    const getVal = copiedRef
-        ? `args.get(${idx}).copied().cloned().unwrap_or(crate::Value::Null)`
-        : `args.get(${idx}).cloned().unwrap_or(crate::Value::Null)`;
-    const getRef = copiedRef
-        ? `args.get(${idx}).copied().unwrap_or(&crate::Value::Null)`
-        : `args.get(${idx}).unwrap_or(&crate::Value::Null)`;
+/** Extract a typed non-unified argument from `args: &[Value]` (for `call_dynamic` / `dispatch_ws_handler` / `optional_args`). */
+export function dynArgExtract(ty: RustTy, idx: number, copiedRef: boolean, argsVar = 'args'): string {
+    const sfx = copiedRef ? '_ref' : '';
+    const getVal = `arg_val${sfx}(${argsVar}, ${idx})`;
+    const getRef = `arg_ref${sfx}(${argsVar}, ${idx})`;
     switch (ty) {
     case 'Value': return getVal;
-    case 'String': return `(${getRef}).as_text().as_deref().unwrap_or("").to_string()`;
-    case 'OptString': return `(${getRef}).as_text().map(std::borrow::Cow::into_owned)`;
-    case 'i64': return `(${getRef}).as_i64().unwrap_or(0)`;
-    case 'OptI64': return `(${getRef}).as_i64()`;
-    case 'f64': return `(${getRef}).as_f64().unwrap_or(0.0)`;
-    case 'OptF64': return `(${getRef}).as_f64()`;
-    case 'bool': return `(${getRef}).as_bool().unwrap_or(false)`;
-    case 'OptBool': return `(${getRef}).as_bool()`;
-    case 'Dict': return `(if let Value::Dict(__d) = ${getRef} { std::sync::Arc::clone(__d) } else { crate::value::Dict::default() })`;
-    case 'OptDict': return `(if let Value::Dict(__d) = ${getRef} { Some(std::sync::Arc::clone(__d)) } else { None })`;
-    case 'List': return `(if let Value::Arr(__a) = ${getRef} { std::sync::Arc::clone(__a) } else { crate::value::List::default() })`;
-    case 'OptList': return `(if let Value::Arr(__a) = ${getRef} { Some(std::sync::Arc::clone(__a)) } else { None })`;
-    case 'Bytes': return `(if let Value::Arr(__a) = ${getRef} { crate::value::Bytes(std::sync::Arc::clone(__a)) } else { crate::value::Bytes::default() })`;
-    case 'OptBytes': return `(if let Value::Arr(__a) = ${getRef} { Some(crate::value::Bytes(std::sync::Arc::clone(__a))) } else { None })`;
-    case 'Market': return `crate::types::Market::from_value(${getVal})`;
-    case 'OptMarket': return `(if matches!(${getRef}, Value::Null) { None } else { Some(crate::types::Market::from_value(${getVal})) })`;
-    case 'Currency': return `crate::types::Currency::from_value(${getVal})`;
-    case 'OptCurrency': return `(if matches!(${getRef}, Value::Null) { None } else { Some(crate::types::Currency::from_value(${getVal})) })`;
-    case 'ClientHandle': return `crate::pro::ws_client::ClientHandle::from_value(${getRef})`;
-    case 'Side': return `crate::pro::order_book::Side::of(${getVal})`;
-    case 'SideRef': return `&mut crate::pro::order_book::Side::of(${getVal})`;
-    case 'OptCache': return `Option::<crate::pro::cache::Cache>::from(${getVal})`;
-    case 'OptBook': return `Option::<crate::pro::order_book::Book>::from(${getVal})`;
+    case 'ValRef': return getRef;
+    case 'String': return `${getRef}.as_text().as_deref().unwrap_or("").to_string()`;
+    case 'OptString': return `${getRef}.as_text().map(Cow::into_owned)`;
+    case 'i64': return `${getRef}.as_i64().unwrap_or(0)`;
+    case 'OptI64': return `${getRef}.as_i64()`;
+    case 'f64': return `${getRef}.as_f64().unwrap_or(0.0)`;
+    case 'OptF64': return `${getRef}.as_f64()`;
+    case 'bool': return `${getRef}.as_bool().unwrap_or(false)`;
+    case 'OptBool': return `${getRef}.as_bool()`;
+    case 'Dict': return `arg_dict${sfx}(${argsVar}, ${idx})`;
+    case 'DictRef': return `arg_dict_borrow${sfx}(${argsVar}, ${idx})`;
+    case 'OptDict': return `arg_opt_dict${sfx}(${argsVar}, ${idx})`;
+    case 'OptDictRef': return `arg_opt_dict_borrow${sfx}(${argsVar}, ${idx})`;
+    case 'List': return `arg_list${sfx}(${argsVar}, ${idx})`;
+    case 'ListRef': return `arg_list_borrow${sfx}(${argsVar}, ${idx})`;
+    case 'OptList': return `arg_opt_list${sfx}(${argsVar}, ${idx})`;
+    case 'OptListRef': return `arg_opt_list_borrow${sfx}(${argsVar}, ${idx})`;
+    case 'Bytes': return `arg_bytes${sfx}(${argsVar}, ${idx})`;
+    case 'OptBytes': return `arg_opt_bytes${sfx}(${argsVar}, ${idx})`;
+    case 'Market': return `Market::from_value(${getVal})`;
+    case 'OptMarket': return `(if matches!(${getRef}, Value::Null) { None } else { Some(Market::from_value(${getVal})) })`;
+    case 'Currency': return `Currency::from_value(${getVal})`;
+    case 'OptCurrency': return `(if matches!(${getRef}, Value::Null) { None } else { Some(Currency::from_value(${getVal})) })`;
+    case 'ClientHandle': return `ClientHandle::from_value(${getRef})`;
+    case 'Side': return `Side::of(${getVal})`;
+    case 'SideRef': return `&mut Side::of(${getVal})`;
+    case 'OptCache': return `Option::<Cache>::from(${getVal})`;
+    case 'OptBook': return `Option::<Book>::from(${getVal})`;
     default: return getVal;
     }
 }
@@ -575,12 +644,118 @@ export const CURRENCY_FIELDS: Record<string, { rustField: string; ty: RustTy }> 
 // DerivedExchange trait slots (zero closures, zero `match Value::`)
 // ---------------------------------------------------------------------------
 
+export type DerivedTraitParamKind =
+    | 'opt_dict_ref'
+    | 'opt_market_ref'
+    | 'opt_currency_ref'
+    | 'into_val'
+    | 'val'
+    | 'str_ref'
+    | 'opt_str_ref'
+    | 'i64'
+    | 'bool'
+    | 'ref_hashmap'
+    | 'opt_ref_hashmap';
+
+export function derivedTraitParamSyntax(kind: DerivedTraitParamKind): string {
+    switch (kind) {
+    case 'opt_dict_ref': return 'Option<&Dict>';
+    case 'opt_market_ref': return 'Option<&Market>';
+    case 'opt_currency_ref': return 'Option<&Currency>';
+    case 'into_val': return 'impl Into<Value>';
+    case 'val': return 'Value';
+    case 'str_ref': return '&str';
+    case 'opt_str_ref': return 'Option<&str>';
+    case 'i64': return 'i64';
+    case 'bool': return 'bool';
+    case 'ref_hashmap': return '&HashMap<String, Value>';
+    case 'opt_ref_hashmap': return 'Option<&HashMap<String, Value>>';
+    }
+}
+
+export function defaultDerivedTraitArg(kind: DerivedTraitParamKind): string {
+    switch (kind) {
+    case 'opt_dict_ref':
+    case 'opt_market_ref':
+    case 'opt_currency_ref':
+    case 'opt_str_ref':
+    case 'opt_ref_hashmap':
+        return 'None';
+    case 'str_ref': return '""';
+    case 'i64': return '0i64';
+    case 'bool': return 'false';
+    case 'into_val':
+    case 'val':
+        return 'Value::Null';
+    case 'ref_hashmap':
+        return '&IndexMap::new()';
+    }
+}
+
+export function inherentArgToTraitArg(kind: DerivedTraitParamKind, rn: string, pty: RustTy): string {
+    switch (kind) {
+    case 'opt_dict_ref':
+        if (pty === 'Dict') return `Some(&${rn})`;
+        if (pty === 'DictRef') return `Some(${rn})`;
+        if (pty === 'OptDict') return `${rn}.as_ref()`;
+        if (pty === 'OptDictRef') return rn;
+        if (pty === 'ValRef') return `(${rn}).as_dict()`;
+        if (pty === 'IndexMap') return `Some(&Arc::new(${rn}))`;
+        return `(${coerce(typed(rn, pty), 'Value')}).as_dict()`;
+    case 'opt_market_ref':
+        if (pty === 'OptMarket') return `${rn}.as_ref()`;
+        if (pty === 'Market') return `Some(&${rn})`;
+        if (pty === 'OptMarketRef') return rn;
+        if (pty === 'MarketRef') return `Some(${rn})`;
+        return `(if matches!(&${rn}, Value::Null) { None } else { Some(Market::from_value(${coerce(typed(rn, pty), 'Value')})) }).as_ref()`;
+    case 'opt_currency_ref':
+        if (pty === 'OptCurrency') return `${rn}.as_ref()`;
+        if (pty === 'Currency') return `Some(&${rn})`;
+        if (pty === 'OptCurrencyRef') return rn;
+        if (pty === 'CurrencyRef') return `Some(${rn})`;
+        return `(if matches!(&${rn}, Value::Null) { None } else { Some(Currency::from_value(${coerce(typed(rn, pty), 'Value')})) }).as_ref()`;
+    case 'into_val':
+    case 'val':
+        return coerce(typed(rn, pty), 'Value');
+    case 'str_ref':
+        if (pty === 'String') return `${rn}.as_str()`;
+        if (pty === 'StrRef') return rn;
+        if (pty === 'OptString') return `${rn}.as_deref().unwrap_or("")`;
+        if (pty === 'OptStrRef') return `${rn}.unwrap_or("")`;
+        return `(${coerce(typed(rn, pty), 'String')}).as_str()`;
+    case 'opt_str_ref':
+        if (pty === 'OptString') return `${rn}.as_deref()`;
+        if (pty === 'String') return `Some(${rn}.as_str())`;
+        if (pty === 'OptStrRef') return rn;
+        if (pty === 'StrRef') return `Some(${rn})`;
+        return `(${coerce(typed(rn, pty), 'OptString')}).as_deref()`;
+    case 'i64':
+        return coerce(typed(rn, pty), 'i64');
+    case 'bool':
+        return coerce(typed(rn, pty), 'bool');
+    case 'ref_hashmap':
+        if (pty === 'Dict') return `&*${rn}`;
+        if (pty === 'DictRef') return `&**${rn}`;
+        if (pty === 'IndexMap') return `&${rn}`;
+        return `&*${coerce(typed(rn, pty), 'Dict')}`;
+    case 'opt_ref_hashmap':
+        if (pty === 'OptDict') return `${rn}.as_deref()`;
+        if (pty === 'OptDictRef') return `${rn}.map(|__d| &**__d)`;
+        if (pty === 'Dict') return `Some(&*${rn})`;
+        if (pty === 'DictRef') return `Some(&**${rn})`;
+        return `(${coerce(typed(rn, pty), 'OptDict')}).as_deref()`;
+    }
+}
+
 export interface DerivedSlotSpec {
     rustName: string;
     mutSelf: boolean;
     paramsSig: string;
     retType: string;
-    /** Trait parameter types (for adapting into the inherent method's typed params). */
+    slotRetTy: RustTy;
+    fixedParams: DerivedTraitParamKind[];
+    hasOptionalSlice?: boolean;
+    /** Trait parameter types (for unified slot forwarding). */
     traitArgs: Array<{ code: string; ty: RustTy }>;
     /** Convert the inherent method's return expr + RustTy to the trait's `retType`. */
     wrapReturn: (call: string, retTy: RustTy) => string;
@@ -596,64 +771,78 @@ const wrapOptI64 = (call: string, retTy: RustTy): string => coerce(typed(call, r
 
 const wrapOptBool = (call: string, retTy: RustTy): string => coerce(typed(call, retTy), 'OptBool');
 
-const hashMapToDict = (n: string): string => `std::sync::Arc::new((${n}).clone())`;
-const optHashMapToOptDict = (n: string): string => `(if let Some(__h) = ${n} { Some(std::sync::Arc::new(__h.clone())) } else { None })`;
-
-function predictionParserSlot(rustName: string, arg: string): DerivedSlotSpec {
+function dictMarketParserSlot(rustName: string, arg: string): DerivedSlotSpec {
     return {
         rustName, mutSelf: false,
-        paramsSig: `${arg}: Option<&crate::value::Dict>, market: Option<&crate::types::Market>`,
-        retType: 'Option<crate::value::Dict>',
+        paramsSig: `${arg}: Option<&Dict>, market: Option<&Market>`,
+        retType: 'Option<Dict>',
+        slotRetTy: 'OptDict',
+        fixedParams: ['opt_dict_ref', 'opt_market_ref'],
         traitArgs: [
-            { code: `${arg}.cloned()`, ty: 'OptDict' },
+            { code: `ExtendHead::into_dict_head(${arg})`, ty: 'Dict' },
             { code: 'market', ty: 'OptMarketRef' },
         ],
         wrapReturn: wrapOptDict,
     };
 }
 
-export const DERIVED_EXCHANGE_SLOTS: Record<string, DerivedSlotSpec> = {
-    parse_ticker: {
-        rustName: 'parse_ticker', mutSelf: false,
-        paramsSig: 'ticker: Option<&crate::value::Dict>, market: Option<&crate::types::Market>',
-        retType: 'Option<crate::value::Dict>',
+function dictCurrencyParserSlot(rustName: string, arg: string): DerivedSlotSpec {
+    return {
+        rustName, mutSelf: false,
+        paramsSig: `${arg}: Option<&Dict>, currency: Option<&Currency>`,
+        retType: 'Option<Dict>',
+        slotRetTy: 'OptDict',
+        fixedParams: ['opt_dict_ref', 'opt_currency_ref'],
         traitArgs: [
-            { code: 'ticker.cloned()', ty: 'OptDict' },
-            { code: 'market', ty: 'OptMarketRef' },
+            { code: `ExtendHead::into_dict_head(${arg})`, ty: 'Dict' },
+            { code: 'currency', ty: 'OptCurrencyRef' },
         ],
         wrapReturn: wrapOptDict,
-    },
+    };
+}
+
+function dictOnlyParserSlot(rustName: string, arg: string): DerivedSlotSpec {
+    return {
+        rustName, mutSelf: false,
+        paramsSig: `${arg}: Option<&Dict>`,
+        retType: 'Option<Dict>',
+        slotRetTy: 'OptDict',
+        fixedParams: ['opt_dict_ref'],
+        traitArgs: [{ code: `ExtendHead::into_dict_head(${arg})`, ty: 'Dict' }],
+        wrapReturn: wrapOptDict,
+    };
+}
+
+export const DERIVED_EXCHANGE_SLOTS: Record<string, DerivedSlotSpec> = {
+    parse_ticker: dictMarketParserSlot('parse_ticker', 'ticker'),
     parse_trade: {
         rustName: 'parse_trade', mutSelf: false,
-        paramsSig: 'trade: impl Into<Value>, market: Option<&crate::types::Market>',
-        retType: 'Option<crate::value::Dict>',
+        paramsSig: 'trade: impl Into<Value>, market: Option<&Market>',
+        retType: 'Option<Dict>',
+        slotRetTy: 'OptDict',
+        fixedParams: ['into_val', 'opt_market_ref'],
         traitArgs: [
             { code: 'trade.into()', ty: 'Value' },
             { code: 'market', ty: 'OptMarketRef' },
         ],
         wrapReturn: wrapOptDict,
     },
-    parse_order: {
-        rustName: 'parse_order', mutSelf: false,
-        paramsSig: 'order: Option<&crate::value::Dict>, market: Option<&crate::types::Market>',
-        retType: 'Option<crate::value::Dict>',
-        traitArgs: [
-            { code: 'order.cloned()', ty: 'OptDict' },
-            { code: 'market', ty: 'OptMarketRef' },
-        ],
-        wrapReturn: wrapOptDict,
-    },
+    parse_order: dictMarketParserSlot('parse_order', 'order'),
     parse_market: {
         rustName: 'parse_market', mutSelf: false,
         paramsSig: 'market: impl Into<Value>',
-        retType: 'Option<crate::value::Dict>',
+        retType: 'Option<Dict>',
+        slotRetTy: 'OptDict',
+        fixedParams: ['into_val'],
         traitArgs: [{ code: 'market.into()', ty: 'Value' }],
         wrapReturn: wrapOptDict,
     },
     parse_ohlcv: {
         rustName: 'parse_ohlcv', mutSelf: false,
-        paramsSig: 'ohlcv: Value, market: Option<&crate::types::Market>',
-        retType: 'Option<crate::value::List>',
+        paramsSig: 'ohlcv: Value, market: Option<&Market>',
+        retType: 'Option<List>',
+        slotRetTy: 'OptList',
+        fixedParams: ['val', 'opt_market_ref'],
         traitArgs: [
             { code: 'ohlcv', ty: 'Value' },
             { code: 'market', ty: 'OptMarketRef' },
@@ -663,116 +852,67 @@ export const DERIVED_EXCHANGE_SLOTS: Record<string, DerivedSlotSpec> = {
     parse_order_book: {
         rustName: 'parse_order_book', mutSelf: false,
         paramsSig: 'ob: impl Into<Value>, symbol: Value, optional_args: &[Value]',
-        retType: 'Option<crate::value::Dict>',
+        retType: 'Option<Dict>',
+        slotRetTy: 'OptDict',
+        fixedParams: ['into_val', 'val'],
+        hasOptionalSlice: true,
         traitArgs: [
             { code: 'ob.into()', ty: 'Value' },
             { code: 'symbol', ty: 'Value' },
-            { code: 'optional_args.get(0).cloned().unwrap_or(Value::Null)', ty: 'Value' },
-            { code: 'optional_args.get(1).cloned().unwrap_or(Value::Null)', ty: 'Value' },
-            { code: 'optional_args.get(2).cloned().unwrap_or(Value::Null)', ty: 'Value' },
-            { code: 'optional_args.get(3).cloned().unwrap_or(Value::Null)', ty: 'Value' },
-            { code: 'optional_args.get(4).cloned().unwrap_or(Value::Null)', ty: 'Value' },
+            { code: 'arg_val(optional_args, 0)', ty: 'Value' },
+            { code: 'arg_val(optional_args, 1)', ty: 'Value' },
+            { code: 'arg_val(optional_args, 2)', ty: 'Value' },
+            { code: 'arg_val(optional_args, 3)', ty: 'Value' },
+            { code: 'arg_val(optional_args, 4)', ty: 'Value' },
         ],
         wrapReturn: wrapOptDict,
     },
-    parse_balance: {
-        rustName: 'parse_balance', mutSelf: false,
-        paramsSig: 'response: Option<&crate::value::Dict>',
-        retType: 'Option<crate::value::Dict>',
-        traitArgs: [{ code: 'response.cloned()', ty: 'OptDict' }],
-        wrapReturn: wrapOptDict,
-    },
-    parse_position: {
-        rustName: 'parse_position', mutSelf: false,
-        paramsSig: 'position: Option<&crate::value::Dict>, market: Option<&crate::types::Market>',
-        retType: 'Option<crate::value::Dict>',
-        traitArgs: [
-            { code: 'position.cloned()', ty: 'OptDict' },
-            { code: 'market', ty: 'OptMarketRef' },
-        ],
-        wrapReturn: wrapOptDict,
-    },
-    parse_funding_rate: {
-        rustName: 'parse_funding_rate', mutSelf: false,
-        paramsSig: 'rate: Option<&crate::value::Dict>, market: Option<&crate::types::Market>',
-        retType: 'Option<crate::value::Dict>',
-        traitArgs: [
-            { code: 'rate.cloned()', ty: 'OptDict' },
-            { code: 'market', ty: 'OptMarketRef' },
-        ],
-        wrapReturn: wrapOptDict,
-    },
+    parse_balance: dictOnlyParserSlot('parse_balance', 'response'),
+    parse_position: dictMarketParserSlot('parse_position', 'position'),
+    parse_funding_rate: dictMarketParserSlot('parse_funding_rate', 'rate'),
     parse_deposit: {
         rustName: 'parse_deposit', mutSelf: false,
-        paramsSig: 'tx: Value, currency: Option<&crate::types::Currency>',
+        paramsSig: 'tx: Value, currency: Option<&Currency>',
         retType: 'Value',
+        slotRetTy: 'Value',
+        fixedParams: ['val', 'opt_currency_ref'],
         traitArgs: [
             { code: 'tx', ty: 'Value' },
             { code: 'currency', ty: 'OptCurrencyRef' },
         ],
         wrapReturn: wrapVal,
     },
-    parse_deposit_address: {
-        rustName: 'parse_deposit_address', mutSelf: false,
-        paramsSig: 'addr: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>',
-        retType: 'Option<crate::value::Dict>',
-        traitArgs: [
-            { code: 'addr.cloned()', ty: 'OptDict' },
-            { code: 'currency', ty: 'OptCurrencyRef' },
-        ],
-        wrapReturn: wrapOptDict,
-    },
-    parse_last_price: {
-        rustName: 'parse_last_price', mutSelf: false,
-        paramsSig: 'entry: Option<&crate::value::Dict>, market: Option<&crate::types::Market>',
-        retType: 'Option<crate::value::Dict>',
-        traitArgs: [
-            { code: 'entry.cloned()', ty: 'OptDict' },
-            { code: 'market', ty: 'OptMarketRef' },
-        ],
-        wrapReturn: wrapOptDict,
-    },
+    parse_deposit_address: dictCurrencyParserSlot('parse_deposit_address', 'addr'),
+    parse_last_price: dictMarketParserSlot('parse_last_price', 'entry'),
     parse_withdrawal: {
         rustName: 'parse_withdrawal', mutSelf: false,
-        paramsSig: 'tx: Value, currency: Option<&crate::types::Currency>',
+        paramsSig: 'tx: Value, currency: Option<&Currency>',
         retType: 'Value',
+        slotRetTy: 'Value',
+        fixedParams: ['val', 'opt_currency_ref'],
         traitArgs: [
             { code: 'tx', ty: 'Value' },
             { code: 'currency', ty: 'OptCurrencyRef' },
         ],
         wrapReturn: wrapVal,
     },
-    parse_ledger_entry: {
-        rustName: 'parse_ledger_entry', mutSelf: false,
-        paramsSig: 'entry: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>',
-        retType: 'Option<crate::value::Dict>',
-        traitArgs: [
-            { code: 'entry.cloned()', ty: 'OptDict' },
-            { code: 'currency', ty: 'OptCurrencyRef' },
-        ],
-        wrapReturn: wrapOptDict,
-    },
-    parse_transfer: {
-        rustName: 'parse_transfer', mutSelf: false,
-        paramsSig: 'transfer: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>',
-        retType: 'Option<crate::value::Dict>',
-        traitArgs: [
-            { code: 'transfer.cloned()', ty: 'OptDict' },
-            { code: 'currency', ty: 'OptCurrencyRef' },
-        ],
-        wrapReturn: wrapOptDict,
-    },
+    parse_ledger_entry: dictCurrencyParserSlot('parse_ledger_entry', 'entry'),
+    parse_transfer: dictCurrencyParserSlot('parse_transfer', 'transfer'),
     parse_currency: {
         rustName: 'parse_currency', mutSelf: true,
         paramsSig: 'currency: impl Into<Value>',
-        retType: 'Option<crate::value::Dict>',
+        retType: 'Option<Dict>',
+        slotRetTy: 'OptDict',
+        fixedParams: ['into_val'],
         traitArgs: [{ code: 'currency.into()', ty: 'Value' }],
         wrapReturn: wrapOptDict,
     },
     parse_bid_ask: {
         rustName: 'parse_bid_ask', mutSelf: false,
-        paramsSig: 'bidask: Value, price_key: Value, amount_key: Value, market: Option<&crate::types::Market>',
+        paramsSig: 'bidask: Value, price_key: Value, amount_key: Value, market: Option<&Market>',
         retType: 'Value',
+        slotRetTy: 'Value',
+        fixedParams: ['val', 'val', 'val', 'opt_market_ref'],
         traitArgs: [
             { code: 'bidask', ty: 'Value' },
             { code: 'price_key', ty: 'Value' },
@@ -781,129 +921,37 @@ export const DERIVED_EXCHANGE_SLOTS: Record<string, DerivedSlotSpec> = {
         ],
         wrapReturn: wrapVal,
     },
-    parse_open_interest: {
-        rustName: 'parse_open_interest', mutSelf: false,
-        paramsSig: 'interest: Option<&crate::value::Dict>, market: Option<&crate::types::Market>',
-        retType: 'Option<crate::value::Dict>',
-        traitArgs: [
-            { code: 'interest.cloned()', ty: 'OptDict' },
-            { code: 'market', ty: 'OptMarketRef' },
-        ],
-        wrapReturn: wrapOptDict,
-    },
+    parse_open_interest: dictMarketParserSlot('parse_open_interest', 'interest'),
     parse_liquidation: {
         rustName: 'parse_liquidation', mutSelf: false,
-        paramsSig: 'liquidation: Value, market: Option<&crate::types::Market>',
-        retType: 'Option<crate::value::Dict>',
+        paramsSig: 'liquidation: Value, market: Option<&Market>',
+        retType: 'Option<Dict>',
+        slotRetTy: 'OptDict',
+        fixedParams: ['val', 'opt_market_ref'],
         traitArgs: [
             { code: 'liquidation', ty: 'Value' },
             { code: 'market', ty: 'OptMarketRef' },
         ],
         wrapReturn: wrapOptDict,
     },
-    parse_funding_rate_history: {
-        rustName: 'parse_funding_rate_history', mutSelf: false,
-        paramsSig: 'entry: Option<&crate::value::Dict>, market: Option<&crate::types::Market>',
-        retType: 'Option<crate::value::Dict>',
-        traitArgs: [
-            { code: 'entry.cloned()', ty: 'OptDict' },
-            { code: 'market', ty: 'OptMarketRef' },
-        ],
-        wrapReturn: wrapOptDict,
-    },
-    parse_margin_modification: {
-        rustName: 'parse_margin_modification', mutSelf: false,
-        paramsSig: 'data: Option<&crate::value::Dict>, market: Option<&crate::types::Market>',
-        retType: 'Option<crate::value::Dict>',
-        traitArgs: [
-            { code: 'data.cloned()', ty: 'OptDict' },
-            { code: 'market', ty: 'OptMarketRef' },
-        ],
-        wrapReturn: wrapOptDict,
-    },
-    parse_account: {
-        rustName: 'parse_account', mutSelf: false,
-        paramsSig: 'account: Option<&crate::value::Dict>',
-        retType: 'Option<crate::value::Dict>',
-        traitArgs: [{ code: 'account.cloned()', ty: 'OptDict' }],
-        wrapReturn: wrapOptDict,
-    },
-    parse_my_trade: {
-        rustName: 'parse_my_trade', mutSelf: false,
-        paramsSig: 'trade: Option<&crate::value::Dict>, market: Option<&crate::types::Market>',
-        retType: 'Option<crate::value::Dict>',
-        traitArgs: [
-            { code: 'trade.cloned()', ty: 'OptDict' },
-            { code: 'market', ty: 'OptMarketRef' },
-        ],
-        wrapReturn: wrapOptDict,
-    },
-    parse_transaction: {
-        rustName: 'parse_transaction', mutSelf: false,
-        paramsSig: 'transaction: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>',
-        retType: 'Option<crate::value::Dict>',
-        traitArgs: [
-            { code: 'transaction.cloned()', ty: 'OptDict' },
-            { code: 'currency', ty: 'OptCurrencyRef' },
-        ],
-        wrapReturn: wrapOptDict,
-    },
-    parse_borrow_interest: {
-        rustName: 'parse_borrow_interest', mutSelf: false,
-        paramsSig: 'info: Option<&crate::value::Dict>, market: Option<&crate::types::Market>',
-        retType: 'Option<crate::value::Dict>',
-        traitArgs: [
-            { code: 'info.cloned()', ty: 'OptDict' },
-            { code: 'market', ty: 'OptMarketRef' },
-        ],
-        wrapReturn: wrapOptDict,
-    },
-    parse_adl_rank: {
-        rustName: 'parse_adl_rank', mutSelf: false,
-        paramsSig: 'info: Option<&crate::value::Dict>, market: Option<&crate::types::Market>',
-        retType: 'Option<crate::value::Dict>',
-        traitArgs: [
-            { code: 'info.cloned()', ty: 'OptDict' },
-            { code: 'market', ty: 'OptMarketRef' },
-        ],
-        wrapReturn: wrapOptDict,
-    },
-    parse_income: {
-        rustName: 'parse_income', mutSelf: false,
-        paramsSig: 'info: Option<&crate::value::Dict>, market: Option<&crate::types::Market>',
-        retType: 'Option<crate::value::Dict>',
-        traitArgs: [
-            { code: 'info.cloned()', ty: 'OptDict' },
-            { code: 'market', ty: 'OptMarketRef' },
-        ],
-        wrapReturn: wrapOptDict,
-    },
-    parse_greeks: {
-        rustName: 'parse_greeks', mutSelf: false,
-        paramsSig: 'greeks: Option<&crate::value::Dict>, market: Option<&crate::types::Market>',
-        retType: 'Option<crate::value::Dict>',
-        traitArgs: [
-            { code: 'greeks.cloned()', ty: 'OptDict' },
-            { code: 'market', ty: 'OptMarketRef' },
-        ],
-        wrapReturn: wrapOptDict,
-    },
-    parse_margin_mode: {
-        rustName: 'parse_margin_mode', mutSelf: false,
-        paramsSig: 'margin_mode: Option<&crate::value::Dict>, market: Option<&crate::types::Market>',
-        retType: 'Option<crate::value::Dict>',
-        traitArgs: [
-            { code: 'margin_mode.cloned()', ty: 'OptDict' },
-            { code: 'market', ty: 'OptMarketRef' },
-        ],
-        wrapReturn: wrapOptDict,
-    },
+    parse_funding_rate_history: dictMarketParserSlot('parse_funding_rate_history', 'entry'),
+    parse_margin_modification: dictMarketParserSlot('parse_margin_modification', 'data'),
+    parse_account: dictOnlyParserSlot('parse_account', 'account'),
+    parse_my_trade: dictMarketParserSlot('parse_my_trade', 'trade'),
+    parse_transaction: dictCurrencyParserSlot('parse_transaction', 'transaction'),
+    parse_borrow_interest: dictMarketParserSlot('parse_borrow_interest', 'info'),
+    parse_adl_rank: dictMarketParserSlot('parse_adl_rank', 'info'),
+    parse_income: dictMarketParserSlot('parse_income', 'info'),
+    parse_greeks: dictMarketParserSlot('parse_greeks', 'greeks'),
+    parse_margin_mode: dictMarketParserSlot('parse_margin_mode', 'margin_mode'),
     parse_conversion: {
         rustName: 'parse_conversion', mutSelf: false,
-        paramsSig: 'conversion: Option<&crate::value::Dict>, from_currency: Option<&crate::types::Currency>, to_currency: Option<&crate::types::Currency>',
+        paramsSig: 'conversion: Option<&Dict>, from_currency: Option<&Currency>, to_currency: Option<&Currency>',
         retType: 'Value',
+        slotRetTy: 'Value',
+        fixedParams: ['opt_dict_ref', 'opt_currency_ref', 'opt_currency_ref'],
         traitArgs: [
-            { code: 'conversion.cloned()', ty: 'OptDict' },
+            { code: 'ExtendHead::into_dict_head(conversion)', ty: 'Dict' },
             { code: 'from_currency', ty: 'OptCurrencyRef' },
             { code: 'to_currency', ty: 'OptCurrencyRef' },
         ],
@@ -911,97 +959,94 @@ export const DERIVED_EXCHANGE_SLOTS: Record<string, DerivedSlotSpec> = {
     },
     parse_borrow_rate: {
         rustName: 'parse_borrow_rate', mutSelf: false,
-        paramsSig: 'info: Value, currency: Option<&crate::types::Currency>',
-        retType: 'Option<crate::value::Dict>',
+        paramsSig: 'info: Value, currency: Option<&Currency>',
+        retType: 'Option<Dict>',
+        slotRetTy: 'OptDict',
+        fixedParams: ['val', 'opt_currency_ref'],
         traitArgs: [
             { code: 'info', ty: 'Value' },
             { code: 'currency', ty: 'OptCurrencyRef' },
         ],
         wrapReturn: wrapOptDict,
     },
-    parse_leverage: {
-        rustName: 'parse_leverage', mutSelf: false,
-        paramsSig: 'leverage: Option<&crate::value::Dict>, market: Option<&crate::types::Market>',
-        retType: 'Option<crate::value::Dict>',
-        traitArgs: [
-            { code: 'leverage.cloned()', ty: 'OptDict' },
-            { code: 'market', ty: 'OptMarketRef' },
-        ],
-        wrapReturn: wrapOptDict,
-    },
+    parse_leverage: dictMarketParserSlot('parse_leverage', 'leverage'),
     parse_market_leverage_tiers: {
         rustName: 'parse_market_leverage_tiers', mutSelf: false,
-        paramsSig: 'info: impl Into<Value>, market: Option<&crate::types::Market>',
-        retType: 'Option<crate::value::List>',
+        paramsSig: 'info: impl Into<Value>, market: Option<&Market>',
+        retType: 'Option<List>',
+        slotRetTy: 'OptList',
+        fixedParams: ['into_val', 'opt_market_ref'],
         traitArgs: [
             { code: 'info.into()', ty: 'Value' },
             { code: 'market', ty: 'OptMarketRef' },
         ],
         wrapReturn: wrapOptList,
     },
-    parse_deposit_withdraw_fee: {
-        rustName: 'parse_deposit_withdraw_fee', mutSelf: false,
-        paramsSig: 'fee: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>',
-        retType: 'Option<crate::value::Dict>',
-        traitArgs: [
-            { code: 'fee.cloned()', ty: 'OptDict' },
-            { code: 'currency', ty: 'OptCurrencyRef' },
-        ],
-        wrapReturn: wrapOptDict,
-    },
+    parse_deposit_withdraw_fee: dictCurrencyParserSlot('parse_deposit_withdraw_fee', 'fee'),
     create_expired_option_market: {
         rustName: 'create_expired_option_market', mutSelf: false,
         paramsSig: 'symbol: Value',
         retType: 'Value',
+        slotRetTy: 'Value',
+        fixedParams: ['val'],
         traitArgs: [{ code: 'symbol', ty: 'Value' }],
         wrapReturn: wrapVal,
     },
     market: {
         rustName: 'market', mutSelf: false,
         paramsSig: 'symbol: &str',
-        retType: 'crate::Result<crate::types::Market>',
+        retType: 'Result<Market>',
+        slotRetTy: 'Market',
+        fixedParams: ['str_ref'],
         traitArgs: [{ code: 'symbol', ty: 'StrRef' }],
         wrapReturn: (c) => c,
     },
-    parse_prediction_trade: predictionParserSlot('parse_prediction_trade', 'trade'),
-    parse_prediction_order: predictionParserSlot('parse_prediction_order', 'order'),
-    parse_prediction_position: predictionParserSlot('parse_prediction_position', 'position'),
-    parse_prediction_ticker: predictionParserSlot('parse_prediction_ticker', 'ticker'),
-    parse_prediction_open_interest: predictionParserSlot('parse_prediction_open_interest', 'interest'),
+    parse_prediction_trade: dictMarketParserSlot('parse_prediction_trade', 'trade'),
+    parse_prediction_order: dictMarketParserSlot('parse_prediction_order', 'order'),
+    parse_prediction_position: dictMarketParserSlot('parse_prediction_position', 'position'),
+    parse_prediction_ticker: dictMarketParserSlot('parse_prediction_ticker', 'ticker'),
+    parse_prediction_open_interest: dictMarketParserSlot('parse_prediction_open_interest', 'interest'),
     nonce: {
         rustName: 'nonce', mutSelf: false,
         paramsSig: '',
         retType: 'Option<i64>',
+        slotRetTy: 'OptI64',
+        fixedParams: [],
         traitArgs: [],
         wrapReturn: wrapOptI64,
     },
     sign: {
         rustName: 'sign', mutSelf: true,
         paramsSig: 'path: &str, optional_args: &[Value]',
-        retType: 'Option<crate::value::Dict>',
+        retType: 'Option<Dict>',
+        slotRetTy: 'OptDict',
+        fixedParams: ['str_ref'],
+        hasOptionalSlice: true,
         traitArgs: [
             { code: 'path', ty: 'StrRef' },
-            { code: 'optional_args.get(0).cloned().unwrap_or(Value::Str("public".into()))', ty: 'Value' },
-            { code: 'optional_args.get(1).and_then(Value::as_str).unwrap_or("GET").to_string()', ty: 'String' },
+            { code: 'if let Some(api) = optional_args.first() { api.clone() } else { Value::from("public") }', ty: 'Value' },
+            { code: 'arg_ref(optional_args, 1).as_str().unwrap_or("GET")', ty: 'StrRef' },
             { code: 'if let Some(params) = optional_args.get(2) { params.clone() } else { Value::Dict(Default::default()) }', ty: 'Value' },
-            { code: 'optional_args.get(3).cloned().unwrap_or(Value::Null)', ty: 'Value' },
-            { code: 'optional_args.get(4).cloned().unwrap_or(Value::Null)', ty: 'Value' },
+            { code: 'arg_val(optional_args, 3)', ty: 'Value' },
+            { code: 'arg_val(optional_args, 4)', ty: 'Value' },
         ],
         wrapReturn: wrapOptDict,
     },
     handle_errors: {
         rustName: 'handle_errors', mutSelf: true,
-        paramsSig: 'code: i64, reason: &str, url: &str, method: &str, headers: &crate::value::HashMap<String, Value>, body: &str, response: Value, request_headers: Option<&crate::value::HashMap<String, Value>>, request_body: Option<&str>',
+        paramsSig: 'code: i64, reason: &str, url: &str, method: &str, headers: &HashMap<String, Value>, body: &str, response: Value, request_headers: Option<&HashMap<String, Value>>, request_body: Option<&str>',
         retType: 'Option<bool>',
+        slotRetTy: 'OptBool',
+        fixedParams: ['i64', 'str_ref', 'str_ref', 'str_ref', 'ref_hashmap', 'str_ref', 'val', 'opt_ref_hashmap', 'opt_str_ref'],
         traitArgs: [
             { code: 'code', ty: 'i64' },
             { code: 'reason', ty: 'StrRef' },
             { code: 'url', ty: 'StrRef' },
             { code: 'method', ty: 'StrRef' },
-            { code: hashMapToDict('headers'), ty: 'Dict' },
+            { code: 'Arc::new(headers.clone())', ty: 'Dict' },
             { code: 'body', ty: 'StrRef' },
             { code: 'response', ty: 'Value' },
-            { code: optHashMapToOptDict('request_headers'), ty: 'OptDict' },
+            { code: '(if let Some(__h) = request_headers { Some(Arc::new(__h.clone())) } else { None })', ty: 'OptDict' },
             { code: 'request_body', ty: 'OptStrRef' },
         ],
         wrapReturn: wrapOptBool,
@@ -1009,7 +1054,9 @@ export const DERIVED_EXCHANGE_SLOTS: Record<string, DerivedSlotSpec> = {
     set_sandbox_mode: {
         rustName: 'set_sandbox_mode', mutSelf: true,
         paramsSig: 'enabled: bool',
-        retType: 'crate::Result<()>',
+        retType: 'Result<()>',
+        slotRetTy: 'Void',
+        fixedParams: ['bool'],
         traitArgs: [{ code: 'enabled', ty: 'bool' }],
         wrapReturn: (c) => c,
     },
@@ -1071,7 +1118,7 @@ export const BASE_MUT_SELF_METHODS = new Set<string>([
     'handleErrors', 'incrementingNonce', 'loadAccounts', 'loadMarkets', 'loadTimeDifference',
     'loadTradingLimits', 'parseCurrencies', 'parseCurrency', 'request', 'safeDeterministicCall',
     'setMarkets', 'setMarketsFromExchange', 'setSandboxMode', 'sign', 'signIn',
-    'unWatch', 'watch', 'watchMultiple',
+    'sendWsMessage', 'unWatch', 'watch', 'watchMultiple',
     'fetchRestOrderBookSafe', 'fetchWebEndpoint', 'fetchL2OrderBook', 'fetchTransactionFee',
     'isUTAEnabled', 'loadMarketsAndSignIn', 'setValidateServerSsl',
     'applyEventFetchParams', 'setEvents', 'loadEventsHelper', 'loadEvents', 'indexMarketOutcomes', 'populateOutcomes',
@@ -1093,25 +1140,25 @@ export type BaseArgKind =
     | 'extend_head'   // impl ExtendHead
     | 'omit_source'   // impl OmitSource
     | 'encode_op'     // impl EncodeOperand
-    | 'bytes'         // impl Borrow<crate::value::Bytes>
+    | 'bytes'         // impl Borrow<Bytes>
     | 'err_msg'       // impl ToErrorMessage
     | 'ws_hash_list'  // impl WsHashList
     | 'in_array_needle' // impl InArrayNeedle
     | 'container_arg' // impl ContainerArg
     | 'str'           // &str
     | 'opt_str'       // Option<&str>
-    | 'opt_market'    // Option<&crate::types::Market>
-    | 'opt_currency'  // Option<&crate::types::Currency>
+    | 'opt_market'    // Option<&Market>
+    | 'opt_currency'  // Option<&Currency>
     | 'bool'          // bool
     | 'i64'           // i64
     | 'opt_i64'       // Option<i64>
     | 'f64'           // f64
     | 'opt_f64'       // Option<f64>
-    | 'dict'          // crate::value::Dict
-    | 'opt_dict'      // Option<&crate::value::Dict>
+    | 'dict'          // Dict
+    | 'opt_dict'      // Option<&Dict>
     | 'ref_map'       // &indexmap::IndexMap<String, Value>
     | 'opt_ref_map'   // Option<&indexmap::IndexMap<String, Value>>
-    | 'list'          // crate::value::List
+    | 'list'          // List
     | 'opt_vec_val'   // Option<&Vec<Value>>
     | 'ref_slice'     // &[Value]
     | 'side'          // crate::pro::order_book::Side
@@ -1213,7 +1260,7 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     toArray: { rustName: 'to_array_t', fixedArgs: ['into_val'], retTy: 'List' },
     unique: { fixedArgs: ['val'], retTy: 'Value' },
     // Exchange::sum has no fixed operand, even for one or two TS arguments.
-    sum: { fixedArgs: [], restKind: 'slice_val', retTy: 'Value' },
+    sum: { fixedArgs: [], restKind: 'slice_ref_val', retTy: 'Value' },
 
     // ---- numbers / dates / precision / encoding / crypto ----
     parseNumber: { fixedArgs: ['scalar'], restKind: 'slice_val', retTy: 'Value' },
@@ -1225,10 +1272,10 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     integerPrecisionToAmount: { fixedArgs: ['val'], retTy: 'Value' },
     feeToPrecision: { fixedArgs: ['opt_str', 'val'], retTy: 'OptString' },
     convertToBigInt: { fixedArgs: ['val'], retTy: 'Value' },
-    intToBase16: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'String' },
+    intToBase16: { fixedArgs: ['scalar'], restKind: 'slice_val', retTy: 'String' },
     parseTimeframe: { fixedArgs: ['scalar'], retTy: 'i64' },
     findTimeframe: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'OptString' },
-    decimalToPrecision: { fixedArgs: ['scalar', 'val', 'val'], restKind: 'slice_val', retTy: 'Value' },
+    decimalToPrecision: { fixedArgs: ['scalar', 'scalar', 'scalar'], restKind: 'slice_ref_val', retTy: 'Value' },
     priceToPrecision: { fixedArgs: ['opt_str', 'scalar'], retTy: 'OptString' },
     amountToPrecision: { fixedArgs: ['opt_str', 'scalar'], retTy: 'OptString' },
     costToPrecision: { fixedArgs: ['opt_str', 'scalar'], retTy: 'OptString' },
@@ -1287,7 +1334,7 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     eddsa: { fixedArgs: ['bytes', 'encode_op', 'str'], retTy: 'String' },
     jwt: { fixedArgs: ['ref_map', 'encode_op', 'str', 'bool', 'opt_ref_map'], retTy: 'String' },
     ecdsa: { fixedArgs: ['str', 'str', 'str', 'opt_str'], retTy: 'Dict' },
-    implodeParams: { fixedArgs: ['val', 'val'], retTy: 'String' },
+    implodeParams: { fixedArgs: ['val', 'ref_val'], retTy: 'String' },
     implodeHostname: { fixedArgs: ['val'], retTy: 'Value' },
     extractParams: { fixedArgs: ['val'], retTy: 'Value' },
     capitalize: { fixedArgs: ['val'], retTy: 'String' },
@@ -1352,9 +1399,9 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     handleTriggerDirectionAndParams: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'TupleValDict' },
     handleTriggerPricesAndParams: {
         fixedArgs: ['val', 'into_val'], restKind: 'slice_val', retTy: 'List',
-        nativeRetType: '(Option<String>, Option<String>, Option<String>, crate::value::Dict)',
+        nativeRetType: '(Option<String>, Option<String>, Option<String>, Dict)',
         // The TS four-tuple is also consumed by index, unlike the two-slot handle* pairs.
-        wrapResult: (call) => `{ let (__trigger, __stop, __take, __params) = ${call}; std::sync::Arc::new(vec![Value::from(__trigger), Value::from(__stop), Value::from(__take), Value::Dict(__params)]) }`,
+        wrapResult: (call) => `{ let (__trigger, __stop, __take, __params) = ${call}; Arc::new(vec![Value::from(__trigger), Value::from(__stop), Value::from(__take), Value::Dict(__params)]) }`,
     },
     handleSubTypeAndParams: { fixedArgs: ['val', 'opt_market'], restKind: 'slice_ref_val', retTy: 'TupleValDict' },
     handleNetworkCodeAndParams: { fixedArgs: ['into_val'], retTy: 'TupleValDict' },
@@ -1427,7 +1474,7 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     parseOrderBookBidAsk: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'List' },
     parsePositions: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'List' },
     parseFundingRates: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'Value' },
-    parseFundingRateHistories: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'Value' },
+    parseFundingRateHistories: { fixedArgs: ['into_val', 'opt_market'], restKind: 'slice_val', retTy: 'Value' },
     parseTransfers: { fixedArgs: ['into_val', 'opt_currency'], restKind: 'slice_val', retTy: 'List' },
     parseTransactions: { fixedArgs: ['into_val', 'opt_currency'], restKind: 'slice_ref_val', retTy: 'List' },
     parseLedger: { fixedArgs: ['into_val', 'opt_currency'], restKind: 'slice_ref_val', retTy: 'List' },
@@ -1435,7 +1482,7 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     parseConversions: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'Value' },
     parseLeverageTiers: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'Dict' },
     parseADLRanks: { rustName: 'parse_adl_ranks', fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'Value' },
-    parseIncomes: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'Value' },
+    parseIncomes: { fixedArgs: ['into_val', 'opt_market'], restKind: 'slice_val', retTy: 'Value' },
     parseDepositAddresses: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'Value' },
     parseDepositWithdrawFees: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'Value' },
     parseLastPrices: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'Value' },
@@ -1452,7 +1499,7 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     parseAllGreeks: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'Value' },
     parseOption: { fixedArgs: ['val', 'opt_currency'], restKind: 'slice_val', retTy: 'Dict' },
     parseOptionChain: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
-    parseLongShortRatioHistory: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
+    parseLongShortRatioHistory: { fixedArgs: ['val', 'opt_market'], restKind: 'slice_val', retTy: 'Value' },
     parseOrderBookBidsAsks: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'List' },
     parseOrderBookL3: { fixedArgs: ['val', 'val'], restKind: 'slice_val', retTy: 'Value' },
     parseTradingViewOHLCV: { fixedArgs: ['val', 'opt_market'], restKind: 'slice_val', retTy: 'Value' },
@@ -1504,9 +1551,9 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     parsePredictionOrders: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'List' },
     parsePredictionPositions: {
         fixedArgs: ['val'], restKind: 'slice_val', retTy: 'List',
-        nativeRetType: 'Vec<crate::value::Dict>',
+        nativeRetType: 'Vec<Dict>',
         // PredictionBase returns Vec<Dict>, not the Arc<Vec<Value>> of ordinary parsers.
-        wrapResult: (call) => `std::sync::Arc::new((${call}).into_iter().map(Value::Dict).collect::<Vec<Value>>())`,
+        wrapResult: (call) => `Arc::new((${call}).into_iter().map(Value::Dict).collect::<Vec<Value>>())`,
     },
     filterByOutcomeSinceLimit: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'List' },
     filterByOutcomesSinceLimit: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
@@ -1546,13 +1593,14 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     // ---- WS / Pro helpers ----
     watch: { fixedArgs: ['opt_str', 'opt_str', 'into_val', 'opt_str', 'into_val'], isAsync: true, retTy: 'Value' },
     watchMultiple: { fixedArgs: ['opt_str', 'ws_hash_list', 'into_val', 'ws_hash_list', 'into_val'], isAsync: true, retTy: 'Value' },
+    sendWsMessage: { fixedArgs: ['opt_str', 'into_val'], isAsync: true, retTy: 'Void' },
     orderBook: { fixedArgs: [], restKind: 'slice_val', retTy: 'Book' },
     countedOrderBook: { fixedArgs: [], restKind: 'slice_val', retTy: 'Book' },
     indexedOrderBook: { fixedArgs: [], restKind: 'slice_val', retTy: 'Book' },
     handleDeltas: { fixedArgs: ['side', 'ref_slice'], retTy: 'Void' },
     handleDeltasWithKeys: { fixedArgs: ['side', 'ref_slice'], restKind: 'slice_val', retTy: 'Void' },
     handleBookDeltas: { fixedArgs: ['val', 'val'], retTy: 'Void' },
-    handleDelta: { fixedArgs: ['mut_side', 'val'], retTy: 'Void' },
+    handleDelta: { fixedArgs: ['mut_side', 'ref_val'], retTy: 'Void' },
     findMessageHashes: { fixedArgs: ['ref_val', 'val'], retTy: 'List' },
     onError: { fixedArgs: [], restKind: 'slice_val', retTy: 'Value' },
     cleanUnsubscription: { fixedArgs: ['ref_val', 'val', 'val'], restKind: 'slice_val', retTy: 'Void' },
@@ -1577,21 +1625,21 @@ const BASE_DEF_ARGS: Partial<Record<BaseDefArgKind, { ty: RustTy; syntax?: strin
     opt_market: { ty: 'OptMarketRef' }, opt_currency: { ty: 'OptCurrencyRef' },
     bool: { ty: 'bool' }, i64: { ty: 'i64' }, opt_i64: { ty: 'OptI64' },
     f64: { ty: 'f64' }, opt_f64: { ty: 'OptF64' },
-    ref_val: { ty: 'Value', syntax: '&Value' },
-    borrow_val: { ty: 'Value', syntax: 'impl std::borrow::Borrow<Value>' },
-    into_val: { ty: 'Value', syntax: 'impl Into<crate::Value>' },
+    ref_val: { ty: 'ValRef', syntax: '&Value' },
+    borrow_val: { ty: 'Value', syntax: 'impl Borrow<Value>' },
+    into_val: { ty: 'Value', syntax: 'impl Into<Value>' },
     key_read: { ty: 'Value', syntax: 'impl KeyRead' },
-    scalar: { ty: 'Value', syntax: 'impl crate::value::ScalarArg' },
+    scalar: { ty: 'Value', syntax: 'impl ScalarArg' },
     rows: { ty: 'Value', syntax: 'impl Rows' },
-    extend_head: { ty: 'Dict', syntax: 'impl crate::value::ExtendHead' },
-    err_msg: { ty: 'String', syntax: 'impl crate::exchange_errors::ToErrorMessage' },
-    ref_map: { ty: 'IndexMap', syntax: '&indexmap::IndexMap<String, Value>' },
-    opt_ref_map: { ty: 'OptDict', syntax: 'Option<&indexmap::IndexMap<String, Value>>' },
+    extend_head: { ty: 'Dict', syntax: 'impl ExtendHead' },
+    err_msg: { ty: 'String', syntax: 'impl ToErrorMessage' },
+    ref_map: { ty: 'IndexMap', syntax: '&IndexMap<String, Value>' },
+    opt_ref_map: { ty: 'OptDict', syntax: 'Option<&IndexMap<String, Value>>' },
     opt_vec_val: { ty: 'OptList', syntax: 'Option<&Vec<Value>>' },
-    ref_slice: { ty: 'VecValue', syntax: '&[crate::Value]' },
-    mut_book: { ty: 'OptBook', syntax: '&mut Option<crate::pro::order_book::Book>' },
-    exchange: { ty: 'RestInstance', syntax: '&crate::exchange::Exchange' },
-    exchange_base: { ty: 'RestInstance', syntax: '&impl crate::exchange_generated::ExchangeBase' },
+    ref_slice: { ty: 'VecValue', syntax: '&[Value]' },
+    mut_book: { ty: 'OptBook', syntax: '&mut Option<Book>' },
+    exchange: { ty: 'RestInstance', syntax: '&Exchange' },
+    exchange_base: { ty: 'RestInstance', syntax: '&impl ExchangeBase' },
 };
 
 // A few helpers have no venue call contract. Their required TS parameters
@@ -1610,7 +1658,8 @@ function baseFixedArgs({ name, params }: IRMethod, spec?: BaseCallSpec): BaseDef
     case 'getDescribeForExtendedWsExchange': return ['exchange_base', 'exchange_base', 'val'];
     case 'calculateRateLimiterCost': return ['val', 'str', 'str', 'val'];
     case 'createSubAccount': return ['str'];
-    case 'parseWsOHLCVs': case 'handleTriggerAndParams': return ['into_val'];
+    case 'parseWsOHLCVs': return ['into_val', 'opt_market'];
+    case 'handleTriggerAndParams': return ['into_val'];
     case 'safeDict': return ['key_read', 'into_val'];
     }
     const args: BaseDefArgKind[] = [];
@@ -1648,7 +1697,7 @@ export function deriveBaseSig(method: IRMethod, prediction: boolean): NonUnified
         return arg.ty;
     });
     const retTy = spec?.retTy ?? baseReturnTy(method);
-    const nativeRetType = spec?.unwrapResult ? `crate::Result<${rustTyToSyntax(retTy)}>` : spec?.nativeRetType;
+    const nativeRetType = spec?.unwrapResult ? `Result<${rustTyToSyntax(retTy)}>` : spec?.nativeRetType;
     const isAsync = spec?.isAsync ?? method.isAsync;
     const mutSelf = isAsync || !!method.mutatesThis || BASE_MUT_SELF_METHODS.has(method.name) || method.name === 'featuresMapper';
     const boxed = prediction && method.name === 'loadOutcomes';
@@ -1670,15 +1719,15 @@ export function formatBaseSignature(method: IRMethod, sig: NonUnifiedMethodSig, 
     }
     let ret = sig.nativeRetType ?? rustTyToSyntax(sig.retTy);
     if (sig.isAsync) {
-        const future = `::std::future::Future<Output = ${ret}> + Send`;
-        ret = sig.boxed ? `::std::pin::Pin<Box<dyn ${future} + 'ccxt_rec>>` : `impl ${future}`;
+        const future = `Future<Output = ${ret}> + Send`;
+        ret = sig.boxed ? `Pin<Box<dyn ${future} + 'ccxt_rec>>` : `impl ${future}`;
     }
     return `fn ${name}${sig.boxed ? "<'ccxt_rec>" : ''}(${args.join(', ')})${ret === '()' ? '' : ` -> ${ret}`}`;
 }
 
-export function formatRustParamDecl(name: string, ty: RustTy): string {
+export function formatRustParamDecl(name: string, ty: RustTy, needsMut = false): string {
     const rn = rustIdent(name);
-    if (ty === 'SideRef') {
+    if (ty === 'SideRef' || (isRefTy(ty) && !needsMut)) {
         return `${rn}: ${rustTyToSyntax(ty)}`;
     }
     return `mut ${rn}: ${rustTyToSyntax(ty)}`;

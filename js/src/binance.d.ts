@@ -977,7 +977,7 @@ export default class binance extends Exchange {
      * @param {float} params.recvWindow
      * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=futures-transfer-structure}
      */
-    futuresTransfer(code: string, amount: number, type: number, params?: Dict): Promise<TransferEntry>;
+    futuresTransfer(code: string, amount: number, type: Int, params?: Dict): Promise<TransferEntry>;
     /**
      * @method
      * @name binance#fetchFundingRate

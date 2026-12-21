@@ -252,7 +252,7 @@ public partial class zaif : Exchange
         //      ]
         //
         List<object> trades = response;
-        Int64 numTrades = (trades).Count;
+        Int64 numTrades = ((trades)?.Count ?? 0);
         if ((numTrades == 1L))
         {
             IDictionary<string, object> firstTrade = this.safeDict(trades, 0, new Dictionary<string, object>() {});
@@ -447,9 +447,7 @@ public partial class zaif : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple1 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple1[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple1[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         this.checkAddress(address, code, tagWithdrawTag);
         if ((this.markets == null))
         {
@@ -522,7 +520,7 @@ public partial class zaif : Exchange
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
         string apiName = ((string)api[0]);
-        string baseApiUrl = ((string)(this.urlsApi?.TryGetValue("rest", out var _item2) == true ? _item2 : null));
+        string baseApiUrl = ((string)(this.urlsApi?.TryGetValue("rest", out var _item1) == true ? _item1 : null));
         if ((baseApiUrl == null))
         {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));

@@ -882,9 +882,8 @@ class krakenfutures(ccxt.async_support.krakenfutures):
         # no longer open on the venue - it filled or was cancelled while we were
         # disconnected. the snapshot does not say which, so mark it canceled
         # instead of leaving it open in the cache forever
-        cachedRows = self.to_array(cachedOrders)
-        ordersBySymbol = self.index_by(cachedRows, 'symbol')
-        cachedSymbols = list(ordersBySymbol.keys())
+        cachedHashmap = cachedOrders.hashmap
+        cachedSymbols = list(cachedHashmap.keys())
         for i in range(0, len(cachedSymbols)):
             cachedSymbol = cachedSymbols[i]
             ordersById = self.safe_dict(cachedOrders.hashmap, cachedSymbol, {})
@@ -1111,26 +1110,26 @@ class krakenfutures(ccxt.async_support.krakenfutures):
         marketId = self.safe_string(ticker, 'product_id')
         marketResolved = self.safe_market(marketId, market)
         symbol = marketResolved['symbol']
-        timestamp = self.parse8601(self.safe_string(ticker, 'lastTime'))
+        timestamp = self.safe_integer(ticker, 'time')  # server time in milliseconds
         last = self.safe_string(ticker, 'last')
         return self.safe_ticker({
             'info': ticker,
             'symbol': symbol,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'high': None,
-            'low': None,
+            'high': self.safe_string(ticker, 'high'),
+            'low': self.safe_string(ticker, 'low'),
             'bid': self.safe_string(ticker, 'bid'),
             'bidVolume': self.safe_string(ticker, 'bid_size'),
             'ask': self.safe_string(ticker, 'ask'),
             'askVolume': self.safe_string(ticker, 'ask_size'),
             'vwap': None,
-            'open': None,
+            'open': self.safe_string(ticker, 'open'),
             'close': last,
             'last': last,
             'previousClose': None,
-            'change': self.safe_string(ticker, 'change'),
-            'percentage': None,
+            'change': None,
+            'percentage': self.safe_string(ticker, 'change'),
             'average': None,
             'baseVolume': self.safe_string(ticker, 'volume'),
             'quoteVolume': self.safe_string(ticker, 'volumeQuote'),
@@ -1666,11 +1665,11 @@ class krakenfutures(ccxt.async_support.krakenfutures):
                 method(client, message)
 
     def handle_authenticate(self, client: Client, message: dict):
-        # *
-        # @ignore
-        # @method
-        # @see https://docs.kraken.com/exchange/api-reference/futures-websocket/challenge
-        #
+        """
+        @ignore
+
+        https://docs.kraken.com/exchange/api-reference/futures-websocket/challenge
+        """
         #
         #    {
         #        "event": "challenge",

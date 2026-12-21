@@ -162,11 +162,9 @@ public partial class mexc : ccxt.mexc
         {
             market = this.market(firstSymbol);
         }
-        IList<object> _tuple1 = this.handleMarketTypeAndParams("watchTickers", market, parameters);
-        string type = ((string)_tuple1[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple1[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchTickers", market, parameters);
         bool isSpot = ((type == "spot"));
-        string url = (((isSpot)) ? ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item2) == true ? _item2 : null)?.TryGetValue("spot", out var _item3) == true ? _item3 : null)) : ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item4) == true ? _item4 : null)?.TryGetValue("swap", out var _item5) == true ? _item5 : null)));
+        string url = (((isSpot)) ? ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item1) == true ? _item1 : null)?.TryGetValue("spot", out var _item2) == true ? _item2 : null)) : ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item3) == true ? _item3 : null)?.TryGetValue("swap", out var _item4) == true ? _item4 : null)));
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if (isSpot)
         {
@@ -344,15 +342,13 @@ public partial class mexc : ccxt.mexc
         {
             throw new ArgumentsRequired((this.id + " watchBidsAsks required symbols argument"));
         }
-        Int64 symbolsLength = (symbolsNormalized).Count;
+        Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         IDictionary<string, object> firstMarket = null;
         if ((symbolsLength > 0L))
         {
             firstMarket = this.market(((string)symbolsNormalized[0]));
         }
-        IList<object> _tuple6 = this.handleMarketTypeAndParams("watchBidsAsks", firstMarket, parameters);
-        string marketType = ((string)_tuple6[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple6[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchBidsAsks", firstMarket, parameters);
         bool isSpot = (marketType == "spot");
         if (!(isSpot))
         {
@@ -360,7 +356,7 @@ public partial class mexc : ccxt.mexc
         }
         List<object> messageHashes = new List<object>();
         List<object> topics = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             if (isSpot)
             {
@@ -369,7 +365,7 @@ public partial class mexc : ccxt.mexc
             }
             messageHashes.Add(("bidask:" + ((string)symbolsNormalized[i])));
         }
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item7) == true ? _item7 : null)?.TryGetValue("spot", out var _item8) == true ? _item8 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item5) == true ? _item5 : null)?.TryGetValue("spot", out var _item6) == true ? _item6 : null));
         Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "SUBSCRIPTION" }, { "params", topics } };
         IDictionary<string, object> ticker = await this.watchMultiple<IDictionary<string, object>>(url, messageHashes, this.extend(request, paramsMarketType), messageHashes);
         if (this.newUpdates)
@@ -440,17 +436,10 @@ public partial class mexc : ccxt.mexc
     public async virtual Task<T> watchSpotPublic<T>(string channel, string messageHash, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        bool? unsubscribed = this.safeBool(parameters, "unsubscribed", false);
-        Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() { "unsubscribed" });
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item9) == true ? _item9 : null)?.TryGetValue("spot", out var _item10) == true ? _item10 : null));
-        string method = "SUBSCRIPTION";
-        if ((unsubscribed == true))
-        {
-            method = "UNSUBSCRIPTION";
-        }
-        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", method }, { "params", new List<object>() { channel } } };
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item7) == true ? _item7 : null)?.TryGetValue("spot", out var _item8) == true ? _item8 : null));
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "SUBSCRIPTION" }, { "params", new List<object>() { channel } } };
         Dictionary<string, object> subscription = new Dictionary<string, object>() { { "channel", channel } };
-        return await this.watch<T>(url, messageHash, this.extend(request, paramsOmitted), messageHash, subscription);
+        return await this.watch<T>(url, messageHash, this.extend(request, parameters), messageHash, subscription);
     }
 
     public async virtual Task<T> watchSpotPrivate<T>(string channel, string messageHash, IDictionary<string, object> parameters = null)
@@ -458,7 +447,7 @@ public partial class mexc : ccxt.mexc
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
         string listenKey = await this.authenticate(channel);
-        string wsUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item11) == true ? _item11 : null)?.TryGetValue("spot", out var _item12) == true ? _item12 : null));
+        string wsUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item9) == true ? _item9 : null)?.TryGetValue("spot", out var _item10) == true ? _item10 : null));
         if ((((wsUrl == null)) || ((listenKey == null))))
         {
             throw new ExchangeError((this.id + " watchSpotPrivate() requires a spot websocket url and a listen key"));
@@ -471,10 +460,39 @@ public partial class mexc : ccxt.mexc
     public async virtual Task<T> watchSwapPublic<T>(string channel, string messageHash, IDictionary<string, object> requestParams, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item13) == true ? _item13 : null)?.TryGetValue("swap", out var _item14) == true ? _item14 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item11) == true ? _item11 : null)?.TryGetValue("swap", out var _item12) == true ? _item12 : null));
         Dictionary<string, object> request = new Dictionary<string, object>() { { "method", channel }, { "param", requestParams } };
         Dictionary<string, object> message = this.extend(request, parameters);
         return await this.watch<T>(url, messageHash, message, messageHash);
+    }
+
+    public virtual Int64? requestId()
+    {
+        this.lockId();
+        Int64 id = ((this.safeInteger(this.options, "requestId", 0) ?? 0L) + 1L);
+        this.options["requestId"] = id;
+        this.unlockId();
+        return id;
+    }
+
+    public async virtual Task sendSpotUnsubscription(IList<object> channels, IList<object> messageHashes, IDictionary<string, object> parameters)
+    {
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item13) == true ? _item13 : null)?.TryGetValue("spot", out var _item14) == true ? _item14 : null));
+        WebSocketClient client = this.client(url);
+        Int64? id = this.requestId();
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "id", id }, { "method", "UNSUBSCRIPTION" }, { "params", channels } };
+        string requestHash = ("unsubscribe:" + id.ToString());
+        await this.watch<object>(url, requestHash, this.extend(parameters, request), requestHash);
+        this.handleUnsubscriptions(client, messageHashes);
+    }
+
+    public async virtual Task sendSwapUnsubscription(string messageHash, IDictionary<string, object> request, IDictionary<string, object> parameters)
+    {
+        // Swap stops streaming without acknowledging the unsubscribe.
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item15) == true ? _item15 : null)?.TryGetValue("swap", out var _item16) == true ? _item16 : null));
+        WebSocketClient client = this.client(url);
+        await this.sendWsMessage(url, this.extend(request, parameters));
+        this.handleUnsubscriptions(client, new List<object>() { messageHash });
     }
 
     public async virtual Task<T> watchSwapPrivate<T>(string messageHash, IDictionary<string, object> parameters = null)
@@ -482,7 +500,7 @@ public partial class mexc : ccxt.mexc
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
         string channel = "login";
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item15) == true ? _item15 : null)?.TryGetValue("swap", out var _item16) == true ? _item16 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item17) == true ? _item17 : null)?.TryGetValue("swap", out var _item18) == true ? _item18 : null));
         string timestamp = this.milliseconds().ToString();
         string payload = (this.apiKey + timestamp);
         string signature = this.hmac(System.Text.Encoding.UTF8.GetBytes((payload) ?? ""), System.Text.Encoding.UTF8.GetBytes((this.secret) ?? ""), sha256);
@@ -632,14 +650,14 @@ public partial class mexc : ccxt.mexc
             return;
         }
         string symbol = this.safeString(market, "symbol", "");
-        IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key18 && this.ohlcvs?.TryGetValue(_key18, out var _item17) == true ? _item17 : new Dictionary<string, object>() {});
+        IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key20 && this.ohlcvs?.TryGetValue(_key20, out var _item19) == true ? _item19 : new Dictionary<string, object>() {});
         if (!(((symbolOhlcvs != null && timeframe != null && symbolOhlcvs.ContainsKey(timeframe)))))
         {
             Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
-            this.ohlcvs[symbol] = ((symbol) is string _key20 && this.ohlcvs?.TryGetValue(_key20, out var _item19) == true ? _item19 : new Dictionary<string, object>() {});
-            ((symbol) is string _key22 && this.ohlcvs?.TryGetValue(_key22, out var _item21) == true ? _item21 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
+            this.ohlcvs[symbol] = ((symbol) is string _key22 && this.ohlcvs?.TryGetValue(_key22, out var _item21) == true ? _item21 : new Dictionary<string, object>() {});
+            ((symbol) is string _key24 && this.ohlcvs?.TryGetValue(_key24, out var _item23) == true ? _item23 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
         }
-        ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key26 && ((symbol) is string _key24 && this.ohlcvs?.TryGetValue(_key24, out var _item23) == true ? _item23 : null)?.TryGetValue(_key26, out var _item25) == true && _item25 is ccxt.pro.ArrayCacheByTimestamp _found27 ? _found27 : null);
+        ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key28 && ((symbol) is string _key26 && this.ohlcvs?.TryGetValue(_key26, out var _item25) == true ? _item25 : null)?.TryGetValue(_key28, out var _item27) == true && _item27 is ccxt.pro.ArrayCacheByTimestamp _found29 ? _found29 : null);
         stored.append(parsed);
         string messageHash = ((("candles:" + symbol) + ":") + timeframe);
         client.resolve(stored, messageHash);
@@ -723,9 +741,7 @@ public partial class mexc : ccxt.mexc
         string messageHash = ("orderbook:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null)));
         if (((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true))
         {
-            (string?, IDictionary<string, object>) _tuple28 = this.handleOptionStringAndParams(parameters, "watchOrderBook", "frequency", "100ms");
-            string frequency = _tuple28.Item1;
-            IDictionary<string, object> paramsFrequency = _tuple28.Item2;
+            (string frequency, IDictionary<string, object> paramsFrequency) = this.handleOptionStringAndParams(parameters, "watchOrderBook", "frequency", "100ms");
             string spotChannel = ((("spot@public.aggre.depth.v3.api.pb@" + frequency) + "@") + this.safeString(market, "id", ""));
             ccxt.pro.IOrderBook spotOrderbook = await this.watchSpotPublic<ccxt.pro.IOrderBook>(spotChannel, messageHash, paramsFrequency);
             return spotOrderbook.limit().Copy();
@@ -774,10 +790,11 @@ public partial class mexc : ccxt.mexc
         {
             return (-1L);
         }
-        for (int i = 0; i < (cache).Count; i++)
+        for (int i = 0; i < ((cache)?.Count ?? 0); i++)
         {
             IDictionary<string, object> delta = this.safeDict(cache, i);
-            Int64? deltaNonce = this.safeIntegerN(delta, new List<object>() { "r", "version", "fromVersion" });
+            // a spot aggregated delta covers fromVersion..toVersion, the first one to apply is the first that ends at or after the snapshot
+            Int64? deltaNonce = this.safeIntegerN(delta, new List<object>() { "r", "version", "toVersion" });
             if ((deltaNonce == null))
             {
                 continue;
@@ -787,7 +804,7 @@ public partial class mexc : ccxt.mexc
                 return i;
             }
         }
-        return (cache).Count;
+        return ((cache)?.Count ?? 0);
     }
 
     public virtual void handleOrderBook(WebSocketClient client, IDictionary<string, object> message)
@@ -875,7 +892,7 @@ public partial class mexc : ccxt.mexc
         if ((nonce == null))
         {
             IList<object> cache = storedOrderBook.cache;
-            Int64 cacheLength = ((Int64)(cache).Count);
+            Int64 cacheLength = ((Int64)((cache)?.Count ?? 0));
             Int64? snapshotDelay = this.handleOptionInteger("watchOrderBook", "snapshotDelay", 25);
             if ((cacheLength == snapshotDelay))
             {
@@ -913,7 +930,7 @@ public partial class mexc : ccxt.mexc
         //        "v": "0.000000"
         //    }]
         //
-        for (int i = 0; i < (bidasks).Count; i++)
+        for (int i = 0; i < ((bidasks)?.Count ?? 0); i++)
         {
             List<object> row = this.safeList(bidasks, i);
             if ((row != null))
@@ -933,7 +950,8 @@ public partial class mexc : ccxt.mexc
     public override void handleBookDelta(ccxt.pro.IOrderBook orderbook, object delta)
     {
         Int64? existingNonce = this.safeInteger(orderbook, "nonce");
-        Int64? deltaNonce = this.safeIntegerN(delta, new List<object>() { "r", "version", "fromVersion" });
+        // compare and store the end of a spot aggregated delta's range (toVersion): a delta that starts before the book's version but ends after it carries changes the book does not have yet
+        Int64? deltaNonce = this.safeIntegerN(delta, new List<object>() { "r", "version", "toVersion" });
         if (((((deltaNonce != null)) && ((existingNonce != null))) && ((deltaNonce < existingNonce))))
         {
             // even when doing < comparison, this happens: https://app.travis-ci.com/github/ccxt/ccxt/builds/269234741#L1809
@@ -1063,7 +1081,7 @@ public partial class mexc : ccxt.mexc
         {
             trades = this.safeList(message, "data", new List<object>() {});
         }
-        for (int j = 0; j < (trades).Count; j++)
+        for (int j = 0; j < ((trades)?.Count ?? 0); j++)
         {
             IDictionary<string, object> parsedTrade = null;
             if (((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true))
@@ -1110,9 +1128,7 @@ public partial class mexc : ccxt.mexc
             string symbolValue = this.safeString(market, "symbol", "");
             messageHash = (("myTrades" + ":") + symbolValue);
         }
-        IList<object> _tuple29 = this.handleMarketTypeAndParams("watchMyTrades", market, parameters);
-        string type = ((string)_tuple29[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple29[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchMyTrades", market, parameters);
         Int64? limitResolved = limit;
         if ((type == "spot"))
         {
@@ -1310,9 +1326,7 @@ public partial class mexc : ccxt.mexc
             string symbolValue = this.safeString(market, "symbol", "");
             messageHash = (("orders" + ":") + symbolValue);
         }
-        IList<object> _tuple30 = this.handleMarketTypeAndParams("watchOrders", market, parameters);
-        string type = ((string)_tuple30[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple30[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchOrders", market, parameters);
         Int64? limitResolved = limit;
         if ((type == "spot"))
         {
@@ -1565,9 +1579,7 @@ public partial class mexc : ccxt.mexc
         {
             await this.loadMarkets();
         }
-        IList<object> _tuple31 = this.handleMarketTypeAndParams("watchBalance", null, parameters);
-        string type = ((string)_tuple31[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple31[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchBalance", null, parameters);
         string messageHash = ("balance:" + type);
         if ((type == "spot"))
         {
@@ -1688,12 +1700,8 @@ public partial class mexc : ccxt.mexc
         }
         Dictionary<string, object> market = this.market(symbol);
         string messageHash = ("unsubscribe:fundingRate:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null)));
-        string channel = "unsub.funding.rate";
-        Dictionary<string, object> requestParams = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item32) == true ? _item32 : null)?.TryGetValue("swap", out var _item33) == true ? _item33 : null));
-        this.spawn(this.watchSwapPublic<object>, new object[] { channel, messageHash, requestParams, parameters });
-        WebSocketClient client = this.client(url);
-        this.handleUnsubscriptions(client, new List<object>() { messageHash });
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "unsub.funding.rate" }, { "param", new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } } } };
+        await this.sendSwapUnsubscription(messageHash, request, parameters);
         return null;
     }
 
@@ -1739,24 +1747,16 @@ public partial class mexc : ccxt.mexc
         }
         Dictionary<string, object> market = this.market(symbol);
         string messageHash = ("unsubscribe:ticker:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null)));
-        string url = null;
-        string channel = null;
         if (((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true))
         {
-            channel = ("spot@public.aggre.bookTicker.v3.api.pb@100ms@" + this.safeString(market, "id", ""));
-            url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item34) == true ? _item34 : null)?.TryGetValue("spot", out var _item35) == true ? _item35 : null));
-            parameters["unsubscribed"] = true;
-            this.spawn(this.watchSpotPublic<object>, new object[] { channel, messageHash, parameters });
+            string channel = ("spot@public.aggre.bookTicker.v3.api.pb@100ms@" + this.safeString(market, "id", ""));
+            await this.sendSpotUnsubscription(new List<object>() { channel }, new List<object>() { messageHash }, parameters);
         }
         else
         {
-            channel = "unsub.ticker";
-            Dictionary<string, object> requestParams = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
-            url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item36) == true ? _item36 : null)?.TryGetValue("swap", out var _item37) == true ? _item37 : null));
-            this.spawn(this.watchSwapPublic<object>, new object[] { channel, messageHash, requestParams, parameters });
+            Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "unsub.ticker" }, { "param", new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } } } };
+            await this.sendSwapUnsubscription(messageHash, request, parameters);
         }
-        WebSocketClient client = this.client(url);
-        this.handleUnsubscriptions(client, new List<object>() { messageHash });
         return null;
     }
 
@@ -1776,32 +1776,19 @@ public partial class mexc : ccxt.mexc
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null);
-        List<object> messageHashes = new List<object>();
         string firstSymbol = this.safeString(symbolsNormalized, 0);
         IDictionary<string, object> market = null;
         if ((firstSymbol != null))
         {
             market = this.market(firstSymbol);
         }
-        IList<object> _tuple38 = this.handleMarketTypeAndParams("watchTickers", market, parameters);
-        string type = ((string)_tuple38[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple38[1]);
-        bool isSpot = ((type == "spot"));
-        string url = (((isSpot)) ? ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item39) == true ? _item39 : null)?.TryGetValue("spot", out var _item40) == true ? _item40 : null)) : ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item41) == true ? _item41 : null)?.TryGetValue("swap", out var _item42) == true ? _item42 : null)));
-        Dictionary<string, object> request = new Dictionary<string, object>() {};
-        if (isSpot)
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchTickers", market, parameters);
+        if ((type == "spot"))
         {
             throw new NotSupported((this.id + " watchTickers does not support spot markets"));
         }
-        else
-        {
-            request["method"] = "unsub.tickers";
-            request["params"] = new Dictionary<string, object>() {};
-            messageHashes.Add("unsubscribe:ticker");
-        }
-        WebSocketClient client = this.client(url);
-        this.watchMultiple<object>(url, messageHashes, this.extend(request, paramsMarketType), messageHashes);
-        this.handleUnsubscriptions(client, messageHashes);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "unsub.tickers" }, { "params", new Dictionary<string, object>() {} } };
+        await this.sendSwapUnsubscription("unsubscribe:ticker", request, paramsMarketType);
         return null;
     }
 
@@ -1825,15 +1812,13 @@ public partial class mexc : ccxt.mexc
         {
             throw new ArgumentsRequired((this.id + " watchBidsAsks required symbols argument"));
         }
-        Int64 symbolsLength = (symbolsNormalized).Count;
+        Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         IDictionary<string, object> firstMarket = null;
         if ((symbolsLength > 0L))
         {
             firstMarket = this.market(((string)symbolsNormalized[0]));
         }
-        IList<object> _tuple43 = this.handleMarketTypeAndParams("watchBidsAsks", firstMarket, parameters);
-        string marketType = ((string)_tuple43[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple43[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchBidsAsks", firstMarket, parameters);
         bool isSpot = (marketType == "spot");
         if (!(isSpot))
         {
@@ -1841,20 +1826,13 @@ public partial class mexc : ccxt.mexc
         }
         List<object> messageHashes = new List<object>();
         List<object> topics = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
-            if (isSpot)
-            {
-                Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
-                topics.Add(("spot@public.aggre.bookTicker.v3.api.pb@100ms@" + this.safeString(market, "id", "")));
-            }
+            Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
+            topics.Add(("spot@public.aggre.bookTicker.v3.api.pb@100ms@" + this.safeString(market, "id", "")));
             messageHashes.Add(("unsubscribe:bidask:" + ((string)symbolsNormalized[i])));
         }
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item44) == true ? _item44 : null)?.TryGetValue("spot", out var _item45) == true ? _item45 : null));
-        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "UNSUBSCRIPTION" }, { "params", topics } };
-        WebSocketClient client = this.client(url);
-        this.watchMultiple<object>(url, messageHashes, this.extend(request, paramsMarketType), messageHashes);
-        this.handleUnsubscriptions(client, messageHashes);
+        await this.sendSpotUnsubscription(topics, messageHashes, paramsMarketType);
         return null;
     }
 
@@ -1880,24 +1858,17 @@ public partial class mexc : ccxt.mexc
         IDictionary<string, object> timeframes = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("timeframes") ? this.options["timeframes"] : null));
         string timeframeId = this.safeString(timeframes, timeframe);
         string messageHash = ((("unsubscribe:candles:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))) + ":") + timeframe);
-        string url = null;
         if (((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true))
         {
-            url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item46) == true ? _item46 : null)?.TryGetValue("spot", out var _item47) == true ? _item47 : null));
             string spotTimeframeId = this.safeString(timeframes, timeframe, "");
             string channel = ((("spot@public.kline.v3.api.pb@" + this.safeString(market, "id", "")) + "@") + spotTimeframeId);
-            parameters["unsubscribed"] = true;
-            this.spawn(this.watchSpotPublic<object>, new object[] { channel, messageHash, parameters });
+            await this.sendSpotUnsubscription(new List<object>() { channel }, new List<object>() { messageHash }, parameters);
         }
         else
         {
-            url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item48) == true ? _item48 : null)?.TryGetValue("swap", out var _item49) == true ? _item49 : null));
-            string channel = "unsub.kline";
-            Dictionary<string, object> requestParams = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "interval", timeframeId } };
-            this.spawn(this.watchSwapPublic<object>, new object[] { channel, messageHash, requestParams, parameters });
+            Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "unsub.kline" }, { "param", new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "interval", timeframeId } } } };
+            await this.sendSwapUnsubscription(messageHash, request, parameters);
         }
-        WebSocketClient client = this.client(url);
-        this.handleUnsubscriptions(client, new List<object>() { messageHash });
         return null;
     }
 
@@ -1919,26 +1890,17 @@ public partial class mexc : ccxt.mexc
         }
         Dictionary<string, object> market = this.market(symbol);
         string messageHash = ("unsubscribe:orderbook:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null)));
-        string url = null;
         if (((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true))
         {
-            url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item50) == true ? _item50 : null)?.TryGetValue("spot", out var _item51) == true ? _item51 : null));
-            (string?, IDictionary<string, object>) _tuple52 = this.handleOptionStringAndParams(parameters, "watchOrderBook", "frequency", "100ms");
-            string frequency = _tuple52.Item1;
-            IDictionary<string, object> paramsFrequency = _tuple52.Item2;
+            (string frequency, IDictionary<string, object> paramsFrequency) = this.handleOptionStringAndParams(parameters, "watchOrderBook", "frequency", "100ms");
             string channel = ((("spot@public.aggre.depth.v3.api.pb@" + frequency) + "@") + this.safeString(market, "id", ""));
-            paramsFrequency["unsubscribed"] = true;
-            this.spawn(this.watchSpotPublic<object>, new object[] { channel, messageHash, paramsFrequency });
+            await this.sendSpotUnsubscription(new List<object>() { channel }, new List<object>() { messageHash }, paramsFrequency);
         }
         else
         {
-            url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item53) == true ? _item53 : null)?.TryGetValue("swap", out var _item54) == true ? _item54 : null));
-            string channel = "unsub.depth";
-            Dictionary<string, object> requestParams = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
-            this.spawn(this.watchSwapPublic<object>, new object[] { channel, messageHash, requestParams, parameters });
+            Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "unsub.depth" }, { "param", new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } } } };
+            await this.sendSwapUnsubscription(messageHash, request, parameters);
         }
-        WebSocketClient client = this.client(url);
-        this.handleUnsubscriptions(client, new List<object>() { messageHash });
         return null;
     }
 
@@ -1960,29 +1922,22 @@ public partial class mexc : ccxt.mexc
         }
         Dictionary<string, object> market = this.market(symbol);
         string messageHash = ("unsubscribe:trades:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null)));
-        string url = null;
         if (((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true))
         {
-            url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item55) == true ? _item55 : null)?.TryGetValue("spot", out var _item56) == true ? _item56 : null));
             string channel = ("spot@public.aggre.deals.v3.api.pb@100ms@" + this.safeString(market, "id", ""));
-            parameters["unsubscribed"] = true;
-            this.spawn(this.watchSpotPublic<object>, new object[] { channel, messageHash, parameters });
+            await this.sendSpotUnsubscription(new List<object>() { channel }, new List<object>() { messageHash }, parameters);
         }
         else
         {
-            url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item57) == true ? _item57 : null)?.TryGetValue("swap", out var _item58) == true ? _item58 : null));
-            string channel = "unsub.deal";
-            Dictionary<string, object> requestParams = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
-            this.spawn(this.watchSwapPublic<object>, new object[] { channel, messageHash, requestParams, parameters });
+            Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "unsub.deal" }, { "param", new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } } } };
+            await this.sendSwapUnsubscription(messageHash, request, parameters);
         }
-        WebSocketClient client = this.client(url);
-        this.handleUnsubscriptions(client, new List<object>() { messageHash });
         return null;
     }
 
     public virtual void handleUnsubscriptions(WebSocketClient client, IList<object> messageHashes)
     {
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string messageHash = this.safeString(messageHashes, i, "");
             string subMessageHash = (messageHash).Replace("unsubscribe:", "");
@@ -2067,7 +2022,7 @@ public partial class mexc : ccxt.mexc
         // spot ws client - the first caller fetches the listenKey, concurrent
         // callers wait on the future and resume when the listenKey is ready,
         // otherwise the user-data subscriptions would be split across two connections
-        string spotUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item59) == true ? _item59 : null)?.TryGetValue("spot", out var _item60) == true ? _item60 : null));
+        string spotUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item30) == true ? _item30 : null)?.TryGetValue("spot", out var _item31) == true ? _item31 : null));
         WebSocketClient client = this.client(spotUrl);
         string messageHash = "authenticate:listenKey";
         bool? isFetching = this.safeBool(this.options, "listenKeyFetching", false);
@@ -2118,7 +2073,7 @@ public partial class mexc : ccxt.mexc
         }
         catch (Exception error)
         {
-            string wsUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item61) == true ? _item61 : null)?.TryGetValue("spot", out var _item62) == true ? _item62 : null));
+            string wsUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item32) == true ? _item32 : null)?.TryGetValue("spot", out var _item33) == true ? _item33 : null));
             if ((wsUrl == null))
             {
                 throw new ExchangeError((this.id + " keepAliveListenKey() has no spot websocket url"));
@@ -2154,8 +2109,24 @@ public partial class mexc : ccxt.mexc
         //        "msg": "Not Subscribed successfully! [spot@public.aggre.depth.v3.api.pb@999ms@BTCUSDT].  Reason： Blocked! "
         //    }
         //
-        // Set the default to an empty string if the message is empty during the test.
         string msg = this.safeString(message, "msg", "");
+        // Spot echoes the same channel for both operations, or an empty string if already unsubscribed.
+        string id = this.safeString(message, "id", "0");
+        string requestHash = ("unsubscribe:" + id);
+        if ((client.subscriptions != null && requestHash != null && client.subscriptions.ContainsKey(requestHash)))
+        {
+            client.subscriptions.Remove(requestHash);
+            Int64? code = this.safeInteger(message, "code");
+            if ((((code != 0L)) || ((((msg != "")) && !((msg).StartsWith("spot@"))))))
+            {
+                client.reject(new ExchangeError(((this.id + " ") + msg)), requestHash);
+            }
+            else
+            {
+                client.resolve(true, requestHash);
+            }
+            return;
+        }
         if ((msg == "PONG"))
         {
             this.handlePong(client, ((Dictionary<string, object>)message));

@@ -489,7 +489,7 @@ public partial class coinspot : Exchange
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> requestHeaders = null;
         string requestBody = null;
-        Int64 apiLength = (api).Count;
+        Int64 apiLength = ((api)?.Count ?? 0);
         bool isVersionedApi = (apiLength > 1L);
         string accessType = ((string)api[0]);
         if (isVersionedApi)

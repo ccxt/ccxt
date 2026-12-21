@@ -309,7 +309,7 @@ class binance extends \ccxt\async\binance {
             // only rewrite when the URL ends with exactly "/ws"
             // this avoids matching "/wss", "/ws-api", "/ws-fapi/v1", etc.
             if (str_ends_with($baseUrl, '/ws')) {
-                $prefix = mb_substr($baseUrl, 0, strlen($baseUrl) - 3);
+                $prefix = mb_substr($baseUrl, 0, mb_strlen($baseUrl) - 3);
                 return $prefix . '/' . $category . '/ws';
             }
             return $baseUrl;
@@ -3112,7 +3112,7 @@ class binance extends \ccxt\async\binance {
         $signature = null;
         if (mb_strpos($this->secret, 'PRIVATE KEY') !== false) {
             $privateKey = $this->secret;
-            if (strlen($privateKey) > 120) {
+            if (mb_strlen($privateKey) > 120) {
                 $signature = $this->rsa($query, $privateKey, 'sha256');
             } else {
                 $signature = $this->eddsa($this->encode($query), $privateKey, 'ed25519');
@@ -3448,7 +3448,11 @@ class binance extends \ccxt\async\binance {
                 ));
                 // hoisted out of the delay call: the transpilers garble an inline
                 // dict literal nested inside a delay argument
-                $delayParams = $paramsOmitted;
+                // carry the resolved type: keepAliveListenKey falls back to defaultType
+                // ('spot') otherwise, looks up the wrong options bucket and never renews
+                $delayParams = $this->extend($paramsOmitted, array(
+                    'type' => $type,
+                ));
                 if ($isStock) {
                     $delayParams = $this->extend($paramsOmitted, array(
                         'type' => 'stock',
@@ -3456,6 +3460,7 @@ class binance extends \ccxt\async\binance {
                     ));
                 } elseif ($isPortfolioMargin) {
                     $delayParams = $this->extend($paramsOmitted, array(
+                        'type' => $type,
                         'portfolioMargin' => true,
                     ));
                 }
@@ -3567,25 +3572,26 @@ class binance extends \ccxt\async\binance {
             'lastAuthenticatedTime' => $time,
         ));
         // whether or not to schedule another listenKey keepAlive request
-        $registry = $this->clients;
-        if (!$this->is_dictionary($registry)) {
+        if ($this->clients === null) {
             return;
         }
-        $clientsByUrl = $this->extend(array(), $registry);
-        $clients = (is_array($clientsByUrl) ? array_values($clientsByUrl) : array());
+        $clients = (is_array($this->clients) ? array_values($this->clients) : array());
         $refreshRateKey = 'listenKeyRefreshRate';
         if ($isStock) {
             $refreshRateKey = 'stockListenKeyRefreshRate';
         }
         $listenKeyRefreshRate = $this->safe_integer($this->options, $refreshRateKey, 1200000);
-        $delayParams = $paramsOmitted;
+        // params had type omitted above - restore it so the next cycle routes back here
+        $delayParams = $this->extend($paramsOmitted, array(
+            'type' => $type,
+        ));
         if ($isStock) {
-            // params had type omitted above - restore it so the next cycle routes back here
             $delayParams = $this->extend($paramsOmitted, array(
                 'type' => 'stock',
             ));
         } elseif ($isPortfolioMargin) {
             $delayParams = $this->extend($paramsOmitted, array(
+                'type' => $type,
                 'portfolioMargin' => true,
             ));
         }
@@ -5113,7 +5119,7 @@ class binance extends \ccxt\async\binance {
         $rawStatus = $this->safe_string($order, 'X');
         $status = $this->parse_order_status($rawStatus);
         $clientOrderId = $this->safe_string_2($order, 'C', 'caid');
-        if (($clientOrderId === null) || (strlen($clientOrderId) === 0)) {
+        if (($clientOrderId === null) || (mb_strlen($clientOrderId) === 0)) {
             $clientOrderId = $this->safe_string($order, 'c');
         }
         $stopPrice = $this->omit_zero($this->safe_string_n($order, array('P', 'sp', 'tp')));
@@ -5586,8 +5592,11 @@ class binance extends \ccxt\async\binance {
         // the client may have been replaced by a reconnect while the
         // snapshot was in flight: a stale snapshot must not overwrite
         // the fresh one loaded for the new client
-        $clients = (is_array($this->clients) ? array_values($this->clients) : array());
-        if (!in_array($client, $clients, true)) {
+        if (!(is_array($this->clients) && array_key_exists($client->url ?? '', $this->clients))) {
+            return;
+        }
+        $currentClient = $this->clients[$client->url];
+        if ($currentClient !== $client) {
             return;
         }
         $cache = new ArrayCacheBySymbolBySide();

@@ -22,9 +22,7 @@ public partial class zebpay : Exchange
     public async override Task<ccxt.Status> FetchStatus(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple1 = this.handleMarketTypeAndParams("fetchStatus", null, parameters);
-        string type = ((string)_tuple1[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple1[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchStatus", null, parameters);
         bool isSpot = ((type == "spot"));
         Dictionary<string, object> response = (((isSpot)) ? await this.publicSpotGetV2SystemStatus(paramsMarketType) : await this.publicSwapGetV1SystemStatus(paramsMarketType));
         IDictionary<string, object> data = (((isSpot)) ? response : this.safeDict(response, "data", new Dictionary<string, object>() {}));
@@ -55,9 +53,7 @@ public partial class zebpay : Exchange
     public async override Task<Int64> FetchTime(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple2 = this.handleMarketTypeAndParams("fetchTime", null, parameters);
-        string type = ((string)_tuple2[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple2[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchTime", null, parameters);
         bool isSpot = ((type == "spot"));
         Dictionary<string, object> response = (((isSpot)) ? await this.publicSpotGetV2SystemTime(paramsMarketType) : await this.publicSwapGetV1SystemTime(paramsMarketType));
         IDictionary<string, object> data = (((isSpot)) ? response : this.safeDict(response, "data", new Dictionary<string, object>() {}));
@@ -304,9 +300,7 @@ public partial class zebpay : Exchange
     public async override Task<ccxt.TradingFees> FetchTradingFees(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple3 = this.handleMarketTypeAndParams("fetchTradingFees", null, parameters);
-        string type = ((string)_tuple3[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple3[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchTradingFees", null, parameters);
         Dictionary<string, object> response = ((((type == "spot"))) ? await this.publicSpotGetV2ExTradefees(paramsMarketType) : await this.publicSwapGetV1ExchangeTradefees(paramsMarketType));
         //
         // {
@@ -434,9 +428,7 @@ public partial class zebpay : Exchange
     public async override Task<ccxt.Tickers> FetchTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple4 = this.handleMarketTypeAndParams("fetchTickers", null, parameters);
-        string type = ((string)_tuple4[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple4[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchTickers", null, parameters);
         if ((type != "spot"))
         {
             throw new NotSupported((((this.id + " fetchTickers() does not support ") + type) + " markets"));
@@ -640,9 +632,7 @@ public partial class zebpay : Exchange
         {
             market = this.market(symbol);
         }
-        IList<object> _tuple5 = this.handleMarketTypeAndParams("fetchMyTrades", market, parameters);
-        string type = ((string)_tuple5[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple5[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchMyTrades", market, parameters);
         if ((type == "spot"))
         {
             throw new NotSupported((this.id + " fetchMyTrades() does not support spot markets"));
@@ -668,9 +658,7 @@ public partial class zebpay : Exchange
     public async override Task<List<ccxt.Trade>> FetchOrderTrades(string id, string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple6 = this.handleMarketTypeAndParams("fetchOrderTrades", null, parameters);
-        string type = ((string)_tuple6[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple6[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchOrderTrades", null, parameters);
         if ((type != "spot"))
         {
             throw new NotSupported((((this.id + " fetchOrderTrades() does not support ") + type) + " markets"));
@@ -765,9 +753,7 @@ public partial class zebpay : Exchange
         {
             await this.loadMarkets();
         }
-        IList<object> _tuple7 = this.handleMarketTypeAndParams("fetchBalance", null, parameters);
-        string type = ((string)_tuple7[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple7[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchBalance", null, parameters);
         bool isSpot = ((type == "spot"));
         Dictionary<string, object> response = (((isSpot)) ? await this.privateSpotGetV2AccountBalance(paramsMarketType) : await this.privateSwapGetV1WalletBalance(paramsMarketType));
         //
@@ -964,9 +950,7 @@ public partial class zebpay : Exchange
     public async override Task<List<ccxt.Order>> CancelAllOrders(string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple8 = this.handleMarketTypeAndParams("cancelAllOrders", null, parameters);
-        string type = ((string)_tuple8[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple8[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("cancelAllOrders", null, parameters);
         if ((type != "spot"))
         {
             throw new NotSupported((((this.id + " cancelAllOrders() does not support ") + type) + " markets"));

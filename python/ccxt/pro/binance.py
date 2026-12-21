@@ -2990,7 +2990,11 @@ class binance(ccxt.async_support.binance):
                 })
                 # hoisted out of the delay call: the transpilers garble an inline
                 # dict literal nested inside a delay argument
-                delayParams = paramsOmitted
+                # carry the resolved type: keepAliveListenKey falls back to defaultType
+                # ('spot') otherwise, looks up the wrong options bucket and never renews
+                delayParams = self.extend(paramsOmitted, {
+                    'type': type,
+                })
                 if isStock:
                     delayParams = self.extend(paramsOmitted, {
                         'type': 'stock',
@@ -2998,6 +3002,7 @@ class binance(ccxt.async_support.binance):
                     })
                 elif isPortfolioMargin:
                     delayParams = self.extend(paramsOmitted, {
+                        'type': type,
                         'portfolioMargin': True,
                     })
                 self.delay(listenKeyRefreshRate, self.keep_alive_listen_key, delayParams)
@@ -3091,23 +3096,24 @@ class binance(ccxt.async_support.binance):
             'lastAuthenticatedTime': time,
         })
         # whether or not to schedule another listenKey keepAlive request
-        registry = self.clients
-        if not self.is_dictionary(registry):
+        if self.clients is None:
             return
-        clientsByUrl = self.extend({}, registry)
-        clients = list(clientsByUrl.values())
+        clients = list(self.clients.values())
         refreshRateKey = 'listenKeyRefreshRate'
         if isStock:
             refreshRateKey = 'stockListenKeyRefreshRate'
         listenKeyRefreshRate = self.safe_integer(self.options, refreshRateKey, 1200000)
-        delayParams = paramsOmitted
+        # params had type omitted above - restore it so the next cycle routes back here
+        delayParams = self.extend(paramsOmitted, {
+            'type': type,
+        })
         if isStock:
-            # params had type omitted above - restore it so the next cycle routes back here
             delayParams = self.extend(paramsOmitted, {
                 'type': 'stock',
             })
         elif isPortfolioMargin:
             delayParams = self.extend(paramsOmitted, {
+                'type': type,
                 'portfolioMargin': True,
             })
         for i in range(0, len(clients)):
@@ -4883,8 +4889,10 @@ class binance(ccxt.async_support.binance):
         # the client may have been replaced by a reconnect while the
         # snapshot was in flight: a stale snapshot must not overwrite
         # the fresh one loaded for the new client
-        clients = list(self.clients.values())
-        if (client not in clients):
+        if not (client.url in self.clients):
+            return
+        currentClient = self.clients[client.url]
+        if currentClient != client:
             return
         cache = ArrayCacheBySymbolBySide()
         self.positionsByType[type] = cache
@@ -5278,7 +5286,7 @@ class binance(ccxt.async_support.binance):
                             for i in range(0, len(fees)):
                                 orderFee = self.extend({}, fees[i])
                                 if insertNewFeeCurrency and self.safe_string(orderFee, 'currency') == self.safe_string(tradeFee, 'currency'):
-                                    feeCost = sum(x for x in (tradeFee['cost'], orderFee['cost']) if isinstance(x, (int, float)))
+                                    feeCost = ((tradeFee['cost'] if isinstance(tradeFee['cost'], (int, float)) else 0) + (orderFee['cost'] if isinstance(orderFee['cost'], (int, float)) else 0))
                                     feeCostString = self.currency_to_precision(self.safe_string(tradeFee, 'currency'), feeCost)
                                     if feeCostString is None:
                                         feeCostString = '0'
@@ -5290,7 +5298,7 @@ class binance(ccxt.async_support.binance):
                             order['fees'] = newFees
                         elif fee is not None:
                             if self.safe_string(fee, 'currency') == self.safe_string(tradeFee, 'currency'):
-                                feeCost = sum(x for x in (fee['cost'], tradeFee['cost']) if isinstance(x, (int, float)))
+                                feeCost = ((fee['cost'] if isinstance(fee['cost'], (int, float)) else 0) + (tradeFee['cost'] if isinstance(tradeFee['cost'], (int, float)) else 0))
                                 feeCostString = self.currency_to_precision(self.safe_string(tradeFee, 'currency'), feeCost)
                                 if feeCostString is None:
                                     feeCostString = '0'

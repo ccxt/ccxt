@@ -53,11 +53,9 @@ public partial class bithumb : ccxt.bithumb
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple1 = this.handleOptionIntegerAndParams(parameters, "watchTicker", "generation", 2);
-        Int64? generation = _tuple1.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple1.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "watchTicker", "generation", 2);
         bool isGenerationTwo = ((generation == 2L));
-        string url = ((isGenerationTwo) ? ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item2) == true ? _item2 : null)?.TryGetValue("publicGen2", out var _item3) == true ? _item3 : null)) : ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item4) == true ? _item4 : null)?.TryGetValue("public", out var _item5) == true ? _item5 : null)));
+        string url = ((isGenerationTwo) ? ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item1) == true ? _item1 : null)?.TryGetValue("publicGen2", out var _item2) == true ? _item2 : null)) : ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item3) == true ? _item3 : null)?.TryGetValue("public", out var _item4) == true ? _item4 : null)));
         Dictionary<string, object> market = this.market(symbol);
         string messageHash = ("ticker:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null)));
         string tickTypes = this.safeString(paramsGeneration, "tickTypes", "24H");
@@ -96,12 +94,10 @@ public partial class bithumb : ccxt.bithumb
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple6 = this.handleOptionIntegerAndParams(parameters, "watchTickers", "generation", 2);
-        Int64? generation = _tuple6.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple6.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "watchTickers", "generation", 2);
         bool isGenerationTwo = ((generation == 2L));
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false, true, true);
-        Int64 symbolsLength = ((((symbolsNormalized == null))) ? 0L : (symbolsNormalized).Count);
+        Int64 symbolsLength = ((((symbolsNormalized == null))) ? 0L : ((symbolsNormalized)?.Count ?? 0));
         if ((isGenerationTwo && ((symbolsLength == 0L))))
         {
             throw new ArgumentsRequired((this.id + " watchTickers() requires symbols for the generation 2 API"));
@@ -111,8 +107,8 @@ public partial class bithumb : ccxt.bithumb
         {
             symbolsResolved = symbolsNormalized;
         }
-        Int64 symbolsLengthDefined = (symbolsResolved).Count;
-        string url = ((isGenerationTwo) ? ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item7) == true ? _item7 : null)?.TryGetValue("publicGen2", out var _item8) == true ? _item8 : null)) : ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item9) == true ? _item9 : null)?.TryGetValue("public", out var _item10) == true ? _item10 : null)));
+        Int64 symbolsLengthDefined = ((symbolsResolved)?.Count ?? 0);
+        string url = ((isGenerationTwo) ? ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item5) == true ? _item5 : null)?.TryGetValue("publicGen2", out var _item6) == true ? _item6 : null)) : ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item7) == true ? _item7 : null)?.TryGetValue("public", out var _item8) == true ? _item8 : null)));
         List<object> streamMarketIds = new List<object>();
         List<object> messageHashes = new List<object>();
         for (int i = 0; i < ((int)symbolsLengthDefined); i++)
@@ -346,11 +342,9 @@ public partial class bithumb : ccxt.bithumb
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple11 = this.handleOptionIntegerAndParams(parameters, "watchOrderBook", "generation", 2);
-        Int64? generation = _tuple11.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple11.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "watchOrderBook", "generation", 2);
         bool isGenerationTwo = ((generation == 2L));
-        string url = ((isGenerationTwo) ? ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item12) == true ? _item12 : null)?.TryGetValue("publicGen2", out var _item13) == true ? _item13 : null)) : ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item14) == true ? _item14 : null)?.TryGetValue("public", out var _item15) == true ? _item15 : null)));
+        string url = ((isGenerationTwo) ? ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item9) == true ? _item9 : null)?.TryGetValue("publicGen2", out var _item10) == true ? _item10 : null)) : ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item11) == true ? _item11 : null)?.TryGetValue("public", out var _item12) == true ? _item12 : null)));
         Dictionary<string, object> market = this.market(symbol);
         string symbolValue = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         string messageHash = (("orderbook" + ":") + symbolValue);
@@ -530,11 +524,9 @@ public partial class bithumb : ccxt.bithumb
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple16 = this.handleOptionIntegerAndParams(parameters, "watchTrades", "generation", 2);
-        Int64? generation = _tuple16.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple16.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "watchTrades", "generation", 2);
         bool isGenerationTwo = ((generation == 2L));
-        string url = ((isGenerationTwo) ? ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item17) == true ? _item17 : null)?.TryGetValue("publicGen2", out var _item18) == true ? _item18 : null)) : ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item19) == true ? _item19 : null)?.TryGetValue("public", out var _item20) == true ? _item20 : null)));
+        string url = ((isGenerationTwo) ? ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item13) == true ? _item13 : null)?.TryGetValue("publicGen2", out var _item14) == true ? _item14 : null)) : ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item15) == true ? _item15 : null)?.TryGetValue("public", out var _item16) == true ? _item16 : null)));
         Dictionary<string, object> market = this.market(symbol);
         string symbolValue = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         string messageHash = ("trade:" + symbolValue);
@@ -625,7 +617,7 @@ public partial class bithumb : ccxt.bithumb
                 fallbackSymbol = this.safeSymbol(marketId, null, "_");
             }
             ccxt.Trade parsed = this.parseWsTrade(rawTrade);
-            string symbol = (parsed.symbol is { Length: > 0 } _text21 ? _text21 : fallbackSymbol);
+            string symbol = (parsed.symbol is { Length: > 0 } _text17 ? _text17 : fallbackSymbol);
             if (!(((this.trades != null && symbol != null && this.trades.ContainsKey(symbol)))))
             {
                 Int64? limit = this.safeInteger(this.options, "tradesLimit", 1000);
@@ -756,14 +748,13 @@ public partial class bithumb : ccxt.bithumb
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple22 = this.handleOptionIntegerAndParams(parameters, "watchBalance", "generation", 2);
-        Int64? generation = _tuple22.Item1;
+        (Int64? generation, _) = this.handleOptionIntegerAndParams(parameters, "watchBalance", "generation", 2);
         if ((generation != 2L))
         {
             throw new BadRequest((this.id + " watchBalance() is only supported for the generation 2 API"));
         }
         await this.authenticate();
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item23) == true ? _item23 : null)?.TryGetValue("privateGen2", out var _item24) == true ? _item24 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item18) == true ? _item18 : null)?.TryGetValue("privateGen2", out var _item19) == true ? _item19 : null));
         string messageHash = "myAsset";
         List<object> request = this.buildGen2SubscriptionRequest(messageHash, new Dictionary<string, object>() { { "type", messageHash } });
         return ccxt.BaseExchange.ToBalances(await this.watch<object>(url, messageHash, request, messageHash));
@@ -855,7 +846,7 @@ public partial class bithumb : ccxt.bithumb
             wsOptions["options"] = new Dictionary<string, object>() { { "headers", new Dictionary<string, object>() { { "authorization", ("Bearer " + jwtToken) } } } };
             this.options["ws"] = wsOptions;
         }
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item25) == true ? _item25 : null)?.TryGetValue("privateGen2", out var _item26) == true ? _item26 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item20) == true ? _item20 : null)?.TryGetValue("privateGen2", out var _item21) == true ? _item21 : null));
         WebSocketClient client = this.client(url);
         return client;
     }
@@ -880,14 +871,13 @@ public partial class bithumb : ccxt.bithumb
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple27 = this.handleOptionIntegerAndParams(parameters, "watchOrders", "generation", 2);
-        Int64? generation = _tuple27.Item1;
+        (Int64? generation, _) = this.handleOptionIntegerAndParams(parameters, "watchOrders", "generation", 2);
         if ((generation != 2L))
         {
             throw new BadRequest((this.id + " watchOrders() is only supported for the generation 2 API"));
         }
         await this.authenticate();
-        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item28) == true ? _item28 : null)?.TryGetValue("privateGen2", out var _item29) == true ? _item29 : null));
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item22) == true ? _item22 : null)?.TryGetValue("privateGen2", out var _item23) == true ? _item23 : null));
         string messageHash = "myOrder";
         List<object> codes = this.safeList(parameters, "codes", new List<object>() {});
         List<object> request = this.buildGen2SubscriptionRequest(messageHash, new Dictionary<string, object>() { { "type", messageHash }, { "codes", codes } });
@@ -944,7 +934,7 @@ public partial class bithumb : ccxt.bithumb
         ccxt.pro.ArrayCache cachedOrders = this.orders;
         cachedOrders.append(ccxt.BaseExchange.FromOrder(parsed));
         client.resolve(cachedOrders, messageHash);
-        client.resolve(cachedOrders, ((messageHash + ":") + (parsed.symbol is { Length: > 0 } _text30 ? _text30 : "")));
+        client.resolve(cachedOrders, ((messageHash + ":") + (parsed.symbol is { Length: > 0 } _text24 ? _text24 : "")));
     }
 
     public override ccxt.Order parseWsOrder(object order, IDictionary<string, object> market = null)

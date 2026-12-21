@@ -169,7 +169,7 @@ public partial class deribit : ccxt.deribit
             await this.authenticate();
         }
         List<object> channels = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
             channels.Add(((("ticker." + this.safeString(market, "id", "")) + ".") + interval));
@@ -251,7 +251,7 @@ public partial class deribit : ccxt.deribit
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
         string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item5) == true ? _item5 : null));
         List<object> channels = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
             channels.Add(("quote." + this.safeString(market, "id", "")));
@@ -342,9 +342,7 @@ public partial class deribit : ccxt.deribit
     public async override Task<List<ccxt.Trade>> WatchTradesForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple6 = this.handleOptionStringAndParams(parameters, "watchTradesForSymbols", "interval", "100ms");
-        string interval = _tuple6.Item1;
-        IDictionary<string, object> paramsInterval = _tuple6.Item2;
+        (string interval, IDictionary<string, object> paramsInterval) = this.handleOptionStringAndParams(parameters, "watchTradesForSymbols", "interval", "100ms");
         if ((interval == "raw"))
         {
             await this.authenticate();
@@ -427,7 +425,7 @@ public partial class deribit : ccxt.deribit
             await this.loadMarkets();
         }
         string symbolResolved = ((((symbol != null))) ? this.symbol(symbol) : null);
-        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item7) == true ? _item7 : null));
+        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item6) == true ? _item6 : null));
         string interval = this.safeString(parameters, "interval", "raw");
         Dictionary<string, object> paramsOmitted = this.omit(parameters, "interval");
         string channel = ("user.trades.any.any." + interval);
@@ -482,11 +480,11 @@ public partial class deribit : ccxt.deribit
         }
         List<ccxt.Trade> parsed = this.parseTrades(trades);
         Dictionary<string, object> marketIds = new Dictionary<string, object>() {};
-        for (int i = 0; i < (parsed).Count; i++)
+        for (int i = 0; i < ((parsed)?.Count ?? 0); i++)
         {
             ccxt.Trade trade = parsed[i];
             cachedTrades.append(ccxt.BaseExchange.FromTrade(trade));
-            string symbol = (trade.symbol is { Length: > 0 } _text8 ? _text8 : null);
+            string symbol = (trade.symbol is { Length: > 0 } _text7 ? _text7 : null);
             marketIds[symbol] = true;
         }
         client.resolve(cachedTrades, channel);
@@ -523,23 +521,15 @@ public partial class deribit : ccxt.deribit
     public async override Task<ccxt.pro.IOrderBook> WatchOrderBookForSymbols(IList<object> symbols, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (string?, IDictionary<string, object>) _tuple9 = this.handleOptionStringAndParams(parameters, "watchOrderBookForSymbols", "interval", "100ms");
-        string interval = _tuple9.Item1;
-        IDictionary<string, object> paramsInterval = _tuple9.Item2;
+        (string interval, IDictionary<string, object> paramsInterval) = this.handleOptionStringAndParams(parameters, "watchOrderBookForSymbols", "interval", "100ms");
         if ((interval == "raw"))
         {
             await this.authenticate();
         }
         // for more info on useDepthEndpoint, see comment in .options
-        (bool?, IDictionary<string, object>) _tuple10 = this.handleOptionBoolAndParams(paramsInterval, "watchOrderBookForSymbols", "useDepthEndpoint", false);
-        bool? useDepthEndpoint = _tuple10.Item1;
-        IDictionary<string, object> paramsUseDepthEndpoint = _tuple10.Item2;
-        (string?, IDictionary<string, object>) _tuple11 = this.handleOptionStringAndParams(paramsUseDepthEndpoint, "watchOrderBookForSymbols", "depth", "20");
-        string depth = _tuple11.Item1;
-        IDictionary<string, object> paramsDepth = _tuple11.Item2;
-        (string?, IDictionary<string, object>) _tuple12 = this.handleOptionStringAndParams(paramsDepth, "watchOrderBookForSymbols", "group", "none");
-        string group = _tuple12.Item1;
-        IDictionary<string, object> paramsGroup = _tuple12.Item2;
+        (bool? useDepthEndpoint, IDictionary<string, object> paramsUseDepthEndpoint) = this.handleOptionBoolAndParams(paramsInterval, "watchOrderBookForSymbols", "useDepthEndpoint", false);
+        (string depth, IDictionary<string, object> paramsDepth) = this.handleOptionStringAndParams(paramsUseDepthEndpoint, "watchOrderBookForSymbols", "depth", "20");
+        (string group, IDictionary<string, object> paramsGroup) = this.handleOptionStringAndParams(paramsDepth, "watchOrderBookForSymbols", "group", "none");
         if ((useDepthEndpoint == true))
         {
             string depthDescriptor = ((((group + ".") + depth) + ".") + interval);
@@ -671,7 +661,7 @@ public partial class deribit : ccxt.deribit
 
     public override void handleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
-        for (int i = 0; i < (deltas).Count; i++)
+        for (int i = 0; i < ((deltas)?.Count ?? 0); i++)
         {
             this.handleDelta(bookside, deltas[i]);
         }
@@ -697,7 +687,7 @@ public partial class deribit : ccxt.deribit
         }
         await this.authenticate(parameters);
         string symbolResolved = ((((symbol != null))) ? this.symbol(symbol) : null);
-        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item13) == true ? _item13 : null));
+        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item8) == true ? _item8 : null));
         string currency = this.safeString(parameters, "currency", "any");
         string interval = this.safeString(parameters, "interval", "raw");
         string kind = this.safeString(parameters, "kind", "any");
@@ -770,7 +760,7 @@ public partial class deribit : ccxt.deribit
             orders = new List<ccxt.Order>() { order };
         }
         ccxt.pro.ArrayCache cachedOrders = this.orders;
-        for (int i = 0; i < (orders).Count; i++)
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
         {
             cachedOrders.append(ccxt.BaseExchange.FromOrder(orders[i]));
         }
@@ -800,7 +790,7 @@ public partial class deribit : ccxt.deribit
         string symbolValue = this.symbol(symbol);
         Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>> ohlcvs = await this.WatchOHLCVForSymbols(new List<object>() { new List<object>() { symbolValue, timeframe } }, since, limit, parameters);
         Dictionary<string, List<ccxt.OHLCV>> bySymbol = (ohlcvs != null && symbolValue != null && ohlcvs.ContainsKey(symbolValue) ? ohlcvs[symbolValue] : null);
-        return (timeframe != null && bySymbol?.TryGetValue(timeframe, out var _item14) == true ? _item14 : default(List<ccxt.OHLCV>));
+        return (timeframe != null && bySymbol?.TryGetValue(timeframe, out var _item9) == true ? _item9 : default(List<ccxt.OHLCV>));
     }
 
     /**
@@ -817,15 +807,15 @@ public partial class deribit : ccxt.deribit
     public async override Task<Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>>> WatchOHLCVForSymbols(IList<object> symbolsAndTimeframes, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Int64 symbolsLength = (symbolsAndTimeframes).Count;
+        Int64 symbolsLength = ((symbolsAndTimeframes)?.Count ?? 0);
         if (((symbolsLength == 0L) || !(((symbolsAndTimeframes[0]) is IList<object>))))
         {
             throw new ArgumentsRequired((this.id + " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]"));
         }
-        IList<object> _tuple15 = await this.watchMultipleWrapper<IList<object>>("chart.trades", null, symbolsAndTimeframes, parameters);
-        string symbol = ((string)_tuple15[0]);
-        string timeframe = ((string)_tuple15[1]);
-        ccxt.pro.ArrayCacheByTimestamp candles = ((ccxt.pro.ArrayCacheByTimestamp)_tuple15[2]);
+        IList<object> _tuple10 = await this.watchMultipleWrapper<IList<object>>("chart.trades", null, symbolsAndTimeframes, parameters);
+        string symbol = ((string)_tuple10[0]);
+        string timeframe = ((string)_tuple10[1]);
+        ccxt.pro.ArrayCacheByTimestamp candles = ((ccxt.pro.ArrayCacheByTimestamp)_tuple10[2]);
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
@@ -865,13 +855,13 @@ public partial class deribit : ccxt.deribit
         IDictionary<string, object> wsOptions = ((IDictionary<string, object>)(this.options != null && this.options.ContainsKey("ws") ? this.options["ws"] : null));
         IDictionary<string, object> timeframes = this.safeDict(wsOptions, "timeframes", new Dictionary<string, object>() {});
         string unifiedTimeframe = this.findTimeframe(rawTimeframe, timeframes);
-        this.ohlcvs[symbol] = ((symbol) is string _key17 && this.ohlcvs?.TryGetValue(_key17, out var _item16) == true ? _item16 : new Dictionary<string, object>() {});
-        if (!(((((symbol) is string _key19 && this.ohlcvs?.TryGetValue(_key19, out var _item18) == true ? _item18 : null) is { } _map20 && ((unifiedTimeframe)) is string _key21 && _map20.ContainsKey(_key21)))))
+        this.ohlcvs[symbol] = ((symbol) is string _key12 && this.ohlcvs?.TryGetValue(_key12, out var _item11) == true ? _item11 : new Dictionary<string, object>() {});
+        if (!(((((symbol) is string _key14 && this.ohlcvs?.TryGetValue(_key14, out var _item13) == true ? _item13 : null) is { } _map15 && ((unifiedTimeframe)) is string _key16 && _map15.ContainsKey(_key16)))))
         {
             Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
-            ((symbol) is string _key23 && this.ohlcvs?.TryGetValue(_key23, out var _item22) == true ? _item22 : null)[unifiedTimeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
+            ((symbol) is string _key18 && this.ohlcvs?.TryGetValue(_key18, out var _item17) == true ? _item17 : null)[unifiedTimeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
         }
-        ccxt.pro.ArrayCacheByTimestamp stored = ((unifiedTimeframe) is string _key27 && ((symbol) is string _key25 && this.ohlcvs?.TryGetValue(_key25, out var _item24) == true ? _item24 : null)?.TryGetValue(_key27, out var _item26) == true && _item26 is ccxt.pro.ArrayCacheByTimestamp _found28 ? _found28 : null);
+        ccxt.pro.ArrayCacheByTimestamp stored = ((unifiedTimeframe) is string _key22 && ((symbol) is string _key20 && this.ohlcvs?.TryGetValue(_key20, out var _item19) == true ? _item19 : null)?.TryGetValue(_key22, out var _item21) == true && _item21 is ccxt.pro.ArrayCacheByTimestamp _found23 ? _found23 : null);
         IDictionary<string, object> ohlcv = this.safeDict(parameters, "data", new Dictionary<string, object>() {});
         // data contains a single OHLCV candle
         List<object> parsed = this.parseWsOHLCV(ohlcv, market);
@@ -904,7 +894,7 @@ public partial class deribit : ccxt.deribit
         {
             await this.loadMarkets();
         }
-        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item29) == true ? _item29 : null));
+        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item24) == true ? _item24 : null));
         List<object> rawSubscriptions = new List<object>();
         List<object> messageHashes = new List<object>();
         if ((symbolsArray == null))
@@ -914,7 +904,7 @@ public partial class deribit : ccxt.deribit
         bool isOHLCV = ((channelName == "chart.trades"));
         IList<object> symbols = ((isOHLCV) ? this.getListFromArrayIndex(symbolsArray, 0) : symbolsArray);
         IList<object> marketSymbols = this.marketSymbols(symbols, null, false);
-        for (int i = 0; i < (marketSymbols).Count; i++)
+        for (int i = 0; i < ((marketSymbols)?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = null;
             string currentDescriptor = "";
@@ -1098,7 +1088,7 @@ public partial class deribit : ccxt.deribit
     public async virtual Task<object> authenticate(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item30) == true ? _item30 : null));
+        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item25) == true ? _item25 : null));
         WebSocketClient client = this.client(url);
         Int64 time = this.milliseconds();
         string timeString = this.numberToString(time);

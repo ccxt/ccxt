@@ -202,7 +202,7 @@ public partial class whitebit : ccxt.whitebit
 
     public override void handleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
-        for (int i = 0; i < (deltas).Count; i++)
+        for (int i = 0; i < ((deltas)?.Count ?? 0); i++)
         {
             this.handleDelta(bookside, deltas[i]);
         }
@@ -254,7 +254,7 @@ public partial class whitebit : ccxt.whitebit
         Int64? id = this.incrementingNonce();
         List<object> messageHashes = new List<object>();
         List<object> args = new List<object>();
-        for (int i = 0; i < (symbolsNormalized).Count; i++)
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
             messageHashes.Add(("ticker:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))));
@@ -299,7 +299,7 @@ public partial class whitebit : ccxt.whitebit
         client.resolve(_payload12, messageHash);
         // watchTickers
         List<object> messageHashes = this.findMessageHashes(client, "");
-        for (int i = 0; i < (messageHashes).Count; i++)
+        for (int i = 0; i < ((messageHashes)?.Count ?? 0); i++)
         {
             string currentMessageHash = ((string)messageHashes[i]);
             if ((((currentMessageHash).IndexOf("tickers") >= 0L) && ((currentMessageHash).IndexOf(symbol) >= 0L)))
@@ -392,7 +392,7 @@ public partial class whitebit : ccxt.whitebit
         // every re-subscribe replays the recent trades of the markets already subscribed
         string tradeIdPrefix = (("tradeId:" + symbol) + ":");
         Int64? appended = 0L;
-        for (int j = 0; j < (parsedTrades).Count; j++)
+        for (int j = 0; j < ((parsedTrades)?.Count ?? 0); j++)
         {
             string tradeId = ((parsedTrades[j]).id is { Length: > 0 } _text13 ? _text13 : null);
             if ((tradeId != null))
@@ -731,9 +731,7 @@ public partial class whitebit : ccxt.whitebit
         {
             await this.loadMarkets();
         }
-        IList<object> _tuple16 = this.handleMarketTypeAndParams("watchBalance", null, parameters);
-        string type = ((string)_tuple16[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple16[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchBalance", null, parameters);
         string messageHash = "wallet:";
         string method = "balanceMargin_subscribe";
         if ((type == "spot"))
@@ -745,15 +743,11 @@ public partial class whitebit : ccxt.whitebit
         {
             messageHash += "margin";
         }
-        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item17) == true ? _item17 : null));
+        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item16) == true ? _item16 : null));
         WebSocketClient client = this.client(url);
         this.setBalanceCache(client, type, messageHash);
-        (bool?, IDictionary<string, object>) _tuple18 = this.handleOptionBoolAndParams(paramsMarketType, "watchBalance", "fetchBalanceSnapshot", true);
-        bool? fetchBalanceSnapshot = _tuple18.Item1;
-        IDictionary<string, object> paramsFetchBalanceSnapshot = _tuple18.Item2;
-        (bool?, IDictionary<string, object>) _tuple19 = this.handleOptionBoolAndParams(paramsFetchBalanceSnapshot, "watchBalance", "awaitBalanceSnapshot", true);
-        bool? awaitBalanceSnapshot = _tuple19.Item1;
-        IDictionary<string, object> paramsAwaitBalanceSnapshot = _tuple19.Item2;
+        (bool? fetchBalanceSnapshot, IDictionary<string, object> paramsFetchBalanceSnapshot) = this.handleOptionBoolAndParams(paramsMarketType, "watchBalance", "fetchBalanceSnapshot", true);
+        (bool? awaitBalanceSnapshot, IDictionary<string, object> paramsAwaitBalanceSnapshot) = this.handleOptionBoolAndParams(paramsFetchBalanceSnapshot, "watchBalance", "awaitBalanceSnapshot", true);
         if (((fetchBalanceSnapshot == true) && (awaitBalanceSnapshot == true)))
         {
             await client.future((type + ":fetchBalanceSnapshot"));
@@ -890,7 +884,7 @@ public partial class whitebit : ccxt.whitebit
     public async virtual Task<T> watchPublic<T>(string messageHash, string method, IList<object> reqParams, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item20) == true ? _item20 : null));
+        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item17) == true ? _item17 : null));
         Int64? id = this.incrementingNonce();
         Dictionary<string, object> request = new Dictionary<string, object>() { { "id", id }, { "method", method }, { "params", reqParams } };
         Dictionary<string, object> message = this.extend(request, parameters);
@@ -905,7 +899,7 @@ public partial class whitebit : ccxt.whitebit
         {
             await this.loadMarkets();
         }
-        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item21) == true ? _item21 : null));
+        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item18) == true ? _item18 : null));
         Int64? id = this.incrementingNonce();
         IDictionary<string, object> request = null;
         List<object> marketIds = new List<object>();
@@ -974,7 +968,7 @@ public partial class whitebit : ccxt.whitebit
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
         await this.authenticate();
-        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item22) == true ? _item22 : null));
+        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item19) == true ? _item19 : null));
         Int64? id = this.incrementingNonce();
         Dictionary<string, object> request = new Dictionary<string, object>() { { "id", id }, { "method", method }, { "params", reqParams } };
         Dictionary<string, object> message = this.extend(request, parameters);
@@ -985,7 +979,7 @@ public partial class whitebit : ccxt.whitebit
     {
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
-        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item23) == true ? _item23 : null));
+        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item20) == true ? _item20 : null));
         WebSocketClient client = this.client(url);
         string subscribeHash = "authenticated";
         // handleAuthenticate () resolves the handshake future with 1, so 1 is

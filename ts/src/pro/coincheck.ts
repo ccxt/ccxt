@@ -152,8 +152,7 @@ export default class coincheck extends coincheckRest {
         //
         const first = this.safeList (message, 0, []);
         const symbol = this.safeString (this.market (this.safeString (first, 2)), 'symbol', '');
-        const tradesBySymbol: Dict = this.extend ({}, this.trades);
-        if (!(symbol in tradesBySymbol)) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             this.trades[symbol] = new ArrayCache (limit);
         }

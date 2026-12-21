@@ -2,38 +2,52 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
 
-pub async fn testWatchTicker(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method = Value::Str("watchTicker".into());
-    let mut now = Value::Int(exchange.milliseconds());
-    let mut ends = (now.clone().as_f64().unwrap_or(f64::NAN) + (15000i64 as f64));
-    let mut maxIdleTime = 5000i64;
-    let mut idle = Value::Bool(false);
-    while ((now.clone().as_f64().unwrap_or(f64::NAN) < ends) && !(crate::test_helpers::Truthy::truthy(&idle.clone()))) {
+pub async fn testWatchTicker(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "watchTicker";
+    let mut now = exchange.milliseconds();
+    let ends = (now + 15000i64);
+    let maxIdleTime = 5000i64;
+    let mut idle = false;
+    while ((now < ends) && !(idle)) {
         let mut response = Value::Null;
-        let mut success = Value::Bool(true);
-        let mut startTime = exchange.milliseconds();
-        let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            response = crate::live_dispatch::dispatch(&mut exchange, "watch_ticker", vec![symbol.clone()]).await;
+        let mut success = true;
+        let startTime = exchange.milliseconds();
+        let __result = FutureExt::catch_unwind(AssertUnwindSafe(async {
+            response = live_dispatch::dispatch(&mut exchange, "watch_ticker", vec![Value::from(symbol)]).await;
         })).await;
         if let Err(__panic) = __result {
-            let e = ccxt::error::CaughtError::from_panic(__panic);
-            if !(crate::tests_support::shared::is_temporary_failure(e.clone())) {
-                panic!("{}", Value::from(e.clone()));
+            let e = CaughtError::from_panic(__panic);
+            if !((e.is_instance_of("OperationFailed") && !e.is_instance_of("OnMaintenance"))) {
+                panic!("{}", e);
             }
-            success = Value::Bool(false);
+            success = false;
         }
-        now = Value::Int(exchange.milliseconds());
-        if (crate::test_helpers::Truthy::truthy(&success.clone()) && (response != Value::Null)) {
+        now = exchange.milliseconds();
+        if (success && !matches!(&response, Value::Null)) {
             assert!(matches!(&response, Value::Dict(_)));
-            testTicker(exchange.clone(), skippedProperties.clone(), method.clone(), response.clone(), symbol.clone());
-            if ((now.clone().as_f64().unwrap_or(f64::NAN) - (startTime as f64)) > (maxIdleTime as f64)) {
-                idle = Value::Bool(true);
+            testTicker(&exchange, skippedProperties, method, match &response { Value::Dict(d) => Some(d), _ => None }, symbol);
+            if (((now - startTime) as f64) > (maxIdleTime as f64)) {
+                idle = true;
             }
         }
     }

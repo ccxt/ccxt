@@ -348,7 +348,7 @@ class sxbet extends Exchange {
         return $result;
     }
 
-    public function parse_sxbet_market(array $raw): array {
+    public function parse_sxbet_market(array $raw): ?array {
         /**
          * @ignore
          * converts a single raw sx.bet market into one ccxt market whose two sides become the outcomes
@@ -853,7 +853,7 @@ class sxbet extends Exchange {
          */
         $digits = '0123456789abcdef';
         $lowerHex = strtolower($hex);
-        $hexLength = strlen($lowerHex);
+        $hexLength = mb_strlen($lowerHex);
         $result = 0;
         for ($i = 0; $i < $hexLength; $i++) {
             $ch = mb_substr($lowerHex, $i, $i + 1 - $i);
@@ -2513,7 +2513,7 @@ class sxbet extends Exchange {
         $linesLength = count($lines);
         for ($i = 0; $i < $linesLength; $i++) {
             $line = $lines[$i];
-            if (strlen($line) > 0) {
+            if (mb_strlen($line) > 0) {
                 $this->handle_centrifugo_frame($client, $this->extend(array(), json_decode($line, $as_associative_array = true)));
             }
         }

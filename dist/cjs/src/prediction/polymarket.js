@@ -1315,8 +1315,7 @@ class polymarket extends polymarket$1["default"] {
     async fetchOHLCV(outcome, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
         if (!(timeframe in this.timeframes)) {
             // hoisted keys list: chaining join onto Object.keys breaks the python transpiler
-            const timeframes = this.extend({}, this.timeframes);
-            const supportedKeys = Object.keys(timeframes);
+            const supportedKeys = Object.keys(this.timeframes);
             throw new errors.BadRequest(this.id + ' fetchOHLCV() unsupported timeframe ' + timeframe + ', supported timeframes are ' + supportedKeys.join(', '));
         }
         const outcomeObj = await this.loadOutcome(outcome);

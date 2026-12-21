@@ -1,6 +1,6 @@
 // Method-scoped typing & control-flow context for the Rust Typed IR printer.
 
-import type { IRMethod, IRStmt } from '../../types.js';
+import type { IRExpr, IRMethod, IRStmt } from '../../types.js';
 import type { RustTy } from './types.js';
 import { EXCHANGE_FIELDS, type BaseCallSpec, type NonUnifiedMethodSig } from './contracts.js';
 
@@ -34,6 +34,7 @@ export interface RustMethodContext {
     readonly isAsync: boolean;
     readonly mutatesThis: boolean;
     readonly localOptions: boolean;
+    readonly fallible?: boolean;
     readonly mutatingMethods: ReadonlySet<string>;
     readonly recursiveCalls: ReadonlySet<string>;
     readonly retTy: RustTy;
@@ -54,11 +55,17 @@ export interface RustMethodContext {
     /** Label name for the active sync `try` block. */
     tryLabel?: string;
     /** Loop exits crossing an async try boundary, with their result flag. */
-    readonly breakFlags?: Map<IRStmt, string>;
+    loopExitFlags?: ReadonlyMap<IRStmt, string>;
     /** True while emitting inside an async `catch_unwind(async { ... })` block. */
     inTryAsync: boolean;
     /** Catch variable name when inside a catch block. */
     catchVar?: string;
+    /** Specific `varRef` AST nodes proven dead after this evaluation point (safe to move). */
+    lastUseNodes?: Set<IRExpr>;
+    /** Borrowed locals whose reference lifetime derives from `self`. */
+    varBorrowsSelf?: Set<string>;
+    /** Borrowed locals -> the root variable name they borrow from. */
+    varBorrowRoot?: Map<string, string>;
 }
 
 export function freshTmp(ctx: RustMethodContext, prefix = '__t'): string {
