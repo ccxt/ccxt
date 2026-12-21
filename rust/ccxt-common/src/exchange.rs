@@ -1660,7 +1660,7 @@ fn request_headers(
         Value::Dict(m) => m.iter()
             .filter_map(|(k, v)| match v {
                 Value::Str(_) | Value::Int(_) | Value::Float(_) | Value::Bool(_) =>
-                    Some((k.clone(), crate::runtime::stringify_param(v))),
+                    Some((k.clone(), v.to_string())),
                 _ => None,
             })
             .collect(),
@@ -3674,18 +3674,20 @@ mod request_headers_tests {
         ).await;
         assert_eq!(header_values(&head, "x-simulated-trading"), ["1"], "{head}");
         assert_eq!(header_values(&head, "X-Shared"), ["signed"], "{head}");
-        assert_eq!(crate::get_value(&recorded, &Value::Str("x-simulated-trading".into())), Value::Str("1".into()));
-        assert_eq!(crate::get_value(&recorded, &Value::Str("X-Shared".into())), Value::Str("signed".into()));
+        assert_eq!(recorded.at("x-simulated-trading").as_str(), Some("1"));
+        assert_eq!(recorded.at("X-Shared").as_str(), Some("signed"));
     }
 
     #[tokio::test]
     async fn scalar_exchange_headers_are_sent_as_text() {
         let headers = Value::Map([
             ("X-Number".to_string(), Value::Int(7)),
+            ("X-Float".to_string(), Value::Float(1.25)),
             ("X-Flag".to_string(), Value::Bool(true)),
         ].into_iter().collect());
         let (head, _) = send(headers, &[]).await;
         assert_eq!(header_values(&head, "X-Number"), ["7"], "{head}");
+        assert_eq!(header_values(&head, "X-Float"), ["1.25"], "{head}");
         assert_eq!(header_values(&head, "X-Flag"), ["true"], "{head}");
     }
 
@@ -3703,8 +3705,8 @@ mod request_headers_tests {
         let mut described = HashMap::new();
         described.insert("headers".to_string(), str_dict(&[("X-Gate-Channel-Id", "ccxt")]));
         ex.initialize_properties(Value::Map(described));
-        assert_eq!(crate::get_value(&ex.headers, &Value::Str("X-Gate-Channel-Id".into())), Value::Str("ccxt".into()));
-        assert_eq!(crate::get_value(&ex.headers, &Value::Str("X-User".into())), Value::Str("u".into()));
+        assert_eq!(ex.headers.at("X-Gate-Channel-Id").as_str(), Some("ccxt"));
+        assert_eq!(ex.headers.at("X-User").as_str(), Some("u"));
     }
 }
 
