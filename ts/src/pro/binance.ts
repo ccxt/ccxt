@@ -5263,11 +5263,7 @@ export default class binance extends binanceRest {
         const awaitPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'awaitPositionsSnapshot', true);
         const cache = (type in this.positionsByType) ? this.positionsByType[type] : undefined;
         if ((fetchPositionsSnapshot === true) && (awaitPositionsSnapshot === true) && (cache === undefined)) {
-            const snapshot: ArrayCacheBySymbolBySide = await client.future (type + ':fetchPositionsSnapshot');
-            if (this.newUpdates) {
-                // the snapshot rows are returned here, so the next call counts later pushes only
-                snapshot.getLimit (undefined, undefined);
-            }
+            const snapshot = await client.future (type + ':fetchPositionsSnapshot');
             return this.filterBySymbolsSinceLimit (snapshot, symbolsNormalized, since, limit, true);
         }
         const newPositions = await this.watch (url, messageHash, undefined, type);
@@ -5275,7 +5271,7 @@ export default class binance extends binanceRest {
         // resolves the pending future, so read every row cached since the last call
         // (as watchOrders does) rather than the rows of the resolving push alone;
         // the cache is read after the wake because a snapshot load replaces it
-        const positionsCache: ArrayCacheBySymbolBySide = this.safeValue (this.positionsByType, type);
+        const positionsCache: ArrayCacheBySymbolBySide = this.positionsByType[type];
         if (this.newUpdates) {
             if (this.isEmpty (newPositions)) {
                 // a push without position rows (e.g. a balance-only ACCOUNT_UPDATE) appended
@@ -5345,6 +5341,10 @@ export default class binance extends binanceRest {
             if ((contracts !== undefined) && (contracts > 0)) {
                 cache.append (position);
             }
+        }
+        if (this.newUpdates) {
+            // Count only subsequent pushes, even when the caller did not await the snapshot.
+            cache.getLimit (undefined, undefined);
         }
         // don't remove the future from the .futures cache
         if (messageHash in client.futures) {

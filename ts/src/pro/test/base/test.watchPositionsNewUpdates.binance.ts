@@ -45,7 +45,11 @@ async function testWatchPositionsNewUpdatesBinance (ExchangeClass: typeof binanc
             const urls = Object.keys (exchange.clients);
             for (const url of urls) {
                 const client = exchange.clients[url];
-                if (Object.keys (client.futures).length > 0) {
+                if (Object.keys (client.futures).some ((hash) => hash.startsWith ('linear:positions'))) {
+                    // A snapshot future stays in the client even after it has resolved.
+                    if ('linear:fetchPositionsSnapshot' in client.futures) {
+                        await client.futures['linear:fetchPositionsSnapshot'];
+                    }
                     return client;
                 }
             }
@@ -89,6 +93,20 @@ async function testWatchPositionsNewUpdatesBinance (ExchangeClass: typeof binanc
     assert.deepStrictEqual (await read ([ frame ([]) ]), []);
     assert.deepStrictEqual (await read ([ frame ([ [ 'BTC', '5' ] ]) ]), [ 'BTC 5' ]);
     await exchange.close ();
+    // Snapshot rows are not stream updates, whether or not the first call awaits them.
+    exchange.fetchPositions = async () => [
+        exchange.safePosition ({ 'symbol': 'ETH/USDT:USDT', 'side': 'long', 'contracts': 1 }),
+        exchange.safePosition ({ 'symbol': 'XRP/USDT:USDT', 'side': 'long', 'contracts': 2 }),
+    ];
+    for (const awaitSnapshot of [ true, false ]) {
+        exchange.options['watchPositions'] = { 'fetchPositionsSnapshot': true, 'awaitPositionsSnapshot': awaitSnapshot };
+        if (awaitSnapshot) {
+            const snapshot = await exchange.watchPositions ();
+            assert.strictEqual (snapshot.length, 2);
+        }
+        assert.deepStrictEqual (await read ([ frame ([ [ 'BTC', '6' ] ]) ]), [ 'BTC 6' ]);
+        await exchange.close ();
+    }
 }
 
 export default testWatchPositionsNewUpdatesBinance;
