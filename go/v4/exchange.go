@@ -1899,6 +1899,41 @@ func (this *BaseExchange) CallEndpointAsync(endpointName string, args ...any) <-
 	return this.callEndpointAsync(endpointName, args...)
 }
 
+// SendWsMessageAsync waits for the write without registering a subscription or waiting for a reply.
+func (this *BaseExchange) SendWsMessageAsync(url any, message map[string]any) <-chan AsyncResult[any] {
+	ch := make(chan AsyncResult[any], 1)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		client := this.Client(url)
+		if client == nil {
+			ch <- AsyncResult[any]{Err: NetworkError(this.Id + " could not create a WebSocket client")}
+			return
+		}
+		connected, err := client.ConnectWithBackoff(func() int {
+			return this.CalculateWsBackoffDelay(client.GetUrl())
+		})
+		if err == nil {
+			err = (<-connected.Await()).Err
+		}
+		if err == nil && this.EnableRateLimit && client.Throttle != nil {
+			options := SafeValue(this.Options, "ws", map[string]any{})
+			cost := SafeValue(options, "cost", 1)
+			switch throttle := client.Throttle.(type) {
+			case *Throttler:
+				<-throttle.Throttle(cost)
+			case func(any) error:
+				err = throttle(cost)
+			}
+		}
+		if err == nil {
+			err = (<-client.SendAsync(message)).Err
+		}
+		ch <- AsyncResult[any]{Err: err}
+	}()
+	return ch
+}
+
 // returns a future (implemented as a channel) that will be resolved by client.Resolve(data, messageHash)
 //
 // Signature in the generated code varies (2-5 parameters), therefore the variadic form is used and parsed internally
