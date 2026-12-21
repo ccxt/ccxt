@@ -2122,7 +2122,7 @@ class testMainClass {
         }
         catch (e) {
             const thrownMessage = exceptionMessage (e);
-            const isExpectedException = (expectedException !== undefined) && (thrownMessage.indexOf (expectedException) >= 0);
+            const isExpectedException = (expectedException !== undefined) && this.exceptionClassMatches (thrownMessage, expectedException);
             if (!isExpectedException) {
                 this.responseTestsFailed = true;
                 const errorMessage = '[' + this.lang + '][STATIC_RESPONSE]' + '[' + exchange.id + ']' + '[' + method + ']' + '[' + data['description'] + ']' + thrownMessage;
@@ -2131,6 +2131,22 @@ class testMainClass {
         }
         setFetchResponse (exchange, undefined); // reset state
         return true;
+    }
+
+    exceptionClassMatches (thrownMessage: string, exceptionName: string) {
+        // only the class name of the thrown error is matched, not its message or trace: python appends
+        // the traceback with source lines, so a TypeError raised on a 'raise InvalidOrder (...)' line
+        // carries the name too. the class name is on the first line in every language:
+        // js/python/rust/java '[Name]', go '[ccxtError]::[Name]::[...]', php '[ccxt\Name]', c# 'ccxt.Name: message'
+        const lines = thrownMessage.split ("\n");
+        const firstLine = lines[0];
+        const candidates = [ '[' + exceptionName + ']', '\\' + exceptionName + ']', 'ccxt.' + exceptionName + ':' ];
+        for (let i = 0; i < candidates.length; i++) {
+            if (firstLine.indexOf (candidates[i]) >= 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     wsRequestWasSent (exchange: any, url: string, id: string) {
