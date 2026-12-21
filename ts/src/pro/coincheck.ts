@@ -137,8 +137,8 @@ export default class coincheck extends coincheckRest {
         const symbol = this.safeString (subscription, 'symbol', '');
         try {
             const snapshot = await this.fetchRestOrderBookSafe (symbol);
-            // A reconnect reuses the book. Never reset it with the previous client's snapshot.
-            if (!(client.url in this.clients) || (this.clients[client.url] !== client)) {
+            // Disconnect rejects the pending watch. Its late snapshot must not reset a reconnected book.
+            if (!(messageHash in client.futures)) {
                 return;
             }
             if (!(symbol in this.orderbooks)) {
