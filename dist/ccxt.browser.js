@@ -74237,6 +74237,78 @@ __webpack_require__.d(__webpack_exports__, {
 // -------------------------------------------------------------------------------
 
 class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
+    publicStockGetSymbols(params = {}) {
+        return this.request('symbols', [
+            'public',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    publicStockGetSymbolsDetail(params = {}) {
+        return this.request('symbols/detail', [
+            'public',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    publicStockGetMarketSymbolOrderbook(params = {}) {
+        return this.request('market/{symbol}/orderbook', [
+            'public',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    publicStockGetExchanges(params = {}) {
+        return this.request('exchanges', [
+            'public',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    publicStockGetFeeRate(params = {}) {
+        return this.request('fee-rate', [
+            'public',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    publicCrossexGetRuleSymbols(params = {}) {
+        return this.request('rule/symbols', [
+            'public',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    publicCrossexGetRuleOpenCapacity(params = {}) {
+        return this.request('rule/open_capacity', [
+            'public',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    publicCrossexGetRuleRiskLimits(params = {}) {
+        return this.request('rule/risk_limits', [
+            'public',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    publicCrossexGetTransfersCoin(params = {}) {
+        return this.request('transfers/coin', [
+            'public',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
     publicWalletGetCurrencyChains(params = {}) {
         return this.request('currency_chains', [
             'public',
@@ -74795,6 +74867,486 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
             'loan'
         ], 'GET', params, {
             'cost': 1
+        });
+    }
+    privateStockGetUsersAssets(params = {}) {
+        return this.request('users/assets', [
+            'private',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    privateStockGetOrders(params = {}) {
+        return this.request('orders', [
+            'private',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    privateStockGetOrdersHistory(params = {}) {
+        return this.request('orders/history', [
+            'private',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    privateStockGetOrdersDeals(params = {}) {
+        return this.request('orders/deals', [
+            'private',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    privateStockGetPositions(params = {}) {
+        return this.request('positions', [
+            'private',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    privateStockGetTransactions(params = {}) {
+        return this.request('transactions', [
+            'private',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    privateStockGetUsersBalanceRecords(params = {}) {
+        return this.request('users/balance-records', [
+            'private',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    privateStockPostOrders(params = {}) {
+        return this.request('orders', [
+            'private',
+            'stock'
+        ], 'POST', params, {
+            'cost': 4
+        });
+    }
+    privateStockPostPositionsClose(params = {}) {
+        return this.request('positions/close', [
+            'private',
+            'stock'
+        ], 'POST', params, {
+            'cost': 4
+        });
+    }
+    privateStockPostTransactions(params = {}) {
+        return this.request('transactions', [
+            'private',
+            'stock'
+        ], 'POST', params, {
+            'cost': 4
+        });
+    }
+    privateStockPutUsersMarginFeature(params = {}) {
+        return this.request('users/margin-feature', [
+            'private',
+            'stock'
+        ], 'PUT', params, {
+            'cost': 4
+        });
+    }
+    privateStockPutOrdersOrderId(params = {}) {
+        return this.request('orders/{order_id}', [
+            'private',
+            'stock'
+        ], 'PUT', params, {
+            'cost': 4
+        });
+    }
+    privateStockDeleteOrders(params = {}) {
+        return this.request('orders', [
+            'private',
+            'stock'
+        ], 'DELETE', params, {
+            'cost': 4
+        });
+    }
+    privateStockDeleteOrdersOrderId(params = {}) {
+        return this.request('orders/{order_id}', [
+            'private',
+            'stock'
+        ], 'DELETE', params, {
+            'cost': 4
+        });
+    }
+    privateCrossexGetTransfers(params = {}) {
+        return this.request('transfers', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetOrdersOrderId(params = {}) {
+        return this.request('orders/{order_id}', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetAccounts(params = {}) {
+        return this.request('accounts', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPositionsLeverage(params = {}) {
+        return this.request('positions/leverage', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetMarginPositionsLeverage(params = {}) {
+        return this.request('margin_positions/leverage', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPositionsMarginMode(params = {}) {
+        return this.request('positions/margin_mode', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetInterestRate(params = {}) {
+        return this.request('interest_rate', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetFee(params = {}) {
+        return this.request('fee', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPositions(params = {}) {
+        return this.request('positions', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetSecurityPositions(params = {}) {
+        return this.request('security_positions', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetMarginPositions(params = {}) {
+        return this.request('margin_positions', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetAdlRank(params = {}) {
+        return this.request('adl_rank', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetOpenOrders(params = {}) {
+        return this.request('open_orders', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetHistoryOrders(params = {}) {
+        return this.request('history_orders', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetHistoryPositions(params = {}) {
+        return this.request('history_positions', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetHistoryMarginPositions(params = {}) {
+        return this.request('history_margin_positions', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetHistoryMarginInterests(params = {}) {
+        return this.request('history_margin_interests', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetHistoryTrades(params = {}) {
+        return this.request('history_trades', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetAccountBook(params = {}) {
+        return this.request('account_book', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetCoinDiscountRate(params = {}) {
+        return this.request('coin_discount_rate', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetMarketTickers(params = {}) {
+        return this.request('market/tickers', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 20
+        });
+    }
+    privateCrossexGetMarketFundingInfo(params = {}) {
+        return this.request('market/funding_info', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 20
+        });
+    }
+    privateCrossexGetPredictionRuleSymbols(params = {}) {
+        return this.request('prediction/rule/symbols', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetFundAccounts(params = {}) {
+        return this.request('fund_accounts', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetFundAccountBook(params = {}) {
+        return this.request('fund_account_book', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPredictionOrdersOrderId(params = {}) {
+        return this.request('prediction/orders/{order_id}', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPredictionOpenOrders(params = {}) {
+        return this.request('prediction/open_orders', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPredictionHistoryOrders(params = {}) {
+        return this.request('prediction/history_orders', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPredictionHistoryTrades(params = {}) {
+        return this.request('prediction/history_trades', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPredictionPositions(params = {}) {
+        return this.request('prediction/positions', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPredictionHistoryPositions(params = {}) {
+        return this.request('prediction/history_positions', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexPostTransfers(params = {}) {
+        return this.request('transfers', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 20
+        });
+    }
+    privateCrossexPostOrders(params = {}) {
+        return this.request('orders', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexPostBatchCancelOrders(params = {}) {
+        return this.request('batch_cancel_orders', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexPostConvertQuote(params = {}) {
+        return this.request('convert/quote', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 20
+        });
+    }
+    privateCrossexPostConvertOrders(params = {}) {
+        return this.request('convert/orders', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 20
+        });
+    }
+    privateCrossexPostPositionsLeverage(params = {}) {
+        return this.request('positions/leverage', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexPostMarginPositionsLeverage(params = {}) {
+        return this.request('margin_positions/leverage', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexPostPosition(params = {}) {
+        return this.request('position', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 20
+        });
+    }
+    privateCrossexPostPositionsMarginMode(params = {}) {
+        return this.request('positions/margin_mode', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexPostPositionsMargin(params = {}) {
+        return this.request('positions/margin', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexPostPredictionOrders(params = {}) {
+        return this.request('prediction/orders', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexPutOrdersOrderId(params = {}) {
+        return this.request('orders/{order_id}', [
+            'private',
+            'crossex'
+        ], 'PUT', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexPutAccounts(params = {}) {
+        return this.request('accounts', [
+            'private',
+            'crossex'
+        ], 'PUT', params, {
+            'cost': 12
+        });
+    }
+    privateCrossexDeleteOrdersOrderId(params = {}) {
+        return this.request('orders/{order_id}', [
+            'private',
+            'crossex'
+        ], 'DELETE', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexDeletePredictionOrdersOrderId(params = {}) {
+        return this.request('prediction/orders/{order_id}', [
+            'private',
+            'crossex'
+        ], 'DELETE', params, {
+            'cost': 2
         });
     }
     privateWithdrawalsPostWithdrawals(params = {}) {
@@ -76237,6 +76789,14 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
             'cost': 1
         });
     }
+    privateFuturesPutSettlePriceOrdersAmendOrderId(params = {}) {
+        return this.request('{settle}/price_orders/amend/{order_id}', [
+            'private',
+            'futures'
+        ], 'PUT', params, {
+            'cost': 1
+        });
+    }
     privateFuturesPutSettlePriceOrdersOrderId(params = {}) {
         return this.request('{settle}/price_orders/{order_id}', [
             'private',
@@ -77271,6 +77831,14 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
     }
     privateOtcGetOrderList(params = {}) {
         return this.request('order/list', [
+            'private',
+            'otc'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateOtcGetStableCoinOrderDetail(params = {}) {
+        return this.request('stable_coin/order/detail', [
             'private',
             'otc'
         ], 'GET', params, {
@@ -77416,6 +77984,78 @@ __webpack_require__.d(__webpack_exports__, {
 // -------------------------------------------------------------------------------
 
 class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
+    publicStockGetSymbols(params = {}) {
+        return this.request('symbols', [
+            'public',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    publicStockGetSymbolsDetail(params = {}) {
+        return this.request('symbols/detail', [
+            'public',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    publicStockGetMarketSymbolOrderbook(params = {}) {
+        return this.request('market/{symbol}/orderbook', [
+            'public',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    publicStockGetExchanges(params = {}) {
+        return this.request('exchanges', [
+            'public',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    publicStockGetFeeRate(params = {}) {
+        return this.request('fee-rate', [
+            'public',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    publicCrossexGetRuleSymbols(params = {}) {
+        return this.request('rule/symbols', [
+            'public',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    publicCrossexGetRuleOpenCapacity(params = {}) {
+        return this.request('rule/open_capacity', [
+            'public',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    publicCrossexGetRuleRiskLimits(params = {}) {
+        return this.request('rule/risk_limits', [
+            'public',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    publicCrossexGetTransfersCoin(params = {}) {
+        return this.request('transfers/coin', [
+            'public',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
     publicWalletGetCurrencyChains(params = {}) {
         return this.request('currency_chains', [
             'public',
@@ -77974,6 +78614,486 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
             'loan'
         ], 'GET', params, {
             'cost': 1
+        });
+    }
+    privateStockGetUsersAssets(params = {}) {
+        return this.request('users/assets', [
+            'private',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    privateStockGetOrders(params = {}) {
+        return this.request('orders', [
+            'private',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    privateStockGetOrdersHistory(params = {}) {
+        return this.request('orders/history', [
+            'private',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    privateStockGetOrdersDeals(params = {}) {
+        return this.request('orders/deals', [
+            'private',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    privateStockGetPositions(params = {}) {
+        return this.request('positions', [
+            'private',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    privateStockGetTransactions(params = {}) {
+        return this.request('transactions', [
+            'private',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    privateStockGetUsersBalanceRecords(params = {}) {
+        return this.request('users/balance-records', [
+            'private',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    privateStockPostOrders(params = {}) {
+        return this.request('orders', [
+            'private',
+            'stock'
+        ], 'POST', params, {
+            'cost': 4
+        });
+    }
+    privateStockPostPositionsClose(params = {}) {
+        return this.request('positions/close', [
+            'private',
+            'stock'
+        ], 'POST', params, {
+            'cost': 4
+        });
+    }
+    privateStockPostTransactions(params = {}) {
+        return this.request('transactions', [
+            'private',
+            'stock'
+        ], 'POST', params, {
+            'cost': 4
+        });
+    }
+    privateStockPutUsersMarginFeature(params = {}) {
+        return this.request('users/margin-feature', [
+            'private',
+            'stock'
+        ], 'PUT', params, {
+            'cost': 4
+        });
+    }
+    privateStockPutOrdersOrderId(params = {}) {
+        return this.request('orders/{order_id}', [
+            'private',
+            'stock'
+        ], 'PUT', params, {
+            'cost': 4
+        });
+    }
+    privateStockDeleteOrders(params = {}) {
+        return this.request('orders', [
+            'private',
+            'stock'
+        ], 'DELETE', params, {
+            'cost': 4
+        });
+    }
+    privateStockDeleteOrdersOrderId(params = {}) {
+        return this.request('orders/{order_id}', [
+            'private',
+            'stock'
+        ], 'DELETE', params, {
+            'cost': 4
+        });
+    }
+    privateCrossexGetTransfers(params = {}) {
+        return this.request('transfers', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetOrdersOrderId(params = {}) {
+        return this.request('orders/{order_id}', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetAccounts(params = {}) {
+        return this.request('accounts', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPositionsLeverage(params = {}) {
+        return this.request('positions/leverage', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetMarginPositionsLeverage(params = {}) {
+        return this.request('margin_positions/leverage', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPositionsMarginMode(params = {}) {
+        return this.request('positions/margin_mode', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetInterestRate(params = {}) {
+        return this.request('interest_rate', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetFee(params = {}) {
+        return this.request('fee', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPositions(params = {}) {
+        return this.request('positions', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetSecurityPositions(params = {}) {
+        return this.request('security_positions', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetMarginPositions(params = {}) {
+        return this.request('margin_positions', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetAdlRank(params = {}) {
+        return this.request('adl_rank', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetOpenOrders(params = {}) {
+        return this.request('open_orders', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetHistoryOrders(params = {}) {
+        return this.request('history_orders', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetHistoryPositions(params = {}) {
+        return this.request('history_positions', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetHistoryMarginPositions(params = {}) {
+        return this.request('history_margin_positions', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetHistoryMarginInterests(params = {}) {
+        return this.request('history_margin_interests', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetHistoryTrades(params = {}) {
+        return this.request('history_trades', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetAccountBook(params = {}) {
+        return this.request('account_book', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetCoinDiscountRate(params = {}) {
+        return this.request('coin_discount_rate', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetMarketTickers(params = {}) {
+        return this.request('market/tickers', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 20
+        });
+    }
+    privateCrossexGetMarketFundingInfo(params = {}) {
+        return this.request('market/funding_info', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 20
+        });
+    }
+    privateCrossexGetPredictionRuleSymbols(params = {}) {
+        return this.request('prediction/rule/symbols', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetFundAccounts(params = {}) {
+        return this.request('fund_accounts', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetFundAccountBook(params = {}) {
+        return this.request('fund_account_book', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPredictionOrdersOrderId(params = {}) {
+        return this.request('prediction/orders/{order_id}', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPredictionOpenOrders(params = {}) {
+        return this.request('prediction/open_orders', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPredictionHistoryOrders(params = {}) {
+        return this.request('prediction/history_orders', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPredictionHistoryTrades(params = {}) {
+        return this.request('prediction/history_trades', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPredictionPositions(params = {}) {
+        return this.request('prediction/positions', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPredictionHistoryPositions(params = {}) {
+        return this.request('prediction/history_positions', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexPostTransfers(params = {}) {
+        return this.request('transfers', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 20
+        });
+    }
+    privateCrossexPostOrders(params = {}) {
+        return this.request('orders', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexPostBatchCancelOrders(params = {}) {
+        return this.request('batch_cancel_orders', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexPostConvertQuote(params = {}) {
+        return this.request('convert/quote', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 20
+        });
+    }
+    privateCrossexPostConvertOrders(params = {}) {
+        return this.request('convert/orders', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 20
+        });
+    }
+    privateCrossexPostPositionsLeverage(params = {}) {
+        return this.request('positions/leverage', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexPostMarginPositionsLeverage(params = {}) {
+        return this.request('margin_positions/leverage', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexPostPosition(params = {}) {
+        return this.request('position', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 20
+        });
+    }
+    privateCrossexPostPositionsMarginMode(params = {}) {
+        return this.request('positions/margin_mode', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexPostPositionsMargin(params = {}) {
+        return this.request('positions/margin', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexPostPredictionOrders(params = {}) {
+        return this.request('prediction/orders', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexPutOrdersOrderId(params = {}) {
+        return this.request('orders/{order_id}', [
+            'private',
+            'crossex'
+        ], 'PUT', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexPutAccounts(params = {}) {
+        return this.request('accounts', [
+            'private',
+            'crossex'
+        ], 'PUT', params, {
+            'cost': 12
+        });
+    }
+    privateCrossexDeleteOrdersOrderId(params = {}) {
+        return this.request('orders/{order_id}', [
+            'private',
+            'crossex'
+        ], 'DELETE', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexDeletePredictionOrdersOrderId(params = {}) {
+        return this.request('prediction/orders/{order_id}', [
+            'private',
+            'crossex'
+        ], 'DELETE', params, {
+            'cost': 2
         });
     }
     privateWithdrawalsPostWithdrawals(params = {}) {
@@ -79416,6 +80536,14 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
             'cost': 1
         });
     }
+    privateFuturesPutSettlePriceOrdersAmendOrderId(params = {}) {
+        return this.request('{settle}/price_orders/amend/{order_id}', [
+            'private',
+            'futures'
+        ], 'PUT', params, {
+            'cost': 1
+        });
+    }
     privateFuturesPutSettlePriceOrdersOrderId(params = {}) {
         return this.request('{settle}/price_orders/{order_id}', [
             'private',
@@ -80450,6 +81578,14 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
     }
     privateOtcGetOrderList(params = {}) {
         return this.request('order/list', [
+            'private',
+            'otc'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateOtcGetStableCoinOrderDetail(params = {}) {
+        return this.request('stable_coin/order/detail', [
             'private',
             'otc'
         ], 'GET', params, {
@@ -145050,6 +146186,78 @@ __webpack_require__.d(__webpack_exports__, {
 // -------------------------------------------------------------------------------
 
 class gate extends _pro_gate_js__rspack_import_0/* ["default"] */.A {
+    publicStockGetSymbols(params = {}) {
+        return this.request('symbols', [
+            'public',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    publicStockGetSymbolsDetail(params = {}) {
+        return this.request('symbols/detail', [
+            'public',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    publicStockGetMarketSymbolOrderbook(params = {}) {
+        return this.request('market/{symbol}/orderbook', [
+            'public',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    publicStockGetExchanges(params = {}) {
+        return this.request('exchanges', [
+            'public',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    publicStockGetFeeRate(params = {}) {
+        return this.request('fee-rate', [
+            'public',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    publicCrossexGetRuleSymbols(params = {}) {
+        return this.request('rule/symbols', [
+            'public',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    publicCrossexGetRuleOpenCapacity(params = {}) {
+        return this.request('rule/open_capacity', [
+            'public',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    publicCrossexGetRuleRiskLimits(params = {}) {
+        return this.request('rule/risk_limits', [
+            'public',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    publicCrossexGetTransfersCoin(params = {}) {
+        return this.request('transfers/coin', [
+            'public',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
     publicWalletGetCurrencyChains(params = {}) {
         return this.request('currency_chains', [
             'public',
@@ -145608,6 +146816,486 @@ class gate extends _pro_gate_js__rspack_import_0/* ["default"] */.A {
             'loan'
         ], 'GET', params, {
             'cost': 1
+        });
+    }
+    privateStockGetUsersAssets(params = {}) {
+        return this.request('users/assets', [
+            'private',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    privateStockGetOrders(params = {}) {
+        return this.request('orders', [
+            'private',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    privateStockGetOrdersHistory(params = {}) {
+        return this.request('orders/history', [
+            'private',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    privateStockGetOrdersDeals(params = {}) {
+        return this.request('orders/deals', [
+            'private',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    privateStockGetPositions(params = {}) {
+        return this.request('positions', [
+            'private',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    privateStockGetTransactions(params = {}) {
+        return this.request('transactions', [
+            'private',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    privateStockGetUsersBalanceRecords(params = {}) {
+        return this.request('users/balance-records', [
+            'private',
+            'stock'
+        ], 'GET', params, {
+            'cost': 4
+        });
+    }
+    privateStockPostOrders(params = {}) {
+        return this.request('orders', [
+            'private',
+            'stock'
+        ], 'POST', params, {
+            'cost': 4
+        });
+    }
+    privateStockPostPositionsClose(params = {}) {
+        return this.request('positions/close', [
+            'private',
+            'stock'
+        ], 'POST', params, {
+            'cost': 4
+        });
+    }
+    privateStockPostTransactions(params = {}) {
+        return this.request('transactions', [
+            'private',
+            'stock'
+        ], 'POST', params, {
+            'cost': 4
+        });
+    }
+    privateStockPutUsersMarginFeature(params = {}) {
+        return this.request('users/margin-feature', [
+            'private',
+            'stock'
+        ], 'PUT', params, {
+            'cost': 4
+        });
+    }
+    privateStockPutOrdersOrderId(params = {}) {
+        return this.request('orders/{order_id}', [
+            'private',
+            'stock'
+        ], 'PUT', params, {
+            'cost': 4
+        });
+    }
+    privateStockDeleteOrders(params = {}) {
+        return this.request('orders', [
+            'private',
+            'stock'
+        ], 'DELETE', params, {
+            'cost': 4
+        });
+    }
+    privateStockDeleteOrdersOrderId(params = {}) {
+        return this.request('orders/{order_id}', [
+            'private',
+            'stock'
+        ], 'DELETE', params, {
+            'cost': 4
+        });
+    }
+    privateCrossexGetTransfers(params = {}) {
+        return this.request('transfers', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetOrdersOrderId(params = {}) {
+        return this.request('orders/{order_id}', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetAccounts(params = {}) {
+        return this.request('accounts', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPositionsLeverage(params = {}) {
+        return this.request('positions/leverage', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetMarginPositionsLeverage(params = {}) {
+        return this.request('margin_positions/leverage', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPositionsMarginMode(params = {}) {
+        return this.request('positions/margin_mode', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetInterestRate(params = {}) {
+        return this.request('interest_rate', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetFee(params = {}) {
+        return this.request('fee', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPositions(params = {}) {
+        return this.request('positions', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetSecurityPositions(params = {}) {
+        return this.request('security_positions', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetMarginPositions(params = {}) {
+        return this.request('margin_positions', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetAdlRank(params = {}) {
+        return this.request('adl_rank', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetOpenOrders(params = {}) {
+        return this.request('open_orders', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetHistoryOrders(params = {}) {
+        return this.request('history_orders', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetHistoryPositions(params = {}) {
+        return this.request('history_positions', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetHistoryMarginPositions(params = {}) {
+        return this.request('history_margin_positions', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetHistoryMarginInterests(params = {}) {
+        return this.request('history_margin_interests', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetHistoryTrades(params = {}) {
+        return this.request('history_trades', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetAccountBook(params = {}) {
+        return this.request('account_book', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetCoinDiscountRate(params = {}) {
+        return this.request('coin_discount_rate', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetMarketTickers(params = {}) {
+        return this.request('market/tickers', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 20
+        });
+    }
+    privateCrossexGetMarketFundingInfo(params = {}) {
+        return this.request('market/funding_info', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 20
+        });
+    }
+    privateCrossexGetPredictionRuleSymbols(params = {}) {
+        return this.request('prediction/rule/symbols', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetFundAccounts(params = {}) {
+        return this.request('fund_accounts', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetFundAccountBook(params = {}) {
+        return this.request('fund_account_book', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPredictionOrdersOrderId(params = {}) {
+        return this.request('prediction/orders/{order_id}', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPredictionOpenOrders(params = {}) {
+        return this.request('prediction/open_orders', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPredictionHistoryOrders(params = {}) {
+        return this.request('prediction/history_orders', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPredictionHistoryTrades(params = {}) {
+        return this.request('prediction/history_trades', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPredictionPositions(params = {}) {
+        return this.request('prediction/positions', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexGetPredictionHistoryPositions(params = {}) {
+        return this.request('prediction/history_positions', [
+            'private',
+            'crossex'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateCrossexPostTransfers(params = {}) {
+        return this.request('transfers', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 20
+        });
+    }
+    privateCrossexPostOrders(params = {}) {
+        return this.request('orders', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexPostBatchCancelOrders(params = {}) {
+        return this.request('batch_cancel_orders', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexPostConvertQuote(params = {}) {
+        return this.request('convert/quote', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 20
+        });
+    }
+    privateCrossexPostConvertOrders(params = {}) {
+        return this.request('convert/orders', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 20
+        });
+    }
+    privateCrossexPostPositionsLeverage(params = {}) {
+        return this.request('positions/leverage', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexPostMarginPositionsLeverage(params = {}) {
+        return this.request('margin_positions/leverage', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexPostPosition(params = {}) {
+        return this.request('position', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 20
+        });
+    }
+    privateCrossexPostPositionsMarginMode(params = {}) {
+        return this.request('positions/margin_mode', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexPostPositionsMargin(params = {}) {
+        return this.request('positions/margin', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexPostPredictionOrders(params = {}) {
+        return this.request('prediction/orders', [
+            'private',
+            'crossex'
+        ], 'POST', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexPutOrdersOrderId(params = {}) {
+        return this.request('orders/{order_id}', [
+            'private',
+            'crossex'
+        ], 'PUT', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexPutAccounts(params = {}) {
+        return this.request('accounts', [
+            'private',
+            'crossex'
+        ], 'PUT', params, {
+            'cost': 12
+        });
+    }
+    privateCrossexDeleteOrdersOrderId(params = {}) {
+        return this.request('orders/{order_id}', [
+            'private',
+            'crossex'
+        ], 'DELETE', params, {
+            'cost': 2
+        });
+    }
+    privateCrossexDeletePredictionOrdersOrderId(params = {}) {
+        return this.request('prediction/orders/{order_id}', [
+            'private',
+            'crossex'
+        ], 'DELETE', params, {
+            'cost': 2
         });
     }
     privateWithdrawalsPostWithdrawals(params = {}) {
@@ -147050,6 +148738,14 @@ class gate extends _pro_gate_js__rspack_import_0/* ["default"] */.A {
             'cost': 1
         });
     }
+    privateFuturesPutSettlePriceOrdersAmendOrderId(params = {}) {
+        return this.request('{settle}/price_orders/amend/{order_id}', [
+            'private',
+            'futures'
+        ], 'PUT', params, {
+            'cost': 1
+        });
+    }
     privateFuturesPutSettlePriceOrdersOrderId(params = {}) {
         return this.request('{settle}/price_orders/{order_id}', [
             'private',
@@ -148084,6 +149780,14 @@ class gate extends _pro_gate_js__rspack_import_0/* ["default"] */.A {
     }
     privateOtcGetOrderList(params = {}) {
         return this.request('order/list', [
+            'private',
+            'otc'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateOtcGetStableCoinOrderDetail(params = {}) {
+        return this.request('stable_coin/order/detail', [
             'private',
             'otc'
         ], 'GET', params, {
@@ -362833,6 +364537,8 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
                 'www': 'https://gate.com',
                 'api': {
                     'public': {
+                        'stock': 'https://api.gateio.ws/api/v4',
+                        'crossex': 'https://api.gateio.ws/api/v4',
                         'wallet': 'https://api.gateio.ws/api/v4',
                         'futures': 'https://api.gateio.ws/api/v4',
                         'margin': 'https://api.gateio.ws/api/v4',
@@ -362844,6 +364550,8 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
                     },
                     'private': {
                         'withdrawals': 'https://api.gateio.ws/api/v4',
+                        'stock': 'https://api.gateio.ws/api/v4',
+                        'crossex': 'https://api.gateio.ws/api/v4',
                         'wallet': 'https://api.gateio.ws/api/v4',
                         'futures': 'https://api.gateio.ws/api/v4',
                         'margin': 'https://api.gateio.ws/api/v4',
@@ -362916,10 +364624,13 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
                 'createTakeProfitOrder': true,
                 'createTriggerOrder': true,
                 'editOrder': true,
+                'editOrders': true,
                 'fetchBalance': true,
                 'fetchBorrowInterest': true,
                 'fetchBorrowRateHistories': false,
                 'fetchBorrowRateHistory': false,
+                'fetchCanceledAndClosedOrders': true,
+                'fetchCanceledOrders': true,
                 'fetchClosedOrders': true,
                 'fetchCrossBorrowRate': false,
                 'fetchCrossBorrowRates': false,
@@ -362993,6 +364704,41 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
             'api': {
                 'public': {
                     // all public endpoints 200r/10s per endpoint
+                    'stock': {
+                        'get': {
+                            'symbols': {
+                                'cost': 4
+                            },
+                            'symbols/detail': {
+                                'cost': 4
+                            },
+                            'market/{symbol}/orderbook': {
+                                'cost': 4
+                            },
+                            'exchanges': {
+                                'cost': 4
+                            },
+                            'fee-rate': {
+                                'cost': 4
+                            }
+                        }
+                    },
+                    'crossex': {
+                        'get': {
+                            'rule/symbols': {
+                                'cost': 1
+                            },
+                            'rule/open_capacity': {
+                                'cost': 1
+                            },
+                            'rule/risk_limits': {
+                                'cost': 1
+                            },
+                            'transfers/coin': {
+                                'cost': 1
+                            }
+                        }
+                    },
                     'wallet': {
                         'get': {
                             'currency_chains': {
@@ -363248,6 +364994,206 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
                 },
                 'private': {
                     // private endpoints default is 150r/10s per endpoint
+                    'stock': {
+                        'get': {
+                            'users/assets': {
+                                'cost': 4
+                            },
+                            'orders': {
+                                'cost': 4
+                            },
+                            'orders/history': {
+                                'cost': 4
+                            },
+                            'orders/deals': {
+                                'cost': 4
+                            },
+                            'positions': {
+                                'cost': 4
+                            },
+                            'transactions': {
+                                'cost': 4
+                            },
+                            'users/balance-records': {
+                                'cost': 4
+                            }
+                        },
+                        'post': {
+                            'orders': {
+                                'cost': 4
+                            },
+                            'positions/close': {
+                                'cost': 4
+                            },
+                            'transactions': {
+                                'cost': 4
+                            }
+                        },
+                        'put': {
+                            'users/margin-feature': {
+                                'cost': 4
+                            },
+                            'orders/{order_id}': {
+                                'cost': 4
+                            }
+                        },
+                        'delete': {
+                            'orders': {
+                                'cost': 4
+                            },
+                            'orders/{order_id}': {
+                                'cost': 4
+                            }
+                        }
+                    },
+                    'crossex': {
+                        'get': {
+                            'transfers': {
+                                'cost': 1
+                            },
+                            'orders/{order_id}': {
+                                'cost': 1
+                            },
+                            'accounts': {
+                                'cost': 1
+                            },
+                            'positions/leverage': {
+                                'cost': 1
+                            },
+                            'margin_positions/leverage': {
+                                'cost': 1
+                            },
+                            'positions/margin_mode': {
+                                'cost': 1
+                            },
+                            'interest_rate': {
+                                'cost': 1
+                            },
+                            'fee': {
+                                'cost': 1
+                            },
+                            'positions': {
+                                'cost': 1
+                            },
+                            'security_positions': {
+                                'cost': 1
+                            },
+                            'margin_positions': {
+                                'cost': 1
+                            },
+                            'adl_rank': {
+                                'cost': 1
+                            },
+                            'open_orders': {
+                                'cost': 1
+                            },
+                            'history_orders': {
+                                'cost': 1
+                            },
+                            'history_positions': {
+                                'cost': 1
+                            },
+                            'history_margin_positions': {
+                                'cost': 1
+                            },
+                            'history_margin_interests': {
+                                'cost': 1
+                            },
+                            'history_trades': {
+                                'cost': 1
+                            },
+                            'account_book': {
+                                'cost': 1
+                            },
+                            'coin_discount_rate': {
+                                'cost': 1
+                            },
+                            'market/tickers': {
+                                'cost': 20
+                            },
+                            'market/funding_info': {
+                                'cost': 20
+                            },
+                            'prediction/rule/symbols': {
+                                'cost': 1
+                            },
+                            'fund_accounts': {
+                                'cost': 1
+                            },
+                            'fund_account_book': {
+                                'cost': 1
+                            },
+                            'prediction/orders/{order_id}': {
+                                'cost': 1
+                            },
+                            'prediction/open_orders': {
+                                'cost': 1
+                            },
+                            'prediction/history_orders': {
+                                'cost': 1
+                            },
+                            'prediction/history_trades': {
+                                'cost': 1
+                            },
+                            'prediction/positions': {
+                                'cost': 1
+                            },
+                            'prediction/history_positions': {
+                                'cost': 1
+                            }
+                        },
+                        'post': {
+                            'transfers': {
+                                'cost': 20
+                            },
+                            'orders': {
+                                'cost': 2
+                            },
+                            'batch_cancel_orders': {
+                                'cost': 2
+                            },
+                            'convert/quote': {
+                                'cost': 20
+                            },
+                            'convert/orders': {
+                                'cost': 20
+                            },
+                            'positions/leverage': {
+                                'cost': 2
+                            },
+                            'margin_positions/leverage': {
+                                'cost': 2
+                            },
+                            'position': {
+                                'cost': 20
+                            },
+                            'positions/margin_mode': {
+                                'cost': 2
+                            },
+                            'positions/margin': {
+                                'cost': 2
+                            },
+                            'prediction/orders': {
+                                'cost': 2
+                            }
+                        },
+                        'put': {
+                            'orders/{order_id}': {
+                                'cost': 2
+                            },
+                            'accounts': {
+                                'cost': 12
+                            }
+                        },
+                        'delete': {
+                            'orders/{order_id}': {
+                                'cost': 2
+                            },
+                            'prediction/orders/{order_id}': {
+                                'cost': 2
+                            }
+                        }
+                    },
                     'withdrawals': {
                         'post': {
                             'withdrawals': {
@@ -363851,6 +365797,9 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
                             '{settle}/orders/{order_id}': {
                                 'cost': 1
                             },
+                            '{settle}/price_orders/amend/{order_id}': {
+                                'cost': 1
+                            },
                             '{settle}/price_orders/{order_id}': {
                                 'cost': 1
                             }
@@ -364291,6 +366240,9 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
                                 'cost': 1
                             },
                             'order/list': {
+                                'cost': 1
+                            },
+                            'stable_coin/order/detail': {
                                 'cost': 1
                             },
                             'stable_coin/order/list': {
@@ -365022,6 +366974,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
                     'TOO_BUSY': _base_errors_js__rspack_import_2.ExchangeNotAvailable,
                     'CROSS_ACCOUNT_NOT_FOUND': _base_errors_js__rspack_import_2.ExchangeError,
                     'RISK_LIMIT_TOO_LOW': _base_errors_js__rspack_import_2.BadRequest,
+                    'APIOrderNotSupportUpdateTouchOrder': _base_errors_js__rspack_import_2.NotSupported,
                     'AUTO_TRIGGER_PRICE_LESS_LAST': _base_errors_js__rspack_import_2.InvalidOrder,
                     'AUTO_TRIGGER_PRICE_GREATE_LAST': _base_errors_js__rspack_import_2.InvalidOrder,
                     'POSITION_HOLDING': _base_errors_js__rspack_import_2.BadRequest,
@@ -365168,17 +367121,27 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
     /**
      * @method
      * @name gate#fetchMarkets
-     * @description retrieves data on all markets for gate
+     * @description retrieves Gate markets, with exchange-qualified symbols such as AAPL.US/USD for native stocks
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @see https://www.gate.com/docs/developers/apiv4/#query-all-supported-currency-pairs                                       // spot
      * @see https://www.gate.com/docs/developers/apiv4/en/#list-all-supported-currency-pairs-supported-in-margin-trading         // margin
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-all-futures-contracts                                           // swap
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-all-futures-contracts-2                                         // future
      * @see https://www.gate.com/docs/developers/apiv4/en/#list-all-contracts-for-specified-underlying-and-expiration-date       // option
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {boolean} [params.stock] load only native stocks and ETFs, or include 'stock' in options.fetchMarkets.types for mixed markets
+     * @param {string} [params.exchange] stock exchange code us, hk, jp or kr
+     * @param {string} [params.symbols] comma-separated stock symbols
+     * @param {int} [params.page] fetch a single stock page instead of all pages
+     * @param {int} [params.page_size] stock page size, maximum 500
      * @returns {object[]} an array of objects representing market data
      */ async fetchMarkets(params = {}) {
         if (this.safeBool(this.options, 'adjustForTimeDifference', false)) {
             await this.loadTimeDifference();
+        }
+        const [stock, query] = this.handleOptionBoolAndParams(params, 'fetchMarkets', 'stock', false);
+        if (stock) {
+            return await this.fetchStockMarkets(query);
         }
         if (this.checkRequiredCredentials(false)) {
             await this.loadUnifiedStatus();
@@ -365194,20 +367157,114 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         for(let i = 0; i < types.length; i++){
             const marketType = this.safeString(types, i);
             if (marketType === 'spot') {
-                // if (!sandboxMode) {
-                // gate doesn't have a sandbox for spot markets
-                rawPromises.push(this.fetchSpotMarkets(params));
-            // }
+                rawPromises.push(this.fetchSpotMarkets(query));
             } else if (marketType === 'swap') {
-                rawPromises.push(this.fetchSwapMarkets(params));
+                rawPromises.push(this.fetchSwapMarkets(query));
             } else if (marketType === 'future') {
-                rawPromises.push(this.fetchFutureMarkets(params));
+                rawPromises.push(this.fetchFutureMarkets(query));
             } else if (marketType === 'option') {
-                rawPromises.push(this.fetchOptionMarkets(params));
+                rawPromises.push(this.fetchOptionMarkets(query));
             }
         }
         const results = await Promise.all(rawPromises);
-        return this.arraysConcat(results);
+        const markets = this.arraysConcat(results);
+        if (this.inArray('stock', types)) {
+            const stockMarkets = await this.fetchStockMarkets(query);
+            return this.arrayConcat(markets, stockMarkets);
+        }
+        return markets;
+    }
+    /**
+     * @ignore
+     * @description load stock and ETF listings with share increments and order limits
+     */ async fetchStockMarkets(params = {}) {
+        const requestedPage = this.safeInteger(params, 'page');
+        let page = this.safeInteger(params, 'page', 1);
+        const result = [];
+        while(true){
+            const request = {
+                'page_size': 500,
+                'page': page
+            };
+            const response = await this.publicStockGetSymbolsDetail(this.extend(request, params));
+            const data = this.safeDict(response, 'data', {});
+            const rows = this.safeList(data, 'list', []);
+            for(let i = 0; i < rows.length; i++){
+                const item = this.safeDict(rows, i, {});
+                const marketId = this.safeString(item, 'symbol');
+                const base = this.gateStockBase(item);
+                const quote = this.safeString(item, 'quote_currency');
+                if (base === undefined || quote === undefined) {
+                    continue;
+                }
+                const mode = this.safeInteger(item, 'trade_mode');
+                const active = mode === 1 || mode === 2 || mode === 4;
+                const step = this.safeString(item, 'step_order_volume', this.parsePrecision(this.safeString(item, 'volume_precision')));
+                const marginMode = this.safeInteger(item, 'margin_mode', 0);
+                result.push(this.safeMarketStructure({
+                    'id': marketId,
+                    'symbol': base + '/' + quote,
+                    'base': base,
+                    'baseId': base,
+                    'quote': quote,
+                    'quoteId': quote,
+                    'type': 'spot',
+                    'spot': true,
+                    'stock': true,
+                    'tokenized': false,
+                    'product': this.safeStringLower(item, 'asset_type', 'stock'),
+                    'margin': marginMode !== 0,
+                    'active': active,
+                    'precision': {
+                        'price': this.parseNumber(this.parsePrecision(this.safeString(item, 'price_precision'))),
+                        'amount': this.parseNumber(step)
+                    },
+                    'limits': {
+                        'amount': {
+                            'min': this.safeNumber(item, 'min_order_volume'),
+                            'max': this.safeNumber(item, 'max_order_volume')
+                        },
+                        'cost': {
+                            'min': this.safeNumber(item, 'min_order_amount'),
+                            'max': undefined
+                        },
+                        'price': {
+                            'min': undefined,
+                            'max': undefined
+                        },
+                        'leverage': {
+                            'min': undefined,
+                            'max': undefined
+                        }
+                    },
+                    'info': item
+                }));
+            }
+            const totalPages = this.safeInteger(data, 'total_page', 1);
+            const count = rows.length;
+            if (requestedPage !== undefined || page >= totalPages || count === 0) {
+                break;
+            }
+            page++;
+        }
+        return result;
+    }
+    /**
+     * @ignore
+     * @description qualify stock tickers by exchange to keep BTC.US/USD distinct from BTC/USD
+     */ gateStockBase(item) {
+        const ticker = this.safeString(item, 'symbol');
+        const exchangeCode = this.safeStringUpper(item, 'exchange');
+        if (ticker === undefined || exchangeCode === undefined) {
+            return undefined;
+        }
+        return ticker + '.' + exchangeCode;
+    }
+    /**
+     * @ignore
+     * @description only native shares use the stock API, tokens and perpetuals keep their own endpoints
+     */ isGateStock(market) {
+        return this.safeBool(market, 'stock', false) && this.safeBool(market, 'spot', false) && !this.safeBool(market, 'tokenized', false);
     }
     async fetchSpotMarkets(params = {}) {
         const marginPromise = this.publicMarginGetCurrencyPairs(params);
@@ -365266,6 +367323,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         //         }
         //     ]
         //
+        const currencies = this.safeDict(this.options, 'cachedCurrencies', {});
         const result = [];
         for(let i = 0; i < spotMarkets.length; i++){
             const spotMarket = this.safeDict(spotMarkets, i, {});
@@ -365280,6 +367338,9 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
             if (base === undefined || quote === undefined) {
                 continue;
             }
+            const currency = this.safeDict(currencies, base, {});
+            const currencyInfo = this.safeDict(currency, 'info', {});
+            const tokenized = this.safeDict(currencyInfo, 'tokenized_security_info') !== undefined;
             const takerPercent = this.safeString(market, 'fee');
             const makerPercent = this.safeString(market, 'maker_fee_rate', takerPercent);
             const amountPrecision = this.parseNumber(this.parsePrecision(this.safeString(market, 'amount_precision')));
@@ -365300,6 +367361,8 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
                 'quoteId': quoteId,
                 'settleId': undefined,
                 'type': 'spot',
+                'stock': tokenized,
+                'tokenized': tokenized,
                 'spot': true,
                 'margin': margin,
                 'swap': false,
@@ -365547,6 +367610,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
             'quoteId': quoteId,
             'settleId': settleId,
             'type': marketType,
+            'stock': this.safeString(market, 'contract_type') === 'stocks',
             'spot': false,
             'margin': false,
             'swap': swap,
@@ -366668,6 +368732,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-market-depth-information
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-market-depth-information-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-options-contract-order-book
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] the maximum amount of order book entries to return
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -366685,6 +368750,9 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         //         'with_id': true, // return order book ID
         //     };
         //
+        if (this.isGateStock(market)) {
+            throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' stock quotes have no sizes, use fetchTicker() for bid and ask prices');
+        }
         const [request, query] = this.prepareRequest(market, market['type'], params);
         if (limit !== undefined) {
             // gateeu returns an empty book for a spot limit above 100
@@ -366793,6 +368861,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-options-market-ticker-information
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string} symbol unified symbol of the market to fetch the ticker for
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
@@ -366801,6 +368870,23 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        if (this.isGateStock(market)) {
+            const stockResponse = await this.publicStockGetMarketSymbolOrderbook(this.extend(this.omit(params, 'stock'), {
+                'symbol': market['id']
+            }));
+            const data = this.safeDict(stockResponse, 'data', {});
+            const bid = this.safeDict(this.safeList(data, 'bids', []), 0);
+            const ask = this.safeDict(this.safeList(data, 'asks', []), 0);
+            const timestamp = this.safeInteger(stockResponse, 'timestamp');
+            return this.safeTicker({
+                'symbol': symbol,
+                'timestamp': timestamp,
+                'datetime': this.iso8601(timestamp),
+                'bid': this.safeNumber(bid, 'p'),
+                'ask': this.safeNumber(ask, 'p'),
+                'info': data
+            }, market);
+        }
         const [request, query] = this.prepareRequest(market, undefined, params);
         const response = await this.requestTickers(market, request, query);
         let ticker = undefined;
@@ -366974,8 +369060,10 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-options-market-ticker-information
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {boolean} [params.stock] fetch stock quotes for the specified symbols
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */ async fetchTickers(symbols = undefined, params = {}) {
         if (this.markets === undefined) {
@@ -366986,6 +369074,17 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         let market = undefined;
         if (first !== undefined) {
             market = this.market(first);
+        }
+        if (this.isGateStock(market) || this.safeBool(params, 'stock', false)) {
+            if (symbolsNormalized === undefined) {
+                throw new _base_errors_js__rspack_import_2.ArgumentsRequired(this.id + ' fetchTickers() requires symbols for stock markets');
+            }
+            const tickers = {};
+            for(let i = 0; i < symbolsNormalized.length; i++){
+                const stockSymbol = this.safeString(symbolsNormalized, i);
+                tickers[stockSymbol] = await this.fetchTicker(stockSymbol, this.omit(params, 'stock'));
+            }
+            return tickers;
         }
         const [type, query] = this.handleMarketTypeAndParams('fetchTickers', market, params);
         const [request, requestParams] = this.prepareRequest(undefined, type, query);
@@ -367028,16 +369127,33 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-futures-account
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-futures-account-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-account-information
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {object} [params] exchange specific parameters
      * @param {string} [params.type] spot, margin, swap or future, if not provided this.options['defaultType'] is used
      * @param {string} [params.settle] 'btc' or 'usdt' - settle currency for perpetual swap and future - default="usdt" for swap and "btc" for future
      * @param {string} [params.marginMode] 'cross' or 'isolated' - marginMode for margin trading if not provided this.options['defaultMarginMode'] is used
      * @param {string} [params.symbol] margin only - unified ccxt symbol
      * @param {boolean} [params.unifiedAccount] default false, set to true for fetching the unified account balance
+     * @param {boolean} [params.stock] query the stock account
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */ async fetchBalance(params = {}) {
         if (this.markets === undefined) {
             await this.loadMarkets();
+        }
+        const [stock, stockParams] = this.handleOptionBoolAndParams(params, 'fetchBalance', 'stock', false);
+        if (stock) {
+            const assets = await this.privateStockGetUsersAssets(stockParams);
+            const stockData = this.safeDict(assets, 'data', {});
+            const stockBalance = {
+                'info': assets,
+                'timestamp': this.safeInteger(assets, 'timestamp'),
+                'USDT': {
+                    'total': this.safeString(stockData, 'balance'),
+                    'free': this.safeString(stockData, 'available'),
+                    'debt': this.safeString(stockData, 'loan_amount')
+                }
+            };
+            return this.safeBalance(stockBalance);
         }
         await this.loadUnifiedStatus();
         const symbol = this.safeString(params, 'symbol');
@@ -367341,6 +369457,9 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        if (this.isGateStock(market)) {
+            throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' fetchOHLCV() is not supported for stock markets');
+        }
         const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchOHLCV', 'paginate', false);
         if (paginate) {
             return await this.fetchPaginatedCallDeterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, 1000);
@@ -367534,6 +369653,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest trade to fetch
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+     * @param {string} [params.timeUnit] set to 'microsecond' for additional futures trade timestamps in info.create_time_us
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */ async fetchTrades(symbol, since = undefined, limit = undefined, params = {}) {
         if (this.markets === undefined) {
@@ -367544,6 +369664,9 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
             return await this.fetchPaginatedCallDynamic('fetchTrades', symbol, since, limit, paramsPaginate);
         }
         const market = this.market(symbol);
+        if (this.isGateStock(market)) {
+            throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' fetchTrades() is not supported for stock markets');
+        }
         //
         // spot
         //
@@ -367635,6 +369758,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-by-time-range
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-3
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-4
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string} id order id
      * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch trades for
@@ -367667,6 +369791,44 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         //          }
         //      ]
         //
+        const market = this.market(symbol);
+        if (this.isGateStock(market)) {
+            if (since !== undefined) {
+                throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' stock fills have no timestamps, use params.page instead of since');
+            }
+            const request = {
+                'order_id': id
+            };
+            if (limit !== undefined) {
+                request['page_size'] = Math.min(limit, 100);
+            }
+            const response = await this.privateStockGetOrdersDeals(this.extend(this.omit(params, 'stock'), request));
+            const data = this.safeDict(response, 'data', {});
+            const rows = this.safeList(data, 'list', []);
+            const result = [];
+            for(let i = 0; i < rows.length; i++){
+                const deal = this.safeDict(rows, i, {});
+                const side = this.safeInteger(deal, 'side');
+                const tradeSide = side === 2 ? 'buy' : 'sell';
+                const trade = this.safeTrade({
+                    'id': this.safeString2(deal, 'deal_id', 'id'),
+                    'order': this.safeString(deal, 'order_id', id),
+                    'symbol': symbol,
+                    'side': tradeSide,
+                    'takerOrMaker': this.safeString(deal, 'role'),
+                    'price': this.safeString(deal, 'price'),
+                    'amount': this.safeString(deal, 'quantity'),
+                    'cost': this.safeString(deal, 'value'),
+                    'fee': {
+                        'currency': market['quote'],
+                        'cost': this.safeNumber(deal, 'fee')
+                    },
+                    'info': deal
+                }, market);
+                result.push(trade);
+            }
+            return result;
+        }
         return await this.fetchMyTrades(symbol, since, limit, {
             'order_id': id
         });
@@ -367679,6 +369841,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-by-time-range
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-3
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-4
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch trades for
      * @param {int} [limit] the maximum number of trades structures to retrieve
@@ -367694,12 +369857,16 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
      * @param {int} [params.count_total] *contract only* whether to return total number matched, default to 0(no return)
      * @param {bool} [params.unifiedAccount] set to true for fetching trades in a unified account
      * @param {bool} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+     * @param {string} [params.timeUnit] set to 'microsecond' for additional futures trade timestamps in info.create_time_us
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */ async fetchMyTrades(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
         await this.loadUnifiedStatus();
+        if (symbol === undefined && this.safeBool(params, 'stock', false)) {
+            throw new _base_errors_js__rspack_import_2.ArgumentsRequired(this.id + ' fetchMyTrades() requires a symbol and order_id for stocks');
+        }
         const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchMyTrades', 'paginate', false);
         if (paginate) {
             return await this.fetchPaginatedCallDynamic('fetchMyTrades', symbol, since, limit, paramsPaginate);
@@ -367710,6 +369877,16 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
+        }
+        if (this.isGateStock(market)) {
+            const orderId = this.safeString2(paramsPaginate, 'order_id', 'order');
+            if (orderId === undefined) {
+                throw new _base_errors_js__rspack_import_2.ArgumentsRequired(this.id + ' fetchMyTrades() requires params.order_id for stocks');
+            }
+            return await this.fetchOrderTrades(orderId, symbol, since, limit, this.omit(paramsPaginate, [
+                'order_id',
+                'order'
+            ]));
         }
         const until = this.safeInteger(paramsPaginate, 'until');
         const paramsOmitted = this.omit(paramsPaginate, [
@@ -368251,10 +370428,11 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
      * @see https://www.gate.com/docs/developers/apiv4/en/#place-futures-order-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#create-price-triggered-order-3
      * @see https://www.gate.com/docs/developers/apiv4/en/#create-an-options-order
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string} symbol Unified CCXT market symbol
      * @param {string} type 'limit' or 'market' *"market" is contract only*
      * @param {string} side 'buy' or 'sell'
-     * @param {float} amount the amount of currency to trade
+     * @param {float} amount the amount of currency to trade, specified in shares for stock orders
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
      * @param {object} [params]  extra parameters specific to the exchange API endpoint
      * @param {float} [params.triggerPrice] The price at which a trigger order is triggered at
@@ -368274,6 +370452,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
      * @param {float} [params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
      * @param {bool} [params.unifiedAccount] set to true for creating an order in the unified account
      * @param {string} [params.clientOrderId] the clientOrderId of the order
+     * @param {bool} [params.trigger] require a trigger price for this order
      * @returns {object|undefined} [An order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */ async createOrder(symbol, type, side, amount, price = undefined, params = {}) {
         if (this.markets === undefined) {
@@ -368281,15 +370460,14 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         }
         await this.loadUnifiedStatus();
         const market = this.market(symbol);
-        const trigger = this.safeBool(params, 'trigger');
-        const triggerPrice = this.safeNumber2(params, 'triggerPrice', 'stopPrice');
-        const stopLossPrice = this.safeNumber(params, 'stopLossPrice', triggerPrice);
-        const takeProfitPrice = this.safeString(params, 'takeProfitPrice');
-        const isStopLossOrder = stopLossPrice !== undefined;
-        const isTakeProfitOrder = takeProfitPrice !== undefined;
-        const isTpsl = isStopLossOrder || isTakeProfitOrder;
-        const nonTriggerOrder = !isTpsl && trigger === undefined;
+        if (this.isGateStock(market)) {
+            const request = this.stockOrderRequest(symbol, type, side, amount, price, params);
+            const response = await this.privateStockPostOrders(request);
+            const data = this.safeDict(response, 'data', {});
+            return this.parseStockOrder(this.extend(request, data), market);
+        }
         const orderRequest = this.createOrderRequest(symbol, type, side, amount, price, params);
+        const nonTriggerOrder = !('trigger' in orderRequest);
         // const response = await this[method] (this.deepExtend (request, params));
         //
         // spot
@@ -368379,6 +370557,145 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         const optionOrder = await this.privateOptionsPostOrders(orderRequest);
         return this.parseOrder(optionOrder, market);
     }
+    /**
+     * @ignore
+     * @description build a day order in shares for the Gate stock account
+     */ stockOrderRequest(symbol, type, side, amount, price, orderParams) {
+        if ('cost' in orderParams || 'quoteOrderQty' in orderParams) {
+            throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' stock orders require a share quantity');
+        }
+        if ('stopLoss' in orderParams || 'takeProfit' in orderParams || 'trailing' in orderParams) {
+            throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' stock orders do not support attached or trailing orders');
+        }
+        const trigger = this.safeBool2(orderParams, 'trigger', 'stop', false);
+        const triggerPrice = this.safeStringN(orderParams, [
+            'triggerPrice',
+            'stopPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'trailingPercent',
+            'trailingAmount'
+        ]);
+        if (trigger || triggerPrice !== undefined || this.safeBool(orderParams, 'postOnly', false) || this.safeBool(orderParams, 'reduceOnly', false)) {
+            throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' stock orders do not support trigger, post-only or reduce-only instructions');
+        }
+        const tif = this.safeStringLower2(orderParams, 'timeInForce', 'time_in_force', 'day');
+        if (tif !== 'day' || type !== 'market' && type !== 'limit') {
+            throw new _base_errors_js__rspack_import_2.InvalidOrder(this.id + ' stocks support only day market or limit orders');
+        }
+        if (side !== 'buy' && side !== 'sell') {
+            throw new _base_errors_js__rspack_import_2.InvalidOrder(this.id + ' stock orders require a buy or sell side');
+        }
+        const orderSide = side === 'buy' ? 2 : 1;
+        const session = type === 'limit' ? 'all' : 'regular';
+        const request = {
+            'symbol': this.marketId(symbol),
+            'volume': this.amountToPrecision(symbol, amount),
+            'side': orderSide,
+            'price_type': type,
+            'trading_session': session,
+            'time_in_force': 'day'
+        };
+        if (type === 'limit') {
+            if (price === undefined) {
+                throw new _base_errors_js__rspack_import_2.ArgumentsRequired(this.id + ' createOrder() requires a price for stock limit orders');
+            }
+            request['price'] = this.priceToPrecision(symbol, price);
+        }
+        const clientOrderId = this.safeString2(orderParams, 'clientOrderId', 'client_order_id');
+        if (clientOrderId !== undefined) {
+            request['client_order_id'] = clientOrderId;
+        }
+        return request;
+    }
+    /**
+     * @ignore
+     * @description normalize Gate stock acknowledgements and orders
+     */ parseStockOrder(order, market) {
+        const statuses = {
+            '1': 'open',
+            '2': 'open',
+            '3': 'closed',
+            '4': 'canceled',
+            '5': 'rejected',
+            '6': 'open',
+            '7': 'open',
+            '8': 'open'
+        };
+        const sides = {
+            '1': 'sell',
+            '2': 'buy'
+        };
+        const timestamp = this.safeTimestamp(order, 'time_setup');
+        const base = this.gateStockBase(order);
+        const quote = this.safeString(order, 'quote_currency');
+        let symbol = this.safeString(market, 'symbol');
+        if (base !== undefined && quote !== undefined) {
+            symbol = base + '/' + quote;
+        }
+        const commission = this.safeNumber(order, 'commission');
+        let fee = undefined;
+        if (commission !== undefined) {
+            fee = {
+                'cost': commission,
+                'currency': quote
+            };
+        }
+        return this.safeOrder({
+            'id': this.safeString2(order, 'order_id', 'id'),
+            'clientOrderId': this.safeString(order, 'client_order_id'),
+            'symbol': symbol,
+            'side': this.safeString(sides, this.safeString(order, 'side')),
+            'status': this.safeString(statuses, this.safeString(order, 'status')),
+            'type': this.safeString(order, 'price_type'),
+            'timeInForce': this.safeStringUpper(order, 'time_in_force'),
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
+            'lastUpdateTimestamp': this.safeTimestamp2(order, 'time_update', 'time_done'),
+            'price': this.safeString(order, 'price'),
+            'average': this.safeString(order, 'avg_fill_price'),
+            'amount': this.safeString(order, 'volume'),
+            'filled': this.safeString(order, 'fill_volume'),
+            'fee': fee,
+            'info': order
+        }, market);
+    }
+    /**
+     * @ignore
+     * @description fetch open or historical orders for the stock account
+     */ async fetchStockOrders(market, openOnly, since, limit, orderParams) {
+        const request = {};
+        const symbol = this.safeString(market, 'symbol');
+        if (market !== undefined) {
+            request['symbol'] = market['id'];
+        }
+        if (!openOnly) {
+            if (since !== undefined) {
+                request['begin_time'] = this.parseToInt(since / 1000);
+            }
+            const until = this.safeInteger(orderParams, 'until');
+            if (until !== undefined) {
+                request['end_time'] = this.parseToInt(until / 1000);
+            }
+            if (limit !== undefined) {
+                request['page_size'] = Math.min(limit, 500);
+            }
+        }
+        const query = this.omit(orderParams, [
+            'stock',
+            'until',
+            'type'
+        ]);
+        const extendedRequest = this.extend(request, query);
+        const response = openOnly ? await this.privateStockGetOrders(extendedRequest) : await this.privateStockGetOrdersHistory(extendedRequest);
+        const data = this.safeDict(response, 'data', {});
+        const rows = this.safeList(data, 'list', []);
+        const orders = [];
+        for(let i = 0; i < rows.length; i++){
+            orders.push(this.parseStockOrder(this.safeDict(rows, i, {}), market));
+        }
+        return this.filterBySymbolSinceLimit(this.sortBy(orders, 'timestamp'), symbol, since, limit);
+    }
     createOrdersRequest(orders, params = {}) {
         const ordersRequests = [];
         const orderSymbols = [];
@@ -368392,6 +370709,9 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         for(let i = 0; i < orders.length; i++){
             const rawOrder = this.safeDict(orders, i);
             const marketId = this.safeString(rawOrder, 'symbol');
+            if (this.isGateStock(this.market(marketId))) {
+                throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' createOrders() is not supported for stock markets');
+            }
             orderSymbols.push(marketId);
             const type = this.safeString(rawOrder, 'type');
             const side = this.safeString(rawOrder, 'side');
@@ -368399,13 +370719,13 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
             const price = this.safeNumber(rawOrder, 'price');
             const orderParams = this.safeDict(rawOrder, 'params', {});
             const extendedParams = this.extend(orderParams, params); // the request does not accept extra params since it's a list, so we're extending each order with the common params
-            const triggerValue = this.safeStringN(orderParams, [
+            const triggerValue = this.safeStringN(extendedParams, [
                 'triggerPrice',
                 'stopPrice',
                 'takeProfitPrice',
                 'stopLossPrice'
             ]);
-            if (triggerValue !== undefined) {
+            if (triggerValue !== undefined || this.safeBool(extendedParams, 'trigger', false)) {
                 throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' createOrders() does not support advanced order properties (stopPrice, takeProfitPrice, stopLossPrice)');
             }
             extendedParams['textIsRequired'] = true; // the exchange requires a text parameter for each order here
@@ -368470,7 +370790,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         }
         const market = this.market(symbol);
         const contract = market['contract'];
-        const trigger = this.safeBool(params, 'trigger');
+        const trigger = this.safeBool(params, 'trigger', false);
         const triggerPrice = this.safeNumber2(params, 'triggerPrice', 'stopPrice');
         const stopLossPrice = this.safeNumber(params, 'stopLossPrice', triggerPrice);
         const takeProfitPrice = this.safeNumber(params, 'takeProfitPrice');
@@ -368495,6 +370815,9 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         // this is because the other params will get extended into the request
         const clientOrderIdRaw = this.safeString2(paramsPostOnly, 'text', 'clientOrderId');
         let clientOrderId = clientOrderIdRaw;
+        if (clientOrderIdRaw !== undefined) {
+            clientOrderId = this.gateClientOrderId(clientOrderIdRaw);
+        }
         let query = this.omit(paramsPostOnly, [
             'stopPrice',
             'triggerPrice',
@@ -368503,8 +370826,14 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
             'reduceOnly',
             'timeInForce',
             'postOnly',
-            'clientOrderId'
+            'clientOrderId',
+            'text',
+            'trigger',
+            'textIsRequired'
         ]);
+        if (trigger && !isTpsl) {
+            throw new _base_errors_js__rspack_import_2.ArgumentsRequired(this.id + ' createOrder() requires triggerPrice, stopLossPrice or takeProfitPrice for trigger orders');
+        }
         const isLimitOrder = type === 'limit';
         const isMarketOrder = type === 'market';
         if (isLimitOrder && price === undefined) {
@@ -368546,8 +370875,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
             sizeRequest = signedAmount;
         }
         let request = {};
-        const nonTriggerOrder = !isTpsl && trigger === undefined;
-        if (nonTriggerOrder) {
+        if (!isTpsl) {
             if (contract === true) {
                 // contract order
                 request = {
@@ -368610,25 +370938,10 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
                     request['time_in_force'] = timeInForce;
                 }
             }
-            const textIsRequired = this.safeBool(query, 'textIsRequired', false);
-            if (clientOrderIdRaw !== undefined) {
-                // user-defined, must follow the rules if not empty
-                //     prefixed with t-
-                //     no longer than 28 bytes without t- prefix
-                //     can only include 0-9, A-Z, a-z, underscores (_), hyphens (-) or dots (.)
-                if (clientOrderIdRaw.length > 28) {
-                    throw new _base_errors_js__rspack_import_2.BadRequest(this.id + ' createOrder () clientOrderId or text param must be up to 28 characters');
-                }
-                query = this.omit(query, 'textIsRequired');
-                if (!clientOrderIdRaw.startsWith('t')) {
-                    clientOrderId = 't-' + clientOrderIdRaw;
-                }
+            if (clientOrderId !== undefined) {
                 request['text'] = clientOrderId;
-            } else {
-                if (textIsRequired) {
-                    // batchOrders requires text in the request
-                    request['text'] = 't-' + this.uuid16();
-                }
+            } else if (this.safeBool(paramsPostOnly, 'textIsRequired', false)) {
+                request['text'] = 't-' + this.uuid16();
             }
         } else {
             if (market['option']) {
@@ -368662,32 +370975,30 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
                     'initial': initial,
                     'settle': market['settleId']
                 };
-                if (trigger === undefined) {
-                    let rule = undefined;
-                    let triggerOrderPrice = undefined;
-                    if (isStopLossOrder) {
-                        // we let trigger orders be aliases for stopLoss orders because
-                        // gateio doesn't accept conventional trigger orders for spot markets
-                        rule = side === 'buy' ? 1 : 2;
-                        triggerOrderPrice = this.priceToPrecision(symbol, stopLossPrice);
-                    } else if (isTakeProfitOrder) {
-                        rule = side === 'buy' ? 2 : 1;
-                        triggerOrderPrice = this.priceToPrecision(symbol, takeProfitPrice);
-                    }
-                    const priceType = this.safeInteger(query, 'price_type', 0);
-                    if (priceType < 0 || priceType > 2) {
-                        throw new _base_errors_js__rspack_import_2.BadRequest(this.id + ' createOrder () price_type should be 0 latest deal price, 1 mark price, 2 index price');
-                    }
-                    query = this.omit(query, [
-                        'price_type'
-                    ]);
-                    request['trigger'] = {
-                        // 'strategy_type': 0, // 0 = by price, 1 = by price gap, only 0 is supported currently
-                        'price_type': priceType,
-                        'price': this.priceToPrecision(symbol, triggerOrderPrice),
-                        'rule': rule
-                    };
+                let rule = undefined;
+                let triggerOrderPrice = undefined;
+                if (isStopLossOrder) {
+                    // we let trigger orders be aliases for stopLoss orders because
+                    // gateio doesn't accept conventional trigger orders for spot markets
+                    rule = side === 'buy' ? 1 : 2;
+                    triggerOrderPrice = this.priceToPrecision(symbol, stopLossPrice);
+                } else if (isTakeProfitOrder) {
+                    rule = side === 'buy' ? 2 : 1;
+                    triggerOrderPrice = this.priceToPrecision(symbol, takeProfitPrice);
                 }
+                const priceType = this.safeInteger(query, 'price_type', 0);
+                if (priceType < 0 || priceType > 2) {
+                    throw new _base_errors_js__rspack_import_2.BadRequest(this.id + ' createOrder () price_type should be 0 latest deal price, 1 mark price, 2 index price');
+                }
+                query = this.omit(query, [
+                    'price_type'
+                ]);
+                request['trigger'] = {
+                    // 'strategy_type': 0, // 0 = by price, 1 = by price gap, only 0 is supported currently
+                    'price_type': priceType,
+                    'price': this.priceToPrecision(symbol, triggerOrderPrice),
+                    'rule': rule
+                };
             } else {
                 // spot conditional order
                 const options = this.options['createOrder'];
@@ -368707,30 +371018,28 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
                     },
                     'market': market['id']
                 };
-                if (trigger === undefined) {
-                    const defaultExpiration = this.safeInteger(options, 'expiration');
-                    const expiration = this.safeInteger(query, 'expiration', defaultExpiration);
-                    let rule = undefined;
-                    let triggerOrderPrice = undefined;
-                    if (isStopLossOrder) {
-                        // we let trigger orders be aliases for stopLoss orders because
-                        // gateio doesn't accept conventional trigger orders for spot markets
-                        rule = side === 'buy' ? '>=' : '<=';
-                        triggerOrderPrice = this.priceToPrecision(symbol, stopLossPrice);
-                    } else if (isTakeProfitOrder) {
-                        rule = side === 'buy' ? '<=' : '>=';
-                        triggerOrderPrice = this.priceToPrecision(symbol, takeProfitPrice);
-                    }
-                    const triggerRequest = {
-                        'price': this.priceToPrecision(symbol, triggerOrderPrice),
-                        'rule': rule,
-                        'expiration': expiration
-                    };
-                    if (clientOrderId !== undefined) {
-                        triggerRequest['text'] = clientOrderId;
-                    }
-                    request['trigger'] = triggerRequest;
+                const defaultExpiration = this.safeInteger(options, 'expiration');
+                const expiration = this.safeInteger(query, 'expiration', defaultExpiration);
+                let rule = undefined;
+                let triggerOrderPrice = undefined;
+                if (isStopLossOrder) {
+                    // we let trigger orders be aliases for stopLoss orders because
+                    // gateio doesn't accept conventional trigger orders for spot markets
+                    rule = side === 'buy' ? '>=' : '<=';
+                    triggerOrderPrice = this.priceToPrecision(symbol, stopLossPrice);
+                } else if (isTakeProfitOrder) {
+                    rule = side === 'buy' ? '<=' : '>=';
+                    triggerOrderPrice = this.priceToPrecision(symbol, takeProfitPrice);
                 }
+                const triggerRequest = {
+                    'price': this.priceToPrecision(symbol, triggerOrderPrice),
+                    'rule': rule,
+                    'expiration': expiration
+                };
+                if (clientOrderId !== undefined) {
+                    triggerRequest['text'] = clientOrderId;
+                }
+                request['trigger'] = triggerRequest;
             }
         }
         return this.extend(request, query);
@@ -368751,6 +371060,9 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         }
         await this.loadUnifiedStatus();
         const market = this.market(symbol);
+        if (this.isGateStock(market)) {
+            throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' stock market buys require a share quantity');
+        }
         if (!market['spot']) {
             throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' createMarketBuyOrderWithCost() supports spot orders only');
         }
@@ -368761,6 +371073,9 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
     }
     editOrderRequest(id, symbol, type, side, amount = undefined, price = undefined, params = {}) {
         const market = this.market(symbol);
+        if (!market['spot'] && !market['swap']) {
+            throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' editOrder() only supports spot and swap markets');
+        }
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('editOrder', market, params);
         let accountParsed = undefined;
         if (marketType !== undefined) {
@@ -368803,9 +371118,10 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
     /**
      * @method
      * @name gate#editOrder
-     * @description edit a trade order, gate currently only supports the modification of the price or amount fields
+     * @description edit a spot or perpetual order
      * @see https://www.gate.com/docs/developers/apiv4/en/#amend-single-order
      * @see https://www.gate.com/docs/developers/apiv4/en/#amend-single-order-2
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string} id order id
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
@@ -368813,6 +371129,8 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
      * @param {float} amount how much of the currency you want to trade in units of the base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {bool} [params.trigger] amend a pending perpetual take-profit or stop-loss order
+     * @param {float} [params.triggerPrice] new trigger price for a perpetual trigger order
      * @param {bool} [params.unifiedAccount] set to true for editing an order in a unified account
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */ async editOrder(id, symbol, type, side, amount = undefined, price = undefined, params = {}) {
@@ -368821,7 +371139,53 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         }
         await this.loadUnifiedStatus();
         const market = this.market(symbol);
-        const extendedRequest = this.editOrderRequest(id, symbol, type, side, amount, price, params);
+        if (this.isGateStock(market)) {
+            if (type !== 'limit' || amount === undefined || price === undefined) {
+                throw new _base_errors_js__rspack_import_2.ArgumentsRequired(this.id + ' editOrder() requires a limit order, amount and price for stocks');
+            }
+            const request = this.stockOrderRequest(symbol, type, side, amount, price, params);
+            const update = {
+                'order_id': id,
+                'volume': request['volume'],
+                'price': request['price']
+            };
+            const response = await this.privateStockPutOrdersOrderId(update);
+            const data = this.safeDict(response, 'data', {});
+            return this.parseStockOrder(this.extend(request, data), market);
+        }
+        const triggerPrice = this.safeNumber2(params, 'triggerPrice', 'trigger_price');
+        const trigger = this.safeBool2(params, 'trigger', 'stop', false);
+        const query = this.omit(params, [
+            'trigger',
+            'stop',
+            'triggerPrice',
+            'trigger_price'
+        ]);
+        const extendedRequest = this.editOrderRequest(id, symbol, type, side, amount, price, query);
+        if (trigger || triggerPrice !== undefined) {
+            if (!market['swap']) {
+                throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' editOrder() only supports trigger orders on swap markets');
+            }
+            let triggerRequest = this.omit(extendedRequest, [
+                'currency_pair',
+                'account'
+            ]);
+            if (triggerPrice !== undefined) {
+                triggerRequest['trigger_price'] = this.priceToPrecision(symbol, triggerPrice);
+            }
+            if (this.isGateFuturesContractWithDecimalSize(market) && amount !== undefined) {
+                triggerRequest['amount'] = this.safeString(triggerRequest, 'size');
+                triggerRequest = this.omit(triggerRequest, 'size');
+            }
+            const response = await this.privateFuturesPutSettlePriceOrdersAmendOrderId(triggerRequest);
+            // Gate also returns the trigger order id directly on testnet.
+            const triggerOrder = this.safeDict([
+                response
+            ], 0, {
+                'id': response
+            });
+            return this.parseOrder(triggerOrder, market);
+        }
         //
         //     {
         //         "id": "243233276443",
@@ -368860,13 +371224,103 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         const swapOrder = await this.privateFuturesPutSettleOrdersOrderId(extendedRequest);
         return this.parseOrder(swapOrder, market);
     }
+    /**
+     * @method
+     * @name gate#editOrders
+     * @description amend up to five spot orders or ten perpetual orders with the same settlement currency
+     * @see https://www.gate.com/docs/developers/apiv4/en/spot/
+     * @see https://www.gate.com/docs/developers/apiv4/en/futures/
+     * @param {object[]} orders orders with id, symbol, type, side, amount or price and optional params
+     * @param {object} [params] extra parameters applied to each order
+     * @returns {object[]} a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+     */ async editOrders(orders, params = {}) {
+        const ordersLength = orders.length;
+        if (ordersLength === 0) {
+            throw new _base_errors_js__rspack_import_2.ArgumentsRequired(this.id + ' editOrders() requires at least one order');
+        }
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        await this.loadUnifiedStatus();
+        const firstMarket = this.market(this.safeString(orders[0], 'symbol'));
+        const spot = this.safeBool(firstMarket, 'spot');
+        const settle = this.safeString(firstMarket, 'settleId');
+        const maxOrders = spot ? 5 : 10;
+        if (ordersLength > maxOrders) {
+            throw new _base_errors_js__rspack_import_2.BadRequest(this.id + ' editOrders() accepts at most ' + maxOrders.toString() + ' orders');
+        }
+        const requests = [];
+        if (!spot) {
+            requests.push({
+                'settle': settle
+            });
+        }
+        for(let i = 0; i < orders.length; i++){
+            const order = this.safeDict(orders, i);
+            const symbol = this.safeString(order, 'symbol');
+            const market = this.market(symbol);
+            if (this.isGateStock(market)) {
+                throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' editOrders() is not supported for stock markets');
+            }
+            if (this.safeBool(market, 'spot') !== spot || this.safeString(market, 'settleId') !== settle) {
+                throw new _base_errors_js__rspack_import_2.BadRequest(this.id + ' editOrders() requires the same market type and settlement currency');
+            }
+            const id = this.safeString(order, 'id');
+            if (id === undefined) {
+                throw new _base_errors_js__rspack_import_2.ArgumentsRequired(this.id + ' editOrders() requires an id for each order');
+            }
+            const orderParams = this.extend(params, this.safeDict(order, 'params', {}));
+            const trigger = this.safeBool2(orderParams, 'trigger', 'stop', false);
+            if (trigger || this.safeString2(orderParams, 'triggerPrice', 'trigger_price') !== undefined) {
+                throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' editOrders() does not support trigger orders');
+            }
+            const amount = this.safeNumber(order, 'amount');
+            const price = this.safeNumber(order, 'price');
+            if (spot && amount !== undefined && price !== undefined) {
+                throw new _base_errors_js__rspack_import_2.BadRequest(this.id + ' editOrders() can only change one of amount or price per spot order');
+            }
+            const orderType = this.safeString(order, 'type');
+            const side = this.safeString(order, 'side');
+            const request = this.editOrderRequest(id, symbol, orderType, side, amount, price, this.omit(orderParams, [
+                'trigger',
+                'stop'
+            ]));
+            if (spot) {
+                requests.push(request);
+            } else {
+                const item = this.omit(request, [
+                    'settle',
+                    'currency_pair',
+                    'account'
+                ]);
+                if (amount !== undefined) {
+                    item['size'] = this.safeString(request, 'size');
+                }
+                requests.push(item);
+            }
+        }
+        const response = spot ? await this.privateSpotPostAmendBatchOrders(requests) : await this.privateFuturesPostSettleBatchAmendOrders(requests);
+        return this.parseGateBatchOrders(response, false);
+    }
     parseOrderStatus(status) {
         const statuses = {
             'open': 'open',
             '_new': 'open',
             'filled': 'closed',
             'cancelled': 'canceled',
-            'liquidated': 'closed',
+            'liquidated': 'canceled',
+            'liquidate_cancelled': 'canceled',
+            'depth_not_enough': 'canceled',
+            'trader_not_enough': 'canceled',
+            'price_protect_cancelled': 'canceled',
+            'small': 'rejected',
+            'poc': 'rejected',
+            'fok': 'canceled',
+            'stp': 'canceled',
+            'auto_deleveraged': 'closed',
+            'reduce_only': 'canceled',
+            'position_closed': 'canceled',
+            'reduce_out': 'canceled',
             'ioc': 'canceled',
             'failed': 'canceled',
             'expired': 'canceled',
@@ -368877,6 +371331,9 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         return this.safeString(statuses, status, status);
     }
     parseOrder(order, market = undefined) {
+        if (this.isGateStock(market)) {
+            return this.parseStockOrder(order, market);
+        }
         //
         // SPOT
         // createOrder/cancelOrder/fetchOrder/editOrder
@@ -369115,11 +371572,8 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
             type = isMarketOrder ? 'market' : 'limit';
             side = _base_Precise_js__rspack_import_3/* .Precise.stringGt */.Y.stringGt(amount, '0') ? 'buy' : 'sell';
         }
-        const rawStatus = this.safeStringN(order, [
-            'finish_as',
-            'status',
-            'open'
-        ]);
+        const finishAs = this.safeString(order, 'finish_as');
+        const rawStatus = finishAs === undefined || finishAs === 'unknown' || finishAs === '' ? this.safeString(order, 'status') : finishAs;
         let timestampStr = this.safeString(order, 'create_time_ms');
         if (timestampStr === undefined) {
             timestampStr = this.safeString2(order, 'create_time', 'ctime');
@@ -369242,6 +371696,23 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
             'info': order
         }, market);
     }
+    /**
+     * @ignore
+     * @description normalize the Gate text field for order creation and lookup
+     */ gateClientOrderId(clientOrderId) {
+        const text = clientOrderId.startsWith('t-') ? clientOrderId : 't-' + clientOrderId;
+        const textLength = text.length;
+        if (textLength > 30) {
+            throw new _base_errors_js__rspack_import_2.BadRequest(this.id + ' clientOrderId must be at most 28 bytes excluding the t- prefix');
+        }
+        const allowed = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-.';
+        for(let i = 2; i < textLength; i++){
+            if (allowed.indexOf(text.slice(i, i + 1)) < 0) {
+                throw new _base_errors_js__rspack_import_2.BadRequest(this.id + ' clientOrderId can only contain ASCII letters, digits, underscores, hyphens and dots');
+            }
+        }
+        return text;
+    }
     fetchOrderRequest(id, symbol = undefined, params = {}) {
         let market = undefined;
         if (symbol !== undefined) {
@@ -369260,11 +371731,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         const clientOrderIdRaw = this.safeString2(paramsOmitted, 'text', 'clientOrderId');
         let orderId = id;
         if (clientOrderIdRaw !== undefined) {
-            if (!clientOrderIdRaw.startsWith('t')) {
-                orderId = 't-' + clientOrderIdRaw;
-            } else {
-                orderId = clientOrderIdRaw;
-            }
+            orderId = this.gateClientOrderId(clientOrderIdRaw);
         }
         const paramsOrder = clientOrderIdRaw !== undefined ? this.omit(paramsOmitted, [
             'text',
@@ -369302,6 +371769,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-single-order-details-3
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-single-auto-order-details-3
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-single-order-details-4
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string} id Order id
      * @param {string} symbol Unified market symbol, *required for spot and margin*
      * @param {object} [params] Parameters specified by the exchange api
@@ -369310,6 +371778,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
      * @param {string} [params.type] 'spot', 'swap', or 'future', if not provided this.options['defaultMarginMode'] is used
      * @param {string} [params.settle] 'btc' or 'usdt' - settle currency for perpetual swap and future - market settle currency is used if symbol !== undefined, default="usdt" for swap and "btc" for future
      * @param {bool} [params.unifiedAccount] set to true for fetching a unified account order
+     * @param {boolean} [params.stock] select the stock account when no symbol is supplied
      * @returns An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */ async fetchOrder(id, symbol = undefined, params = {}) {
         if (this.markets === undefined) {
@@ -369319,6 +371788,21 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
+        }
+        if (this.isGateStock(market) || symbol === undefined && this.safeBool(params, 'stock', false)) {
+            const history = await this.fetchStockOrders(market, false, undefined, undefined, this.extend(params, {
+                'order_ids': id
+            }));
+            const found = this.indexBy(history, 'id');
+            if (id in found) {
+                return found[id];
+            }
+            const pending = await this.fetchStockOrders(market, true, undefined, undefined, params);
+            const openOrders = this.indexBy(pending, 'id');
+            if (id in openOrders) {
+                return openOrders[id];
+            }
+            throw new _base_errors_js__rspack_import_2.OrderNotFound(this.id + ' fetchOrder() stock order not found ' + id);
         }
         const type = this.handleMarketTypeAndParams('fetchOrder', market, params)[0];
         const trigger = this.safeBoolN(params, [
@@ -369360,6 +371844,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
      * @name gate#fetchOpenOrders
      * @description fetch all unfilled currently open orders
      * @see https://www.gate.com/docs/developers/apiv4/en/#list-all-open-orders
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
@@ -369368,6 +371853,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
      * @param {string} [params.type] spot, margin, swap or future, if not provided this.options['defaultType'] is used
      * @param {string} [params.marginMode] 'cross' or 'isolated' - marginMode for type='margin', if not provided this.options['defaultMarginMode'] is used
      * @param {bool} [params.unifiedAccount] set to true for fetching unified account orders
+     * @param {boolean} [params.stock] query the stock account when no symbol is supplied
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */ async fetchOpenOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         return await this.fetchOrdersByStatus('open', symbol, since, limit, params);
@@ -369375,7 +371861,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
     /**
      * @method
      * @name gate#fetchClosedOrders
-     * @description fetches information on multiple closed orders made by the user
+     * @description fetch Gate's finished history, including canceled and partially filled orders
      * @see https://www.gate.com/en-eu/docs/developers/apiv4/#list-orders
      * @see https://www.gate.com/en-eu/docs/developers/apiv4/#retrieve-running-auto-order-list
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-order-list
@@ -369384,6 +371870,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-auto-order-list-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#list-options-orders
      * @see https://www.gate.com/docs/developers/apiv4/en/#query-futures-order-list-by-time-range
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string} symbol unified market symbol of the market orders were made in
      * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve
@@ -369394,16 +371881,69 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
      * @param {boolean} [params.historical] *swap only* true for using historical endpoint
      * @param {bool} [params.unifiedAccount] set to true for fetching unified account orders
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+     * @param {boolean} [params.stock] query the stock account when no symbol is supplied
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */ async fetchClosedOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
+        return await this.fetchFinishedOrders('fetchClosedOrders', symbol, since, limit, params);
+    }
+    /**
+     * @method
+     * @name gate#fetchCanceledAndClosedOrders
+     * @description fetch filled and canceled orders together
+     * @see https://www.gate.com/docs/developers/apiv4/en/spot/
+     * @see https://www.gate.com/docs/developers/apiv4/en/futures/
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
+     * @param {string} [symbol] unified market symbol
+     * @param {int} [since] earliest order timestamp in milliseconds
+     * @param {int} [limit] maximum number of finished orders to search
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {bool} [params.trigger] fetch trigger orders
+     * @param {int} [params.until] latest order timestamp in milliseconds
+     * @param {bool} [params.historical] use perpetual order history by time range
+     * @param {bool} [params.paginate] paginate results
+     * @param {boolean} [params.stock] query the stock account when no symbol is supplied
+     * @returns {object[]} a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+     */ async fetchCanceledAndClosedOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
+        return await this.fetchFinishedOrders('fetchCanceledAndClosedOrders', symbol, since, limit, params);
+    }
+    /**
+     * @method
+     * @name gate#fetchCanceledOrders
+     * @description fetch canceled orders from Gate's finished order history
+     * @see https://www.gate.com/docs/developers/apiv4/en/spot/
+     * @see https://www.gate.com/docs/developers/apiv4/en/futures/
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
+     * @param {string} [symbol] unified market symbol
+     * @param {int} [since] earliest order timestamp in milliseconds
+     * @param {int} [limit] maximum number of finished orders to search
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {bool} [params.trigger] fetch trigger orders
+     * @param {int} [params.until] latest order timestamp in milliseconds
+     * @param {bool} [params.historical] use perpetual order history by time range
+     * @param {bool} [params.paginate] paginate results
+     * @param {boolean} [params.stock] query the stock account when no symbol is supplied
+     * @returns {object[]} a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+     */ async fetchCanceledOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
+        const orders = await this.fetchFinishedOrders('fetchCanceledOrders', symbol, since, limit, params);
+        const canceled = this.filterBy(orders, 'status', 'canceled');
+        return this.filterByLimit(canceled, limit, 'timestamp', since !== undefined);
+    }
+    /**
+     * @ignore
+     * @description Gate lists filled and canceled orders together
+     */ async fetchFinishedOrders(method, symbol, since, limit, orderParams) {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
         await this.loadUnifiedStatus();
-        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchClosedOrders', 'paginate', false);
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(orderParams, method, 'paginate', false);
         if (paginate) {
-            // see https://github.com/ccxt/ccxt/issues/22825
-            return await this.fetchPaginatedCallDynamic('fetchClosedOrders', symbol, since, limit, paramsPaginate);
+            // Advance on every finished order, even when a page contains no cancellations.
+            const pageParams = this.extend(paramsPaginate, {
+                'paginate': false
+            });
+            const historyLimit = method === 'fetchCanceledOrders' ? undefined : limit;
+            return await this.fetchPaginatedCallDynamic('fetchCanceledAndClosedOrders', symbol, since, historyLimit, pageParams);
         }
         const until = this.safeInteger(paramsPaginate, 'until');
         let market = undefined;
@@ -369411,9 +371951,10 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
             market = this.market(symbol);
         }
         const symbolResolved = market !== undefined ? market['symbol'] : symbol;
-        const type = this.handleMarketTypeAndParams('fetchClosedOrders', market, paramsPaginate)[0];
-        const [useHistorical, paramsHistorical] = this.handleOptionBoolAndParams(paramsPaginate, 'fetchClosedOrders', 'historical', false);
-        if (!useHistorical && (since === undefined && until === undefined || type !== 'swap')) {
+        const type = this.handleMarketTypeAndParams(method, market, paramsPaginate)[0];
+        const [useHistorical, paramsHistorical] = this.handleOptionBoolAndParams(paramsPaginate, method, 'historical', false);
+        const trigger = this.safeBool2(paramsHistorical, 'trigger', 'stop', false);
+        if (trigger || type !== 'swap' || !useHistorical && since === undefined && until === undefined) {
             return await this.fetchOrdersByStatus('finished', symbolResolved, since, limit, paramsHistorical);
         }
         const [request, paramsRequest] = this.prepareRequest(market, type, this.omit(paramsHistorical, 'type'));
@@ -369478,6 +372019,9 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
+        }
+        if (this.isGateStock(market) || symbol === undefined && this.safeBool(params, 'stock', false)) {
+            return await this.fetchStockOrders(market, status === 'open', since, limit, params);
         }
         const symbolResolved = market !== undefined ? market['symbol'] : undefined;
         const triggerValue = this.safeBool2(params, 'trigger', 'stop');
@@ -369677,11 +372221,13 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
      * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-single-order-3
      * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-single-auto-order-3
      * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-single-order-4
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string} id Order id
      * @param {string} symbol Unified market symbol
      * @param {object} [params] Parameters specified by the exchange api
      * @param {bool} [params.trigger] True if the order to be cancelled is a trigger order
      * @param {bool} [params.unifiedAccount] set to true for canceling unified account orders
+     * @param {boolean} [params.stock] select the stock account when no symbol is supplied
      * @returns An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */ async cancelOrder(id, symbol = undefined, params = {}) {
         if (this.markets === undefined) {
@@ -369691,6 +372237,19 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
+        }
+        if (this.isGateStock(market) || symbol === undefined && this.safeBool(params, 'stock', false)) {
+            if (this.safeBool2(params, 'trigger', 'stop', false)) {
+                throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' cancelOrder() does not support stock trigger orders');
+            }
+            const response = await this.privateStockDeleteOrdersOrderId({
+                'order_id': id
+            });
+            return this.safeOrder({
+                'id': id,
+                'symbol': symbol,
+                'info': response
+            }, market);
         }
         const trigger = this.safeBoolN(params, [
             'is_stop_order',
@@ -369835,14 +372394,20 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
+        if (this.isGateStock(market) || symbol === undefined && this.safeBool(params, 'stock', false)) {
+            throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' cancelOrders() does not support stocks, use cancelOrder() for each order');
+        }
         let defaultSettle = undefined;
         if (market === undefined) {
             defaultSettle = 'usdt';
         } else {
-            defaultSettle = this.safeString(market, 'settle');
+            defaultSettle = this.safeString(market, 'settleId');
         }
         const settle = this.safeStringLower(params, 'settle', defaultSettle);
         const [type, paramsMarketType] = this.handleMarketTypeAndParams('cancelOrders', market, params);
+        if (type !== 'spot' && type !== 'swap') {
+            throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' cancelOrders() only supports spot and swap markets');
+        }
         const isSpot = type === 'spot';
         if (isSpot && symbol === undefined) {
             throw new _base_errors_js__rspack_import_2.ArgumentsRequired(this.id + ' cancelOrders requires a symbol argument for spot markets');
@@ -369870,7 +372435,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
             finalList.push(this.safeString(ids, i, ''));
         }
         const response = await this.privateFuturesPostSettleBatchCancelOrders(finalList);
-        return this.parseOrders(response);
+        return this.parseGateBatchOrders(response, true);
     }
     /**
      * @method
@@ -369892,6 +372457,9 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
             const order = this.safeDict(orders, i);
             const symbol = this.safeString(order, 'symbol');
             const market = this.market(symbol);
+            if (this.isGateStock(market)) {
+                throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' cancelOrdersForSymbols() does not support stocks');
+            }
             if (!market['spot']) {
                 throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' cancelOrdersForSymbols() supports only spot markets');
             }
@@ -369911,7 +372479,22 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         //     }
         // ]
         //
-        return this.parseOrders(response);
+        return this.parseGateBatchOrders(response, true);
+    }
+    /**
+     * @ignore
+     * @description preserve batch result order and normalize successful cancellation acknowledgements
+     */ parseGateBatchOrders(response, canceled) {
+        const orders = [];
+        for(let i = 0; i < response.length; i++){
+            const item = this.safeDict(response, i, {});
+            const order = this.parseOrder(item);
+            if (canceled && this.safeBool(item, 'succeeded', false)) {
+                order['status'] = 'canceled';
+            }
+            orders.push(order);
+        }
+        return orders;
     }
     /**
      * @method
@@ -369924,9 +372507,11 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
      * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-all-orders-with-open-status-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-all-auto-orders-3
      * @see https://www.gate.com/docs/developers/apiv4/en/#cancel-all-orders-with-open-status-3
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string} [symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.unifiedAccount] set to true for canceling unified account orders
+     * @param {boolean} [params.stock] cancel all orders in the stock account when no symbol is supplied
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */ async cancelAllOrders(symbol = undefined, params = {}) {
         if (this.markets === undefined) {
@@ -369936,6 +372521,18 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
+        }
+        if (this.isGateStock(market)) {
+            // Gate's stock bulk cancel endpoint cannot be scoped to one symbol.
+            throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' cancelAllOrders() cannot cancel stocks by symbol');
+        }
+        if (symbol === undefined && this.safeBool(params, 'stock', false)) {
+            const filters = this.omit(params, 'stock');
+            if (Object.keys(filters).length > 0) {
+                throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' stock order cancellation cannot be filtered');
+            }
+            await this.privateStockDeleteOrders();
+            return [];
         }
         const trigger = this.safeBool2(params, 'stop', 'trigger');
         const paramsOmitted = this.omit(params, [
@@ -370318,6 +372915,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-single-position-information
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-single-position-information-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-specified-contract-position
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string} symbol unified market symbol of the market the position is held in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
@@ -370326,6 +372924,16 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        if (this.isGateStock(market)) {
+            const holdings = await this.fetchPositions([
+                symbol
+            ], params);
+            const count = holdings.length;
+            if (count === 0) {
+                throw new _base_errors_js__rspack_import_2.NullResponse(this.id + ' fetchPosition() no stock holding for ' + symbol);
+            }
+            return holdings[0];
+        }
         if (!market['contract']) {
             throw new _base_errors_js__rspack_import_2.BadRequest(this.id + ' fetchPosition() supports contract markets only');
         }
@@ -370412,10 +373020,12 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-user-position-list
      * @see https://www.gate.com/docs/developers/apiv4/en/#get-user-position-list-2
      * @see https://www.gate.com/docs/developers/apiv4/en/#list-user-s-positions-of-specified-underlying
+     * @see https://www.gate.com/docs/developers/apiv4/en/stock/
      * @param {string[]|undefined} symbols Not used by gate, but parsed internally by CCXT
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.settle] 'btc' or 'usdt' - settle currency for perpetual swap and future - default="usdt" for swap and "btc" for future
      * @param {string} [params.type] swap, future or option, if not provided this.options['defaultType'] is used
+     * @param {boolean} [params.stock] query the stock account
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */ async fetchPositions(symbols = undefined, params = {}) {
         if (this.markets === undefined) {
@@ -370428,6 +373038,45 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
             if (symbolsLength > 0) {
                 market = this.market(symbolsNormalized[0]);
             }
+        }
+        if (this.isGateStock(market) || market === undefined && this.safeBool(params, 'stock', false)) {
+            const stockRequest = this.omit(params, 'stock');
+            if (symbolsNormalized !== undefined) {
+                const count = symbolsNormalized.length;
+                if (count === 1 && market !== undefined) {
+                    stockRequest['symbol'] = market['id'];
+                }
+            }
+            const holdings = await this.privateStockGetPositions(stockRequest);
+            const stockData = this.safeDict(holdings, 'data', {});
+            const rows = this.safeList(stockData, 'list', []);
+            const positions = [];
+            for(let i = 0; i < rows.length; i++){
+                const row = this.safeDict(rows, i, {});
+                const base = this.gateStockBase(row);
+                const quote = this.safeString(row, 'quote_currency');
+                if (base === undefined || quote === undefined) {
+                    continue;
+                }
+                const stockSymbol = base + '/' + quote;
+                if (symbolsNormalized !== undefined && !this.inArray(stockSymbol, symbolsNormalized)) {
+                    continue;
+                }
+                const volume = this.safeString(row, 'volume');
+                const side = _base_Precise_js__rspack_import_3/* .Precise.stringLt */.Y.stringLt(volume, '0') ? 'short' : 'long';
+                positions.push(this.safePosition({
+                    'symbol': stockSymbol,
+                    'timestamp': this.safeInteger(holdings, 'timestamp'),
+                    'side': side,
+                    'contracts': this.parseNumber(_base_Precise_js__rspack_import_3/* .Precise.stringAbs */.Y.stringAbs(volume)),
+                    'contractSize': 1,
+                    'entryPrice': this.safeNumber(row, 'avg_cost_price'),
+                    'markPrice': this.safeNumber(row, 'last_price'),
+                    'unrealizedPnl': this.safeNumber(row, 'position_pnl'),
+                    'info': row
+                }));
+            }
+            return positions;
         }
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchPositions', market, params);
         let type = marketType;
@@ -370988,17 +373637,38 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         }
         return this.milliseconds() - timeDifference;
     }
+    /**
+     * @ignore
+     * @description Gate requires unquoted int64 ids that can exceed JavaScript's safe integer range
+     */ gateAmendmentJson(request) {
+        const orderId = this.safeString(request, 'order_id', '');
+        const digits = '0123456789';
+        if (orderId === '' || orderId.startsWith('0')) {
+            throw new _base_errors_js__rspack_import_2.InvalidOrder(this.id + ' requires a positive numeric order id');
+        }
+        for(let i = 0; i < orderId.length; i++){
+            if (digits.indexOf(orderId.slice(i, i + 1)) < 0) {
+                throw new _base_errors_js__rspack_import_2.InvalidOrder(this.id + ' requires a numeric order id');
+            }
+        }
+        const fields = this.json(this.omit(request, 'order_id'));
+        const suffix = fields === '{}' ? '}' : ',' + fields.slice(1);
+        return '{"order_id":' + orderId + suffix;
+    }
     sign(path, api = [], method = 'GET', params = {}) {
         const authentication = api[0]; // public, private
         const type = api[1]; // spot, margin, future, delivery
         let query = this.omit(params, this.extractParams(path));
+        if (!Array.isArray(params) && 'stock' in params) {
+            query = this.omit(query, 'stock');
+        }
         let pathImploded = '';
         let bodyJson = undefined;
         let signedHeaders = undefined;
         const containsSettle = path.indexOf('settle') > -1;
-        if (containsSettle && path.endsWith('batch_cancel_orders')) {
+        if (containsSettle && (path.endsWith('batch_cancel_orders') || path.endsWith('batch_amend_orders'))) {
             // special case where we need to extract the settle from the path
-            // but the body is an array of strings
+            // keep the settlement currency out of the batch body
             const settle = this.safeDict(params, 0);
             pathImploded = this.implodeParams(path, settle);
             // remove the first element from params
@@ -371023,6 +373693,13 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         const baseUrl = this.safeString(this.urls['api'][authentication], type);
         if (baseUrl === undefined) {
             throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' does not have a testnet for the ' + type + ' market type.');
+        }
+        let timeUnit = undefined;
+        if (type === 'futures' && (path === '{settle}/trades' || path === '{settle}/my_trades' || path === '{settle}/my_trades_timerange')) {
+            timeUnit = this.safeString(query, 'timeUnit');
+            if (timeUnit !== undefined) {
+                query = this.omit(query, 'timeUnit');
+            }
         }
         let url = baseUrl + entirePath;
         if (authentication === 'public') {
@@ -371063,7 +373740,19 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
                     url += '?' + queryString;
                 }
                 query = this.omit(query, 'query');
-                bodyJson = this.json(query);
+                if (path.endsWith('batch_amend_orders')) {
+                    const amendments = this.arraySlice(query, 0);
+                    const items = [];
+                    for(let i = 0; i < amendments.length; i++){
+                        items.push(this.gateAmendmentJson(this.safeDict(amendments, i, {})));
+                    }
+                    bodyJson = '[' + items.join(',') + ']';
+                } else if (path.endsWith('price_orders/amend/{order_id}')) {
+                    query['order_id'] = this.safeString(params, 'order_id');
+                    bodyJson = this.gateAmendmentJson(query);
+                } else {
+                    bodyJson = this.json(query);
+                }
             }
             const bodyPayload = bodyJson === undefined ? '' : bodyJson;
             const bodySignature = this.hash(this.encode(bodyPayload), _noble_hashes_sha2_js__rspack_import_4/* .sha512 */.Zf);
@@ -371094,6 +373783,9 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
                 headersResolved = {};
             }
             headersResolved['X-Gate-Size-Decimal'] = '1';
+            if (timeUnit !== undefined) {
+                headersResolved['timeUnit'] = timeUnit;
+            }
         }
         const bodyResolved = bodyJson;
         return {
@@ -372574,7 +375266,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
         //    {"user_id":10406147,"id":"id","succeeded":false,"message":"INVALID_PROTOCOL","label":"INVALID_PROTOCOL"}
         //
         const label = this.safeString(response, 'label');
-        if (label !== undefined) {
+        if (label !== undefined && label !== '') {
             const feedback = this.id + ' ' + body;
             this.throwExactlyMatchedException(this.exceptions['exact'], label, feedback);
             throw new _base_errors_js__rspack_import_2.ExchangeError(feedback);
@@ -584451,6 +587143,7 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
             'urls': {
                 'api': {
                     'ws': 'wss://ws.gate.io/v4',
+                    'stockWs': 'wss://api.gateio.ws/ws/crossex/public',
                     'spot': 'wss://api.gateio.ws/ws/v4/',
                     'swap': {
                         'usdt': 'wss://fx-ws.gateio.ws/v4/ws/usdt',
@@ -585165,6 +587858,7 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
     /**
      * @method
      * @name gate#watchTicker
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
      * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
      * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -585187,6 +587881,7 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
     /**
      * @method
      * @name gate#watchTickers
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
      * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
      * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -585202,6 +587897,7 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
     /**
      * @method
      * @name gate#unWatchTicker
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
      * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
      * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -585217,6 +587913,7 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
     /**
      * @method
      * @name gate#unWatchTickers
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
      * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
      * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
@@ -585253,6 +587950,7 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
     /**
      * @method
      * @name gate#watchBidsAsks
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#order-book-channel
      * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
@@ -585268,6 +587966,7 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
     /**
      * @method
      * @name gate#unWatchBidsAsks
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
      * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
      * @description unWatches best bid & ask for symbols
@@ -585306,11 +588005,12 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
         const [callerMethodNameOption, paramsCallerMethodName] = this.handleParamString(params, 'callerMethodName', callerMethodName);
         const symbolsNormalized = this.marketSymbols(symbols, undefined, false);
         const market = this.market(symbolsNormalized[0]);
-        const messageType = this.getTypeByMarket(market);
-        const marketIds = this.marketIds(symbolsNormalized);
+        const stock = this.isGateStock(market);
+        const marketIds = this.wsMarketIds(symbolsNormalized, stock);
         const [channelName, paramsMethod] = this.handleOptionStringAndParams(paramsCallerMethodName, callerMethodNameOption, 'method', '');
         const url = this.getUrlByMarket(market);
-        const channel = messageType + '.' + channelName;
+        const stockChannel = channelName === 'book_ticker' ? 'order_book_1' : 'ticker';
+        const channel = stock ? stockChannel : this.getTypeByMarket(market) + '.' + channelName;
         if (callerMethodNameOption === undefined) {
             throw new _base_errors_js__rspack_import_1.ArgumentsRequired(this.id + ' requires a callerMethodName argument');
         }
@@ -585356,11 +588056,12 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
         }
         const symbolsNormalized = this.marketSymbols(symbols, undefined, false);
         const market = this.market(symbolsNormalized[0]);
-        const messageType = this.getTypeByMarket(market);
-        const marketIds = this.marketIds(symbolsNormalized);
+        const stock = this.isGateStock(market);
+        const marketIds = this.wsMarketIds(symbolsNormalized, stock);
         const [channelName, paramsMethod] = this.handleOptionStringAndParams(params, callerMethodName, 'method', '');
         const url = this.getUrlByMarket(market);
-        const channel = messageType + '.' + channelName;
+        const stockChannel = channelName === 'book_ticker' ? 'order_book_1' : 'ticker';
+        const channel = stock ? stockChannel : this.getTypeByMarket(market) + '.' + channelName;
         const subMessageHashes = [];
         const messageHashes = [];
         for(let i = 0; i < symbolsNormalized.length; i++){
@@ -585441,7 +588142,7 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         const symbolsNormalized = this.marketSymbols(symbols);
-        const marketIds = this.marketIds(symbolsNormalized);
+        const marketIds = this.wsMarketIds(symbolsNormalized, false);
         const market = this.market(symbolsNormalized[0]);
         const messageType = this.getTypeByMarket(market);
         const channel = messageType + '.trades';
@@ -585472,7 +588173,7 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         const symbolsNormalized = this.marketSymbols(symbols);
-        const marketIds = this.marketIds(symbolsNormalized);
+        const marketIds = this.wsMarketIds(symbolsNormalized, false);
         const market = this.market(symbolsNormalized[0]);
         const messageType = this.getTypeByMarket(market);
         const channel = messageType + '.trades';
@@ -585551,6 +588252,7 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
     /**
      * @method
      * @name gate#watchOHLCV
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.com/docs/developers/apiv4/ws/en/#candlesticks-channel
      * @see https://www.gate.com/docs/developers/futures/ws/en/#candlesticks-api
      * @see https://www.gate.com/docs/developers/delivery/ws/en/#candlesticks-api
@@ -585570,14 +588272,27 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
         const symbolValue = market['symbol'];
         const marketId = this.safeString(market, 'id', '');
         const interval = this.safeString(this.timeframes, timeframe, timeframe);
-        const messageType = this.getTypeByMarket(market);
-        const channel = messageType + '.candlesticks';
-        const messageHash = 'candles:' + interval + ':' + market['symbol'];
-        const url = this.getUrlByMarket(market);
-        const payload = [
+        const stock = this.isGateStock(market);
+        if (stock && !this.inArray(interval, [
+            '1m',
+            '5m',
+            '15m',
+            '30m',
+            '1h',
+            '4h',
+            '1d'
+        ])) {
+            throw new _base_errors_js__rspack_import_1.NotSupported(this.id + ' unsupported stock timeframe ' + timeframe);
+        }
+        const channel = stock ? 'kline_' + interval : this.getTypeByMarket(market) + '.candlesticks';
+        const payload = stock ? [
+            this.stockWsId(market)
+        ] : [
             interval,
             marketId
         ];
+        const messageHash = 'candles:' + interval + ':' + market['symbol'];
+        const url = this.getUrlByMarket(market);
         const ohlcv = await this.subscribePublic(url, messageHash, payload, channel, params);
         let limitResolved = limit;
         if (this.newUpdates) {
@@ -585588,6 +588303,7 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
     /**
      * @method
      * @name gate#unWatchOHLCV
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/ // stocks and ETFs
      * @see https://www.gate.com/docs/developers/apiv4/ws/en/#candlesticks-channel
      * @see https://www.gate.com/docs/developers/futures/ws/en/#candlesticks-api
      * @see https://www.gate.com/docs/developers/delivery/ws/en/#candlesticks-api
@@ -585604,8 +588320,25 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
         const symbolValue = market['symbol'];
         const marketId = this.safeString(market, 'id', '');
         const interval = this.safeString(this.timeframes, timeframe, timeframe);
-        const messageType = this.getTypeByMarket(market);
-        const channel = messageType + '.candlesticks';
+        const stock = this.isGateStock(market);
+        if (stock && !this.inArray(interval, [
+            '1m',
+            '5m',
+            '15m',
+            '30m',
+            '1h',
+            '4h',
+            '1d'
+        ])) {
+            throw new _base_errors_js__rspack_import_1.NotSupported(this.id + ' unsupported stock timeframe ' + timeframe);
+        }
+        const channel = stock ? 'kline_' + interval : this.getTypeByMarket(market) + '.candlesticks';
+        const payload = stock ? [
+            this.stockWsId(market)
+        ] : [
+            interval,
+            marketId
+        ];
         const subMessageHash = 'candles:' + interval + ':' + symbolValue;
         const messageHash = 'unsubscribe:candles:' + interval + ':' + symbolValue;
         const url = this.getUrlByMarket(market);
@@ -585615,10 +588348,7 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
             'time': this.seconds(),
             'channel': channel,
             'event': 'unsubscribe',
-            'payload': [
-                interval,
-                marketId
-            ]
+            'payload': payload
         };
         // mirrors the subscription shape base cleanCache() expects for ohlcv
         // (same pattern as binance unWatchOHLCVForSymbols), so the ohlcvs
@@ -585774,6 +588504,9 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
             market = this.market(symbol);
             marketId = this.safeString(market, 'id', '');
         }
+        if (this.isGateStock(market) || this.safeBool(params, 'stock', false)) {
+            throw new _base_errors_js__rspack_import_1.NotSupported(this.id + ' watchMyTrades does not support native stocks');
+        }
         const [type, paramsMarketType] = this.handleMarketTypeAndParams('watchMyTrades', market, params);
         const [subType, paramsSubType] = this.handleSubTypeAndParams('watchMyTrades', market, paramsMarketType);
         const messageType = this.getSupportedMapping(type, {
@@ -585865,6 +588598,9 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
      */ async watchBalance(params = {}) {
         if (this.markets === undefined) {
             await this.loadMarkets();
+        }
+        if (this.safeBool(params, 'stock', false)) {
+            throw new _base_errors_js__rspack_import_1.NotSupported(this.id + ' watchBalance does not support native stocks');
         }
         const [type, paramsMarketType] = this.handleMarketTypeAndParams('watchBalance', undefined, params);
         const [subType, paramsSubType] = this.handleSubTypeAndParams('watchBalance', undefined, paramsMarketType);
@@ -586002,6 +588738,9 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
         ];
         if (!this.isEmpty(symbolsNormalized)) {
             market = this.getMarketFromSymbols(symbolsNormalized);
+        }
+        if (this.isGateStock(market) || this.safeBool(params, 'stock', false)) {
+            throw new _base_errors_js__rspack_import_1.NotSupported(this.id + ' watchPositions does not support native stocks');
         }
         const [marketType, marketQuery] = this.handleMarketTypeAndParams('watchPositions', market, params);
         let query = marketQuery;
@@ -586189,6 +588928,9 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
         }
         let type = undefined;
         let query = undefined;
+        if (this.isGateStock(market) || this.safeBool(params, 'stock', false)) {
+            throw new _base_errors_js__rspack_import_1.NotSupported(this.id + ' watchOrders does not support native stocks');
+        }
         [type, query] = this.handleMarketTypeAndParams('watchOrders', market, params);
         const typeId = this.getSupportedMapping(type, {
             'spot': 'spot',
@@ -586363,6 +589105,9 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
         const market = this.getMarketFromSymbols(symbolsNormalized);
         let type = undefined;
         let query = undefined;
+        if (this.isGateStock(market) || this.safeBool(params, 'stock', false)) {
+            throw new _base_errors_js__rspack_import_1.NotSupported(this.id + ' watchMyLiquidationsForSymbols does not support native stocks');
+        }
         [type, query] = this.handleMarketTypeAndParams('watchMyLiquidationsForSymbols', market, params);
         const typeId = this.getSupportedMapping(type, {
             'future': 'futures',
@@ -586694,6 +589439,99 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
             }
         }
     }
+    /**
+     * @ignore
+     * @description route public CrossEx updates and acknowledgments by the full stock identifier
+     * @see https://www.gate.com/docs/developers/crossex/ws/en/
+     */ handleStockMessage(client, message) {
+        const event = this.safeString(message, 'event');
+        const channel = this.safeString(message, 'channel', '');
+        const candle = channel.startsWith('kline_');
+        const interval = this.safeString(channel.split('_'), 1, '');
+        const result = this.safeDict(message, 'result', {});
+        const failed = this.safeDict(message, 'error') !== undefined || this.safeString(result, 'status') === 'fail';
+        const marketId = this.safeString(result, 's', '');
+        const ids = this.safeList(message, 'payload', [
+            marketId
+        ]);
+        // CrossEx echoes the payload instead of the request id on unsubscribe.
+        for(let i = 0; i < ids.length; i++){
+            const stockId = this.safeString(ids, i, '');
+            const ticker = this.safeString(stockId.split('_'), 2);
+            const market = this.safeMarket(ticker, undefined, undefined, 'spot');
+            if (!this.isGateStock(market) || this.stockWsId(market) !== stockId) {
+                continue;
+            }
+            const symbol = market['symbol'];
+            const bidAsk = channel === 'order_book_1';
+            let prefix = bidAsk ? 'bidask' : 'ticker';
+            if (candle) {
+                prefix = 'candles:' + interval;
+            }
+            const hash = prefix + ':' + symbol;
+            if (failed) {
+                // CrossEx refusals have no request id. Only reject the named subscription.
+                const failedHash = event === 'unsubscribe' ? 'unsubscribe:' + hash : hash;
+                if (!(failedHash in client.subscriptions) && !(failedHash in client.futures)) {
+                    continue;
+                }
+                if (failedHash in client.subscriptions) {
+                    delete client.subscriptions[failedHash];
+                }
+                client.reject(new _base_errors_js__rspack_import_1.ExchangeError(this.json(message)), failedHash);
+                continue;
+            }
+            if (event === 'unsubscribe') {
+                const unsubHash = 'unsubscribe:' + hash;
+                const subscription = this.safeDict(client.subscriptions, unsubHash);
+                this.cleanUnsubscription(client, hash, unsubHash);
+                this.cleanCache(subscription);
+            } else if (event === 'update') {
+                if (candle) {
+                    const byTimeframe = this.safeDict(this.ohlcvs, symbol, {});
+                    if (!(interval in byTimeframe)) {
+                        const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
+                        this.ohlcvs[symbol] = byTimeframe;
+                        this.ohlcvs[symbol][interval] = new _base_ws_Cache_js__rspack_import_2/* .ArrayCacheByTimestamp */.TG(limit);
+                    }
+                    const cache = this.ohlcvs[symbol][interval];
+                    cache.append([
+                        this.safeInteger(result, 't'),
+                        this.safeNumber(result, 'o'),
+                        this.safeNumber(result, 'h'),
+                        this.safeNumber(result, 'l'),
+                        this.safeNumber(result, 'c'),
+                        this.safeNumber(result, 'v')
+                    ]);
+                    client.resolve(cache, hash);
+                } else {
+                    const timestamp = this.safeInteger(result, 'ts');
+                    const bids = this.safeList(result, 'b', []);
+                    const asks = this.safeList(result, 'a', []);
+                    const bid = this.safeList(bids, 0, []);
+                    const ask = this.safeList(asks, 0, []);
+                    const parsed = this.safeTicker({
+                        'symbol': symbol,
+                        'timestamp': timestamp,
+                        'datetime': this.iso8601(timestamp),
+                        'open': this.safeString(result, 'o'),
+                        'high': this.safeString(result, 'h'),
+                        'low': this.safeString(result, 'l'),
+                        'last': this.safeString(result, 'lp'),
+                        'bid': this.safeString(bid, 0, this.safeString(result, 'bp')),
+                        'ask': this.safeString(ask, 0, this.safeString(result, 'ap')),
+                        'info': result
+                    }, market);
+                    if (bidAsk) {
+                        this.bidsasks[symbol] = parsed;
+                    } else {
+                        this.tickers[symbol] = parsed;
+                    }
+                    client.resolve(parsed, hash);
+                }
+            }
+        }
+    }
     handleMessage(client, message) {
         //
         // subscribe
@@ -586784,6 +589622,10 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
         //        ]
         //    }
         //
+        if (client.url === this.safeString(this.urls['api'], 'stockWs')) {
+            this.handleStockMessage(client, message);
+            return;
+        }
         if (this.handleErrorMessage(client, message) === true) {
             return;
         }
@@ -586840,7 +589682,47 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
             }
         }
     }
+    /**
+     * @ignore
+     * @description CrossEx uses the USDT suffix even when prices are in the native listing currency
+     */ stockWsId(market) {
+        const info = this.safeDict(market, 'info', {});
+        const exchangeCode = this.safeStringUpper(info, 'exchange', '');
+        if (!this.inArray(exchangeCode, [
+            'US',
+            'HK',
+            'KR',
+            'JP'
+        ])) {
+            throw new _base_errors_js__rspack_import_1.NotSupported(this.id + ' CrossEx does not support ' + exchangeCode);
+        }
+        const product = this.safeStringUpper(market, 'product', 'STOCK');
+        const marketId = this.safeString(market, 'id', '');
+        return exchangeCode + '_' + product + '_' + marketId + '_USDT';
+    }
+    /**
+     * @ignore
+     * @description a single subscription cannot span the spot and CrossEx sockets
+     */ wsMarketIds(symbols, stock) {
+        const ids = [];
+        for(let i = 0; i < symbols.length; i++){
+            const market = this.market(symbols[i]);
+            if (this.isGateStock(market) !== stock) {
+                throw new _base_errors_js__rspack_import_1.NotSupported(this.id + ' use a separate stock ticker, bid/ask or OHLCV subscription');
+            }
+            const marketId = stock ? this.stockWsId(market) : this.safeString(market, 'id', '');
+            ids.push(marketId);
+        }
+        return ids;
+    }
     getUrlByMarket(market) {
+        if (this.isGateStock(market)) {
+            const url = this.safeString(this.urls['api'], 'stockWs');
+            if (url === undefined) {
+                throw new _base_errors_js__rspack_import_1.NotSupported(this.id + ' stock streams are unavailable in sandbox mode');
+            }
+            return url;
+        }
         const marketType = this.safeString(market, 'type');
         if (this.safeBool(market, 'contract', false)) {
             const settleKey = this.safeBool(market, 'linear', false) ? 'usdt' : 'btc';
@@ -586851,6 +589733,9 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
         return spotUrl;
     }
     getTypeByMarket(market) {
+        if (this.isGateStock(market)) {
+            throw new _base_errors_js__rspack_import_1.NotSupported(this.id + ' only ticker, bid/ask and OHLCV streams support native stocks');
+        }
         if (this.safeBool(market, 'spot', false)) {
             return 'spot';
         } else if (this.safeBool(market, 'option', false)) {
