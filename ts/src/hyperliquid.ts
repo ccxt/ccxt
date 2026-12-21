@@ -1931,15 +1931,19 @@ export default class hyperliquid extends Exchange {
         }
         const domain = this.safeDict (typedData, 'domain');
         const allTypes = this.safeDict (typedData, 'types');
-        const messageTypes = this.omit (allTypes, 'EIP712Domain');
         const primaryType = this.safeString (typedData, 'primaryType');
-        const message = this.extend ({}, this.safeDict (typedData, 'message'));
+        const originalMessage = this.safeDict (typedData, 'message');
+        if ((domain === undefined) || (allTypes === undefined) || (primaryType === undefined) || (originalMessage === undefined)) {
+            throw new BadRequest (this.id + ' signTypedDataWithPrivateKey() requires domain, types, primaryType and message');
+        }
+        const messageTypes = this.omit (allTypes, 'EIP712Domain');
+        const message = this.extend ({}, originalMessage);
         const fields = this.safeList (messageTypes, primaryType, []);
         const fieldsLength = fields.length;
         for (let i = 0; i < fieldsLength; i++) {
-            const field = fields[i];
-            if (field['type'] === 'bytes32') {
-                const fieldName = field['name'];
+            const field: Dict = fields[i];
+            if (this.safeString (field, 'type') === 'bytes32') {
+                const fieldName = this.safeString (field, 'name', '');
                 const fieldValue = this.safeString (message, fieldName);
                 message[fieldName] = this.base16ToBinary (this.remove0xPrefix (fieldValue));
             }
@@ -1969,9 +1973,8 @@ export default class hyperliquid extends Exchange {
      * @returns {object} the signature as { r, s, v } with v normalised to 27 or 28
      */
     parseEthSignature (signature: string): Dict {
-        const sigHex = this.remove0xPrefix (signature);
-        const sigLength = sigHex.length;
-        if (sigLength !== 130) {
+        const sigHex: string = this.remove0xPrefix (signature);
+        if (sigHex.length !== 130) {
             throw new BadRequest (this.id + ' parseEthSignature() expects a 65-byte hex signature');
         }
         const rHex = sigHex.slice (0, 64);
@@ -5204,36 +5207,38 @@ export default class hyperliquid extends Exchange {
         const vaultAddressOption = this.handleOptionStringAndParams (params, 'withdraw', 'vaultAddress')[0];
         const vaultAddress: Str = this.formatVaultAddress (vaultAddressOption);
         const nonce = this.incrementingNonce ();
-        let action: Dict = {};
-        let sig: Dict;
         if (vaultAddress !== undefined) {
-            action = {
+            const vaultAction: Dict = {
                 'type': 'vaultTransfer',
                 'vaultAddress': '0x' + vaultAddress,
                 'isDeposit': false,
                 // like subAccountTransfer, vaultTransfer takes an integer amount of micro-USD (usd * 1e6)
                 'usd': this.parseToInt (Precise.stringMul (this.numberToString (amount), '1000000')),
             };
-            sig = await this.l1ActionSignature (action, nonce);
-        } else {
-            const isSandboxMode = this.safeBool (this.options, 'sandboxMode', false);
-            const hyperliquidChain = (isSandboxMode) ? 'Testnet' : 'Mainnet';
-            const payload: Dict = {
-                'hyperliquidChain': hyperliquidChain,
-                'destination': address,
-                'amount': this.numberToString (amount),
-                'time': nonce,
+            const vaultSignature = await this.l1ActionSignature (vaultAction, nonce);
+            const vaultRequest: Dict = {
+                'action': vaultAction,
+                'nonce': nonce,
+                'signature': vaultSignature,
             };
-            sig = await this.buildWithdrawSig (payload);
-            action = {
-                'hyperliquidChain': payload['hyperliquidChain'],
-                'signatureChainId': this.signatureChainIdHex (),
-                'destination': address,
-                'amount': this.numberToString (amount),
-                'time': nonce,
-                'type': 'withdraw3',
-            };
+            const vaultResponse = await this.privatePostExchange (vaultRequest);
+            return this.parseTransaction (vaultResponse);
         }
+        const payload: Dict = {
+            'hyperliquidChain': this.hyperliquidChainName (),
+            'destination': address,
+            'amount': this.numberToString (amount),
+            'time': nonce,
+        };
+        const sig = await this.buildWithdrawSig (payload);
+        const action: Dict = {
+            'hyperliquidChain': payload['hyperliquidChain'],
+            'signatureChainId': this.signatureChainIdHex (),
+            'destination': address,
+            'amount': this.numberToString (amount),
+            'time': nonce,
+            'type': 'withdraw3',
+        };
         const request: Dict = {
             'action': action,
             'nonce': nonce,
