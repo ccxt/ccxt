@@ -4424,7 +4424,7 @@ class BaseExchange {
             $this->set_sandbox_mode(true);
         }
         // compatibility for sandbox/testnet options in userConfig
-        if (($this->safe_bool($userConfig, 'sandbox', false)) || ($this->safe_bool($userConfig, 'testnet', false))) {
+        if ($this->safe_bool($userConfig, 'sandbox', false) || $this->safe_bool($userConfig, 'testnet', false)) {
             $this->set_sandbox_mode(true);
         }
     }

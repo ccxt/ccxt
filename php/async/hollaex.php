@@ -623,6 +623,11 @@ class hollaex extends Exchange {
             $networkId = $networkIds[$j];
             $networkEntry = $this->safe_dict($rawNetworks, $networkId);
             $networkCode = $this->network_id_to_code($networkId, $code);
+            // tokens can pay the withdrawal fee in the network coin (link on eth pays eth)
+            $networkFee = null;
+            if ($this->safe_string($networkEntry, 'symbol') === $id) {
+                $networkFee = $this->safe_number($networkEntry, 'value');
+            }
             if ($networkCode !== null) {
                 $networks[$networkCode] = array(
                     'id' => $networkId,
@@ -630,7 +635,7 @@ class hollaex extends Exchange {
                     'active' => $this->safe_bool($networkEntry, 'active'),
                     'deposit' => null,
                     'withdraw' => null,
-                    'fee' => $this->safe_number($networkEntry, 'value'),
+                    'fee' => $networkFee,
                     'precision' => null,
                     'limits' => array(
                         'withdraw' => array(
@@ -2243,7 +2248,10 @@ class hollaex extends Exchange {
                     throw new ArgumentsRequired($this->id . ' requires a networkCode argument');
                 }
                 $networkCodeUpper = strtoupper($networkCode); // default to the upper case network code
-                $withdrawalFee = $this->safe_number($value, 'value');
+                $withdrawalFee = null;
+                if ($currencyId === $this->safe_string($fee, 'symbol')) {
+                    $withdrawalFee = $this->safe_number($value, 'value');
+                }
                 $networks[$networkCodeUpper] = array(
                     'deposit' => null,
                     'withdraw' => $withdrawalFee,

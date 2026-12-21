@@ -1554,6 +1554,7 @@ class hyperliquid extends Exchange {
         //     {
         //         "prevDayPx": "3400.5",
         //         "dayNtlVlm": "511297257.47936022",
+        //         "dayBaseVlm": "147553.4718",
         //         "markPx": "3464.7",
         //         "midPx": "3465.05",
         //         "oraclePx": "3460.1", // only in swap
@@ -1578,7 +1579,10 @@ class hyperliquid extends Exchange {
             'last' => $this->safe_number($ticker, 'price'),
             'bid' => $this->safe_number($bidAsk, 0),
             'ask' => $this->safe_number($bidAsk, 1),
+            'baseVolume' => $this->safe_number($ticker, 'dayBaseVlm'),
             'quoteVolume' => $this->safe_number($ticker, 'dayNtlVlm'),
+            'markPrice' => $this->safe_number($ticker, 'markPx'),
+            'indexPrice' => $this->safe_number($ticker, 'oraclePx'),
             'info' => $ticker,
         ), $marketResolved);
     }
