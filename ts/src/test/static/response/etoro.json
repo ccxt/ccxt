@@ -2901,6 +2901,241 @@
                 }
             },
             {
+                "description": "market buy rejected by the order lookup throws InvalidOrder",
+                "method": "createOrder",
+                "input": [
+                    "SAP.DE/EUR",
+                    "market",
+                    "buy",
+                    0.07,
+                    null,
+                    {
+                        "cost": 15
+                    }
+                ],
+                "exception": "InvalidOrder",
+                "httpResponseByUrl": {
+                    "execution/orders": {
+                        "token": "6332403b-9b33-4270-bb80-542b3320f2c0",
+                        "orderId": 401067510,
+                        "referenceId": "ea385c9a-37ea-4060-80de-67d59af332eb"
+                    },
+                    "orders:lookup": {
+                        "accountId": 11111111,
+                        "gcid": 33333333,
+                        "portfolioId": 0,
+                        "orderId": 401067510,
+                        "action": "open",
+                        "transaction": "buy",
+                        "type": "mkt",
+                        "etoroOrderTypeId": 17,
+                        "status": {
+                            "id": 4,
+                            "name": "Rejected",
+                            "errorCode": 720,
+                            "errorMessage": "Error opening position - Initial Leveraged Position Amount is under the minimum"
+                        },
+                        "asset": {
+                            "symbol": "SAP.DE",
+                            "instrumentId": 1202,
+                            "currency": "EUR",
+                            "settlementType": "REAL",
+                            "leverage": 1,
+                            "side": "long"
+                        },
+                        "orderCurrency": "usd",
+                        "requestedAmount": 15,
+                        "requestedUnits": 0.070177,
+                        "requestedContracts": 0.070177,
+                        "frozenAmount": 0,
+                        "openStopLossRate": 0.01,
+                        "openTakeProfitRate": 0,
+                        "stopLossType": "fixed",
+                        "totalCosts": 0,
+                        "positionsToClose": [],
+                        "positionExecutions": [],
+                        "requestTime": "2026-11-27T15:51:12.87Z",
+                        "lastUpdate": "2026-11-27T15:51:12.963Z",
+                        "openActionType": "customer",
+                        "requestType": "byAmount"
+                    }
+                },
+                "parsedResponse": null
+            },
+            {
+                "description": "market buy partly filled then rejected returns the order with its fill",
+                "method": "createOrder",
+                "input": [
+                    "SAP.DE/EUR",
+                    "market",
+                    "buy",
+                    0.07,
+                    null,
+                    {
+                        "cost": 15
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "execution/orders": {
+                        "token": "6332403b-9b33-4270-bb80-542b3320f2c1",
+                        "orderId": 397023352,
+                        "referenceId": "ea385c9a-37ea-4060-80de-67d59af332ec"
+                    },
+                    "orders:lookup": {
+                        "accountId": 11111111,
+                        "gcid": 33333333,
+                        "portfolioId": 0,
+                        "orderId": 397023352,
+                        "action": "open",
+                        "transaction": "buy",
+                        "type": "mkt",
+                        "etoroOrderTypeId": 17,
+                        "status": {
+                            "id": 10,
+                            "name": "RejectedPartiallyFilled",
+                            "errorCode": 0
+                        },
+                        "asset": {
+                            "symbol": "SAP.DE",
+                            "instrumentId": 1202,
+                            "currency": "EUR",
+                            "settlementType": "REAL",
+                            "leverage": 1,
+                            "side": "long"
+                        },
+                        "orderCurrency": "usd",
+                        "requestedAmount": 15,
+                        "requestedUnits": 0.070177,
+                        "requestedContracts": 0.070177,
+                        "frozenAmount": 16,
+                        "openStopLossRate": 0.01,
+                        "openTakeProfitRate": 0,
+                        "stopLossType": "fixed",
+                        "totalCosts": 0.5,
+                        "positionsToClose": [],
+                        "positionExecutions": [
+                            {
+                                "positionId": 3651292147,
+                                "state": "open",
+                                "remainingUnits": 0.03,
+                                "remainingContracts": 0.03,
+                                "stopLossRate": 0.01,
+                                "takeProfitRate": 0,
+                                "openingData": {
+                                    "openTime": "2026-11-27T15:51:12.81Z",
+                                    "orderId": 397023352,
+                                    "executionTime": "2026-11-27T15:51:12.91Z",
+                                    "units": 0.03,
+                                    "contracts": 0.03,
+                                    "avgPrice": 195.42,
+                                    "avgConversionRate": 1.09365,
+                                    "fees": 0.5,
+                                    "taxes": 0
+                                }
+                            }
+                        ],
+                        "requestTime": "2026-11-27T15:51:12.87Z",
+                        "lastUpdate": "2026-11-27T15:51:12.963Z",
+                        "openActionType": "customer",
+                        "requestType": "byAmount"
+                    }
+                },
+                "parsedResponse": {
+                    "id": "397023352",
+                    "clientOrderId": "ea385c9a-37ea-4060-80de-67d59af332ec",
+                    "datetime": "2026-11-27T15:51:12.870Z",
+                    "timestamp": 1795794672870,
+                    "lastTradeTimestamp": 1795794672910,
+                    "lastUpdateTimestamp": 1795794672963,
+                    "status": "rejected",
+                    "symbol": "SAP.DE/EUR",
+                    "type": "market",
+                    "timeInForce": "IOC",
+                    "postOnly": null,
+                    "reduceOnly": false,
+                    "side": "buy",
+                    "price": 195.42,
+                    "triggerPrice": null,
+                    "stopLossPrice": null,
+                    "takeProfitPrice": null,
+                    "amount": 0.070177,
+                    "filled": 0.03,
+                    "remaining": 0.040177,
+                    "cost": 5.8626,
+                    "average": 195.42,
+                    "trades": [],
+                    "fee": {
+                        "cost": "0.5",
+                        "currency": "USD"
+                    },
+                    "info": {
+                        "accountId": 11111111,
+                        "gcid": 33333333,
+                        "portfolioId": 0,
+                        "orderId": 397023352,
+                        "action": "open",
+                        "transaction": "buy",
+                        "type": "mkt",
+                        "etoroOrderTypeId": 17,
+                        "status": {
+                            "id": 10,
+                            "name": "RejectedPartiallyFilled",
+                            "errorCode": 0
+                        },
+                        "asset": {
+                            "symbol": "SAP.DE",
+                            "instrumentId": 1202,
+                            "currency": "EUR",
+                            "settlementType": "REAL",
+                            "leverage": 1,
+                            "side": "long"
+                        },
+                        "orderCurrency": "usd",
+                        "requestedAmount": 15,
+                        "requestedUnits": 0.070177,
+                        "requestedContracts": 0.070177,
+                        "frozenAmount": 16,
+                        "openStopLossRate": 0.01,
+                        "openTakeProfitRate": 0,
+                        "stopLossType": "fixed",
+                        "totalCosts": 0.5,
+                        "positionsToClose": [],
+                        "positionExecutions": [
+                            {
+                                "positionId": 3651292147,
+                                "state": "open",
+                                "remainingUnits": 0.03,
+                                "remainingContracts": 0.03,
+                                "stopLossRate": 0.01,
+                                "takeProfitRate": 0,
+                                "openingData": {
+                                    "openTime": "2026-11-27T15:51:12.81Z",
+                                    "orderId": 397023352,
+                                    "executionTime": "2026-11-27T15:51:12.91Z",
+                                    "units": 0.03,
+                                    "contracts": 0.03,
+                                    "avgPrice": 195.42,
+                                    "avgConversionRate": 1.09365,
+                                    "fees": 0.5,
+                                    "taxes": 0
+                                }
+                            }
+                        ],
+                        "requestTime": "2026-11-27T15:51:12.87Z",
+                        "lastUpdate": "2026-11-27T15:51:12.963Z",
+                        "openActionType": "customer",
+                        "requestType": "byAmount"
+                    },
+                    "fees": [
+                        {
+                            "cost": 0.5,
+                            "currency": "USD"
+                        }
+                    ],
+                    "stopPrice": null
+                }
+            },
+            {
                 "description": "market if touched buy by cost polled as pending triggered rate",
                 "method": "createOrder",
                 "input": [

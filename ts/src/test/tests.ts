@@ -2097,22 +2097,37 @@ class testMainClass {
         if (this.info) {
             dump ('[INFO] STATIC RESPONSE TEST:', method, ':', data['description']);
         }
+        // an optional 'exception' names the error class the call must throw (e.g. an order the exchange rejected),
+        // matched by name against the formatted exception message, which carries the class name in every language
+        const expectedException = exchange.safeString (data, 'exception');
         try {
             const inputArgs = exchange.safeList (data, 'input');
             if (!isSync ()) {
                 const unifiedResult = await callExchangeMethodDynamically (exchange, method, this.sanitizeDataInput (inputArgs));
-                this.assertStaticResponseOutput (mockedExchange, skipKeys, unifiedResult, expectedResult);
-                this.assertStaticIsolatedPositions (mockedExchange, method, expectedResult);
+                if (expectedException === undefined) {
+                    this.assertStaticResponseOutput (mockedExchange, skipKeys, unifiedResult, expectedResult);
+                    this.assertStaticIsolatedPositions (mockedExchange, method, expectedResult);
+                }
             } else {
                 const unifiedResultSync = callExchangeMethodDynamicallySync (exchange, method, this.sanitizeDataInput (inputArgs));
-                this.assertStaticResponseOutput (mockedExchange, skipKeys, unifiedResultSync, expectedResult);
-                this.assertStaticIsolatedPositions (mockedExchange, method, expectedResult);
+                if (expectedException === undefined) {
+                    this.assertStaticResponseOutput (mockedExchange, skipKeys, unifiedResultSync, expectedResult);
+                    this.assertStaticIsolatedPositions (mockedExchange, method, expectedResult);
+                }
+            }
+            if (expectedException !== undefined) {
+                this.responseTestsFailed = true;
+                dump ('[TEST_FAILURE]' + '[' + this.lang + '][STATIC_RESPONSE]' + '[' + exchange.id + ']' + '[' + method + ']' + '[' + data['description'] + '] expected ' + expectedException + ' to be thrown');
             }
         }
         catch (e) {
-            this.responseTestsFailed = true;
-            const errorMessage = '[' + this.lang + '][STATIC_RESPONSE]' + '[' + exchange.id + ']' + '[' + method + ']' + '[' + data['description'] + ']' + exceptionMessage (e);
-            dump ('[TEST_FAILURE]' + errorMessage);
+            const thrownMessage = exceptionMessage (e);
+            const isExpectedException = (expectedException !== undefined) && (thrownMessage.indexOf (expectedException) >= 0);
+            if (!isExpectedException) {
+                this.responseTestsFailed = true;
+                const errorMessage = '[' + this.lang + '][STATIC_RESPONSE]' + '[' + exchange.id + ']' + '[' + method + ']' + '[' + data['description'] + ']' + thrownMessage;
+                dump ('[TEST_FAILURE]' + errorMessage);
+            }
         }
         setFetchResponse (exchange, undefined); // reset state
         return true;
