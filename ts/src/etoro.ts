@@ -1709,6 +1709,16 @@ export default class etoro extends Exchange {
         if ((statusId !== '4') && (statusId !== '10')) {
             return;
         }
+        if (statusId === '10') {
+            // RejectedPartiallyFilled, a part was executed, the caller gets the order with its fill
+            const executions = this.safeList (lookup, 'positionExecutions', []);
+            const executionsLength = executions.length;
+            const closedPositions = this.safeList (lookup, 'positions', []);
+            const closedPositionsLength = closedPositions.length;
+            if ((executionsLength > 0) || (closedPositionsLength > 0)) {
+                return;
+            }
+        }
         const errorCode = this.safeString (statusDict, 'errorCode', this.safeString (lookup, 'errorCode'));
         const errorMessage = this.safeString (statusDict, 'errorMessage', '');
         const feedback = this.id + ' ' + this.json (lookup);

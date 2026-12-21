@@ -2696,11 +2696,13 @@ impl Exchange {
         acc.unwrap_or(Value::Null)
     }
 
-    /// `parse_json(text)` — JSON parse. Mirrors CCXT `parseJson`, which
-    /// runs `onJsonResponse` first: when `quoteJsonNumbers` is on
-    /// (default), every object number VALUE is wrapped in quotes before
-    /// parsing so big integer ids (e.g. bingx's 18-digit `orderId`) and
-    /// precise decimals survive as strings instead of lossy f64/i64.
+    /// `parse_json(text)` — JSON parse. Mirrors CCXT `parseJson`. The text is
+    /// parsed as is first, so numbers stay numbers. Only when that document
+    /// carries an integer outside the safe range (beyond 2^53, e.g. bingx's
+    /// 18-digit `orderId`, detected by `has_unsafe_integer`) is the text
+    /// reparsed with every object number VALUE wrapped in quotes
+    /// (`quote_json_numbers`), so such ids survive as strings instead of
+    /// lossy f64/i64. An already parsed object/array is passed through.
     pub fn parse_json_value(&self, v: Value) -> Value {
         match v {
             Value::Str(s) => {
