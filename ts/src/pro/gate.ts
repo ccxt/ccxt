@@ -1688,6 +1688,9 @@ export default class gate extends gateRest {
             // The update count spans every symbol, so take the new rows before the symbol filter.
             const newRowsCount = cache.getLimit (undefined, undefined);
             const newRows = this.filterBySinceLimit (cache, undefined, newRowsCount, 'timestamp', true);
+            if (this.isEmpty (symbolsNormalized)) {
+                return this.filterBySinceLimit (newRows, since, limit, 'timestamp', true);
+            }
             const symbolRows = this.filterByArray (newRows, 'symbol', symbolsNormalized, false);
             return this.filterBySinceLimit (symbolRows, since, limit, 'timestamp', true);
         }
