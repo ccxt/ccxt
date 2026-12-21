@@ -213,11 +213,10 @@ export default class cex extends cexRest {
                 'rooms': [ 'pair-' + baseId + '-' + quoteId ],
             };
             try {
-                await client.send (this.deepExtend (message, params));
+                // use the same connection and throttle as watchTrades so we cannot overtake a queued subscribe
+                await this.sendWsMessage (url, this.deepExtend (message, params));
             } catch (e) {
-                // the socket is not open (yet), so the queued subscribe has not gone out either -
-                // keep the subscription instead of letting that subscribe stream unwatched
-                throw new NetworkError (this.id + ' could not unsubscribe ' + subscriptionHash + ', the websocket connection is not open');
+                throw new NetworkError (this.id + ' could not unsubscribe ' + subscriptionHash);
             }
         }
         // cex does not acknowledge an unsubscribe, it just stops sending the room's messages,
