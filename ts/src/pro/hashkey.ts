@@ -93,20 +93,26 @@ export default class hashkey extends hashkeyRest {
             'topic': topic,
             'event': 'cancel',
         };
+        const message: Dict = this.deepExtend (request, params);
         try {
-            // the cancel goes out even when nothing is subscribed locally, hashkey silently ignores it
-            await client.send (this.deepExtend (request, params));
+            if (isSubscribed) {
+                // Queue behind any subscribe still waiting for the connection or throttle.
+                await this.sendWsMessage (url, message);
+            } else {
+                // Best effort only: do not open a new connection just to cancel.
+                await client.send (message);
+            }
         } catch (e) {
             if (isSubscribed) {
-                // the socket is not open (yet), so the queued subscribe has not gone out either -
-                // keep the subscription instead of letting that subscribe stream unwatched
-                throw new NetworkError (this.id + ' could not unsubscribe ' + subHash + ', the websocket connection is not open');
+                throw new NetworkError (this.id + ' could not unsubscribe ' + subHash);
             }
         }
-        // hashkey does not acknowledge a cancel request, it just stops streaming the topic,
-        // so the subscription is cleaned up as soon as the request is sent
-        this.cleanCache (subscription);
-        this.cleanUnsubscription (client, subHash, 'unsubscribe:' + subHash);
+        // HashKey does not acknowledge cancels. Clean up after the write, but do not
+        // remove a new watch started during a best-effort cancel.
+        if (isSubscribed || !(subHash in client.subscriptions)) {
+            this.cleanCache (subscription);
+            this.cleanUnsubscription (client, subHash, 'unsubscribe:' + subHash);
+        }
         return true;
     }
 
