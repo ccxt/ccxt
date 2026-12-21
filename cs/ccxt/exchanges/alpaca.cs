@@ -320,12 +320,8 @@ public partial class alpaca : Exchange
         string marketId = ((string)(market != null && market.ContainsKey("id") ? market["id"] : null));
         string loc = this.safeString(parameters, "loc", "us");
         string method = this.safeString(parameters, "method", "marketPublicGetV1beta3CryptoLocBars");
-        (bool?, IDictionary<string, object>) _tuple1 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
-        bool? paginate = _tuple1.Item1;
-        IDictionary<string, object> paramsPaginate = _tuple1.Item2;
-        (Int64?, object) _tuple2 = this.handleOptionIntegerAndParams(paramsPaginate, "fetchOHLCV", "paginationCalls", 10);
-        Int64? paginationCalls = _tuple2.Item1;
-        IDictionary<string, object> queryPagination = ((IDictionary<string, object>)_tuple2.Item2);
+        (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
+        (Int64? paginationCalls, IDictionary<string, object> queryPagination) = this.handleOptionIntegerAndParams(paramsPaginate, "fetchOHLCV", "paginationCalls", 10);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbols", marketId }, { "loc", loc } };
         IDictionary<string, object> query = this.omit(queryPagination, new List<object>() { "loc", "method" });
         IList<object> ohlcvs = null;
@@ -471,7 +467,7 @@ public partial class alpaca : Exchange
         }
         string symbolValue = this.symbol(symbol);
         ccxt.Tickers tickers = await this.FetchTickers(new List<object>() { symbolValue }, parameters);
-        ccxt.Ticker ticker = ((symbolValue) is string _key4 && (tickers).tickers?.TryGetValue(_key4, out var _item3) == true ? _item3 : default(ccxt.Ticker));
+        ccxt.Ticker ticker = ((symbolValue) is string _key2 && (tickers).tickers?.TryGetValue(_key2, out var _item1) == true ? _item1 : default(ccxt.Ticker));
         return ticker;
     }
 
@@ -701,9 +697,7 @@ public partial class alpaca : Exchange
             request["qty"] = this.amountToPrecision(symbol, amount);
         }
         IDictionary<string, object> paramsCost = ((((cost != null))) ? this.omit(parameters, "cost") : parameters);
-        (string?, IDictionary<string, object>) _tuple5 = this.handleOptionStringAndParams(paramsCost, "createOrder", "timeInForce");
-        string defaultTIF = _tuple5.Item1;
-        IDictionary<string, object> paramsTimeInForce = _tuple5.Item2;
+        (string defaultTIF, IDictionary<string, object> paramsTimeInForce) = this.handleOptionStringAndParams(paramsCost, "createOrder", "timeInForce");
         // the venue only accepts lowercase values, normalize the unified uppercase spellings
         if ((defaultTIF != null))
         {
@@ -998,9 +992,7 @@ public partial class alpaca : Exchange
         {
             request["limit_price"] = this.priceToPrecision(symbol, price);
         }
-        (string?, IDictionary<string, object>) _tuple6 = this.handleOptionStringAndParams(paramsTrigger, "editOrder", "timeInForce", "gtc");
-        string timeInForce = _tuple6.Item1;
-        IDictionary<string, object> paramsTimeInForce = _tuple6.Item2;
+        (string timeInForce, IDictionary<string, object> paramsTimeInForce) = this.handleOptionStringAndParams(paramsTrigger, "editOrder", "timeInForce", "gtc");
         if ((timeInForce != null))
         {
             // the venue only accepts lowercase values, normalize the unified uppercase spellings
@@ -1128,9 +1120,7 @@ public partial class alpaca : Exchange
         {
             request["page_size"] = limit;
         }
-        IList<object> _tuple7 = this.handleUntilOption("until", request, paramsOmitted);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple7[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple7[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("until", request, paramsOmitted);
         List<object> response = await this.traderPrivateGetV2AccountActivitiesActivityType(this.extend(requestUntil, paramsUntil));
         //
         //     [
@@ -1266,9 +1256,7 @@ public partial class alpaca : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple8 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple8[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple8[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         this.checkAddress(address, code, tagWithdrawTag);
         if ((this.markets == null))
         {

@@ -180,6 +180,19 @@ const MUTATING_BASE_METHODS = new Set([
     'loadFees', 'loadAccounts', 'loadTimeDifference', 'signIn', 'throttle', 'close',
 ]);
 
+// TS-only Exchange subclasses under ts/src/base/ that isolate JS runtime imports;
+// other ports keep these methods on BaseExchange/Exchange.
+const TS_EXCHANGE_MIXIN_BASES = new Set([
+    'DydxExchange', 'MexcExchange', 'StarknetExchange', 'ZklinkExchange',
+]);
+
+function normalizeDeclaringClass(declNode: any): string | undefined {
+    const cls = declNode?.parent;
+    if (cls?.kind !== SyntaxKind.ClassDeclaration) return undefined;
+    const name: string | undefined = cls.name?.text;
+    return name && TS_EXCHANGE_MIXIN_BASES.has(name) ? 'Exchange' : name;
+}
+
 function isArrayLikeIRType(t: IRType): boolean {
     const u = unwrapNullable(t);
     return u.kind === 'array' || u.kind === 'tuple' || (u.kind === 'class' && ARRAY_LIKE_WS_CLASSES.has(u.name));
@@ -851,6 +864,9 @@ class SourceLowerer {
                 const val = args.length > 0 ? this.convertTsType(args[0], seen) : irAny();
                 return irDict(val);
             }
+            if (symName && TS_EXCHANGE_MIXIN_BASES.has(symName)) {
+                return irClass('Exchange');
+            }
             if (symName && (WS_INFRA_CLASSES.has(symName) || ARRAY_LIKE_WS_CLASSES.has(symName) || symName === 'Client' || symName === 'Precise' || symName === 'WsOrderBook' || symName.endsWith('Error') || symName === 'Exchange' || symName === 'PredictionExchange')) {
                 return irClass(symName);
             }
@@ -941,7 +957,7 @@ class SourceLowerer {
             returnType = rawReturnType;
         }
         const isAsync = returnType.kind === 'promise' || Boolean((decl ? getModifiers(decl) : undefined)?.some((m) => m.kind === SyntaxKind.AsyncKeyword));
-        const parentClass = decl?.parent?.kind === SyntaxKind.ClassDeclaration ? decl.parent.name?.text : undefined;
+        const parentClass = normalizeDeclaringClass(decl);
         const resolved: IRResolvedSig = {
             params,
             returnType,
@@ -1425,9 +1441,7 @@ class SourceLowerer {
                 const propDecl = (prop.valueDeclaration ?? prop.declarations?.[0]) as any;
                 const sigDecl = sig.getDeclaration() as any;
                 const declNode = sigDecl ?? propDecl;
-                const declaringClass = declNode?.parent?.kind === SyntaxKind.ClassDeclaration
-                    ? declNode.parent.name?.text
-                    : undefined;
+                const declaringClass = normalizeDeclaringClass(declNode);
                 const params: IRCalleeParamInfo[] = sig.getParameters().map((pSym) => {
                     const pDecl = pSym.valueDeclaration as ts.ParameterDeclaration | undefined;
                     let pType: IRType;
@@ -1960,7 +1974,7 @@ class SourceLowerer {
                     isConst
                     && init !== undefined
                     && (
-                        init.kind === 'stringLit'
+                        init.kind === 'strLit'
                         || init.kind === 'intLit'
                         || init.kind === 'floatLit'
                         || init.kind === 'boolLit'
@@ -1970,7 +1984,7 @@ class SourceLowerer {
                         || init.kind === 'dictKeys'
                         || init.kind === 'typeCheck'
                         || init.kind === 'compare'
-                        || init.kind === 'not'
+                        || (init.kind === 'logical' && init.op === 'not')
                         || init.kind === 'strConcat'
                         || init.kind === 'strLen'
                         || init.kind === 'arrLen'
@@ -1978,8 +1992,8 @@ class SourceLowerer {
                         || init.kind === 'strIncludes'
                         || init.kind === 'strStartsWith'
                         || init.kind === 'strEndsWith'
-                        || init.kind === 'strUpper'
-                        || init.kind === 'strLower'
+                        || init.kind === 'strToUpper'
+                        || init.kind === 'strToLower'
                         || init.kind === 'strTrim'
                         || init.kind === 'strReplace'
                         || init.kind === 'strSplit'

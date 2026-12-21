@@ -233,10 +233,19 @@ export declare class BaseExchange {
     newUpdates: boolean;
     streaming: Dictionary<Dict>;
     sleep: typeof functions.sleep;
-    deepExtend: typeof functions.deepExtend;
-    deepExtendSafe: typeof functions.deepExtend;
+    deepExtend: {
+        <T extends Dictionary<unknown>, U extends Dictionary<unknown>>(first: unknown extends T ? never : string extends keyof T ? T : never, second: unknown extends U ? never : string extends keyof U ? U : never): Dict;
+        (...args: unknown[]): any;
+    };
+    deepExtendSafe: {
+        <T extends Dictionary<unknown>, U extends Dictionary<unknown>>(first: unknown extends T ? never : string extends keyof T ? T : never, second: unknown extends U ? never : string extends keyof U ? U : never): Dict;
+        (...args: unknown[]): any;
+    };
     isNode: boolean;
-    extend: typeof functions.extend;
+    extend: {
+        <T extends Dictionary<unknown>, U extends Dictionary<unknown>>(base: string extends keyof T ? never : keyof T extends never ? never : T, params: unknown extends U ? never : string extends keyof U ? U : never): Dict & { [K in keyof T]: T[K] | U[string]; };
+        (...args: unknown[]): any;
+    };
     clone: typeof functions.clone;
     unique: typeof functions.unique;
     indexBy: typeof functions.indexBy;
@@ -299,7 +308,10 @@ export declare class BaseExchange {
     base64ToBinary: (str: string) => Uint8Array;
     safeTimestamp2: typeof functions.safeTimestamp2;
     rawencode: typeof functions.rawencode;
-    keysort: typeof functions.keysort;
+    keysort: {
+        <T extends Dictionary<unknown>>(x: T): { [K in keyof T as K extends string ? K : never]: T[K]; } & Dict;
+        (x: Dict | undefined, out?: Dict): Dict;
+    };
     sort: typeof functions.sort;
     inArray: typeof functions.inArray;
     safeStringLower2: typeof functions.safeStringLower2;
@@ -339,7 +351,6 @@ export declare class BaseExchange {
      * @param {boolean} validate false skips certificate and hostname verification
      */
     setValidateServerSsl(validate: boolean): void;
-    loadExchangeSpecificFiles(): Promise<void>;
     uuid5(namespace: string, name: string): string;
     encodeURIComponent(...args: List): string;
     /**
@@ -361,7 +372,6 @@ export declare class BaseExchange {
     isBinaryMessage(msg: unknown): boolean;
     stringToBinary(content: string): Uint8Array;
     binaryToString(binary: Uint8Array): string;
-    decodeProtoMsg(data: any): Dict;
     /**
      * @ignore
      * @method
@@ -511,12 +521,13 @@ export declare class BaseExchange {
     watchMultiple(url: Str, messageHashes: string[], message?: unknown, subscribeHashes?: Strings, subscription?: unknown): FutureInterface;
     watch(url: Str, messageHash: Str, message?: unknown, subscribeHash?: Str | int | boolean, subscription?: unknown): FutureInterface;
     onConnected(client: Client, message?: unknown): void;
-    onError(client: Client, error: any): void;
-    onClose(client: Client, error: any): void;
+    onError(client: Client, error: unknown): void;
+    onClose(client: Client, error: unknown): void;
     close(cleanInstanceCache?: boolean): Promise<void>;
     convertToBigInt(value: string): bigint;
     stringToCharsArray(value: string): string[];
     valueIsDefined<T>(value: T): value is NonNullable<T>;
+    arraySlice<T>(array: T[], first: number, second?: Int): T[];
     arraySlice(array: List | Uint8Array | string | Dict, first: number, second?: Int): any;
     getProperty<K extends IndexType, T>(obj: Record<K, T>, property: K, defaultValue?: T | undefined): T | undefined;
     setProperty(obj: Dict, property: IndexType, defaultValue?: unknown): void;
@@ -526,20 +537,6 @@ export declare class BaseExchange {
     ethAbiEncode(types: List, args: List): Uint8Array;
     ethEncodeStructuredData(domain: Dict, messageTypes: Dict, messageData: NullableDict): Uint8Array;
     ethGetAddressFromPrivateKey(privateKey: string): string;
-    retrieveStarkAccount(signature: string, accountClassHash: Str, accountProxyClassHash: Str): Dict;
-    starknetEncodeStructuredData(domain: Dict, messageTypes: Dict, messageData: Dict, address: Str): string;
-    starknetSign(msgHash: string, pri: string): string;
-    extendedStarknetSign(msgHash: string, pri: string): string;
-    extendedStarknetGetSelectorFromName(name: string): string;
-    extendedStarknetComputePoseidonHashOnElements(data: List): string;
-    getZKContractSignatureObj(seed: string, params?: Dict): Promise<unknown>;
-    getZKTransferSignatureObj(seed: string, params?: Dict): Promise<unknown>;
-    loadDydxProtos(): Promise<void>;
-    toDydxLong(numStr: Str): object;
-    retrieveDydxCredentials(privateKey: Str): object;
-    encodeDydxTxForSimulation(message: Dict, memo: Str, sequence: Str, publicKey: Dict): string;
-    encodeDydxTxForSigning(message: Dict, memo: Str, chainId: Str, account: Dict, authenticators: NullableList, fee?: NullableDict): [string, Dict];
-    encodeDydxTxRaw(signDoc: Dict, signature: string): string;
     initFileSystem(): Promise<void>;
     intToBase16(elem: Int | bigint): string;
     extendExchangeOptions(newOptions: Dict): void;
@@ -601,10 +598,10 @@ export declare class BaseExchange {
     safeStringList(dictionaryOrList: unknown, keys: NullableIndexType[]): Strings;
     safeList(dictionaryOrList: unknown, key: NullableIndexType, defaultValue: List): List;
     safeList(dictionaryOrList: unknown, key: NullableIndexType, defaultValue?: List): NullableList;
-    handleDeltas(bookside: any, deltas: any[]): void;
-    handleDelta(bookside: any, delta: any): void;
-    handleBookDeltas(orderbook: WsOrderBook, deltas: any[]): void;
-    handleBookDelta(orderbook: WsOrderBook, delta: any): void;
+    handleDeltas(bookside: unknown, deltas: List): void;
+    handleDelta(bookside: unknown, delta: unknown): void;
+    handleBookDeltas(orderbook: WsOrderBook, deltas: List): void;
+    handleBookDelta(orderbook: WsOrderBook, delta: unknown): void;
     handleDeltasWithKeys(bookSide: any, deltas: List, priceKey?: IndexType, amountKey?: IndexType, countOrIdKey?: IndexType): void;
     getCacheIndex(orderbook: NullableDict, deltas: any[]): number;
     arraysConcat(arraysOfArrays: List): List;
@@ -831,7 +828,9 @@ export declare class BaseExchange {
     getListFromObjectValues(objects: Dict | NullableList, key: string): string[];
     getListFromArrayIndex(rows: List, index: int): string[];
     getSymbolsForMarketType(marketType?: Str, subType?: Str, symbolWithActiveStatus?: boolean, symbolWithUnknownStatus?: boolean): string[];
-    filterByArray(objects: Dict | object[] | undefined, key: string, values?: any, indexed?: boolean): any;
+    filterByArray<T>(objects: T[] | Dictionary<T>, key: string, values: unknown, indexed: false): T[];
+    filterByArray<T>(objects: T[] | Dictionary<T>, key: string, values?: unknown, indexed?: true): Dictionary<T>;
+    filterByArray(objects: Dict | object[] | undefined, key: string, values?: unknown, indexed?: boolean): any;
     filterOutByArray(objects: Dict | object[] | undefined, key: string, values?: any, indexed?: boolean): any;
     fetch2(path: string, api?: string[], method?: string, params?: Dict, config?: Dict): Promise<any>;
     request(path: string, api?: string[], method?: string, params?: Dict, config?: Dict): Promise<any>;

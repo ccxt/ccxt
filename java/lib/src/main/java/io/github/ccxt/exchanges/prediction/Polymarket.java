@@ -44,8 +44,6 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @method
-     * @name polymarket#fetchMarkets
      * @description retrieves data on all markets for polymarket, each prediction market becomes one market with its outcome tokens listed under the outcomes key
      * @see https://docs.polymarket.com/api-reference/events/list-events
      * @see https://docs.polymarket.com/api-reference/search/search-markets-events-and-profiles
@@ -55,16 +53,15 @@ public class Polymarket extends PolymarketApi {
      * @param {string[]} [params.tags] filter events by tag — human-readable labels ("Fed Rates") or slugs ("fed-rates") both work; multiple tags match ANY (one gamma listing per tag, unioned)
      * @param {string} [params.status] 'active', 'closed' or 'all', the status of the events to fetch, defaults to 'active'
      * @param {int} [params.limit] max number of events to fetch when no query is given (defaults to options.fetchMarketsLimit, 200); the listing is ordered by 24h volume so the most active markets come first — outcomes on lower-volume markets are resolvable on demand by their token id (fetchOutcome)
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<String> queries = (List<String>) (Object) (this.parseSearchQueries(parameters));
-        Map<String, Object> rest = this.omit(parameters, new ArrayList<String>(Arrays.asList("query", "queries")));
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<String> queries = (List<String>) (Object) (this.parseSearchQueries(params));
+        Map<String, Object> rest = this.omit(params, new ArrayList<String>(Arrays.asList("query", "queries")));
         List<Object> rawEvents = (this.fetchRawEventsList(rest, queries, null, null)).join();
         List<Object> flatMarkets = new ArrayList<Object>();
         Map<String, Object> eventsDict = new HashMap<String, Object>();
@@ -96,9 +93,6 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name polymarket#fetchRawEventsBySearch
      * @description fetches raw gamma event objects matching the given search terms, paginating through all result pages
      * @see https://docs.polymarket.com/api-reference/search/search-markets-events-and-profiles
      * @param {string[]} queries search terms
@@ -106,34 +100,34 @@ public class Polymarket extends PolymarketApi {
      * @param {int} [params.limit] page size per search query, defaults to 50
      * @returns {object[]} an array of raw gamma event objects
      */
-    public CompletableFuture<List<Object>> fetchRawEventsBySearch(List<String> queries, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchRawEventsBySearchCore(queries, parameters));
+    public CompletableFuture<List<Object>> fetchRawEventsBySearch(List<String> queries, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchRawEventsBySearchCore(queries, params));
     }
 
-    private List<Object> fetchRawEventsBySearchCore(List<String> queries, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Long resultLimit = this.safeInteger(parameters, "limit");
+    private List<Object> fetchRawEventsBySearchCore(List<String> queries, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Long resultLimit = this.safeInteger(params, "limit");
         // fixed page size (gamma's limit_per_type). do NOT tie it to `limit`: that made a small
         // limit fan out into many tiny-page requests (limit:1 -> ~one request per matching event).
         // tunable per-call via params.searchPageSize, else the exchange option, else 100
         Long optionPageSize = this.safeInteger(this.options, "searchPageSize", 100L);
-        Long pageSize = this.safeInteger(parameters, "searchPageSize", optionPageSize);
+        Long pageSize = this.safeInteger(params, "searchPageSize", optionPageSize);
         // map the unified sort/status onto the gamma search params
-        String sort = this.safeString(parameters, "sort");
+        String sort = this.safeString(params, "sort");
         String sortParam = "volume";
         if (java.util.Objects.equals(sort, "liquidity")) {
             sortParam = "liquidity";
         } else if (java.util.Objects.equals(sort, "newest")) {
             sortParam = "startDate";
         }
-        String status = this.safeString(parameters, "status", "active");
+        String status = this.safeString(params, "status", "active");
         String eventsStatus = "active";
         if ((((java.util.Objects.equals(status, "closed"))) || ((java.util.Objects.equals(status, "inactive"))))) {
             eventsStatus = "closed";
         } else if (java.util.Objects.equals(status, "all")) {
             eventsStatus = null;
         }
-        Map<String, Object> rest = this.omit(parameters, new ArrayList<String>(Arrays.asList("limit", "sort", "status", "searchIn", "eventId", "slug", "query", "queries", "searchPageSize", "maxSearchPages")));
+        Map<String, Object> rest = this.omit(params, new ArrayList<String>(Arrays.asList("limit", "sort", "status", "searchIn", "eventId", "slug", "query", "queries", "searchPageSize", "maxSearchPages")));
         Map<String, Object> seen = new HashMap<String, Object>();
         List<Object> rawEvents = new ArrayList<Object>();
         for (int qi = 0; qi < (int) ((long) (queries).size()); qi++) {
@@ -150,7 +144,7 @@ public class Polymarket extends PolymarketApi {
             firstRequest.put("page", 1L);
             firstRequest = this.extend(this.extend(firstRequest, baseRequest), rest);
             Map<String, Object> first = (this.gammaPublicGetPublicSearch(firstRequest)).join();
-            List<Object> firstEvents = (List<Object>) (Object) (this.safeList(first, "events", new ArrayList<Object>()));
+            List<Object> firstEvents = this.safeList(first, "events", new ArrayList<Object>());
             Long firstEventsLength = Long.valueOf((long) (firstEvents).size());
             Map<String, Object> pagination = this.safeDict(first, "pagination", new HashMap<String, Object>());
             Long totalResults = this.safeInteger(pagination, "totalResults", firstEventsLength);
@@ -164,7 +158,7 @@ public class Polymarket extends PolymarketApi {
                 }
             } else {
                 Long optionMaxPages = this.safeInteger(this.options, "maxSearchPages", 5L);
-                Long maxSearchPages = this.parseToInt(this.safeInteger(parameters, "maxSearchPages", optionMaxPages));
+                Long maxSearchPages = this.parseToInt(this.safeInteger(params, "maxSearchPages", optionMaxPages));
                 if (((maxSearchPages) != null && (totalPages) != null && ((maxSearchPages).doubleValue() < (totalPages).doubleValue()))) {
                     totalPages = maxSearchPages;
                 }
@@ -186,7 +180,7 @@ public class Polymarket extends PolymarketApi {
                 (allEvents).add(((firstEvents) == null || (fi) < 0 || (fi) >= (firstEvents).size() ? null : (firstEvents).get(fi)));
             }
             for (int ri = 0; ri < (int) ((long) (restResponses).size()); ri++) {
-                List<Object> pageEvents = (List<Object>) (Object) (this.safeList(((restResponses) == null || (ri) < 0 || (ri) >= (restResponses).size() ? null : (restResponses).get(ri)), "events", new ArrayList<Object>()));
+                List<Object> pageEvents = this.safeList(((restResponses) == null || (ri) < 0 || (ri) >= (restResponses).size() ? null : (restResponses).get(ri)), "events", new ArrayList<Object>());
                 for (int ei = 0; ei < (int) ((long) (pageEvents).size()); ei++) {
                     (allEvents).add(((pageEvents) == null || (ei) < 0 || (ei) >= (pageEvents).size() ? null : (pageEvents).get(ei)));
                 }
@@ -204,9 +198,6 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name polymarket#tagToSlug
      * @description converts a human-readable tag label into gamma's slug form, "Fed Rates" -> "fed-rates"; lowercase alphanumeric runs joined by single dashes, so a tag already in slug form passes through unchanged
      * @param {string} tag the tag label or slug
      * @returns {string} the gamma tag slug
@@ -237,9 +228,6 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name polymarket#fetchRawEventsList
      * @description fetches raw gamma event objects from the events listing endpoint, paginating in parallel
      * @see https://docs.polymarket.com/api-reference/events/list-events
      * @param {object} [params] extra exchange-specific parameters
@@ -247,13 +235,13 @@ public class Polymarket extends PolymarketApi {
      * @param {int} [params.limit] max number of events to fetch (default options.fetchMarketsLimit); the listing is ordered by 24h volume so the most active markets come first
      * @returns {object[]} an array of raw gamma event objects
      */
-    public CompletableFuture<List<Object>> fetchRawEventsList(Map<String, Object> parameters, List<String> queries, String requestedEventId, String requestedSlug) {
-        return BaseExchange.supplyAsync(() -> this.fetchRawEventsListCore(parameters, queries, requestedEventId, requestedSlug));
+    public CompletableFuture<List<Object>> fetchRawEventsList(Map<String, Object> params, List<String> queries, String requestedEventId, String requestedSlug) {
+        return BaseExchange.supplyAsync(() -> this.fetchRawEventsListCore(params, queries, requestedEventId, requestedSlug));
     }
 
-    private List<Object> fetchRawEventsListCore(Map<String, Object> parameters, List<String> queries, String requestedEventId, String requestedSlug) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        if (queries == null) { queries = (List<String>) (Object) (new ArrayList<Object>()); }
+    private List<Object> fetchRawEventsListCore(Map<String, Object> params, List<String> queries, String requestedEventId, String requestedSlug) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        if (queries == null) { queries = new ArrayList<String>(); }
         if ((((((requestedEventId) != null))) || ((((requestedSlug) != null))))) {
             // Direct lookups take precedence over a search or listing.
             Map<String, Object> lookup = new HashMap<String, Object>();
@@ -267,25 +255,25 @@ public class Polymarket extends PolymarketApi {
         }
         Long queriesLength = Long.valueOf((long) (queries).size());
         if (((queriesLength) != null && ((queriesLength).longValue() > (0L)))) {
-            return (this.fetchRawEventsBySearch(queries, parameters)).join();
+            return (this.fetchRawEventsBySearch(queries, params)).join();
         }
         // gamma hard-caps each response at 100 events regardless of the requested limit, so the
         // page size must be that cap or pagination never advances (the > check below stays false)
         Long pageSize = this.safeInteger(this.options, "eventsPageSize", 100L);
         // scope the listing: without a search query loadMarkets would otherwise dump every
         // active event (tens of thousands of markets). Cap to `limit` events (most-traded first).
-        Long limit = this.safeInteger(parameters, "limit", this.safeInteger(this.options, "fetchMarketsLimit", 200L));
+        Long limit = this.safeInteger(params, "limit", this.safeInteger(this.options, "fetchMarketsLimit", 200L));
         Long maxPages = Long.valueOf((long) Math.ceil((java.util.Objects.requireNonNullElse(limit, 0L).doubleValue() / java.util.Objects.requireNonNullElse(pageSize, 0L).doubleValue())));
-        String status = this.safeString(parameters, "status", this.safeString(this.options, "defaultEventStatus", "active"));
+        String status = this.safeString(params, "status", this.safeString(this.options, "defaultEventStatus", "active"));
         // sort maps to the gamma `order` field; 'volume' is the default ranking
-        String sort = this.safeString(parameters, "sort");
+        String sort = this.safeString(params, "sort");
         String order = "volume";
         if (java.util.Objects.equals(sort, "liquidity")) {
             order = "liquidity";
         } else if (java.util.Objects.equals(sort, "newest")) {
             order = "startDate";
         }
-        Map<String, Object> rest = this.omit(parameters, new ArrayList<String>(Arrays.asList("status", "limit", "sort", "searchIn", "eventId", "slug", "query", "queries", "tags")));
+        Map<String, Object> rest = this.omit(params, new ArrayList<String>(Arrays.asList("status", "limit", "sort", "searchIn", "eventId", "slug", "query", "queries", "tags")));
         Map<String, Object> baseRequest = new HashMap<String, Object>();
         baseRequest.put("limit", pageSize);
         baseRequest.put("order", order);
@@ -294,15 +282,15 @@ public class Polymarket extends PolymarketApi {
         // push requested tags server-side (gamma accepts one tag_slug per request) so a tags-only
         // fetchEvents returns the tagged events rather than filtering the top-volume listing down
         // to nothing; multiple tags run one listing per tag, unioned and deduped by event id
-        List<Object> requestedTags = (List<Object>) (Object) (this.safeList(parameters, "tags", new ArrayList<Object>()));
+        List<Object> requestedTags = this.safeList(params, "tags", new ArrayList<Object>());
         Long requestedTagsLength = Long.valueOf((long) (requestedTags).size());
         if (((requestedTagsLength) != null && ((requestedTagsLength).longValue() > (1L)))) {
             Map<String, Object> seen = new HashMap<String, Object>();
             List<Object> unioned = new ArrayList<Object>();
             for (int ti = 0; ti < java.util.Objects.requireNonNullElse(requestedTagsLength, 0L).intValue(); ti++) {
-                Map<String, Object> singleTagParams = this.extend(new HashMap<String, Object>(), parameters);
+                Map<String, Object> singleTagParams = this.extend(new HashMap<String, Object>(), params);
                 (singleTagParams).put("tags", new ArrayList<Object>(Arrays.asList(((requestedTags) == null || (ti) < 0 || (ti) >= (requestedTags).size() ? null : (requestedTags).get(ti)))));
-                List<Object> tagEvents = (this.fetchRawEventsList(singleTagParams, (List<String>) (Object) (new ArrayList<Object>()), null, null)).join();
+                List<Object> tagEvents = (this.fetchRawEventsList(singleTagParams, new ArrayList<String>(), null, null)).join();
                 for (int ei = 0; ei < (int) ((long) (tagEvents).size()); ei++) {
                     Object rawEvent = ((tagEvents) == null || (ei) < 0 || (ei) >= (tagEvents).size() ? null : (tagEvents).get(ei));
                     String eventId = this.safeString(rawEvent, "id");
@@ -352,7 +340,7 @@ public class Polymarket extends PolymarketApi {
             }
             List<Object> restPages = (CompletableFuture.allOf(restPromises.toArray(new CompletableFuture<?>[0])).thenApply(_pd0 -> (List<Object>) new ArrayList<Object>(restPromises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
             for (int ri = 0; ri < (int) ((long) (restPages).size()); ri++) {
-                List<Object> page = (List<Object>) (Object) (this.safeList(restPages, ri, new ArrayList<Object>()));
+                List<Object> page = this.safeList(restPages, ri, new ArrayList<Object>());
                 Long pageLength = Long.valueOf((long) (page).size());
                 for (int pi = 0; pi < java.util.Objects.requireNonNullElse(pageLength, 0L).intValue(); pi++) {
                     (allRawEvents).add(((page) == null || (pi) < 0 || (pi) >= (page).size() ? null : (page).get(pi)));
@@ -368,7 +356,7 @@ public class Polymarket extends PolymarketApi {
 
     public List<Object> parseEventToMarkets(Map<String, Object> event) {
         String eventSlug = this.safeString(event, "slug", this.safeString(event, "id"));
-        List<Object> rawMarkets = (List<Object>) (Object) (this.safeList(event, "markets", new ArrayList<Object>()));
+        List<Object> rawMarkets = this.safeList(event, "markets", new ArrayList<Object>());
         List<Object> result = new ArrayList<Object>();
         //
         // {
@@ -474,8 +462,8 @@ public class Polymarket extends PolymarketApi {
             Boolean negRisk = this.safeBool(market, "negRisk", false);
             String endDate = this.safeString(market, "endDate", this.safeString(market, "end_date_iso"));
             // Gamma API returns these arrays as JSON-encoded strings
-            List<String> outcomeLabels = (List<String>) (Object) (new ArrayList<Object>());
-            List<String> clobTokenIds = (List<String>) (Object) (new ArrayList<Object>());
+            List<String> outcomeLabels = new ArrayList<String>();
+            List<String> clobTokenIds = new ArrayList<String>();
             List<Object> outcomePrices = new ArrayList<Object>();
             List<Object> parsedOutcomes = (List<Object>) (this.parseJson(this.safeString(market, "outcomes", "[]")));
             List<Object> parsedTokenIds = (List<Object>) (this.parseJson(this.safeString(market, "clobTokenIds", "[]")));
@@ -614,9 +602,6 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name polymarket#fetchOutcome
      * @description resolves a single outcome by its CLOB token id in one request, so a cache miss
      * (a bare token id, or a valid outcome on a market outside the top-volume cold cache) recovers
      * instead of throwing BadSymbol. an outcome HANDLE ("MARKET:LABEL") carries no token id, so it
@@ -653,14 +638,14 @@ public class Polymarket extends PolymarketApi {
                 List<Object> ccxtMarkets = this.parseEventToMarkets(_m1);
                 Long ccxtMarketsLength = Long.valueOf((long) (ccxtMarkets).size());
                 for (int i = 0; i < java.util.Objects.requireNonNullElse(ccxtMarketsLength, 0L).intValue(); i++) {
-                    Map<String, Object> mkt = this.safeDict(ccxtMarkets, i, (Map<String, Object>) null);
+                    Map<String, Object> mkt = this.safeDict(ccxtMarkets, i, null);
                     if (((mkt) == null)) {
                         throw new ExchangeError((this.id + " fetchOutcome() could not resolve mkt"));
                     }
                     (this.markets).put(String.valueOf(((mkt) == null ? null : (mkt).get("market"))), mkt);
                 }
                 this.populateOutcomes();
-                Map<String, Object> resolved = this.safeDict(this.outcomes_by_id, outcomeSymbol, (Map<String, Object>) null);
+                Map<String, Object> resolved = this.safeDict(this.outcomes_by_id, outcomeSymbol, null);
                 if (((resolved) != null)) {
                     return resolved;
                 }
@@ -670,9 +655,6 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name polymarket#fetchOutcomes
      * @description resolves several uncached outcomes at once — bare CLOB token ids are batched into gamma markets requests (repeated clob_token_ids params, 50 per request to keep the URL bounded); handle-shaped symbols fall back to the single fetch and its search path
      * @see https://docs.polymarket.com/api-reference/markets/list-markets
      * @param {string[]} outcomeSymbols outcome token ids or handles
@@ -682,8 +664,8 @@ public class Polymarket extends PolymarketApi {
         return BaseExchange.supplyAsync(() -> this.fetchOutcomesCore(outcomeSymbols));
     }
 
-    private Object fetchOutcomesCore(List<String> outcomeSymbols) {
-        List<String> tokenIds = (List<String>) (Object) (new ArrayList<Object>());
+    private Map<String, Object> fetchOutcomesCore(List<String> outcomeSymbols) {
+        List<String> tokenIds = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (outcomeSymbols).size()); i++) {
             String outcomeSymbol = this.safeString(outcomeSymbols, i, "");
             // only id-like symbols (no ':', no searchable words) belong in the by-id batch —
@@ -707,7 +689,7 @@ public class Polymarket extends PolymarketApi {
                 if (((endIndex) != null && (tokenIdsLength) != null && ((endIndex).longValue() > (tokenIdsLength).longValue()))) {
                     endIndex = tokenIdsLength;
                 }
-                List<String> chunk = (List<String>) (Object) (new ArrayList<Object>());
+                List<String> chunk = new ArrayList<String>();
                 for (int i2 = java.util.Objects.requireNonNullElse(startIndex, 0).intValue(); i2 < java.util.Objects.requireNonNullElse(endIndex, 0L).intValue(); i2++) {
                     String chunkId = this.safeString(tokenIds, i2, "");
                     (chunk).add(chunkId);
@@ -723,7 +705,7 @@ public class Polymarket extends PolymarketApi {
                 _m1.put("markets", rawMarkets);
                 List<Object> ccxtMarkets = this.parseEventToMarkets(_m1);
                 for (int i3 = 0; i3 < (int) ((long) (ccxtMarkets).size()); i3++) {
-                    Map<String, Object> mkt = this.safeDict(ccxtMarkets, i3, (Map<String, Object>) null);
+                    Map<String, Object> mkt = this.safeDict(ccxtMarkets, i3, null);
                     if (((mkt) == null)) {
                         throw new ExchangeError((this.id + " fetchOutcomes() could not resolve mkt"));
                     }
@@ -743,22 +725,18 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @method
-     * @name polymarket#fetchTicker
      * @description fetches the current mid-price and best bid/ask for a single outcome token
      * @see https://docs.polymarket.com/api-reference/data/get-midpoint-price
      * @see https://docs.polymarket.com/api-reference/market-data/get-order-book
      * @see https://docs.polymarket.com/api-reference/data/get-last-trade-price
      * @param {string} outcome unified outcome like TRUMP_DANCE_TODAY_997:YES or an outcome token id
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
      */
-    public CompletableFuture<PredictionTicker> fetchTicker(String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(outcome, parameters)).thenApply(PredictionTicker::new);
+    public CompletableFuture<PredictionTicker> fetchTicker(String outcome, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(outcome, params));
     }
 
-    private Object fetchTickerCore(String outcome, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionTicker fetchTickerCore(String outcome, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
         String tokenId = this.safeString(outcomeObj, "outcomeId");
         Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -809,33 +787,30 @@ public class Polymarket extends PolymarketApi {
         //         }
         //     }
         //
-        return this.parsePredictionTicker(response, outcomeObj);
+        return new PredictionTicker(this.parsePredictionTicker(response, outcomeObj));
     }
 
     /**
-     * @method
-     * @name polymarket#fetchTickers
      * @description fetches tickers for multiple outcome tokens at once using the batched CLOB book, midpoint and last-trade-price endpoints (200 per request trio)
      * @see https://docs.polymarket.com/api-reference/market-data/get-order-books-request-body
      * @see https://docs.polymarket.com/api-reference/market-data/get-midpoint-prices-request-body
      * @see https://docs.polymarket.com/api-reference/data/get-last-trades-prices
      * @param {string[]} outcomes unified outcomes or outcome token ids — required: polymarket has no endpoint returning all tickers at once, so an unscoped call is not supported
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [prediction ticker structures](https://docs.ccxt.com/#/?id=prediction-ticker-structure) indexed by outcome
      */
-    public CompletableFuture<PredictionTickers> fetchTickers(List<String> outcomes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(outcomes, parameters)).thenApply(PredictionTickers::new);
+    public CompletableFuture<PredictionTickers> fetchTickers(List<String> outcomes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(outcomes, params));
     }
 
-    private Object fetchTickersCore(List<String> outcomes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionTickers fetchTickersCore(List<String> outcomes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((outcomes) == null)) {
             throw new ArgumentsRequired((this.id + " fetchTickers() requires an outcomes argument — the venue has no all-tickers endpoint; pass the outcome handles or token ids to fetch (discover them via fetchEvents ())"));
         }
         // batch-resolve the uncached outcomes (one gamma request per 50 token ids)
         (this.loadOutcomes(outcomes, false, new HashMap<String, Object>())).join();
         Map<String, Object> outcomesByTokenId = new HashMap<String, Object>();
-        List<String> tokenIds = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> tokenIds = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (outcomes).size()); i++) {
             Map<String, Object> outcomeObj = this.outcome(((outcomes) == null || (i) < 0 || (i) >= (outcomes).size() ? null : (outcomes).get(i)));
             String tokenId = this.safeString(outcomeObj, "outcomeId");
@@ -862,7 +837,7 @@ public class Polymarket extends PolymarketApi {
             List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.clobPublicPostBooks(bookParams), this.clobPublicPostMidpoints(bookParams), this.clobPublicPostLastTradesPrices(bookParams)));
             List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply(_pd1 -> (List<Object>) new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).collect(Collectors.toList())))).join();
             Object midpoints = ((responses) == null || (1) < 0 || (1) >= (responses).size() ? null : (responses).get(1));
-            List<Object> books = (List<Object>) (Object) (this.safeList(responses, 0L, new ArrayList<Object>()));
+            List<Object> books = this.safeList(responses, 0L, new ArrayList<Object>());
             Map<String, Object> lastTradesByTokenId = this.indexBy(this.safeList(responses, 2L, new ArrayList<Object>()), "token_id");
             Long booksLength = Long.valueOf((long) (books).size());
             for (int i3 = 0; i3 < java.util.Objects.requireNonNullElse(booksLength, 0L).intValue(); i3++) {
@@ -885,17 +860,13 @@ public class Polymarket extends PolymarketApi {
             }
             startIndex = this.sum(startIndex, chunkSize);
         }
-        return result;
+        return new PredictionTickers(result);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name polymarket#parsePredictionTicker
      * @description parses a combined midpoint + order book response into a unified ticker object
      * @param {object} ticker a dict with midpoint and book entries
      * @param {object} [market] the outcome object the ticker belongs to
-     * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
      */
     public Map<String, Object> parsePredictionTicker(Map<String, Object> ticker, Map<String, Object> market) {
         //
@@ -934,13 +905,13 @@ public class Polymarket extends PolymarketApi {
         Map<String, Object> midpointData = this.safeDict(ticker, "midpoint", new HashMap<String, Object>());
         Map<String, Object> bookData = this.safeDict(ticker, "book", new HashMap<String, Object>());
         Double mid = this.safeNumber(midpointData, "mid", null);
-        List<Object> bids = (List<Object>) (Object) (this.safeList(bookData, "bids", new ArrayList<Object>()));
-        List<Object> asks = (List<Object>) (Object) (this.safeList(bookData, "asks", new ArrayList<Object>()));
+        List<Object> bids = this.safeList(bookData, "bids", new ArrayList<Object>());
+        List<Object> asks = this.safeList(bookData, "asks", new ArrayList<Object>());
         Long bidsLength = Long.valueOf((long) (bids).size());
         Long asksLength = Long.valueOf((long) (asks).size());
         // the CLOB book endpoint returns levels sorted away from the touch (bids ascending, asks descending), so the best level is the last entry
-        Map<String, Object> bestBid = (((((bidsLength) != null && ((bidsLength).longValue() > (0L))))) ? (this.safeDict(bids, (java.util.Objects.requireNonNullElse(bidsLength, 0L).longValue() - 1L), (Map<String, Object>) null)) : (null));
-        Map<String, Object> bestAsk = (((((asksLength) != null && ((asksLength).longValue() > (0L))))) ? (this.safeDict(asks, (java.util.Objects.requireNonNullElse(asksLength, 0L).longValue() - 1L), (Map<String, Object>) null)) : (null));
+        Map<String, Object> bestBid = (((((bidsLength) != null && ((bidsLength).longValue() > (0L))))) ? (this.safeDict(bids, (java.util.Objects.requireNonNullElse(bidsLength, 0L).longValue() - 1L), null)) : (null));
+        Map<String, Object> bestAsk = (((((asksLength) != null && ((asksLength).longValue() > (0L))))) ? (this.safeDict(asks, (java.util.Objects.requireNonNullElse(asksLength, 0L).longValue() - 1L), null)) : (null));
         // book.last_trade_price is market-level and denominated in whichever token traded last —
         // on the complementary token it is the OTHER side's price, so only the per-token
         // last-trade-price endpoint value is usable here; that endpoint reports "0" for a
@@ -954,7 +925,7 @@ public class Polymarket extends PolymarketApi {
         Long timestamp = this.safeInteger(bookData, "timestamp");
         Double quoteVolume = null;
         if (((market) != null)) {
-            quoteVolume = this.safeNumber2(this.safeDict(market, "info", (Map<String, Object>) null), "volume24hr", "volume", null);
+            quoteVolume = this.safeNumber2(this.safeDict(market, "info", null), "volume24hr", "volume", null);
         }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("outcome", outcome);
@@ -984,26 +955,22 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @method
-     * @name polymarket#fetchOrderBook
      * @description fetches the CLOB order book for a single outcome token
      * @see https://docs.polymarket.com/api-reference/market-data/get-order-book
      * @param {string} outcome unified outcome or outcome token id
      * @param {int} [limit] not used by polymarket fetchOrderBook
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
      */
-    public CompletableFuture<PredictionOrderBook> fetchOrderBook(String outcome, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(outcome, limit, parameters)).thenApply(PredictionOrderBook::new);
+    public CompletableFuture<PredictionOrderBook> fetchOrderBook(String outcome, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(outcome, limit, params));
     }
 
-    private Object fetchOrderBookCore(String outcome, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionOrderBook fetchOrderBookCore(String outcome, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
         String tokenId = this.safeString(outcomeObj, "outcomeId");
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("token_id", tokenId);
-        Map<String, Object> response = (this.clobPublicGetBook(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.clobPublicGetBook(this.extend(request, params))).join();
         //
         //     {
         //         "market": "0x42d42b30124ed2d93800358dfd1d48253114e4d58cff15cb765cd0c69956555f",
@@ -1026,28 +993,22 @@ public class Polymarket extends PolymarketApi {
         //
         Long timestamp = this.safeInteger(response, "timestamp");
         Map<String, Object> orderbook = this.parseOrderBook(response, this.safeOutcomeSymbol(outcome, outcomeObj), timestamp, "bids", "asks", "price", "size", null);
-        return this.safePredictionOrderBook(orderbook, outcomeObj);
+        return new PredictionOrderBook(this.safePredictionOrderBook(orderbook, outcomeObj));
     }
 
     /**
-     * @method
-     * @name polymarket#fetchOHLCV
      * @description fetches price history ticks for a single outcome token and buckets them client-side into OHLCV candles, snapping tick timestamps to the candle boundary
      * @see https://docs.polymarket.com/api-reference/markets/get-prices-history
      * @param {string} outcome unified outcome or outcome token id
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum number of candles to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String outcome, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(outcome, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String outcome, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(outcome, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String outcome, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String outcome, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (!((((this.timeframes) != null && (this.timeframes).containsKey(timeframe))))) {
             // hoisted keys list: chaining join onto Object.keys breaks the python transpiler
             List<String> supportedKeys = new ArrayList<String>((this.timeframes).keySet());
@@ -1088,7 +1049,7 @@ public class Polymarket extends PolymarketApi {
         request.put("fidelity", fidelityMin);
         request.put("startTs", startS);
         request.put("endTs", endS);
-        Map<String, Object> response = (this.clobPublicGetPricesHistory(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.clobPublicGetPricesHistory(this.extend(request, params))).join();
         //
         //     {
         //         "history": [
@@ -1096,7 +1057,7 @@ public class Polymarket extends PolymarketApi {
         //         ]
         //     }
         //
-        List<Object> history = (List<Object>) (Object) (this.safeList(response, "history", new ArrayList<Object>()));
+        List<Object> history = this.safeList(response, "history", new ArrayList<Object>());
         // Client-side bucket aggregation: snap each tick to its candle boundary and
         // build open/high/low/close/volume. Assumes history is sorted ascending by time.
         Long resolutionMs = Long.valueOf(((java.util.Objects.requireNonNullElse(fidelityMin, 0L).longValue() * 60L) * 1000L));
@@ -1105,7 +1066,7 @@ public class Polymarket extends PolymarketApi {
         }
         Map<String, Object> buckets = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (history).size()); i++) {
-            Map<String, Object> item = this.safeDict(history, i, (Map<String, Object>) null);
+            Map<String, Object> item = this.safeDict(history, i, null);
             Long t = this.safeInteger(item, "t");
             Double price = this.safeNumber(item, "p", null);
             if ((((((t) == null))) || ((((price) == null))))) {
@@ -1153,12 +1114,12 @@ public class Polymarket extends PolymarketApi {
         for (int i2 = 0; i2 < (int) ((long) (bucketKeys).size()); i2++) {
             (unsortedCandles).add(((buckets) == null ? null : (buckets).get(((bucketKeys) == null || (i2) < 0 || (i2) >= (bucketKeys).size() ? null : (bucketKeys).get(i2)))));
         }
-        List<Object> candles = (List<Object>) (Object) (this.sortBy(unsortedCandles, 0L));
+        List<Object> candles = this.sortBy(unsortedCandles, 0L);
         Long candlesLength = Long.valueOf((long) (candles).size());
         if ((((((limit) != null))) && ((((candlesLength) != null && (limit) != null && ((candlesLength).longValue() > (limit).longValue())))))) {
-            return this.arraySlice(candles, (-(java.util.Objects.requireNonNullElse(limit, 0L).longValue())));
+            return BaseExchange.toArray(this.arraySlice(candles, (-(java.util.Objects.requireNonNullElse(limit, 0L).longValue()))), OHLCV.class, OHLCV::new);
         }
-        return candles;
+        return BaseExchange.toArray(candles, OHLCV.class, OHLCV::new);
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -1174,20 +1135,17 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @method
-     * @name polymarket#fetchTime
      * @description fetches the current timestamp from the CLOB server
      * @see https://docs.polymarket.com/api-reference/data/get-server-time
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current server time in milliseconds
      */
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(params));
     }
 
-    private Long fetchTimeCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String response = (this.clobPublicGetTime(parameters)).join();
+    private Long fetchTimeCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String response = (this.clobPublicGetTime(params)).join();
         //
         //     1781273248
         //
@@ -1197,20 +1155,16 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @method
-     * @name polymarket#fetchStatus
      * @description fetches the gamma API health status
      * @see https://docs.polymarket.com/api-reference/events/list-events
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [status structure](https://docs.ccxt.com/#/?id=exchange-status-structure)
      */
-    public CompletableFuture<Status> fetchStatus(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(parameters)).thenApply(Status::new);
+    public CompletableFuture<Status> fetchStatus(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(params));
     }
 
-    private Object fetchStatusCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String response = (this.gammaPublicGetStatus(parameters)).join();
+    private Status fetchStatusCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String response = (this.gammaPublicGetStatus(params)).join();
         //
         //     OK
         //
@@ -1222,24 +1176,20 @@ public class Polymarket extends PolymarketApi {
         _m0.put("eta", null);
         _m0.put("url", null);
         _m0.put("info", response);
-        return _m0;
+        return new Status(_m0);
     }
 
     /**
-     * @method
-     * @name polymarket#fetchOpenInterest
      * @description fetches the open interest of a prediction market outcome
      * @see https://docs.polymarket.com/api-reference/misc/get-open-interest
      * @param {string} outcome unified outcome or outcome token id
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [open interest structure](https://docs.ccxt.com/#/?id=open-interest-structure)
      */
-    public CompletableFuture<PredictionOpenInterest> fetchOpenInterest(String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(outcome, parameters)).thenApply(PredictionOpenInterest::new);
+    public CompletableFuture<PredictionOpenInterest> fetchOpenInterest(String outcome, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(outcome, params));
     }
 
-    private Object fetchOpenInterestCore(String outcome, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionOpenInterest fetchOpenInterestCore(String outcome, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
         Map<String, Object> outcomeInfo = this.safeDict(outcomeObj, "info", new HashMap<String, Object>());
         String conditionId = this.safeString(outcomeInfo, "conditionId");
@@ -1248,12 +1198,12 @@ public class Polymarket extends PolymarketApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market", conditionId);
-        List<Object> response = (this.dataPublicGetOi(this.extend(request, parameters))).join();
+        List<Object> response = (this.dataPublicGetOi(this.extend(request, params))).join();
         //
         //     [ { "market": "0x7976b8...92", "value": 4925662.470476 } ]
         //
         Map<String, Object> first = this.safeDict(response, 0L, new HashMap<String, Object>());
-        return this.parsePredictionOpenInterest(first, outcomeObj);
+        return new PredictionOpenInterest(this.parsePredictionOpenInterest(first, outcomeObj));
     }
 
     public Object parsePredictionOpenInterest(Map<String, Object> interest, Map<String, Object> market) {
@@ -1278,25 +1228,21 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @method
-     * @name polymarket#fetchTradingFee
      * @description fetches the base fee rate for a prediction market outcome token
      * @see https://docs.polymarket.com/api-reference/market-data/get-fee-rate
      * @param {string} outcome unified outcome or outcome token id
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [fee structure](https://docs.ccxt.com/#/?id=fee-structure)
      */
-    public CompletableFuture<PredictionTradingFee> fetchTradingFee(String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(outcome, parameters)).thenApply(PredictionTradingFee::new);
+    public CompletableFuture<PredictionTradingFee> fetchTradingFee(String outcome, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(outcome, params));
     }
 
-    private Object fetchTradingFeeCore(String outcome, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionTradingFee fetchTradingFeeCore(String outcome, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
         String tokenId = this.safeString(outcomeObj, "outcomeId");
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("token_id", tokenId);
-        Map<String, Object> response = (this.clobPublicGetFeeRate(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.clobPublicGetFeeRate(this.extend(request, params))).join();
         //
         //     { "base_fee": 30 }   // base fee in basis points
         //
@@ -1311,26 +1257,21 @@ public class Polymarket extends PolymarketApi {
         _m0.put("taker", rate);
         _m0.put("percentage", true);
         _m0.put("tierBased", false);
-        return _m0;
+        return new PredictionTradingFee(_m0);
     }
 
     /**
-     * @method
-     * @name polymarket#fetchTrades
      * @description fetches public trade history for a single outcome token from the data API
      * @see https://docs.polymarket.com/api-reference/core/get-trades-for-a-user-or-markets
      * @param {string} outcome unified outcome or outcome token id
      * @param {int} [since] not used by polymarket fetchTrades
-     * @param {int} [limit] the maximum number of trades to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
-    public CompletableFuture<List<PredictionTrade>> fetchTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionTrade ? (PredictionTrade) _el : new PredictionTrade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionTrade>> fetchTrades(String outcome, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(outcome, since, limit, params));
     }
 
-    private Object fetchTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<PredictionTrade> fetchTradesCore(String outcome, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
         String tokenId = this.safeString(outcomeObj, "outcomeId", "");
         Map<String, Object> outcomeInfo = this.safeDict(outcomeObj, "info", new HashMap<String, Object>());
@@ -1346,7 +1287,7 @@ public class Polymarket extends PolymarketApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market", conditionId);
         (request).put("limit", this.safeInteger(this.options, "tradesPageSize", 500L));
-        List<Object> response = (this.dataPublicGetTrades(this.extend(request, parameters))).join();
+        List<Object> response = (this.dataPublicGetTrades(this.extend(request, params))).join();
         List<Object> rawTrades = this.parseTradeRows(response);
         List<Object> filteredTrades = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (rawTrades).size()); i++) {
@@ -1358,7 +1299,7 @@ public class Polymarket extends PolymarketApi {
         }
         // the trades are already narrowed to this outcome by asset id above;
         // parsePredictionTrade resolves the outcome from each trade's asset id
-        return this.parsePredictionTrades(filteredTrades, (Map<String, Object>) null, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parsePredictionTrades(filteredTrades, null, since, limit, new HashMap<String, Object>()), PredictionTrade.class, PredictionTrade::new);
     }
 
     // The public API returns a bare list; CLOB trades can also be paginated under data.
@@ -1366,9 +1307,9 @@ public class Polymarket extends PolymarketApi {
         List<Object> rows = new ArrayList<Object>();
         List<Object> items = new ArrayList<Object>();
         if (((response) instanceof List)) {
-            items = (List<Object>) (Object) (response);
+            items = (List<Object>) (response);
         }
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", items));
+        List<Object> data = this.safeList(response, "data", items);
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             (rows).add(this.safeDict(data, i, new HashMap<String, Object>()));
         }
@@ -1376,64 +1317,52 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @method
-     * @name polymarket#fetchMyTrades
      * @description fetches the authenticated user's trade history from the CLOB, optionally filtered by outcome token
      * @see https://docs.polymarket.com/api-reference/trade/get-trades
      * @param {string} [outcome] unified outcome or outcome token id
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
-    public CompletableFuture<List<PredictionTrade>> fetchMyTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionTrade ? (PredictionTrade) _el : new PredictionTrade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionTrade>> fetchMyTrades(String outcome, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(outcome, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<PredictionTrade> fetchMyTradesCore(String outcome, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadApiCredentials()).join();
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> outcomeObj = (Map<String, Object>) null;
+        Map<String, Object> outcomeObj = null;
         if (((outcome) != null)) {
             (this.loadOutcome(outcome, false)).join();
             outcomeObj = this.outcome(outcome);
             (request).put("asset_id", this.safeString(outcomeObj, "outcomeId"));
         }
-        Map<String, Object> response = (this.clobPrivateGetDataTrades(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.clobPrivateGetDataTrades(this.extend(request, params))).join();
         List<Object> rawTrades = this.parseTradeRows(response);
-        return this.parsePredictionTrades(rawTrades, outcomeObj, since, limit, new HashMap<String, Object>());
+        return BaseExchange.toArray(this.parsePredictionTrades(rawTrades, outcomeObj, since, limit, new HashMap<String, Object>()), PredictionTrade.class, PredictionTrade::new);
     }
 
     /**
-     * @method
-     * @name polymarket#fetchOrderTrades
      * @description fetches all the trades made from a single order
      * @see https://docs.polymarket.com/api-reference/trade/get-trades
      * @param {string} id the order id
      * @param {string} [outcome] unified outcome or outcome token id to narrow the lookup
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
-    public CompletableFuture<List<PredictionTrade>> fetchOrderTrades(String id, String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionTrade ? (PredictionTrade) _el : new PredictionTrade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionTrade>> fetchOrderTrades(String id, String outcome, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, outcome, since, limit, params));
     }
 
-    private Object fetchOrderTradesCore(String id, String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<PredictionTrade> fetchOrderTradesCore(String id, String outcome, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // the /data/trades endpoint has no order filter, so fetch the user's trades and keep
         // the ones where this order was the taker or one of the matched makers
-        List<Object> trades = (List<Object>) (Object) ((this.fetchMyTrades(outcome, null, null, parameters)).join());
+        List<Object> trades = (List<Object>) (Object) ((this.fetchMyTrades(outcome, null, null, params)).join());
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (trades).size()); i++) {
             Object trade = ((trades) == null || (i) < 0 || (i) >= (trades).size() ? null : (trades).get(i));
             Map<String, Object> info = this.safeDict(trade, "info", new HashMap<String, Object>());
             Boolean belongs = (((java.util.Objects.equals(this.safeString(trade, "order"), id))) || ((java.util.Objects.equals(this.safeString(info, "taker_order_id"), id))));
-            List<Object> makerOrders = (List<Object>) (Object) (this.safeList(info, "maker_orders", new ArrayList<Object>()));
+            List<Object> makerOrders = this.safeList(info, "maker_orders", new ArrayList<Object>());
             for (int j = 0; j < (int) ((long) (makerOrders).size()); j++) {
-                Map<String, Object> makerOrder = this.safeDict(makerOrders, j, (Map<String, Object>) null);
+                Map<String, Object> makerOrder = this.safeDict(makerOrders, j, null);
                 if (java.util.Objects.equals(this.safeString(makerOrder, "order_id"), id)) {
                     belongs = true;
                 }
@@ -1442,17 +1371,13 @@ public class Polymarket extends PolymarketApi {
                 (result).add(trade);
             }
         }
-        return this.filterBySinceLimit(result, since, limit, "timestamp", false);
+        return BaseExchange.toArray(this.filterBySinceLimit(result, since, limit, "timestamp", false), PredictionTrade.class, PredictionTrade::new);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name polymarket#parsePredictionTrade
      * @description parses a raw data API trade object into a unified trade object
      * @param {object} trade the raw trade object
      * @param {object} [market] the outcome object the trade belongs to
-     * @returns {object} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     public Map<String, Object> parsePredictionTrade(Map<String, Object> trade, Map<String, Object> market) {
         // public data-api trades use 'asset'/'orderId'/'transactionHash'/'timestamp';
@@ -1470,7 +1395,7 @@ public class Polymarket extends PolymarketApi {
             side = rawSide;
         }
         String assetId = this.safeString2(trade, "asset", "asset_id");
-        Map<String, Object> mkt = (Map<String, Object>) null;
+        Map<String, Object> mkt = null;
         if (((market) != null)) {
             mkt = market;
         } else {
@@ -1483,7 +1408,7 @@ public class Polymarket extends PolymarketApi {
             takerOrMaker = rawTakerOrMaker;
         }
         String feeRateBps = this.safeString(trade, "fee_rate_bps");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((feeRateBps) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("currency", "USDC");
@@ -1511,38 +1436,30 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @method
-     * @name polymarket#fetchBalance
      * @description fetches the USDC collateral balance available for trading on the CLOB
      * @see https://docs.polymarket.com/api-reference/trade/get-balance-allowance
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.signatureType] 0=EOA, 1=POLY_PROXY, 2=GNOSIS_SAFE, 3=POLY_1271 (deposit wallet); defaults to options.signatureType
-     * @returns {object} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadApiCredentials()).join();
         // the collateral balance is tied to the signature type / funder that holds the USDC
-        Long signatureType = this.safeInteger2(parameters, "signatureType", "signature_type", this.safeInteger(this.options, "signatureType", 3L));
-        Map<String, Object> rest = this.omit(parameters, new ArrayList<String>(Arrays.asList("signatureType", "signature_type")));
+        Long signatureType = this.safeInteger2(params, "signatureType", "signature_type", this.safeInteger(this.options, "signatureType", 3L));
+        Map<String, Object> rest = this.omit(params, new ArrayList<String>(Arrays.asList("signatureType", "signature_type")));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("asset_type", "COLLATERAL");
         request.put("signature_type", signatureType);
         Map<String, Object> response = (this.clobPrivateGetBalanceAllowance(this.extend(request, rest))).join();
-        return this.parseBalance(response);
+        return new Balances(this.parseBalance(response));
     }
 
     /**
-     * @ignore
-     * @method
-     * @name polymarket#parseBalance
      * @description parses a balance-allowance response into a balances object with a USDC entry
      * @param {object} response the raw balance-allowance response
-     * @returns {object} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
      */
     public Balances parseBalance(Map<String, Object> response) {
         Map<String, Object> result = new HashMap<String, Object>();
@@ -1562,20 +1479,16 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @method
-     * @name polymarket#fetchPositions
      * @description fetches open outcome token positions for the wallet from the data API
      * @see https://docs.polymarket.com/api-reference/core/get-current-positions-for-a-user
      * @param {string[]} [outcomes] unified outcomes to filter by
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
-    public CompletableFuture<List<PredictionPosition>> fetchPositions(List<String> outcomes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(outcomes, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionPosition ? (PredictionPosition) _el : new PredictionPosition(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionPosition>> fetchPositions(List<String> outcomes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(outcomes, params));
     }
 
-    private Object fetchPositionsCore(List<String> outcomes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<PredictionPosition> fetchPositionsCore(List<String> outcomes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long outcomesLength = 0L;
         if (((outcomes) != null)) {
             outcomesLength = Long.valueOf((long) (outcomes).size());
@@ -1588,12 +1501,12 @@ public class Polymarket extends PolymarketApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("user", this.walletAddress);
-        Map<String, Object> response = (this.dataPublicGetPositions(this.extend(request, parameters))).join();
-        List<Object> positions = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        Map<String, Object> response = (this.dataPublicGetPositions(this.extend(request, params))).join();
+        List<Object> positions = this.safeList(response, "data", new ArrayList<Object>());
         // parse without the base outcome filter (it resolves standard markets, not outcome tokens),
         // then filter by the requested outcomes' token ids ourselves
         if (java.util.Objects.equals(outcomesLength, 0L)) {
-            return this.parsePredictionPositions(positions, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parsePredictionPositions(positions, new HashMap<String, Object>()), PredictionPosition.class, PredictionPosition::new);
         }
         List<Object> parsed = this.parsePredictionPositions(positions, new HashMap<String, Object>());
         Map<String, Object> wantedIds = new HashMap<String, Object>();
@@ -1614,36 +1527,28 @@ public class Polymarket extends PolymarketApi {
                 (result).add(position);
             }
         }
-        return result;
+        return BaseExchange.toArray(result, PredictionPosition.class, PredictionPosition::new);
     }
 
     /**
-     * @method
-     * @name polymarket#fetchPosition
      * @description fetches the open position for a single outcome token
      * @see https://docs.polymarket.com/api-reference/core/get-current-positions-for-a-user
      * @param {string} outcome unified outcome or outcome token id
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
-    public CompletableFuture<PredictionPosition> fetchPosition(String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(outcome, parameters)).thenApply(PredictionPosition::new);
+    public CompletableFuture<PredictionPosition> fetchPosition(String outcome, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(outcome, params));
     }
 
-    private Object fetchPositionCore(String outcome, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> positions = (List<Object>) (Object) ((this.fetchPositions(new ArrayList<String>(Arrays.asList(outcome)), parameters)).join());
-        return this.safeDict(positions, 0L, (Map<String, Object>) null);
+    private PredictionPosition fetchPositionCore(String outcome, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> positions = (List<Object>) (Object) ((this.fetchPositions(new ArrayList<String>(Arrays.asList(outcome)), params)).join());
+        return new PredictionPosition(this.safeDict(positions, 0L, null));
     }
 
     /**
-     * @ignore
-     * @method
-     * @name polymarket#parsePredictionPosition
      * @description parses a raw data API position object into a unified position object
      * @param {object} position the raw position object
      * @param {object} [market] the outcome object the position belongs to
-     * @returns {object} a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
     public Map<String, Object> parsePredictionPosition(Map<String, Object> position, Map<String, Object> market) {
         String tokenId = this.safeString(position, "asset");
@@ -1689,13 +1594,10 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @method
-     * @name polymarket#redeemPosition
      * @description claims a resolved position back to collateral (pUSD) through the gasless relayer
      * @see https://docs.polymarket.com/trading/positions/manage
      * @see https://docs.polymarket.com/api-spec/relayer-openapi.yaml
      * @param {string} [outcome] the outcome token id (or an already-loaded unified outcome) of the resolved position
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.conditionId] the market condition id (bytes32 hex) to redeem directly, instead of looking the position up
      * @param {boolean} [params.negRisk] whether params.conditionId is a negative-risk market, default false
      * @param {string} [params.version] the protocol of params.conditionId, 'v1' (default) or 'v2'
@@ -1704,23 +1606,23 @@ public class Polymarket extends PolymarketApi {
      * @param {string} [params.funder] the wallet that holds the positions; defaults to options.funder or walletAddress
      * @returns {object} the relayer transaction: { info, id, status, conditionIds, skipped, remaining }
      */
-    public CompletableFuture<Map<String, Object>> redeemPosition(String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.redeemPositionCore(outcome, parameters));
+    public CompletableFuture<Map<String, Object>> redeemPosition(String outcome, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.redeemPositionCore(outcome, params));
     }
 
-    private Map<String, Object> redeemPositionCore(String outcome, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String conditionId = this.safeString2(parameters, "conditionId", "condition_id");
+    private Map<String, Object> redeemPositionCore(String outcome, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String conditionId = this.safeString2(params, "conditionId", "condition_id");
         if (((conditionId) != null)) {
-            Map<String, Object> rest = this.omit(parameters, new ArrayList<String>(Arrays.asList("conditionId", "condition_id")));
+            Map<String, Object> rest = this.omit(params, new ArrayList<String>(Arrays.asList("conditionId", "condition_id")));
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("conditionIds", new ArrayList<String>(Arrays.asList(conditionId)));
-            return (this.redeemPositions((List<String>) null, this.extend(rest, _m0))).join();
+            return (this.redeemPositions(null, this.extend(rest, _m0))).join();
         }
         if (((outcome) == null)) {
             throw new ArgumentsRequired((this.id + " redeemPosition() requires an outcome or a params.conditionId"));
         }
-        Map<String, Object> result = (this.redeemPositions(new ArrayList<String>(Arrays.asList(outcome)), parameters)).join();
+        Map<String, Object> result = (this.redeemPositions(new ArrayList<String>(Arrays.asList(outcome)), params)).join();
         if (((this.safeString(result, "id")) == null)) {
             throw new BadRequest(((this.id + " redeemPosition() found nothing to claim for this outcome (the market is unresolved, the position lost, it was already redeemed, or it was skipped): ") + this.json(result)));
         }
@@ -1728,14 +1630,11 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @method
-     * @name polymarket#redeemPositions
      * @description claims every resolved winning position of the wallet back to collateral (pUSD) in one gasless relayer transaction
      * @see https://docs.polymarket.com/trading/positions/manage
      * @see https://docs.polymarket.com/api-reference/wallet/list-positions-for-a-user-or-market
      * @see https://docs.polymarket.com/api-spec/relayer-openapi.yaml
      * @param {string[]} [outcomes] outcome token ids (or already-loaded unified outcomes) to restrict the redemption to, default is every redeemable position
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string[]} [params.conditionIds] market condition ids (bytes32 hex) to redeem directly, instead of looking the positions up
      * @param {boolean} [params.negRisk] whether params.conditionIds are negative-risk markets, default false
      * @param {string} [params.version] the protocol of params.conditionIds, 'v1' (default) or 'v2'
@@ -1746,37 +1645,37 @@ public class Polymarket extends PolymarketApi {
      * @param {string} [params.metadata] a note stored with the relayer transaction
      * @returns {object} the relayer transaction: { info, id, status, conditionIds, skipped, remaining }
      */
-    public CompletableFuture<Map<String, Object>> redeemPositions(List<String> outcomes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.redeemPositionsCore(outcomes, parameters));
+    public CompletableFuture<Map<String, Object>> redeemPositions(List<String> outcomes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.redeemPositionsCore(outcomes, params));
     }
 
-    private Map<String, Object> redeemPositionsCore(List<String> outcomes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> redeemPositionsCore(List<String> outcomes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.privateKey) == null)) {
             throw new ArgumentsRequired((this.id + " redeemPositions() requires a privateKey"));
         }
         // the wallet that holds the positions: the deposit wallet or safe, not the signing key's address
-        String holder = this.safeString2(parameters, "funder", "maker", this.safeString(this.options, "funder", this.walletAddress));
+        String holder = this.safeString2(params, "funder", "maker", this.safeString(this.options, "funder", this.walletAddress));
         if (((holder) == null)) {
             throw new ArgumentsRequired((this.id + " redeemPositions() requires a walletAddress"));
         }
         String walletAddr = this.ethChecksumAddress(holder);
-        Long signatureType = this.safeInteger2(parameters, "signatureType", "signature_type", this.safeInteger(this.options, "signatureType", 3L));
+        Long signatureType = this.safeInteger2(params, "signatureType", "signature_type", this.safeInteger(this.options, "signatureType", 3L));
         // parseToInt: php types the value as float, and 3.0 !== 3 is true under strict comparison
         Long sigType = this.parseToInt(signatureType);
         if ((((!java.util.Objects.equals(sigType, 3L))) && ((!java.util.Objects.equals(sigType, 2L))))) {
             throw new NotSupported((this.id + " redeemPositions() supports deposit wallets (signatureType 3) and safe wallets (signatureType 2) only, an EOA or a legacy proxy wallet has to redeem on-chain"));
         }
-        Boolean approve = this.safeBool(parameters, "approve", false);
-        Long maxConditions = this.safeInteger(parameters, "maxConditions", this.safeInteger(this.options, "redeemBatchSize", 20L));
+        Boolean approve = this.safeBool(params, "approve", false);
+        Long maxConditions = this.safeInteger(params, "maxConditions", this.safeInteger(this.options, "redeemBatchSize", 20L));
         // typed lists filled by push: the typed transpilers lose the element type on a reassignment
-        List<String> directIds = (List<String>) (Object) (this.safeList(parameters, "conditionIds", new ArrayList<Object>()));
+        List<String> directIds = this.safeList(params, "conditionIds", new ArrayList<Object>());
         Long directIdsLength = Long.valueOf((long) (directIds).size());
         List<Object> targets = new ArrayList<Object>();
         List<Object> skipped = new ArrayList<Object>();
         if (((directIdsLength) != null && ((directIdsLength).longValue() > (0L)))) {
-            Boolean directNegRisk = this.safeBool(parameters, "negRisk", false);
-            String directVersion = this.safeString(parameters, "version", "v1");
+            Boolean directNegRisk = this.safeBool(params, "negRisk", false);
+            String directVersion = this.safeString(params, "version", "v1");
             for (int i = 0; i < java.util.Objects.requireNonNullElse(directIdsLength, 0L).intValue(); i++) {
                 Map<String, Object> _m0 = new HashMap<String, Object>();
                 _m0.put("conditionId", ((directIds) == null || (i) < 0 || (i) >= (directIds).size() ? null : (directIds).get(i)));
@@ -1786,18 +1685,18 @@ public class Polymarket extends PolymarketApi {
             }
         } else {
             Map<String, Object> found = (this.fetchRedeemableConditions(holder, outcomes)).join();
-            List<Object> foundTargets = (List<Object>) (Object) (this.safeList(found, "targets", new ArrayList<Object>()));
+            List<Object> foundTargets = this.safeList(found, "targets", new ArrayList<Object>());
             for (int i2 = 0; i2 < (int) ((long) (foundTargets).size()); i2++) {
                 (targets).add(((foundTargets) == null || (i2) < 0 || (i2) >= (foundTargets).size() ? null : (foundTargets).get(i2)));
             }
-            List<Object> foundSkipped = (List<Object>) (Object) (this.safeList(found, "skipped", new ArrayList<Object>()));
+            List<Object> foundSkipped = this.safeList(found, "skipped", new ArrayList<Object>());
             for (int i3 = 0; i3 < (int) ((long) (foundSkipped).size()); i3++) {
                 (skipped).add(((foundSkipped) == null || (i3) < 0 || (i3) >= (foundSkipped).size() ? null : (foundSkipped).get(i3)));
             }
         }
         Long targetsLength = Long.valueOf((long) (targets).size());
         List<Object> calls = new ArrayList<Object>();
-        List<String> submitted = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> submitted = new ArrayList<String>();
         // the cap counts markets that are actually redeemed: a skipped market does not use up a slot.
         // examined is how many targets were looked at, so the rest is what a later call still has to do
         Number examined = 0L;
@@ -1857,7 +1756,7 @@ public class Polymarket extends PolymarketApi {
             _m2.put("remaining", remaining);
             return _m2;
         }
-        Map<String, Object> response = (this.submitRelayerCalls(calls, walletAddr, sigType, "Redeem positions", parameters)).join();
+        Map<String, Object> response = (this.submitRelayerCalls(calls, walletAddr, sigType, "Redeem positions", params)).join();
         //
         //     { "transactionID": "0190b317-a1d3-7bec-9b91-eeb6dcd3a620", "state": "STATE_NEW" }
         //
@@ -1872,9 +1771,6 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name polymarket#submitRelayerCalls
      * @description signs a batch of contract calls for the wallet and submits it to the gasless relayer
      * @see https://docs.polymarket.com/api-spec/relayer-openapi.yaml
      * @param {object[]} calls a list of { target, value, data } calls
@@ -1884,15 +1780,15 @@ public class Polymarket extends PolymarketApi {
      * @param {object} [params] extra parameters: nonce, deadline, metadata
      * @returns {object} the raw relayer response
      */
-    public CompletableFuture<Map<String, Object>> submitRelayerCalls(List<Object> calls, String walletAddr, Long sigType, String defaultMetadata, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.submitRelayerCallsCore(calls, walletAddr, sigType, defaultMetadata, parameters));
+    public CompletableFuture<Map<String, Object>> submitRelayerCalls(List<Object> calls, String walletAddr, Long sigType, String defaultMetadata, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.submitRelayerCallsCore(calls, walletAddr, sigType, defaultMetadata, params));
     }
 
-    private Map<String, Object> submitRelayerCallsCore(List<Object> calls, String walletAddr, Long sigType, String defaultMetadata, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> submitRelayerCallsCore(List<Object> calls, String walletAddr, Long sigType, String defaultMetadata, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String signerAddr = this.ethChecksumAddress(this.ethGetAddressFromPrivateKey(this.privateKey));
         String relayerType = (((java.util.Objects.equals(sigType, 3L))) ? ("WALLET") : ("SAFE"));
-        Long nonceValue = this.safeInteger(parameters, "nonce");
+        Long nonceValue = this.safeInteger(params, "nonce");
         if (((nonceValue) == null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("address", signerAddr);
@@ -1903,11 +1799,11 @@ public class Polymarket extends PolymarketApi {
         if (((nonceValue) == null)) {
             throw new ExchangeError((this.id + " could not read the wallet nonce from the relayer"));
         }
-        String metadata = this.safeString(parameters, "metadata", defaultMetadata);
+        String metadata = this.safeString(params, "metadata", defaultMetadata);
         String zeroAddress = "0x0000000000000000000000000000000000000000";
         Map<String, Object> request = new HashMap<String, Object>();
         if (java.util.Objects.equals(sigType, 3L)) {
-            Long deadlineValue = this.safeInteger(parameters, "deadline", this.sum(this.seconds(), 600L));
+            Long deadlineValue = this.safeInteger(params, "deadline", this.sum(this.seconds(), 600L));
             Map<String, Object> _m1 = new HashMap<String, Object>();
             _m1.put("type", relayerType);
             _m1.put("from", signerAddr);
@@ -1957,35 +1853,31 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @method
-     * @name polymarket#deposit
      * @description deposits collateral (pUSD) from the polymarket wallet into the perps account of the same key. this is an on-chain call of the perps deposit contract, signed by the privateKey and sent through the gasless relayer
      * @see https://docs.polymarket.com/perps/fund-your-account
      * @see https://docs.polymarket.com/api-spec/relayer-openapi.yaml
      * @param {string} code the collateral currency code, polymarket only moves pUSD
      * @param {float} amount the amount to deposit
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.approve] also approve the deposit contract for exactly this amount of collateral in the same transaction, default false
      * @param {int} [params.signatureType] 2=GNOSIS_SAFE, 3=POLY_1271 (deposit wallet); defaults to options.signatureType
      * @param {string} [params.funder] the wallet that holds the collateral; defaults to options.funder or walletAddress
      * @param {string} [params.metadata] a note stored with the relayer transaction
-     * @returns {object} a [transaction structure](https://docs.ccxt.com/#/?id=transaction-structure)
      */
-    public CompletableFuture<Transaction> deposit(String code, Double amount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.depositCore(code, amount, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> deposit(String code, Double amount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.depositCore(code, amount, params));
     }
 
-    private Object depositCore(String code, Double amount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Transaction depositCore(String code, Double amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.privateKey) == null)) {
             throw new ArgumentsRequired((this.id + " deposit() requires a privateKey"));
         }
-        String holder = this.safeString2(parameters, "funder", "maker", this.safeString(this.options, "funder", this.walletAddress));
+        String holder = this.safeString2(params, "funder", "maker", this.safeString(this.options, "funder", this.walletAddress));
         if (((holder) == null)) {
             throw new ArgumentsRequired((this.id + " deposit() requires a walletAddress"));
         }
         String walletAddr = this.ethChecksumAddress(holder);
-        Long signatureType = this.safeInteger2(parameters, "signatureType", "signature_type", this.safeInteger(this.options, "signatureType", 3L));
+        Long signatureType = this.safeInteger2(params, "signatureType", "signature_type", this.safeInteger(this.options, "signatureType", 3L));
         // parseToInt: php types the value as float, and 3.0 !== 3 is true under strict comparison
         Long sigType = this.parseToInt(signatureType);
         if ((((!java.util.Objects.equals(sigType, 3L))) && ((!java.util.Objects.equals(sigType, 2L))))) {
@@ -2002,7 +1894,7 @@ public class Polymarket extends PolymarketApi {
         String tokenAddr = this.safeString(this.options, "collateralAddress");
         String depositContract = this.safeString(this.options, "perpsDepositContract");
         List<Object> calls = new ArrayList<Object>();
-        if (Boolean.TRUE.equals(this.safeBool(parameters, "approve", false))) {
+        if (Boolean.TRUE.equals(this.safeBool(params, "approve", false))) {
             // approve(address spender, uint256 amount) on the collateral token
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("target", tokenAddr);
@@ -2016,7 +1908,7 @@ public class Polymarket extends PolymarketApi {
         _m1.put("value", "0");
         _m1.put("data", ((("0xf45346dc" + this.hexToAbiWord(tokenAddr)) + amountWord) + this.hexToAbiWord(signerAddr)));
         (calls).add(_m1);
-        Map<String, Object> response = (this.submitRelayerCalls(calls, walletAddr, sigType, "Deposit to perps", parameters)).join();
+        Map<String, Object> response = (this.submitRelayerCalls(calls, walletAddr, sigType, "Deposit to perps", params)).join();
         //
         //     { "transactionID": "01a24f34-216d-77a7-b731-4cc03bd9f27a", "transactionHash": "0xf427...", "state": "STATE_EXECUTED" }
         //
@@ -2042,28 +1934,24 @@ public class Polymarket extends PolymarketApi {
         _m2.put("comment", null);
         _m2.put("internal", false);
         _m2.put("fee", null);
-        return _m2;
+        return new Transaction(_m2);
     }
 
     /**
-     * @method
-     * @name polymarket#transfer
      * @description transfers collateral (pUSD) from the perps account of the privateKey to another perps account, the request is signed by the privateKey
      * @see https://docs.polymarket.com/perps/fund-your-account
      * @param {string} code the collateral currency code, polymarket only moves pUSD
      * @param {float} amount the amount to transfer
      * @param {string} fromAccount not used by polymarket.transfer, the collateral always leaves the perps account of the privateKey
      * @param {string} toAccount the main address of the receiving perps account
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.label] a reconciliation label, up to 64 bytes
-     * @returns {object} a [transfer structure](https://docs.ccxt.com/#/?id=transfer-structure)
      */
-    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, parameters)).thenApply(TransferEntry::new);
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, params));
     }
 
-    private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TransferEntry transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.privateKey) == null)) {
             throw new ArgumentsRequired((this.id + " transfer() requires a privateKey"));
         }
@@ -2081,8 +1969,8 @@ public class Polymarket extends PolymarketApi {
         // positional operation; the label is not part of the signed operation
         List<Object> signable = new ArrayList<Object>(Arrays.asList("internalTransfer", new ArrayList<String>(Arrays.asList(ownerAddr, tokenAddr, precised, toAccount))));
         String dataHash = this.hashMessage(this.packb(signable));
-        Long opTimestamp = this.safeInteger(parameters, "ts", this.milliseconds());
-        Long opSalt = this.safeInteger(parameters, "salt", this.randNumber(9));
+        Long opTimestamp = this.safeInteger(params, "ts", this.milliseconds());
+        Long opSalt = this.safeInteger(params, "salt", this.randNumber(9));
         Map<String, Object> opDomain = new HashMap<String, Object>();
         opDomain.put("name", "Polymarket");
         opDomain.put("version", "1");
@@ -2118,7 +2006,7 @@ public class Polymarket extends PolymarketApi {
         request.put("sig", (opSignature).toLowerCase());
         request.put("salt", opSalt);
         request.put("ts", opTimestamp);
-        String label = this.safeString(parameters, "label");
+        String label = this.safeString(params, "label");
         if (((label) != null)) {
             (request).put("label", label);
         }
@@ -2136,13 +2024,10 @@ public class Polymarket extends PolymarketApi {
         _m5.put("fromAccount", ownerAddr);
         _m5.put("toAccount", toAccount);
         _m5.put("status", "ok");
-        return _m5;
+        return new TransferEntry(_m5);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name polymarket#fetchRedeemableConditions
      * @description lists the resolved markets where the wallet holds a position that pays out
      * @see https://docs.polymarket.com/api-reference/wallet/list-positions-for-a-user-or-market
      * @param {string} holder the wallet that holds the positions
@@ -2177,7 +2062,7 @@ public class Polymarket extends PolymarketApi {
         request.put("status", "REDEEMABLE");
         request.put("limit", 500L);
         Map<String, Object> negRiskById = new HashMap<String, Object>();
-        List<String> conditionIds = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> conditionIds = new ArrayList<String>();
         Long maxPages = this.safeInteger(this.options, "redeemMaxPages", 10L);
         for (int i2 = 0; i2 < java.util.Objects.requireNonNullElse(maxPages, 0L).intValue(); i2++) {
             Map<String, Object> response = (this.dataPublicGetV2Positions(request)).join();
@@ -2201,7 +2086,7 @@ public class Polymarket extends PolymarketApi {
             //         "pagination": { "limit": 500, "offset": 0, "has_more": false, "next_cursor": null }
             //     }
             //
-            List<Object> rows = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+            List<Object> rows = this.safeList(response, "data", new ArrayList<Object>());
             for (int j = 0; j < (int) ((long) (rows).size()); j++) {
                 Map<String, Object> row = this.safeDict(rows, j, new HashMap<String, Object>());
                 String tokenId = this.safeString(row, "token_id", "");
@@ -2234,7 +2119,7 @@ public class Polymarket extends PolymarketApi {
             if (((endIndex) != null && (conditionIdsLength) != null && ((endIndex).longValue() > (conditionIdsLength).longValue()))) {
                 endIndex = conditionIdsLength;
             }
-            List<String> chunk = (List<String>) (Object) (new ArrayList<Object>());
+            List<String> chunk = new ArrayList<String>();
             for (int i3 = java.util.Objects.requireNonNullElse(startIndex, 0).intValue(); i3 < java.util.Objects.requireNonNullElse(endIndex, 0L).intValue(); i3++) {
                 String chunkId = this.safeString(conditionIds, i3, "");
                 (chunk).add(chunkId);
@@ -2247,7 +2132,7 @@ public class Polymarket extends PolymarketApi {
             List<Object> rawMarkets = (this.gammaPublicGetMarkets(_m0)).join();
             Map<String, Object> marketsWrap = new HashMap<String, Object>();
             marketsWrap.put("markets", rawMarkets);
-            List<Object> marketsList = (List<Object>) (Object) (this.safeList(marketsWrap, "markets", new ArrayList<Object>()));
+            List<Object> marketsList = this.safeList(marketsWrap, "markets", new ArrayList<Object>());
             for (int i4 = 0; i4 < (int) ((long) (marketsList).size()); i4++) {
                 Object rawMarket = ((marketsList) == null || (i4) < 0 || (i4) >= (marketsList).size() ? null : (marketsList).get(i4));
                 String rawConditionId = this.safeString(rawMarket, "conditionId", "");
@@ -2280,9 +2165,6 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name polymarket#buildApprovalCall
      * @description builds the setApprovalForAll(address operator, bool approved) call that lets a polymarket contract move the wallet's tokens
      * @param {string} tokenContract the ERC-1155 contract that holds the tokens
      * @param {string} operatorAddr the contract to approve
@@ -2297,9 +2179,6 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name polymarket#buildRedeemCall
      * @description builds the contract call that redeems one resolved CTF market through its collateral adapter
      * @see https://docs.polymarket.com/migrate/polymarket-v2/contract-integrations
      * @param {string} conditionId the market condition id (bytes32 hex)
@@ -2321,9 +2200,6 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name polymarket#buildRedeemCallsV2
      * @description builds the contract calls that redeem one resolved protocol v2 market through the router, one call per outcome the wallet holds
      * @see https://docs.polymarket.com/migrate/polymarket-v2/contract-integrations
      * @param {string} conditionId the market condition id as gamma and the data api give it (a bytes31 id in a bytes32 hex word)
@@ -2475,68 +2351,55 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @method
-     * @name polymarket#fetchOpenOrders
      * @description fetches open resting orders for the authenticated user, optionally filtered by outcome token
      * @see https://docs.polymarket.com/api-reference/trade/get-user-orders
      * @param {string} [outcome] unified outcome or outcome token id
      * @param {int} [since] not used by polymarket fetchOpenOrders
-     * @param {int} [limit] the maximum number of orders to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<List<PredictionOrder>> fetchOpenOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionOrder>> fetchOpenOrders(String outcome, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(outcome, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<PredictionOrder> fetchOpenOrdersCore(String outcome, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadApiCredentials()).join();
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> outcomeObj = (Map<String, Object>) null;
+        Map<String, Object> outcomeObj = null;
         if (((outcome) != null)) {
             (this.loadOutcome(outcome, false)).join();
             outcomeObj = this.outcome(outcome);
             (request).put("asset_id", this.safeString(outcomeObj, "outcomeId"));
         }
-        Map<String, Object> response = (this.clobPrivateGetDataOrders(this.extend(request, parameters))).join();
-        List<Object> orders = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parsePredictionOrders(orders, outcomeObj, since, limit, new HashMap<String, Object>());
+        Map<String, Object> response = (this.clobPrivateGetDataOrders(this.extend(request, params))).join();
+        List<Object> orders = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parsePredictionOrders(orders, outcomeObj, since, limit, new HashMap<String, Object>()), PredictionOrder.class, PredictionOrder::new);
     }
 
     /**
-     * @method
-     * @name polymarket#fetchOrder
      * @description fetches a single order by id from the CLOB private data endpoint
      * @see https://docs.polymarket.com/api-reference/trade/get-single-order-by-id
      * @param {string} id the order id
      * @param {string} [outcome] unified outcome or outcome token id
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<PredictionOrder> fetchOrder(String id, String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, outcome, parameters)).thenApply(PredictionOrder::new);
+    public CompletableFuture<PredictionOrder> fetchOrder(String id, String outcome, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, outcome, params));
     }
 
-    private Object fetchOrderCore(String id, String outcome, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionOrder fetchOrderCore(String id, String outcome, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // the request only needs the order id; the outcome is a labelling hint, so resolve it from
         // cache (no network) — fetchOrder stays a single request even on a cold cache.
         (this.loadApiCredentials()).join();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("id", id);
-        Map<String, Object> response = (this.clobPrivateGetDataOrderId(this.extend(request, parameters))).join();
-        return this.parsePredictionOrder(response, (Map<String, Object>) null);
+        Map<String, Object> response = (this.clobPrivateGetDataOrderId(this.extend(request, params))).join();
+        return new PredictionOrder(this.parsePredictionOrder(response, null));
     }
 
     /**
-     * @ignore
-     * @method
-     * @name polymarket#parsePredictionOrder
      * @description parses a raw CLOB order object into a unified order object
      * @param {object} order the raw order object
      * @param {object} [market] the outcome object the order belongs to
-     * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public Map<String, Object> parsePredictionOrder(Map<String, Object> order, Map<String, Object> market) {
         //
@@ -2589,9 +2452,6 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name polymarket#parseOrderStatus
      * @description maps a polymarket order status string to the unified status vocabulary
      * @param {string} status the raw polymarket order status
      * @returns {string} a unified order status
@@ -2614,8 +2474,6 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @method
-     * @name polymarket#createOrder
      * @description places a limit or market order on the CLOB for the given outcome token
      * @see https://docs.polymarket.com/api-reference/trade/post-a-new-order
      * @param {string} outcome unified outcome or outcome token id
@@ -2623,7 +2481,6 @@ public class Polymarket extends PolymarketApi {
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how many outcome tokens to trade
      * @param {float} [price] the price per outcome token between 0 and 1; required for limit orders, defaults to the outcome's current price for market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.orderType] time-in-force override: 'GTC' (default for limit), 'FOK' (default for market), 'GTD' or 'FAK'
      * @param {int} [params.signatureType] 0=EOA, 1=POLY_PROXY, 2=GNOSIS_SAFE, 3=POLY_1271 (deposit wallet); defaults to options.signatureType
      * @param {string} [params.funder] the wallet that holds the USDC collateral; defaults to options.funder or the signing address
@@ -2633,46 +2490,41 @@ public class Polymarket extends PolymarketApi {
      * @param {string} [params.timestamp] order timestamp; defaults to the current time in ms
      * @param {string} [params.expiration] unix-seconds expiration for GTD orders; defaults to '0' (no expiry)
      * @param {string} [params.builderCode] builder wallet address or full bytes32 builder code attached to the order for attribution (zero fee — tracking only); defaults to options.builder
-     * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<PredictionOrder> createOrder(String outcome, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(outcome, type, side, amount, price, parameters)).thenApply(PredictionOrder::new);
+    public CompletableFuture<PredictionOrder> createOrder(String outcome, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(outcome, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String outcome, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionOrder createOrderCore(String outcome, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadApiCredentials()).join();
         (this.loadOutcome(outcome, false)).join();
-        Map<String, Object> built = this.buildClobOrderBody(outcome, type, side, amount, price, parameters);
-        Map<String, Object> response = (this.clobPrivatePostOrder(this.safeDict(built, "body", (Map<String, Object>) null))).join();
+        Map<String, Object> built = this.buildClobOrderBody(outcome, type, side, amount, price, params);
+        Map<String, Object> response = (this.clobPrivatePostOrder(this.safeDict(built, "body", null))).join();
         // request echo first so the response's real orderID/status/success win on overlap
-        Map<String, Object> enriched = this.extend(this.safeDict(built, "request", (Map<String, Object>) null), response);
-        Map<String, Object> order = this.parsePredictionOrder(enriched, this.safeDict(built, "outcome", (Map<String, Object>) null));
+        Map<String, Object> enriched = this.extend(this.safeDict(built, "request", null), response);
+        Map<String, Object> order = this.parsePredictionOrder(enriched, this.safeDict(built, "outcome", null));
         (order).put("info", response);
-        return order;
+        return new PredictionOrder(order);
     }
 
     /**
-     * @method
-     * @name polymarket#createOrders
      * @description places multiple orders on the CLOB in a single batched request
      * @see https://docs.polymarket.com/api-reference/trade/post-orders
      * @param {object[]} orders a list of order requests, each an object with outcome, type, side, amount, price and optional params (same params as createOrder)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<List<PredictionOrder>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionOrder>> createOrders(List<?> orders, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, params));
     }
 
-    private Object createOrdersCore(List<?> orders, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<PredictionOrder> createOrdersCore(List<?> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadApiCredentials()).join();
         // buildClobOrderBody resolves outcomes synchronously from the cache, so batch-warm the
         // requested outcomes first (one gamma request for all uncached token ids)
-        List<String> orderOutcomes = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> orderOutcomes = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (orders).size()); i++) {
-            Map<String, Object> o = this.safeDict(orders, i, (Map<String, Object>) null);
+            Map<String, Object> o = this.safeDict(orders, i, null);
             String __oc = this.safeString(o, "outcome");
             if (((__oc) != null)) {
                 (orderOutcomes).add(__oc);
@@ -2683,7 +2535,7 @@ public class Polymarket extends PolymarketApi {
         List<Object> outcomes = new ArrayList<Object>();
         List<Object> requests = new ArrayList<Object>();
         for (int i2 = 0; i2 < (int) ((long) (orders).size()); i2++) {
-            Map<String, Object> o2 = this.safeDict(orders, i2, (Map<String, Object>) null);
+            Map<String, Object> o2 = this.safeDict(orders, i2, null);
             Map<String, Object> orderParams = this.safeDict(o2, "params", new HashMap<String, Object>());
             if (((this.safeString(orderParams, "salt")) == null)) {
                 // a distinct salt per order so two identical orders don't collide, within a batch or across calls
@@ -2701,9 +2553,9 @@ public class Polymarket extends PolymarketApi {
         List<Object> parsedOrders = this.parseClobOrderBatch(response, requests, outcomes);
         List<Object> result = new ArrayList<Object>();
         for (int i3 = 0; i3 < (int) ((long) (parsedOrders).size()); i3++) {
-            (result).add(this.safeDict(parsedOrders, i3, (Map<String, Object>) null));
+            (result).add(this.safeDict(parsedOrders, i3, null));
         }
-        return result;
+        return BaseExchange.toArray(result, PredictionOrder.class, PredictionOrder::new);
     }
 
     public List<Object> parseClobOrderBatch(List<Object> response, List<Object> requests, List<Object> outcomes) {
@@ -2712,27 +2564,24 @@ public class Polymarket extends PolymarketApi {
             for (int i = 0; i < (int) ((long) (response).size()); i++) {
                 // request echo first so the response's real orderID/status win on overlap
                 Map<String, Object> rawItem = this.safeDict(response, i, new HashMap<String, Object>());
-                Map<String, Object> enriched = this.extend(this.safeDict(requests, i, (Map<String, Object>) null), rawItem);
-                Map<String, Object> parsedItem = this.parsePredictionOrder(enriched, this.safeDict(outcomes, i, (Map<String, Object>) null));
+                Map<String, Object> enriched = this.extend(this.safeDict(requests, i, null), rawItem);
+                Map<String, Object> parsedItem = this.parsePredictionOrder(enriched, this.safeDict(outcomes, i, null));
                 (parsedItem).put("info", rawItem);
                 (result).add(parsedItem);
             }
         } else {
             Map<String, Object> single = this.extend(new HashMap<String, Object>(), this.safeDict(response, 0L, new HashMap<String, Object>()));
-            (result).add(this.parsePredictionOrder(single, (Map<String, Object>) null));
+            (result).add(this.parsePredictionOrder(single, null));
         }
         return result;
     }
 
     /**
-     * @ignore
-     * @method
-     * @name polymarket#buildClobOrderBody
      * @description builds and signs a single CLOB order request body (shared by createOrder and createOrders)
      * @returns {object} an object with 'body' (the signed order request) and 'outcome' (the resolved outcome)
      */
-    public Map<String, Object> buildClobOrderBody(String outcome, String type, String side, Object amount, Object price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    public Map<String, Object> buildClobOrderBody(String outcome, String type, String side, Object amount, Object price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // pure builder, no network I/O — intentionally synchronous. a no-op async method
         // transpiles in php to a promise-typed wrapper around a body that returns a plain
         // dict, which throws a TypeError
@@ -2743,10 +2592,10 @@ public class Polymarket extends PolymarketApi {
         Boolean isMarket = (java.util.Objects.equals(type, "market"));
         // CCXT type (limit/market) maps to a polymarket time-in-force: limit -> GTC, market -> FOK.
         // native override: params.orderType (GTC, GTD, FOK or FAK)
-        String orderTypeStr = this.safeStringUpper(parameters, "orderType");
+        String orderTypeStr = this.safeStringUpper(params, "orderType");
         if (((orderTypeStr) == null)) {
             // otherwise map the unified `timeInForce` onto polymarket's orderType vocabulary
-            String unifiedTif = this.safeStringUpper(parameters, "timeInForce");
+            String unifiedTif = this.safeStringUpper(params, "timeInForce");
             if (java.util.Objects.equals(unifiedTif, "GTC")) {
                 orderTypeStr = "GTC";
             } else if (java.util.Objects.equals(unifiedTif, "FOK")) {
@@ -2774,25 +2623,25 @@ public class Polymarket extends PolymarketApi {
         // tick size + neg-risk flag drive the rounding and the verifying contract; both are read from the
         // outcome object (set in parseMarket) and can be overridden via params to keep requests deterministic
         Map<String, Object> outcomePrecision = this.safeDict(outcomeObj, "precision", new HashMap<String, Object>());
-        String tickSize = this.safeString(parameters, "tickSize", this.numberToString(this.safeNumber(outcomePrecision, "price", 0.01)));
-        Boolean negRisk = this.safeBool(parameters, "negRisk", this.safeBool(outcomeObj, "negRisk", false));
+        String tickSize = this.safeString(params, "tickSize", this.numberToString(this.safeNumber(outcomePrecision, "price", 0.01)));
+        Boolean negRisk = this.safeBool(params, "negRisk", this.safeBool(outcomeObj, "negRisk", false));
         // maker-only: the CLOB rejects the order if it would immediately take
-        Boolean postOnly = this.safeBool(parameters, "postOnly", false);
+        Boolean postOnly = this.safeBool(params, "postOnly", false);
         // 0=EOA, 1=POLY_PROXY, 2=GNOSIS_SAFE, 3=POLY_1271 (deposit wallet, default); funder/maker holds the USDC
-        Long signatureType = this.safeInteger2(parameters, "signatureType", "signature_type", this.safeInteger(this.options, "signatureType", 3L));
+        Long signatureType = this.safeInteger2(params, "signatureType", "signature_type", this.safeInteger(this.options, "signatureType", 3L));
         // the signer/owner is the EOA behind the privateKey; the funder/maker is the proxy or deposit wallet (walletAddress)
         String eoa = this.ethChecksumAddress(this.ethGetAddressFromPrivateKey(this.privateKey));
-        String funderAddress = this.safeString2(parameters, "funder", "maker", this.safeString(this.options, "funder", this.walletAddress));
+        String funderAddress = this.safeString2(params, "funder", "maker", this.safeString(this.options, "funder", this.walletAddress));
         String funder = this.ethChecksumAddress(funderAddress);
         // the salt defaults to a strictly-increasing millisecond value and the timestamp to the current time; both can be pinned via params for idempotency
         Long defaultSalt = this.incrementingNonce();
-        String salt = this.safeString(parameters, "salt", this.numberToString(defaultSalt));
-        String timestamp = this.safeString(parameters, "timestamp", this.numberToString(this.milliseconds()));
+        String salt = this.safeString(params, "salt", this.numberToString(defaultSalt));
+        String timestamp = this.safeString(params, "timestamp", this.numberToString(this.milliseconds()));
         // GTD (good-til-date) orders need a unix-seconds expiration; 0 means no expiry
-        String expiration = this.safeString(parameters, "expiration", "0");
+        String expiration = this.safeString(params, "expiration", "0");
         // a market buy can be sized by USDC cost instead of shares (see createMarketBuyOrderWithCost)
-        Double cost = this.safeNumber(parameters, "cost", null);
-        Map<String, Object> rest = this.omit(parameters, new ArrayList<String>(Arrays.asList("signatureType", "signature_type", "funder", "maker", "orderType", "timeInForce", "postOnly", "tickSize", "negRisk", "salt", "timestamp", "expiration", "cost", "builder", "builderCode")));
+        Double cost = this.safeNumber(params, "cost", null);
+        Map<String, Object> rest = this.omit(params, new ArrayList<String>(Arrays.asList("signatureType", "signature_type", "funder", "maker", "orderType", "timeInForce", "postOnly", "tickSize", "negRisk", "salt", "timestamp", "expiration", "cost", "builder", "builderCode")));
         Map<String, Object> amounts = this.polymarketOrderRawAmounts(sideStr, amount, priceResolved, tickSize, cost);
         String makerAmount = this.safeString(amounts, "makerAmount");
         String takerAmount = this.safeString(amounts, "takerAmount");
@@ -2802,7 +2651,7 @@ public class Polymarket extends PolymarketApi {
         // upper 12 bytes) and the builder wallet (lower 20 bytes); when options.builderFee is
         // false the fee bytes stay zeroed, so orders are attributed for statistics only and
         // the user is not charged; a full 32-byte builder code is passed through unchanged
-        String builderRaw = this.safeStringLower2(parameters, "builder", "builderCode", this.safeStringLower(this.options, "builder"));
+        String builderRaw = this.safeStringLower2(params, "builder", "builderCode", this.safeStringLower(this.options, "builder"));
         String builderBytes32 = bytes32Zero;
         if (((builderRaw) != null)) {
             String builderHex = this.remove0xPrefix(builderRaw);
@@ -2893,25 +2742,22 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @method
-     * @name polymarket#createMarketBuyOrderWithCost
      * @description places a market buy order sized by USDC cost (how much to spend) rather than shares
      * @see https://docs.polymarket.com/api-reference/trade/post-a-new-order
      * @param {string} outcome unified outcome or outcome token id
      * @param {float} cost the amount of USDC to spend
      * @param {object} [params] extra parameters specific to the exchange API endpoint (see createOrder)
-     * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<PredictionOrder> createMarketBuyOrderWithCost(String outcome, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(outcome, cost, parameters)).thenApply(PredictionOrder::new);
+    public CompletableFuture<PredictionOrder> createMarketBuyOrderWithCost(String outcome, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(outcome, cost, params));
     }
 
-    private Object createMarketBuyOrderWithCostCore(String outcome, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionOrder createMarketBuyOrderWithCostCore(String outcome, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("cost", cost);
-        Map<String, Object> request = this.extend(parameters, _m0);
-        return (this.createOrder(outcome, "market", "buy", cost, null, request)).join();
+        Map<String, Object> request = this.extend(params, _m0);
+        return new PredictionOrder((this.createOrder(outcome, "market", "buy", cost, null, request)).join());
     }
 
     public Map<String, Object> polymarketOrderRawAmounts(String side, Object size, Object price, String tickSize, Object cost) {
@@ -2936,7 +2782,7 @@ public class Polymarket extends PolymarketApi {
         _m3.put("size", 2L);
         _m3.put("amount", 6L);
         configs.put("0.0001", _m3);
-        Map<String, Object> cfg = this.safeDict(configs, tickSize, this.safeDict(configs, "0.01", (Map<String, Object>) null));
+        Map<String, Object> cfg = this.safeDict(configs, tickSize, this.safeDict(configs, "0.01", null));
         Long priceDecimals = this.safeInteger(cfg, "price");
         Long sizeDecimals = this.safeInteger(cfg, "size");
         Long amountDecimals = this.safeInteger(cfg, "amount");
@@ -3090,26 +2936,22 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @method
-     * @name polymarket#cancelOrder
      * @description cancels a single open order by id on the CLOB
      * @see https://docs.polymarket.com/api-reference/trade/cancel-single-order
      * @param {string} id the order id
      * @param {string} [outcome] unified outcome or outcome token id
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<PredictionOrder> cancelOrder(String id, String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, outcome, parameters)).thenApply(PredictionOrder::new);
+    public CompletableFuture<PredictionOrder> cancelOrder(String id, String outcome, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, outcome, params));
     }
 
-    private Object cancelOrderCore(String id, String outcome, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionOrder cancelOrderCore(String id, String outcome, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadApiCredentials()).join();
         // cancelling by id needs no market data, so events do not have to be loaded first
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("orderID", id);
-        Map<String, Object> response = (this.clobPrivateDeleteOrder(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.clobPrivateDeleteOrder(this.extend(request, params))).join();
         // the DELETE endpoint returns { canceled: [id], not_canceled: { id: reason } } with no order
         // fields, so report the cancellation outcome explicitly rather than parsing an empty order
         Map<String, Object> notCanceled = this.safeDict(response, "not_canceled", new HashMap<String, Object>());
@@ -3122,29 +2964,25 @@ public class Polymarket extends PolymarketApi {
         _m0.put("id", id);
         _m0.put("status", status);
         _m0.put("info", response);
-        return this.safePredictionOrder(_m0, null);
+        return new PredictionOrder(this.safePredictionOrder(_m0, null));
     }
 
     /**
-     * @method
-     * @name polymarket#cancelOrders
      * @description cancels multiple open orders by id on the CLOB in a single request
      * @see https://docs.polymarket.com/api-reference/trade/cancel-orders
      * @param {string[]} ids the order ids to cancel
      * @param {string} [outcome] not used by polymarket cancelOrders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<List<PredictionOrder>> cancelOrders(List<String> ids, String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, outcome, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionOrder>> cancelOrders(List<String> ids, String outcome, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, outcome, params));
     }
 
-    private Object cancelOrdersCore(List<String> ids, String outcome, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<PredictionOrder> cancelOrdersCore(List<String> ids, String outcome, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadApiCredentials()).join();
         // the request body is the bare array of order ids (DELETE /orders), so params are not merged
         Map<String, Object> response = (this.clobPrivateDeleteOrders(ids)).join();
-        List<Object> canceled = (List<Object>) (Object) (this.safeList(response, "canceled", new ArrayList<Object>()));
+        List<Object> canceled = this.safeList(response, "canceled", new ArrayList<Object>());
         List<Object> orders = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (canceled).size()); i++) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -3153,35 +2991,31 @@ public class Polymarket extends PolymarketApi {
             _m0.put("info", response);
             (orders).add(this.safePredictionOrder(_m0, null));
         }
-        return orders;
+        return BaseExchange.toArray(orders, PredictionOrder.class, PredictionOrder::new);
     }
 
     /**
-     * @method
-     * @name polymarket#cancelAllOrders
      * @description cancels all open orders on the CLOB, optionally scoped to one outcome token
      * @see https://docs.polymarket.com/api-reference/trade/cancel-all-orders
      * @see https://docs.polymarket.com/api-reference/trade/cancel-market-orders
      * @param {string} [outcome] unified outcome or outcome token id; when given only that outcome's orders are cancelled
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<List<PredictionOrder>> cancelAllOrders(String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(outcome, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionOrder>> cancelAllOrders(String outcome, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(outcome, params));
     }
 
-    private Object cancelAllOrdersCore(String outcome, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<PredictionOrder> cancelAllOrdersCore(String outcome, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadApiCredentials()).join();
-        Map<String, Object> request = (Map<String, Object>) null;
+        Map<String, Object> request = null;
         if (((outcome) != null)) {
             Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("asset_id", this.safeString(outcomeObj, "outcomeId"));
             request = _m0;
         }
-        Map<String, Object> response = (this.cancelClobOrders(parameters, request)).join();
-        List<Object> canceled = (List<Object>) (Object) (this.safeList(response, "canceled", new ArrayList<Object>()));
+        Map<String, Object> response = (this.cancelClobOrders(params, request)).join();
+        List<Object> canceled = this.safeList(response, "canceled", new ArrayList<Object>());
         List<Object> orders = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (canceled).size()); i++) {
             Map<String, Object> _m1 = new HashMap<String, Object>();
@@ -3190,28 +3024,26 @@ public class Polymarket extends PolymarketApi {
             _m1.put("info", response);
             (orders).add(this.safePredictionOrder(_m1, null));
         }
-        return orders;
+        return BaseExchange.toArray(orders, PredictionOrder.class, PredictionOrder::new);
     }
 
-    public CompletableFuture<Map<String, Object>> cancelClobOrders(Map<String, Object> parameters, Map<String, Object> request) {
-        return BaseExchange.supplyAsync(() -> this.cancelClobOrdersCore(parameters, request));
+    public CompletableFuture<Map<String, Object>> cancelClobOrders(Map<String, Object> params, Map<String, Object> request) {
+        return BaseExchange.supplyAsync(() -> this.cancelClobOrdersCore(params, request));
     }
 
-    private Map<String, Object> cancelClobOrdersCore(Map<String, Object> parameters, Map<String, Object> request) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> cancelClobOrdersCore(Map<String, Object> params, Map<String, Object> request) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((request) != null)) {
             // scope to a single outcome token via DELETE /cancel-market-orders { asset_id }
-            Map<String, Object> scoped = (this.clobPrivateDeleteCancelMarketOrders(this.extend(request, parameters))).join();
+            Map<String, Object> scoped = (this.clobPrivateDeleteCancelMarketOrders(this.extend(request, params))).join();
             return scoped;
         }
         // DELETE /cancel-all needs no market data.
-        Map<String, Object> response = (this.clobPrivateDeleteCancelAll(parameters)).join();
+        Map<String, Object> response = (this.clobPrivateDeleteCancelAll(params)).join();
         return response;
     }
 
     /**
-     * @method
-     * @name polymarket#fetchEvents
      * @description fetches prediction-market events matching the given scope (query/queries/tags/eventId/slug — required) and caches their markets and outcomes on the instance; for an unscoped top-volume browse use fetchMarkets ()
      * @see https://docs.polymarket.com/api-reference/search/search-markets-events-and-profiles
      * @see https://docs.polymarket.com/api-reference/events/list-events
@@ -3229,17 +3061,17 @@ public class Polymarket extends PolymarketApi {
      * @param {int} [params.maxSearchPages] max search pages to fetch when no limit is given (default 5), bounding a broad query
      * @returns {object[]} an array of event structures
      */
-    public CompletableFuture<List<PredictionEvent>> fetchEvents(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchEventsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionEvent ? (PredictionEvent) _el : new PredictionEvent(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionEvent>> fetchEvents(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchEventsCore(params));
     }
 
-    private Object fetchEventsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        this.requireEventQuery(parameters);
-        String requestedEventId = this.safeString(parameters, "eventId");
-        String requestedSlug = this.safeString(parameters, "slug");
-        List<String> queries = (List<String>) (Object) (this.parseSearchQueries(parameters));
-        Map<String, Object> rest = this.omit(parameters, new ArrayList<String>(Arrays.asList("query", "queries", "eventId", "slug")));
+    private List<PredictionEvent> fetchEventsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        this.requireEventQuery(params);
+        String requestedEventId = this.safeString(params, "eventId");
+        String requestedSlug = this.safeString(params, "slug");
+        List<String> queries = (List<String>) (Object) (this.parseSearchQueries(params));
+        Map<String, Object> rest = this.omit(params, new ArrayList<String>(Arrays.asList("query", "queries", "eventId", "slug")));
         if (((queries) == null)) {
             throw new ExchangeError((this.id + " fetchEvents() missing queries"));
         }
@@ -3269,7 +3101,7 @@ public class Polymarket extends PolymarketApi {
                 }
             }
             for (int mi = 0; mi < (int) ((long) (ccxtMarkets).size()); mi++) {
-                Map<String, Object> m = this.safeDict(ccxtMarkets, mi, (Map<String, Object>) null);
+                Map<String, Object> m = this.safeDict(ccxtMarkets, mi, null);
                 if (((m) == null)) {
                     throw new ExchangeError((this.id + " fetchEvents() missing m"));
                 }
@@ -3282,55 +3114,51 @@ public class Polymarket extends PolymarketApi {
         // shared applyEventFetchParams then caches (setEvents) and applies the unified
         // eventId/slug/status/tags/searchIn/sort/limit filters, so all five venues behave the same
         this.populateOutcomes();
-        Map<String, Object> effectiveParams = parameters;
+        Map<String, Object> effectiveParams = params;
         if (((queriesLength) != null && ((queriesLength).longValue() > (0L)))) {
             // the gamma search endpoint is fuzzy, so default to refining by active status and a
             // title match (the caller can override); the other venues search exactly and need no
             // such default. inject the defaults as explicit params so the shared pipeline stays
             // the single behaviour definition
             Map<String, Object> defaults = new HashMap<String, Object>();
-            defaults.put("status", this.safeString(parameters, "status", "active"));
-            defaults.put("searchIn", this.safeString(parameters, "searchIn", "title"));
-            effectiveParams = this.extend(parameters, defaults);
+            defaults.put("status", this.safeString(params, "status", "active"));
+            defaults.put("searchIn", this.safeString(params, "searchIn", "title"));
+            effectiveParams = this.extend(params, defaults);
         }
-        return this.applyEventFetchParams(result, effectiveParams, queries);
+        return BaseExchange.toArray(this.applyEventFetchParams(result, effectiveParams, queries), PredictionEvent.class, PredictionEvent::new);
     }
 
     /**
-     * @method
-     * @name polymarket#fetchEvent
      * @description fetches a single prediction-market event by its id or slug
      * @see https://docs.polymarket.com/api-reference/events/get-event-by-id
      * @see https://docs.polymarket.com/api-reference/events/get-event-by-slug
      * @param {string} id the event id (numeric) or slug
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
      */
-    public CompletableFuture<PredictionEvent> fetchEvent(String id, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchEventCore(id, parameters)).thenApply(PredictionEvent::new);
+    public CompletableFuture<PredictionEvent> fetchEvent(String id, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchEventCore(id, params));
     }
 
-    private Object fetchEventCore(String id, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionEvent fetchEventCore(String id, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Boolean isSlug = ((((long) ((id) == null ? -1 : (id).indexOf("-"))) >= (0L)));
-        Map<String, Object> response = (this.fetchRawEvent(id, isSlug, parameters, new HashMap<String, Object>())).join();
+        Map<String, Object> response = (this.fetchRawEvent(id, isSlug, params, new HashMap<String, Object>())).join();
         Map<String, Object> eventForParsing = this.safeDict(response, "event", response);
         Map<String, Object> event = this.parseEvent(this.extend(new HashMap<String, Object>(), eventForParsing));
         this.indexEventOutcomes(event);
-        return event;
+        return new PredictionEvent(event);
     }
 
-    public CompletableFuture<Map<String, Object>> fetchRawEvent(String id, Boolean isSlug, Map<String, Object> parameters, Map<String, Object> fallback) {
-        return BaseExchange.supplyAsync(() -> this.fetchRawEventCore(id, isSlug, parameters, fallback));
+    public CompletableFuture<Map<String, Object>> fetchRawEvent(String id, Boolean isSlug, Map<String, Object> params, Map<String, Object> fallback) {
+        return BaseExchange.supplyAsync(() -> this.fetchRawEventCore(id, isSlug, params, fallback));
     }
 
-    private Map<String, Object> fetchRawEventCore(String id, Boolean isSlug, Map<String, Object> parameters, Map<String, Object> fallback) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchRawEventCore(String id, Boolean isSlug, Map<String, Object> params, Map<String, Object> fallback) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (fallback == null) { fallback = new HashMap<String, Object>(); }
         if (Boolean.TRUE.equals(isSlug)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("slug", id);
-            Map<String, Object> bySlug = (this.gammaPublicGetEventsSlugSlug(this.extend(_m0, parameters))).join();
+            Map<String, Object> bySlug = (this.gammaPublicGetEventsSlugSlug(this.extend(_m0, params))).join();
             if (((bySlug) == null)) {
                 return this.extend(new HashMap<String, Object>(), fallback);
             }
@@ -3338,7 +3166,7 @@ public class Polymarket extends PolymarketApi {
         }
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("id", id);
-        Map<String, Object> byId = (this.gammaPublicGetEventsId(this.extend(_m1, parameters))).join();
+        Map<String, Object> byId = (this.gammaPublicGetEventsId(this.extend(_m1, params))).join();
         if (((byId) == null)) {
             return this.extend(new HashMap<String, Object>(), fallback);
         }
@@ -3422,9 +3250,9 @@ public class Polymarket extends PolymarketApi {
         // — filterEventsByTags reads event['tags'], not event.info.tags — can actually match.
         // prefer the human-readable label ("Fed Rates") over the slug — matching is
         // normalized (normalizeTagKey), so the display form is free to be the friendly one
-        List<Object> rawTags = (List<Object>) (Object) (this.safeList(rawEvent, "tags", new ArrayList<Object>()));
+        List<Object> rawTags = this.safeList(rawEvent, "tags", new ArrayList<Object>());
         Long rawTagsLength = Long.valueOf((long) (rawTags).size());
-        List<String> parsedTags = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> parsedTags = new ArrayList<String>();
         for (int ti = 0; ti < java.util.Objects.requireNonNullElse(rawTagsLength, 0L).intValue(); ti++) {
             String tagLabel = this.safeString2(((rawTags) == null || (ti) < 0 || (ti) >= (rawTags).size() ? null : (rawTags).get(ti)), "label", "slug");
             if (((tagLabel) != null)) {
@@ -3457,9 +3285,6 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name polymarket#parseEvents
      * @description parses an array of raw gamma event objects into unified event objects
      * @param {object[]} rawEvents the raw gamma event objects
      * @returns {object[]} a list of event structures
@@ -3495,9 +3320,6 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name polymarket#sign
      * @description builds the request url and attaches HMAC-SHA256 authentication headers for private endpoints
      * @param {string} path the endpoint path
      * @param {string[]} api the api group and access level
@@ -3505,16 +3327,16 @@ public class Polymarket extends PolymarketApi {
      * @param {object} params the request parameters
      * @returns {object} a dict with url, method, body and headers
      */
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("gamma")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiGroup = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String access = ((api) == null || (1) < 0 || (1) >= (api).size() ? null : (api).get(1));
         Map<String, Object> baseUrls = (Map<String, Object>) (((this.urls) == null ? null : (this.urls).get("api")));
         String baseUrl = this.safeString(baseUrls, apiGroup, ((baseUrls) == null ? null : (baseUrls).get("gamma")));
         // a JSON-RPC node has a single url, without a path
-        String pathPart = ("/" + this.implodeParams(path, parameters));
+        String pathPart = ("/" + this.implodeParams(path, params));
         if (java.util.Objects.equals(apiGroup, "rpc")) {
             pathPart = "";
         }
@@ -3522,12 +3344,12 @@ public class Polymarket extends PolymarketApi {
         // an empty params container must not become a body: in PHP an empty array is
         // indistinguishable from an empty dict, so a bare Array.isArray check would json it to "[]"
         Boolean isArrayBody = false;
-        if (((parameters) instanceof List)) {
-            isArrayBody = !(this.isEmpty(parameters));
+        if (((params) instanceof List)) {
+            isArrayBody = !(this.isEmpty(params));
         }
         Map<String, Object> query = new HashMap<String, Object>();
         if (!(Boolean.TRUE.equals(isArrayBody))) {
-            query = this.extend(new HashMap<String, Object>(), this.omit(parameters, this.extractParams(path)));
+            query = this.extend(new HashMap<String, Object>(), this.omit(params, this.extractParams(path)));
         }
         String bodyValue = null;
         if (java.util.Objects.equals(method, "GET")) {
@@ -3551,7 +3373,7 @@ public class Polymarket extends PolymarketApi {
                 url = (url + ("?" + querystring));
             }
         } else if (Boolean.TRUE.equals(isArrayBody)) {
-            bodyValue = this.json(parameters);
+            bodyValue = this.json(params);
         } else {
             List<String> queryKeys2 = new ArrayList<String>((query).keySet());
             Long queryKeysLength = Long.valueOf((long) (queryKeys2).size());
@@ -3594,7 +3416,7 @@ public class Polymarket extends PolymarketApi {
                         throw new ArgumentsRequired((((this.id + " ") + path) + " requires options[\"builderSecret\"] and options[\"builderPassphrase\"] next to options[\"builderApiKey\"]"));
                     }
                     String builderTimestamp = String.valueOf(this.seconds());
-                    String builderAuth = (((builderTimestamp + method) + "/") + this.implodeParams(path, parameters));
+                    String builderAuth = (((builderTimestamp + method) + "/") + this.implodeParams(path, params));
                     if (((bodyValue) != null)) {
                         builderAuth = (builderAuth + bodyValue);
                     }
@@ -3620,7 +3442,7 @@ public class Polymarket extends PolymarketApi {
                 // the L1 signer/owner is the EOA behind the privateKey (walletAddress is the proxy/deposit wallet, not the signer)
                 String address = this.ethChecksumAddress(this.ethGetAddressFromPrivateKey(this.privateKey));
                 String timestamp = String.valueOf(this.seconds());
-                Long nonce = this.safeInteger(parameters, "nonce", 0L);
+                Long nonce = this.safeInteger(params, "nonce", 0L);
                 String l1signature = this.signClobAuth(address, timestamp, nonce);
                 Map<String, Object> _m3 = new HashMap<String, Object>();
                 _m3.put("POLY_ADDRESS", address);
@@ -3645,7 +3467,7 @@ public class Polymarket extends PolymarketApi {
                 String timestamp2 = String.valueOf(this.seconds());
                 // the L2 HMAC signs only the request path (no query string), matching
                 // @polymarket/clob-client — query params are sent separately, not signed
-                String requestPath = ("/" + this.implodeParams(path, parameters));
+                String requestPath = ("/" + this.implodeParams(path, params));
                 String auth = ((timestamp2 + method) + requestPath);
                 if (((bodyValue) != null)) {
                     auth = (auth + bodyValue);
@@ -3751,58 +3573,49 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @method
-     * @name polymarket#deriveApiKey
      * @description derives the L2 api credentials (apiKey, secret, passphrase) deterministically from the wallet private key
      * @see https://docs.polymarket.com/developers/CLOB/authentication
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.nonce] the nonce used to derive the credentials, defaults to 0
      * @returns {object} the api credentials { apiKey, secret, passphrase }
      */
-    public CompletableFuture<Map<String, Object>> deriveApiKey(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.deriveApiKeyCore(parameters));
+    public CompletableFuture<Map<String, Object>> deriveApiKey(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.deriveApiKeyCore(params));
     }
 
-    private Map<String, Object> deriveApiKeyCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.clobPrivateGetAuthDeriveApiKey(parameters)).join();
+    private Map<String, Object> deriveApiKeyCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.clobPrivateGetAuthDeriveApiKey(params)).join();
         return this.setApiCredentials(response);
     }
 
     /**
-     * @method
-     * @name polymarket#createApiKey
      * @description creates new L2 api credentials (apiKey, secret, passphrase) for the wallet private key
      * @see https://docs.polymarket.com/developers/CLOB/authentication
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.nonce] the nonce used to create the credentials, defaults to 0
      * @returns {object} the api credentials { apiKey, secret, passphrase }
      */
-    public CompletableFuture<Map<String, Object>> createApiKey(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createApiKeyCore(parameters));
+    public CompletableFuture<Map<String, Object>> createApiKey(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createApiKeyCore(params));
     }
 
-    private Map<String, Object> createApiKeyCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.clobPrivatePostAuthApiKey(parameters)).join();
+    private Map<String, Object> createApiKeyCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.clobPrivatePostAuthApiKey(params)).join();
         return this.setApiCredentials(response);
     }
 
     /**
-     * @method
-     * @name polymarket#createOrDeriveApiKey
      * @description derives the existing L2 api credentials for the wallet private key, creating them if none exist yet
      * @see https://docs.polymarket.com/developers/CLOB/authentication
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the api credentials { apiKey, secret, passphrase }
      */
-    public CompletableFuture<Map<String, Object>> createOrDeriveApiKey(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrDeriveApiKeyCore(parameters));
+    public CompletableFuture<Map<String, Object>> createOrDeriveApiKey(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrDeriveApiKeyCore(params));
     }
 
-    private Map<String, Object> createOrDeriveApiKeyCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> creds = (this.requestApiCredentials(parameters)).join();
+    private Map<String, Object> createOrDeriveApiKeyCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> creds = (this.requestApiCredentials(params)).join();
         return this.checkApiCredentials(creds);
     }
 
@@ -3813,17 +3626,17 @@ public class Polymarket extends PolymarketApi {
         return creds;
     }
 
-    public CompletableFuture<Map<String, Object>> requestApiCredentials(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.requestApiCredentialsCore(parameters));
+    public CompletableFuture<Map<String, Object>> requestApiCredentials(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.requestApiCredentialsCore(params));
     }
 
-    private Map<String, Object> requestApiCredentialsCore(Map<String, Object> parameters) {
+    private Map<String, Object> requestApiCredentialsCore(Map<String, Object> params) {
         try {
-            Map<String, Object> derived = (this.deriveApiKey(parameters)).join();
+            Map<String, Object> derived = (this.deriveApiKey(params)).join();
             return derived;
         } catch (Throwable _ex0) {
             Throwable e = (_ex0 instanceof java.util.concurrent.CompletionException && _ex0.getCause() != null) ? _ex0.getCause() : _ex0;
-            Map<String, Object> created = (this.createApiKey(parameters)).join();
+            Map<String, Object> created = (this.createApiKey(params)).join();
             return created;
         }
     }
@@ -3844,12 +3657,7 @@ public class Polymarket extends PolymarketApi {
         return creds;
     }
 
-    /**
-     * @ignore
-     * @method
-     * @name polymarket#loadApiCredentials
-     * @description ensures L2 api credentials are available for private requests — uses the provided apiKey/secret/password when present, otherwise derives them from the privateKey
-     */
+    /** @description ensures L2 api credentials are available for private requests — uses the provided apiKey/secret/password when present, otherwise derives them from the privateKey */
     public CompletableFuture<Object> loadApiCredentials() {
         return BaseExchange.supplyAsync(() -> this.loadApiCredentialsCore());
     }
@@ -3926,16 +3734,16 @@ public class Polymarket extends PolymarketApi {
         }
         Map<String, Object> orderbook = ((this.orderbooks) == null ? null : (this.orderbooks).get(outcome));
         Long timestamp = this.parsePolyTimestamp(this.safeString(event, "timestamp"));
-        List<Object> rawBids = (List<Object>) (Object) (this.safeList(event, "bids", new ArrayList<Object>()));
-        List<Object> rawAsks = (List<Object>) (Object) (this.safeList(event, "asks", new ArrayList<Object>()));
+        List<Object> rawBids = this.safeList(event, "bids", new ArrayList<Object>());
+        List<Object> rawAsks = this.safeList(event, "asks", new ArrayList<Object>());
         List<Object> bids = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (rawBids).size()); i++) {
-            Map<String, Object> b = this.safeDict(rawBids, i, (Map<String, Object>) null);
+            Map<String, Object> b = this.safeDict(rawBids, i, null);
             (bids).add(new ArrayList<Object>(Arrays.asList(this.safeNumber(b, "price", null), this.safeNumber(b, "size", null))));
         }
         List<Object> asks = new ArrayList<Object>();
         for (int j = 0; j < (int) ((long) (rawAsks).size()); j++) {
-            Map<String, Object> a = this.safeDict(rawAsks, j, (Map<String, Object>) null);
+            Map<String, Object> a = this.safeDict(rawAsks, j, null);
             (asks).add(new ArrayList<Object>(Arrays.asList(this.safeNumber(a, "price", null), this.safeNumber(a, "size", null))));
         }
         Map<String, Object> outcomeObj = this.safeOutcome(tokenId, null);
@@ -3954,10 +3762,10 @@ public class Polymarket extends PolymarketApi {
 
     public void handleOrderBookDelta(Client client, Map<String, Object> event) {
         Long timestamp = this.parsePolyTimestamp(this.safeString(event, "timestamp"));
-        List<Object> changes = (List<Object>) (Object) (this.safeList(event, "price_changes", new ArrayList<Object>()));
+        List<Object> changes = this.safeList(event, "price_changes", new ArrayList<Object>());
         Map<String, Object> updated = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (changes).size()); i++) {
-            Map<String, Object> change = this.safeDict(changes, i, (Map<String, Object>) null);
+            Map<String, Object> change = this.safeDict(changes, i, null);
             String tokenId = this.safeString(change, "asset_id");
             String outcome = this.tokenIdToSymbol(tokenId);
             if ((((((outcome) == null))) || (!((((this.orderbooks) != null && (this.orderbooks).containsKey(outcome))))))) {
@@ -4024,20 +3832,17 @@ public class Polymarket extends PolymarketApi {
     }
 
     /**
-     * @method
-     * @name polymarket#watchOrderBook
      * @description streams live order-book updates for a single Polymarket outcome token
      * @param {string} outcome unified outcome (e.g. "TRUMP_WINS_2028:YES") or an outcome token id
      * @param {int} [limit] optional depth limit applied after resolving
      * @param {object} [params] extra params (currently unused)
-     * @returns {object} a [prediction order book structure]{@link https://docs.ccxt.com/#/?id=prediction-order-book-structure}
      */
-    public CompletableFuture<PredictionOrderBook> watchOrderBook(String outcome, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(outcome, limit, parameters)).thenApply(PredictionOrderBook::new);
+    public CompletableFuture<PredictionOrderBook> watchOrderBook(String outcome, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(outcome, limit, params));
     }
 
-    private Object watchOrderBookCore(String outcome, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionOrderBook watchOrderBookCore(String outcome, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
         String tokenId = this.safeString(outcomeObj, "outcomeId", "");
         String outcomeValue = this.safeString(outcomeObj, "outcome", "");
@@ -4048,25 +3853,22 @@ public class Polymarket extends PolymarketApi {
         subscribeMsg.put("type", "market");
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         io.github.ccxt.ws.WsOrderBook orderbook = (this.<io.github.ccxt.ws.WsOrderBook>watch(url, messageHash, subscribeMsg, subscribeHash, null)).join();
-        return (orderbook).limit();
+        return new PredictionOrderBook((orderbook).limit());
     }
 
     /**
-     * @method
-     * @name polymarket#watchTrades
      * @description streams live fills for a single Polymarket outcome token
      * @param {string} outcome unified outcome
      * @param {int} [since] optional unix timestamp (ms) lower bound
      * @param {int} [limit] optional max number of trades to return
      * @param {object} [params] extra params (unused)
-     * @returns {object[]} a list of [prediction trade structures]{@link https://docs.ccxt.com/#/?id=prediction-trade-structure}
      */
-    public CompletableFuture<List<PredictionTrade>> watchTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionTrade ? (PredictionTrade) _el : new PredictionTrade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionTrade>> watchTrades(String outcome, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(outcome, since, limit, params));
     }
 
-    private Object watchTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<PredictionTrade> watchTradesCore(String outcome, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
         String tokenId = this.safeString(outcomeObj, "outcomeId", "");
         String outcomeValue = this.safeString(outcomeObj, "outcome", "");
@@ -4077,23 +3879,20 @@ public class Polymarket extends PolymarketApi {
         subscribeMsg.put("type", "market");
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         List<Object> trades = (this.<List<Object>>watch(url, messageHash, subscribeMsg, subscribeHash, null)).join();
-        return this.filterBySinceLimit(trades, since, limit, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limit, "timestamp", true), PredictionTrade.class, PredictionTrade::new);
     }
 
     /**
-     * @method
-     * @name polymarket#watchTicker
      * @description streams a synthetic ticker derived from order-book snapshots and deltas (mid = (bid + ask) / 2)
      * @param {string} outcome unified outcome
      * @param {object} [params] extra params (unused)
-     * @returns {object} a [prediction ticker structure]{@link https://docs.ccxt.com/#/?id=prediction-ticker-structure}
      */
-    public CompletableFuture<PredictionTicker> watchTicker(String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickerCore(outcome, parameters)).thenApply(PredictionTicker::new);
+    public CompletableFuture<PredictionTicker> watchTicker(String outcome, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(outcome, params));
     }
 
-    private Object watchTickerCore(String outcome, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionTicker watchTickerCore(String outcome, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
         String tokenId = this.safeString(outcomeObj, "outcomeId", "");
         String outcomeValue = this.safeString(outcomeObj, "outcome");
@@ -4165,26 +3964,21 @@ public class Polymarket extends PolymarketApi {
         _m1.put("baseVolume", null);
         _m1.put("quoteVolume", null);
         _m1.put("info", orderbook);
-        return this.safePredictionTicker(_m1, market);
+        return new PredictionTicker(this.safePredictionTicker(_m1, market));
     }
 
     /**
-     * @method
-     * @name polymarket#watchOrders
      * @description watches the authenticated user's order updates over the CLOB user websocket channel
      * @see https://docs.polymarket.com/developers/CLOB/websocket/user-channel
      * @param {string} [outcome] unified outcome to filter the stream to one market
      * @param {int} [since] the earliest time in ms to return orders for
-     * @param {int} [limit] the maximum number of orders to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<List<PredictionOrder>> watchOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionOrder>> watchOrders(String outcome, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(outcome, since, limit, params));
     }
 
-    private Object watchOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<PredictionOrder> watchOrdersCore(String outcome, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadApiCredentials()).join();
         String messageHash = "orders";
         String outcomeResolved = outcome;
@@ -4194,31 +3988,26 @@ public class Polymarket extends PolymarketApi {
             String outcomeName = this.safeString(outcomeObj, "outcome", "");
             messageHash = ("orders::" + outcomeName);
         }
-        io.github.ccxt.ws.ArrayCache.ArrayCacheByOutcomeById orders = (this.subscribeUserChannel(messageHash, parameters)).join();
+        io.github.ccxt.ws.ArrayCache.ArrayCacheByOutcomeById orders = (this.subscribeUserChannel(messageHash, params)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, outcomeResolved, limitResolved);
         }
-        return this.filterByOutcomeSinceLimit(orders, outcomeResolved, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterByOutcomeSinceLimit(orders, outcomeResolved, since, limitResolved, true), PredictionOrder.class, PredictionOrder::new);
     }
 
     /**
-     * @method
-     * @name polymarket#watchMyTrades
      * @description watches the authenticated user's trade fills over the CLOB user websocket channel
      * @see https://docs.polymarket.com/developers/CLOB/websocket/user-channel
      * @param {string} [outcome] unified outcome to filter the stream to one market
      * @param {int} [since] the earliest time in ms to return trades for
-     * @param {int} [limit] the maximum number of trades to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
-    public CompletableFuture<List<PredictionTrade>> watchMyTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionTrade ? (PredictionTrade) _el : new PredictionTrade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionTrade>> watchMyTrades(String outcome, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(outcome, since, limit, params));
     }
 
-    private Object watchMyTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<PredictionTrade> watchMyTradesCore(String outcome, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadApiCredentials()).join();
         String messageHash = "myTrades";
         String outcomeResolved = outcome;
@@ -4228,20 +4017,20 @@ public class Polymarket extends PolymarketApi {
             String outcomeName = this.safeString(outcomeObj, "outcome", "");
             messageHash = ("myTrades::" + outcomeName);
         }
-        io.github.ccxt.ws.ArrayCache.ArrayCacheByOutcomeById trades = (this.subscribeUserChannel(messageHash, parameters)).join();
+        io.github.ccxt.ws.ArrayCache.ArrayCacheByOutcomeById trades = (this.subscribeUserChannel(messageHash, params)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, outcomeResolved, limitResolved);
         }
-        return this.filterByOutcomeSinceLimit(trades, outcomeResolved, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterByOutcomeSinceLimit(trades, outcomeResolved, since, limitResolved, true), PredictionTrade.class, PredictionTrade::new);
     }
 
-    public CompletableFuture<io.github.ccxt.ws.ArrayCache.ArrayCacheByOutcomeById> subscribeUserChannel(String messageHash, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.subscribeUserChannelCore(messageHash, parameters));
+    public CompletableFuture<io.github.ccxt.ws.ArrayCache.ArrayCacheByOutcomeById> subscribeUserChannel(String messageHash, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.subscribeUserChannelCore(messageHash, params));
     }
 
-    private io.github.ccxt.ws.ArrayCache.ArrayCacheByOutcomeById subscribeUserChannelCore(String messageHash, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private io.github.ccxt.ws.ArrayCache.ArrayCacheByOutcomeById subscribeUserChannelCore(String messageHash, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         // the user channel authenticates inside the subscribe frame, not via HMAC headers
         String apiKey = (((((this.apiKey) != null))) ? (this.apiKey) : (this.safeString(this.options, "l2ApiKey")));
         String secret = null;
@@ -4262,7 +4051,7 @@ public class Polymarket extends PolymarketApi {
         subscribeMsg.put("type", "user");
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("wsUser") : null));
         String subscribeHash = "user";
-        return (this.<io.github.ccxt.ws.ArrayCache.ArrayCacheByOutcomeById>watch(url, messageHash, this.extend(subscribeMsg, parameters), subscribeHash, null)).join();
+        return (this.<io.github.ccxt.ws.ArrayCache.ArrayCacheByOutcomeById>watch(url, messageHash, this.extend(subscribeMsg, params), subscribeHash, null)).join();
     }
 
     public void handleOrder(Client client, Map<String, Object> event) {
@@ -4271,7 +4060,7 @@ public class Polymarket extends PolymarketApi {
             this.orders = new ArrayCache.ArrayCacheByOutcomeById(java.util.Objects.requireNonNullElse(limit, 0L).intValue());
         }
         io.github.ccxt.ws.ArrayCache stored = (io.github.ccxt.ws.ArrayCache) (this.orders);
-        Map<String, Object> parsed = this.parsePredictionOrder(this.extend(new HashMap<String, Object>(), event), (Map<String, Object>) null);
+        Map<String, Object> parsed = this.parsePredictionOrder(this.extend(new HashMap<String, Object>(), event), null);
         (stored).append(parsed);
         (client).resolve(stored, "orders");
         String outcome = this.safeString(parsed, "outcome");
@@ -4286,7 +4075,7 @@ public class Polymarket extends PolymarketApi {
             this.myTrades = new ArrayCache.ArrayCacheByOutcomeById(java.util.Objects.requireNonNullElse(limit, 0L).intValue());
         }
         io.github.ccxt.ws.ArrayCache stored = (io.github.ccxt.ws.ArrayCache) (this.myTrades);
-        Map<String, Object> parsed = this.parsePredictionTrade(this.extend(new HashMap<String, Object>(), event), (Map<String, Object>) null);
+        Map<String, Object> parsed = this.parsePredictionTrade(this.extend(new HashMap<String, Object>(), event), null);
         (stored).append(parsed);
         (client).resolve(stored, "myTrades");
         String outcome = this.safeString(parsed, "outcome");
@@ -4301,13 +4090,13 @@ public class Polymarket extends PolymarketApi {
         }
         // outcome tokens are keyed in outcomes_by_id (populated by fetchEvents/loadMarkets);
         // fall back to markets_by_id for the standard market lookup
-        Map<String, Object> outcomeObj = this.safeDict(this.outcomes_by_id, tokenId, (Map<String, Object>) null);
+        Map<String, Object> outcomeObj = this.safeDict(this.outcomes_by_id, tokenId, null);
         if (((outcomeObj) != null)) {
             return this.safeString(outcomeObj, "outcome");
         }
         // safe dict/string access: a bare marketsById[tokenId] / market['market'] is undefined in JS
         // but raises KeyError in Python when the token isn't a market id (the ws trade path hits this)
-        Map<String, Object> market = this.safeDict(this.markets_by_id, tokenId, (Map<String, Object>) null);
+        Map<String, Object> market = this.safeDict(this.markets_by_id, tokenId, null);
         return this.safeString2(market, "market", "symbol");
     }
 

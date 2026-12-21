@@ -60,9 +60,7 @@ public partial class bithumb : Exchange
         parameters ??= new Dictionary<string, object>();
         List<object> result = new List<object>();
         Dictionary<string, object> request = new Dictionary<string, object>() {};
-        (Int64?, object) _tuple1 = this.handleOptionIntegerAndParams(parameters, "fetchMarkets", "generation", 2);
-        Int64? generation = _tuple1.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple1.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "fetchMarkets", "generation", 2);
         if ((generation == 2L))
         {
             request["isDetails"] = true;
@@ -209,9 +207,7 @@ public partial class bithumb : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple2 = this.handleOptionIntegerAndParams(parameters, "fetchBalance", "generation", 2);
-        Int64? generation = _tuple2.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple2.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "fetchBalance", "generation", 2);
         if ((generation == 2L))
         {
             List<object> accounts = await this.privateGetV1Accounts(paramsGeneration);
@@ -277,9 +273,7 @@ public partial class bithumb : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple3 = this.handleOptionIntegerAndParams(parameters, "fetchOrderBook", "generation", 2);
-        Int64? generation = _tuple3.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple3.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "fetchOrderBook", "generation", 2);
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         IDictionary<string, object> data = null;
@@ -480,9 +474,7 @@ public partial class bithumb : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple4 = this.handleOptionIntegerAndParams(parameters, "fetchTickers", "generation", 2);
-        Int64? generation = _tuple4.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple4.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "fetchTickers", "generation", 2);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         if ((generation == 2L))
@@ -700,9 +692,7 @@ public partial class bithumb : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple5 = this.handleOptionIntegerAndParams(parameters, "fetchTicker", "generation", 2);
-        Int64? generation = _tuple5.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple5.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "fetchTicker", "generation", 2);
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         IDictionary<string, object> data = new Dictionary<string, object>() {};
@@ -842,16 +832,12 @@ public partial class bithumb : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple6 = this.handleOptionIntegerAndParams(parameters, "fetchOHLCV", "generation", 2);
-        Int64? generation = _tuple6.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple6.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "fetchOHLCV", "generation", 2);
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((generation == 2L))
         {
-            (bool?, IDictionary<string, object>) _tuple7 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
-            bool? paginate = _tuple7.Item1;
-            IDictionary<string, object> paramsPaginate = _tuple7.Item2;
+            (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
             if ((paginate == true))
             {
                 return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 200);
@@ -1110,9 +1096,7 @@ public partial class bithumb : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple8 = this.handleOptionIntegerAndParams(parameters, "fetchTrades", "generation", 2);
-        Int64? generation = _tuple8.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple8.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "fetchTrades", "generation", 2);
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((limit != null))
@@ -1186,9 +1170,7 @@ public partial class bithumb : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple9 = this.handleOptionIntegerAndParams(parameters, "createOrders", "generation", 2);
-        Int64? generation = _tuple9.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple9.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "createOrders", "generation", 2);
         if ((generation != 2L))
         {
             throw new BadRequest((this.id + " createOrders is only supported for the generation 2 API"));
@@ -1282,9 +1264,7 @@ public partial class bithumb : Exchange
         string timeInForceRaw = this.safeString2(parameters, "timeInForce", "time_in_force");
         string timeInForce = ((((timeInForceRaw == null))) ? "GTC" : timeInForceRaw);
         IDictionary<string, object> paramsTimeInForce = ((((timeInForceRaw == null))) ? parameters : this.omit(parameters, "timeInForce"));
-        IList<object> _tuple10 = this.handlePostOnly((type == "market"), false, paramsTimeInForce);
-        bool? postOnly = ((bool?)_tuple10[0]);
-        IDictionary<string, object> paramsPostOnly = ((IDictionary<string, object>)_tuple10[1]);
+        (bool? postOnly, IDictionary<string, object> paramsPostOnly) = this.handlePostOnly((type == "market"), false, paramsTimeInForce);
         bool isPostOnly = ((postOnly == true) || ((timeInForce == "PO")));
         IDictionary<string, object> paramsOrder = paramsPostOnly;
         if (isPostOnly)
@@ -1317,9 +1297,7 @@ public partial class bithumb : Exchange
                 typeRequest = "price";
                 // for market buy it requires the amount of quote currency to spend
                 string costParam = this.safeString(paramsOrder, "cost");
-                (bool?, IDictionary<string, object>) _tuple11 = this.handleOptionBoolAndParams(this.omit(paramsOrder, "cost"), "createOrder", "createMarketBuyOrderRequiresPrice", true);
-                bool? createMarketBuyOrderRequiresPrice = _tuple11.Item1;
-                IDictionary<string, object> paramsRequiresPrice = _tuple11.Item2;
+                (bool? createMarketBuyOrderRequiresPrice, IDictionary<string, object> paramsRequiresPrice) = this.handleOptionBoolAndParams(this.omit(paramsOrder, "cost"), "createOrder", "createMarketBuyOrderRequiresPrice", true);
                 paramsOrder = paramsRequiresPrice;
                 string amountString = this.numberToString(amount);
                 string cost = ((((costParam == null))) ? amountString : costParam);
@@ -1390,9 +1368,7 @@ public partial class bithumb : Exchange
 
     public async virtual Task<Dictionary<string, object>> submitOrder(IDictionary<string, object> market, string symbol, string type, string side, double amount, double? price, IDictionary<string, object> parameters)
     {
-        (Int64?, object) _tuple12 = this.handleOptionIntegerAndParams(parameters, "createOrder", "generation", 2);
-        Int64? generation = _tuple12.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple12.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "createOrder", "generation", 2);
         if ((generation == 2L))
         {
             Dictionary<string, object> request = this.createOrderRequest(symbol, type, side, amount, price, paramsGeneration);
@@ -1461,9 +1437,7 @@ public partial class bithumb : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple13 = this.handleOptionIntegerAndParams(parameters, "createMarketBuyOrderWithCost", "generation", 2);
-        Int64? generation = _tuple13.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple13.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "createMarketBuyOrderWithCost", "generation", 2);
         if ((generation != 2L))
         {
             throw new BadRequest((this.id + " createMarketBuyOrderWithCost() is only supported for the generation 2 API"));
@@ -1493,9 +1467,7 @@ public partial class bithumb : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple14 = this.handleOptionIntegerAndParams(parameters, "createTwapOrder", "generation", 2);
-        Int64? generation = _tuple14.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple14.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "createTwapOrder", "generation", 2);
         if ((generation != 2L))
         {
             throw new BadRequest((this.id + " createTwapOrder() is only supported for the generation 2 API"));
@@ -1550,9 +1522,7 @@ public partial class bithumb : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple15 = this.handleOptionIntegerAndParams(parameters, "fetchOrder", "generation", 2);
-        Int64? generation = _tuple15.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple15.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "fetchOrder", "generation", 2);
         IDictionary<string, object> market = null;
         if ((symbol != null))
         {
@@ -1939,9 +1909,7 @@ public partial class bithumb : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple16 = this.handleOptionIntegerAndParams(parameters, "fetchOpenOrders", "generation", 2);
-        Int64? generation = _tuple16.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple16.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "fetchOpenOrders", "generation", 2);
         if ((generation == 2L))
         {
             bool? twap = this.safeBool(paramsGeneration, "twap", false);
@@ -2013,9 +1981,7 @@ public partial class bithumb : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple17 = this.handleOptionIntegerAndParams(parameters, "fetchOrders", "generation", 2);
-        Int64? generation = _tuple17.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple17.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "fetchOrders", "generation", 2);
         if ((generation != 2L))
         {
             throw new BadRequest((this.id + " fetchOrders is only supported for the generation 2 API"));
@@ -2172,9 +2138,7 @@ public partial class bithumb : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple18 = this.handleOptionIntegerAndParams(parameters, "cancelOrder", "generation", 2);
-        Int64? generation = _tuple18.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple18.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "cancelOrder", "generation", 2);
         IDictionary<string, object> market = null;
         if ((symbol != null))
         {
@@ -2277,9 +2241,7 @@ public partial class bithumb : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple19 = this.handleOptionIntegerAndParams(parameters, "cancelOrders", "generation", 2);
-        Int64? generation = _tuple19.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple19.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "cancelOrders", "generation", 2);
         if ((generation != 2L))
         {
             throw new BadRequest((this.id + " cancelOrders is only supported for the generation 2 API"));
@@ -2356,9 +2318,7 @@ public partial class bithumb : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple20 = this.handleOptionIntegerAndParams(parameters, "withdraw", "generation", 2);
-        Int64? generation = _tuple20.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple20.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "withdraw", "generation", 2);
         string tagWithdrawTag = this.safeString(paramsGeneration, "tag");
         Dictionary<string, object> paramsWithdrawTag = this.omit(paramsGeneration, "tag");
         this.checkAddress(address, code, tagWithdrawTag);
@@ -2532,9 +2492,7 @@ public partial class bithumb : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple21 = this.handleOptionIntegerAndParams(parameters, "fetchWithdrawalWhitelist", "generation", 2);
-        Int64? generation = _tuple21.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple21.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "fetchWithdrawalWhitelist", "generation", 2);
         if ((generation != 2L))
         {
             throw new BadRequest((this.id + " fetchWithdrawalWhitelist() is only supported for the generation 2 API"));
@@ -2576,9 +2534,7 @@ public partial class bithumb : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple22 = this.handleOptionIntegerAndParams(parameters, "fetchWithdrawal", "generation", 2);
-        Int64? generation = _tuple22.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple22.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "fetchWithdrawal", "generation", 2);
         if ((generation != 2L))
         {
             throw new BadRequest((this.id + " fetchWithdrawal() is only supported for the generation 2 API"));
@@ -2637,9 +2593,7 @@ public partial class bithumb : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple23 = this.handleOptionIntegerAndParams(parameters, "fetchWithdrawals", "generation", 2);
-        Int64? generation = _tuple23.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple23.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "fetchWithdrawals", "generation", 2);
         if ((generation != 2L))
         {
             throw new BadRequest((this.id + " fetchWithdrawals() is only supported for the generation 2 API"));
@@ -2699,9 +2653,7 @@ public partial class bithumb : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple24 = this.handleOptionIntegerAndParams(parameters, "fetchDeposit", "generation", 2);
-        Int64? generation = _tuple24.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple24.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "fetchDeposit", "generation", 2);
         if ((generation != 2L))
         {
             throw new BadRequest((this.id + " fetchDeposit() is only supported for the generation 2 API"));
@@ -2760,9 +2712,7 @@ public partial class bithumb : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple25 = this.handleOptionIntegerAndParams(parameters, "fetchDeposits", "generation", 2);
-        Int64? generation = _tuple25.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple25.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "fetchDeposits", "generation", 2);
         if ((generation != 2L))
         {
             throw new BadRequest((this.id + " fetchDeposits() is only supported for the generation 2 API"));
@@ -2821,9 +2771,7 @@ public partial class bithumb : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple26 = this.handleOptionIntegerAndParams(parameters, "createDepositAddress", "generation", 2);
-        Int64? generation = _tuple26.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple26.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "createDepositAddress", "generation", 2);
         if ((generation != 2L))
         {
             throw new BadRequest((this.id + " createDepositAddress() is only supported for the generation 2 API"));
@@ -2867,9 +2815,7 @@ public partial class bithumb : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple27 = this.handleOptionIntegerAndParams(parameters, "fetchDepositAddress", "generation", 2);
-        Int64? generation = _tuple27.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple27.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "fetchDepositAddress", "generation", 2);
         if ((generation != 2L))
         {
             throw new BadRequest((this.id + " fetchDepositAddress() is only supported for the generation 2 API"));
@@ -2912,9 +2858,7 @@ public partial class bithumb : Exchange
         {
             await this.loadMarkets();
         }
-        (Int64?, object) _tuple28 = this.handleOptionIntegerAndParams(parameters, "fetchDepositAddresses", "generation", 2);
-        Int64? generation = _tuple28.Item1;
-        IDictionary<string, object> paramsGeneration = ((IDictionary<string, object>)_tuple28.Item2);
+        (Int64? generation, IDictionary<string, object> paramsGeneration) = this.handleOptionIntegerAndParams(parameters, "fetchDepositAddresses", "generation", 2);
         if ((generation != 2L))
         {
             throw new BadRequest((this.id + " fetchDepositAddresses() is only supported for the generation 2 API"));

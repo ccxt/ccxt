@@ -2,79 +2,92 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 fn helperTestHandleMarketTypeAndParams() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into())), ("options".to_string(), Value::Map(indexmap::IndexMap::from([("defaultType".to_string(), Value::Str("option".into())), ("fetchX".to_string(), Value::Map(indexmap::IndexMap::from([("defaultType".to_string(), Value::Str("valueFromMethodOptions".into()))])))])))])));
-    let initialParams = std::sync::Arc::new(indexmap::IndexMap::from([("defaultType".to_string(), Value::Str("valueFromParam".into()))]));
-    let mut market = if let Value::Dict(d) = ccxt::types::IntoRaw::into_raw(exchange.safe_market(Some("TEST1/TEST2"), None, &[])) { d } else { Default::default() };
-    { let __k = "type".to_string(); let __v = Value::Str("spot".into()); std::sync::Arc::make_mut(&mut market).insert(__k, __v); };
-    let __items = exchange.handle_market_type_and_params(Value::Str("fetchX".into()), <Option<ccxt::types::Market> as ccxt::types::FromRaw>::from_raw(Value::from(&market)).as_ref(), &[&Value::from(&initialParams), &Value::Str("valueDefault".into())]);
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into())), ("options".to_string(), Value::Map(IndexMap::from([("defaultType".to_string(), Value::Str("option".into())), ("fetchX".to_string(), Value::Map(IndexMap::from([("defaultType".to_string(), Value::Str("valueFromMethodOptions".into()))])))])))])));
+    let initialParams = Arc::new(IndexMap::from([("defaultType".to_string(), Value::Str("valueFromParam".into()))]));
+    let mut market = if let Value::Dict(d) = IntoRaw::into_raw(exchange.safe_market(Some("TEST1/TEST2"), None, &[])) { d } else { Default::default() };
+    { let __k = "type".to_string(); let __v = Value::Str("spot".into()); Arc::make_mut(&mut market).insert(__k, __v); };
+    let __items = exchange.handle_market_type_and_params(Value::Str("fetchX".into()), <Option<Market> as FromRaw>::from_raw(Value::from(&market)).as_ref(), &[&Value::from(&initialParams), &Value::Str("valueDefault".into())]);
     let marketType1 = __items.0;
     let params1 = __items.1;
     assert!(initialParams.contains_key("defaultType"));
     assert!(!(params1.contains_key("defaultType")));
     assert!((marketType1.as_str() == Some("valueFromParam")));
-    let __items = exchange.handle_market_type_and_params(Value::Str("fetchX".into()), <Option<ccxt::types::Market> as ccxt::types::FromRaw>::from_raw(Value::Dict(market)).as_ref(), &[&Value::Map(indexmap::IndexMap::new()), &Value::Str("valueDefault".into())]);
+    let __items = exchange.handle_market_type_and_params(Value::Str("fetchX".into()), <Option<Market> as FromRaw>::from_raw(Value::Dict(market)).as_ref(), &[&Value::Map(IndexMap::new()), &Value::Str("valueDefault".into())]);
     let marketType2 = __items.0;
     let params2 = __items.1;
     assert!((marketType2.as_str() == Some("spot")));
-    let __items = exchange.handle_market_type_and_params(Value::Str("fetchX".into()), None, &[&Value::Map(indexmap::IndexMap::new()), &Value::Str("valueDefault".into())]);
+    let __items = exchange.handle_market_type_and_params(Value::Str("fetchX".into()), None, &[&Value::Map(IndexMap::new()), &Value::Str("valueDefault".into())]);
     let marketType3 = __items.0;
     let params3 = __items.1;
     assert!((marketType3.as_str() == Some("valueDefault")));
-    let __items = exchange.handle_market_type_and_params(Value::Str("fetchX".into()), None, &[&Value::Map(indexmap::IndexMap::new())]);
+    let __items = exchange.handle_market_type_and_params(Value::Str("fetchX".into()), None, &[&Value::Map(IndexMap::new())]);
     let marketType4 = __items.0;
     let params4 = __items.1;
     assert!((marketType4.as_str() == Some("valueFromMethodOptions")));
-    let __items = exchange.handle_market_type_and_params(Value::Str("fetchY".into()), None, &[&Value::Map(indexmap::IndexMap::new()), &ccxt::value::NULL]);
+    let __items = exchange.handle_market_type_and_params(Value::Str("fetchY".into()), None, &[&Value::Map(IndexMap::new()), &NULL]);
     let marketType5 = __items.0;
     let params5 = __items.1;
     assert!((marketType5.as_str() == Some("option")));
-    { let __v = Value::Null; std::sync::Arc::make_mut(&mut exchange.options).insert("defaultType".to_string(), __v); };
-    let __items = exchange.handle_market_type_and_params(Value::Str("fetchY".into()), None, &[&Value::Map(indexmap::IndexMap::new()), &ccxt::value::NULL]);
+    { let __v = Value::Null; Arc::make_mut(&mut exchange.options).insert("defaultType".to_string(), __v); };
+    let __items = exchange.handle_market_type_and_params(Value::Str("fetchY".into()), None, &[&Value::Map(IndexMap::new()), &NULL]);
     let marketType6 = __items.0;
     let params6 = __items.1;
     assert!((marketType6.as_str() == Some("spot")));
     assert!((((((true || true) || true) || true) || true) || true));
 }
 fn helperTestHandleTypedOptions() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into())), ("options".to_string(), Value::Map(indexmap::IndexMap::from([("marginMode".to_string(), Value::Str("isolated".into())), ("fetchX".to_string(), Value::Map(indexmap::IndexMap::from([("uta".to_string(), Value::Bool(true)), ("boolString".to_string(), Value::Str("false".into())), ("boolNumber".to_string(), Value::Int(1i64))])))])))])));
-    let __items = exchange.handle_margin_mode_and_params(Value::Str("fetchX".into()), &[&Value::Map(indexmap::IndexMap::new()), &Value::Str("cross".into())]);
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into())), ("options".to_string(), Value::Map(IndexMap::from([("marginMode".to_string(), Value::Str("isolated".into())), ("fetchX".to_string(), Value::Map(IndexMap::from([("uta".to_string(), Value::Bool(true)), ("boolString".to_string(), Value::Str("false".into())), ("boolNumber".to_string(), Value::Int(1i64))])))])))])));
+    let __items = exchange.handle_margin_mode_and_params(Value::Str("fetchX".into()), &[&Value::Map(IndexMap::new()), &Value::Str("cross".into())]);
     let marginMode = __items.0;
     let params1 = __items.1;
     assert!((marginMode.as_str() == Some("isolated")));
-    let __items = exchange.handle_option_bool_and_params(Value::Map(indexmap::IndexMap::new()), Value::Str("fetchX".into()), Value::Str("uta".into()), &[Value::Bool(false)]);
+    let __items = exchange.handle_option_bool_and_params(Value::Map(IndexMap::new()), Value::Str("fetchX".into()), Value::Str("uta".into()), &[Value::Bool(false)]);
     let uta = __items.0;
     let params2 = __items.1;
     assert!((uta == Some(true)));
-    let __items = exchange.handle_option_string_and_params(Value::Map(indexmap::IndexMap::new()), Value::Str("fetchX".into()), Value::Str("absentKey".into()), &[Value::Str("fallback".into())]);
+    let __items = exchange.handle_option_string_and_params(Value::Map(IndexMap::new()), Value::Str("fetchX".into()), Value::Str("absentKey".into()), &[Value::Str("fallback".into())]);
     let absent = __items.0;
     let params3 = __items.1;
     assert!((absent.as_str() == Some("fallback")));
-    let __items = exchange.handle_option_string_and_params(Value::Map(indexmap::IndexMap::from([("absentKey".to_string(), Value::Str("p".into()))])), Value::Str("fetchX".into()), Value::Str("absentKey".into()), &[Value::Str("fallback".into())]);
+    let __items = exchange.handle_option_string_and_params(Value::Map(IndexMap::from([("absentKey".to_string(), Value::Str("p".into()))])), Value::Str("fetchX".into()), Value::Str("absentKey".into()), &[Value::Str("fallback".into())]);
     let fromParams = __items.0;
     let params4 = __items.1;
     assert!((fromParams.as_str() == Some("p")));
     assert!(!(params4.contains_key("absentKey")));
-    let __items = exchange.handle_option_bool_and_params(Value::Map(indexmap::IndexMap::new()), Value::Str("fetchX".into()), Value::Str("boolString".into()), &[Value::Bool(true)]);
+    let __items = exchange.handle_option_bool_and_params(Value::Map(IndexMap::new()), Value::Str("fetchX".into()), Value::Str("boolString".into()), &[Value::Bool(true)]);
     let boolString = __items.0;
     let params5 = __items.1;
     assert!((boolString == Some(false)));
-    let __items = exchange.handle_option_bool_and_params(Value::Map(indexmap::IndexMap::from([("boolNumber".to_string(), Value::Int(1i64))])), Value::Str("fetchX".into()), Value::Str("boolNumber".into()), &[Value::Bool(false)]);
+    let __items = exchange.handle_option_bool_and_params(Value::Map(IndexMap::from([("boolNumber".to_string(), Value::Int(1i64))])), Value::Str("fetchX".into()), Value::Str("boolNumber".into()), &[Value::Bool(false)]);
     let boolNumber = __items.0;
     let params6 = __items.1;
     assert!((boolNumber == Some(true)));
     assert!(!(params6.contains_key("boolNumber")));
     let mut caught = false;
-    let __result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+    let __result = std::panic::catch_unwind(AssertUnwindSafe(|| {
         exchange.check_option_bool(Value::Str("fetchX".into()), Value::Str("wrongBool".into()), Value::Str("yes".into()));
     }));
     if let Err(__panic) = __result {
-        let error = ccxt::error::CaughtError::from_panic(__panic);
+        let error = CaughtError::from_panic(__panic);
         caught = true;
     }
     assert!(caught);

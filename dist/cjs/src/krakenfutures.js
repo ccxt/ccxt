@@ -542,7 +542,8 @@ class krakenfutures extends krakenfutures$1["default"] {
                     },
                     'amount': {
                         'min': undefined,
-                        'max': undefined,
+                        // the venue caps the position size, it has no per-order maximum
+                        'max': this.safeNumber(market, 'maxPositionSize'),
                     },
                     'price': {
                         'min': undefined,

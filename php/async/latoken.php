@@ -2055,7 +2055,7 @@ class latoken extends Exchange {
         if (mb_strpos($toAccount, '@') !== false) {
             $response = Async\await($this->privatePostAuthTransferEmail($this->extend($request, $params)));
             return $this->parse_transfer($response);
-        } elseif (strlen($toAccount) === 36) {
+        } elseif (mb_strlen($toAccount) === 36) {
             $response = Async\await($this->privatePostAuthTransferId($this->extend($request, $params)));
             return $this->parse_transfer($response);
         } else {

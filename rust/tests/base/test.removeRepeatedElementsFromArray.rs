@@ -2,28 +2,41 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testRemoveRepeatedElementsFromArray() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
-    let array1 = std::sync::Arc::new(vec![Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("a".into())), ("timestamp".to_string(), Value::Int(1i64)), ("uniq".to_string(), Value::Str("x1".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("b".into())), ("timestamp".to_string(), Value::Int(2i64)), ("uniq".to_string(), Value::Str("x2".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("a".into())), ("timestamp".to_string(), Value::Int(3i64)), ("uniq".to_string(), Value::Str("x3".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("c".into())), ("timestamp".to_string(), Value::Int(1i64)), ("uniq".to_string(), Value::Str("x4".into()))]))]);
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let array1 = Arc::new(vec![Value::Map(IndexMap::from([("id".to_string(), Value::Str("a".into())), ("timestamp".to_string(), Value::Int(1i64)), ("uniq".to_string(), Value::Str("x1".into()))])), Value::Map(IndexMap::from([("id".to_string(), Value::Str("b".into())), ("timestamp".to_string(), Value::Int(2i64)), ("uniq".to_string(), Value::Str("x2".into()))])), Value::Map(IndexMap::from([("id".to_string(), Value::Str("a".into())), ("timestamp".to_string(), Value::Int(3i64)), ("uniq".to_string(), Value::Str("x3".into()))])), Value::Map(IndexMap::from([("id".to_string(), Value::Str("c".into())), ("timestamp".to_string(), Value::Int(1i64)), ("uniq".to_string(), Value::Str("x4".into()))]))]);
     let res1 = exchange.remove_repeated_elements_from_array(Value::Arr(array1), &[Value::Bool(false)]);
     let res1Length = (res1.len() as i64);
     assert!((res1Length == 3i64));
     assert!((res1.read(&Value::Int(0i64)).key_read("uniq") == Value::Str("x1".into())));
     assert!((res1.read(&Value::Int(1i64)).key_read("uniq") == Value::Str("x2".into())));
     assert!((res1.read(&Value::Int(2i64)).key_read("uniq") == Value::Str("x4".into())));
-    let array2 = std::sync::Arc::new(vec![Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Null), ("timestamp".to_string(), Value::Int(1i64)), ("uniq".to_string(), Value::Str("x1".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Null), ("timestamp".to_string(), Value::Int(2i64)), ("uniq".to_string(), Value::Str("x2".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Null), ("timestamp".to_string(), Value::Int(1i64)), ("uniq".to_string(), Value::Str("x3".into()))])), Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Null), ("timestamp".to_string(), Value::Int(3i64)), ("uniq".to_string(), Value::Str("x4".into()))]))]);
+    let array2 = Arc::new(vec![Value::Map(IndexMap::from([("id".to_string(), Value::Null), ("timestamp".to_string(), Value::Int(1i64)), ("uniq".to_string(), Value::Str("x1".into()))])), Value::Map(IndexMap::from([("id".to_string(), Value::Null), ("timestamp".to_string(), Value::Int(2i64)), ("uniq".to_string(), Value::Str("x2".into()))])), Value::Map(IndexMap::from([("id".to_string(), Value::Null), ("timestamp".to_string(), Value::Int(1i64)), ("uniq".to_string(), Value::Str("x3".into()))])), Value::Map(IndexMap::from([("id".to_string(), Value::Null), ("timestamp".to_string(), Value::Int(3i64)), ("uniq".to_string(), Value::Str("x4".into()))]))]);
     let res2 = exchange.remove_repeated_elements_from_array(Value::Arr(array2), &[Value::Bool(true)]);
     let res2Length = (res2.len() as i64);
     assert!((res2Length == 3i64));
     assert!((res2.read(&Value::Int(0i64)).key_read("uniq") == Value::Str("x1".into())));
     assert!((res2.read(&Value::Int(1i64)).key_read("uniq") == Value::Str("x2".into())));
     assert!((res2.read(&Value::Int(2i64)).key_read("uniq") == Value::Str("x4".into())));
-    let array3 = std::sync::Arc::new(vec![Value::Array(vec![Value::Int(555i64), Value::Int(1i64), Value::Int(1i64), Value::Str("x1".into())]), Value::Array(vec![Value::Int(666i64), Value::Int(1i64), Value::Int(1i64), Value::Str("x2".into())]), Value::Array(vec![Value::Int(555i64), Value::Int(1i64), Value::Int(1i64), Value::Str("x3".into())])]);
+    let array3 = Arc::new(vec![Value::Array(vec![Value::Int(555i64), Value::Int(1i64), Value::Int(1i64), Value::Str("x1".into())]), Value::Array(vec![Value::Int(666i64), Value::Int(1i64), Value::Int(1i64), Value::Str("x2".into())]), Value::Array(vec![Value::Int(555i64), Value::Int(1i64), Value::Int(1i64), Value::Str("x3".into())])]);
     let res3 = exchange.remove_repeated_elements_from_array(Value::Arr(array3), &[Value::Bool(true)]);
     assert!(((res3.len() as i64) == 2i64));
     assert!((res3.read(&Value::Int(0i64)).read(&Value::Int(3i64)) == Value::Str("x1".into())));

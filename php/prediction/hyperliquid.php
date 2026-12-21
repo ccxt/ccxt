@@ -313,7 +313,7 @@ class hyperliquid extends Exchange {
                     $thresholds = array();
                     for ($i = 0; $i < count($thresholdParts); $i++) {
                         $trimmed = trim($thresholdParts[$i]);
-                        if (strlen($trimmed) > 0) {
+                        if (mb_strlen($trimmed) > 0) {
                             $thresholds[] = $trimmed;
                         }
                     }
@@ -492,7 +492,7 @@ class hyperliquid extends Exchange {
             $expParts = explode('-', $expiry);
             $expPartsLength = count($expParts);
             $ymd = $expParts[0];
-            if ($expPartsLength >= 1 && strlen($ymd) === 8) {
+            if ($expPartsLength >= 1 && mb_strlen($ymd) === 8) {
                 $hm = '0000';
                 if ($expPartsLength >= 2) {
                     $hm = $expParts[1];
@@ -634,7 +634,7 @@ class hyperliquid extends Exchange {
         $midStr = $this->number_to_string($midPx);
         $parts = explode('.', $midStr);
         $intPart = $parts[0];
-        $intPartLength = strlen($intPart);
+        $intPartLength = mb_strlen($intPart);
         $szDecimalsInt = $this->parse_to_int($szDecimals);
         $maxDecimals = $this->parse_to_int(8 - $szDecimalsInt);
         // significantDigits - intPartLength, with significantDigits = max (5, intPartLength)
@@ -1198,7 +1198,7 @@ class hyperliquid extends Exchange {
             return null;
         }
         $colonIndex = mb_strpos($outcomeInput, ':');
-        if ($colonIndex > -1 && $colonIndex < strlen($outcomeInput) - 1) {
+        if ($colonIndex > -1 && $colonIndex < mb_strlen($outcomeInput) - 1) {
             $side = strtoupper(mb_substr($outcomeInput, $colonIndex + 1));
             if ($side === 'YES' || $side === 'NO') {
                 return $side;
@@ -1671,7 +1671,7 @@ class hyperliquid extends Exchange {
             $paramsValue = $this->omit($paramsAddress, 'clientOrderId');
             $request['oid'] = $clientOrderId;
         } else {
-            $isCloid = strlen($id) >= 34;
+            $isCloid = mb_strlen($id) >= 34;
             $request['oid'] = $isCloid ? $id : $this->parse_to_numeric($id);
         }
         $orderStatusResponse = Async\await($this->publicPostInfo($this->extend($request, $paramsValue)));
@@ -2097,7 +2097,7 @@ class hyperliquid extends Exchange {
             $parts = explode('-', $expiryRaw);
             $partsLength = count($parts);
             $ymd = $parts[0];
-            if ($partsLength >= 1 && strlen($ymd) === 8) {
+            if ($partsLength >= 1 && mb_strlen($ymd) === 8) {
                 $hm = '0000';
                 if ($partsLength >= 2) {
                     $hm = $parts[1];

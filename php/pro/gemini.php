@@ -1026,9 +1026,9 @@ class gemini extends \ccxt\async\gemini {
         }
         $this->check_required_credentials();
         $wsBaseUrl = $this->urls['api']['ws'];
-        $startIndex = strlen($wsBaseUrl) - 0;
+        $startIndex = mb_strlen($wsBaseUrl) - 0;
         $urlParamsIndex = mb_strpos($url, '?');
-        $urlLength = strlen($url) - 0;
+        $urlLength = mb_strlen($url) - 0;
         $endIndex = ($urlParamsIndex >= 0) ? $urlParamsIndex : $urlLength;
         $request = mb_substr($url, $startIndex, $endIndex - $startIndex);
         $payload = array(

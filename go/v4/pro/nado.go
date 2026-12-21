@@ -109,7 +109,7 @@ func (this *Nado) WatchTradesAsync(symbol string, optionalArgs ...any) <-chan cc
 	go this.watchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Nado) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) any {
+func (this *Nado) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -134,7 +134,6 @@ func (this *Nado) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol
 		limitResolved = trades.GetLimit(market["symbol"], limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
-	return nil
 }
 
 /**
@@ -151,7 +150,7 @@ func (this *Nado) UnWatchTradesAsync(symbol string, optionalArgs ...any) <-chan 
 	go this.unWatchTradesBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Nado) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Nado) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -164,7 +163,6 @@ func (this *Nado) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol strin
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -183,7 +181,7 @@ func (this *Nado) WatchTradesForSymbolsAsync(symbols []any, optionalArgs ...any)
 	go this.watchTradesForSymbolsBody(ch, symbols, optionalArgs...)
 	return ch
 }
-func (this *Nado) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbols []any, optionalArgs ...any) any {
+func (this *Nado) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbols []any, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -222,7 +220,6 @@ func (this *Nado) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Trad
 		limitResolved = trades.GetLimit(tradeSymbol, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
-	return nil
 }
 
 /**
@@ -239,7 +236,7 @@ func (this *Nado) UnWatchTradesForSymbolsAsync(symbols []string, optionalArgs ..
 	go this.unWatchTradesForSymbolsBody(ch, symbols, optionalArgs...)
 	return ch
 }
-func (this *Nado) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool], symbols []string, optionalArgs ...any) any {
+func (this *Nado) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool], symbols []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -267,7 +264,6 @@ func (this *Nado) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool], sy
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -285,7 +281,7 @@ func (this *Nado) WatchOrderBookAsync(symbol string, optionalArgs ...any) <-chan
 	go this.watchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Nado) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) any {
+func (this *Nado) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -313,7 +309,6 @@ func (this *Nado) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInte
 	v3, _ := r2.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v3
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 /**
@@ -330,7 +325,7 @@ func (this *Nado) UnWatchOrderBookAsync(symbol string, optionalArgs ...any) <-ch
 	go this.unWatchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Nado) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Nado) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -343,7 +338,6 @@ func (this *Nado) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], symbol st
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -361,7 +355,7 @@ func (this *Nado) WatchOrderBookForSymbolsAsync(symbols []any, optionalArgs ...a
 	go this.watchOrderBookForSymbolsBody(ch, symbols, optionalArgs...)
 	return ch
 }
-func (this *Nado) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbols []any, optionalArgs ...any) any {
+func (this *Nado) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterface], symbols []any, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -401,7 +395,6 @@ func (this *Nado) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.Ord
 	v3, _ := r2.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v3
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
-	return nil
 }
 
 /**
@@ -418,7 +411,7 @@ func (this *Nado) UnWatchOrderBookForSymbolsAsync(symbols []string, optionalArgs
 	go this.unWatchOrderBookForSymbolsBody(ch, symbols, optionalArgs...)
 	return ch
 }
-func (this *Nado) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[bool], symbols []string, optionalArgs ...any) any {
+func (this *Nado) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[bool], symbols []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -446,7 +439,6 @@ func (this *Nado) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[bool],
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -466,7 +458,7 @@ func (this *Nado) WatchOHLCVAsync(symbol string, optionalArgs ...any) <-chan ccx
 	go this.watchOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Nado) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) any {
+func (this *Nado) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
@@ -496,7 +488,6 @@ func (this *Nado) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol 
 		limitResolved = stored.GetLimit(market["symbol"], limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.FilterBySinceLimit(stored, since, limitResolved, 0, true))}
-	return nil
 }
 
 /**
@@ -515,7 +506,7 @@ func (this *Nado) WatchOHLCVForSymbolsAsync(symbolsAndTimeframes [][]any, option
 	go this.watchOHLCVForSymbolsBody(ch, symbolsAndTimeframes, optionalArgs...)
 	return ch
 }
-func (this *Nado) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[string]map[string][]ccxt.OHLCV], symbolsAndTimeframes [][]any, optionalArgs ...any) any {
+func (this *Nado) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[string]map[string][]ccxt.OHLCV], symbolsAndTimeframes [][]any, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -562,7 +553,6 @@ func (this *Nado) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[string]m
 	}
 	var filtered []any = this.FilterBySinceLimit(stored, since, limitResolved, 0, true)
 	ch <- ccxt.AsyncResult[map[string]map[string][]ccxt.OHLCV]{Value: ccxt.OHLCVForSymbolsMapFromMap(this.CreateOHLCVObject(resultSymbol, resultTimeframe, filtered))}
-	return nil
 }
 
 /**
@@ -580,7 +570,7 @@ func (this *Nado) UnWatchOHLCVAsync(symbol string, optionalArgs ...any) <-chan c
 	go this.unWatchOHLCVBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Nado) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Nado) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
@@ -594,7 +584,6 @@ func (this *Nado) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -611,7 +600,7 @@ func (this *Nado) UnWatchOHLCVForSymbolsAsync(symbolsAndTimeframes [][]any, opti
 	go this.unWatchOHLCVForSymbolsBody(ch, symbolsAndTimeframes, optionalArgs...)
 	return ch
 }
-func (this *Nado) unWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[bool], symbolsAndTimeframes [][]any, optionalArgs ...any) any {
+func (this *Nado) unWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[bool], symbolsAndTimeframes [][]any, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -647,7 +636,6 @@ func (this *Nado) unWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[bool], sym
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -664,7 +652,7 @@ func (this *Nado) WatchTickerAsync(symbol string, optionalArgs ...any) <-chan cc
 	go this.watchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Nado) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) any {
+func (this *Nado) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -679,7 +667,6 @@ func (this *Nado) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol 
 	}
 	var tickers map[string]ccxt.Ticker = r1.Value
 	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: tickers[symbolValue]}
-	return nil
 }
 
 /**
@@ -696,7 +683,7 @@ func (this *Nado) UnWatchTickerAsync(symbol string, optionalArgs ...any) <-chan 
 	go this.unWatchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Nado) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+func (this *Nado) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -709,7 +696,6 @@ func (this *Nado) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol strin
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -726,7 +712,7 @@ func (this *Nado) WatchTickersAsync(optionalArgs ...any) <-chan ccxt.AsyncResult
 	go this.watchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) any {
+func (this *Nado) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -759,7 +745,7 @@ func (this *Nado) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Tick
 	if this.NewUpdates {
 		if messageHash == "ticker" {
 			ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: ccxt.TickerMapFromMap(this.FilterByArray(ticker, "symbol", symbolsNormalized, true))}
-			return nil
+			return
 		}
 		var tickers map[string]any = map[string]any{}
 		var tickerSymbol *string = this.SafeString(ticker, "symbol")
@@ -767,10 +753,9 @@ func (this *Nado) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Tick
 			tickers[*tickerSymbol] = ticker
 		}
 		ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: ccxt.TickerMapFromMap(tickers)}
-		return nil
+		return
 	}
 	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers.ToMap(), symbolsNormalized)}
-	return nil
 }
 
 /**
@@ -787,7 +772,7 @@ func (this *Nado) UnWatchTickersAsync(optionalArgs ...any) <-chan ccxt.AsyncResu
 	go this.unWatchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) any {
+func (this *Nado) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -816,7 +801,6 @@ func (this *Nado) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optionalArg
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -833,7 +817,7 @@ func (this *Nado) WatchBidsAsksAsync(optionalArgs ...any) <-chan ccxt.AsyncResul
 	go this.watchBidsAsksBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) any {
+func (this *Nado) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -866,7 +850,7 @@ func (this *Nado) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.Tic
 	if this.NewUpdates {
 		if messageHash == "bidask" {
 			ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: ccxt.TickerMapFromMap(this.FilterByArray(ticker, "symbol", symbolsNormalized, true))}
-			return nil
+			return
 		}
 		var tickers map[string]any = map[string]any{}
 		var tickerSymbol *string = this.SafeString(ticker, "symbol")
@@ -874,10 +858,9 @@ func (this *Nado) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.Tic
 			tickers[*tickerSymbol] = ticker
 		}
 		ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: ccxt.TickerMapFromMap(tickers)}
-		return nil
+		return
 	}
 	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Bidsasks.ToMap(), symbolsNormalized)}
-	return nil
 }
 
 /**
@@ -894,7 +877,7 @@ func (this *Nado) UnWatchBidsAsksAsync(optionalArgs ...any) <-chan ccxt.AsyncRes
 	go this.unWatchBidsAsksBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) unWatchBidsAsksBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) any {
+func (this *Nado) unWatchBidsAsksBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -923,7 +906,6 @@ func (this *Nado) unWatchBidsAsksBody(ch chan ccxt.AsyncResult[bool], optionalAr
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
-	return nil
 }
 
 /**
@@ -944,7 +926,7 @@ func (this *Nado) WatchOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[
 	go this.watchOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) any {
+func (this *Nado) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -993,7 +975,6 @@ func (this *Nado) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], option
 		limitResolved = orders.GetLimit(symbolResolved, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.FilterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true))}
-	return nil
 }
 
 /**
@@ -1011,7 +992,7 @@ func (this *Nado) UnWatchOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncResul
 	go this.unWatchOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) unWatchOrdersBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) any {
+func (this *Nado) unWatchOrdersBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -1050,7 +1031,6 @@ func (this *Nado) unWatchOrdersBody(ch chan ccxt.AsyncResult[bool], optionalArgs
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r2.Value}
-	return nil
 }
 
 /**
@@ -1071,7 +1051,7 @@ func (this *Nado) WatchMyTradesAsync(optionalArgs ...any) <-chan ccxt.AsyncResul
 	go this.watchMyTradesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optionalArgs ...any) any {
+func (this *Nado) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -1120,7 +1100,6 @@ func (this *Nado) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], opti
 		limitResolved = trades.GetLimit(symbolResolved, limit)
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true))}
-	return nil
 }
 
 /**
@@ -1138,7 +1117,7 @@ func (this *Nado) UnWatchMyTradesAsync(optionalArgs ...any) <-chan ccxt.AsyncRes
 	go this.unWatchMyTradesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) unWatchMyTradesBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) any {
+func (this *Nado) unWatchMyTradesBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -1177,7 +1156,6 @@ func (this *Nado) unWatchMyTradesBody(ch chan ccxt.AsyncResult[bool], optionalAr
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r2.Value}
-	return nil
 }
 
 /**
@@ -1198,7 +1176,7 @@ func (this *Nado) WatchPositionsAsync(optionalArgs ...any) <-chan ccxt.AsyncResu
 	go this.watchPositionsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position], optionalArgs ...any) any {
+func (this *Nado) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -1246,10 +1224,9 @@ func (this *Nado) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position], 
 	var positions ccxt.ArrayCacheInterface = ccxt.ListCache(r2.Value)
 	if this.NewUpdates {
 		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(this.ToArray(positions))}
-		return nil
+		return
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(this.FilterBySymbolsSinceLimit(this.Positions, symbolsNormalized, since, limit, true))}
-	return nil
 }
 
 /**
@@ -1267,7 +1244,7 @@ func (this *Nado) UnWatchPositionsAsync(optionalArgs ...any) <-chan ccxt.AsyncRe
 	go this.unWatchPositionsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) unWatchPositionsBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) any {
+func (this *Nado) unWatchPositionsBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
@@ -1310,7 +1287,6 @@ func (this *Nado) unWatchPositionsBody(ch chan ccxt.AsyncResult[bool], optionalA
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: r2.Value}
-	return nil
 }
 
 /**
@@ -1340,7 +1316,7 @@ func (this *Nado) CreateOrderWsAsync(symbol string, typeVar string, side string,
 	go this.createOrderWsBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Nado) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Nado) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var price *float64 = ccxt.GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -1390,7 +1366,6 @@ func (this *Nado) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol
 	ch <- ccxt.AsyncResult[ccxt.Order]{Value: this.ParseOrder(this.Extend(map[string]any{
 		"place_order": placeOrder,
 	}, response), market)}
-	return nil
 }
 
 /**
@@ -1423,7 +1398,7 @@ func (this *Nado) EditOrderWsAsync(id string, symbol string, typeVar string, sid
 	go this.editOrderWsBody(ch, id, symbol, typeVar, side, optionalArgs...)
 	return ch
 }
-func (this *Nado) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) any {
+func (this *Nado) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var amount *float64 = ccxt.GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -1472,7 +1447,6 @@ func (this *Nado) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id strin
 	ch <- ccxt.AsyncResult[ccxt.Order]{Value: this.ParseOrder(this.Extend(map[string]any{
 		"place_order": placeOrder,
 	}, response), market)}
-	return nil
 }
 
 /**
@@ -1494,7 +1468,7 @@ func (this *Nado) CancelOrderWsAsync(id string, optionalArgs ...any) <-chan ccxt
 	go this.cancelOrderWsBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Nado) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id string, optionalArgs ...any) any {
+func (this *Nado) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -1509,7 +1483,6 @@ func (this *Nado) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id str
 		row1 = orders[0]
 	}
 	ch <- ccxt.AsyncResult[ccxt.Order]{Value: row1}
-	return nil
 }
 
 /**
@@ -1531,7 +1504,7 @@ func (this *Nado) CancelOrdersWsAsync(ids []string, optionalArgs ...any) <-chan 
 	go this.cancelOrdersWsBody(ch, ids, optionalArgs...)
 	return ch
 }
-func (this *Nado) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], ids []string, optionalArgs ...any) any {
+func (this *Nado) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], ids []string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -1586,7 +1559,6 @@ func (this *Nado) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], ids
 		}, cancelledOrders[i]), market)))
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(result)}
-	return nil
 }
 
 /**
@@ -1606,7 +1578,7 @@ func (this *Nado) CancelAllOrdersWsAsync(optionalArgs ...any) <-chan ccxt.AsyncR
 	go this.cancelAllOrdersWsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) cancelAllOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) any {
+func (this *Nado) cancelAllOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var symbol *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
@@ -1650,7 +1622,6 @@ func (this *Nado) cancelAllOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], 
 		}, cancelledOrders[i]), market)))
 	}
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(result)}
-	return nil
 }
 
 func (this *Nado) WatchExecuteRequestAsync(requestIdString string, request map[string]any) <-chan ccxt.AsyncResult[map[string]any] {
@@ -1658,7 +1629,7 @@ func (this *Nado) WatchExecuteRequestAsync(requestIdString string, request map[s
 	go this.watchExecuteRequestBody(ch, requestIdString, request)
 	return ch
 }
-func (this *Nado) watchExecuteRequestBody(ch chan ccxt.AsyncResult[map[string]any], requestIdString string, request map[string]any) any {
+func (this *Nado) watchExecuteRequestBody(ch chan ccxt.AsyncResult[map[string]any], requestIdString string, request map[string]any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	// the v2 gateway dispatches requests concurrently, so responses arrive
@@ -1672,7 +1643,6 @@ func (this *Nado) watchExecuteRequestBody(ch chan ccxt.AsyncResult[map[string]an
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[map[string]any]{Value: r.Value}
-	return nil
 }
 
 func (this *Nado) WatchPublicAsync(streamType *string, market map[string]any, messageHash string, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
@@ -1680,7 +1650,7 @@ func (this *Nado) WatchPublicAsync(streamType *string, market map[string]any, me
 	go this.watchPublicBody(ch, streamType, market, messageHash, optionalArgs...)
 	return ch
 }
-func (this *Nado) watchPublicBody(ch chan ccxt.AsyncResult[any], streamType *string, market map[string]any, messageHash string, optionalArgs ...any) any {
+func (this *Nado) watchPublicBody(ch chan ccxt.AsyncResult[any], streamType *string, market map[string]any, messageHash string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1715,7 +1685,6 @@ func (this *Nado) watchPublicBody(ch chan ccxt.AsyncResult[any], streamType *str
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[any]{Value: r.Value}
-	return nil
 }
 
 func (this *Nado) WatchPrivateAsync(streamType *string, stream map[string]any, messageHash string, optionalArgs ...any) <-chan ccxt.AsyncResult[[]any] {
@@ -1723,7 +1692,7 @@ func (this *Nado) WatchPrivateAsync(streamType *string, stream map[string]any, m
 	go this.watchPrivateBody(ch, streamType, stream, messageHash, optionalArgs...)
 	return ch
 }
-func (this *Nado) watchPrivateBody(ch chan ccxt.AsyncResult[[]any], streamType *string, stream map[string]any, messageHash string, optionalArgs ...any) any {
+func (this *Nado) watchPrivateBody(ch chan ccxt.AsyncResult[[]any], streamType *string, stream map[string]any, messageHash string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1737,7 +1706,7 @@ func (this *Nado) watchPrivateBody(ch chan ccxt.AsyncResult[[]any], streamType *
 			panic(r.Err)
 		}
 		ch <- ccxt.AsyncResult[[]any]{Value: r.Value}
-		return nil
+		return
 	}
 	var id int64 = this.RequestId()
 	var subscribeHash string = "subscribe:" + messageHash
@@ -1758,7 +1727,6 @@ func (this *Nado) watchPrivateBody(ch chan ccxt.AsyncResult[[]any], streamType *
 		panic(r1.Err)
 	}
 	ch <- ccxt.AsyncResult[[]any]{Value: r1.Value}
-	return nil
 }
 
 func (this *Nado) UnWatchPrivateAsync(stream map[string]any, messageHash string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
@@ -1766,7 +1734,7 @@ func (this *Nado) UnWatchPrivateAsync(stream map[string]any, messageHash string,
 	go this.unWatchPrivateBody(ch, stream, messageHash, optionalArgs...)
 	return ch
 }
-func (this *Nado) unWatchPrivateBody(ch chan ccxt.AsyncResult[bool], stream map[string]any, messageHash string, optionalArgs ...any) any {
+func (this *Nado) unWatchPrivateBody(ch chan ccxt.AsyncResult[bool], stream map[string]any, messageHash string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1793,7 +1761,6 @@ func (this *Nado) unWatchPrivateBody(ch chan ccxt.AsyncResult[bool], stream map[
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r.Value)}
-	return nil
 }
 
 func (this *Nado) AuthenticateAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[*string] {
@@ -1801,7 +1768,7 @@ func (this *Nado) AuthenticateAsync(optionalArgs ...any) <-chan ccxt.AsyncResult
 	go this.authenticateBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) authenticateBody(ch chan ccxt.AsyncResult[*string], optionalArgs ...any) any {
+func (this *Nado) authenticateBody(ch chan ccxt.AsyncResult[*string], optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1810,21 +1777,20 @@ func (this *Nado) authenticateBody(ch chan ccxt.AsyncResult[*string], optionalAr
 	var url string = v1
 	var client ccxt.ClientInterface = this.Client(url)
 	var messageHash string = "authenticated"
-	var subscriptions map[string]any = client.SubscriptionsSnapshot()
-	_, ok2 := subscriptions[messageHash]
-	if ok2 {
-		_, ok3 := client.GetFutures()[messageHash]
-		if ok3 {
+	if client.SubscriptionHas(messageHash) {
+		_, ok2 := client.GetFutures()[messageHash]
+		if ok2 {
 			var future *ccxt.Future = client.GetFutures()[messageHash]
 			r := <-future.Await()
 			if r.Err != nil {
 				panic(r.Err)
 			}
 			ch <- ccxt.AsyncResult[*string]{Value: ccxt.WatchResolved[*string](r.Value)}
-			return nil
+			return
 		}
-		ch <- ccxt.AsyncResult[*string]{Value: ccxt.WatchResolved[*string](subscriptions[messageHash])}
-		return nil
+		subscription3 := client.SubscriptionGet(messageHash)
+		ch <- ccxt.AsyncResult[*string]{Value: ccxt.WatchResolved[*string](subscription3)}
+		return
 	}
 	recvWindow, paramsRecvWindow := this.HandleOptionIntegerAndParams(params, "authenticate", "recvWindow", 5000)
 	subaccount, paramsSubaccount := this.HandleOptionStringAndParams(paramsRecvWindow, "authenticate", "subaccount", "default")
@@ -1859,7 +1825,6 @@ func (this *Nado) authenticateBody(ch chan ccxt.AsyncResult[*string], optionalAr
 		panic(r2.Err)
 	}
 	ch <- ccxt.AsyncResult[*string]{Value: ccxt.WatchResolved[*string](r2.Value)}
-	return nil
 }
 
 func (this *Nado) SignStreamAuthentication(tx map[string]any, chainId *string, endpointAddress *string) string {
@@ -1905,7 +1870,7 @@ func (this *Nado) WatchPublicMultipleAsync(streamType *string, markets []any, me
 	go this.watchPublicMultipleBody(ch, streamType, markets, messageHashes, subscriptionParams, optionalArgs...)
 	return ch
 }
-func (this *Nado) watchPublicMultipleBody(ch chan ccxt.AsyncResult[any], streamType *string, markets []any, messageHashes []string, subscriptionParams []any, optionalArgs ...any) any {
+func (this *Nado) watchPublicMultipleBody(ch chan ccxt.AsyncResult[any], streamType *string, markets []any, messageHashes []string, subscriptionParams []any, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1914,7 +1879,7 @@ func (this *Nado) watchPublicMultipleBody(ch chan ccxt.AsyncResult[any], streamT
 	var client ccxt.ClientInterface = this.Client(url)
 	for i := int64(0); i < int64(len(messageHashes)); i++ {
 		var messageHash *string = this.SafeString(messageHashes, i, "")
-		var clientSubscription *bool = this.SafeBool(client.SubscriptionsSnapshot(), messageHash)
+		var clientSubscription *bool = ccxt.SubscriptionBool(client, messageHash)
 		if clientSubscription == nil {
 			var dict2 map[string]any
 			if i >= 0 && i < int64(len(markets)) {
@@ -1956,7 +1921,6 @@ func (this *Nado) watchPublicMultipleBody(ch chan ccxt.AsyncResult[any], streamT
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[any]{Value: r.Value}
-	return nil
 }
 
 func (this *Nado) UnWatchPublicAsync(streamType *string, market map[string]any, messageHash string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
@@ -1964,7 +1928,7 @@ func (this *Nado) UnWatchPublicAsync(streamType *string, market map[string]any, 
 	go this.unWatchPublicBody(ch, streamType, market, messageHash, optionalArgs...)
 	return ch
 }
-func (this *Nado) unWatchPublicBody(ch chan ccxt.AsyncResult[bool], streamType *string, market map[string]any, messageHash string, optionalArgs ...any) any {
+func (this *Nado) unWatchPublicBody(ch chan ccxt.AsyncResult[bool], streamType *string, market map[string]any, messageHash string, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1987,7 +1951,6 @@ func (this *Nado) unWatchPublicBody(ch chan ccxt.AsyncResult[bool], streamType *
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r.Value)}
-	return nil
 }
 
 func (this *Nado) UnWatchPublicMultipleAsync(streamType *string, markets []any, messageHashes []string, subscriptionParams []any, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
@@ -1995,7 +1958,7 @@ func (this *Nado) UnWatchPublicMultipleAsync(streamType *string, markets []any, 
 	go this.unWatchPublicMultipleBody(ch, streamType, markets, messageHashes, subscriptionParams, optionalArgs...)
 	return ch
 }
-func (this *Nado) unWatchPublicMultipleBody(ch chan ccxt.AsyncResult[bool], streamType *string, markets []any, messageHashes []string, subscriptionParams []any, optionalArgs ...any) any {
+func (this *Nado) unWatchPublicMultipleBody(ch chan ccxt.AsyncResult[bool], streamType *string, markets []any, messageHashes []string, subscriptionParams []any, optionalArgs ...any) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2039,7 +2002,6 @@ func (this *Nado) unWatchPublicMultipleBody(ch chan ccxt.AsyncResult[bool], stre
 		}
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: true}
-	return nil
 }
 
 func (this *Nado) ParseWsTimestamp(message map[string]any, key string) *int64 {
@@ -2580,12 +2542,7 @@ func (this *Nado) HandleOrderBook(client ccxt.ClientInterface, message map[strin
 	var maxTimestamp *string = this.SafeString(orderbook, "maxTimestamp")
 	var lastMaxTimestamp *string = this.SafeString(message, "last_max_timestamp")
 	if ((maxTimestamp != nil) && (lastMaxTimestamp != nil)) && ((maxTimestamp == nil) != (lastMaxTimestamp == nil) || (maxTimestamp != nil && lastMaxTimestamp != nil && *maxTimestamp != *lastMaxTimestamp)) {
-		var subscriptionsByHash map[string]any = client.SubscriptionsSnapshot()
-		keys1 := make([]string, 0, len(subscriptionsByHash))
-		for k := range subscriptionsByHash {
-			keys1 = append(keys1, k)
-		}
-		var subscriptions []string = keys1
+		var subscriptions []string = client.SubscriptionKeys()
 		for i := int64(0); i < int64(len(subscriptions)); i++ {
 			var subscriptionHash string = subscriptions[i]
 			var subscription map[string]any = client.SubscriptionDict(subscriptionHash)
@@ -2595,7 +2552,7 @@ func (this *Nado) HandleOrderBook(client ccxt.ClientInterface, message map[strin
 				client.SubscriptionDel(subscriptionHash)
 			}
 		}
-		var subscriptionMsg *bool = this.SafeBool(client.SubscriptionsSnapshot(), messageHash)
+		var subscriptionMsg *bool = ccxt.SubscriptionBool(client, messageHash)
 		if subscriptionMsg != nil {
 			client.SubscriptionDel(messageHash)
 		}
@@ -2633,7 +2590,7 @@ func (this *Nado) HandleExecuteResponse(client ccxt.ClientInterface, message map
 		return
 	}
 	var messageHash string = "execute:" + *id
-	var subscription *bool = this.SafeBool(client.SubscriptionsSnapshot(), messageHash)
+	var subscription *bool = ccxt.SubscriptionBool(client, messageHash)
 	if subscription != nil {
 		client.SubscriptionDel(messageHash)
 	}
@@ -2658,7 +2615,7 @@ func (this *Nado) HandleAuthentication(client ccxt.ClientInterface, message map[
 	if id == nil {
 		return
 	}
-	var messageHash *string = this.SafeString(client.SubscriptionsSnapshot(), "authentication:"+*id)
+	var messageHash *string = ccxt.SubscriptionString(client, "authentication:"+*id)
 	if messageHash != nil {
 		client.SubscriptionDel("authentication:" + *id)
 		client.SubscriptionSet(messageHash, true)
@@ -2680,12 +2637,7 @@ func (this *Nado) HandleUnsubscription(client ccxt.ClientInterface, message map[
 		client.Resolve(true, unsubscribeHash)
 		return
 	}
-	var subscriptionsByHash map[string]any = client.SubscriptionsSnapshot()
-	keys1 := make([]string, 0, len(subscriptionsByHash))
-	for k := range subscriptionsByHash {
-		keys1 = append(keys1, k)
-	}
-	var subscriptions []string = keys1
+	var subscriptions []string = client.SubscriptionKeys()
 	for i := int64(0); i < int64(len(subscriptions)); i++ {
 		var unsubscribeHash string = subscriptions[i]
 		var subscriptionId *string = this.SafeString(client.SubscriptionDict(unsubscribeHash), "id")
@@ -2812,7 +2764,7 @@ func (this *Nado) HandleErrorMessage(client ccxt.ClientInterface, message map[st
 	var id *string = this.SafeString(message, "id", "")
 	if id != nil {
 		var executeHash string = "execute:" + *id
-		var executeSubscription *bool = this.SafeBool(client.SubscriptionsSnapshot(), executeHash)
+		var executeSubscription *bool = ccxt.SubscriptionBool(client, executeHash)
 		if executeSubscription != nil {
 			client.SubscriptionDel(executeHash)
 			client.Reject(feedback, executeHash)
@@ -2852,7 +2804,7 @@ func (this *Nado) HandleMessage(client ccxt.ClientInterface, message map[string]
 		return
 	}
 	if (id != nil) && (hasResult) {
-		var authentication *string = this.SafeString(client.SubscriptionsSnapshot(), "authentication:"+*id)
+		var authentication *string = ccxt.SubscriptionString(client, "authentication:"+*id)
 		if authentication != nil {
 			this.HandleAuthentication(client, message)
 			return

@@ -2,28 +2,41 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, clippy::all)]
-use crate::Value;
-use crate::runtime::*;
+use std::borrow::Cow;
+use std::future::Future;
+use std::ops::{Deref, DerefMut};
+use std::panic::AssertUnwindSafe;
+use std::pin::Pin;
+use std::sync::{Arc, LazyLock};
+use futures::FutureExt;
+use indexmap::IndexMap;
+use crate::{Config, ExchangeError, Params, Result};
+use crate::error::CaughtError;
+use crate::exchange::{CallDynamicChecked, Exchange, ExchangeRuntime};
 use crate::exchange_generated::ExchangeBase;
-use crate::exchange::ExchangeRuntime;
-use crate::exchange::CallDynamicChecked;
+use crate::exchange_stubs::enqueue_spawn_refs;
+use crate::pro::cache::{Cache, CacheKey};
+use crate::pro::order_book::{Book, Side};
+use crate::pro::ws_client::{ClientHandle, Flight, ws_await_flight};
+use crate::runtime::*;
+use crate::types::*;
+use crate::value::*;
 use crate::pro::*;
-use crate::pro::cache::{CacheSlot, CacheStore, CacheShelves};
-use crate::pro::order_book::BookSlot;
+use crate::types::OrderBook;
 
 pub struct Kucoinfutures {
     pub parent: crate::pro::kucoin::Kucoin,
 }
 
 impl Kucoinfutures {
-    pub fn new(config: impl Into<crate::Config>) -> Self {
-        let config: crate::Config = config.into();
+    pub fn new(config: impl Into<Config>) -> Self {
+        let config: Config = config.into();
         let mut s = Self { parent: crate::pro::kucoin::Kucoin::new(config) };
         s.init();
         s
     }
 
-    pub fn with_config(config: crate::Config) -> Self {
+    pub fn with_config(config: Config) -> Self {
         Self::new(config)
     }
 
@@ -31,7 +44,7 @@ impl Kucoinfutures {
         let described = Kucoinfutures::describe(self);
         self.initialize_properties(described);
         let user_config = [std::mem::take(&mut self.userConfig)];
-        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
+        <Self as ExchangeBase>::after_construct(self, &user_config);
         let [user_config] = user_config;
         self.userConfig = user_config;
     }
@@ -41,79 +54,79 @@ impl Kucoinfutures {
 }
 
 impl crate::exchange::DerivedExchange for Kucoinfutures {
-    fn derived_parent(&self) -> Option<&impl crate::exchange_generated::ExchangeBase> { Some(&self.parent) }
-    fn derived_parent_mut(&mut self) -> Option<&mut impl crate::exchange_generated::ExchangeBase> { Some(&mut self.parent) }
+    fn derived_parent(&self) -> Option<&impl ExchangeBase> { Some(&self.parent) }
+    fn derived_parent_mut(&mut self) -> Option<&mut impl ExchangeBase> { Some(&mut self.parent) }
 }
 
-impl crate::exchange_generated::ExchangeBase for Kucoinfutures {
-    fn call_dynamic<'a>(&'a mut self, method: &'a str, args: &'a [crate::Value])
-        -> std::pin::Pin<Box<dyn std::future::Future<Output = crate::Value> + Send + 'a>>
+impl ExchangeBase for Kucoinfutures {
+    fn call_dynamic<'a>(&'a mut self, method: &'a str, args: &'a [Value])
+        -> Pin<Box<dyn Future<Output = Value> + Send + 'a>>
     {
         match method {
-            "fetch_bids_asks" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.fetch_bids_asks(args.get(0).and_then(crate::Value::to_opt_str_vec), crate::Params::from_arg(args, 1)).await) }),
-            "transfer" => return Box::pin(async move { crate::types::IntoRaw::into_raw(self.transfer(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or(0.0), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), crate::Params::from_arg(args, 4)).await) }),
+            "fetch_bids_asks" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_bids_asks(args.get(0).and_then(Value::to_opt_str_vec), Params::from_arg(args, 1)).await) }),
+            "transfer" => return Box::pin(async move { IntoRaw::into_raw(self.transfer(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_f64).unwrap_or(0.0), args.get(2).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(Value::as_text).as_deref().unwrap_or_default(), Params::from_arg(args, 4)).await) }),
             _ => {}
         }
         Box::pin(async move {
             match method {
-                "parse_transfer_type" => { let __da0 = crate::value::arg_ref(args, 0).as_text(); Value::from(self.parse_transfer_type(__da0.as_deref())) },
-                _ => crate::exchange_generated::ExchangeBase::call_dynamic(&mut self.parent, method, args).await,
+                "parse_transfer_type" => { let __da0 = arg_ref(args, 0).as_text(); Value::from(self.parse_transfer_type(__da0.as_deref())) },
+                _ => ExchangeBase::call_dynamic(&mut self.parent, method, args).await,
             }
         })
     }
 }
 
-impl std::ops::Deref for Kucoinfutures {
-    type Target = crate::exchange::Exchange;
-    fn deref(&self) -> &Self::Target { std::ops::Deref::deref(&self.parent) }
+impl Deref for Kucoinfutures {
+    type Target = Exchange;
+    fn deref(&self) -> &Self::Target { Deref::deref(&self.parent) }
 }
 
-impl std::ops::DerefMut for Kucoinfutures {
-    fn deref_mut(&mut self) -> &mut Self::Target { std::ops::DerefMut::deref_mut(&mut self.parent) }
+impl DerefMut for Kucoinfutures {
+    fn deref_mut(&mut self) -> &mut Self::Target { DerefMut::deref_mut(&mut self.parent) }
 }
 
 impl Kucoinfutures {
-    pub fn dispatch_ws_handler(&mut self, __name: &impl crate::pro::cache::CacheKey, args: &[&crate::Value]) {
+    pub fn dispatch_ws_handler(&mut self, __name: &impl CacheKey, args: &[&Value]) {
         let __n = match __name.strict() { Some(s) => s, None => return };
         match __n {
-            "fetch_bids_asks" => crate::exchange_stubs::enqueue_spawn_refs("fetch_bids_asks", args),
-            "transfer" => crate::exchange_stubs::enqueue_spawn_refs("transfer", args),
-            "parse_transfer_type" => { let __da0 = crate::value::arg_ref_ref(args, 0).as_text(); self.parse_transfer_type(__da0.as_deref()); },
+            "fetch_bids_asks" => enqueue_spawn_refs("fetch_bids_asks", args),
+            "transfer" => enqueue_spawn_refs("transfer", args),
+            "parse_transfer_type" => { let __da0 = arg_ref_ref(args, 0).as_text(); self.parse_transfer_type(__da0.as_deref()); },
             _ => self.parent.dispatch_ws_handler(__name, args),
         }
     }
 
-    pub fn describe(&self) -> crate::value::Dict {
-        return self.deep_extend_t(self.parent.describe(), &[&({ let mut __m = indexmap::IndexMap::with_capacity(5); __m.insert("id".to_string(), Value::from("kucoinfutures")); __m.insert("name".to_string(), Value::from("KuCoin Futures")); __m.insert("urls".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("logo".to_string(), Value::from("https://user-images.githubusercontent.com/1294454/147508995-9e35030a-d046-43a1-a006-6fabd981b554.jpg")); __m.insert("www".to_string(), Value::from("https://futures.kucoin.com/")); __m.insert("referral".to_string(), Value::from("https://futures.kucoin.com/?rcode=E5wkqe")); std::sync::Arc::new(__m) })); __m.insert("has".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::with_capacity(7); __m.insert("CORS".to_string(), Value::Null); __m.insert("spot".to_string(), Value::from(false)); __m.insert("margin".to_string(), Value::from(false)); __m.insert("swap".to_string(), Value::from(true)); __m.insert("future".to_string(), Value::from(true)); __m.insert("option".to_string(), Value::Null); __m.insert("fetchBidsAsks".to_string(), Value::from(true)); std::sync::Arc::new(__m) })); __m.insert("options".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("fetchMarkets".to_string(), Value::Dict({ let mut __m = indexmap::IndexMap::new(); __m.insert("types".to_string(), Value::Arr(std::sync::Arc::new(vec![Value::from("swap"), Value::from("future"), Value::from("contract")]))); __m.insert("fetchTickersFees".to_string(), Value::from(false)); std::sync::Arc::new(__m) })); __m.insert("defaultType".to_string(), Value::from("swap")); __m.insert("defaultAccountType".to_string(), Value::from("contract")); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })]);
+    pub fn describe(&self) -> Dict {
+        return self.deep_extend_t(self.parent.describe(), &[&({ let mut __m = IndexMap::with_capacity(5); __m.insert("id".to_string(), Value::from("kucoinfutures")); __m.insert("name".to_string(), Value::from("KuCoin Futures")); __m.insert("urls".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("logo".to_string(), Value::from("https://user-images.githubusercontent.com/1294454/147508995-9e35030a-d046-43a1-a006-6fabd981b554.jpg")); __m.insert("www".to_string(), Value::from("https://futures.kucoin.com/")); __m.insert("referral".to_string(), Value::from("https://futures.kucoin.com/?rcode=E5wkqe")); Arc::new(__m) })); __m.insert("has".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(7); __m.insert("CORS".to_string(), Value::Null); __m.insert("spot".to_string(), Value::from(false)); __m.insert("margin".to_string(), Value::from(false)); __m.insert("swap".to_string(), Value::from(true)); __m.insert("future".to_string(), Value::from(true)); __m.insert("option".to_string(), Value::Null); __m.insert("fetchBidsAsks".to_string(), Value::from(true)); Arc::new(__m) })); __m.insert("options".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("fetchMarkets".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("types".to_string(), Value::Arr(Arc::new(vec![Value::from("swap"), Value::from("future"), Value::from("contract")]))); __m.insert("fetchTickersFees".to_string(), Value::from(false)); Arc::new(__m) })); __m.insert("defaultType".to_string(), Value::from("swap")); __m.insert("defaultAccountType".to_string(), Value::from("contract")); Arc::new(__m) })); Arc::new(__m) })]);
     }
 
-    pub async fn fetch_bids_asks(&mut self, symbols: Option<Vec<String>>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Tickers> {
-        let mut symbols: Option<crate::value::List> = if let Some(__v) = symbols { Some(std::sync::Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
-            let mut request: indexmap::IndexMap<String, Value> = { let mut __m = indexmap::IndexMap::new(); __m.insert("method".to_string(), Value::from("futuresPublicGetAllTickers")); __m };
+    pub async fn fetch_bids_asks(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Tickers> {
+        let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
+        let mut params: Dict = params.into().into_dict();
+        Ok(FromRaw::from_raw(call_typed(async move {
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("futuresPublicGetAllTickers")); __m };
             return { let __pa0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); let __pa1 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.parent.call_dynamic("fetch_tickers", &[__pa0, __pa1]).await };
         }).await?))
     }
 
-    pub async fn transfer(&mut self, code: &str, amount: f64, fromAccount: &str, toAccount: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Transfer> {
+    pub async fn transfer(&mut self, code: &str, amount: f64, fromAccount: &str, toAccount: &str, params: impl Into<Params> + Send) -> Result<Transfer> {
         let mut code: String = code.to_string();
         let mut amount: f64 = amount;
         let mut fromAccount: String = fromAccount.to_string();
         let mut toAccount: String = toAccount.to_string();
-        let mut params: crate::value::Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { crate::value::Dict::default() };
-        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
+        let mut params: Dict = params.into().into_dict();
+        Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
-                let _ = crate::types::IntoRaw::into_raw(self.load_markets(false, crate::Params::none()).await);
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut currency: crate::types::Currency = self.currency(Some((code).as_str()));
+            let mut currency: Currency = self.currency(Some((code).as_str()));
             let mut amountToPrecision: Option<String> = self.currency_to_precision(Some((code).as_str()), Value::from(amount), &[]);
-            let mut request: indexmap::IndexMap<String, Value> = { let mut __m = indexmap::IndexMap::new(); __m.insert("currency".to_string(), Value::from(self.safe_string_k_opt(&(currency), "id", &[]))); __m.insert("amount".to_string(), Value::from((amountToPrecision).as_deref())); __m };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("currency".to_string(), Value::from(self.safe_string_k_opt(&(currency), "id", &[]))); __m.insert("amount".to_string(), Value::from((amountToPrecision).as_deref())); __m };
             let mut toAccountString: Option<String> = self.parse_transfer_type(Some((toAccount).as_str()));
-            let mut data: Option<crate::value::Dict> = None;
+            let mut data: Option<Dict> = None;
             if (((((toAccountString).as_deref()) == Some("TRADE"))) || ((((toAccountString).as_deref()) == Some("MAIN")))) {
                 { let __key = ("recAccountType").to_string(); let __item = Value::from(toAccountString); request.insert(__key, __item); }
-                let mut response: crate::value::Dict = <crate::value::Dict as crate::value::EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("futures_private_post_transfer_out".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("futures_private_post_transfer_out", __a0).await }).unwrap_or_default();
                 //
                 //     {
                 //         "code": "200000",
@@ -141,7 +154,7 @@ impl Kucoinfutures {
                 data = Some(self.safe_dict_k_t(&(response), "data"));
             } else if (((((((toAccount).as_str()) == ("future"))) || ((((toAccount).as_str()) == ("swap"))))) || ((((toAccount).as_str()) == ("contract")))) {
                 { let __key = ("payAccountType").to_string(); let __item = Value::from(self.parse_transfer_type(Some((fromAccount).as_str()))); request.insert(__key, __item); }
-                let mut response: crate::value::Dict = <crate::value::Dict as crate::value::EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("futures_private_post_transfer_in".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("futures_private_post_transfer_in", __a0).await }).unwrap_or_default();
                 //
                 //    {
                 //        "code": "200000",
@@ -152,14 +165,14 @@ impl Kucoinfutures {
                 //
                 data = Some(self.safe_dict_k_t(&(response), "data"));
             } else {
-                panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " transfer() only supports transfers between future/swap, spot and funding accounts")));
+                panic!("{}", bad_request(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " transfer() only supports transfers between future/swap, spot and funding accounts")));
             }
-            return Value::Dict({ let __arg_1: crate::value::Dict = self.parse_transfer((if let Some(__d) = data { Value::Dict(__d) } else { Value::Null }), Some(&(currency))); let __arg_2: crate::value::Dict = { let mut __m = indexmap::IndexMap::new(); __m.insert("amount".to_string(), Value::from(self.parse_number(&(amountToPrecision), &[]).as_f64())); __m.insert("fromAccount".to_string(), Value::from(fromAccount)); __m.insert("toAccount".to_string(), Value::from(toAccount)); std::sync::Arc::new(__m) }; self.extend_t(__arg_1, &[&(__arg_2)]) });
+            return Value::Dict({ let __arg_1: Dict = self.parse_transfer((if let Some(__d) = data { Value::Dict(__d) } else { Value::Null }), Some(&(currency))); let __arg_2: Dict = { let mut __m = IndexMap::new(); __m.insert("amount".to_string(), Value::from(self.parse_number_f64(&(amountToPrecision)))); __m.insert("fromAccount".to_string(), Value::from(fromAccount)); __m.insert("toAccount".to_string(), Value::from(toAccount)); Arc::new(__m) }; self.extend_t(__arg_1, &[&(__arg_2)]) });
         }).await?))
     }
 
     pub fn parse_transfer_type(&self, transferType: Option<&str>) -> Option<String> {
-        let mut transferTypes: indexmap::IndexMap<String, Value> = { let mut __m = indexmap::IndexMap::new(); __m.insert("spot".to_string(), Value::from("TRADE")); __m.insert("funding".to_string(), Value::from("MAIN")); __m };
+        let mut transferTypes: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("spot".to_string(), Value::from("TRADE")); __m.insert("funding".to_string(), Value::from("MAIN")); __m };
         return self.safe_string_upper_opt(&(transferTypes), Value::from(transferType), &[Value::from(transferType)]);
     }
 

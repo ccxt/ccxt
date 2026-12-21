@@ -15,7 +15,30 @@
         "types": "./index.d.cts",
         "default": "./dist/ccxt.cjs"
       }
-    }
+    },
+    "./pro/*": {
+      "import": {
+        "types": "./js/src/pro/*",
+        "default": "./js/src/pro/*"
+      }
+    },
+    "./prediction/*": {
+      "import": {
+        "types": "./js/src/prediction/*",
+        "default": "./js/src/prediction/*"
+      }
+    },
+    "./abstract/*": null,
+    "./static_dependencies/*": null,
+    "./test/*": null,
+    "./pro/test/*": null,
+    "./*": {
+      "import": {
+        "types": "./js/src/*",
+        "default": "./js/src/*"
+      }
+    },
+    "./package.json": "./package.json"
   },
   "engines": {
     "node": ">=18.0.0"
@@ -289,6 +312,7 @@
     "test-order-router-rust//note": "runs against ccxt-common alone, NOT the ti-rust binary: ti-rust links the 180 generated venue wrappers and needs more memory than some machines have. The suite touches only Value and OrderRouter, both in ccxt-common. `npm run ti-rust -- --orderRouterTests` drives the identical checks from the same source in CI.",
     "test-order-router": "npm run test-order-router-ts && npm run test-order-router-js && npm run test-order-router-py && npm run test-order-router-php && npm run test-order-router-cs && npm run test-order-router-go && npm run test-order-router-rust",
     "test-base-rest-ts": "npm run ti-ts  -- --baseTests && npm run test-order-router-ts",
+    "test-market-optimizations": "tsx --test build/tests/test.market-defaults.ts build/tests/test.ir-lowering.ts",
     "test-base-rest-js": "npm run ti-js  -- --baseTests && npm run test-order-router-js",
     "test-base-rest-py": "npm run ti-py  -- --baseTests && npm run test-order-router-py",
     "test-base-rest-php": "npm run ti-php -- --baseTests && npm run test-order-router-php",

@@ -27,6 +27,7 @@ class hollaex(ccxt.async_support.hollaex):
                 'watchTicker': False,
                 'watchTickers': False,
                 'watchTrades': True,
+                'unWatchTrades': True,
                 'watchTradesForSymbols': False,
             },
             'urls': {
@@ -141,6 +142,28 @@ class hollaex(ccxt.async_support.hollaex):
         if self.newUpdates:
             limitResolved = trades.getLimit(symbolValue, limit)
         return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
+
+    async def un_watch_trades(self, symbol: str, params: dict = {}) -> object:
+        """
+        unWatches the list of most recent trades for a particular symbol
+
+        https://apidocs.hollaex.com/#sending-receiving-messages
+        https://apidocs.hollaex.com/#public-events
+
+        :param str symbol: unified symbol of the market to unwatch the trades for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns any: True once hollaex acknowledges the unsubscribe
+        """
+        if self.markets is None:
+            await self.load_markets()
+        market = self.market(symbol)
+        marketId = self.safe_string(market, 'id', '')
+        subMessageHash = 'trade' + ':' + marketId
+        subscription = {
+            'topic': 'trades',
+            'symbols': [market['symbol']],
+        }
+        return await self.un_watch_public(subMessageHash, subscription, params)
 
     def handle_trades(self, client: Client, message: dict):
         #
@@ -432,6 +455,47 @@ class hollaex(ccxt.async_support.hollaex):
         message = self.extend(request, params)
         return await self.watch(url, messageHash, message, messageHash)
 
+    async def un_watch_public(self, subMessageHash: str, subscription: dict, params: dict = {}) -> object:
+        """
+        @ignore
+        unsubscribes from a public channel, the pending unsubscription is stored under the channel because hollaex's answer names only the channel
+        :param str subMessageHash: the channel the watch method subscribed with, like trade:btc-usdt
+        :param dict subscription: the topic and symbols of the caches to clean once the unsubscribe is acknowledged
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns any: True once hollaex acknowledges the unsubscribe
+        """
+        url = self.urls['api']['ws']
+        messageHash = 'unsubscribe:' + subMessageHash
+        request = {
+            'op': 'unsubscribe',
+            'args': [subMessageHash],
+        }
+        unsubscription = self.extend(subscription, {
+            'unsubscribe': True,
+            'subMessageHash': subMessageHash,
+            'messageHash': messageHash,
+        })
+        message = self.extend(request, params)
+        return await self.watch(url, messageHash, message, messageHash, unsubscription)
+
+    def handle_un_subscription(self, client: Client, message: dict):
+        #
+        #     { "message": "Unsubscribed from channel trade:btc-usdt" }
+        #
+        # a channel not subscribed on the connection is answered with an error, the requested state is reached all the same
+        #
+        #     { "error": "Not subscribed to channel trade:btc-usdt" }
+        #
+        text = self.safe_string_2(message, 'message', 'error', '')
+        parts = text.split(' channel ')
+        subMessageHash = self.safe_string(parts, 1, '')
+        messageHash = 'unsubscribe:' + subMessageHash
+        subscription = self.safe_dict(client.subscriptions, messageHash)
+        if subscription is None:
+            return
+        self.clean_unsubscription(client, subMessageHash, messageHash)
+        self.clean_cache(subscription)
+
     async def watch_private(self, messageHash: str, params: dict = {}) -> object:
         self.check_required_credentials()
         expires = self.safe_string(self.options, 'ws-expires', '')
@@ -564,6 +628,11 @@ class hollaex(ccxt.async_support.hollaex):
         content = self.safe_string(message, 'message')
         if content == 'pong':
             self.handle_pong(client, message)
+            return
+        # an unsubscribe is answered in plain text naming the channel, without a request id
+        text = self.safe_string_2(message, 'message', 'error', '')
+        if text.startswith('Unsubscribed from channel ') or text.startswith('Not subscribed to channel '):
+            self.handle_un_subscription(client, message)
             return
         topic = self.safe_string(message, 'topic')
         if topic == 'trade':

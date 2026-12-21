@@ -16,7 +16,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Dydx extends io.github.ccxt.exchanges.Dydx {
     public Dydx() {
@@ -32,22 +31,16 @@ public class Dydx extends io.github.ccxt.exchanges.Dydx {
     }
 
     /**
-     * @method
-     * @name dydx#watchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://docs.dydx.xyz/indexer-client/websockets#trades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://github.com/ccxt/ccxt/wiki/Manual#public-trades}
      */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -58,29 +51,24 @@ public class Dydx extends io.github.ccxt.exchanges.Dydx {
         request.put("type", "subscribe");
         request.put("channel", "v4_trades");
         request.put("id", ((market) == null ? null : (market).get("id")));
-        io.github.ccxt.ws.ArrayCache trades = (this.<io.github.ccxt.ws.ArrayCache>watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
+        io.github.ccxt.ws.ArrayCache trades = (this.<io.github.ccxt.ws.ArrayCache>watch(url, messageHash, this.extend(request, params), messageHash, null)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbol, limit);
         }
-        return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name dydx#unWatchTrades
      * @description unsubscribes from the trades channel
      * @see https://docs.dydx.xyz/indexer-client/websockets#trades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, params));
     }
 
-    private Object unWatchTradesCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchTradesCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -91,7 +79,7 @@ public class Dydx extends io.github.ccxt.exchanges.Dydx {
         request.put("type", "unsubscribe");
         request.put("channel", "v4_trades");
         request.put("id", ((market) == null ? null : (market).get("id")));
-        return (this.<Object>watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
+        return (this.<Object>watch(url, messageHash, this.extend(request, params), messageHash, null)).join();
     }
 
     public void handleTrades(Client client, Map<String, Object> message) {
@@ -120,8 +108,8 @@ public class Dydx extends io.github.ccxt.exchanges.Dydx {
         String marketId = this.safeString(message, "id");
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String symbol = this.safeString(market, "symbol", "");
-        Map<String, Object> content = this.safeDict(message, "contents", (Map<String, Object>) null);
-        List<Object> rawTrades = (List<Object>) (Object) (this.safeList(content, "trades", new ArrayList<Object>()));
+        Map<String, Object> content = this.safeDict(message, "contents", null);
+        List<Object> rawTrades = this.safeList(content, "trades", new ArrayList<Object>());
         Map<String, Object> tradesBySymbol = this.trades;
         io.github.ccxt.ws.ArrayCache stored = null;
         if (((tradesBySymbol) != null && (tradesBySymbol).containsKey(symbol))) {
@@ -172,21 +160,15 @@ public class Dydx extends io.github.ccxt.exchanges.Dydx {
     }
 
     /**
-     * @method
-     * @name dydx#watchOrderBook
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.dydx.xyz/indexer-client/websockets#orders
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -197,25 +179,21 @@ public class Dydx extends io.github.ccxt.exchanges.Dydx {
         request.put("type", "subscribe");
         request.put("channel", "v4_orderbook");
         request.put("id", ((market) == null ? null : (market).get("id")));
-        io.github.ccxt.ws.WsOrderBook orderbook = (this.<io.github.ccxt.ws.WsOrderBook>watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
-        return (orderbook).limit();
+        io.github.ccxt.ws.WsOrderBook orderbook = (this.<io.github.ccxt.ws.WsOrderBook>watch(url, messageHash, this.extend(request, params), messageHash, null)).join();
+        return new OrderBook((orderbook).limit());
     }
 
     /**
-     * @method
-     * @name dydx#unWatchOrderBook
      * @description unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.dydx.xyz/indexer-client/websockets#orders
      * @param {string} symbol unified array of symbols
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<Object> unWatchOrderBook(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchOrderBookCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchOrderBook(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOrderBookCore(symbol, params));
     }
 
-    private Object unWatchOrderBookCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchOrderBookCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -226,7 +204,7 @@ public class Dydx extends io.github.ccxt.exchanges.Dydx {
         request.put("type", "unsubscribe");
         request.put("channel", "v4_orderbook");
         request.put("id", ((market) == null ? null : (market).get("id")));
-        return (this.<Object>watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
+        return (this.<Object>watch(url, messageHash, this.extend(request, params), messageHash, null)).join();
     }
 
     public void handleOrderBook(Client client, Map<String, Object> message) {
@@ -256,9 +234,9 @@ public class Dydx extends io.github.ccxt.exchanges.Dydx {
         String marketId = this.safeString(message, "id");
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String symbol = this.safeString(market, "symbol", "");
-        Map<String, Object> content = this.safeDict(message, "contents", (Map<String, Object>) null);
+        Map<String, Object> content = this.safeDict(message, "contents", null);
         Map<String, Object> orderbooks = (Map<String, Object>) (Object) (this.orderbooks);
-        Map<String, Object> orderbook = (Map<String, Object>) null;
+        Map<String, Object> orderbook = null;
         if (((orderbooks) != null && (orderbooks).containsKey(symbol))) {
             orderbook = (Map<String, Object>) (((orderbooks) == null ? null : (orderbooks).get(symbol)));
         }
@@ -267,8 +245,8 @@ public class Dydx extends io.github.ccxt.exchanges.Dydx {
         }
         Map<String, Object> orderbookDict = orderbook;
         (orderbookDict).put("symbol", symbol);
-        List<Object> asks = (List<Object>) (Object) (this.safeList(content, "asks", new ArrayList<Object>()));
-        List<Object> bids = (List<Object>) (Object) (this.safeList(content, "bids", new ArrayList<Object>()));
+        List<Object> asks = this.safeList(content, "asks", new ArrayList<Object>());
+        List<Object> bids = this.safeList(content, "bids", new ArrayList<Object>());
         this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbookDict) == null ? null : (orderbookDict).get("asks"))), asks);
         this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbookDict) == null ? null : (orderbookDict).get("bids"))), bids);
         (orderbookDict).put("nonce", this.safeInteger(message, "message_id"));
@@ -290,24 +268,17 @@ public class Dydx extends io.github.ccxt.exchanges.Dydx {
     }
 
     /**
-     * @method
-     * @name dydx#watchOHLCV
      * @description watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://docs.dydx.xyz/indexer-client/websockets#candles
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -319,32 +290,27 @@ public class Dydx extends io.github.ccxt.exchanges.Dydx {
         request.put("type", "subscribe");
         request.put("channel", "v4_candles");
         request.put("id", ((this.safeString(market, "id", "") + "/") + resolution));
-        io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp ohlcv = (this.<io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp>watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
+        io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp ohlcv = (this.<io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp>watch(url, messageHash, this.extend(request, params), messageHash, null)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(ohlcv, symbol, limit);
         }
-        return this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true);
+        return BaseExchange.toArray(this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true), OHLCV.class, OHLCV::new);
     }
 
     /**
-     * @method
-     * @name dydx#unWatchOHLCV
      * @description unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://docs.dydx.xyz/indexer-client/websockets#candles
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {object} [params.timezone] if provided, kline intervals are interpreted in that timezone instead of UTC, example '+08:00'
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<Object> unWatchOHLCV(String symbol, String timeframe, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchOHLCVCore(symbol, timeframe, parameters));
+    public CompletableFuture<Object> unWatchOHLCV(String symbol, String timeframe, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOHLCVCore(symbol, timeframe, params));
     }
 
-    private Object unWatchOHLCVCore(String symbol, String timeframe, Map<String, Object> parameters) {
+    private Object unWatchOHLCVCore(String symbol, String timeframe, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -356,7 +322,7 @@ public class Dydx extends io.github.ccxt.exchanges.Dydx {
         request.put("type", "unsubscribe");
         request.put("channel", "v4_candles");
         request.put("id", ((this.safeString(market, "id", "") + "/") + resolution));
-        return (this.<Object>watch(url, messageHash, this.extend(request, parameters), messageHash, null)).join();
+        return (this.<Object>watch(url, messageHash, this.extend(request, params), messageHash, null)).join();
     }
 
     public void handleOHLCV(Client client, Map<String, Object> message) {
@@ -419,7 +385,7 @@ public class Dydx extends io.github.ccxt.exchanges.Dydx {
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String symbol = this.safeString(market, "symbol", "");
         Map<String, Object> content = this.safeDict(message, "contents", new HashMap<String, Object>());
-        List<Object> candles = (List<Object>) (Object) (this.safeList(content, "candles", (List<Object>) null));
+        List<Object> candles = this.safeList(content, "candles", null);
         String messageHash = ("ohlcv:" + symbol);
         Map<String, Object> ohlcv = this.safeDict(candles, 0L, content);
         List<Object> parsed = this.parseOHLCV(ohlcv, market);

@@ -347,14 +347,17 @@ func (this *WSClient) OnOpen() {
 }
 
 func (this *WSClient) Close() *Future {
+	if this.Disconnected == nil {
+		this.Disconnected = NewFuture()
+	}
 	if this.HasConnection() {
-		if this.Disconnected == nil {
-			this.Disconnected = NewFuture()
-		}
-		// closeConnection drops the handle under connMu and closes it outside the lock,
+		// closeConnection drops the handle and closes it outside writeMu,
 		// so the next HasConnection reads false without blocking on an in-flight write
 		this.closeConnection()
+		return this.Disconnected.(*Future)
 	}
+	// a never-connected client has no close event to await
+	this.Disconnected.(*Future).Resolve(true)
 	return this.Disconnected.(*Future)
 }
 

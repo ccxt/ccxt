@@ -1055,9 +1055,7 @@ public partial class foxbit : Exchange
         }
         Dictionary<string, object> currency = this.currency(code);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "currency_symbol", (currency != null && currency.ContainsKey("id") ? currency["id"] : null) } };
-        (string?, IDictionary<string, object>) _tuple1 = this.handleNetworkCodeAndParams(parameters);
-        string networkCode = _tuple1.Item1;
-        IDictionary<string, object> paramsOmited = _tuple1.Item2;
+        (string networkCode, IDictionary<string, object> paramsOmited) = this.handleNetworkCodeAndParams(parameters);
         if ((networkCode != null))
         {
             request["network_code"] = this.networkCodeToId(networkCode, code);
@@ -1349,9 +1347,7 @@ public partial class foxbit : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple2 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple2[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple2[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         this.checkAddress(address, code, tagWithdrawTag);
         if ((this.markets == null))
         {
@@ -1363,9 +1359,7 @@ public partial class foxbit : Exchange
         {
             request["destination_tag"] = tagWithdrawTag;
         }
-        (string?, IDictionary<string, object>) _tuple3 = this.handleNetworkCodeAndParams(paramsWithdrawTag);
-        string networkCode = _tuple3.Item1;
-        IDictionary<string, object> paramsNetworkCode = _tuple3.Item2;
+        (string networkCode, IDictionary<string, object> paramsNetworkCode) = this.handleNetworkCodeAndParams(paramsWithdrawTag);
         if ((networkCode != null))
         {
             request["network_code"] = this.networkCodeToId(networkCode, code);

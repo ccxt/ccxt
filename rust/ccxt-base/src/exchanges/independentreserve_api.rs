@@ -8,37 +8,38 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::independentreserve::Independentreserve;
 use crate::exchange::ExchangeRuntime;
 
 impl Independentreserve {
     /// Auto-generated wrapper for the `publicGetGetValidPrimaryCurrencyCodes` implicit endpoint.
-    pub async fn public_get_get_valid_primary_currency_codes(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_get_valid_primary_currency_codes(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_get_valid_primary_currency_codes", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetGetValidSecondaryCurrencyCodes` implicit endpoint.
-    pub async fn public_get_get_valid_secondary_currency_codes(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_get_valid_secondary_currency_codes(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_get_valid_secondary_currency_codes", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetGetValidLimitOrderTypes` implicit endpoint.
-    pub async fn public_get_get_valid_limit_order_types(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_get_valid_limit_order_types(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_get_valid_limit_order_types", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetGetValidMarketOrderTypes` implicit endpoint.
-    pub async fn public_get_get_valid_market_order_types(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_get_valid_market_order_types(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_get_valid_market_order_types", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetGetValidOrderTypes` implicit endpoint.
-    pub async fn public_get_get_valid_order_types(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_get_valid_order_types(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_get_valid_order_types", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetGetValidTransactionTypes` implicit endpoint.
-    pub async fn public_get_get_valid_transaction_types(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_get_valid_transaction_types(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_get_valid_transaction_types", optional_args).await
     }
 
@@ -68,7 +69,7 @@ impl Independentreserve {
     }
 
     /// Auto-generated wrapper for the `publicGetGetFxRates` implicit endpoint.
-    pub async fn public_get_get_fx_rates(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_get_fx_rates(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_get_fx_rates", optional_args).await
     }
 
@@ -78,12 +79,12 @@ impl Independentreserve {
     }
 
     /// Auto-generated wrapper for the `publicGetGetDepositFees` implicit endpoint.
-    pub async fn public_get_get_deposit_fees(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_get_deposit_fees(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_get_deposit_fees", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetGetFiatWithdrawalFees` implicit endpoint.
-    pub async fn public_get_get_fiat_withdrawal_fees(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_get_fiat_withdrawal_fees(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_get_fiat_withdrawal_fees", optional_args).await
     }
 
@@ -93,17 +94,17 @@ impl Independentreserve {
     }
 
     /// Auto-generated wrapper for the `publicGetGetCryptoWithdrawalFees2` implicit endpoint.
-    pub async fn public_get_get_crypto_withdrawal_fees2(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_get_crypto_withdrawal_fees2(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_get_crypto_withdrawal_fees2", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetGetNetworks` implicit endpoint.
-    pub async fn public_get_get_networks(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_get_networks(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_get_networks", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetGetPrimaryCurrencyConfig2` implicit endpoint.
-    pub async fn public_get_get_primary_currency_config2(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_get_primary_currency_config2(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_get_primary_currency_config2", optional_args).await
     }
 
@@ -128,7 +129,7 @@ impl Independentreserve {
     }
 
     /// Auto-generated wrapper for the `privatePostGetAccounts` implicit endpoint.
-    pub async fn private_post_get_accounts(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_post_get_accounts(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_post_get_accounts", optional_args).await
     }
 
@@ -138,7 +139,7 @@ impl Independentreserve {
     }
 
     /// Auto-generated wrapper for the `privatePostGetFiatBankAccounts` implicit endpoint.
-    pub async fn private_post_get_fiat_bank_accounts(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_post_get_fiat_bank_accounts(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_post_get_fiat_bank_accounts", optional_args).await
     }
 
@@ -148,7 +149,7 @@ impl Independentreserve {
     }
 
     /// Auto-generated wrapper for the `privatePostGetDigitalCurrencyDepositAddress2` implicit endpoint.
-    pub async fn private_post_get_digital_currency_deposit_address2(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_post_get_digital_currency_deposit_address2(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_post_get_digital_currency_deposit_address2", optional_args).await
     }
 
@@ -173,7 +174,7 @@ impl Independentreserve {
     }
 
     /// Auto-generated wrapper for the `privatePostGetBrokerageFees` implicit endpoint.
-    pub async fn private_post_get_brokerage_fees(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_post_get_brokerage_fees(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_post_get_brokerage_fees", optional_args).await
     }
 

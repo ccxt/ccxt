@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::foxbit::Foxbit;
 use crate::exchange::ExchangeRuntime;
 
@@ -33,7 +34,7 @@ impl Foxbit {
     }
 
     /// Auto-generated wrapper for the `v3PublicGetMarketsMarketCandlesticks` implicit endpoint.
-    pub async fn v3_public_get_markets_market_candlesticks(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn v3_public_get_markets_market_candlesticks(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("v3_public_get_markets_market_candlesticks", optional_args).await
     }
 

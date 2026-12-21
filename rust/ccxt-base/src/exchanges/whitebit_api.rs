@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::whitebit::Whitebit;
 use crate::exchange::ExchangeRuntime;
 
@@ -138,7 +139,7 @@ impl Whitebit {
     }
 
     /// Auto-generated wrapper for the `v4PublicGetFundingHistoryMarket` implicit endpoint.
-    pub async fn v4_public_get_funding_history_market(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn v4_public_get_funding_history_market(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("v4_public_get_funding_history_market", optional_args).await
     }
 
@@ -158,7 +159,7 @@ impl Whitebit {
     }
 
     /// Auto-generated wrapper for the `v4PublicGetTradesMarket` implicit endpoint.
-    pub async fn v4_public_get_trades_market(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn v4_public_get_trades_market(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("v4_public_get_trades_market", optional_args).await
     }
 
@@ -168,12 +169,12 @@ impl Whitebit {
     }
 
     /// Auto-generated wrapper for the `v4PublicGetPing` implicit endpoint.
-    pub async fn v4_public_get_ping(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn v4_public_get_ping(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("v4_public_get_ping", optional_args).await
     }
 
     /// Auto-generated wrapper for the `v4PublicGetMarkets` implicit endpoint.
-    pub async fn v4_public_get_markets(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn v4_public_get_markets(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("v4_public_get_markets", optional_args).await
     }
 
@@ -198,12 +199,12 @@ impl Whitebit {
     }
 
     /// Auto-generated wrapper for the `v4PrivatePostCollateralAccountBalanceSummary` implicit endpoint.
-    pub async fn v4_private_post_collateral_account_balance_summary(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn v4_private_post_collateral_account_balance_summary(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("v4_private_post_collateral_account_balance_summary", optional_args).await
     }
 
     /// Auto-generated wrapper for the `v4PrivatePostCollateralAccountPositionsHistory` implicit endpoint.
-    pub async fn v4_private_post_collateral_account_positions_history(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn v4_private_post_collateral_account_positions_history(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("v4_private_post_collateral_account_positions_history", optional_args).await
     }
 
@@ -213,12 +214,12 @@ impl Whitebit {
     }
 
     /// Auto-generated wrapper for the `v4PrivatePostCollateralAccountPositionsOpen` implicit endpoint.
-    pub async fn v4_private_post_collateral_account_positions_open(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn v4_private_post_collateral_account_positions_open(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("v4_private_post_collateral_account_positions_open", optional_args).await
     }
 
     /// Auto-generated wrapper for the `v4PrivatePostCollateralAccountPositionsClosedPnl` implicit endpoint.
-    pub async fn v4_private_post_collateral_account_positions_closed_pnl(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn v4_private_post_collateral_account_positions_closed_pnl(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("v4_private_post_collateral_account_positions_closed_pnl", optional_args).await
     }
 
@@ -283,7 +284,7 @@ impl Whitebit {
     }
 
     /// Auto-generated wrapper for the `v4PrivatePostMainAccountWithdrawPay` implicit endpoint.
-    pub async fn v4_private_post_main_account_withdraw_pay(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn v4_private_post_main_account_withdraw_pay(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("v4_private_post_main_account_withdraw_pay", optional_args).await
     }
 
@@ -293,12 +294,12 @@ impl Whitebit {
     }
 
     /// Auto-generated wrapper for the `v4PrivatePostMainAccountTransfer` implicit endpoint.
-    pub async fn v4_private_post_main_account_transfer(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn v4_private_post_main_account_transfer(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("v4_private_post_main_account_transfer", optional_args).await
     }
 
     /// Auto-generated wrapper for the `v4PrivatePostMainAccountSmartPlans` implicit endpoint.
-    pub async fn v4_private_post_main_account_smart_plans(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn v4_private_post_main_account_smart_plans(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("v4_private_post_main_account_smart_plans", optional_args).await
     }
 
@@ -318,7 +319,7 @@ impl Whitebit {
     }
 
     /// Auto-generated wrapper for the `v4PrivatePostMainAccountFee` implicit endpoint.
-    pub async fn v4_private_post_main_account_fee(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn v4_private_post_main_account_fee(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("v4_private_post_main_account_fee", optional_args).await
     }
 
@@ -328,7 +329,7 @@ impl Whitebit {
     }
 
     /// Auto-generated wrapper for the `v4PrivatePostMainAccountSmartFlexPlans` implicit endpoint.
-    pub async fn v4_private_post_main_account_smart_flex_plans(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn v4_private_post_main_account_smart_flex_plans(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("v4_private_post_main_account_smart_flex_plans", optional_args).await
     }
 
@@ -383,7 +384,7 @@ impl Whitebit {
     }
 
     /// Auto-generated wrapper for the `v4PrivatePostTradeAccountOrderHistoryQuery` implicit endpoint.
-    pub async fn v4_private_post_trade_account_order_history_query(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn v4_private_post_trade_account_order_history_query(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("v4_private_post_trade_account_order_history_query", optional_args).await
     }
 
@@ -413,7 +414,7 @@ impl Whitebit {
     }
 
     /// Auto-generated wrapper for the `v4PrivatePostOrderCollateralBulk` implicit endpoint.
-    pub async fn v4_private_post_order_collateral_bulk(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn v4_private_post_order_collateral_bulk(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("v4_private_post_order_collateral_bulk", optional_args).await
     }
 
@@ -448,12 +449,12 @@ impl Whitebit {
     }
 
     /// Auto-generated wrapper for the `v4PrivatePostOrderCancelAll` implicit endpoint.
-    pub async fn v4_private_post_order_cancel_all(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn v4_private_post_order_cancel_all(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("v4_private_post_order_cancel_all", optional_args).await
     }
 
     /// Auto-generated wrapper for the `v4PrivatePostOrderCancelBulk` implicit endpoint.
-    pub async fn v4_private_post_order_cancel_bulk(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn v4_private_post_order_cancel_bulk(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("v4_private_post_order_cancel_bulk", optional_args).await
     }
 
@@ -463,12 +464,12 @@ impl Whitebit {
     }
 
     /// Auto-generated wrapper for the `v4PrivatePostOrderKillSwitchStatus` implicit endpoint.
-    pub async fn v4_private_post_order_kill_switch_status(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn v4_private_post_order_kill_switch_status(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("v4_private_post_order_kill_switch_status", optional_args).await
     }
 
     /// Auto-generated wrapper for the `v4PrivatePostOrderBulk` implicit endpoint.
-    pub async fn v4_private_post_order_bulk(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn v4_private_post_order_bulk(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("v4_private_post_order_bulk", optional_args).await
     }
 
@@ -478,17 +479,17 @@ impl Whitebit {
     }
 
     /// Auto-generated wrapper for the `v4PrivatePostOrderConditionalCancel` implicit endpoint.
-    pub async fn v4_private_post_order_conditional_cancel(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn v4_private_post_order_conditional_cancel(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("v4_private_post_order_conditional_cancel", optional_args).await
     }
 
     /// Auto-generated wrapper for the `v4PrivatePostOrders` implicit endpoint.
-    pub async fn v4_private_post_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn v4_private_post_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("v4_private_post_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `v4PrivatePostOcoOrders` implicit endpoint.
-    pub async fn v4_private_post_oco_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn v4_private_post_oco_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("v4_private_post_oco_orders", optional_args).await
     }
 
@@ -503,7 +504,7 @@ impl Whitebit {
     }
 
     /// Auto-generated wrapper for the `v4PrivatePostOrderOtoCancel` implicit endpoint.
-    pub async fn v4_private_post_order_oto_cancel(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn v4_private_post_order_oto_cancel(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("v4_private_post_order_oto_cancel", optional_args).await
     }
 

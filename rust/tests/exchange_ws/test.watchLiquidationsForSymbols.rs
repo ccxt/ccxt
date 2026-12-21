@@ -2,8 +2,20 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
@@ -12,8 +24,8 @@ pub async fn testWatchLiquidationsForSymbols(mut exchange: Value, skippedPropert
     let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
     let symbol = symbol.as_str();
     let method = "watchLiquidationsForSymbols";
-    let skippedExchanges = ccxt::value::List::default();
-    if { let __n = &exchange.id(); ccxt::exchange_stubs::ContainerArg::any_item(&(&skippedExchanges), &mut |__x| ccxt::exchange_stubs::InArrayNeedle::needle_eq(&__n, __x)) } {
+    let skippedExchanges = List::default();
+    if { let __n = &exchange.id(); ContainerArg::any_item(&(&skippedExchanges), &mut |__x| InArrayNeedle::needle_eq(&__n, __x)) } {
         let m1 = format!("{}{}{}{}", exchange.id(), " ", method, "() test skipped");
         println!("{}", m1);
         return Value::Bool(false);
@@ -27,8 +39,8 @@ pub async fn testWatchLiquidationsForSymbols(mut exchange: Value, skippedPropert
     let mut now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
     let ends = (now + 10000i64);
     while (now < ends) {
-        let __result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            response = crate::live_dispatch::dispatch(&mut exchange, "watch_liquidations_for_symbols", vec![Value::Array(vec![Value::from(symbol)])]).await;
+        let __result = FutureExt::catch_unwind(AssertUnwindSafe(async {
+            response = live_dispatch::dispatch(&mut exchange, "watch_liquidations_for_symbols", vec![Value::Array(vec![Value::from(symbol)])]).await;
             now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
             let isArray = matches!(&response, Value::Arr(_));
             assert!(isArray);
@@ -39,7 +51,7 @@ pub async fn testWatchLiquidationsForSymbols(mut exchange: Value, skippedPropert
             }
         })).await;
         if let Err(__panic) = __result {
-            let e = ccxt::error::CaughtError::from_panic(__panic);
+            let e = CaughtError::from_panic(__panic);
             if !(e.is_instance_of("NetworkError")) {
                 panic!("{}", e);
             }

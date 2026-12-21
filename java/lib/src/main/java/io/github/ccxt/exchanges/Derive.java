@@ -30,7 +30,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Derive extends DeriveApi {
     public Derive() {
@@ -51,20 +50,17 @@ public class Derive extends DeriveApi {
     }
 
     /**
-     * @method
-     * @name derive#fetchTime
      * @description fetches the current integer timestamp in milliseconds from the exchange server
      * @see https://docs.derive.xyz/api-reference/system/publicget_time
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
-    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
+    public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(params));
     }
 
-    private Long fetchTimeCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.publicPostGetTime(parameters)).join();
+    private Long fetchTimeCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicPostGetTime(params)).join();
         //
         //     {
         //         "id": "8be9f582-7653-48b1-980a-6da11c130d58",
@@ -75,20 +71,16 @@ public class Derive extends DeriveApi {
     }
 
     /**
-     * @method
-     * @name derive#fetchAccounts
      * @description fetch all the subaccounts associated with the wallet
      * @see https://docs.derive.xyz/api-reference/subaccounts/privateget_subaccounts
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [account structures]{@link https://docs.ccxt.com/?id=account-structure}
      */
-    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Account ? (Account) _el : new Account(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Account>> fetchAccounts(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchAccountsCore(params));
     }
 
-    private Object fetchAccountsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handleDeriveWalletAddress("fetchAccounts", parameters);
+    private List<Account> fetchAccountsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<String, Map<String, Object>> _arr0 = this.handleDeriveWalletAddress("fetchAccounts", params);
         String deriveWalletAddress = _arr0.first();
         Map<String, Object> paramsDeriveWalletAddress = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -108,7 +100,7 @@ public class Derive extends DeriveApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> subaccountIds = (List<Object>) (Object) (this.safeList(result, "subaccount_ids", new ArrayList<Object>()));
+        List<Object> subaccountIds = this.safeList(result, "subaccount_ids", new ArrayList<Object>());
         List<Object> accounts = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (subaccountIds).size()); i++) {
             String subaccountId = this.safeString(subaccountIds, i);
@@ -119,24 +111,21 @@ public class Derive extends DeriveApi {
             _m1.put("info", result);
             (accounts).add(_m1);
         }
-        return accounts;
+        return BaseExchange.toArray(accounts, Account.class, Account::new);
     }
 
     /**
-     * @method
-     * @name derive#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://docs.derive.xyz/api-reference/market-data/publicget_all_currencies
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> tokenResponse = (this.publicGetGetAllCurrencies(parameters)).join();
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> tokenResponse = (this.publicGetGetAllCurrencies(params)).join();
         //
         //     {
         //         "id": "b343bc1c-8417-485f-9022-e18787909856",
@@ -192,7 +181,7 @@ public class Derive extends DeriveApi {
         //         ]
         //     }
         //
-        List<Object> currencies = (List<Object>) (Object) (this.safeList(tokenResponse, "result", new ArrayList<Object>()));
+        List<Object> currencies = this.safeList(tokenResponse, "result", new ArrayList<Object>());
         return this.parseCurrencies(currencies);
     }
 
@@ -224,25 +213,21 @@ public class Derive extends DeriveApi {
     }
 
     /**
-     * @method
-     * @name derive#fetchMarkets
      * @description retrieves data on all markets for derive
      * @see https://docs.derive.xyz/api-reference/market-data/publicget_all_instruments
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (Boolean.TRUE.equals(this.safeBool(this.options, "adjustForTimeDifference", false))) {
             (this.loadTimeDifference(new HashMap<String, Object>())).join();
         }
-        CompletableFuture<?> spotMarketsPromise = (CompletableFuture<?>) (Object) (this.fetchSpotMarkets(parameters));
-        CompletableFuture<?> swapMarketsPromise = (CompletableFuture<?>) (Object) (this.fetchSwapMarkets(parameters));
-        CompletableFuture<?> optionMarketsPromise = (CompletableFuture<?>) (Object) (this.fetchOptionMarkets(parameters));
+        CompletableFuture<?> spotMarketsPromise = (CompletableFuture<?>) (Object) (this.fetchSpotMarkets(params));
+        CompletableFuture<?> swapMarketsPromise = (CompletableFuture<?>) (Object) (this.fetchSwapMarkets(params));
+        CompletableFuture<?> optionMarketsPromise = (CompletableFuture<?>) (Object) (this.fetchOptionMarkets(params));
         List<Object> _arr0 = (CompletableFuture.allOf(spotMarketsPromise, swapMarketsPromise, optionMarketsPromise).thenApply(_v1 -> (List<Object>) new ArrayList<Object>(Arrays.asList((spotMarketsPromise).join(), (swapMarketsPromise).join(), (optionMarketsPromise).join())))).join();
         List<Object> spotMarkets = (List<Object>) (Object) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         List<Object> swapMarkets = (List<Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
@@ -301,62 +286,58 @@ public class Derive extends DeriveApi {
         return result;
     }
 
-    public CompletableFuture<List<MarketInterface>> fetchSpotMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSpotMarketsCore(parameters));
+    public CompletableFuture<List<MarketInterface>> fetchSpotMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchSpotMarketsCore(params));
     }
 
-    private List<MarketInterface> fetchSpotMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<MarketInterface> fetchSpotMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("expired", false);
         request.put("instrument_type", "erc20");
-        List<Object> instruments = (this.getMarketsPaginated(request, parameters)).join();
+        List<Object> instruments = (this.getMarketsPaginated(request, params)).join();
         return (List<MarketInterface>) (Object) (this.parseMarkets(instruments));
     }
 
-    public CompletableFuture<List<MarketInterface>> fetchSwapMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSwapMarketsCore(parameters));
+    public CompletableFuture<List<MarketInterface>> fetchSwapMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchSwapMarketsCore(params));
     }
 
-    private List<MarketInterface> fetchSwapMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<MarketInterface> fetchSwapMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("expired", false);
         request.put("instrument_type", "perp");
-        List<Object> instruments = (this.getMarketsPaginated(request, parameters)).join();
+        List<Object> instruments = (this.getMarketsPaginated(request, params)).join();
         return (List<MarketInterface>) (Object) (this.parseMarkets(instruments));
     }
 
-    public CompletableFuture<List<MarketInterface>> fetchOptionMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOptionMarketsCore(parameters));
+    public CompletableFuture<List<MarketInterface>> fetchOptionMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOptionMarketsCore(params));
     }
 
-    private List<MarketInterface> fetchOptionMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<MarketInterface> fetchOptionMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("expired", false);
         request.put("instrument_type", "option");
-        List<Object> instruments = (this.getMarketsPaginated(request, parameters)).join();
+        List<Object> instruments = (this.getMarketsPaginated(request, params)).join();
         return (List<MarketInterface>) (Object) (this.parseMarkets(instruments));
     }
 
     /**
-     * @method
-     * @ignore
-     * @name derive#getMarketsPaginated
      * @description fetches every page of public/get_all_instruments for the given filter and parses the instruments; v3 paginates the endpoint, options alone exceed 5000 entries
      * @param {object} request the base request with the instrument_type filter
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of raw instrument entries
      */
-    public CompletableFuture<List<Object>> getMarketsPaginated(Map<String, Object> request, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.getMarketsPaginatedCore(request, parameters));
+    public CompletableFuture<List<Object>> getMarketsPaginated(Map<String, Object> request, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.getMarketsPaginatedCore(request, params));
     }
 
-    private List<Object> getMarketsPaginatedCore(Map<String, Object> request, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> getMarketsPaginatedCore(Map<String, Object> request, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         List<Object> allInstruments = new ArrayList<Object>();
-        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(parameters, "getMarketsPaginated", "maxMarketPages", 25L));
+        List<?> _arr0 = (List<?>) (this.handleOptionIntegerAndParams(params, "getMarketsPaginated", "maxMarketPages", 25L));
         Long maxPages = (((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0))) instanceof Number _n1 ? Long.valueOf(_n1.longValue()) : null);
         Map<String, Object> paramsMaxPages = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         List<?> _arr2 = (List<?>) (this.handleOptionIntegerAndParams(paramsMaxPages, "getMarketsPaginated", "maxMarketsPerPage", 1000L));
@@ -369,7 +350,7 @@ public class Derive extends DeriveApi {
             Map<String, Object> requestExtended = this.extend(this.extend(request, requestExtension), paramsOmitted);
             Map<String, Object> response = (this.publicPostGetAllInstruments(requestExtended)).join();
             Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-            List<Object> data = (List<Object>) (Object) (this.safeList(result, "instruments", new ArrayList<Object>()));
+            List<Object> data = this.safeList(result, "instruments", new ArrayList<Object>());
             allInstruments = this.arrayConcat(allInstruments, data);
             Map<String, Object> pagination = this.safeDict(result, "pagination", new HashMap<String, Object>());
             Long totalCount = this.safeInteger(pagination, "count", 0L);
@@ -425,7 +406,7 @@ public class Derive extends DeriveApi {
             margin = false;
             option = true;
             marketType = "option";
-            Map<String, Object> optionDetails = this.safeDict(market, "option_details", (Map<String, Object>) null);
+            Map<String, Object> optionDetails = this.safeDict(market, "option_details", null);
             expiry = this.safeTimestamp(optionDetails, "expiry");
             strike = this.safeNumber(optionDetails, "strike", null);
             optionLetter = this.safeString(optionDetails, "option_type");
@@ -495,27 +476,22 @@ public class Derive extends DeriveApi {
     }
 
     /**
-     * @method
-     * @name derive#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://docs.derive.xyz/api-reference/market-data/publicget_ticker
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instrument_name", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicPostGetTicker(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicPostGetTicker(this.extend(request, params))).join();
         //
         //     {
         //         "id": "45bb6856-54b7-48da-a9c1-1c3ba964888b",
@@ -545,24 +521,20 @@ public class Derive extends DeriveApi {
         //     }
         //
         Map<String, Object> data = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseTicker(data, market);
+        return new Ticker(this.parseTicker(data, market));
     }
 
     /**
-     * @method
-     * @name derive#fetchOpenInterest
      * @description retrieves the open interest of a contract market
      * @see https://docs.derive.xyz/api-reference/market-data/publicget_ticker
      * @param {string} symbol unified symbol of the market to fetch the open interest for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [open interest structure]{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, parameters)).thenApply(OpenInterest::new);
+    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, params));
     }
 
-    private Object fetchOpenInterestCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OpenInterest fetchOpenInterestCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -572,7 +544,7 @@ public class Derive extends DeriveApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instrument_name", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicPostGetTicker(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicPostGetTicker(this.extend(request, params))).join();
         //
         //     {
         //         "id": "a24f964a-4c80-4389-950e-1f68b9bfb40f",
@@ -602,7 +574,7 @@ public class Derive extends DeriveApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseOpenInterest(result, market);
+        return new OpenInterest(this.parseOpenInterest(result, market));
     }
 
     public Map<String, Object> parseOpenInterest(Object interest, Map<String, Object> market) {
@@ -626,20 +598,16 @@ public class Derive extends DeriveApi {
     }
 
     /**
-     * @method
-     * @name derive#fetchGreeks
      * @description fetches an option contracts greeks, financial metrics used to measure the factors that affect the price of an options contract
      * @see https://docs.derive.xyz/api-reference/market-data/publicget_ticker
      * @param {string} symbol unified symbol of the market to fetch greeks for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [greeks structure]{@link https://docs.ccxt.com/?id=greeks-structure}
      */
-    public CompletableFuture<Greeks> fetchGreeks(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchGreeksCore(symbol, parameters)).thenApply(Greeks::new);
+    public CompletableFuture<Greeks> fetchGreeks(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchGreeksCore(symbol, params));
     }
 
-    private Object fetchGreeksCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Greeks fetchGreeksCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -649,7 +617,7 @@ public class Derive extends DeriveApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instrument_name", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicPostGetTicker(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicPostGetTicker(this.extend(request, params))).join();
         //
         //     {
         //         "id": "b9c8e59e-aa05-4517-8412-0a119f561cfb",
@@ -691,7 +659,7 @@ public class Derive extends DeriveApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseGreeks(result, market);
+        return new Greeks(this.parseGreeks(result, market));
     }
 
     public Map<String, Object> parseGreeks(Map<String, Object> greeks, Map<String, Object> market) {
@@ -721,20 +689,15 @@ public class Derive extends DeriveApi {
     }
 
     /**
-     * @method
-     * @name derive#fetchOption
      * @description fetches option data that is commonly found in an option chain
      * @see https://docs.derive.xyz/api-reference/market-data/publicget_ticker
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [option structure]{@link https://docs.ccxt.com/?id=option-structure}
      */
-    public CompletableFuture<Option> fetchOption(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOptionCore(symbol, parameters)).thenApply(Option::new);
+    public CompletableFuture<Option> fetchOption(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOptionCore(symbol, params));
     }
 
-    private Object fetchOptionCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Option fetchOptionCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -744,10 +707,10 @@ public class Derive extends DeriveApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instrument_name", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.publicPostGetTicker(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicPostGetTicker(this.extend(request, params))).join();
         // the response sample is listed in fetchGreeks, both methods read the same endpoint
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseOption(result, (Map<String, Object>) null, market);
+        return new Option(this.parseOption(result, null, market));
     }
 
     public Map<String, Object> parseOption(Map<String, Object> chain, Map<String, Object> currency, Map<String, Object> market) {
@@ -781,22 +744,19 @@ public class Derive extends DeriveApi {
     }
 
     /**
-     * @method
-     * @name derive#fetchSettlementHistory
      * @description fetches historical settlement records, the venue publishes one underlying settlement price per currency and expiry rather than per option instrument, so the records carry no symbol
      * @see https://docs.derive.xyz/api-reference/market-data/publicget_option_settlement_prices
      * @param {string} symbol unified market symbol of any market of the underlying currency to fetch the settlement history for
      * @param {int} [since] timestamp in ms of the earliest settlement to fetch
      * @param {int} [limit] the maximum number of settlements to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [settlement history objects]{@link https://docs.ccxt.com/?id=settlement-history-structure}
      */
-    public CompletableFuture<List<Object>> fetchSettlementHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchSettlementHistoryCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Object>> fetchSettlementHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchSettlementHistoryCore(symbol, since, limit, params));
     }
 
-    private List<Object> fetchSettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchSettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -806,7 +766,7 @@ public class Derive extends DeriveApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("currency", ((market) == null ? null : (market).get("baseId")));
-        Map<String, Object> response = (this.publicPostGetOptionSettlementPrices(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.publicPostGetOptionSettlementPrices(this.extend(request, params))).join();
         //
         //     {
         //         "id": "d1847bad-5917-424b-bd9a-37262a03fd47",
@@ -822,38 +782,35 @@ public class Derive extends DeriveApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> expiries = (List<Object>) (Object) (this.safeList(result, "expiries", new ArrayList<Object>()));
-        List<Object> settlements = this.parseSettlements(expiries, (Map<String, Object>) null);
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(settlements, "timestamp"));
+        List<Object> expiries = this.safeList(result, "expiries", new ArrayList<Object>());
+        List<Object> settlements = this.parseSettlements(expiries, null);
+        List<Object> sorted = this.sortBy(settlements, "timestamp");
         return this.filterBySinceLimit(sorted, since, limit, "timestamp", false);
     }
 
     /**
-     * @method
-     * @name derive#fetchMySettlementHistory
      * @description fetches historical settlement records of the user
      * @see https://docs.derive.xyz/api-reference/history/privateget_option_settlement_history
      * @param {string} [symbol] unified market symbol of the settlement history to fetch
      * @param {int} [since] timestamp in ms of the earliest settlement to fetch
      * @param {int} [limit] the maximum number of settlements to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subaccount_id] *required* the subaccount id
      * @returns {object[]} a list of [settlement history objects]{@link https://docs.ccxt.com/?id=settlement-history-structure}
      */
-    public CompletableFuture<List<Object>> fetchMySettlementHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMySettlementHistoryCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Object>> fetchMySettlementHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMySettlementHistoryCore(symbol, since, limit, params));
     }
 
-    private List<Object> fetchMySettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchMySettlementHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("fetchMySettlementHistory", parameters);
+        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("fetchMySettlementHistory", params);
         Long subaccountId = _arr0.first();
         Map<String, Object> paramsDeriveSubaccountId = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -879,9 +836,9 @@ public class Derive extends DeriveApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> settlements = (List<Object>) (Object) (this.safeList(result, "settlements", new ArrayList<Object>()));
+        List<Object> settlements = this.safeList(result, "settlements", new ArrayList<Object>());
         List<Object> parsed = this.parseSettlements(settlements, market);
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(parsed, "timestamp"));
+        List<Object> sorted = this.sortBy(parsed, "timestamp");
         String symbolResolved = this.safeString(market, "symbol");
         return this.filterBySymbolSinceLimit(sorted, symbolResolved, since, limit, false);
     }
@@ -962,7 +919,7 @@ public class Derive extends DeriveApi {
         //     }
         //
         Long timestamp = ((this.safeIntegerOmitZero(ticker, "t", null)) instanceof Number _n0 ? Long.valueOf(_n0.longValue()) : null);
-        Map<String, Object> stats = this.safeDict(ticker, "stats", (Map<String, Object>) null);
+        Map<String, Object> stats = this.safeDict(ticker, "stats", null);
         String change = this.safeString(stats, "p");
         String percentage = null;
         if (((change) != null)) {
@@ -995,35 +952,29 @@ public class Derive extends DeriveApi {
     }
 
     /**
-     * @method
-     * @name derive#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://docs.derive.xyz/api-reference/market-data/publicget_trade_history
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
      * @param {int} [limit] the maximum amount of trades to fetch; limits above ~500 cannot be filled in a single request because the venue caps pages at 1000 raw rows (two per match), use params.paginate instead
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch trades for
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchTrades", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchTrades", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallIncremental("fetchTrades", this::fetchTrades, symbol, since, limit, paramsPaginate, "page", 1000L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallIncremental("fetchTrades", this::fetchTrades, symbol, since, limit, paramsPaginate, "page", 1000L)).join()), Trade.class, Trade::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             Map<String, Object> symbolMarket = this.market(symbol);
             market = symbolMarket;
@@ -1149,13 +1100,13 @@ public class Derive extends DeriveApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> data = (List<Object>) (Object) (this.safeList(result, "trades", new ArrayList<Object>()));
-        return this.parseTrades(data, market, since, limitResolved, new HashMap<String, Object>());
+        List<Object> data = this.safeList(result, "trades", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(data, market, since, limitResolved, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
-    public List<Object> parseTrades(Object trades, Map<String, Object> market, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> tradesArray = (List<Object>) (Object) (this.toArray(trades));
+    public List<Object> parseTrades(Object trades, Map<String, Object> market, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> tradesArray = this.toArray(trades);
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (tradesArray).size()); i++) {
             Object rawTrade = ((tradesArray) == null || (i) < 0 || (i) >= (tradesArray).size() ? null : (tradesArray).get(i));
@@ -1166,50 +1117,45 @@ public class Derive extends DeriveApi {
                 continue;
             }
             Map<String, Object> parsed = this.parseTrade(this.safeDict(tradesArray, i, new HashMap<String, Object>()), market);
-            Map<String, Object> trade = this.extend(parsed, parameters);
+            Map<String, Object> trade = this.extend(parsed, params);
             (result).add(trade);
         }
-        result = (List<Object>) (Object) (this.sortBy2(result, "timestamp", "id"));
+        result = this.sortBy2(result, "timestamp", "id");
         String symbol = this.safeString(market, "symbol");
         return this.filterBySymbolSinceLimit(result, symbol, since, limit, false);
     }
 
     /**
-     * @method
-     * @name derive#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://docs.derive.xyz/api-reference/market-data/publicget_tradingview_chart_data      // trade candles
      * @see https://docs.derive.xyz/api-reference/market-data/publicget_index_chart_data           // params.price = 'index'
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
      * @param {int} [since] timestamp in ms of the earliest candle to fetch; a single request covers at most 5000 candles from since, use params.paginate for wider ranges
      * @param {int} [limit] the maximum amount of candles to fetch, also sizes the request window when since is not provided
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest candle to fetch
      * @param {string} [params.price] "index" to fetch candles of the index price instead of trades, their volume is undefined
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOHLCV", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 5000L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 5000L)).join()), OHLCV.class, OHLCV::new);
         }
         // todo: check active spot markets after launch of v3
         Map<String, Object> market = this.market(symbol);
         String period = this.safeString(this.timeframes, timeframe, timeframe);
-        Pair<String, Map<String, Object>> _arr1 = this.handleOptionStringAndParams(parameters, "fetchOHLCV", "price", null);
+        Pair<String, Map<String, Object>> _arr1 = this.handleOptionStringAndParams(params, "fetchOHLCV", "price", null);
         String priceType = _arr1.first();
         Map<String, Object> paramsPrice = _arr1.second();
         Long until = this.safeInteger(paramsPrice, "until");
@@ -1263,8 +1209,8 @@ public class Derive extends DeriveApi {
             //         ]
             //     }
             //
-            List<Object> indexCandles = (List<Object>) (Object) (this.safeList(indexResponse, "result", new ArrayList<Object>()));
-            return this.parseOHLCVs(indexCandles, market, timeframe, since, limit, false);
+            List<Object> indexCandles = this.safeList(indexResponse, "result", new ArrayList<Object>());
+            return BaseExchange.toArray(this.parseOHLCVs(indexCandles, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
         } else {
             (request).put("instrument_name", ((market) == null ? null : (market).get("id")));
             Map<String, Object> response = (this.publicPostGetTradingviewChartData(this.extend(request, paramsOmitted))).join();
@@ -1285,8 +1231,8 @@ public class Derive extends DeriveApi {
             //         ]
             //     }
             //
-            List<Object> result = (List<Object>) (Object) (this.safeList(response, "result", new ArrayList<Object>()));
-            return this.parseOHLCVs(result, market, timeframe, since, limit, false);
+            List<Object> result = this.safeList(response, "result", new ArrayList<Object>());
+            return BaseExchange.toArray(this.parseOHLCVs(result, market, timeframe, since, limit, false), OHLCV.class, OHLCV::new);
         }
     }
 
@@ -1370,22 +1316,18 @@ public class Derive extends DeriveApi {
     }
 
     /**
-     * @method
-     * @name derive#fetchFundingRateHistory
      * @description fetches historical funding rate prices
      * @see https://docs.derive.xyz/api-reference/market-data/publicget_funding_rate_history
      * @param {string} symbol unified symbol of the market to fetch the funding rate history for
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of funding rate structures to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
-    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingRateHistory ? (FundingRateHistory) _el : new FundingRateHistory(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingRateHistory> fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1395,8 +1337,8 @@ public class Derive extends DeriveApi {
         if (((since) != null)) {
             (request).put("start_timestamp", since);
         }
-        Long until = this.safeInteger(parameters, "until");
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("until")));
+        Long until = this.safeInteger(params, "until");
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("until")));
         if (((until) != null)) {
             (request).put("end_timestamp", until);
         }
@@ -1432,7 +1374,7 @@ public class Derive extends DeriveApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> data = (List<Object>) (Object) (this.safeList(result, "funding_rate_history", new ArrayList<Object>()));
+        List<Object> data = this.safeList(result, "funding_rate_history", new ArrayList<Object>());
         List<Object> rates = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             Object entry = ((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i));
@@ -1445,26 +1387,21 @@ public class Derive extends DeriveApi {
             _m0.put("datetime", this.iso8601(timestamp));
             (rates).add(_m0);
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(rates, "timestamp"));
-        return this.filterBySymbolSinceLimit(sorted, (String) (((market) == null ? null : (market).get("symbol"))), since, limit, false);
+        List<Object> sorted = this.sortBy(rates, "timestamp");
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(sorted, (String) (((market) == null ? null : (market).get("symbol"))), since, limit, false), FundingRateHistory.class, FundingRateHistory::new);
     }
 
     /**
-     * @method
-     * @name derive#fetchFundingRate
      * @description fetch the current funding rate
      * @see https://docs.derive.xyz/api-reference/market-data/publicget_funding_rate_history
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> fetchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateCore(symbol, params));
     }
 
-    private Object fetchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> response = (List<Object>) (Object) ((this.fetchFundingRateHistory(symbol, null, 1L, parameters)).join());
+    private FundingRate fetchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> response = (List<Object>) (Object) ((this.fetchFundingRateHistory(symbol, null, 1L, params)).join());
         //
         //     [
         //         {
@@ -1501,8 +1438,8 @@ public class Derive extends DeriveApi {
         //         }
         //     ]
         //
-        Map<String, Object> data = this.safeDict(response, 0L, (Map<String, Object>) null);
-        return this.parseFundingRate(data, (Map<String, Object>) null);
+        Map<String, Object> data = this.safeDict(response, 0L, null);
+        return new FundingRate(this.parseFundingRate(data, null));
     }
 
     public Map<String, Object> parseFundingRate(Map<String, Object> contract, Map<String, Object> market) {
@@ -1549,9 +1486,6 @@ public class Derive extends DeriveApi {
     }
 
     /**
-     * @method
-     * @ignore
-     * @name derive#nonceString
      * @description returns a unique nanosecond-scale action nonce as a decimal string; v3 requires UTC timestamps in nanoseconds (~19 digits), which overflow double precision, so the millisecond timestamp from incrementingNonce is concatenated with a random 6-digit suffix (the venue accepts string nonces)
      * @returns {string} a nanosecond-scale nonce as a decimal string
      */
@@ -1594,16 +1528,12 @@ public class Derive extends DeriveApi {
     }
 
     /**
-     * @method
-     * @name derive#createOrder
      * @description create a trade order
      * @see https://docs.derive.xyz/api-reference/orderbook/privateorder
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subaccount_id] *required* the subaccount id
      * @param {float} [params.triggerPrice] the price a standalone trigger (stop) order is triggered at
      * @param {float} [params.stopLossPrice] the price a standalone stop loss order is triggered at
@@ -1612,14 +1542,13 @@ public class Derive extends DeriveApi {
      * @param {bool} [params.postOnly] true makes the order post only
      * @param {bool} [params.reduceOnly] true reduces the position only, not available with post only
      * @param {float} [params.max_fee] *required* the maximum fee you are willing to pay for the order
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1627,7 +1556,7 @@ public class Derive extends DeriveApi {
         if (((price) == null)) {
             throw new ArgumentsRequired((this.id + " createOrder() requires a price argument"));
         }
-        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("createOrder", parameters);
+        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("createOrder", params);
         Long subaccountId = _arr0.first();
         Map<String, Object> paramsDeriveSubaccountId = _arr0.second();
         Boolean test = this.safeBool(paramsDeriveSubaccountId, "test", false);
@@ -1749,14 +1678,14 @@ public class Derive extends DeriveApi {
         //         }
         //     }
         //
-        Map<String, Object> result = this.safeDict(response, "result", (Map<String, Object>) null);
-        Map<String, Object> rawOrder = this.safeDict(result, "raw_data", (Map<String, Object>) null);
+        Map<String, Object> result = this.safeDict(response, "result", null);
+        Map<String, Object> rawOrder = this.safeDict(result, "raw_data", null);
         if (((rawOrder) == null)) {
             rawOrder = this.safeDict(result, "order", new HashMap<String, Object>());
         }
         Map<String, Object> order = this.parseOrder(rawOrder, market);
         (order).put("type", type);
-        return order;
+        return new Order(order);
     }
 
     public CompletableFuture<Map<String, Object>> submitOrder(Boolean test, Map<String, Object> request) {
@@ -1771,31 +1700,25 @@ public class Derive extends DeriveApi {
     }
 
     /**
-     * @method
-     * @name derive#editOrder
      * @description edit a trade order
      * @see https://docs.derive.xyz/api-reference/orderbook/privatereplace
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subaccount_id] *required* the subaccount id
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("editOrder", parameters);
+        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("editOrder", params);
         Long subaccountId = _arr0.first();
         Map<String, Object> paramsDeriveSubaccountId = _arr0.second();
         Boolean reduceOnly = this.safeBool2(paramsDeriveSubaccountId, "reduceOnly", "reduce_only", null);
@@ -1930,30 +1853,24 @@ public class Derive extends DeriveApi {
         //         }
         //     }
         //
-        Map<String, Object> result = this.safeDict(response, "result", (Map<String, Object>) null);
+        Map<String, Object> result = this.safeDict(response, "result", null);
         Map<String, Object> rawOrder = this.safeDict(result, "order", new HashMap<String, Object>());
         Map<String, Object> order = this.parseOrder(rawOrder, market);
-        return order;
+        return new Order(order);
     }
 
     /**
-     * @method
-     * @name derive#cancelOrder
      * @see https://docs.derive.xyz/api-reference/orderbook/privatecancel
      * @description cancels an open order
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] whether the order is a trigger/algo order
      * @param {string} [params.subaccount_id] *required* the subaccount id
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " cancelOrder() requires a symbol argument"));
         }
@@ -1961,8 +1878,8 @@ public class Derive extends DeriveApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        Boolean isTrigger = this.safeBool2(parameters, "trigger", "stop", false);
-        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("cancelOrder", parameters);
+        Boolean isTrigger = this.safeBool2(params, "trigger", "stop", false);
+        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("cancelOrder", params);
         Long subaccountId = _arr0.first();
         Map<String, Object> paramsDeriveSubaccountId = _arr0.second();
         Map<String, Object> paramsOmitted = this.omit(paramsDeriveSubaccountId, new ArrayList<String>(Arrays.asList("trigger", "stop")));
@@ -2021,52 +1938,47 @@ public class Derive extends DeriveApi {
         if (Boolean.TRUE.equals(isByClientOrder)) {
             (extendParams).put("client_order_id", clientOrderIdExchangeSpecific);
         }
-        return this.extend(this.parseOrder(order, market), extendParams);
+        return new Order(this.extend(this.parseOrder(order, market), extendParams));
     }
 
-    public CompletableFuture<Map<String, Object>> requestOrderCancellation(String id, String label, Boolean trigger, Map<String, Object> request, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.requestOrderCancellationCore(id, label, trigger, request, parameters));
+    public CompletableFuture<Map<String, Object>> requestOrderCancellation(String id, String label, Boolean trigger, Map<String, Object> request, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.requestOrderCancellationCore(id, label, trigger, request, params));
     }
 
-    private Map<String, Object> requestOrderCancellationCore(String id, String label, Boolean trigger, Map<String, Object> request, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> requestOrderCancellationCore(String id, String label, Boolean trigger, Map<String, Object> request, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((label) != null)) {
             (request).put("label", label);
-            Map<String, Object> paramsLabel = this.omit(parameters, new ArrayList<String>(Arrays.asList("clientOrderId", "label")));
+            Map<String, Object> paramsLabel = this.omit(params, new ArrayList<String>(Arrays.asList("clientOrderId", "label")));
             return (this.privatePostCancelByLabel(this.extend(request, paramsLabel))).join();
         }
         (request).put("order_id", id);
         if (java.util.Objects.equals(trigger, true)) {
-            return (this.privatePostCancelTriggerOrder(this.extend(request, parameters))).join();
+            return (this.privatePostCancelTriggerOrder(this.extend(request, params))).join();
         }
-        return (this.privatePostCancel(this.extend(request, parameters))).join();
+        return (this.privatePostCancel(this.extend(request, params))).join();
     }
 
     /**
-     * @method
-     * @name derive#cancelAllOrders
      * @see https://docs.derive.xyz/api-reference/orderbook/privatecancel_by_instrument
      * @see https://docs.derive.xyz/api-reference/orderbook/privatecancel_all
      * @description cancel all open orders in a market
-     * @param {string} [symbol] unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subaccount_id] *required* the subaccount id
-     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("cancelAllOrders", parameters);
+        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("cancelAllOrders", params);
         Long subaccountId = _arr0.first();
         Map<String, Object> paramsDeriveSubaccountId = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -2091,35 +2003,28 @@ public class Derive extends DeriveApi {
     }
 
     /**
-     * @method
-     * @name derive#fetchCanceledAndClosedOrders
      * @description fetches information on multiple canceled and closed orders made by the user; only orders in a terminal state (filled, cancelled, expired) are returned, use fetchOpenOrders for orders resting on the order book
      * @see https://docs.derive.xyz/api-reference/history/privateget_order_history
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch orders for
      * @param {boolean} [params.paginate] set to true if you want to fetch orders with pagination
      * @param {string} [params.subaccount_id] *required* the subaccount id
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchCanceledAndClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledAndClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchCanceledAndClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchCanceledAndClosedOrders", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchCanceledAndClosedOrders", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
             // paginate without a symbol: the venue cannot filter the order history by instrument, so an inner call filtering by symbol could return an empty page and stop the pagination loop prematurely
-            List<Object> allOrders = (List<Object>) (Object) ((this.fetchPaginatedCallIncremental("fetchCanceledAndClosedOrders", this::fetchCanceledAndClosedOrders, null, since, null, paramsPaginate, "page", 500L)).join());
-            return this.filterBySymbolSinceLimit(allOrders, symbol, since, limit, false);
+            List<Object> allOrders = (List<Object>) ((this.fetchPaginatedCallIncremental("fetchCanceledAndClosedOrders", this::fetchCanceledAndClosedOrders, null, since, null, paramsPaginate, "page", 500L)).join());
+            return BaseExchange.toArray(this.filterBySymbolSinceLimit(allOrders, symbol, since, limit, false), Order.class, Order::new);
         }
         Long until = this.safeInteger(paramsPaginate, "until");
         Map<String, Object> paramsOmitted = this.omit(paramsPaginate, new ArrayList<String>(Arrays.asList("until")));
@@ -2128,7 +2033,7 @@ public class Derive extends DeriveApi {
         Map<String, Object> paramsDeriveSubaccountId = _arr1.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("subaccount_id", subaccountId);
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
@@ -2195,45 +2100,41 @@ public class Derive extends DeriveApi {
         //         }
         //     }
         //
-        Map<String, Object> data = this.safeDict(response, "result", (Map<String, Object>) null);
+        Map<String, Object> data = this.safeDict(response, "result", null);
         Long page = this.safeInteger(paramsDeriveSubaccountId, "page");
         if (((page) != null)) {
-            Map<String, Object> pagination = this.safeDict(data, "pagination", (Map<String, Object>) null);
+            Map<String, Object> pagination = this.safeDict(data, "pagination", null);
             Long currentPage = this.safeInteger(pagination, "num_pages", 0L);
             if (((page) != null && (currentPage) != null && ((page).longValue() > (currentPage).longValue()))) {
-                return new ArrayList<Object>();
+                return BaseExchange.toArray(new ArrayList<Object>(), Order.class, Order::new);
             }
         }
-        List<Object> orders = (List<Object>) (Object) (this.safeList(data, "orders", new ArrayList<Object>()));
+        List<Object> orders = this.safeList(data, "orders", new ArrayList<Object>());
         List<Object> parsedOrders = this.parseOrders(orders, market, null, null, new HashMap<String, Object>());
-        return this.filterBySymbolSinceLimit(parsedOrders, symbol, since, limit, false);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(parsedOrders, symbol, since, limit, false), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name derive#fetchOrder
      * @description fetches information on an order made by the user, a standalone trigger order is not visible here until it triggers, list those through fetchOpenOrders with params.trigger instead
      * @see https://docs.derive.xyz/api-reference/orderbook/privateget_order
      * @param {string} id the order id
      * @param {string} [symbol] not used by derive.fetchOrder
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subaccount_id] *required* the subaccount id
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
-        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("fetchOrder", parameters);
+        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("fetchOrder", params);
         Long subaccountId = _arr0.first();
         Map<String, Object> paramsDeriveSubaccountId = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -2241,46 +2142,39 @@ public class Derive extends DeriveApi {
         request.put("subaccount_id", subaccountId);
         Map<String, Object> response = (this.privatePostGetOrder(this.extend(request, paramsDeriveSubaccountId))).join();
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        return this.parseOrder(result, market);
+        return new Order(this.parseOrder(result, market));
     }
 
     /**
-     * @method
-     * @name derive#fetchOpenOrders
      * @description fetches information on all currently open orders of the user resting on the order book
      * @see https://docs.derive.xyz/api-reference/orderbook/privateget_open_orders
      * @see https://docs.derive.xyz/api-reference/orderbook/privateget_trigger_orders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.trigger] when true fetches the pending trigger orders that have not fired yet instead of the orders resting on the order book
      * @param {string} [params.subaccount_id] *required* the subaccount id
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Boolean isTrigger = this.safeBool2(parameters, "trigger", "stop", false);
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("trigger", "stop")));
+        Boolean isTrigger = this.safeBool2(params, "trigger", "stop", false);
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("trigger", "stop")));
         Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("fetchOpenOrders", paramsOmitted);
         Long subaccountId = _arr0.first();
         Map<String, Object> paramsDeriveSubaccountId = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("subaccount_id", subaccountId);
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
         }
         List<Object> orders = (this.requestOpenOrders(java.util.Objects.equals(isTrigger, true), this.extend(request, paramsDeriveSubaccountId))).join();
         List<Object> parsedOrders = this.parseOrders(orders, market, null, null, new HashMap<String, Object>());
-        return this.filterBySymbolSinceLimit(parsedOrders, symbol, since, limit, false);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(parsedOrders, symbol, since, limit, false), Order.class, Order::new);
     }
 
     public CompletableFuture<List<Object>> requestOpenOrders(Boolean trigger, Map<String, Object> request) {
@@ -2290,8 +2184,8 @@ public class Derive extends DeriveApi {
     private List<Object> requestOpenOrdersCore(Boolean trigger, Map<String, Object> request) {
         if (java.util.Objects.equals(trigger, true)) {
             Map<String, Object> triggerResponse = (this.privatePostGetTriggerOrders(request)).join();
-            Map<String, Object> triggerResult = this.safeDict(triggerResponse, "result", (Map<String, Object>) null);
-            return (List<Object>) (Object) (this.safeList(triggerResult, "orders", new ArrayList<Object>()));
+            Map<String, Object> triggerResult = this.safeDict(triggerResponse, "result", null);
+            return this.safeList(triggerResult, "orders", new ArrayList<Object>());
         }
         Map<String, Object> response = (this.privatePostGetOpenOrders(request)).join();
         //
@@ -2341,58 +2235,45 @@ public class Derive extends DeriveApi {
         //         }
         //     }
         //
-        Map<String, Object> data = this.safeDict(response, "result", (Map<String, Object>) null);
-        return (List<Object>) (Object) (this.safeList(data, "orders", new ArrayList<Object>()));
+        Map<String, Object> data = this.safeDict(response, "result", null);
+        return this.safeList(data, "orders", new ArrayList<Object>());
     }
 
     /**
-     * @method
-     * @name derive#fetchClosedOrders
      * @description fetches information on multiple closed (fully filled) orders made by the user
      * @see https://docs.derive.xyz/api-reference/history/privateget_order_history
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.paginate] set to true if you want to fetch orders with pagination
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> orders = (List<Object>) (Object) ((this.fetchCanceledAndClosedOrders(symbol, since, limit, parameters)).join());
-        return (List<Object>) (Object) (this.filterBy(orders, "status", "closed"));
+        List<Object> orders = (List<Object>) (Object) ((this.fetchCanceledAndClosedOrders(symbol, since, limit, params)).join());
+        return BaseExchange.toArray(this.filterBy(orders, "status", "closed"), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name derive#fetchCanceledOrders
      * @description fetches information on multiple canceled orders made by the user
      * @see https://docs.derive.xyz/api-reference/history/privateget_order_history
      * @param {string} symbol unified market symbol of the market the orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<Object> orders = (List<Object>) (Object) ((this.fetchCanceledAndClosedOrders(symbol, since, limit, parameters)).join());
-        return (List<Object>) (Object) (this.filterBy(orders, "status", "canceled"));
+        List<Object> orders = (List<Object>) (Object) ((this.fetchCanceledAndClosedOrders(symbol, since, limit, params)).join());
+        return BaseExchange.toArray(this.filterBy(orders, "status", "canceled"), Order.class, Order::new);
     }
 
     public String parseTimeInForce(String timeInForce) {
@@ -2526,34 +2407,26 @@ public class Derive extends DeriveApi {
     }
 
     /**
-     * @method
-     * @name derive#fetchOrderTrades
      * @description fetch all the trades made from a single order
      * @see https://docs.derive.xyz/api-reference/history/privateget_trade_history
-     * @param {string} id order id
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subaccount_id] *required* the subaccount id
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchOrderTrades(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderTradesCore(id, symbol, since, limit, params));
     }
 
-    private Object fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchOrderTradesCore(String id, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("fetchOrderTrades", parameters);
+        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("fetchOrderTrades", params);
         Long subaccountId = _arr0.first();
         Map<String, Object> paramsDeriveSubaccountId = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("order_id", id);
         request.put("subaccount_id", subaccountId);
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             Map<String, Object> symbolMarket = this.market(symbol);
             market = symbolMarket;
@@ -2606,44 +2479,37 @@ public class Derive extends DeriveApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> trades = (List<Object>) (Object) (this.safeList(result, "trades", new ArrayList<Object>()));
-        return this.parseTrades(trades, market, since, limit, paramsDeriveSubaccountId);
+        List<Object> trades = this.safeList(result, "trades", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, paramsDeriveSubaccountId), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name derive#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://docs.derive.xyz/api-reference/history/privateget_trade_history
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trades structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.paginate] set to true if you want to fetch trades with pagination
      * @param {string} [params.subaccount_id] *required* the subaccount id
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchMyTrades", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallIncremental("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, "page", 500L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallIncremental("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, "page", 500L)).join()), Trade.class, Trade::new);
         }
         Pair<Long, Map<String, Object>> _arr1 = this.handleDeriveSubaccountId("fetchMyTrades", paramsPaginate);
         Long subaccountId = _arr1.first();
         Map<String, Object> paramsDeriveSubaccountId = _arr1.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("subaccount_id", subaccountId);
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             Map<String, Object> symbolMarket = this.market(symbol);
             market = symbolMarket;
@@ -2723,36 +2589,32 @@ public class Derive extends DeriveApi {
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
         Long page = this.safeInteger(paramsDeriveSubaccountId, "page");
         if (((page) != null)) {
-            Map<String, Object> pagination = this.safeDict(result, "pagination", (Map<String, Object>) null);
+            Map<String, Object> pagination = this.safeDict(result, "pagination", null);
             Long currentPage = this.safeInteger(pagination, "num_pages", 0L);
             if (((page) != null && (currentPage) != null && ((page).longValue() > (currentPage).longValue()))) {
-                return new ArrayList<Object>();
+                return BaseExchange.toArray(new ArrayList<Object>(), Trade.class, Trade::new);
             }
         }
-        List<Object> trades = (List<Object>) (Object) (this.safeList(result, "trades", new ArrayList<Object>()));
-        return this.parseTrades(trades, market, since, limit, paramsDeriveSubaccountId);
+        List<Object> trades = this.safeList(result, "trades", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(trades, market, since, limit, paramsDeriveSubaccountId), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name derive#fetchPositions
      * @description fetch all open positions
      * @see https://docs.derive.xyz/api-reference/subaccounts/privateget_positions
      * @param {string[]} [symbols] not used by fetchPositions ()
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subaccount_id] *required* the subaccount id
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, params));
     }
 
-    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> fetchPositionsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("fetchPositions", parameters);
+        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("fetchPositions", params);
         Long subaccountId = _arr0.first();
         Map<String, Object> paramsDeriveSubaccountId = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -2799,8 +2661,8 @@ public class Derive extends DeriveApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> positions = (List<Object>) (Object) (this.safeList(result, "positions", new ArrayList<Object>()));
-        return this.parsePositions(positions, symbols, new HashMap<String, Object>());
+        List<Object> positions = this.safeList(result, "positions", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parsePositions(positions, symbols, new HashMap<String, Object>()), Position.class, Position::new);
     }
 
     public Map<String, Object> parsePosition(Map<String, Object> position, Map<String, Object> market) {
@@ -2883,39 +2745,34 @@ public class Derive extends DeriveApi {
     }
 
     /**
-     * @method
-     * @name derive#fetchFundingHistory
      * @description fetch the history of funding payments paid and received on this account
      * @see https://docs.derive.xyz/api-reference/history/privateget_funding_history
-     * @param {string} [symbol] unified market symbol
      * @param {int} [since] the earliest time in ms to fetch funding history for
      * @param {int} [limit] the maximum number of funding history structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch funding history for
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
-    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof FundingHistory ? (FundingHistory) _el : new FundingHistory(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, params));
     }
 
-    private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<FundingHistory> fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchFundingHistory", "paginate", false);
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallIncremental("fetchFundingHistory", this::fetchFundingHistory, symbol, since, limit, paramsPaginate, "page", 500L)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallIncremental("fetchFundingHistory", this::fetchFundingHistory, symbol, since, limit, paramsPaginate, "page", 500L)).join()), FundingHistory.class, FundingHistory::new);
         }
         Pair<Long, Map<String, Object>> _arr1 = this.handleDeriveSubaccountId("fetchFundingHistory", paramsPaginate);
         Long subaccountId = _arr1.first();
         Map<String, Object> paramsDeriveSubaccountId = _arr1.second();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("subaccount_id", subaccountId);
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         if (((symbol) != null)) {
             Map<String, Object> symbolMarket = this.market(symbol);
             market = symbolMarket;
@@ -2969,14 +2826,14 @@ public class Derive extends DeriveApi {
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
         Long page = this.safeInteger(paramsDeriveSubaccountId, "page");
         if (((page) != null)) {
-            Map<String, Object> pagination = this.safeDict(result, "pagination", (Map<String, Object>) null);
+            Map<String, Object> pagination = this.safeDict(result, "pagination", null);
             Long currentPage = this.safeInteger(pagination, "num_pages", 0L);
             if (((page) != null && (currentPage) != null && ((page).longValue() > (currentPage).longValue()))) {
-                return new ArrayList<Object>();
+                return BaseExchange.toArray(new ArrayList<Object>(), FundingHistory.class, FundingHistory::new);
             }
         }
-        List<Object> events = (List<Object>) (Object) (this.safeList(result, "events", new ArrayList<Object>()));
-        return this.parseIncomes(events, market, since, limit);
+        List<Object> events = this.safeList(result, "events", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseIncomes(events, market, since, limit), FundingHistory.class, FundingHistory::new);
     }
 
     public Map<String, Object> parseIncome(Map<String, Object> income, Map<String, Object> market) {
@@ -3004,35 +2861,31 @@ public class Derive extends DeriveApi {
     }
 
     /**
-     * @method
-     * @name derive#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://docs.derive.xyz/api-reference/subaccounts/privateget_all_portfolios     // whole wallet
      * @see https://docs.derive.xyz/api-reference/subaccounts/privateget_subaccount        // params.subaccount_id
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.subaccount_id] scope the balance to a single subaccount instead of the whole wallet
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Long subaccountId = this.safeInteger(parameters, "subaccount_id");
+        Long subaccountId = this.safeInteger(params, "subaccount_id");
         if (((subaccountId) != null)) {
             Map<String, Object> subaccountRequest = new HashMap<String, Object>();
             subaccountRequest.put("subaccount_id", subaccountId);
-            Map<String, Object> subaccountParams = this.omit(parameters, "subaccount_id");
+            Map<String, Object> subaccountParams = this.omit(params, "subaccount_id");
             Map<String, Object> subaccountResponse = (this.privatePostGetSubaccount(this.extend(subaccountRequest, subaccountParams))).join();
             // the result is a single portfolio object shaped exactly like one element of the get_all_portfolios sample below
             Map<String, Object> subaccountResult = this.safeDict(subaccountResponse, "result", new HashMap<String, Object>());
-            return this.parseBalanceList(new ArrayList<Object>(Arrays.asList(subaccountResult)));
+            return new Balances(this.parseBalanceList(new ArrayList<Object>(Arrays.asList(subaccountResult))));
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleDeriveWalletAddress("fetchBalance", parameters);
+        Pair<String, Map<String, Object>> _arr0 = this.handleDeriveWalletAddress("fetchBalance", params);
         String deriveWalletAddress = _arr0.first();
         Map<String, Object> paramsDeriveWalletAddress = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -3286,8 +3139,8 @@ public class Derive extends DeriveApi {
         //         ]
         //     }
         //
-        List<Object> result = (List<Object>) (Object) (this.safeList(response, "result", (List<Object>) null));
-        return this.parseBalanceList(result);
+        List<Object> result = this.safeList(response, "result", null);
+        return new Balances(this.parseBalanceList(result));
     }
 
     public Balances parseBalanceList(List<Object> response) {
@@ -3295,15 +3148,15 @@ public class Derive extends DeriveApi {
         result.put("info", response);
         // margin requirements come as negative subaccount-level contributions in usd terms (initial_margin = collaterals_initial_margin + positions_initial_margin, verified on live data), so they are attributed to the usdc settlement currency and clamped by the usdc cash below; other collaterals stay total-only because the shared margin pool cannot be split per currency
         String usedUsd = "0";
-        List<Object> subaccounts = (List<Object>) (Object) (this.toArray(response));
+        List<Object> subaccounts = this.toArray(response);
         for (int i = 0; i < (int) ((long) (subaccounts).size()); i++) {
-            Map<String, Object> subaccount = this.safeDict(subaccounts, i, (Map<String, Object>) null);
+            Map<String, Object> subaccount = this.safeDict(subaccounts, i, null);
             usedUsd = Precise.stringSub(usedUsd, Precise.stringAdd(this.safeString(subaccount, "positions_initial_margin", "0"), this.safeString(subaccount, "open_orders_margin", "0")));
-            List<Object> collaterals = (List<Object>) (Object) (this.safeList(subaccount, "collaterals", new ArrayList<Object>()));
+            List<Object> collaterals = this.safeList(subaccount, "collaterals", new ArrayList<Object>());
             for (int j = 0; j < (int) ((long) (collaterals).size()); j++) {
-                Map<String, Object> balance = this.safeDict(collaterals, j, (Map<String, Object>) null);
+                Map<String, Object> balance = this.safeDict(collaterals, j, null);
                 String code = this.safeCurrencyCode(this.safeString(balance, "currency"), null);
-                Map<String, Object> account = this.safeDict(result, code, (Map<String, Object>) null);
+                Map<String, Object> account = this.safeDict(result, code, null);
                 if (((account) == null)) {
                     account = this.account();
                     (account).put("total", this.safeString(balance, "amount"));
@@ -3315,7 +3168,7 @@ public class Derive extends DeriveApi {
                 }
             }
         }
-        Map<String, Object> usdcAccount = this.safeDict(result, "USDC", (Map<String, Object>) null);
+        Map<String, Object> usdcAccount = this.safeDict(result, "USDC", null);
         if (((usdcAccount) != null)) {
             String totalUsdc = this.safeString(usdcAccount, "total");
             String used = usedUsd;
@@ -3331,31 +3184,26 @@ public class Derive extends DeriveApi {
     }
 
     /**
-     * @method
-     * @name derive#transfer
      * @description transfer a spot asset between subaccounts belonging to the same wallet
      * @see https://docs.derive.xyz/api-reference/transfers-&-withdrawals/privatetransfer_spot
-     * @param {string} code unified currency code
      * @param {float} amount amount to transfer
      * @param {string} fromAccount the subaccount id to transfer from
      * @param {string} toAccount the subaccount id to transfer to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.max_fee_usd] the maximum accepted fee in usd, default 0: transfers between existing subaccounts are free
      * @param {int} [params.new_subaccount_manager] a manager id creates a fresh subaccount under the sender wallet as the destination instead of toAccount, the creation charges a fee so max_fee_usd must cover it
-     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, parameters)).thenApply(TransferEntry::new);
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, params));
     }
 
-    private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TransferEntry transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
         // the exchange reconstructs the signed payload from asset_name using the protocol spot-asset address, so signing any other address can never verify
-        List<Object> spotAssets = (List<Object>) (Object) (this.safeList(((currency) == null ? null : (currency).get("info")), "spot", new ArrayList<Object>()));
+        List<Object> spotAssets = this.safeList(((currency) == null ? null : (currency).get("info")), "spot", new ArrayList<Object>());
         Map<String, Object> spotAsset = this.safeDict(spotAssets, 0L, new HashMap<String, Object>());
         String assetAddress = this.safeString(spotAsset, "address");
         if (((assetAddress) == null)) {
@@ -3366,15 +3214,15 @@ public class Derive extends DeriveApi {
         Object toAccountValue = (((((toAccount) == null))) ? (0L) : (toAccount));
         Long toId = this.parseToInt(toAccountValue);
         String amountString = this.numberToString(amount);
-        String maxFeeUsd = this.safeString(parameters, "max_fee_usd", "0");
-        Long newSubaccountManager = this.safeInteger(parameters, "new_subaccount_manager", 0L);
+        String maxFeeUsd = this.safeString(params, "max_fee_usd", "0");
+        Long newSubaccountManager = this.safeInteger(params, "new_subaccount_manager", 0L);
         if ((((java.util.Objects.equals(toId, 0L))) && ((java.util.Objects.equals(newSubaccountManager, 0L))))) {
             throw new ArgumentsRequired((this.id + " transfer() requires an existing toAccount or params.new_subaccount_manager to create one"));
         }
         if ((((!java.util.Objects.equals(newSubaccountManager, 0L))) && ((java.util.Objects.equals(maxFeeUsd, "0"))))) {
             throw new ArgumentsRequired((this.id + " transfer() creating a subaccount charges a fee, set params.max_fee_usd to cover it"));
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("max_fee_usd", "new_subaccount_manager")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("max_fee_usd", "new_subaccount_manager")));
         String nonce = this.nonceString();
         Long signatureExpiry = this.safeInteger(paramsOmitted, "signature_expiry_sec", (java.util.Objects.requireNonNullElse(this.seconds(), 0L).longValue() + 7776000L));
         byte[] ACTION_TYPEHASH = this.base16ToBinary("4d7a9f27c403ff9c0f19bce61d76d82f9aa29f8d6d4b0c5474607d9770d1af17");
@@ -3416,7 +3264,7 @@ public class Derive extends DeriveApi {
             (transferEntry).put("toAccount", (((!java.util.Objects.equals(toId, 0L))) ? (this.numberToString(toId)) : (null)));
             (transferEntry).put("amount", this.parseNumber(amountString));
         }
-        return transferEntry;
+        return new TransferEntry(transferEntry);
     }
 
     public Map<String, Object> parseTransfer(Map<String, Object> transfer, Map<String, Object> currency) {
@@ -3436,28 +3284,22 @@ public class Derive extends DeriveApi {
     }
 
     /**
-     * @method
-     * @name derive#fetchTransfers
      * @description fetch the spot transfer history of a subaccount
      * @see https://docs.derive.xyz/api-reference/history/privateget_erc20_transfer_history
-     * @param {string} [code] unified currency code
      * @param {int} [since] timestamp in ms of the earliest transfer to fetch
-     * @param {int} [limit] the maximum number of transfers to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest transfer to fetch
      * @param {string} [params.subaccount_id] *required* the subaccount id
-     * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof TransferEntry ? (TransferEntry) _el : new TransferEntry(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, params));
     }
 
-    private Object fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<TransferEntry> fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("fetchTransfers", parameters);
+        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("fetchTransfers", params);
         Long subaccountId = _arr0.first();
         Map<String, Object> paramsDeriveSubaccountId = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -3496,41 +3338,36 @@ public class Derive extends DeriveApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> transfers = (List<Object>) (Object) (this.safeList(result, "transfers", new ArrayList<Object>()));
+        List<Object> transfers = this.safeList(result, "transfers", new ArrayList<Object>());
         List<Object> parsed = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (transfers).size()); i++) {
-            Map<String, Object> transfer = this.extend(this.parseTransfer(this.safeDict(transfers, i, new HashMap<String, Object>()), (Map<String, Object>) null), new HashMap<String, Object>());
+            Map<String, Object> transfer = this.extend(this.parseTransfer(this.safeDict(transfers, i, new HashMap<String, Object>()), null), new HashMap<String, Object>());
             (parsed).add(transfer);
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(parsed, "timestamp"));
-        return this.filterByCurrencySinceLimit(sorted, code, since, limit, false);
+        List<Object> sorted = this.sortBy(parsed, "timestamp");
+        return BaseExchange.toArray(this.filterByCurrencySinceLimit(sorted, code, since, limit, false), TransferEntry.class, TransferEntry::new);
     }
 
     /**
-     * @method
-     * @name derive#fetchBorrowRateHistory
      * @description retrieves a history of a currencies borrow interest rate at specific time slots
      * @see https://docs.derive.xyz/api-reference/market-data/publicget_interest_rate_history
-     * @param {string} code unified currency code
      * @param {int} [since] timestamp in ms of the earliest rate to fetch
      * @param {int} [limit] the maximum number of rates to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest rate to fetch
      * @param {int} [params.risk_universe_id] the risk universe to read the rates from, default 1: without the filter the venue interleaves every universe with duplicate timestamps
      * @param {int} [params.period] the bucket size in seconds, default hourly
-     * @returns {object[]} an array of [borrow rate structures]{@link https://docs.ccxt.com/?id=borrow-rate-structure}
      */
-    public CompletableFuture<List<Object>> fetchBorrowRateHistory(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBorrowRateHistoryCore(code, since, limit, parameters));
+    public CompletableFuture<List<Object>> fetchBorrowRateHistory(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBorrowRateHistoryCore(code, since, limit, params));
     }
 
-    private List<Object> fetchBorrowRateHistoryCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Object> fetchBorrowRateHistoryCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
-        List<?> _arr0 = (List<?>) (this.handleOptionAndParams(parameters, "fetchBorrowRateHistory", "risk_universe_id", 1L));
+        List<?> _arr0 = (List<?>) (this.handleOptionAndParams(params, "fetchBorrowRateHistory", "risk_universe_id", 1L));
         Object riskUniverseId = (_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0));
         Map<String, Object> paramsUniverse = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         Map<String, Object> request = new HashMap<String, Object>();
@@ -3573,13 +3410,13 @@ public class Derive extends DeriveApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> rows = (List<Object>) (Object) (this.safeList(result, "interest_rate_history", new ArrayList<Object>()));
+        List<Object> rows = this.safeList(result, "interest_rate_history", new ArrayList<Object>());
         List<Object> rates = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (rows).size()); i++) {
             // the base history helper parses without a currency, while the rows carry none, so the rate entries are built here with the requested currency attached
             (rates).add(this.parseBorrowRate(this.safeDict(rows, i, new HashMap<String, Object>()), currency));
         }
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(rates, "timestamp"));
+        List<Object> sorted = this.sortBy(rates, "timestamp");
         return this.filterByCurrencySinceLimit(sorted, code, since, limit, false);
     }
 
@@ -3597,29 +3434,24 @@ public class Derive extends DeriveApi {
     }
 
     /**
-     * @method
-     * @name derive#fetchBorrowInterest
      * @description fetches the interest accrued on the cash balance of a subaccount, the venue charges or pays it on the settlement currency only
      * @see https://docs.derive.xyz/api-reference/history/privateget_interest_history
-     * @param {string} [code] unified currency code
      * @param {string} [symbol] not used by derive.fetchBorrowInterest
      * @param {int} [since] timestamp in ms of the earliest interest event to fetch
      * @param {int} [limit] the maximum number of interest events to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest interest event to fetch
      * @param {string} [params.subaccount_id] *required* the subaccount id
-     * @returns {object[]} a list of [borrow interest structures]{@link https://docs.ccxt.com/?id=borrow-interest-structure}
      */
-    public CompletableFuture<List<BorrowInterest>> fetchBorrowInterest(String code, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBorrowInterestCore(code, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof BorrowInterest ? (BorrowInterest) _el : new BorrowInterest(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<BorrowInterest>> fetchBorrowInterest(String code, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBorrowInterestCore(code, symbol, since, limit, params));
     }
 
-    private Object fetchBorrowInterestCore(String code, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<BorrowInterest> fetchBorrowInterestCore(String code, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("fetchBorrowInterest", parameters);
+        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("fetchBorrowInterest", params);
         Long subaccountId = _arr0.first();
         Map<String, Object> paramsDeriveSubaccountId = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -3648,10 +3480,10 @@ public class Derive extends DeriveApi {
         //     }
         //
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> events = (List<Object>) (Object) (this.safeList(result, "events", new ArrayList<Object>()));
-        List<Object> interests = this.parseBorrowInterests(events, (Map<String, Object>) null);
-        List<Object> sorted = (List<Object>) (Object) (this.sortBy(interests, "timestamp"));
-        return this.filterByCurrencySinceLimit(sorted, code, since, limit, false);
+        List<Object> events = this.safeList(result, "events", new ArrayList<Object>());
+        List<Object> interests = this.parseBorrowInterests(events, null);
+        List<Object> sorted = this.sortBy(interests, "timestamp");
+        return BaseExchange.toArray(this.filterByCurrencySinceLimit(sorted, code, since, limit, false), BorrowInterest.class, BorrowInterest::new);
     }
 
     public Map<String, Object> parseBorrowInterest(Map<String, Object> info, Map<String, Object> market) {
@@ -3670,32 +3502,27 @@ public class Derive extends DeriveApi {
     }
 
     /**
-     * @method
-     * @name derive#withdraw
      * @description make a withdrawal to an L1 address, the payout defaults to the owner wallet and a session key may only pay out to the owner wallet or a whitelisted recipient
      * @see https://docs.derive.xyz/api-reference/transfers-&-withdrawals/privatewithdraw
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the L1 address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {float} [params.max_fee_usd] the maximum accepted fee in usd, default 1, or 10 with force_batch
      * @param {bool} [params.force_batch] pay the higher fee to have the withdrawal batch proven immediately
      * @param {string} [params.subaccount_id] *required* the subaccount id
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         this.checkAddress(address, null, null);
         Map<String, Object> currency = this.currency(code);
         // the exchange reconstructs the signed payload from asset_name using the protocol spot-asset address, so signing any other address can never verify
-        List<Object> spotAssets = (List<Object>) (Object) (this.safeList(((currency) == null ? null : (currency).get("info")), "spot", new ArrayList<Object>()));
+        List<Object> spotAssets = this.safeList(((currency) == null ? null : (currency).get("info")), "spot", new ArrayList<Object>());
         Map<String, Object> spotAsset = this.safeDict(spotAssets, 0L, new HashMap<String, Object>());
         String assetAddress = this.safeString(spotAsset, "address");
         if (((assetAddress) == null)) {
@@ -3706,7 +3533,7 @@ public class Derive extends DeriveApi {
         if (((decimals) == null)) {
             throw new BadRequest((((this.id + " withdraw() ") + code) + " carries no erc20 decimals metadata"));
         }
-        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("withdraw", parameters);
+        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("withdraw", params);
         Long subaccountId = _arr0.first();
         Map<String, Object> paramsDeriveSubaccountId = _arr0.second();
         Boolean forceBatch = this.safeBool2(paramsDeriveSubaccountId, "force_batch", "forceBatch", false);
@@ -3753,31 +3580,24 @@ public class Derive extends DeriveApi {
             (transaction).put("amount", this.parseNumber(amountString));
             (transaction).put("addressTo", address);
         }
-        return transaction;
+        return new Transaction(transaction);
     }
 
     /**
-     * @method
-     * @name derive#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://docs.derive.xyz/api-reference/history/privateget_deposit_history
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subaccount_id] *required* the subaccount id
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("fetchDeposits", parameters);
+        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("fetchDeposits", params);
         Long subaccountId = _arr0.first();
         Map<String, Object> paramsDeriveSubaccountId = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -3817,32 +3637,25 @@ public class Derive extends DeriveApi {
         //
         Map<String, Object> currency = this.safeCurrency(code, null);
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> deposits = (List<Object>) (Object) (this.safeList(result, "deposits", new ArrayList<Object>()));
-        return this.parseTransactions(deposits, currency, since, limit, paramsDeriveSubaccountId);
+        List<Object> deposits = this.safeList(result, "deposits", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTransactions(deposits, currency, since, limit, paramsDeriveSubaccountId), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name derive#fetchWithdrawals
      * @description fetch all withdrawals made from an account
      * @see https://docs.derive.xyz/api-reference/history/privateget_withdrawal_history
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.subaccount_id] *required* the subaccount id
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("fetchWithdrawals", parameters);
+        Pair<Long, Map<String, Object>> _arr0 = this.handleDeriveSubaccountId("fetchWithdrawals", params);
         Long subaccountId = _arr0.first();
         Map<String, Object> paramsDeriveSubaccountId = _arr0.second();
         Map<String, Object> request = new HashMap<String, Object>();
@@ -3876,8 +3689,8 @@ public class Derive extends DeriveApi {
         //
         Map<String, Object> currency = this.safeCurrency(code, null);
         Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>());
-        List<Object> withdrawals = (List<Object>) (Object) (this.safeList(result, "withdrawals", new ArrayList<Object>()));
-        return this.parseTransactions(withdrawals, currency, since, limit, paramsDeriveSubaccountId);
+        List<Object> withdrawals = this.safeList(result, "withdrawals", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTransactions(withdrawals, currency, since, limit, paramsDeriveSubaccountId), Transaction.class, Transaction::new);
     }
 
     public Map<String, Object> parseTransaction(Map<String, Object> transaction, Map<String, Object> currency) {
@@ -3911,7 +3724,7 @@ public class Derive extends DeriveApi {
             txId = null;
         }
         Double feeCost = this.safeNumber(transaction, "fee", null);
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if (((feeCost) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("cost", feeCost);
@@ -3964,8 +3777,8 @@ public class Derive extends DeriveApi {
         return this.safeString(statuses, (status), status);
     }
 
-    public Pair<Long, Map<String, Object>> handleDeriveSubaccountId(String methodName, Map<String, Object> parameters) {
-        List<?> _arr0 = (List<?>) (this.handleOptionAndParams(parameters, methodName, "subaccount_id", null));
+    public Pair<Long, Map<String, Object>> handleDeriveSubaccountId(String methodName, Map<String, Object> params) {
+        List<?> _arr0 = (List<?>) (this.handleOptionAndParams(params, methodName, "subaccount_id", null));
         Object derivesubAccountId = (_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0));
         Map<String, Object> paramsSubaccountId = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if ((((((derivesubAccountId) != null))) && ((!java.util.Objects.equals(derivesubAccountId, ""))))) {
@@ -3985,8 +3798,8 @@ public class Derive extends DeriveApi {
         throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a subaccount_id parameter inside 'params' or exchange.options['subaccount_id']=ID."));
     }
 
-    public Pair<String, Map<String, Object>> handleDeriveWalletAddress(String methodName, Map<String, Object> parameters) {
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, methodName, "deriveWalletAddress", null);
+    public Pair<String, Map<String, Object>> handleDeriveWalletAddress(String methodName, Map<String, Object> params) {
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, methodName, "deriveWalletAddress", null);
         String deriveWalletAddress = _arr0.first();
         Map<String, Object> paramsDeriveWalletAddress = _arr0.second();
         if ((((((deriveWalletAddress) != null))) && ((!java.util.Objects.equals(deriveWalletAddress, ""))))) {
@@ -4008,7 +3821,7 @@ public class Derive extends DeriveApi {
         if (((response) == null)) {
             return null;
         }
-        Map<String, Object> error = this.safeDict(response, "error", (Map<String, Object>) null);
+        Map<String, Object> error = this.safeDict(response, "error", null);
         if (((error) != null)) {
             String errorCode = this.safeString(error, "code");
             String feedback = ((this.id + " ") + this.json(response));
@@ -4024,10 +3837,10 @@ public class Derive extends DeriveApi {
         return Long.valueOf((java.util.Objects.requireNonNullElse(this.milliseconds(), 0L).longValue() - java.util.Objects.requireNonNullElse(this.safeInteger(this.options, "timeDifference", 0L), 0L).longValue()));
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("public")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiName = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String apiUrl = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), apiName);
         if (((apiUrl) == null)) {
@@ -4047,7 +3860,7 @@ public class Derive extends DeriveApi {
                 (postHeaders).put("X-DeriveTimestamp", now);
                 (postHeaders).put("X-DeriveSignature", signature);
             }
-            String postBody = this.json(parameters);
+            String postBody = this.json(params);
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("url", url);
             _m0.put("method", method);

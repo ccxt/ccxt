@@ -4951,7 +4951,7 @@ class hashkey extends Exchange {
             );
         } else {
             $query = $this->urlencode($params);
-            if (strlen($query) !== 0) {
+            if (mb_strlen($query) !== 0) {
                 $url = $apiUrl . '/' . $path . '?' . $query;
             }
         }

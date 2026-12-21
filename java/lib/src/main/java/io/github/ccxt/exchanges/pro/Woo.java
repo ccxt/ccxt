@@ -23,7 +23,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Woo extends io.github.ccxt.exchanges.Woo {
     public Woo() {
@@ -66,12 +65,12 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         return (this.<Object>watch(url, messageHash, request, messageHash, subscribe)).join();
     }
 
-    public CompletableFuture<Object> unwatchPublic(String subHash, String symbol, String topic, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unwatchPublicCore(subHash, symbol, topic, parameters));
+    public CompletableFuture<Object> unwatchPublic(String subHash, String symbol, String topic, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unwatchPublicCore(subHash, symbol, topic, params));
     }
 
-    private Object unwatchPublicCore(String subHash, String symbol, String topic, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unwatchPublicCore(String subHash, String symbol, String topic, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         String urlUid = "";
         if ((((((this.uid) != null))) && ((!java.util.Objects.equals(this.uid, ""))))) {
             urlUid = ("/" + this.uid);
@@ -91,8 +90,8 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         subscription.put("topic", topic);
         subscription.put("subMessageHashes", new ArrayList<String>(Arrays.asList(subHash)));
         subscription.put("unsubMessageHashes", new ArrayList<String>(Arrays.asList(unsubHash)));
-        List<Object> symbolsAndTimeframes = (List<Object>) (Object) (this.safeList(parameters, "symbolsAndTimeframes", (List<Object>) null));
-        Map<String, Object> paramsOmitted = (((((symbolsAndTimeframes) != null))) ? (this.omit(parameters, "symbolsAndTimeframes")) : (parameters));
+        List<Object> symbolsAndTimeframes = this.safeList(params, "symbolsAndTimeframes", null);
+        Map<String, Object> paramsOmitted = (((((symbolsAndTimeframes) != null))) ? (this.omit(params, "symbolsAndTimeframes")) : (params));
         if (((symbolsAndTimeframes) != null)) {
             (subscription).put("symbolsAndTimeframes", symbolsAndTimeframes);
         }
@@ -100,27 +99,21 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
     }
 
     /**
-     * @method
-     * @name woo#watchOrderBook
      * @see https://docs.woox.io/#orderbookupdate
      * @see https://docs.woox.io/#orderbook
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return.
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.method] either (default) 'orderbook' or 'orderbookupdate', default is 'orderbook'
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "watchOrderBook", "method", "orderbook");
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "watchOrderBook", "method", "orderbook");
         String method = _arr0.first();
         Map<String, Object> paramsMethod = _arr0.second();
         Map<String, Object> market = this.market(symbol);
@@ -147,29 +140,24 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
             (subscription).put("method", "handleOrderBookSubscription");
         }
         io.github.ccxt.ws.WsOrderBook orderbook = (this.<io.github.ccxt.ws.WsOrderBook>watch(url, topic, this.extend(request, paramsMethod), topic, subscription)).join();
-        return (orderbook).limit();
+        return new OrderBook((orderbook).limit());
     }
 
     /**
-     * @method
-     * @name woo#unWatchOrderBook
      * @description unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.woox.io/#orderbookupdate
      * @see https://docs.woox.io/#orderbook
-     * @param {string} symbol unified symbol of the market
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<Object> unWatchOrderBook(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchOrderBookCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchOrderBook(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOrderBookCore(symbol, params));
     }
 
-    private Object unWatchOrderBookCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchOrderBookCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "watchOrderBook", "method", "orderbook");
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "watchOrderBook", "method", "orderbook");
         String method = _arr0.first();
         Map<String, Object> paramsMethod = _arr0.second();
         Map<String, Object> market = this.market(symbol);
@@ -202,7 +190,7 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         //         }
         //     }
         //
-        Map<String, Object> data = this.safeDict(message, "data", (Map<String, Object>) null);
+        Map<String, Object> data = this.safeDict(message, "data", null);
         String marketId = this.safeString(data, "symbol");
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String symbol = (String) (((market) == null ? null : (market).get("symbol")));
@@ -216,7 +204,7 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
                 return;
             }
             Long defaultLimit = this.safeInteger(this.options, "watchOrderBookLimit", 1000L);
-            Map<String, Object> subscription = this.safeDict(client.subscriptions, topic, (Map<String, Object>) null);
+            Map<String, Object> subscription = this.safeDict(client.subscriptions, topic, null);
             Long limit = this.safeInteger(subscription, "limit", defaultLimit);
             (this.orderbooks).put(symbol, this.orderBook(new HashMap<String, Object>(), limit));
         }
@@ -284,8 +272,8 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         try {
             Long defaultLimit = this.safeInteger(this.options, "watchOrderBookLimit", 1000L);
             Long limit = this.safeInteger(subscription, "limit", defaultLimit);
-            Map<String, Object> parameters = this.safeDict(subscription, "params", (Map<String, Object>) null);
-            Map<String, Object> snapshot = (Map<String, Object>) (Object) ((this.fetchRestOrderBookSafe(symbol, limit, parameters)).join());
+            Map<String, Object> params = this.safeDict(subscription, "params", null);
+            Map<String, Object> snapshot = (Map<String, Object>) (Object) ((this.fetchRestOrderBookSafe(symbol, limit, params)).join());
             sync.commit(() -> {
                 if (!((((this.orderbooks) != null && (this.orderbooks).containsKey(symbol))))) {
                     // if the orderbook is dropped before the snapshot is received
@@ -323,9 +311,9 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
     }
 
     public Object handleOrderBookMessage(Client client, Map<String, Object> message, io.github.ccxt.ws.WsOrderBook orderbook) {
-        Map<String, Object> data = this.safeDict(message, "data", (Map<String, Object>) null);
-        this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("asks"))), (List<Object>) (Object) (this.safeList(data, "asks", new ArrayList<Object>())));
-        this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("bids"))), (List<Object>) (Object) (this.safeList(data, "bids", new ArrayList<Object>())));
+        Map<String, Object> data = this.safeDict(message, "data", null);
+        this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("asks"))), this.safeList(data, "asks", new ArrayList<Object>()));
+        this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("bids"))), this.safeList(data, "bids", new ArrayList<Object>()));
         Long timestamp = this.safeInteger(message, "ts");
         (orderbook).put("timestamp", timestamp);
         (orderbook).put("datetime", this.iso8601(timestamp));
@@ -344,20 +332,13 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         }
     }
 
-    /**
-     * @method
-     * @name woo#watchTicker
-     * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
-     */
-    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    /** @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market */
+    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, params));
     }
 
-    private Object watchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker watchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -368,28 +349,21 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("event", "subscribe");
         request.put("topic", topic);
-        Map<String, Object> message = this.extend(request, parameters);
-        return (Map<String, Object>) (Object) ((this.watchPublic(topic, message)).join());
+        Map<String, Object> message = this.extend(request, params);
+        return new Ticker((Map<String, Object>) (Object) ((this.watchPublic(topic, message)).join()));
     }
 
-    /**
-     * @method
-     * @name woo#unWatchTicker
-     * @description unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
-     */
-    public CompletableFuture<Object> unWatchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchTickerCore(symbol, parameters));
+    /** @description unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market */
+    public CompletableFuture<Object> unWatchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTickerCore(symbol, params));
     }
 
-    private Object unWatchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "watchTicker", "method", "ticker");
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "watchTicker", "method", "ticker");
         String method = _arr0.first();
         Map<String, Object> paramsMethod = _arr0.second();
         Map<String, Object> market = this.market(symbol);
@@ -467,20 +441,16 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
     }
 
     /**
-     * @method
-     * @name woo#watchTickers
      * @see https://docs.woox.io/#24h-tickers
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
      * @param {string[]} symbols unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> watchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> watchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickersCore(symbols, params));
     }
 
-    private Object watchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers watchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -490,26 +460,22 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("event", "subscribe");
         request.put("topic", topic);
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         List<Object> tickers = (List<Object>) (Object) ((this.watchPublic(topic, message)).join());
-        return this.filterByArray(tickers, "symbol", symbolsNormalized, true);
+        return new Tickers(this.filterByArray(tickers, "symbol", symbolsNormalized, true));
     }
 
     /**
-     * @method
-     * @name woo#unWatchTickers
      * @see https://docs.woox.io/#24h-tickers
      * @description stops watching a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
      * @param {string[]} symbols unified symbol of the market to stop fetching the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Object> unWatchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchTickersCore(symbols, parameters));
+    public CompletableFuture<Object> unWatchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTickersCore(symbols, params));
     }
 
-    private Object unWatchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -518,7 +484,7 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         }
         String topic = "ticker";
         String subHash = "tickers";
-        return (this.unwatchPublic(subHash, null, topic, parameters)).join();
+        return (this.unwatchPublic(subHash, null, topic, params)).join();
     }
 
     public void handleTickers(Client client, Map<String, Object> message) {
@@ -552,7 +518,7 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         //     }
         //
         String topic = this.safeString(message, "topic");
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
         Long timestamp = this.safeInteger(message, "ts");
         List<Object> result = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
@@ -568,20 +534,16 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
     }
 
     /**
-     * @method
-     * @name woo#watchBidsAsks
      * @see https://docs.woox.io/#bbos
      * @description watches best bid & ask for symbols
      * @param {string[]} [symbols] unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> watchBidsAsks(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchBidsAsksCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> watchBidsAsks(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchBidsAsksCore(symbols, params));
     }
 
-    private Object watchBidsAsksCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers watchBidsAsksCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -591,29 +553,25 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("event", "subscribe");
         request.put("topic", topic);
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         Map<String, Object> bidsasks = (Map<String, Object>) (Object) ((this.watchPublic(topic, message)).join());
         if (this.newUpdates) {
-            return bidsasks;
+            return new Tickers(bidsasks);
         }
-        return this.filterByArray(this.bidsasks, "symbol", symbolsNormalized, true);
+        return new Tickers(this.filterByArray(this.bidsasks, "symbol", symbolsNormalized, true));
     }
 
     /**
-     * @method
-     * @name woo#unWatchBidsAsks
      * @see https://docs.woox.io/#bbos
      * @description unWatches best bid & ask for symbols
      * @param {string[]} [symbols] unified symbol of the market to fetch the ticker for (not used by woo)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Object> unWatchBidsAsks(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchBidsAsksCore(symbols, parameters));
+    public CompletableFuture<Object> unWatchBidsAsks(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchBidsAsksCore(symbols, params));
     }
 
-    private Object unWatchBidsAsksCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchBidsAsksCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -622,7 +580,7 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         }
         String subHash = "bbos";
         String topic = "bidsasks";
-        return (this.unwatchPublic(subHash, null, topic, parameters)).join();
+        return (this.unwatchPublic(subHash, null, topic, params)).join();
     }
 
     public void handleBidAsk(Client client, Map<String, Object> message) {
@@ -642,17 +600,17 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         //     }
         //
         String topic = this.safeString(message, "topic");
-        List<Object> data = (List<Object>) (Object) (this.safeList(message, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
         Long timestamp = this.safeInteger(message, "ts");
         Map<String, Object> result = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
-            Map<String, Object> ticker = this.safeDict(data, i, (Map<String, Object>) null);
+            Map<String, Object> ticker = this.safeDict(data, i, null);
             if (((ticker) == null)) {
                 continue;
             }
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("ts", timestamp);
-            Map<String, Object> parsedTicker = this.parseWsBidAsk(this.extend(ticker, _m0), (Map<String, Object>) null);
+            Map<String, Object> parsedTicker = this.parseWsBidAsk(this.extend(ticker, _m0), null);
             String symbol = (String) (((parsedTicker) == null ? null : (parsedTicker).get("symbol")));
             if (((symbol) != null)) {
                 (this.bidsasks).put(symbol, parsedTicker);
@@ -682,24 +640,17 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
     }
 
     /**
-     * @method
-     * @name woo#watchOHLCV
      * @description watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://docs.woox.io/#k-line
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -714,33 +665,28 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("event", "subscribe");
         request.put("topic", topic);
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp ohlcv = (io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp) ((this.watchPublic(topic, message)).join());
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(ohlcv, ((market) == null ? null : (market).get("symbol")), limit);
         }
-        return this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true);
+        return BaseExchange.toArray(this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true), OHLCV.class, OHLCV::new);
     }
 
     /**
-     * @method
-     * @name woo#unWatchOHLCV
      * @description unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://docs.woox.io/#k-line
-     * @param {string} symbol unified symbol of the market
-     * @param {string} timeframe the length of time each candle represents
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {object} [params.timezone] if provided, kline intervals are interpreted in that timezone instead of UTC, example '+08:00'
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<Object> unWatchOHLCV(String symbol, String timeframe, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchOHLCVCore(symbol, timeframe, parameters));
+    public CompletableFuture<Object> unWatchOHLCV(String symbol, String timeframe, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOHLCVCore(symbol, timeframe, params));
     }
 
-    private Object unWatchOHLCVCore(String symbol, String timeframe, Map<String, Object> parameters) {
+    private Object unWatchOHLCVCore(String symbol, String timeframe, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -750,8 +696,8 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         String topic = "ohlcv";
         String name = "kline";
         String subHash = ((((marketId + "@") + name) + "_") + interval);
-        (parameters).put("symbolsAndTimeframes", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(((market) == null ? null : (market).get("symbol")), timeframe)))));
-        return (this.unwatchPublic(subHash, (String) (((market) == null ? null : (market).get("symbol"))), topic, parameters)).join();
+        (params).put("symbolsAndTimeframes", new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(((market) == null ? null : (market).get("symbol")), timeframe)))));
+        return (this.unwatchPublic(subHash, (String) (((market) == null ? null : (market).get("symbol"))), topic, params)).join();
     }
 
     public void handleOHLCV(Client client, Map<String, Object> message) {
@@ -773,7 +719,7 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         //         }
         //     }
         //
-        Map<String, Object> data = this.safeDict(message, "data", (Map<String, Object>) null);
+        Map<String, Object> data = this.safeDict(message, "data", null);
         String topic = this.safeString(message, "topic");
         String marketId = this.safeString(data, "symbol");
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
@@ -797,22 +743,16 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
     }
 
     /**
-     * @method
-     * @name woo#watchTrades
      * @description watches information on multiple trades made in a market
      * @see https://docs.woox.io/#trade
      * @param {string} symbol unified market symbol of the market trades were made in
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trade structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -823,30 +763,25 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("event", "subscribe");
         request.put("topic", topic);
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.watchPublic(topic, message)).join());
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, ((market) == null ? null : (market).get("symbol")), limit);
         }
-        return this.filterBySymbolSinceLimit(trades, symbolValue, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(trades, symbolValue, since, limitResolved, true), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name woo#unWatchTrades
      * @description unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
      * @see https://docs.woox.io/#trade
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, parameters));
+    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, params));
     }
 
-    private Object unWatchTradesCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Object unWatchTradesCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -854,7 +789,7 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         String marketId = this.safeString(market, "id", "");
         String topic = "trades";
         String subHash = (marketId + "@trade");
-        return (this.unwatchPublic(subHash, (String) (((market) == null ? null : (market).get("symbol"))), topic, parameters)).join();
+        return (this.unwatchPublic(subHash, (String) (((market) == null ? null : (market).get("symbol"))), topic, params)).join();
     }
 
     public void handleTrade(Client client, Map<String, Object> message) {
@@ -873,7 +808,7 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         //
         String topic = this.safeString(message, "topic");
         Long timestamp = this.safeInteger(message, "ts");
-        Map<String, Object> data = this.safeDict(message, "data", (Map<String, Object>) null);
+        Map<String, Object> data = this.safeDict(message, "data", null);
         String marketId = this.safeString(data, "symbol");
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String symbol = this.safeString(market, "symbol", "");
@@ -943,7 +878,7 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
             takerOrMaker = ((Boolean.TRUE.equals(maker)) ? ("maker") : ("taker"));
         }
         String type = this.safeStringLower(trade, "type");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         Double feeCost = this.safeNumber(trade, "fee", null);
         if (((feeCost) != null)) {
             Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -980,12 +915,12 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         return true;
     }
 
-    public CompletableFuture<Boolean> authenticate(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters));
+    public CompletableFuture<Boolean> authenticate(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(params));
     }
 
-    private Boolean authenticateCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Boolean authenticateCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         String apiUrl = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("private") : null));
         String url = ((apiUrl + "/") + this.uid);
@@ -993,7 +928,7 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         String messageHash = "authenticated";
         String event = "auth";
         io.github.ccxt.ws.Future future = (client).reusableFuture(messageHash);
-        Map<String, Object> authenticated = this.safeDict(client.subscriptions, messageHash, (Map<String, Object>) null);
+        Map<String, Object> authenticated = this.safeDict(client.subscriptions, messageHash, null);
         if (((authenticated) == null)) {
             String ts = String.valueOf(this.nonce());
             String auth = ("|" + ts);
@@ -1005,19 +940,19 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
             _m2.put("sign", signature);
             _m2.put("timestamp", ts);
             request.put("params", _m2);
-            Map<String, Object> message = this.extend(request, parameters);
+            Map<String, Object> message = this.extend(request, params);
             this.<Object>watch(url, messageHash, message, messageHash, message);
         }
         return (Boolean) ((future).getFuture().join());
     }
 
-    public CompletableFuture<Object> watchPrivate(String messageHash, Map<String, Object> message, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPrivateCore(messageHash, message, parameters));
+    public CompletableFuture<Object> watchPrivate(String messageHash, Map<String, Object> message, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchPrivateCore(messageHash, message, params));
     }
 
-    private Object watchPrivateCore(String messageHash, Map<String, Object> message, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        (this.authenticate(parameters)).join();
+    private Object watchPrivateCore(String messageHash, Map<String, Object> message, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        (this.authenticate(params)).join();
         String apiUrl = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("private") : null));
         String url = ((apiUrl + "/") + this.uid);
         Long requestId = this.requestId(url);
@@ -1027,50 +962,43 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         return (this.<Object>watch(url, messageHash, request, messageHash, subscribe)).join();
     }
 
-    public CompletableFuture<List<Position>> watchPrivateMultiple(List<String> messageHashes, Map<String, Object> message, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPrivateMultipleCore(messageHashes, message, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> watchPrivateMultiple(List<String> messageHashes, Map<String, Object> message, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchPrivateMultipleCore(messageHashes, message, params));
     }
 
-    private Object watchPrivateMultipleCore(List<String> messageHashes, Map<String, Object> message, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        (this.authenticate(parameters)).join();
+    private List<Position> watchPrivateMultipleCore(List<String> messageHashes, Map<String, Object> message, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        (this.authenticate(params)).join();
         String apiUrl = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("private") : null));
         String url = ((apiUrl + "/") + this.uid);
         Long requestId = this.requestId(url);
         Map<String, Object> subscribe = new HashMap<String, Object>();
         subscribe.put("id", requestId);
         Map<String, Object> request = this.extend(subscribe, message);
-        return (this.<List<Object>>watchMultiple(url, messageHashes, request, messageHashes, subscribe)).join();
+        return BaseExchange.toArray((this.<List<Object>>watchMultiple(url, messageHashes, request, messageHashes, subscribe)).join(), Position.class, Position::new);
     }
 
     /**
-     * @method
-     * @name woo#watchOrders
      * @see https://docs.woox.io/#executionreport
      * @see https://docs.woox.io/#algoexecutionreportv2
      * @description watches information on multiple orders made by the user
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.trigger] true if trigger order
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Boolean trigger = this.safeBool2(parameters, "stop", "trigger", false);
+        Boolean trigger = this.safeBool2(params, "stop", "trigger", false);
         String topic = "executionreport";
         if (Boolean.TRUE.equals(trigger)) {
             topic = "algoexecutionreportv2";
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("stop", "trigger")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("stop", "trigger")));
         String messageHash = topic;
         String symbolResolved = null;
         if (((symbol) != null)) {
@@ -1086,37 +1014,30 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, symbolResolved, limit);
         }
-        return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name woo#watchMyTrades
      * @see https://docs.woox.io/#executionreport
      * @see https://docs.woox.io/#algoexecutionreportv2
      * @description watches information on multiple trades made by the user
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.trigger] true if trigger order
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Boolean trigger = this.safeBool2(parameters, "stop", "trigger", false);
+        Boolean trigger = this.safeBool2(params, "stop", "trigger", false);
         String topic = "executionreport";
         if (Boolean.TRUE.equals(trigger)) {
             topic = "algoexecutionreportv2";
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("stop", "trigger")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("stop", "trigger")));
         String messageHash = "myTrades";
         String symbolResolved = null;
         if (((symbol) != null)) {
@@ -1132,7 +1053,7 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolResolved, limit);
         }
-        return this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true), Trade.class, Trade::new);
     }
 
     public Order parseWsOrder(Map<String, Object> order, Map<String, Object> market) {
@@ -1284,7 +1205,7 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         //     }
         //
         String topic = this.safeString(message, "topic", "");
-        List<Object> dataList = (List<Object>) (Object) (this.safeList(message, "data", (List<Object>) null));
+        List<Object> dataList = this.safeList(message, "data", null);
         if (((dataList) != null)) {
             // algoexecutionreportv2
             for (int i = 0; i < (int) ((long) (dataList).size()); i++) {
@@ -1306,7 +1227,7 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
     }
 
     public void handleOrder(Client client, Map<String, Object> message, String topic) {
-        Map<String, Object> parsed = this.parseWsOrder(message, (Map<String, Object>) null);
+        Map<String, Object> parsed = this.parseWsOrder(message, null);
         String symbol = (String) (((parsed) == null ? null : (parsed).get("symbol")));
         String orderId = (String) (((parsed) == null ? null : (parsed).get("id")));
         if (((symbol) != null)) {
@@ -1316,17 +1237,17 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
             }
             io.github.ccxt.ws.ArrayCache cachedOrders = (io.github.ccxt.ws.ArrayCache) (this.orders);
             Map<String, Object> orders = this.safeDict(((cachedOrders) == null ? null : (cachedOrders).hashmap), symbol, new HashMap<String, Object>());
-            Map<String, Object> order = this.safeDict(orders, orderId, (Map<String, Object>) null);
+            Map<String, Object> order = this.safeDict(orders, orderId, null);
             if (((order) != null)) {
-                Map<String, Object> fee = this.safeDict(order, "fee", (Map<String, Object>) null);
+                Map<String, Object> fee = this.safeDict(order, "fee", null);
                 if (((fee) != null)) {
                     (parsed).put("fee", fee);
                 }
-                List<Object> fees = (List<Object>) (Object) (this.safeList(order, "fees", (List<Object>) null));
+                List<Object> fees = this.safeList(order, "fees", null);
                 if (((fees) != null)) {
                     ((parsed)).put("fees", fees);
                 }
-                (parsed).put("trades", (List<Object>) (Object) (this.safeList(order, "trades", (List<Object>) null)));
+                (parsed).put("trades", this.safeList(order, "trades", null));
                 (parsed).put("timestamp", this.safeInteger(order, "timestamp"));
                 (parsed).put("datetime", this.safeString(order, "datetime"));
             }
@@ -1373,7 +1294,7 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
             Long limit = this.safeInteger(this.options, "tradesLimit", 1000L);
             myTrades = new ArrayCache.ArrayCacheBySymbolById(java.util.Objects.requireNonNullElse(limit, 0L).intValue());
         }
-        Map<String, Object> trade = this.parseWsTrade(message, (Map<String, Object>) null);
+        Map<String, Object> trade = this.parseWsTrade(message, null);
         (myTrades).append(trade);
         String tradeSymbol = this.safeString(trade, "symbol", "");
         String messageHash = ("myTrades:" + tradeSymbol);
@@ -1383,26 +1304,20 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
     }
 
     /**
-     * @method
-     * @name woo#watchPositions
      * @see https://docs.woox.io/#position-push
      * @description watch all open positions
-     * @param {string[]} [symbols] list of unified market symbols
      * @param {int} [since] timestamp in ms of the earliest position to fetch
-     * @param {int} [limit] the maximum number of positions to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/en/latest/manual.html#position-structure}
      */
-    public CompletableFuture<List<Position>> watchPositions(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Position ? (Position) _el : new Position(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Position>> watchPositions(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, params));
     }
 
-    private Object watchPositionsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Position> watchPositionsCore(List<String> symbols, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<String> messageHashes = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> messageHashes = new ArrayList<String>();
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
         if (!(this.isEmpty(symbolsNormalized))) {
             if (((symbolsNormalized) == null)) {
@@ -1421,21 +1336,21 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         String apiUrl = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("private") : null));
         String url = ((apiUrl + "/") + this.uid);
         Client client = this.client(url);
-        this.setPositionsCache(client, symbolsNormalized, (List<String>) null);
+        this.setPositionsCache(client, symbolsNormalized, null);
         Boolean fetchPositionsSnapshot = (Boolean) (this.handleOption("watchPositions", "fetchPositionsSnapshot", true));
         Boolean awaitPositionsSnapshot = (Boolean) (this.handleOption("watchPositions", "awaitPositionsSnapshot", true));
         if ((((((java.util.Objects.equals(fetchPositionsSnapshot, true))) && ((java.util.Objects.equals(awaitPositionsSnapshot, true))))) && ((((this.positions) == null))))) {
             List<Object> snapshot = (List<Object>) (Object) (((client).future("fetchPositionsSnapshot")).getFuture().join());
-            return this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true);
+            return BaseExchange.toArray(this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true), Position.class, Position::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("event", "subscribe");
         request.put("topic", "position");
-        List<Object> newPositions = (List<Object>) (Object) ((this.watchPrivateMultiple(messageHashes, request, parameters)).join());
+        List<Object> newPositions = (List<Object>) (Object) ((this.watchPrivateMultiple(messageHashes, request, params)).join());
         if (this.newUpdates) {
-            return newPositions;
+            return BaseExchange.toArray(newPositions, Position.class, Position::new);
         }
-        return this.filterBySymbolsSinceLimit(this.positions, symbolsNormalized, since, limit, true);
+        return BaseExchange.toArray(this.filterBySymbolsSinceLimit(this.positions, symbolsNormalized, since, limit, true), Position.class, Position::new);
     }
 
     public void setPositionsCache(Client client, List<String> type, List<String> symbols) {
@@ -1526,19 +1441,15 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
     }
 
     /**
-     * @method
      * @see https://docs.woox.io/#balance
-     * @name woo#watchBalance
      * @description watch balance and get the amount of funds available for trading or funds locked in orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> watchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> watchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(params));
     }
 
-    private Object watchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances watchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1547,8 +1458,8 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("event", "subscribe");
         request.put("topic", topic);
-        Map<String, Object> message = this.extend(request, parameters);
-        return (Map<String, Object>) (Object) ((this.watchPrivate(messageHash, message, new HashMap<String, Object>())).join());
+        Map<String, Object> message = this.extend(request, params);
+        return new Balances((Map<String, Object>) (Object) ((this.watchPrivate(messageHash, message, new HashMap<String, Object>())).join()));
     }
 
     public void handleBalance(Client client, Map<String, Object> message) {
@@ -1580,7 +1491,7 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         //
         //    }
         //
-        Map<String, Object> data = this.safeDict(message, "data", (Map<String, Object>) null);
+        Map<String, Object> data = this.safeDict(message, "data", null);
         Map<String, Object> balances = this.safeDict(data, "balances", new HashMap<String, Object>());
         List<String> keys = new ArrayList<String>((balances).keySet());
         Long ts = this.safeInteger(message, "ts");
@@ -1589,7 +1500,7 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         (this.balance).put("datetime", this.iso8601(ts));
         for (int i = 0; i < (int) ((long) (keys).size()); i++) {
             String key = ((keys) == null || (i) < 0 || (i) >= (keys).size() ? null : (keys).get(i));
-            Map<String, Object> value = this.safeDict(balances, key, (Map<String, Object>) null);
+            Map<String, Object> value = this.safeDict(balances, key, null);
             String code = this.safeCurrencyCode(key, null);
             Map<String, Object> account = this.account();
             String total = this.safeString(value, "holding");
@@ -1606,20 +1517,15 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
     }
 
     /**
-     * @method
-     * @name woo#watchFundingRate
      * @description watch the current funding rate
      * @see https://docs.woox.io/#estfundingrate
-     * @param {string} symbol unified market symbol
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public CompletableFuture<FundingRate> watchFundingRate(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchFundingRateCore(symbol, parameters)).thenApply(FundingRate::new);
+    public CompletableFuture<FundingRate> watchFundingRate(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchFundingRateCore(symbol, params));
     }
 
-    private Object watchFundingRateCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private FundingRate watchFundingRateCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1629,8 +1535,8 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("event", "subscribe");
         request.put("topic", topic);
-        Map<String, Object> message = this.extend(request, parameters);
-        return (Map<String, Object>) (Object) ((this.watchPublic(topic, message)).join());
+        Map<String, Object> message = this.extend(request, params);
+        return new FundingRate((Map<String, Object>) (Object) ((this.watchPublic(topic, message)).join()));
     }
 
     public void handleFundingRate(Client client, Map<String, Object> message) {
@@ -1702,8 +1608,8 @@ public class Woo extends io.github.ccxt.exchanges.Woo {
         String subscribeHash = this.safeString(message, "data", "");
         String unsubscribeHash = ("unsubscribe::" + subscribeHash);
         Map<String, Object> subscription = this.safeDict(client.subscriptions, unsubscribeHash, new HashMap<String, Object>());
-        List<String> subMessageHashes = (List<String>) (Object) (this.safeList(subscription, "subMessageHashes", new ArrayList<Object>()));
-        List<String> unsubMessageHashes = (List<String>) (Object) (this.safeList(subscription, "unsubMessageHashes", new ArrayList<Object>()));
+        List<String> subMessageHashes = this.safeList(subscription, "subMessageHashes", new ArrayList<Object>());
+        List<String> unsubMessageHashes = this.safeList(subscription, "unsubMessageHashes", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (subMessageHashes).size()); i++) {
             String subHash = this.safeString(subMessageHashes, i);
             String unsubHash = this.safeString(unsubMessageHashes, i);

@@ -25,7 +25,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Foxbit extends FoxbitApi {
     public Foxbit() {
@@ -40,13 +39,13 @@ public class Foxbit extends FoxbitApi {
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("id", "foxbit"); put("name", "Foxbit"); put("countries", new ArrayList<String>(Arrays.asList("pt-BR"))); put("rateLimit", 33.334); put("version", "1"); put("comment", "Foxbit Exchange"); put("certified", false); put("pro", true); put("has", new HashMap<String, Object>() {{ put("CORS", true); put("spot", true); put("margin", null); put("swap", null); put("future", null); put("option", null); put("cancelAllOrders", true); put("cancelOrder", true); put("createLimitBuyOrder", true); put("createLimitSellOrder", true); put("createMarketBuyOrder", true); put("createMarketSellOrder", true); put("createOrder", true); put("createOrders", true); put("editOrder", true); put("fetchBalance", true); put("fetchCanceledOrders", true); put("fetchClosedOrders", true); put("fetchCurrencies", true); put("fetchDepositAddress", true); put("fetchDeposits", true); put("fetchL2OrderBook", true); put("fetchLedger", true); put("fetchMarkets", true); put("fetchMyTrades", true); put("fetchOHLCV", true); put("fetchOpenOrders", true); put("fetchOrder", true); put("fetchOrderBook", true); put("fetchOrders", true); put("fetchOrdersByStatus", true); put("fetchStatus", true); put("fetchTicker", true); put("fetchTickers", true); put("fetchTrades", true); put("fetchTradingFee", true); put("fetchTradingFees", true); put("fetchTransactions", true); put("fetchWithdrawals", true); put("loadMarkets", true); put("sandbox", false); put("withdraw", true); put("ws", false); }}); put("timeframes", new HashMap<String, Object>() {{ put("1m", "1m"); put("5m", "5m"); put("15m", "15m"); put("30m", "30m"); put("1h", "1h"); put("2h", "2h"); put("4h", "4h"); put("6h", "6h"); put("12h", "12h"); put("1d", "1d"); put("1w", "1w"); put("2w", "2w"); put("1M", "1M"); }}); put("urls", new HashMap<String, Object>() {{ put("logo", "https://github.com/user-attachments/assets/1f8faca2-ae2f-4222-b33e-5671e7d873dd"); put("api", new HashMap<String, Object>() {{ put("public", "https://api.foxbit.com.br"); put("private", "https://api.foxbit.com.br"); put("status", "https://metadata-v2.foxbit.com.br/api"); }}); put("www", "https://app.foxbit.com.br"); put("doc", new ArrayList<String>(Arrays.asList("https://docs.foxbit.com.br"))); }}); put("precisionMode", TICK_SIZE); put("exceptions", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>() {{ put("400", BadRequest.class); put("429", RateLimitExceeded.class); put("404", BadRequest.class); put("500", ExchangeError.class); put("2001", AuthenticationError.class); put("2002", AuthenticationError.class); put("2003", AuthenticationError.class); put("2004", BadRequest.class); put("2005", PermissionDenied.class); put("3001", PermissionDenied.class); put("3002", PermissionDenied.class); put("3003", AccountSuspended.class); put("4001", BadRequest.class); put("4002", InsufficientFunds.class); put("4003", InvalidOrder.class); put("4004", BadSymbol.class); put("4005", BadRequest.class); put("4007", ExchangeError.class); put("4008", InvalidOrder.class); put("4009", PermissionDenied.class); put("4011", RateLimitExceeded.class); put("4012", ExchangeError.class); put("5001", ExchangeNotAvailable.class); put("5002", OnMaintenance.class); put("5003", OnMaintenance.class); put("5004", InvalidOrder.class); put("5005", InvalidOrder.class); put("5006", InvalidOrder.class); }}); put("broad", new HashMap<String, Object>()); }}); put("requiredCredentials", new HashMap<String, Object>() {{ put("apiKey", true); put("secret", true); }}); put("api", new HashMap<String, Object>() {{ put("v3", new HashMap<String, Object>() {{ put("public", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("currencies", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("markets", new HashMap<String, Object>() {{ put("cost", 5L); }}); put("markets/ticker/24hr", new HashMap<String, Object>() {{ put("cost", 60L); }}); put("markets/{market}/orderbook", new HashMap<String, Object>() {{ put("cost", 6L); }}); put("markets/{market}/candlesticks", new HashMap<String, Object>() {{ put("cost", 12L); }}); put("markets/{market}/trades/history", new HashMap<String, Object>() {{ put("cost", 12L); }}); put("markets/{market}/ticker/24hr", new HashMap<String, Object>() {{ put("cost", 15L); }}); put("markets/sparkline/{window}", new HashMap<String, Object>() {{ put("cost", 20L); }}); put("travel_rule/operation_reasons", new HashMap<String, Object>() {{ put("cost", 30L); }}); }}); }}); put("private", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("accounts", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("accounts/{symbol}/transactions", new HashMap<String, Object>() {{ put("cost", 60L); }}); put("orders", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("orders/by-order-id/{id}", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("trades", new HashMap<String, Object>() {{ put("cost", 6L); }}); put("deposits/address", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("deposits", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("withdrawals", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("me/fees/trading", new HashMap<String, Object>() {{ put("cost", 60L); }}); put("prime_desk/executions/{quote_id}", new HashMap<String, Object>() {{ put("cost", 10L); }}); }}); put("post", new HashMap<String, Object>() {{ put("orders", new HashMap<String, Object>() {{ put("cost", 2L); }}); put("orders/batch", new HashMap<String, Object>() {{ put("cost", 7.5); }}); put("orders/cancel-replace", new HashMap<String, Object>() {{ put("cost", 3L); }}); put("withdrawals", new HashMap<String, Object>() {{ put("cost", 10L); }}); put("deposits/{deposit_sn}/travel_rule", new HashMap<String, Object>() {{ put("cost", 30L); }}); }}); put("put", new HashMap<String, Object>() {{ put("orders/cancel", new HashMap<String, Object>() {{ put("cost", 2L); }}); }}); }}); }}); put("status", new HashMap<String, Object>() {{ put("public", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("status", new HashMap<String, Object>() {{ put("cost", 30L); }}); }}); }}); }}); }}); put("fees", new HashMap<String, Object>() {{ put("trading", new HashMap<String, Object>() {{ put("feeSide", "get"); put("tierBased", false); put("percentage", true); put("taker", Foxbit.this.parseNumber("0.005")); put("maker", Foxbit.this.parseNumber("0.0025")); }}); }}); put("options", new HashMap<String, Object>() {{ put("sandboxMode", false); put("networksById", new HashMap<String, Object>() {{ put("algorand", "ALGO"); put("arbitrum", "ARBITRUM"); put("avalanchecchain", "AVAX"); put("bitcoin", "BTC"); put("bitcoincash", "BCH"); put("bsc", "BEP20"); put("cardano", "ADA"); put("cosmos", "ATOM"); put("dogecoin", "DOGE"); put("erc20", "ERC20"); put("hedera", "HBAR"); put("litecoin", "LTC"); put("near", "NEAR"); put("optimism", "OPTIMISM"); put("polkadot", "DOT"); put("polygon", "MATIC"); put("ripple", "XRP"); put("solana", "SOL"); put("stacks", "STX"); put("stellar", "XLM"); put("tezos", "XTZ"); put("trc20", "TRC20"); }}); put("networks", new HashMap<String, Object>() {{ put("ALGO", "algorand"); put("ARBITRUM", "arbitrum"); put("AVAX", "avalanchecchain"); put("BTC", "bitcoin"); put("BCH", "bitcoincash"); put("BEP20", "bsc"); put("ADA", "cardano"); put("ATOM", "cosmos"); put("DOGE", "dogecoin"); put("ERC20", "erc20"); put("HBAR", "hedera"); put("LTC", "litecoin"); put("NEAR", "near"); put("OPTIMISM", "optimism"); put("DOT", "polkadot"); put("MATIC", "polygon"); put("XRP", "ripple"); put("SOL", "solana"); put("STX", "stacks"); put("XLM", "stellar"); put("XTZ", "tezos"); put("TRC20", "trc20"); }}); }}); put("features", new HashMap<String, Object>() {{ put("spot", new HashMap<String, Object>() {{ put("sandbox", false); put("createOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("triggerPrice", true); put("triggerPriceType", new HashMap<String, Object>() {{ put("last", true); put("mark", false); put("index", false); }}); put("triggerDirection", false); put("stopLossPrice", false); put("takeProfitPrice", false); put("attachedStopLossTakeProfit", null); put("timeInForce", new HashMap<String, Object>() {{ put("GTC", true); put("FOK", true); put("IOC", true); put("PO", true); put("GTD", false); }}); put("hedged", false); put("leverage", false); put("marketBuyByCost", false); put("marketBuyRequiresPrice", false); put("selfTradePrevention", new HashMap<String, Object>() {{ put("expire_maker", true); put("expire_taker", true); put("expire_both", true); put("none", true); }}); put("trailing", false); put("icebergAmount", false); }}); put("createOrders", new HashMap<String, Object>() {{ put("max", 5L); }}); put("fetchMyTrades", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 100L); put("daysBack", 90L); put("untilDays", 10000L); put("symbolRequired", true); }}); put("fetchOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 1L); put("daysBack", 90L); put("trigger", false); put("trailing", false); put("symbolRequired", false); }}); put("fetchOpenOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 100L); put("daysBack", 90L); put("trigger", false); put("trailing", false); put("symbolRequired", false); }}); put("fetchOrders", new HashMap<String, Object>() {{ put("marginMode", true); put("limit", 100L); put("daysBack", 90L); put("untilDays", 10000L); put("trigger", false); put("trailing", false); put("symbolRequired", false); }}); put("fetchClosedOrders", new HashMap<String, Object>() {{ put("marginMode", true); put("limit", 100L); put("daysBack", 90L); put("daysBackCanceled", 90L); put("untilDays", 10000L); put("trigger", false); put("trailing", false); put("symbolRequired", false); }}); put("fetchOHLCV", new HashMap<String, Object>() {{ put("limit", 500L); }}); }}); }}); }});
     }
 
-    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(params));
     }
 
-    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.v3PublicGetCurrencies(parameters)).join();
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.v3PublicGetCurrencies(params)).join();
         // {
         //   "data": [
         //     {
@@ -84,7 +83,7 @@ public class Foxbit extends FoxbitApi {
         //     }
         //   ]
         // }
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         return this.parseCurrencies(data);
     }
 
@@ -92,17 +91,17 @@ public class Foxbit extends FoxbitApi {
         String currencyId = this.safeString(rawCurrency, "symbol");
         String name = this.safeString(rawCurrency, "name");
         String code = this.safeCurrencyCode(currencyId, null);
-        Map<String, Object> depositInfo = this.safeDict(rawCurrency, "deposit_info", (Map<String, Object>) null);
-        Map<String, Object> withdrawInfo = this.safeDict(rawCurrency, "withdraw_info", (Map<String, Object>) null);
-        List<Object> networks = (List<Object>) (Object) (this.safeList(rawCurrency, "networks", new ArrayList<Object>()));
+        Map<String, Object> depositInfo = this.safeDict(rawCurrency, "deposit_info", null);
+        Map<String, Object> withdrawInfo = this.safeDict(rawCurrency, "withdraw_info", null);
+        List<Object> networks = this.safeList(rawCurrency, "networks", new ArrayList<Object>());
         String type = this.safeStringLower(rawCurrency, "type");
         Map<String, Object> parsedNetworks = new HashMap<String, Object>();
         for (int j = 0; j < (int) ((long) (networks).size()); j++) {
-            Map<String, Object> network = this.safeDict(networks, j, (Map<String, Object>) null);
+            Map<String, Object> network = this.safeDict(networks, j, null);
             String networkId = this.safeString(network, "code");
             String networkCode = this.networkIdToCode(networkId, code);
-            Map<String, Object> networkWithdrawInfo = this.safeDict(network, "withdraw_info", (Map<String, Object>) null);
-            Map<String, Object> networkDepositInfo = this.safeDict(network, "deposit_info", (Map<String, Object>) null);
+            Map<String, Object> networkWithdrawInfo = this.safeDict(network, "withdraw_info", null);
+            Map<String, Object> networkDepositInfo = this.safeDict(network, "deposit_info", null);
             if (((networkCode) != null)) {
                 Map<String, Object> _m0 = new HashMap<String, Object>();
                 _m0.put("info", rawCurrency);
@@ -161,20 +160,16 @@ public class Foxbit extends FoxbitApi {
     }
 
     /**
-     * @method
-     * @name foxbit#fetchMarkets
      * @description Retrieves data on all markets for foxbit.
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Market-Data/operation/MarketsController_index
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.v3PublicGetMarkets(parameters)).join();
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.v3PublicGetMarkets(params)).join();
         // {
         //     "data": [
         //       {
@@ -269,32 +264,27 @@ public class Foxbit extends FoxbitApi {
         //       }
         //     ]
         //   }
-        List<Object> markets = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> markets = this.safeList(response, "data", new ArrayList<Object>());
         return this.parseMarkets(markets);
     }
 
     /**
-     * @method
-     * @name foxbit#fetchTicker
      * @description Get last 24 hours ticker information, in real-time, for given market.
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Market-Data/operation/MarketsController_ticker
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
     }
 
-    private Object fetchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market", ((market) == null ? null : (market).get("id")));
-        Map<String, Object> response = (this.v3PublicGetMarketsMarketTicker24hr(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v3PublicGetMarketsMarketTicker24hr(this.extend(request, params))).join();
         //  {
         //    "data": [
         //      {
@@ -326,31 +316,27 @@ public class Foxbit extends FoxbitApi {
         //      }
         //    ]
         //  }
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> result = this.safeDict(data, 0L, new HashMap<String, Object>());
-        return this.parseTicker(result, market);
+        return new Ticker(this.parseTicker(result, market));
     }
 
     /**
-     * @method
-     * @name foxbit#fetchTickers
      * @description Retrieve the ticker data of all markets.
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Market-Data/operation/MarketsController_tickers
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, params));
     }
 
-    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Tickers fetchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
-        Map<String, Object> response = (this.v3PublicGetMarketsTicker24hr(parameters)).join();
+        Map<String, Object> response = (this.v3PublicGetMarketsTicker24hr(params)).join();
         //  {
         //    "data": [
         //      {
@@ -372,28 +358,25 @@ public class Foxbit extends FoxbitApi {
         //      }
         //    ]
         //  }
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseTickers(data, symbolsNormalized, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return new Tickers(this.parseTickers(data, symbolsNormalized, new HashMap<String, Object>()));
     }
 
     /**
-     * @method
-     * @name foxbit#fetchTradingFees
      * @description fetch the trading fees for multiple markets
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Member-Info/operation/MembersController_listTradingFees
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
-    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(parameters)).thenApply(TradingFees::new);
+    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(params));
     }
 
-    private Object fetchTradingFeesCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private TradingFees fetchTradingFeesCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.v3PrivateGetMeFeesTrading(parameters)).join();
+        Map<String, Object> response = (this.v3PrivateGetMeFeesTrading(params)).join();
         // [
         //     {
         //         "market_symbol": "btcbrl",
@@ -401,7 +384,7 @@ public class Foxbit extends FoxbitApi {
         //         "taker": "0.005"
         //     }
         // ]
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> result = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             Map<String, Object> entry = (Map<String, Object>) (((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i)));
@@ -410,25 +393,20 @@ public class Foxbit extends FoxbitApi {
             String symbol = this.safeString(market, "symbol", "");
             (result).put(symbol, this.parseTradingFee(entry, market));
         }
-        return result;
+        return new TradingFees(result);
     }
 
     /**
-     * @method
-     * @name foxbit#fetchOrderBook
      * @description Exports a copy of the order book of a specific market.
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Market-Data/operation/MarketsController_findOrderbook
-     * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] the maximum amount of order book entries to return, the maximum is 100
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
     }
 
-    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook fetchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -438,7 +416,7 @@ public class Foxbit extends FoxbitApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market", ((market) == null ? null : (market).get("id")));
         request.put("depth", depth);
-        Map<String, Object> response = (this.v3PublicGetMarketsMarketOrderbook(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v3PublicGetMarketsMarketOrderbook(this.extend(request, params))).join();
         //  {
         //    "sequence_id": 1234567890,
         //    "timestamp": 1713187921336,
@@ -464,26 +442,19 @@ public class Foxbit extends FoxbitApi {
         //    ]
         //  }
         Long timestamp = this.safeInteger(response, "timestamp");
-        return this.parseOrderBook(response, symbol, timestamp, null, null, null, null, null);
+        return new OrderBook(this.parseOrderBook(response, symbol, timestamp, null, null, null, null, null));
     }
 
     /**
-     * @method
-     * @name foxbit#fetchTrades
      * @description Retrieve the trades of a specific market.
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Market-Data/operation/MarketsController_publicTrades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -505,30 +476,23 @@ public class Foxbit extends FoxbitApi {
         //         "created_at": "2024-01-01T00:00:00Z"
         //     }
         // ]
-        Map<String, Object> response = (this.v3PublicGetMarketsMarketTradesHistory(this.extend(request, parameters))).join();
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseTrades(data, market, since, limit, new HashMap<String, Object>());
+        Map<String, Object> response = (this.v3PublicGetMarketsMarketTradesHistory(this.extend(request, params))).join();
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(data, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name foxbit#fetchOHLCV
      * @description Fetch historical candlestick data containing the open, high, low, and close price, and the volume of a market.
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Market-Data/operation/MarketsController_findCandlesticks
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -546,7 +510,7 @@ public class Foxbit extends FoxbitApi {
                 (request).put("limit", 500L);
             }
         }
-        List<Object> response = (this.v3PublicGetMarketsMarketCandlesticks(this.extend(request, parameters))).join();
+        List<Object> response = (this.v3PublicGetMarketsMarketCandlesticks(this.extend(request, params))).join();
         // [
         //     [
         //         "1692918000000", // timestamp
@@ -562,27 +526,23 @@ public class Foxbit extends FoxbitApi {
         //         "15466.34096391" // taker buy quote volume
         //     ]
         // ]
-        return this.parseOHLCVs(this.toArray(response), market, interval, since, limit, false);
+        return BaseExchange.toArray(this.parseOHLCVs(this.toArray(response), market, interval, since, limit, false), OHLCV.class, OHLCV::new);
     }
 
     /**
-     * @method
-     * @name foxbit#fetchBalance
      * @description Query for balance and get the amount of funds available for trading or funds locked in orders.
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Account/operation/AccountsController_all
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> response = (this.v3PrivateGetAccounts(parameters)).join();
+        Map<String, Object> response = (this.v3PrivateGetAccounts(params)).join();
         // {
         //     "data": [
         //         {
@@ -593,11 +553,11 @@ public class Foxbit extends FoxbitApi {
         //         }
         //     ]
         // }
-        List<Object> accounts = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> accounts = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
         for (int i = 0; i < (int) ((long) (accounts).size()); i++) {
-            Map<String, Object> account = this.safeDict(accounts, i, (Map<String, Object>) null);
+            Map<String, Object> account = this.safeDict(accounts, i, null);
             String currencyId = this.safeString(account, "currency_symbol");
             String currencyCode = this.safeCurrencyCode(currencyId, null);
             String total = this.safeString(account, "balance");
@@ -611,100 +571,82 @@ public class Foxbit extends FoxbitApi {
                 (result).put(currencyCode, balanceObj);
             }
         }
-        return this.safeBalance(result);
+        return new Balances(this.safeBalance(result));
     }
 
     /**
-     * @method
-     * @name foxbit#fetchOpenOrders
      * @description Fetch all unfilled currently open orders.
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_listOrders
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of open order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, params));
     }
 
-    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchOrdersByStatus("ACTIVE", symbol, since, limit, parameters)).join();
+    private List<Order> fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.fetchOrdersByStatus("ACTIVE", symbol, since, limit, params)).join();
     }
 
     /**
-     * @method
-     * @name foxbit#fetchClosedOrders
      * @description Fetch all currently closed orders.
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_listOrders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters));
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
     }
 
-    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        return (this.fetchOrdersByStatus("FILLED", symbol, since, limit, parameters)).join();
+    private List<Order> fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.fetchOrdersByStatus("FILLED", symbol, since, limit, params)).join();
     }
 
     /**
-     * @method
-     * @name foxbit#fetchCanceledOrders
      * @description fetches the canceled orders, including the partially executed ones, an order whose cancel is still pending (PENDING_CANCEL) is not a state of the order listing and is not returned
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_listOrders
-     * @param {string} [symbol] unified market symbol of the market orders were made in
      * @param {int} [since] the earliest time in ms to fetch orders for, with limit the latest orders after it are returned
      * @param {int} [limit] the maximum number of order structures to retrieve, up to 100, 10 by default, the default page of each state
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.state] 'CANCELED' or 'PARTIALLY_CANCELED' to fetch only one of them
      * @param {int} [params.page] the page to fetch, only with params.state, since a page of each state is not a page of both
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        String state = this.safeString(parameters, "state");
+    private List<Order> fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String state = this.safeString(params, "state");
         if (((state) != null)) {
             if ((((!java.util.Objects.equals(state, "CANCELED"))) && ((!java.util.Objects.equals(state, "PARTIALLY_CANCELED"))))) {
                 throw new BadRequest((this.id + " fetchCanceledOrders() params.state must be CANCELED or PARTIALLY_CANCELED"));
             }
-            return (this.fetchOrdersByStatus(state, symbol, since, limit, this.omit(parameters, "state"))).join();
+            return BaseExchange.toArray((this.fetchOrdersByStatus(state, symbol, since, limit, this.omit(params, "state"))).join(), Order.class, Order::new);
         }
-        if (((this.safeString(parameters, "page")) != null)) {
+        if (((this.safeString(params, "page")) != null)) {
             throw new BadRequest((this.id + " fetchCanceledOrders() params.page requires params.state, a page of each state is not a page of both"));
         }
-        List<Object> canceled = (List<Object>) (Object) ((this.fetchOrdersByStatus("CANCELED", symbol, since, limit, parameters)).join());
-        List<Object> partiallyCanceled = (List<Object>) (Object) ((this.fetchOrdersByStatus("PARTIALLY_CANCELED", symbol, since, limit, parameters)).join());
-        List<Object> orders = (List<Object>) (Object) (this.sortBy(this.arrayConcat(canceled, partiallyCanceled), "timestamp"));
+        List<Object> canceled = (List<Object>) (Object) ((this.fetchOrdersByStatus("CANCELED", symbol, since, limit, params)).join());
+        List<Object> partiallyCanceled = (List<Object>) (Object) ((this.fetchOrdersByStatus("PARTIALLY_CANCELED", symbol, since, limit, params)).join());
+        List<Object> orders = this.sortBy(this.arrayConcat(canceled, partiallyCanceled), "timestamp");
         Long pageLimit = limit;
         if (((pageLimit) == null)) {
             pageLimit = 10L;
         } else if (((pageLimit) != null && ((pageLimit).longValue() > (100L)))) {
             pageLimit = 100L;
         }
-        return this.filterBySinceLimit(orders, since, pageLimit, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(orders, since, pageLimit, "timestamp", true), Order.class, Order::new);
     }
 
-    public CompletableFuture<List<Order>> fetchOrdersByStatus(String status, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersByStatusCore(status, symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrdersByStatus(String status, String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersByStatusCore(status, symbol, since, limit, params));
     }
 
-    private Object fetchOrdersByStatusCore(String status, String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersByStatusCore(String status, String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("state", status);
         if (((symbol) != null)) {
@@ -720,34 +662,29 @@ public class Foxbit extends FoxbitApi {
                 (request).put("page_size", 100L);
             }
         }
-        Map<String, Object> response = (this.v3PrivateGetOrders(this.extend(request, parameters))).join();
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOrders(data, null, null, null, new HashMap<String, Object>());
+        Map<String, Object> response = (this.v3PrivateGetOrders(this.extend(request, params))).join();
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(data, null, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name foxbit#createOrder
      * @description Create an order with the specified characteristics
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_create
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market', 'limit', 'stop_market', 'stop_limit', 'instant'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much you want to trade in units of the base currency
      * @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.timeInForce] "GTC", "FOK", "IOC", "PO"
      * @param {float} [params.triggerPrice] The time in force for the order. One of GTC, FOK, IOC, PO. See .features or foxbit's doc to see more details.
      * @param {bool} [params.postOnly] true or false whether the order is post-only
      * @param {string} [params.clientOrderId] a unique identifier for the order
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -756,9 +693,9 @@ public class Foxbit extends FoxbitApi {
         if (((((((((!java.util.Objects.equals(typeValue, "LIMIT")) && (!java.util.Objects.equals(typeValue, "MARKET")))) && (!java.util.Objects.equals(typeValue, "STOP_MARKET")))) && (!java.util.Objects.equals(typeValue, "STOP_LIMIT")))) && (!java.util.Objects.equals(typeValue, "INSTANT")))) {
             throw new InvalidOrder((("Invalid order type: " + typeValue) + ". Must be one of: limit, market, stop_market, stop_limit, instant."));
         }
-        String timeInForce = this.safeStringUpper(parameters, "timeInForce");
-        Boolean postOnly = this.safeBool(parameters, "postOnly", false);
-        Double triggerPrice = this.safeNumber(parameters, "triggerPrice", null);
+        String timeInForce = this.safeStringUpper(params, "timeInForce");
+        Boolean postOnly = this.safeBool(params, "postOnly", false);
+        Double triggerPrice = this.safeNumber(params, "triggerPrice", null);
         this.checkRequiredArgument("createOrder", side, "side", new ArrayList<Object>());
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market_symbol", ((market) == null ? null : (market).get("id")));
@@ -790,41 +727,37 @@ public class Foxbit extends FoxbitApi {
         if (((java.util.Objects.equals(typeValue, "LIMIT")) || (java.util.Objects.equals(typeValue, "STOP_LIMIT")))) {
             (request).put("price", this.priceToPrecision(symbol, price));
         }
-        String clientOrderId = this.safeString(parameters, "clientOrderId");
+        String clientOrderId = this.safeString(params, "clientOrderId");
         if (((clientOrderId) != null)) {
             (request).put("client_order_id", clientOrderId);
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("timeInForce", "postOnly", "triggerPrice", "clientOrderId")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("timeInForce", "postOnly", "triggerPrice", "clientOrderId")));
         Map<String, Object> response = (this.v3PrivatePostOrders(this.extend(request, paramsOmitted))).join();
         // {
         //     "id": 1234567890,
         //     "sn": "OKMAKSDHRVVREK",
         //     "client_order_id": "451637946501"
         // }
-        return this.parseOrder(response, market);
+        return new Order(this.parseOrder(response, market));
     }
 
     /**
-     * @method
-     * @name foxbit#createOrders
      * @description create a list of trade orders
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/createBatch
      * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, params));
     }
 
-    private Object createOrdersCore(List<?> orders, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> createOrdersCore(List<?> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         List<Object> ordersRequests = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (orders).size()); i++) {
-            Map<String, Object> order = this.safeDict(orders, i, (Map<String, Object>) null);
+            Map<String, Object> order = this.safeDict(orders, i, null);
             String symbol = this.safeString(order, "symbol");
             Map<String, Object> market = this.market(symbol);
             String type = this.safeStringUpper(order, "type", "");
@@ -872,7 +805,7 @@ public class Foxbit extends FoxbitApi {
         }
         Map<String, Object> createOrdersRequest = new HashMap<String, Object>();
         createOrdersRequest.put("data", ordersRequests);
-        Map<String, Object> response = (this.v3PrivatePostOrdersBatch(this.extend(createOrdersRequest, parameters))).join();
+        Map<String, Object> response = (this.v3PrivatePostOrdersBatch(this.extend(createOrdersRequest, params))).join();
         // {
         //     "data": [
         //         {
@@ -888,33 +821,27 @@ public class Foxbit extends FoxbitApi {
         //         }
         //     ]
         // }
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOrders(data, null, null, null, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(data, null, null, null, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name foxbit#cancelOrder
      * @description Cancel open orders.
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_cancel
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market the order was made in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, params));
     }
 
-    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order cancelOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("id", this.parseNumber(id));
         request.put("type", "ID");
-        Map<String, Object> response = (this.v3PrivatePutOrdersCancel(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v3PrivatePutOrdersCancel(this.extend(request, params))).join();
         // {
         //     "data": [
         //         {
@@ -923,26 +850,22 @@ public class Foxbit extends FoxbitApi {
         //         }
         //     ]
         // }
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> result = this.safeDict(data, 0L, new HashMap<String, Object>());
-        return this.parseOrder(result, (Map<String, Object>) null);
+        return new Order(this.parseOrder(result, null));
     }
 
     /**
-     * @method
-     * @name foxbit#cancelAllOrders
      * @description Cancel all open orders or all open orders for a specific market.
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_cancel
      * @param {string} [symbol] unified market symbol of the market to cancel orders in
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters));
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, params));
     }
 
-    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> cancelAllOrdersCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -953,7 +876,7 @@ public class Foxbit extends FoxbitApi {
             (request).put("type", "MARKET");
             (request).put("market_symbol", ((market) == null ? null : (market).get("id")));
         }
-        Map<String, Object> response = (this.v3PrivatePutOrdersCancel(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v3PrivatePutOrdersCancel(this.extend(request, params))).join();
         // {
         //     "data": [
         //         {
@@ -968,27 +891,23 @@ public class Foxbit extends FoxbitApi {
     }
 
     /**
-     * @method
-     * @name foxbit#fetchOrder
      * @description Get an order by ID.
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_findByOrderId
      * @param id
      * @param {string} symbol it is not used in the foxbit API
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, params));
     }
 
-    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order fetchOrderCore(String id, String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("id", id);
-        Map<String, Object> response = (this.v3PrivateGetOrdersByOrderIdId(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v3PrivateGetOrdersByOrderIdId(this.extend(request, params))).join();
         // {
         //     "id": "1234567890",
         //     "sn": "OKMAKSDHRVVREK",
@@ -1007,32 +926,25 @@ public class Foxbit extends FoxbitApi {
         //     "trades_count": "2",
         //     "remark": "A remarkable note for the order."
         // }
-        return this.parseOrder(response, (Map<String, Object>) null);
+        return new Order(this.parseOrder(response, null));
     }
 
     /**
-     * @method
-     * @name foxbit#fetchOrders
      * @description fetches information on multiple orders made by the user
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_listOrders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.state] Enum: ACTIVE, CANCELED, FILLED, PARTIALLY_CANCELED, PARTIALLY_FILLED
      * @param {string} [params.side] Enum: BUY, SELL
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Order ? (Order) _el : new Order(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Order> fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> market = (Map<String, Object>) null;
+        Map<String, Object> market = null;
         Map<String, Object> request = new HashMap<String, Object>();
         if (((symbol) != null)) {
             market = this.market(symbol);
@@ -1047,7 +959,7 @@ public class Foxbit extends FoxbitApi {
                 (request).put("page_size", 100L);
             }
         }
-        Map<String, Object> response = (this.v3PrivateGetOrders(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v3PrivateGetOrders(this.extend(request, params))).join();
         // {
         //     "data": [
         //         {
@@ -1070,27 +982,20 @@ public class Foxbit extends FoxbitApi {
         //         }
         //     ]
         // }
-        List<Object> list = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseOrders(list, market, since, limit, new HashMap<String, Object>());
+        List<Object> list = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseOrders(list, market, since, limit, new HashMap<String, Object>()), Order.class, Order::new);
     }
 
     /**
-     * @method
-     * @name foxbit#fetchMyTrades
      * @description Trade history queries will only have data available for the last 3 months, in descending order (most recents trades first).
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/TradesController_all
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trade structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((symbol) == null)) {
             throw new ArgumentsRequired((this.id + " fetchMyTrades() requires a symbol argument"));
         }
@@ -1109,7 +1014,7 @@ public class Foxbit extends FoxbitApi {
                 (request).put("page_size", 100L);
             }
         }
-        Map<String, Object> response = (this.v3PrivateGetTrades(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v3PrivateGetTrades(this.extend(request, params))).join();
         // {
         //     "data": [
         //         "id": 1234567890,
@@ -1124,33 +1029,28 @@ public class Foxbit extends FoxbitApi {
         //         "created_at": "2021-02-15T22:06:32.999Z"
         //     ]
         // }
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseTrades(data, market, since, limit, new HashMap<String, Object>());
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseTrades(data, market, since, limit, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     /**
-     * @method
-     * @name foxbit#fetchDepositAddress
      * @description Fetch the deposit address for a currency associated with this account.
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Deposit/operation/DepositsController_depositAddress
-     * @param {string} code unified currency code
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.networkCode] the blockchain network to create a deposit address on
-     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
     }
 
-    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private DepositAddress fetchDepositAddressCore(String code, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> currency = this.currency(code);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("currency_symbol", ((currency) == null ? null : (currency).get("id")));
-        List<?> _arr0 = (List<?>) (this.handleNetworkCodeAndParams(parameters));
+        List<?> _arr0 = (List<?>) (this.handleNetworkCodeAndParams(params));
         String networkCode = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsOmited = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         if (((networkCode) != null)) {
@@ -1167,31 +1067,25 @@ public class Foxbit extends FoxbitApi {
         //         "code": "btc"
         //     }
         // }
-        return this.parseDepositAddress(response, currency);
+        return new DepositAddress(this.parseDepositAddress(response, currency));
     }
 
     /**
-     * @method
-     * @name foxbit#fetchDeposits
      * @description Fetch all deposits made to an account.
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Deposit/operation/DepositsController_listOrders
-     * @param {string} [code] unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
      * @param {int} [limit] the maximum number of deposit structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
     }
 
-    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
@@ -1204,7 +1098,7 @@ public class Foxbit extends FoxbitApi {
         if (((since) != null)) {
             (request).put("start_time", this.iso8601(since));
         }
-        Map<String, Object> response = (this.v3PrivateGetDeposits(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v3PrivateGetDeposits(this.extend(request, params))).join();
         // {
         //     "data": [
         //         {
@@ -1221,34 +1115,28 @@ public class Foxbit extends FoxbitApi {
         //         }
         //     ]
         // }
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("type", "deposit");
-        return this.parseTransactions(data, currency, since, limit, _m0);
+        return BaseExchange.toArray(this.parseTransactions(data, currency, since, limit, _m0), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name foxbit#fetchWithdrawals
      * @description Fetch all withdrawals made from an account.
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Withdrawal/operation/WithdrawalsController_listWithdrawals
-     * @param {string} [code] unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
      * @param {int} [limit] the maximum number of withdrawal structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
     }
 
-    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Transaction> fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> currency = (Map<String, Object>) null;
+        Map<String, Object> currency = null;
         if (((code) != null)) {
             currency = this.currency(code);
         }
@@ -1261,7 +1149,7 @@ public class Foxbit extends FoxbitApi {
         if (((since) != null)) {
             (request).put("start_time", this.iso8601(since));
         }
-        Map<String, Object> response = (this.v3PrivateGetWithdrawals(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v3PrivateGetWithdrawals(this.extend(request, params))).join();
         // {
         //     "data": [
         //         {
@@ -1293,61 +1181,53 @@ public class Foxbit extends FoxbitApi {
         //         }
         //     ]
         // }
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("type", "withdrawal");
-        return this.parseTransactions(data, currency, since, limit, _m0);
+        return BaseExchange.toArray(this.parseTransactions(data, currency, since, limit, _m0), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name foxbit#fetchTransactions
      * @description Fetch all transactions (deposits and withdrawals) made from an account.
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Withdrawal/operation/WithdrawalsController_listWithdrawals
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Deposit/operation/DepositsController_listOrders
-     * @param {string} [code] unified currency code
      * @param {int} [since] the earliest time in ms to fetch transactions for, with limit the latest transactions after it are returned
      * @param {int} [limit] the maximum number of transaction structures to retrieve, up to 100, 10 by default, the default page of deposits and of withdrawals
      * @param {object} [params] extra parameters specific to the exchange API endpoint, params.page is not supported since a page of each list is not a page of both, use fetchDeposits and fetchWithdrawals to page
-     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchTransactions(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTransactionsCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Transaction ? (Transaction) _el : new Transaction(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Transaction>> fetchTransactions(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTransactionsCore(code, since, limit, params));
     }
 
-    private Object fetchTransactionsCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        if (((this.safeString(parameters, "page")) != null)) {
+    private List<Transaction> fetchTransactionsCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        if (((this.safeString(params, "page")) != null)) {
             throw new BadRequest((this.id + " fetchTransactions() does not support params.page, a page of deposits and of withdrawals is not a page of both, use fetchDeposits and fetchWithdrawals"));
         }
-        List<Object> withdrawals = (List<Object>) (Object) ((this.fetchWithdrawals(code, since, limit, parameters)).join());
-        List<Object> deposits = (List<Object>) (Object) ((this.fetchDeposits(code, since, limit, parameters)).join());
+        List<Object> withdrawals = (List<Object>) (Object) ((this.fetchWithdrawals(code, since, limit, params)).join());
+        List<Object> deposits = (List<Object>) (Object) ((this.fetchDeposits(code, since, limit, params)).join());
         List<Object> allTransactions = this.arrayConcat(withdrawals, deposits);
-        List<Object> result = (List<Object>) (Object) (this.sortBy(allTransactions, "timestamp"));
+        List<Object> result = this.sortBy(allTransactions, "timestamp");
         Long pageLimit = limit;
         if (((pageLimit) == null)) {
             pageLimit = 10L;
         } else if (((pageLimit) != null && ((pageLimit).longValue() > (100L)))) {
             pageLimit = 100L;
         }
-        return this.filterBySinceLimit(result, since, pageLimit, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(result, since, pageLimit, "timestamp", true), Transaction.class, Transaction::new);
     }
 
     /**
-     * @method
-     * @name foxbit#fetchStatus
      * @description The latest known information on the availability of the exchange API.
      * @see https://status.foxbit.com/
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
      */
-    public CompletableFuture<Status> fetchStatus(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(parameters)).thenApply(Status::new);
+    public CompletableFuture<Status> fetchStatus(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(params));
     }
 
-    private Object fetchStatusCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.statusPublicGetStatus(parameters)).join();
+    private Status fetchStatusCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.statusPublicGetStatus(params)).join();
         //
         //     {
         //         "data": {
@@ -1373,29 +1253,23 @@ public class Foxbit extends FoxbitApi {
         _m0.put("eta", null);
         _m0.put("url", null);
         _m0.put("info", response);
-        return _m0;
+        return new Status(_m0);
     }
 
     /**
-     * @method
-     * @name foxbit#editOrder
      * @description Simultaneously cancel an existing order and create a new one.
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_cancelReplace
-     * @param {string} id order id
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of the currency you want to trade in units of the base currency
      * @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders, used as stop_price on stop market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
     }
 
-    private Object editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Order editOrderCore(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredArgument("editOrder", symbol, "symbol", new ArrayList<Object>());
         String typeValue = (type).toUpperCase();
         if (((((((!java.util.Objects.equals(typeValue, "LIMIT")) && (!java.util.Objects.equals(typeValue, "MARKET")))) && (!java.util.Objects.equals(typeValue, "STOP_MARKET")))) && (!java.util.Objects.equals(typeValue, "INSTANT")))) {
@@ -1430,7 +1304,7 @@ public class Foxbit extends FoxbitApi {
         _m0.put("id", this.parseNumber(id));
         request.put("cancel", _m0);
         request.put("create", createRequest);
-        Map<String, Object> response = (this.v3PrivatePostOrdersCancelReplace(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.v3PrivatePostOrdersCancelReplace(this.extend(request, params))).join();
         // {
         //     "cancel": {
         //         "id": 123456789
@@ -1441,28 +1315,23 @@ public class Foxbit extends FoxbitApi {
         //     }
         // }
         Map<String, Object> created = this.safeDict(response, "create", new HashMap<String, Object>());
-        return this.parseOrder(created, market);
+        return new Order(this.parseOrder(created, market));
     }
 
     /**
-     * @method
-     * @name foxbit#withdraw
      * @description Make a withdrawal.
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Withdrawal/operation/WithdrawalsController_createWithdrawal
-     * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, params));
     }
 
-    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<?> _arr0 = (List<?>) (this.handleParamString(parameters, "tag", null));
+    private Transaction withdrawCore(String code, Double amount, String address, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<?> _arr0 = (List<?>) (this.handleParamString(params, "tag", null));
         String tagWithdrawTag = (String) ((_arr0 == null || 0 >= _arr0.size() ? null : _arr0.get(0)));
         Map<String, Object> paramsWithdrawTag = (Map<String, Object>) (Object) ((_arr0 == null || 1 >= _arr0.size() ? null : _arr0.get(1)));
         this.checkAddress(address, code, tagWithdrawTag);
@@ -1500,26 +1369,22 @@ public class Foxbit extends FoxbitApi {
         // }
         Map<String, Object> _m2 = new HashMap<String, Object>();
         _m2.put("type", "withdrawal");
-        return this.extend(this.parseTransaction(response, currency), _m2);
+        return new Transaction(this.extend(this.parseTransaction(response, currency), _m2));
     }
 
     /**
-     * @method
-     * @name foxbit#fetchLedger
      * @description fetch the history of changes, actions done by the user or operations that altered balance of the user
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Account/operation/AccountsController_getTransactions
      * @param {string} code unified currency code, default is undefined
      * @param {int} [since] timestamp in ms of the earliest ledger entry, default is undefined
      * @param {int} [limit] max number of ledger entrys to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-structure}
      */
-    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof LedgerEntry ? (LedgerEntry) _el : new LedgerEntry(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, params));
     }
 
-    private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<LedgerEntry> fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
@@ -1538,16 +1403,16 @@ public class Foxbit extends FoxbitApi {
         }
         Map<String, Object> currency = this.currency(code);
         (request).put("symbol", ((currency) == null ? null : (currency).get("id")));
-        Map<String, Object> response = (this.v3PrivateGetAccountsSymbolTransactions(this.extend(request, parameters))).join();
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "data", new ArrayList<Object>()));
-        return this.parseLedger(data, currency, since, limit, new HashMap<String, Object>());
+        Map<String, Object> response = (this.v3PrivateGetAccountsSymbolTransactions(this.extend(request, params))).join();
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>());
+        return BaseExchange.toArray(this.parseLedger(data, currency, since, limit, new HashMap<String, Object>()), LedgerEntry.class, LedgerEntry::new);
     }
 
     public MarketInterface parseMarket(Object market) {
         String id = this.safeString(market, "symbol");
-        Map<String, Object> baseAssets = this.safeDict(market, "base", (Map<String, Object>) null);
+        Map<String, Object> baseAssets = this.safeDict(market, "base", null);
         String baseId = this.safeString(baseAssets, "symbol");
-        Map<String, Object> quoteAssets = this.safeDict(market, "quote", (Map<String, Object>) null);
+        Map<String, Object> quoteAssets = this.safeDict(market, "quote", null);
         String quoteId = this.safeString(quoteAssets, "symbol");
         String base = this.safeCurrencyCode(baseId, null);
         String quote = this.safeCurrencyCode(quoteId, null);
@@ -1555,7 +1420,7 @@ public class Foxbit extends FoxbitApi {
             return null;
         }
         String symbol = ((base + "/") + quote);
-        Map<String, Object> fees = this.safeDict(market, "default_fees", (Map<String, Object>) null);
+        Map<String, Object> fees = this.safeDict(market, "default_fees", null);
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("id", id);
         _m0.put("symbol", symbol);
@@ -1625,11 +1490,11 @@ public class Foxbit extends FoxbitApi {
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {
         String marketId = this.safeString(ticker, "market_symbol");
         String symbol = this.safeSymbol(marketId, market, null, "spot");
-        Map<String, Object> rolling_24h = this.safeDict(ticker, "rolling_24h", (Map<String, Object>) null);
-        Map<String, Object> best = this.safeDict(ticker, "best", (Map<String, Object>) null);
-        Map<String, Object> bestAsk = this.safeDict(best, "ask", (Map<String, Object>) null);
-        Map<String, Object> bestBid = this.safeDict(best, "bid", (Map<String, Object>) null);
-        Map<String, Object> lastTrade = this.safeDict(ticker, "last_trade", (Map<String, Object>) null);
+        Map<String, Object> rolling_24h = this.safeDict(ticker, "rolling_24h", null);
+        Map<String, Object> best = this.safeDict(ticker, "best", null);
+        Map<String, Object> bestAsk = this.safeDict(best, "ask", null);
+        Map<String, Object> bestBid = this.safeDict(best, "bid", null);
+        Map<String, Object> lastTrade = this.safeDict(ticker, "last_trade", null);
         String lastPrice = this.safeString(lastTrade, "price");
         String change = this.safeString(rolling_24h, "price_change");
         String percentage = this.safeString(rolling_24h, "price_change_percent");
@@ -1763,7 +1628,7 @@ public class Foxbit extends FoxbitApi {
     }
 
     public Map<String, Object> parseDepositAddress(Map<String, Object> depositAddress, Map<String, Object> currency) {
-        Map<String, Object> network = this.safeDict(depositAddress, "network", (Map<String, Object>) null);
+        Map<String, Object> network = this.safeDict(depositAddress, "network", null);
         String networkId = this.safeString(network, "code");
         String currencyCode = this.safeCurrencyCode(null, currency);
         String unifiedNetwork = this.networkIdToCode(networkId, currencyCode);
@@ -1913,13 +1778,13 @@ public class Foxbit extends FoxbitApi {
         return _m0;
     }
 
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
-        if (api == null) { api = (List<String>) (Object) (new ArrayList<Object>()); }
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
+        if (api == null) { api = new ArrayList<String>(); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String version = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String urlPath = ((api) == null || (1) < 0 || (1) >= (api).size() ? null : (api).get(1));
-        String fullPath = ((("/rest/" + version) + "/") + this.implodeParams(path, parameters));
+        String fullPath = ((("/rest/" + version) + "/") + this.implodeParams(path, params));
         if (java.util.Objects.equals(version, "status")) {
             fullPath = "/status";
             urlPath = "status";
@@ -1929,7 +1794,7 @@ public class Foxbit extends FoxbitApi {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));
         }
         String url = (apiUrl + fullPath);
-        Map<String, Object> paramsOmitted = (Map<String, Object>) (this.omit(parameters, this.extractParams(path)));
+        Map<String, Object> paramsOmitted = (Map<String, Object>) (this.omit(params, this.extractParams(path)));
         Long timestamp = this.milliseconds();
         String query = "";
         String signatureQuery = "";
@@ -1984,9 +1849,9 @@ public class Foxbit extends FoxbitApi {
         if (((response) == null)) {
             return null;
         }
-        Map<String, Object> error = this.safeDict(response, "error", (Map<String, Object>) null);
+        Map<String, Object> error = this.safeDict(response, "error", null);
         String codeError = this.safeString(error, "code");
-        List<Object> details = (List<Object>) (Object) (this.safeList(error, "details", (List<Object>) null));
+        List<Object> details = this.safeList(error, "details", null);
         String message = this.safeString(error, "message", "");
         String detailsString = "";
         if (((details) != null)) {

@@ -251,8 +251,9 @@ public partial class apex : Exchange
     /**
     * @method
     * @name apex#fetchMarkets
-    * @description retrieves data on all markets for apex
+    * @description retrieves crypto and stock perpetual markets for apex (stock contracts are supported for public market data only)
     * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-all-config-data-v3
+    * @see https://api-docs.omni.apex.exchange/#rwa-real-world-assets-post-create-rwa-order
     * @param {object} [params] extra parameters specific to the exchange API endpoint
     * @returns {object[]} an array of objects representing market data
     */
@@ -263,6 +264,7 @@ public partial class apex : Exchange
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         IDictionary<string, object> contractConfig = this.safeDict(data, "contractConfig", new Dictionary<string, object>() {});
         List<object> perpetualContract = this.safeList(contractConfig, "perpetualContract", new List<object>() {});
+        List<object> stockContract = this.safeList(contractConfig, "stockContract", new List<object>() {});
         // {
         //     "perpetualContract":[
         //         {
@@ -317,7 +319,7 @@ public partial class apex : Exchange
         //         }
         //     ]
         // }
-        return ccxt.BaseExchange.ToMarketInterfaceList(this.parseMarkets(perpetualContract));
+        return ccxt.BaseExchange.ToMarketInterfaceList(this.parseMarkets(this.arrayConcat(perpetualContract, stockContract)));
     }
 
     public override Dictionary<string, object> parseMarket(object market)
@@ -448,9 +450,7 @@ public partial class apex : Exchange
         // default is 200 when requested with `since`, max 200
         Int64? limitResolved = (((((limit == null) || (limit > 200L)))) ? 200L : limit);
         request["limit"] = limitResolved;
-        IList<object> _tuple1 = this.handleUntilOption("end", request, parameters, 0.001);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple1[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple1[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end", request, parameters, 0.001);
         if ((since != null))
         {
             requestUntil["start"] = Math.Floor((((double)(since ?? 0L)) / 1000.0));
@@ -1014,7 +1014,7 @@ public partial class apex : Exchange
         if ((accountId == "0"))
         {
             ccxt.Account accountData = await this.FetchAccount();
-            this.options["accountId"] = (accountData.id is { Length: > 0 } _text2 ? _text2 : "0");
+            this.options["accountId"] = (accountData.id is { Length: > 0 } _text1 ? _text1 : "0");
         }
         return this.safeString(this.options, "accountId");
     }

@@ -17,7 +17,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Ndax extends io.github.ccxt.exchanges.Ndax {
     public Ndax() {
@@ -39,20 +38,15 @@ public class Ndax extends io.github.ccxt.exchanges.Ndax {
     }
 
     /**
-     * @method
-     * @name ndax#watchTicker
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://apidoc.ndax.io/#subscribelevel1
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, params));
     }
 
-    private Object watchTickerCore(String symbol, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Ticker watchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long omsId = this.safeInteger(this.options, "omsId", 1L);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -71,8 +65,8 @@ public class Ndax extends io.github.ccxt.exchanges.Ndax {
         request.put("i", requestId);
         request.put("n", name);
         request.put("o", this.json(payload));
-        Map<String, Object> message = this.extend(request, parameters);
-        return (this.<Map<String, Object>>watch(url, messageHash, message, messageHash, null)).join();
+        Map<String, Object> message = this.extend(request, params);
+        return new Ticker((this.<Map<String, Object>>watch(url, messageHash, message, messageHash, null)).join());
     }
 
     public void handleTicker(Client client, Map<String, Object> message) {
@@ -115,22 +109,15 @@ public class Ndax extends io.github.ccxt.exchanges.Ndax {
     }
 
     /**
-     * @method
-     * @name ndax#watchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://apidoc.ndax.io/#subscribetrades
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof Trade ? (Trade) _el : new Trade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long omsId = this.safeInteger(this.options, "omsId", 1L);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -151,20 +138,20 @@ public class Ndax extends io.github.ccxt.exchanges.Ndax {
         request.put("i", requestId);
         request.put("n", name);
         request.put("o", this.json(payload));
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         io.github.ccxt.ws.ArrayCache trades = (this.<io.github.ccxt.ws.ArrayCache>watch(url, messageHash, message, messageHash, null)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolValue, limit);
         }
-        return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
     }
 
     public Map<String, Object> lastUpdateByMarket(List<Object> payload, Long marketIdIndex) {
         // Resolve once per market, after all of its rows have reached the cache.
         Map<String, Object> updates = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (payload).size()); i++) {
-            List<Object> row = (List<Object>) (Object) (this.safeList(payload, i, (List<Object>) null));
+            List<Object> row = this.safeList(payload, i, null);
             String marketId = this.safeString(row, marketIdIndex, "");
             if (!java.util.Objects.equals(marketId, "")) {
                 (updates).put(marketId, i);
@@ -174,7 +161,7 @@ public class Ndax extends io.github.ccxt.exchanges.Ndax {
     }
 
     public void handleTrades(Client client, Map<String, Object> message) {
-        List<Object> payload = (List<Object>) (Object) (this.safeList(message, "o", new ArrayList<Object>()));
+        List<Object> payload = this.safeList(message, "o", new ArrayList<Object>());
         //
         // initial snapshot
         //
@@ -218,24 +205,17 @@ public class Ndax extends io.github.ccxt.exchanges.Ndax {
     }
 
     /**
-     * @method
-     * @name ndax#watchOHLCV
      * @description watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://apidoc.ndax.io/#subscribeticker
-     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-     * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof OHLCV ? (OHLCV) _el : new OHLCV(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, params));
     }
 
-    private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters) {
+    private List<OHLCV> watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
         if (timeframe == null) { timeframe = "1m"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long omsId = this.safeInteger(this.options, "omsId", 1L);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -257,13 +237,13 @@ public class Ndax extends io.github.ccxt.exchanges.Ndax {
         request.put("i", requestId);
         request.put("n", name);
         request.put("o", this.json(payload));
-        Map<String, Object> message = this.extend(request, parameters);
+        Map<String, Object> message = this.extend(request, params);
         List<Object> ohlcv = (this.<List<Object>>watch(url, messageHash, message, messageHash, null)).join();
         Long limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(ohlcv, symbolValue, limit);
         }
-        return this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true);
+        return BaseExchange.toArray(this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true), OHLCV.class, OHLCV::new);
     }
 
     public void handleOHLCV(Client client, Map<String, Object> message) {
@@ -275,7 +255,7 @@ public class Ndax extends io.github.ccxt.exchanges.Ndax {
         //         "o": [[1608284160000,23113.52,23070.88,23075.76,23075.39,162.44964300,23075.38,23075.39,8,1608284100000]],
         //     }
         //
-        List<Object> payload = (List<Object>) (Object) (this.safeList(message, "o", new ArrayList<Object>()));
+        List<Object> payload = this.safeList(message, "o", new ArrayList<Object>());
         //
         //     [
         //         [
@@ -295,7 +275,7 @@ public class Ndax extends io.github.ccxt.exchanges.Ndax {
         Map<String, Object> updates = this.lastUpdateByMarket(payload, 8L);
         List<String> keys = new ArrayList<String>((this.timeframes).keySet());
         for (int i = 0; i < (int) ((long) (payload).size()); i++) {
-            List<Object> ohlcv = (List<Object>) (Object) (this.safeList(payload, i, (List<Object>) null));
+            List<Object> ohlcv = this.safeList(payload, i, null);
             String marketId = this.safeString(ohlcv, 8L);
             Map<String, Object> market = this.safeMarket(marketId, null, null, null);
             String symbol = this.safeString(market, "symbol", "");
@@ -320,7 +300,7 @@ public class Ndax extends io.github.ccxt.exchanges.Ndax {
                 io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp stored = (io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp) (((current) == null ? null : (current).get(timeframe)));
                 List<Object> candles = (List<Object>) (Object) (stored);
                 Long length = Long.valueOf((long) (candles).size());
-                List<Object> previous = (List<Object>) (Object) (this.safeList(candles, (java.util.Objects.requireNonNullElse(length, 0L).longValue() - 1L), parsed));
+                List<Object> previous = this.safeList(candles, (java.util.Objects.requireNonNullElse(length, 0L).longValue() - 1L), parsed);
                 Long previousTimestamp = this.safeInteger(previous, 0L);
                 if ((((((((length) != null && ((length).longValue() > (0L))))) && ((((previousTimestamp) != null))))) && ((java.util.Objects.equals(previousTimestamp, candleTimestamp))))) {
                     Double parsedHigh = this.safeFloat(ohlcv, 1L);
@@ -359,21 +339,15 @@ public class Ndax extends io.github.ccxt.exchanges.Ndax {
     }
 
     /**
-     * @method
-     * @name ndax#watchOrderBook
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://apidoc.ndax.io/#subscribelevel2
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Long omsId = this.safeInteger(this.options, "omsId", 1L);
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
@@ -403,10 +377,10 @@ public class Ndax extends io.github.ccxt.exchanges.Ndax {
         subscription.put("marketId", ((market) == null ? null : (market).get("id")));
         subscription.put("method", "handleOrderBookSubscription");
         subscription.put("limit", limitValue);
-        subscription.put("params", parameters);
-        Map<String, Object> message = this.extend(request, parameters);
+        subscription.put("params", params);
+        Map<String, Object> message = this.extend(request, params);
         io.github.ccxt.ws.WsOrderBook orderbook = (this.<io.github.ccxt.ws.WsOrderBook>watch(url, messageHash, message, messageHash, subscription)).join();
-        return (orderbook).limit();
+        return new OrderBook((orderbook).limit());
     }
 
     public void handleOrderBook(Client client, Map<String, Object> message) {
@@ -418,7 +392,7 @@ public class Ndax extends io.github.ccxt.exchanges.Ndax {
         //         "o": [[2,1,1608208308265,0,20782.49,1,25000,8,1,1]]
         //     }
         //
-        List<Object> payload = (List<Object>) (Object) (this.safeList(message, "o", new ArrayList<Object>()));
+        List<Object> payload = this.safeList(message, "o", new ArrayList<Object>());
         //
         //     [
         //         0,   // 0 MDUpdateId
@@ -433,7 +407,7 @@ public class Ndax extends io.github.ccxt.exchanges.Ndax {
         //         0,   // 9 Side
         //     ],
         //
-        List<Object> firstBidAsk = (List<Object>) (Object) (this.safeList(payload, 0L, new ArrayList<Object>()));
+        List<Object> firstBidAsk = this.safeList(payload, 0L, new ArrayList<Object>());
         String marketId = this.safeString(firstBidAsk, 7L);
         if (((marketId) == null)) {
             return;
@@ -450,13 +424,13 @@ public class Ndax extends io.github.ccxt.exchanges.Ndax {
     }
 
     public void handleBookDeltas(io.github.ccxt.ws.WsOrderBook orderbook, List<Object> payload) {
-        List<Object> firstBidAsk = (List<Object>) (Object) (this.safeList(payload, 0L, new ArrayList<Object>()));
+        List<Object> firstBidAsk = this.safeList(payload, 0L, new ArrayList<Object>());
         Map<String, Object> sides = orderbook;
         // seeded from the first entry so the locals keep a typed initializer (the loop re-reads it as a no-op)
         Long timestamp = this.safeInteger(firstBidAsk, 2L);
         Long nonce = this.safeInteger(firstBidAsk, 0L);
         for (int i = 0; i < (int) ((long) (payload).size()); i++) {
-            List<Object> bidask = (List<Object>) (Object) (this.safeList(payload, i, (List<Object>) null));
+            List<Object> bidask = this.safeList(payload, i, null);
             if (((timestamp) == null)) {
                 timestamp = this.safeInteger(bidask, 2L);
             } else {
@@ -507,7 +481,7 @@ public class Ndax extends io.github.ccxt.exchanges.Ndax {
         //         "o": [[1,1,1608204295901,0,20782.49,1,18200,8,1,0]]
         //     }
         //
-        List<Object> payload = (List<Object>) (Object) (this.safeList(message, "o", new ArrayList<Object>()));
+        List<Object> payload = this.safeList(message, "o", new ArrayList<Object>());
         //
         //     [
         //         [

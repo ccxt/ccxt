@@ -5564,7 +5564,7 @@ class okx extends Exchange {
             );
         }
         $clientOrderId = $this->safe_string($order, 'clOrdId');
-        if (($clientOrderId !== null) && (strlen($clientOrderId) < 1)) {
+        if (($clientOrderId !== null) && (mb_strlen($clientOrderId) < 1)) {
             $clientOrderId = null; // fix empty clientOrderId string
         }
         $stopLossPrice = $this->safe_number_2($order, 'slTriggerPx', 'slOrdPx');

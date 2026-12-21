@@ -2,8 +2,20 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
@@ -12,8 +24,8 @@ pub async fn testFetchTrades(mut exchange: Value, skippedProperties: Value, symb
     let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
     let symbol = symbol.as_str();
     let method = "fetchTrades";
-    let trades = crate::live_dispatch::dispatch(&mut exchange, "fetch_trades", vec![Value::from(symbol), Value::Null, Value::Int(12000i64)]).await;
-    crate::tests_support::shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), trades.clone()]);
+    let trades = live_dispatch::dispatch(&mut exchange, "fetch_trades", vec![Value::from(symbol), Value::Null, Value::Int(12000i64)]).await;
+    shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), trades.clone()]);
     let now = exchange.milliseconds();
     let isPublicTrade = true;
     for i in 0i64..(trades.len() as i64) {
@@ -22,39 +34,39 @@ pub async fn testFetchTrades(mut exchange: Value, skippedProperties: Value, symb
     let minTradesForBothSidesCheck = 99i64;
     if (!(skippedProperties.is_some_and(|d| d.contains_key("requireBothSides"))) && (((trades.len() as i64) as f64) > (minTradesForBothSidesCheck as f64))) {
         let grouped = exchange.group_by(trades.clone(), Value::Str("side".into()), &[]);
-        let msg = format!("{}{}", "Both sides of trades are not being returned, instead only one side is being returned. If this error happens consistently, then it might be an implementation issue", crate::tests_support::shared::log_template(&exchange, Value::from(method), trades.clone()));
+        let msg = format!("{}{}", "Both sides of trades are not being returned, instead only one side is being returned. If this error happens consistently, then it might be an implementation issue", shared::log_template(&exchange, Value::from(method), trades.clone()));
         assert!(grouped.as_map().is_some_and(|d| d.contains_key("buy")));
         assert!(grouped.as_map().is_some_and(|d| d.contains_key("sell")));
     }
     if !(skippedProperties.is_some_and(|d| d.contains_key("timestampSort"))) {
-        crate::tests_support::shared::assert_timestamp_order(&exchange, &[Value::from(method), Value::from(symbol), trades.clone()]);
+        shared::assert_timestamp_order(&exchange, &[Value::from(method), Value::from(symbol), trades.clone()]);
     }
     if (!(skippedProperties.is_some_and(|d| d.contains_key("side"))) && !(skippedProperties.is_some_and(|d| d.contains_key("sideSequence")))) {
         helperTestFetchTradesSideSequence(&exchange, skippedProperties, symbol, Some(method), match &trades { Value::Arr(a) => Some(a), _ => None }).await;
     }
     return Value::Bool(true);
 }
-async fn helperTestFetchTradesSideSequence(exchange: &Value, skippedProperties: Option<&ccxt::value::Dict>, symbol: Option<&str>, method: Option<&str>, trades: Option<&ccxt::value::List>) -> Value {
+async fn helperTestFetchTradesSideSequence(exchange: &Value, skippedProperties: Option<&Dict>, symbol: Option<&str>, method: Option<&str>, trades: Option<&List>) -> Value {
     let mut lastTs = Value::Null;
     let mut lastPrice = None;
     let mut lastSide = Value::Null;
     let mut lastTrade = Value::Null;
     for i in 0i64..(trades.map_or(0, |a| a.len()) as i64) {
-        let trade = if let Value::Dict(__d) = exchange.safe_dict(trades.map(|a| a.as_slice()).unwrap_or(&[]), Value::Int(i), &[Value::Map(indexmap::IndexMap::new())]) { __d } else { Default::default() };
-        let ts = trade.get("timestamp").unwrap_or(&ccxt::value::NULL);
+        let trade = if let Value::Dict(__d) = exchange.safe_dict(trades.map(|a| a.as_slice()).unwrap_or(&[]), Value::Int(i), &[Value::Map(IndexMap::new())]) { __d } else { Default::default() };
+        let ts = trade.get("timestamp").unwrap_or(&NULL);
         let price = exchange.safe_string_opt(&trade, "price", &[]);
-        let side = trade.get("side").unwrap_or(&ccxt::value::NULL);
+        let side = trade.get("side").unwrap_or(&NULL);
         let isSameTs = (ts == &lastTs);
-        let isSamePrice = ccxt::precise::Precise::stringEq(&price, &lastPrice);
+        let isSamePrice = Precise::stringEq(&price, &lastPrice);
         let isSameSide = (side == &lastSide);
-        if ((isSameTs && isSameSide) && !(crate::test_helpers::Truthy::truthy(&isSamePrice))) {
-            let pair = std::sync::Arc::new(indexmap::IndexMap::from([("previous".to_string(), lastTrade), ("current".to_string(), Value::from(&trade))]));
-            let priceIncreasing = ccxt::precise::Precise::stringGt(&price, &lastPrice);
-            let priceDecreasing = ccxt::precise::Precise::stringLt(&price, &lastPrice);
-            if crate::test_helpers::Truthy::truthy(&priceIncreasing) {
+        if ((isSameTs && isSameSide) && !(Truthy::truthy(&isSamePrice))) {
+            let pair = Arc::new(IndexMap::from([("previous".to_string(), lastTrade), ("current".to_string(), Value::from(&trade))]));
+            let priceIncreasing = Precise::stringGt(&price, &lastPrice);
+            let priceDecreasing = Precise::stringLt(&price, &lastPrice);
+            if Truthy::truthy(&priceIncreasing) {
                 assert!((side.as_str() == Some("buy")));
             } else {
-                if crate::test_helpers::Truthy::truthy(&priceDecreasing) {
+                if Truthy::truthy(&priceDecreasing) {
                     assert!((side.as_str() == Some("sell")));
                 }
             }

@@ -381,7 +381,7 @@ func (this *Cex) FetchCurrenciesAsync(optionalArgs ...any) <-chan AsyncResult[ma
 	go this.fetchCurrenciesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Cex) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *Cex) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -439,7 +439,6 @@ func (this *Cex) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], option
 	var currenciesIndexed map[string]any = this.IndexBy(dataCurrencies, "currency")
 	var data map[string]any = this.DeepExtend(currenciesIndexed, dataNetworks)
 	ch <- AsyncResult[map[string]any]{Value: this.ParseCurrencies(this.ToArray(data))}
-	return nil
 }
 
 func (this *Cex) ParseCurrency(rawCurrency any) map[string]any {
@@ -531,7 +530,7 @@ func (this *Cex) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncResult[[]Mar
 	go this.fetchMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Cex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
+func (this *Cex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -566,7 +565,6 @@ func (this *Cex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], option
 		data = []any{}
 	}
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ParseMarkets(data))}
-	return nil
 }
 
 func (this *Cex) ParseMarket(market any) map[string]any {
@@ -646,7 +644,7 @@ func (this *Cex) FetchTimeAsync(optionalArgs ...any) <-chan AsyncResult[*int64] 
 	go this.fetchTimeBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Cex) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...any) any {
+func (this *Cex) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -667,7 +665,6 @@ func (this *Cex) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...any)
 	data, _ := response["data"].(map[string]any)
 	var timestamp *int64 = this.SafeInteger(data, "timestamp")
 	ch <- AsyncResult[*int64]{Value: timestamp}
-	return nil
 }
 
 /**
@@ -684,7 +681,7 @@ func (this *Cex) FetchTickerAsync(symbol string, optionalArgs ...any) <-chan Asy
 	go this.fetchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Cex) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) any {
+func (this *Cex) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -701,7 +698,6 @@ func (this *Cex) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, opt
 	var response map[string]Ticker = r1.Value
 	var ticker Ticker = response[symbol]
 	ch <- AsyncResult[Ticker]{Value: ticker}
-	return nil
 }
 
 /**
@@ -718,7 +714,7 @@ func (this *Cex) FetchTickersAsync(optionalArgs ...any) <-chan AsyncResult[map[s
 	go this.fetchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Cex) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
+func (this *Cex) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -769,7 +765,6 @@ func (this *Cex) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], option
 		data = map[string]any{}
 	}
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(data, symbols))}
-	return nil
 }
 
 func (this *Cex) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
@@ -816,7 +811,7 @@ func (this *Cex) FetchTradesAsync(symbol string, since *int64, limit *int64, par
 	go this.fetchTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Cex) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) any {
+func (this *Cex) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -865,7 +860,6 @@ func (this *Cex) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, si
 	data, _ := response["data"].(map[string]any)
 	trades, _ := data["trades"].([]any)
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(trades, market, since, limit))}
-	return nil
 }
 
 func (this *Cex) ParseTrade(trade any, optionalArgs ...any) Trade {
@@ -916,7 +910,7 @@ func (this *Cex) FetchOrderBookAsync(symbol string, optionalArgs ...any) <-chan 
 	go this.fetchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Cex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) any {
+func (this *Cex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -959,7 +953,6 @@ func (this *Cex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol strin
 	}
 	var timestamp *int64 = this.SafeInteger(orderBook, "timestamp")
 	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(this.ParseOrderBook(orderBook, market["symbol"], timestamp))}
-	return nil
 }
 
 /**
@@ -980,7 +973,7 @@ func (this *Cex) FetchOHLCVAsync(symbol string, timeframe *string, since *int64,
 	go this.fetchOHLCVBody(ch, symbol, timeframe, since, limit, params)
 	return ch
 }
-func (this *Cex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Cex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if timeframe == nil {
@@ -1022,7 +1015,7 @@ func (this *Cex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, tim
 		panic(ArgumentsRequired(this.Id + " fetchOHLCV requires a limit parameter when fetching candles with since or until"))
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	r1 := <-this.PublicPostGetCandles(this.Extend(request, paramsUntil))
 	if r1.Err != nil {
@@ -1051,7 +1044,6 @@ func (this *Cex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, tim
 		data = []any{}
 	}
 	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(data, market, *timeframe, since, limit, false))}
-	return nil
 }
 
 func (this *Cex) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
@@ -1071,7 +1063,7 @@ func (this *Cex) FetchTradingFeesAsync(optionalArgs ...any) <-chan AsyncResult[m
 	go this.fetchTradingFeesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Cex) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingFeeInterface], optionalArgs ...any) any {
+func (this *Cex) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingFeeInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1102,7 +1094,6 @@ func (this *Cex) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingFeeI
 		fees = map[string]any{}
 	}
 	ch <- AsyncResult[map[string]TradingFeeInterface]{Value: TradingFeeInterfaceMapFromMap(this.ParseTradingFees(fees, true))}
-	return nil
 }
 
 func (this *Cex) ParseTradingFees(response map[string]any, useKeyAsId bool) map[string]any {
@@ -1157,7 +1148,7 @@ func (this *Cex) FetchAccountsAsync(optionalArgs ...any) <-chan AsyncResult[[]Ac
 	go this.fetchAccountsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Cex) fetchAccountsBody(ch chan AsyncResult[[]Account], optionalArgs ...any) any {
+func (this *Cex) fetchAccountsBody(ch chan AsyncResult[[]Account], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1199,7 +1190,6 @@ func (this *Cex) fetchAccountsBody(ch chan AsyncResult[[]Account], optionalArgs 
 	}
 	var arrays []any = this.ToArray(balances)
 	ch <- AsyncResult[[]Account]{Value: AccountsFromList(this.ParseAccounts(arrays, params))}
-	return nil
 }
 
 func (this *Cex) ParseAccount(account map[string]any) map[string]any {
@@ -1226,7 +1216,7 @@ func (this *Cex) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncResult[Balan
 	go this.fetchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Cex) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) any {
+func (this *Cex) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1287,7 +1277,6 @@ func (this *Cex) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ..
 		accountBalance = dict2
 	}
 	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalance(accountBalance))}
-	return nil
 }
 
 func (this *Cex) ParseBalance(response map[string]any) map[string]any {
@@ -1333,7 +1322,7 @@ func (this *Cex) FetchOrdersByStatusAsync(status string, optionalArgs ...any) <-
 	go this.fetchOrdersByStatusBody(ch, status, optionalArgs...)
 	return ch
 }
-func (this *Cex) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], status string, optionalArgs ...any) any {
+func (this *Cex) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], status string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -1357,17 +1346,21 @@ func (this *Cex) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], status st
 		request["pair"] = market["id"]
 	}
 	if limit != nil {
-		request["pageSize"] = limit
+		request["pageSize"] = *limit
 	}
 	if since != nil {
-		request["serverCreateTimestampFrom"] = since
+		request["serverCreateTimestampFrom"] = *since
 	} else if isClosedOrders {
 		// exchange requires a `since` parameter for closed orders, so set default to allowed 365
 		request["serverCreateTimestampFrom"] = this.Milliseconds() - 364*24*60*60*1000
 	}
 	until, paramsUntil := this.HandleParamInteger2(params, "until", "till")
 	if until != nil {
-		request["serverCreateTimestampTo"] = until
+		if until != nil {
+			request["serverCreateTimestampTo"] = *until
+		} else {
+			request["serverCreateTimestampTo"] = nil
+		}
 	}
 	r1 := <-this.PrivatePostGetMyOrders(this.Extend(request, paramsUntil))
 	if r1.Err != nil {
@@ -1416,7 +1409,6 @@ func (this *Cex) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], status st
 	//
 	data, _ := response["data"].([]any)
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(data, market, since, limit))}
-	return nil
 }
 
 /**
@@ -1435,7 +1427,7 @@ func (this *Cex) FetchClosedOrdersAsync(symbol *string, since *int64, limit *int
 	go this.fetchClosedOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Cex) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Cex) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1446,7 +1438,6 @@ func (this *Cex) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *str
 		panic(r.Err)
 	}
 	ch <- AsyncResult[[]Order]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -1465,7 +1456,7 @@ func (this *Cex) FetchOpenOrdersAsync(symbol *string, since *int64, limit *int64
 	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Cex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Cex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
@@ -1476,7 +1467,6 @@ func (this *Cex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *strin
 		panic(r.Err)
 	}
 	ch <- AsyncResult[[]Order]{Value: r.Value}
-	return nil
 }
 
 /**
@@ -1494,7 +1484,7 @@ func (this *Cex) FetchOpenOrderAsync(id string, optionalArgs ...any) <-chan Asyn
 	go this.fetchOpenOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Cex) fetchOpenOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Cex) fetchOpenOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -1519,7 +1509,6 @@ func (this *Cex) fetchOpenOrderBody(ch chan AsyncResult[Order], id string, optio
 	}
 	var order Order = row1
 	ch <- AsyncResult[Order]{Value: order}
-	return nil
 }
 
 /**
@@ -1537,7 +1526,7 @@ func (this *Cex) FetchClosedOrderAsync(id string, optionalArgs ...any) <-chan As
 	go this.fetchClosedOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Cex) fetchClosedOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Cex) fetchClosedOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -1562,7 +1551,6 @@ func (this *Cex) fetchClosedOrderBody(ch chan AsyncResult[Order], id string, opt
 	}
 	var order Order = row1
 	ch <- AsyncResult[Order]{Value: order}
-	return nil
 }
 
 func (this *Cex) ParseOrderStatus(status *string) *string {
@@ -1628,8 +1616,12 @@ func (this *Cex) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	if feeAmount != nil {
 		var currencyId *string = this.SafeString(order, "feeCurrency")
 		var feeCode *string = this.SafeCurrencyCode(currencyId)
-		fee["currency"] = feeCode
-		fee["cost"] = feeAmount
+		if feeCode != nil {
+			fee["currency"] = *feeCode
+		} else {
+			fee["currency"] = nil
+		}
+		fee["cost"] = *feeAmount
 	}
 	var timestamp *int64 = this.SafeInteger(order, "serverCreateTimestamp")
 	var requestedBase *float64 = this.SafeNumber(order, "requestedAmountCcy1")
@@ -1682,7 +1674,7 @@ func (this *Cex) CreateOrderAsync(symbol string, typeVar string, side string, am
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Cex) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Cex) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -1712,12 +1704,20 @@ func (this *Cex) createOrderBody(ch chan AsyncResult[Order], symbol string, type
 	timeInForce, paramsTimeInForce := this.HandleOptionStringAndParams(paramsAccountId, "createOrder", "timeInForce", "GTC")
 	if typeVar == "limit" {
 		request["price"] = this.PriceToPrecision(&symbol, price)
-		request["timeInForce"] = timeInForce
+		if timeInForce != nil {
+			request["timeInForce"] = *timeInForce
+		} else {
+			request["timeInForce"] = nil
+		}
 	}
 	triggerPrice, paramsTriggerPrice := this.HandleParamString(paramsTimeInForce, "triggerPrice")
 	if triggerPrice != nil {
 		request["type"] = "Stop Limit"
-		request["stopPrice"] = triggerPrice
+		if triggerPrice != nil {
+			request["stopPrice"] = *triggerPrice
+		} else {
+			request["stopPrice"] = nil
+		}
 	}
 	r1 := <-this.PrivatePostDoMyNewOrder(this.Extend(request, paramsTriggerPrice))
 	if r1.Err != nil {
@@ -1777,7 +1777,6 @@ func (this *Cex) createOrderBody(ch chan AsyncResult[Order], symbol string, type
 		data = map[string]any{}
 	}
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(data, market)}
-	return nil
 }
 
 /**
@@ -1795,7 +1794,7 @@ func (this *Cex) CancelOrderAsync(id string, optionalArgs ...any) <-chan AsyncRe
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Cex) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Cex) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -1823,7 +1822,6 @@ func (this *Cex) cancelOrderBody(ch chan AsyncResult[Order], id string, optional
 		data = map[string]any{}
 	}
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(data)}
-	return nil
 }
 
 /**
@@ -1840,7 +1838,7 @@ func (this *Cex) CancelAllOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]
 	go this.cancelAllOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Cex) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Cex) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -1875,7 +1873,6 @@ func (this *Cex) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs 
 		})
 	}
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(orders))}
-	return nil
 }
 
 /**
@@ -1895,7 +1892,7 @@ func (this *Cex) FetchLedgerAsync(optionalArgs ...any) <-chan AsyncResult[[]Ledg
 	go this.fetchLedgerBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Cex) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalArgs ...any) any {
+func (this *Cex) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -1915,14 +1912,18 @@ func (this *Cex) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalArg
 		request["currency"] = currency["id"]
 	}
 	if since != nil {
-		request["dateFrom"] = since
+		request["dateFrom"] = *since
 	}
 	if limit != nil {
-		request["pageSize"] = limit
+		request["pageSize"] = *limit
 	}
 	until, paramsUntil := this.HandleParamInteger2(params, "until", "till")
 	if until != nil {
-		request["dateTo"] = until
+		if until != nil {
+			request["dateTo"] = *until
+		} else {
+			request["dateTo"] = nil
+		}
 	}
 	r1 := <-this.PrivatePostGetMyTransactionHistory(this.Extend(request, paramsUntil))
 	if r1.Err != nil {
@@ -1949,7 +1950,6 @@ func (this *Cex) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalArg
 		data = []any{}
 	}
 	ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(this.ParseLedger(data, currency, since, limit))}
-	return nil
 }
 
 func (this *Cex) ParseLedgerEntry(item map[string]any, optionalArgs ...any) LedgerEntry {
@@ -2014,7 +2014,7 @@ func (this *Cex) FetchDepositsWithdrawalsAsync(optionalArgs ...any) <-chan Async
 	go this.fetchDepositsWithdrawalsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Cex) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
+func (this *Cex) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -2033,14 +2033,18 @@ func (this *Cex) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Transaction]
 		currency = this.Currency(code)
 	}
 	if since != nil {
-		request["dateFrom"] = since
+		request["dateFrom"] = *since
 	}
 	if limit != nil {
-		request["pageSize"] = limit
+		request["pageSize"] = *limit
 	}
 	until, paramsUntil := this.HandleParamInteger2(params, "until", "till")
 	if until != nil {
-		request["dateTo"] = until
+		if until != nil {
+			request["dateTo"] = *until
+		} else {
+			request["dateTo"] = nil
+		}
 	}
 	r1 := <-this.PrivatePostGetMyFundingHistory(this.Extend(request, paramsUntil))
 	if r1.Err != nil {
@@ -2067,7 +2071,6 @@ func (this *Cex) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Transaction]
 	//
 	data, _ := response["data"].([]any)
 	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(data, currency, since, limit))}
-	return nil
 }
 
 func (this *Cex) ParseTransaction(transaction map[string]any, optionalArgs ...any) Transaction {
@@ -2136,7 +2139,7 @@ func (this *Cex) TransferAsync(code string, amount float64, fromAccount string, 
 	go this.transferBody(ch, code, amount, fromAccount, toAccount, optionalArgs...)
 	return ch
 }
-func (this *Cex) transferBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) any {
+func (this *Cex) transferBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2162,7 +2165,6 @@ func (this *Cex) transferBody(ch chan AsyncResult[TransferEntry], code string, a
 		transfer["toAccount"] = toAccount
 	}
 	ch <- AsyncResult[TransferEntry]{Value: TransferEntryFromMap(transfer)}
-	return nil
 }
 
 func (this *Cex) TransferBetweenMainAndSubAccountAsync(code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) <-chan AsyncResult[TransferEntry] {
@@ -2170,7 +2172,7 @@ func (this *Cex) TransferBetweenMainAndSubAccountAsync(code string, amount float
 	go this.transferBetweenMainAndSubAccountBody(ch, code, amount, fromAccount, toAccount, optionalArgs...)
 	return ch
 }
-func (this *Cex) transferBetweenMainAndSubAccountBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) any {
+func (this *Cex) transferBetweenMainAndSubAccountBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2230,7 +2232,6 @@ func (this *Cex) transferBetweenMainAndSubAccountBody(ch chan AsyncResult[Transf
 		data = map[string]any{}
 	}
 	ch <- AsyncResult[TransferEntry]{Value: this.ParseTransfer(data, currency)}
-	return nil
 }
 
 func (this *Cex) TransferBetweenSubAccountsAsync(code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) <-chan AsyncResult[TransferEntry] {
@@ -2238,7 +2239,7 @@ func (this *Cex) TransferBetweenSubAccountsAsync(code string, amount float64, fr
 	go this.transferBetweenSubAccountsBody(ch, code, amount, fromAccount, toAccount, optionalArgs...)
 	return ch
 }
-func (this *Cex) transferBetweenSubAccountsBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) any {
+func (this *Cex) transferBetweenSubAccountsBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2273,7 +2274,6 @@ func (this *Cex) transferBetweenSubAccountsBody(ch chan AsyncResult[TransferEntr
 		data = map[string]any{}
 	}
 	ch <- AsyncResult[TransferEntry]{Value: this.ParseTransfer(data, currency)}
-	return nil
 }
 
 func (this *Cex) ParseTransfer(transfer map[string]any, optionalArgs ...any) TransferEntry {
@@ -2330,7 +2330,7 @@ func (this *Cex) FetchDepositAddressAsync(code string, optionalArgs ...any) <-ch
 	go this.fetchDepositAddressBody(ch, code, optionalArgs...)
 	return ch
 }
-func (this *Cex) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], code string, optionalArgs ...any) any {
+func (this *Cex) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], code string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2372,7 +2372,6 @@ func (this *Cex) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], co
 		data = map[string]any{}
 	}
 	ch <- AsyncResult[DepositAddress]{Value: this.ParseDepositAddress(data, currency)}
-	return nil
 }
 
 func (this *Cex) ParseDepositAddress(depositAddress map[string]any, optionalArgs ...any) DepositAddress {

@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::modetrade::Modetrade;
 use crate::exchange::ExchangeRuntime;
 
@@ -713,7 +714,7 @@ impl Modetrade {
     }
 
     /// Auto-generated wrapper for the `v1PrivateDeleteOrders` implicit endpoint.
-    pub async fn v1_private_delete_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn v1_private_delete_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("v1_private_delete_orders", optional_args).await
     }
 

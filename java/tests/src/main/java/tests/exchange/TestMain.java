@@ -706,7 +706,7 @@ public class TestMain extends BaseTest {
                 // volumes denominated in different quote currencies are not) and keeps a
                 // per-exchange `preferredSpotSymbol`/`preferredSwapSymbol` meaningful.
                 Object defaultSymbol = (defaultSymbols == null || 0 >= ((List<?>) defaultSymbols).size() ? null : ((List<?>) defaultSymbols).get(0));
-                Object defaultMarket = exchange.safeDict(exchange.markets, defaultSymbol, (Map<String, Object>) null);
+                Object defaultMarket = exchange.safeDict(exchange.markets, defaultSymbol, null);
                 if (Objects.isNull(defaultMarket)) {
                     return defaultSymbols;
                 }
@@ -741,7 +741,7 @@ public class TestMain extends BaseTest {
                 List<String> tickerSymbols = new ArrayList<>(tickersDict.keySet());
                 for (int i = 0; i < tickerSymbols.size(); i += 1) {
                     String tickerSymbol = (tickerSymbols == null || i < 0 || i >= tickerSymbols.size() ? null : tickerSymbols.get(i));
-                    Object market = exchange.safeDict(exchange.markets, tickerSymbol, (Map<String, Object>) null);
+                    Object market = exchange.safeDict(exchange.markets, tickerSymbol, null);
                     if (!Objects.isNull(market)) {
                         // exchanges keep returning tickers for delisted markets, and those
                         // never push a websocket update at all, so skip inactive markets
@@ -1098,7 +1098,7 @@ public class TestMain extends BaseTest {
         Assert(Objects.equals(exchange.isDictionary(event), true), ((exchange.id + " event should be a dict") + logText));
         Assert(!Objects.isNull(exchange.safeString(event, "id")), ((exchange.id + " event missing id") + logText));
         Assert(!Objects.isNull(exchange.safeString(event, "event")), ((exchange.id + " event missing the unified event handle") + logText));
-        Object markets = exchange.safeList(event, "markets", (List<Object>) null);
+        Object markets = exchange.safeList(event, "markets", null);
         Assert(!Objects.isNull(markets), ((exchange.id + " event missing markets") + logText));
         int marketsLength = ((List<?>) markets).size();
         Assert(Objects.isNull(exchange.safeString(event, "symbol")), ((exchange.id + " event must not carry the deprecated symbol key") + logText));
@@ -1108,7 +1108,7 @@ public class TestMain extends BaseTest {
             Assert(!Objects.isNull(exchange.safeString(market, "market")), ((exchange.id + " event market missing the unified market handle") + logText));
             // 'symbol' is deprecated on prediction structures — the unified 'market' handle is the identity
             Assert(Objects.isNull(exchange.safeString(market, "symbol")), ((exchange.id + " event market must not carry the deprecated symbol key") + logText));
-            Object outcomes = exchange.safeList(market, "outcomes", (List<Object>) null);
+            Object outcomes = exchange.safeList(market, "outcomes", null);
             Assert(!Objects.isNull(outcomes), ((exchange.id + " event market missing outcomes") + logText));
             int outcomesLength = ((List<?>) outcomes).size();
             for (int j = 0; j < outcomesLength; j += 1) {
@@ -1931,7 +1931,7 @@ public class TestMain extends BaseTest {
         if ((((((!Objects.isNull(entryMargin) && !Objects.isNull(entryPrice)) && !Objects.isNull(liquidationPrice)) && !Objects.isNull(contracts)) && !Objects.isNull(contractSize)) && !Objects.isNull(maintenanceMargin))) {
             if (((((((((Number) entryMargin).doubleValue() > 0) && (entryPrice > 0)) && (liquidationPrice > 0)) && (contracts > 0)) && (contractSize > 0)) && (maintenanceMargin > 0))) {
                 String symbol = exchange.safeString(entry, "symbol");
-                Object market = (!Objects.isNull(symbol) ? exchange.safeDict(exchange.markets, symbol, (Map<String, Object>) null) : null);
+                Object market = (!Objects.isNull(symbol) ? exchange.safeDict(exchange.markets, symbol, null) : null);
                 boolean isInverse = (!Objects.isNull(market) && Boolean.TRUE.equals(exchange.safeBool(market, "inverse", false)));
                 Object priceDiff = 0;
                 if (isInverse) {
@@ -1998,7 +1998,7 @@ public class TestMain extends BaseTest {
                     dump("[INFO] STATIC REQUEST TEST:", method, ":", (data == null ? null : data.get("description")));
                 }
                 try {
-                    Object inputArgs = exchange.safeList(data, "input", (List<Object>) null);
+                    Object inputArgs = exchange.safeList(data, "input", null);
                     if (!(isSync())) {
                         callExchangeMethodDynamically(exchange, method, TestMain.this.sanitizeDataInput(((List<Object>) inputArgs))).join();
                     } else {
@@ -2022,7 +2022,7 @@ public class TestMain extends BaseTest {
                     // fixture can pin one auth header without freezing the whole header set. this is the
                     // only cross-language assertion on header *names*, which the php transpiler can
                     // silently corrupt when a header literal contains a local/parameter name of sign ()
-                    Object storedHeaders = exchange.safeDict(data, "headers", (Map<String, Object>) null);
+                    Object storedHeaders = exchange.safeDict(data, "headers", null);
                     if (!Objects.isNull(storedHeaders)) {
                         Object sentHeaders = (!Objects.isNull(exchange.last_request_headers) ? exchange.last_request_headers : new HashMap<String, Object>());
                         List<String> storedHeaderKeys = new ArrayList<>(((Map<String, Object>) storedHeaders).keySet());
@@ -2054,7 +2054,7 @@ public class TestMain extends BaseTest {
                 // 'httpResponseByUrl' serves a body per url fragment for methods that call several
                 // endpoints; the typed ports narrow each body to the shape its api leaf declares,
                 // so one shared 'httpResponse' cannot cover two differently-shaped endpoints
-                Object responsesByUrl = exchange.safeDict(data, "httpResponseByUrl", (Map<String, Object>) null);
+                Object responsesByUrl = exchange.safeDict(data, "httpResponseByUrl", null);
                 BaseExchange mockedExchange = exchange;
                 if (!Objects.isNull(responsesByUrl)) {
                     mockedExchange = setFetchResponseByUrl(exchange, responsesByUrl);
@@ -2065,7 +2065,7 @@ public class TestMain extends BaseTest {
                     dump("[INFO] STATIC RESPONSE TEST:", method, ":", (data == null ? null : data.get("description")));
                 }
                 try {
-                    Object inputArgs = exchange.safeList(data, "input", (List<Object>) null);
+                    Object inputArgs = exchange.safeList(data, "input", null);
                     if (!(isSync())) {
                         Object unifiedResult = callExchangeMethodDynamically(exchange, method, TestMain.this.sanitizeDataInput(((List<Object>) inputArgs))).join();
                         TestMain.this.AssertStaticResponseOutput(mockedExchange, skipKeys, unifiedResult, expectedResult);
@@ -2194,7 +2194,7 @@ public class TestMain extends BaseTest {
     public void AssertWsSentMessages(BaseExchange exchange, String url, Map<String, Object> data) {
         // the ws analog of the static request tests: assert the frames the
         // watch method sent over the mocked transport (subscribe requests etc)
-        Object expectedSent = exchange.safeList(data, "sentMessages", (List<Object>) null);
+        Object expectedSent = exchange.safeList(data, "sentMessages", null);
         if (Objects.isNull(expectedSent)) {
             return;
         }
@@ -2226,8 +2226,8 @@ public class TestMain extends BaseTest {
                 }
                 try {
                     Object messages = exchange.safeList(data, "messages", new ArrayList<Object>());
-                    Object input = TestMain.this.sanitizeDataInput(((List<Object>) exchange.safeList(data, "input", (List<Object>) null)));
-                    Object expectedResults = exchange.safeList(data, "parsedResponses", (List<Object>) null);
+                    Object input = TestMain.this.sanitizeDataInput(((List<Object>) exchange.safeList(data, "input", null)));
+                    Object expectedResults = exchange.safeList(data, "parsedResponses", null);
                     if (!Objects.isNull(expectedResults)) {
                         // 'parsedResponses' asserts one result per successive watch
                         // resolution (e.g. an order going from open to closed)
@@ -2478,10 +2478,10 @@ public class TestMain extends BaseTest {
                 // c# to string requirement
                 exchange.walletAddress = String.valueOf(walletAddress);
             }
-            Object accounts = exchange.safeList(exchangeData, "accounts", (List<Object>) null);
+            Object accounts = exchange.safeList(exchangeData, "accounts", null);
             if ((!Objects.isNull(accounts) && !Objects.isNull(accounts))) {
                 // the field is a List<object>: assign the call, not the untyped local
-                exchange.accounts = exchange.safeList(exchangeData, "accounts", (List<Object>) null);
+                exchange.accounts = exchange.safeList(exchangeData, "accounts", null);
             }
             // exchange.options = exchange.deepExtend (exchange.options, globalOptions); // custom options to be used in the tests
             exchange.extendExchangeOptions(globalOptions);
@@ -4097,10 +4097,10 @@ public class TestMain extends BaseTest {
                 mapLiteral1.put("subaccount_id", 1234);
                 mapLiteral1.put("max_fee", 10);
                 mapLiteral1.put("deriveWalletAddress", "0x0ad42b8e602c2d3d475ae52d678cf63d84ab2749");
-                Map<String, Object> parameters = mapLiteral1;
+                Map<String, Object> params = mapLiteral1;
                 exchange.walletAddress = "0x0ad42b8e602c2d3d475ae52d678cf63d84ab2749";
                 exchange.privateKey = "0x7b77bb7b20e92bbb85f2a22b330b896959229a5790e35f2f290922de3fb22ad5";
-                exchange.createOrder("LBTC/USDC", "limit", "sell", (double) 0.01, (double) 3000, parameters).join();
+                exchange.createOrder("LBTC/USDC", "limit", "sell", (double) 0.01, (double) 3000, params).join();
             } catch (Exception e) {
                 request = JsonHelper.deserialize(((String) exchange.last_request_body));
             }

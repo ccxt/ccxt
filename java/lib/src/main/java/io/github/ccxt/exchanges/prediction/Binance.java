@@ -24,7 +24,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Binance extends BinanceApi {
     public Binance() {
@@ -44,33 +43,29 @@ public class Binance extends BinanceApi {
     }
 
     /**
-     * @method
-     * @name binance#fetchMarkets
      * @description fetches binance prediction markets; with a query it resolves the query via the search endpoint and returns the matched topics' markets, otherwise it pages the market listing
      * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/market-data
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.query] a single search query resolved against the market search endpoint
      * @param {string[]} [params.queries] multiple search queries (alternative to query)
      * @param {string} [params.l1Category] filter the listing by a level-1 category id (see the category/list endpoint)
      * @param {string} [params.l2Category] filter the listing by a level-2 category id
      * @param {int} [params.limit] for an unscoped listing (no query), the max number of topics to collect (defaults to options.maxFetchMarketsLimit, 200)
-     * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
     }
 
-    private List<Object> fetchMarketsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<String> queries = (List<String>) (Object) (this.parseSearchQueries(parameters));
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<String> queries = (List<String>) (Object) (this.parseSearchQueries(params));
         Long queriesLength = Long.valueOf((long) (queries).size());
         if (((queriesLength) != null && ((queriesLength).longValue() > (0L)))) {
-            Map<String, Object> eventParams = this.omit(parameters, new ArrayList<String>(Arrays.asList("limit")));
+            Map<String, Object> eventParams = this.omit(params, new ArrayList<String>(Arrays.asList("limit")));
             List<Object> events = (List<Object>) (Object) ((this.fetchEvents(eventParams)).join());
             Long eventsLength = Long.valueOf((long) (events).size());
             List<Object> queryMarkets = new ArrayList<Object>();
             for (int ei = 0; ei < java.util.Objects.requireNonNullElse(eventsLength, 0L).intValue(); ei++) {
-                List<Object> eventMarkets = (List<Object>) (Object) (this.safeList(((events) == null || (ei) < 0 || (ei) >= (events).size() ? null : (events).get(ei)), "markets", new ArrayList<Object>()));
+                List<Object> eventMarkets = this.safeList(((events) == null || (ei) < 0 || (ei) >= (events).size() ? null : (events).get(ei)), "markets", new ArrayList<Object>());
                 Long eventMarketsLength = Long.valueOf((long) (eventMarkets).size());
                 for (int mi = 0; mi < java.util.Objects.requireNonNullElse(eventMarketsLength, 0L).intValue(); mi++) {
                     (queryMarkets).add(((eventMarkets) == null || (mi) < 0 || (mi) >= (eventMarkets).size() ? null : (eventMarkets).get(mi)));
@@ -78,8 +73,8 @@ public class Binance extends BinanceApi {
             }
             return queryMarkets;
         }
-        Long maxMarkets = this.safeInteger(parameters, "limit", this.safeInteger(this.options, "maxFetchMarketsLimit", 200L));
-        Map<String, Object> rest = this.omit(parameters, new ArrayList<String>(Arrays.asList("query", "queries", "limit")));
+        Long maxMarkets = this.safeInteger(params, "limit", this.safeInteger(this.options, "maxFetchMarketsLimit", 200L));
+        Map<String, Object> rest = this.omit(params, new ArrayList<String>(Arrays.asList("query", "queries", "limit")));
         List<Object> rawTopics = (this.fetchRawTopics(maxMarkets, rest)).join();
         List<Object> parsedEvents = new ArrayList<Object>();
         List<Object> flatMarkets = new ArrayList<Object>();
@@ -87,7 +82,7 @@ public class Binance extends BinanceApi {
         for (int i = 0; i < java.util.Objects.requireNonNullElse(rawTopicsLength, 0L).intValue(); i++) {
             Map<String, Object> parsedEvent = this.parseEvent(this.extend(new HashMap<String, Object>(), ((rawTopics) == null || (i) < 0 || (i) >= (rawTopics).size() ? null : (rawTopics).get(i))));
             (parsedEvents).add(parsedEvent);
-            List<Object> eventMarkets2 = (List<Object>) (Object) (this.safeList(parsedEvent, "markets", new ArrayList<Object>()));
+            List<Object> eventMarkets2 = this.safeList(parsedEvent, "markets", new ArrayList<Object>());
             Long eventMarketsLength2 = Long.valueOf((long) (eventMarkets2).size());
             for (int mi2 = 0; mi2 < java.util.Objects.requireNonNullElse(eventMarketsLength2, 0L).intValue(); mi2++) {
                 (flatMarkets).add(((eventMarkets2) == null || (mi2) < 0 || (mi2) >= (eventMarkets2).size() ? null : (eventMarkets2).get(mi2)));
@@ -98,9 +93,6 @@ public class Binance extends BinanceApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name binance#fetchRawTopics
      * @description pages the market/list endpoint and returns up to `maxTopics` raw market topics
      * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/market-data#list-prediction-markets
      * @param {int} maxTopics stop collecting once this many topics are gathered
@@ -168,7 +160,7 @@ public class Binance extends BinanceApi {
             //         "hasMore": true
             //     }
             //
-            List<Object> pageTopics = (List<Object>) (Object) (this.safeList(response, "marketTopics", new ArrayList<Object>()));
+            List<Object> pageTopics = this.safeList(response, "marketTopics", new ArrayList<Object>());
             Long pageTopicsLength = Long.valueOf((long) (pageTopics).size());
             for (int i = 0; i < java.util.Objects.requireNonNullElse(pageTopicsLength, 0L).intValue(); i++) {
                 (collected).add(((pageTopics) == null || (i) < 0 || (i) >= (pageTopics).size() ? null : (pageTopics).get(i)));
@@ -183,29 +175,23 @@ public class Binance extends BinanceApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name binance#fetchRawTopicDetail
      * @description fetches a single raw market topic (with nested markets and outcome tokens) by its id
      * @param {string} topicId the marketTopicId
      * @param {object} [params] extra params forwarded verbatim to the detail endpoint
      * @returns {object} the raw market topic object
      */
-    public CompletableFuture<Map<String, Object>> fetchRawTopicDetail(String topicId, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchRawTopicDetailCore(topicId, parameters));
+    public CompletableFuture<Map<String, Object>> fetchRawTopicDetail(String topicId, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchRawTopicDetailCore(topicId, params));
     }
 
-    private Map<String, Object> fetchRawTopicDetailCore(String topicId, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private Map<String, Object> fetchRawTopicDetailCore(String topicId, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("marketTopicId", topicId);
-        return (this.sapiPrivateGetMarketDetail(this.extend(request, parameters))).join();
+        return (this.sapiPrivateGetMarketDetail(this.extend(request, params))).join();
     }
 
     /**
-     * @ignore
-     * @method
-     * @name binance#completeRawTopics
      * @description ensures each raw topic carries fully-populated nested markets (with outcome token ids), fetching the topic detail when the listing/search payload omitted them
      * @param {object[]} rawTopics raw market topic objects
      * @returns {object[]} raw market topic objects with usable nested markets
@@ -219,12 +205,12 @@ public class Binance extends BinanceApi {
         Long rawTopicsLength = Long.valueOf((long) (rawTopics).size());
         for (int i = 0; i < java.util.Objects.requireNonNullElse(rawTopicsLength, 0L).intValue(); i++) {
             Object rawTopic = ((rawTopics) == null || (i) < 0 || (i) >= (rawTopics).size() ? null : (rawTopics).get(i));
-            List<Object> rawMarkets = (List<Object>) (Object) (this.safeList(rawTopic, "markets", new ArrayList<Object>()));
+            List<Object> rawMarkets = this.safeList(rawTopic, "markets", new ArrayList<Object>());
             Long rawMarketsLength = Long.valueOf((long) (rawMarkets).size());
             Boolean hasOutcomes = false;
             if (((rawMarketsLength) != null && ((rawMarketsLength).longValue() > (0L)))) {
                 Map<String, Object> firstMarket = this.safeDict(rawMarkets, 0L, new HashMap<String, Object>());
-                List<Object> firstOutcomes = (List<Object>) (Object) (this.safeList(firstMarket, "outcomes", new ArrayList<Object>()));
+                List<Object> firstOutcomes = this.safeList(firstMarket, "outcomes", new ArrayList<Object>());
                 Long firstOutcomesLength = Long.valueOf((long) (firstOutcomes).size());
                 hasOutcomes = (((firstOutcomesLength) != null && ((firstOutcomesLength).longValue() > (0L))));
             }
@@ -242,11 +228,8 @@ public class Binance extends BinanceApi {
     }
 
     /**
-     * @method
-     * @name binance#fetchEvents
      * @description fetches prediction-market events (market topics); the call must be scoped by query/queries/tags, eventId, or an l1Category/l2Category listing filter
      * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/market-data
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.query] a free-text search resolved against the semantic market search endpoint
      * @param {string[]} [params.queries] multiple free-text searches (alternative to query)
      * @param {string[]} [params.tags] treated as additional free-text searches (binance has no tag taxonomy)
@@ -258,23 +241,22 @@ public class Binance extends BinanceApi {
      * @param {string} [params.status] 'active' | 'closed' | 'all' (client-side)
      * @param {string} [params.sortBy] sort events by server side ('RECOMMENDED' | 'VOLUME' | 'PARTICIPANTS' | 'CREATED_TIME' | 'END_DATE'), works when no queries and eventId provided
      * @param {string} [params.orderBy] order events by server side ('ASC' | 'DESC'), works when no queries and eveitId provided
-     * @returns {object[]} a list of [prediction event structures](https://docs.ccxt.com/#/?id=prediction-event-structure)
      */
-    public CompletableFuture<List<PredictionEvent>> fetchEvents(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchEventsCore(parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionEvent ? (PredictionEvent) _el : new PredictionEvent(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionEvent>> fetchEvents(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchEventsCore(params));
     }
 
-    private Object fetchEventsCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<PredictionEvent> fetchEventsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Boolean allowUnscopedFetchEvents = this.safeBool(this.options, "allowUnscopedFetchEvents", false);
         if (!(Boolean.TRUE.equals(allowUnscopedFetchEvents))) {
-            this.requireEventQuery(parameters);
+            this.requireEventQuery(params);
         }
-        List<String> queries = (List<String>) (Object) (this.parseSearchQueries(parameters));
+        List<String> queries = (List<String>) (Object) (this.parseSearchQueries(params));
         // binance has no tag taxonomy — resolve requested tags through the semantic search too
-        List<Object> tags = (List<Object>) (Object) (this.safeList(parameters, "tags", new ArrayList<Object>()));
+        List<Object> tags = this.safeList(params, "tags", new ArrayList<Object>());
         Long tagsLength = Long.valueOf((long) (tags).size());
-        List<String> allQueries = (List<String>) (Object) (new ArrayList<Object>());
+        List<String> allQueries = new ArrayList<String>();
         for (int i = 0; i < (int) ((long) (queries).size()); i++) {
             (allQueries).add(((queries) == null || (i) < 0 || (i) >= (queries).size() ? null : (queries).get(i)));
         }
@@ -282,7 +264,7 @@ public class Binance extends BinanceApi {
             (allQueries).add((String) (((tags) == null || (i2) < 0 || (i2) >= (tags).size() ? null : (tags).get(i2))));
         }
         Long allQueriesLength = Long.valueOf((long) (allQueries).size());
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("query", "queries")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("query", "queries")));
         // keys dropped before the client-side pass; a server-side sort also drops its own keys
         List<String> postOmitKeys = new ArrayList<String>(Arrays.asList("tags", "l1Category", "l2Category"));
         Long userLimit = this.safeInteger(paramsOmitted, "limit");
@@ -342,7 +324,7 @@ public class Binance extends BinanceApi {
         for (int i5 = 0; i5 < java.util.Objects.requireNonNullElse(rawTopicsLength, 0L).intValue(); i5++) {
             Map<String, Object> parsedEvent = this.parseEvent(this.extend(new HashMap<String, Object>(), ((rawTopics) == null || (i5) < 0 || (i5) >= (rawTopics).size() ? null : (rawTopics).get(i5))));
             (result).add(parsedEvent);
-            List<Object> parsedMarkets = (List<Object>) (Object) (this.safeList(parsedEvent, "markets", new ArrayList<Object>()));
+            List<Object> parsedMarkets = this.safeList(parsedEvent, "markets", new ArrayList<Object>());
             Long parsedMarketsLength = Long.valueOf((long) (parsedMarkets).size());
             for (int mi = 0; mi < java.util.Objects.requireNonNullElse(parsedMarketsLength, 0L).intValue(); mi++) {
                 Object m = ((parsedMarkets) == null || (mi) < 0 || (mi) >= (parsedMarkets).size() ? null : (parsedMarkets).get(mi));
@@ -358,13 +340,10 @@ public class Binance extends BinanceApi {
         // binance topics lack, and the query filter would drop semantic-search matches whose
         // title uses different words than the query
         Map<String, Object> postParams = this.omit(paramsOmitted, postOmitKeys);
-        return this.applyEventFetchParams(result, postParams, new ArrayList<Object>());
+        return BaseExchange.toArray(this.applyEventFetchParams(result, postParams, new ArrayList<Object>()), PredictionEvent.class, PredictionEvent::new);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name binance#fetchEventsByQuery
      * @description resolves free-text queries through the semantic market search endpoint, then completes the matched topics with their outcome tokens
      * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/market-data#market-search
      * @param {string[]} queries free-text search strings
@@ -408,7 +387,7 @@ public class Binance extends BinanceApi {
             //
             Long responseLength = Long.valueOf((long) (response).size());
             for (int i = 0; i < java.util.Objects.requireNonNullElse(responseLength, 0L).intValue(); i++) {
-                Map<String, Object> rawTopic = this.safeDict(response, i, (Map<String, Object>) null);
+                Map<String, Object> rawTopic = this.safeDict(response, i, null);
                 String topicId = this.safeString(rawTopic, "marketTopicId");
                 if (((topicId) != null)) {
                     String already = this.safeString(seen, topicId);
@@ -428,30 +407,23 @@ public class Binance extends BinanceApi {
     }
 
     /**
-     * @method
-     * @name binance#fetchEvent
      * @description fetches a single prediction-market event (market topic) by its marketTopicId
      * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/market-data
      * @param {string} id the marketTopicId
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
      */
-    public CompletableFuture<PredictionEvent> fetchEvent(String id, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchEventCore(id, parameters)).thenApply(PredictionEvent::new);
+    public CompletableFuture<PredictionEvent> fetchEvent(String id, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchEventCore(id, params));
     }
 
-    private Object fetchEventCore(String id, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionEvent fetchEventCore(String id, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("eventId", id);
-        List<Object> events = (List<Object>) (Object) ((this.fetchEvents(this.extend(_m0, parameters))).join());
-        return this.safeDict(events, 0L, (Map<String, Object>) null);
+        List<Object> events = (List<Object>) (Object) ((this.fetchEvents(this.extend(_m0, params))).join());
+        return new PredictionEvent(this.safeDict(events, 0L, null));
     }
 
     /**
-     * @ignore
-     * @method
-     * @name binance#parseEvent
      * @description parses a raw binance market topic (with nested markets) into the unified event shape
      * @param {object} rawTopic the raw market topic object
      * @returns {object} an event structure
@@ -485,7 +457,7 @@ public class Binance extends BinanceApi {
         //         "markets": [ { "marketId": 5567895, "title": "UP", "outcomes": [ ... ] } ]
         //     }
         //
-        List<Object> rawMarkets = (List<Object>) (Object) (this.safeList(rawTopic, "markets", new ArrayList<Object>()));
+        List<Object> rawMarkets = this.safeList(rawTopic, "markets", new ArrayList<Object>());
         List<Object> marketsList = new ArrayList<Object>();
         Boolean anyActive = false;
         Long rawMarketsLength = Long.valueOf((long) (rawMarkets).size());
@@ -534,9 +506,6 @@ public class Binance extends BinanceApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name binance#parseTopicMarket
      * @description parses one nested market of a market topic into the unified market shape, building its outcome tokens
      * @param {object} rawMarket the nested market object
      * @param {object} rawTopic the enclosing raw market topic (carries slug/vendor/fees/dates)
@@ -585,12 +554,12 @@ public class Binance extends BinanceApi {
         precision.put("price", pricePrecision);
         Double volume = this.safeNumber(rawMarket, "tradeVolume", null);
         Double liquidity = this.safeNumber(rawMarket, "liquidity", null);
-        List<Object> rawOutcomes = (List<Object>) (Object) (this.safeList(rawMarket, "outcomes", new ArrayList<Object>()));
+        List<Object> rawOutcomes = this.safeList(rawMarket, "outcomes", new ArrayList<Object>());
         List<Object> outcomes = new ArrayList<Object>();
         String resolvedOutcomeRaw = null;
         Long rawOutcomesLength = Long.valueOf((long) (rawOutcomes).size());
         for (int oi = 0; oi < java.util.Objects.requireNonNullElse(rawOutcomesLength, 0L).intValue(); oi++) {
-            Map<String, Object> rawOutcome = this.safeDict(rawOutcomes, oi, (Map<String, Object>) null);
+            Map<String, Object> rawOutcome = this.safeDict(rawOutcomes, oi, null);
             String label = this.safeStringUpper(rawOutcome, "name");
             String tokenId = this.safeString(rawOutcome, "tokenId");
             String labelStr = (((((label) != null))) ? (label) : (""));
@@ -707,40 +676,33 @@ public class Binance extends BinanceApi {
     }
 
     /**
-     * @method
-     * @name binance#fetchTicker
      * @description fetches the last trade price for a single prediction outcome
      * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/market-data#query-last-trade-price
      * @param {string} outcome unified outcome handle like BTC_PRICE_1H_UP_DOWN_UP:YES, or an outcome token id
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a prediction [ticker structure](https://docs.ccxt.com/#/?id=ticker-structure)
      */
-    public CompletableFuture<PredictionTicker> fetchTicker(String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(outcome, parameters)).thenApply(PredictionTicker::new);
+    public CompletableFuture<PredictionTicker> fetchTicker(String outcome, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(outcome, params));
     }
 
-    private Object fetchTickerCore(String outcome, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionTicker fetchTickerCore(String outcome, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadOutcome(outcome, false)).join();
         Map<String, Object> outcomeObj = this.outcome(outcome);
         Map<String, Object> info = this.safeDict(outcomeObj, "info", new HashMap<String, Object>());
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("marketId", this.safeString(info, "marketId"));
-        Map<String, Object> response = (this.sapiPrivateGetOrderBookLastTradePrice(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.sapiPrivateGetOrderBookLastTradePrice(this.extend(request, params))).join();
         //
         //     { "marketId": 5567895, "lastTradePrice": "0.52" }
         //
-        return this.parsePredictionTicker(response, outcomeObj);
+        return new PredictionTicker(this.parsePredictionTicker(response, outcomeObj));
     }
 
     /**
-     * @ignore
-     * @method
-     * @name binance#parsePredictionTicker
      * @description parses a last-trade-price response into a unified ticker object; the venue quotes the market's primary (YES) token, so a NO outcome mirrors as 1 - price
      * @param {object} raw the raw last-trade-price object
      * @param {object} [market] the outcome object the ticker belongs to
-     * @returns {object} a [ticker structure](https://docs.ccxt.com/#/?id=ticker-structure)
      */
     public Map<String, Object> parsePredictionTicker(Map<String, Object> raw, Map<String, Object> market) {
         //
@@ -795,20 +757,17 @@ public class Binance extends BinanceApi {
     }
 
     /**
-     * @method
-     * @name binance#fetchTickers
      * @description fetches last trade prices for multiple outcomes, one request per distinct underlying market
      * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/market-data#query-last-trade-price
      * @param {string[]} outcomes unified outcomes — required: the venue has no all-tickers endpoint
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of prediction [ticker structures](https://docs.ccxt.com/#/?id=ticker-structure)
      */
-    public CompletableFuture<PredictionTickers> fetchTickers(List<String> outcomes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(outcomes, parameters)).thenApply(PredictionTickers::new);
+    public CompletableFuture<PredictionTickers> fetchTickers(List<String> outcomes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(outcomes, params));
     }
 
-    private Object fetchTickersCore(List<String> outcomes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionTickers fetchTickersCore(List<String> outcomes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         if (((outcomes) == null)) {
             throw new ArgumentsRequired((this.id + " fetchTickers() requires an outcomes argument — the venue has no all-tickers endpoint; pass the outcome handles to fetch (discover them via fetchEvents ())"));
         }
@@ -823,36 +782,33 @@ public class Binance extends BinanceApi {
             if (((marketId) == null)) {
                 continue;
             }
-            Map<String, Object> response = this.safeDict(responsesByMarketId, marketId, (Map<String, Object>) null);
+            Map<String, Object> response = this.safeDict(responsesByMarketId, marketId, null);
             if (((response) == null)) {
                 Map<String, Object> request = new HashMap<String, Object>();
                 request.put("marketId", marketId);
-                response = (this.sapiPrivateGetOrderBookLastTradePrice(this.extend(request, parameters))).join();
+                response = (this.sapiPrivateGetOrderBookLastTradePrice(this.extend(request, params))).join();
                 (responsesByMarketId).put(marketId, response);
             }
             Map<String, Object> ticker = this.parsePredictionTicker(this.extend(new HashMap<String, Object>(), response), outcomeObj);
             String symbolKey = this.safeString(ticker, "outcome", ((outcomes) == null || (i) < 0 || (i) >= (outcomes).size() ? null : (outcomes).get(i)));
             (result).put(symbolKey, ticker);
         }
-        return result;
+        return new PredictionTickers(result);
     }
 
     /**
-     * @method
-     * @name binance#fetchOrderBook
      * @description fetches the order book for a single prediction outcome token
      * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/market-data#query-order-book
      * @param {string} outcome unified outcome handle, or an outcome token id
      * @param {int} [limit] not used by binance fetchOrderBook
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a prediction [order book structure](https://docs.ccxt.com/#/?id=order-book-structure)
      */
-    public CompletableFuture<PredictionOrderBook> fetchOrderBook(String outcome, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(outcome, limit, parameters)).thenApply(PredictionOrderBook::new);
+    public CompletableFuture<PredictionOrderBook> fetchOrderBook(String outcome, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(outcome, limit, params));
     }
 
-    private Object fetchOrderBookCore(String outcome, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionOrderBook fetchOrderBookCore(String outcome, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadOutcome(outcome, false)).join();
         Map<String, Object> outcomeObj = this.outcome(outcome);
         Map<String, Object> info = this.safeDict(outcomeObj, "info", new HashMap<String, Object>());
@@ -860,7 +816,7 @@ public class Binance extends BinanceApi {
         request.put("vendor", this.safeString(info, "vendor", this.safeString(this.options, "defaultVendor")));
         request.put("marketId", this.safeString(info, "marketId"));
         request.put("tokenId", this.safeString2(outcomeObj, "outcomeId", "id"));
-        Map<String, Object> response = (this.sapiPrivateGetOrderBook(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.sapiPrivateGetOrderBook(this.extend(request, params))).join();
         //
         //     {
         //         "outcome": "YES",
@@ -872,25 +828,21 @@ public class Binance extends BinanceApi {
         //
         Long timestamp = this.safeInteger(response, "timestamp");
         Map<String, Object> orderbook = this.parseOrderBook(response, this.safeOutcomeSymbol(outcome, outcomeObj), timestamp, "bids", "asks", "price", "size", null);
-        return this.safePredictionOrderBook(orderbook, outcomeObj);
+        return new PredictionOrderBook(this.safePredictionOrderBook(orderbook, outcomeObj));
     }
 
     /**
-     * @method
-     * @name binance#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/wallet#query-payment-option-balances
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'CeDefi', 'FUNDING', or 'SPOT'
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
     }
 
-    private Object fetchBalanceCore(Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(parameters, "fetchBalance", "type", "SPOT");
+    private Balances fetchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "fetchBalance", "type", "SPOT");
         String type = _arr0.first();
         Map<String, Object> paramsType = _arr0.second();
         Map<String, Object> response = (this.sapiPrivateGetBalancePaymentOptions(paramsType)).join();
@@ -907,9 +859,9 @@ public class Binance extends BinanceApi {
         //
         Map<String, Object> result = new HashMap<String, Object>();
         result.put("info", response);
-        List<Object> balances = (List<Object>) (Object) (this.safeList(response, "items", new ArrayList<Object>()));
+        List<Object> balances = this.safeList(response, "items", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (balances).size()); i++) {
-            Map<String, Object> balance = this.safeDict(balances, i, (Map<String, Object>) null);
+            Map<String, Object> balance = this.safeDict(balances, i, null);
             String accountType = this.safeString(balance, "accountType");
             if (java.util.Objects.equals(accountType, type)) {
                 String free = this.safeString(balance, "availableBalanceDisplay");
@@ -918,17 +870,13 @@ public class Binance extends BinanceApi {
                 (result).put("USDT", account);
             }
         }
-        return this.safeBalance(result);
+        return new Balances(this.safeBalance(result));
     }
 
     /**
-     * @ignore
-     * @method
-     * @name binance#parsePredictionOrder
      * @description parses a raw binance prediction order object into a unified order object
      * @param {object} order the raw order object
      * @param {object} [outcomeObj] the ourtome the order belongs to
-     * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     public Map<String, Object> parsePredictionOrder(Map<String, Object> order, Map<String, Object> outcomeObj) {
         //
@@ -1018,28 +966,24 @@ public class Binance extends BinanceApi {
     }
 
     /**
-     * @method
-     * @name binance#fetchOpenOrders
      * @description fetches currently open orders for the user
      * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/trade#query-active-orders
      * @param {string} [outcome] filter by outcome
      * @param {int} [since] only return orders updated since this timestamp in ms
      * @param {int} [limit] max number of orders to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tradeSide] Filter by trade side. Enum: BUY, SELL
      * @param {string} [params.l1Category] Filter by level-1 category
      * @param {boolean} [params.paginate] *spot only* default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<List<PredictionOrder>> fetchOpenOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionOrder>> fetchOpenOrders(String outcome, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(outcome, since, limit, params));
     }
 
-    private Object fetchOpenOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<PredictionOrder> fetchOpenOrdersCore(String outcome, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Boolean paginate = false;
         Map<String, Object> paramsPaginate = new HashMap<String, Object>();
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOpenOrders", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOpenOrders", "paginate", false);
         paginate = _arr0.first();
         paramsPaginate = _arr0.second();
         List<?> _arr1 = (List<?>) (this.handleOptionIntegerAndParams(paramsPaginate, "fetchOpenOrders", "maxEntriesPerRequest", 100L));
@@ -1047,7 +991,7 @@ public class Binance extends BinanceApi {
         Map<String, Object> paramsMaxEntriesPerRequest = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
         String pageKey = "ccxtPageKey";
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallIncremental("fetchOpenOrders", this::fetchOpenOrders, outcome, since, limit, paramsMaxEntriesPerRequest, pageKey, maxEntriesPerRequest)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallIncremental("fetchOpenOrders", this::fetchOpenOrders, outcome, since, limit, paramsMaxEntriesPerRequest, pageKey, maxEntriesPerRequest)).join()), PredictionOrder.class, PredictionOrder::new);
         }
         Long page = Long.valueOf((java.util.Objects.requireNonNullElse(this.safeInteger(paramsMaxEntriesPerRequest, pageKey, 1L), 0L).longValue() - 1L));
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1055,7 +999,7 @@ public class Binance extends BinanceApi {
         if (((offSet) != null && ((offSet).longValue() > (0L)))) {
             (request).put("offset", offSet);
         }
-        Map<String, Object> outcomeObj = (Map<String, Object>) null;
+        Map<String, Object> outcomeObj = null;
         if (((outcome) != null)) {
             (this.loadOutcome(outcome, false)).join();
             outcomeObj = this.outcome(outcome);
@@ -1102,36 +1046,32 @@ public class Binance extends BinanceApi {
         //     ]
         // }
         //
-        List<Object> orders = (List<Object>) (Object) (this.safeList(response, "orders", new ArrayList<Object>()));
+        List<Object> orders = this.safeList(response, "orders", new ArrayList<Object>());
         List<Object> parsedOrders = this.parsePredictionOrders(orders, outcomeObj, since, null, new HashMap<String, Object>());
-        return this.filterByOutcomeSinceLimit(parsedOrders, outcome, since, limit, false);
+        return BaseExchange.toArray(this.filterByOutcomeSinceLimit(parsedOrders, outcome, since, limit, false), PredictionOrder.class, PredictionOrder::new);
     }
 
     /**
-     * @method
-     * @name binance#fetchOrders
      * @description fetches all historical orders for the user
      * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/trade#query-order-history
      * @param {string} [outcome] filter by outcome
      * @param {int} [since] only return orders updated since this timestamp in ms
      * @param {int} [limit] max number of orders to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.orderType] Filter by order type. Enum: MARKET, LIMIT
      * @param {string} [params.l1Category] Filter by level-1 category
      * @param {string} [params.status] Filter by order status
      * @param {string} [params.until] end timestamp in ms
      * @param {boolean} [params.paginate] *spot only* default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<List<PredictionOrder>> fetchOrders(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionOrder>> fetchOrders(String outcome, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(outcome, since, limit, params));
     }
 
-    private Object fetchOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<PredictionOrder> fetchOrdersCore(String outcome, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Boolean paginate = false;
         Map<String, Object> paramsPaginate = new HashMap<String, Object>();
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchOrders", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchOrders", "paginate", false);
         paginate = _arr0.first();
         paramsPaginate = _arr0.second();
         List<?> _arr1 = (List<?>) (this.handleOptionIntegerAndParams(paramsPaginate, "fetchOrders", "maxEntriesPerRequest", 100L));
@@ -1139,7 +1079,7 @@ public class Binance extends BinanceApi {
         Map<String, Object> paramsMaxEntriesPerRequest = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
         String pageKey = "ccxtPageKey";
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallIncremental("fetchOrders", this::fetchOrders, outcome, since, limit, paramsMaxEntriesPerRequest, pageKey, maxEntriesPerRequest)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallIncremental("fetchOrders", this::fetchOrders, outcome, since, limit, paramsMaxEntriesPerRequest, pageKey, maxEntriesPerRequest)).join()), PredictionOrder.class, PredictionOrder::new);
         }
         Long page = Long.valueOf((java.util.Objects.requireNonNullElse(this.safeInteger(paramsMaxEntriesPerRequest, pageKey, 1L), 0L).longValue() - 1L));
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1147,7 +1087,7 @@ public class Binance extends BinanceApi {
         if (((offSet) != null && ((offSet).longValue() > (0L)))) {
             (request).put("offset", offSet);
         }
-        Map<String, Object> outcomeObj = (Map<String, Object>) null;
+        Map<String, Object> outcomeObj = null;
         if (((outcome) != null)) {
             (this.loadOutcome(outcome, false)).join();
             outcomeObj = this.outcome(outcome);
@@ -1201,28 +1141,24 @@ public class Binance extends BinanceApi {
         //     ]
         // }
         //
-        List<Object> orders = (List<Object>) (Object) (this.safeList(response, "orders", new ArrayList<Object>()));
+        List<Object> orders = this.safeList(response, "orders", new ArrayList<Object>());
         List<Object> parsedOrders = this.parsePredictionOrders(orders, outcomeObj, since, null, new HashMap<String, Object>());
-        return this.filterByOutcomeSinceLimit(parsedOrders, outcome, since, limit, false);
+        return BaseExchange.toArray(this.filterByOutcomeSinceLimit(parsedOrders, outcome, since, limit, false), PredictionOrder.class, PredictionOrder::new);
     }
 
     /**
-     * @method
-     * @name binance#fetchPositions
      * @description fetches the user's outcome positions; outcome positions are spot token balances under the "+<encoding>" coin form (size and entry notional), the value/entry/mark price/pnl are computed from the current mid prices
      * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/position#query-positions
      * @param {string[]} [outcomes] filter by outcome ids or outcomes
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.tab] Position status tab. Values from PositionQueryType. Default ONGOING
-     * @returns {object[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
-    public CompletableFuture<List<PredictionPosition>> fetchPositions(List<String> outcomes, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(outcomes, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionPosition ? (PredictionPosition) _el : new PredictionPosition(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionPosition>> fetchPositions(List<String> outcomes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(outcomes, params));
     }
 
-    private Object fetchPositionsCore(List<String> outcomes, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        (this.loadOutcomes((List<String>) null, false, new HashMap<String, Object>())).join();
+    private List<PredictionPosition> fetchPositionsCore(List<String> outcomes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        (this.loadOutcomes(null, false, new HashMap<String, Object>())).join();
         Map<String, Object> requestedOutcomeSymbols = new HashMap<String, Object>();
         if (((outcomes) != null)) {
             for (int i = 0; i < (int) ((long) (outcomes).size()); i++) {
@@ -1232,10 +1168,10 @@ public class Binance extends BinanceApi {
                 (requestedOutcomeSymbols).put(requestedOutcome, true);
             }
         }
-        Map<String, Object> wallet = (this.fetchWallet("fetchPositions", parameters)).join();
+        Map<String, Object> wallet = (this.fetchWallet("fetchPositions", params)).join();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("walletAddress", this.safeString(wallet, "walletAddress"));
-        Map<String, Object> response = (this.sapiPrivateGetPositionList(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.sapiPrivateGetPositionList(this.extend(request, params))).join();
         //
         // {
         //     "summary": {
@@ -1285,9 +1221,9 @@ public class Binance extends BinanceApi {
         //     ]
         // }
         //
-        List<Object> data = (List<Object>) (Object) (this.safeList(response, "positions", new ArrayList<Object>()));
+        List<Object> data = this.safeList(response, "positions", new ArrayList<Object>());
         if (((outcomes) == null)) {
-            return this.parsePredictionPositions(data, new HashMap<String, Object>());
+            return BaseExchange.toArray(this.parsePredictionPositions(data, new HashMap<String, Object>()), PredictionPosition.class, PredictionPosition::new);
         }
         List<Object> positions = this.parsePredictionPositions(data, new HashMap<String, Object>());
         List<Object> filtered = new ArrayList<Object>();
@@ -1299,51 +1235,43 @@ public class Binance extends BinanceApi {
                 (filtered).add(position);
             }
         }
-        return filtered;
+        return BaseExchange.toArray(filtered, PredictionPosition.class, PredictionPosition::new);
     }
 
     /**
-     * @method
-     * @name binance#fetchPosition
      * @description fetch data on an open position
      * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/position#query-positions-by-filter
      * @param {string} [outcome] filter by outcome
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
-    public CompletableFuture<PredictionPosition> fetchPosition(String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(outcome, parameters)).thenApply(PredictionPosition::new);
+    public CompletableFuture<PredictionPosition> fetchPosition(String outcome, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionCore(outcome, params));
     }
 
-    private Object fetchPositionCore(String outcome, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionPosition fetchPositionCore(String outcome, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> request = new HashMap<String, Object>();
-        Map<String, Object> outcomeObj = (Map<String, Object>) null;
+        Map<String, Object> outcomeObj = null;
         if (((outcome) != null)) {
             (this.loadOutcome(outcome, false)).join();
             outcomeObj = this.outcome(outcome);
             Map<String, Object> market = this.market(this.safeString(outcomeObj, "market"));
             (request).put("marketTopicId", this.safeString(((market) == null ? null : (market).get("info")), "marketTopicId"));
         }
-        Map<String, Object> wallet = (this.fetchWallet("fetchOrders", parameters)).join();
+        Map<String, Object> wallet = (this.fetchWallet("fetchOrders", params)).join();
         (request).put("walletAddress", this.safeString(wallet, "walletAddress"));
-        Map<String, Object> response = (this.sapiPrivateGetPositionFilter(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.sapiPrivateGetPositionFilter(this.extend(request, params))).join();
         //
         //
-        List<Object> positions = (List<Object>) (Object) (this.safeList(response, "positions", new ArrayList<Object>()));
+        List<Object> positions = this.safeList(response, "positions", new ArrayList<Object>());
         List<Object> parsedPositions = this.parsePredictionPositions(positions, new HashMap<String, Object>());
         List<Object> filteredPositions = this.filterByOutcomeSinceLimit(parsedPositions, outcome, null, null, false);
-        return this.safeDict(filteredPositions, 0L, (Map<String, Object>) null);
+        return new PredictionPosition(this.safeDict(filteredPositions, 0L, null));
     }
 
     /**
-     * @ignore
-     * @method
-     * @name binance#parsePredictionPosition
      * @description parses a spot balance entry for an outcome token into a unified position object
      * @param {object} position the raw balance entry
      * @param {object} [outcomeObj] the ourtome the position belongs to
-     * @returns {object} a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
     public Map<String, Object> parsePredictionPosition(Map<String, Object> position, Map<String, Object> outcomeObj) {
         Map<String, Object> outcomeObjResolved = outcomeObj;
@@ -1391,30 +1319,26 @@ public class Binance extends BinanceApi {
     }
 
     /**
-     * @method
-     * @name binance#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/trade#query-order-history
      * @param {string} [outcome] filter by outcome
      * @param {int} [since] only return orders updated since this timestamp in ms
      * @param {int} [limit] max number of orders to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.orderType] Filter by order type. Enum: MARKET, LIMIT
      * @param {string} [params.l1Category] Filter by level-1 category
      * @param {string} [params.status] Filter by order status
      * @param {string} [params.until] end timestamp in ms
      * @param {boolean} [params.paginate] *spot only* default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<List<PredictionTrade>> fetchMyTrades(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionTrade ? (PredictionTrade) _el : new PredictionTrade(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionTrade>> fetchMyTrades(String outcome, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(outcome, since, limit, params));
     }
 
-    private Object fetchMyTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private List<PredictionTrade> fetchMyTradesCore(String outcome, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Boolean paginate = false;
         Map<String, Object> paramsPaginate = new HashMap<String, Object>();
-        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchMyTrades", "paginate", false);
         paginate = _arr0.first();
         paramsPaginate = _arr0.second();
         List<?> _arr1 = (List<?>) (this.handleOptionIntegerAndParams(paramsPaginate, "fetchMyTrades", "maxEntriesPerRequest", 100L));
@@ -1422,7 +1346,7 @@ public class Binance extends BinanceApi {
         Map<String, Object> paramsMaxEntriesPerRequest = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
         String pageKey = "ccxtPageKey";
         if (Boolean.TRUE.equals(paginate)) {
-            return (List<Object>) (Object) ((this.fetchPaginatedCallIncremental("fetchMyTrades", this::fetchMyTrades, outcome, since, limit, paramsMaxEntriesPerRequest, pageKey, maxEntriesPerRequest)).join());
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallIncremental("fetchMyTrades", this::fetchMyTrades, outcome, since, limit, paramsMaxEntriesPerRequest, pageKey, maxEntriesPerRequest)).join()), PredictionTrade.class, PredictionTrade::new);
         }
         Long page = Long.valueOf((java.util.Objects.requireNonNullElse(this.safeInteger(paramsMaxEntriesPerRequest, pageKey, 1L), 0L).longValue() - 1L));
         Map<String, Object> request = new HashMap<String, Object>();
@@ -1431,7 +1355,7 @@ public class Binance extends BinanceApi {
         if (((offSet) != null && ((offSet).longValue() > (0L)))) {
             (request).put("offset", offSet);
         }
-        Map<String, Object> outcomeObj = (Map<String, Object>) null;
+        Map<String, Object> outcomeObj = null;
         if (((outcome) != null)) {
             (this.loadOutcome(outcome, false)).join();
             outcomeObj = this.outcome(outcome);
@@ -1485,19 +1409,15 @@ public class Binance extends BinanceApi {
         //     ]
         // }
         //
-        List<Object> trades = (List<Object>) (Object) (this.safeList(response, "orders", new ArrayList<Object>()));
+        List<Object> trades = this.safeList(response, "orders", new ArrayList<Object>());
         List<Object> parsedTrades = this.parsePredictionTrades(trades, outcomeObj, null, null, new HashMap<String, Object>());
-        return this.filterByOutcomeSinceLimit(parsedTrades, outcome, since, limit, false);
+        return BaseExchange.toArray(this.filterByOutcomeSinceLimit(parsedTrades, outcome, since, limit, false), PredictionTrade.class, PredictionTrade::new);
     }
 
     /**
-     * @ignore
-     * @method
-     * @name binance#parsePredictionTrade
      * @description parses a single binance fill into a unified trade object
      * @param {object} trade the raw fill object
      * @param {object} [outcomeObj] the outcome the trade belongs to
-     * @returns {object} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     public Map<String, Object> parsePredictionTrade(Map<String, Object> trade, Map<String, Object> outcomeObj) {
         //
@@ -1543,7 +1463,7 @@ public class Binance extends BinanceApi {
         String cost = this.safeString(trade, "filledUsdtAmount");
         String price = this.safeString(trade, "price");
         String orderType = this.safeStringLower(trade, "orderType");
-        Map<String, Object> fee = (Map<String, Object>) null;
+        Map<String, Object> fee = null;
         if ((((((((java.util.Objects.equals(orderType, "market"))) && ((((cost) != null))))) && ((((price) != null))))) && ((((filled) != null))))) {
             // buys pay cost above price*filled, sells receive proceeds net of the fee —
             // either way the fee is the absolute difference
@@ -1574,25 +1494,22 @@ public class Binance extends BinanceApi {
     }
 
     /**
-     * @method
-     * @name binance#fetchWallet
      * @description fetch wallet for user and save the one match the walletAddress user provided
      * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/wallet#list-prediction-wallets
      * @param {string} [methodName] method name
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a wallet
      */
-    public CompletableFuture<Map<String, Object>> fetchWallet(String methodName, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchWalletCore(methodName, parameters));
+    public CompletableFuture<Map<String, Object>> fetchWallet(String methodName, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchWalletCore(methodName, params));
     }
 
-    private Map<String, Object> fetchWalletCore(String methodName, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> cachedWallet = this.safeDict(this.options, "wallet", (Map<String, Object>) null);
+    private Map<String, Object> fetchWalletCore(String methodName, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> cachedWallet = this.safeDict(this.options, "wallet", null);
         if (((cachedWallet) != null)) {
             return cachedWallet;
         }
-        Pair<String, Map<String, Object>> _p0 = this.handleOptionStringAndParams(parameters, methodName, "walletAddress", this.walletAddress);
+        Pair<String, Map<String, Object>> _p0 = this.handleOptionStringAndParams(params, methodName, "walletAddress", this.walletAddress);
         String walletAddress = ((_p0) == null ? null : (_p0).first());
         Map<String, Object> response = (this.sapiPrivateGetWalletList()).join();
         //
@@ -1606,42 +1523,39 @@ public class Binance extends BinanceApi {
         //     ]
         // }
         //
-        List<Object> wallets = (List<Object>) (Object) (this.safeList(response, "wallets", new ArrayList<Object>()));
+        List<Object> wallets = this.safeList(response, "wallets", new ArrayList<Object>());
         if (((walletAddress) == null)) {
-            (this.options).put("wallet", this.safeDict(wallets, 0L, (Map<String, Object>) null));
-            return this.safeDict(this.options, "wallet", (Map<String, Object>) null);
+            (this.options).put("wallet", this.safeDict(wallets, 0L, null));
+            return this.safeDict(this.options, "wallet", null);
         }
         Long walletLength = Long.valueOf((long) (wallets).size());
         for (int i = 0; i < java.util.Objects.requireNonNullElse(walletLength, 0L).intValue(); i++) {
             String w = this.safeString(((wallets) == null || (i) < 0 || (i) >= (wallets).size() ? null : (wallets).get(i)), "walletAddress", "");
             if (java.util.Objects.equals(w, walletAddress)) {
                 (this.options).put("wallet", ((wallets) == null || (i) < 0 || (i) >= (wallets).size() ? null : (wallets).get(i)));
-                return this.safeDict(this.options, "wallet", (Map<String, Object>) null);
+                return this.safeDict(this.options, "wallet", null);
             }
         }
         throw new NotSupported(((this.id + "fetchWallet could'n find wallet ") + walletAddress));
     }
 
     /**
-     * @method
-     * @name binance#fetchQuote
      * @description request for quote from binance server
      * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/trade#get-quote
      * @param {object} [request] request to the exchange API endpoint
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.chainId] Chain ID. Default 56 (BSC)
      * @param {integer} [params.feeRateBps] Fee rate in basis points. Default 200, range 1–10000
      * @param {string} [params.fundingSource] Funding source. Enum: MPC, CEX. Default MPC
      * @param {string} [params.fundTransferAmount] Auto-transfer amount before order (wei). Must be > 0 if provided
      * @returns {object} a quote
      */
-    public CompletableFuture<Map<String, Object>> fetchQuote(Map<String, Object> request, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.fetchQuoteCore(request, parameters));
+    public CompletableFuture<Map<String, Object>> fetchQuote(Map<String, Object> request, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchQuoteCore(request, params));
     }
 
-    private Map<String, Object> fetchQuoteCore(Map<String, Object> request, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> response = (this.sapiPrivatePostTradeGetQuote(this.extend(request, parameters))).join();
+    private Map<String, Object> fetchQuoteCore(Map<String, Object> request, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.sapiPrivatePostTradeGetQuote(this.extend(request, params))).join();
         //
         // {
         //     "quoteId": "q_20260525_abc123xyz",
@@ -1696,8 +1610,6 @@ public class Binance extends BinanceApi {
     }
 
     /**
-     * @method
-     * @name binance#createOrder
      * @description creates a limit or market order for an outcome market
      * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/trade#place-order
      * @param {string} outcome unified outcome
@@ -1705,7 +1617,6 @@ public class Binance extends BinanceApi {
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount quantity of outcome tokens
      * @param {float} [price] limit price (0–1 range for prediction markets)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.timeInForce] Must match orderType: FOK for MARKET, GTC for LIMIT
      * @param {string} [params.slippage] slippage for market orders (default 5%)
      * @param {string} [params.fundingSource] Funding source. Enum: MPC, CEX. Default MPC
@@ -1713,14 +1624,13 @@ public class Binance extends BinanceApi {
      * @param {string} [params.accountType] Payment account type. Enum: SPOT, FUNDING
      * @param {string} [params.feeRateBps] Payment account type. Enum: SPOT, FUNDING
      * @param {string} [params.cost] Buy prediction market with USDT cost, only for buy side
-     * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<PredictionOrder> createOrder(String outcome, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(outcome, type, side, amount, price, parameters)).thenApply(PredictionOrder::new);
+    public CompletableFuture<PredictionOrder> createOrder(String outcome, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(outcome, type, side, amount, price, params));
     }
 
-    private Object createOrderCore(String outcome, String type, String side, Double amount, Double price, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionOrder createOrderCore(String outcome, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         (this.loadOutcome(outcome, false)).join();
         Map<String, Object> outcomeObj = this.outcome(outcome);
         // markets are keyed by the parent market outcome; the outcome handle ("MARKET:LABEL")
@@ -1729,10 +1639,10 @@ public class Binance extends BinanceApi {
         Map<String, Object> market = this.market(marketSymbol);
         String typeUpper = (type).toUpperCase();
         String sideUpper = (side).toUpperCase();
-        Map<String, Object> wallet = (this.fetchWallet("createOrder", parameters)).join();
+        Map<String, Object> wallet = (this.fetchWallet("createOrder", params)).join();
         String defaultSlippage = this.safeString(this.options, "defaultSlippage", "0.05");
-        String slippage = this.safeString(parameters, "slippage", defaultSlippage);
-        String cost = this.safeString(parameters, "cost");
+        String slippage = this.safeString(params, "slippage", defaultSlippage);
+        String cost = this.safeString(params, "cost");
         Long slippageBps = this.parseToInt(Precise.stringMul(slippage, "10000"));
         Map<String, Object> commonRequest = new HashMap<String, Object>();
         commonRequest.put("walletAddress", this.safeString(wallet, "walletAddress"));
@@ -1753,7 +1663,7 @@ public class Binance extends BinanceApi {
                 amountStr = cost;
             } else {
                 // the amountIn represents USDT for buy order
-                String feeRateBps = this.safeString(parameters, "feeRateBps", "200");
+                String feeRateBps = this.safeString(params, "feeRateBps", "200");
                 if (java.util.Objects.equals(typeUpper, "LIMIT")) {
                     feeRateBps = "0";
                 } else if (((price) == null)) {
@@ -1765,12 +1675,12 @@ public class Binance extends BinanceApi {
                 amountStr = Precise.stringAdd(Precise.stringMul(amountStr, priceStr), fee);
             }
         }
-        String timeInForce = this.safeStringUpper(parameters, "timeInForce", defaultTif);
-        String accountType = this.safeString(parameters, "accountType");
+        String timeInForce = this.safeStringUpper(params, "timeInForce", defaultTif);
+        String accountType = this.safeString(params, "accountType");
         if (((accountType) == null)) {
             throw new ArgumentsRequired((this.id + " createOrder requires accountType (SPOT, FUNDING)"));
         }
-        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<String>(Arrays.asList("timeInForce", "accountType", "cost")));
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("timeInForce", "accountType", "cost")));
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("tokenId", ((outcomeObj) == null ? null : (outcomeObj).get("id")));
         _m0.put("side", sideUpper);
@@ -1805,74 +1715,60 @@ public class Binance extends BinanceApi {
         _m2.put("cost", null);
         _m2.put("fee", null);
         _m2.put("trades", new ArrayList<Object>());
-        return this.safePredictionOrder(_m2, market);
+        return new PredictionOrder(this.safePredictionOrder(_m2, market));
     }
 
     /**
-     * @method
-     * @name binance#createMarketOrderWithCost
      * @description create a market order by providing the symbol, side and cost
      * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/trade#place-order
-     * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} side 'buy' or 'sell'
      * @param {float} cost how much you want to trade in units of the quote currency
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<PredictionOrder> createMarketOrderWithCost(String symbol, String side, Double cost, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.createMarketOrderWithCostCore(symbol, side, cost, parameters)).thenApply(PredictionOrder::new);
+    public CompletableFuture<PredictionOrder> createMarketOrderWithCost(String symbol, String side, Double cost, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createMarketOrderWithCostCore(symbol, side, cost, params));
     }
 
-    private Object createMarketOrderWithCostCore(String symbol, String side, Double cost, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+    private PredictionOrder createMarketOrderWithCostCore(String symbol, String side, Double cost, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> req = new HashMap<String, Object>();
         req.put("cost", cost);
-        return (this.createOrder(symbol, "market", side, cost, null, this.extend(req, parameters))).join();
+        return new PredictionOrder((this.createOrder(symbol, "market", side, cost, null, this.extend(req, params))).join());
     }
 
     /**
-     * @method
-     * @name binance#cancelOrder
      * @description cancels a single open order
      * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/trade#batch-cancel-orders
-     * @param {string} id order id
      * @param {string} [outcome] unified outcome
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<PredictionOrder> cancelOrder(String id, String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, outcome, parameters)).thenApply(PredictionOrder::new);
+    public CompletableFuture<PredictionOrder> cancelOrder(String id, String outcome, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, outcome, params));
     }
 
-    private Object cancelOrderCore(String id, String outcome, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        List<Object> orders = (List<Object>) (Object) ((this.cancelOrders(new ArrayList<String>(Arrays.asList(id)), outcome, parameters)).join());
+    private PredictionOrder cancelOrderCore(String id, String outcome, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        List<Object> orders = (List<Object>) (Object) ((this.cancelOrders(new ArrayList<String>(Arrays.asList(id)), outcome, params)).join());
         Map<String, Object> first = this.safeDict(orders, 0L, new HashMap<String, Object>());
-        return first;
+        return new PredictionOrder(first);
     }
 
     /**
-     * @method
-     * @name binance#cancelOrders
      * @description cancels multiple open orders
      * @see https://developers.binance.com/en/docs/catalog/web3-wallet-prediction-trading/api/rest-api/trade#batch-cancel-orders
      * @param {string[]} ids order ids
      * @param {string} [outcome] unified outcome (required)
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<List<PredictionOrder>> cancelOrders(List<String> ids, String outcome, Map<String, Object> parameters) {
-        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, outcome, parameters)).thenApply(res -> res == null ? null : ((List<?>) res).stream().map(_el -> _el instanceof PredictionOrder ? (PredictionOrder) _el : new PredictionOrder(_el)).collect(Collectors.toList()));
+    public CompletableFuture<List<PredictionOrder>> cancelOrders(List<String> ids, String outcome, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, outcome, params));
     }
 
-    private Object cancelOrdersCore(List<String> ids, String outcome, Map<String, Object> parameters) {
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
-        Map<String, Object> outcomeObj = (Map<String, Object>) null;
+    private List<PredictionOrder> cancelOrdersCore(List<String> ids, String outcome, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> outcomeObj = null;
         if (((outcome) != null)) {
             (this.loadOutcome(outcome, false)).join();
             outcomeObj = this.outcome(outcome);
         }
-        Map<String, Object> wallet = (this.fetchWallet("cancelOrders", parameters)).join();
+        Map<String, Object> wallet = (this.fetchWallet("cancelOrders", params)).join();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("walletAddress", this.safeString(wallet, "walletAddress"));
         request.put("walletId", this.safeString(wallet, "walletId"));
@@ -1881,7 +1777,7 @@ public class Binance extends BinanceApi {
             String key = (("cancelInfoList[" + this.numberToString(i)) + "].orderId");
             (request).put(key, ((ids) == null || (i) < 0 || (i) >= (ids).size() ? null : (ids).get(i)));
         }
-        Map<String, Object> response = (this.sapiPrivatePostTradeBatchCancel(this.extend(request, parameters))).join();
+        Map<String, Object> response = (this.sapiPrivatePostTradeBatchCancel(this.extend(request, params))).join();
         //
         // {
         //     "canceled": [
@@ -1895,14 +1791,14 @@ public class Binance extends BinanceApi {
         //     ]
         // }
         //
-        List<Object> canceledOrders = (List<Object>) (Object) (this.safeList(response, "canceled", new ArrayList<Object>()));
+        List<Object> canceledOrders = this.safeList(response, "canceled", new ArrayList<Object>());
         String outcomeSymbol = this.safeString(outcomeObj, "outcome", outcome);
-        List<Object> failedOrders = (List<Object>) (Object) (this.safeList(response, "failed", new ArrayList<Object>()));
+        List<Object> failedOrders = this.safeList(response, "failed", new ArrayList<Object>());
         Long failedOrdersLength = Long.valueOf((long) (failedOrders).size());
         if (((failedOrdersLength) != null && ((failedOrdersLength).longValue() > (0L)))) {
-            List<String> failedDetails = (List<String>) (Object) (new ArrayList<Object>());
+            List<String> failedDetails = new ArrayList<String>();
             for (int i2 = 0; i2 < java.util.Objects.requireNonNullElse(failedOrdersLength, 0L).intValue(); i2++) {
-                Map<String, Object> failedOrder = this.safeDict(failedOrders, i2, (Map<String, Object>) null);
+                Map<String, Object> failedOrder = this.safeDict(failedOrders, i2, null);
                 String failedOrderId = this.safeString(failedOrder, "orderId", "");
                 String failedReason = this.safeString(failedOrder, "reason", "");
                 (failedDetails).add(((failedOrderId + ": ") + failedReason));
@@ -1926,7 +1822,7 @@ public class Binance extends BinanceApi {
             order.put("datetime", null);
             (orders).add(this.safePredictionOrder(order, null));
         }
-        return orders;
+        return BaseExchange.toArray(orders, PredictionOrder.class, PredictionOrder::new);
     }
 
     public Boolean handleErrors(Long code, String reason, String url, String method, Map<String, Object> headers, String body, Object response, Map<String, Object> requestHeaders, String requestBody) {
@@ -1945,9 +1841,6 @@ public class Binance extends BinanceApi {
     }
 
     /**
-     * @ignore
-     * @method
-     * @name binance#sign
      * @description builds the request URL and attaches the standard binance SAPI HMAC-SHA256 signature — every prediction endpoint is signed
      * @param {string} path the endpoint path
      * @param {string|string[]} [api] the api group and access level
@@ -1955,17 +1848,17 @@ public class Binance extends BinanceApi {
      * @param {object} [params] request parameters
      * @returns {object} a dictionary with url, method, body and headers
      */
-    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+    public Map<String, Object> sign(String path, List<String> api, String method, Object params) {
         if (api == null) { api = new ArrayList<String>(Arrays.asList("sapi")); }
         if (method == null) { method = "GET"; }
-        if (parameters == null) { parameters = new HashMap<String, Object>(); }
+        if (params == null) { params = new HashMap<String, Object>(); }
         String apiGroup = ((api) == null || (0) < 0 || (0) >= (api).size() ? null : (api).get(0));
         String baseUrl = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), apiGroup, "");
         if (java.util.Objects.equals(baseUrl, "")) {
             baseUrl = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("sapi") : null));
         }
-        String url = ((baseUrl + "/") + this.implodeParams(path, parameters));
-        Map<String, Object> query = (Map<String, Object>) (this.omit(parameters, this.extractParams(path)));
+        String url = ((baseUrl + "/") + this.implodeParams(path, params));
+        Map<String, Object> query = (Map<String, Object>) (this.omit(params, this.extractParams(path)));
         this.checkRequiredCredentials(true);
         Map<String, Object> _m1 = new HashMap<String, Object>();
         _m1.put("timestamp", this.nonce());

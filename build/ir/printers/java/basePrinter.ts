@@ -270,8 +270,9 @@ export class JavaBasePrinter {
         const lines: string[] = [];
         const indent = ctx.ind(1);
         const body = ctx.ind(2);
+        const deprecated = m.comments?.leading?.some(c => c.kind === 'jsdoc' && c.text.includes('@deprecated'));
         ctx.emitLeadingComments(m.comments, indent, lines);
-        if (m.comments?.leading?.some(c => c.kind === 'jsdoc' && c.text.includes('@deprecated'))) lines.push(`${indent}@Deprecated`);
+        if (deprecated) lines.push(`${indent}@Deprecated`);
         lines.push(`${indent}${m.visibility} ${generic}${publicReturnType} ${name}(${params}) {`);
         ctx.beginMethod(spec, m.params, m.body);
         ctx.inAsyncCore = spec.isAsync;

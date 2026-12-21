@@ -348,10 +348,10 @@ public partial class krakenfutures : ccxt.krakenfutures
             List<object> parts = new List<object>((messageHash).Split(new string[] { "::" }, StringSplitOptions.None));
             string symbolsString = ((string)parts[1]);
             List<object> symbols = new List<object>((symbolsString).Split(new string[] { "," }, StringSplitOptions.None));
-            IList<object> positions = ((IList<object>)this.filterByArray(newPositions, "symbol", symbols, false));
+            List<ccxt.Position> positions = ccxt.BaseExchange.ToPositionList(this.filterByArray(newPositions, "symbol", symbols, false));
             if (!(this.isEmpty(positions)))
             {
-                client.resolve(positions, messageHash);
+                client.resolve(ccxt.BaseExchange.FromPositionList(positions), messageHash);
             }
         }
         client.resolve(newPositions, "positions");
@@ -412,9 +412,7 @@ public partial class krakenfutures : ccxt.krakenfutures
         {
             await this.loadMarkets();
         }
-        (bool?, IDictionary<string, object>) _tuple6 = this.handleOptionBoolAndParams(parameters, "watchOrders", "verbose", false);
-        bool? verbose = _tuple6.Item1;
-        IDictionary<string, object> paramsVerbose = _tuple6.Item2;
+        (bool? verbose, IDictionary<string, object> paramsVerbose) = this.handleOptionBoolAndParams(parameters, "watchOrders", "verbose", false);
         string name = "open_orders";
         string messageHash = "orders";
         if ((verbose == true))
@@ -498,9 +496,7 @@ public partial class krakenfutures : ccxt.krakenfutures
         }
         string name = "balances";
         string messageHash = name;
-        (string?, IDictionary<string, object>) _tuple7 = this.handleOptionStringAndParams(parameters, "watchBalance", "account");
-        string account = _tuple7.Item1;
-        IDictionary<string, object> paramsAccount = _tuple7.Item2;
+        (string account, IDictionary<string, object> paramsAccount) = this.handleOptionStringAndParams(parameters, "watchBalance", "account");
         if ((account != null))
         {
             if (((account != "futures") && (account != "flex_futures")))
@@ -780,7 +776,7 @@ public partial class krakenfutures : ccxt.krakenfutures
                 string prevAmountString = this.safeString(previousOrder, "amount");
                 string remaining = Precise.stringSub(prevAmountString, totalFilled);
                 previousOrder["remaining"] = remaining;
-                previousOrder["fee"] = this.safeDict(previousOrder, "fee", new Dictionary<string, object>() { { "rate", null }, { "cost", "0" }, { "currency", this.numberToString(((trade.fee)?.currency is { Length: > 0 } _text8 ? _text8 : null)) } });
+                previousOrder["fee"] = this.safeDict(previousOrder, "fee", new Dictionary<string, object>() { { "rate", null }, { "cost", "0" }, { "currency", this.numberToString(((trade.fee)?.currency is { Length: > 0 } _text6 ? _text6 : null)) } });
                 IDictionary<string, object> previousFee = this.safeDict(previousOrder, "fee", new Dictionary<string, object>() {});
                 if ((((this.safeString(previousFee, "cost") != null)) && (((trade.fee)?.cost != null))))
                 {
@@ -1632,7 +1628,7 @@ public partial class krakenfutures : ccxt.krakenfutures
         {
             await this.loadMarkets();
         }
-        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item9) == true ? _item9 : null));
+        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item7) == true ? _item7 : null));
         // symbols are required
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false, true, false);
         List<object> messageHashes = new List<object>();

@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::phemex::Phemex;
 use crate::exchange::ExchangeRuntime;
 
@@ -18,7 +19,7 @@ impl Phemex {
     }
 
     /// Auto-generated wrapper for the `publicGetCfgFundingRates` implicit endpoint.
-    pub async fn public_get_cfg_funding_rates(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn public_get_cfg_funding_rates(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_get_cfg_funding_rates", optional_args).await
     }
 
@@ -223,17 +224,17 @@ impl Phemex {
     }
 
     /// Auto-generated wrapper for the `privateGetApiDataFuturesOrders` implicit endpoint.
-    pub async fn private_get_api_data_futures_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_data_futures_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_data_futures_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiDataGFuturesOrders` implicit endpoint.
-    pub async fn private_get_api_data_g_futures_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_data_g_futures_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_data_g_futures_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiDataFuturesOrdersByOrderId` implicit endpoint.
-    pub async fn private_get_api_data_futures_orders_by_order_id(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_data_futures_orders_by_order_id(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_data_futures_orders_by_order_id", optional_args).await
     }
 
@@ -243,27 +244,27 @@ impl Phemex {
     }
 
     /// Auto-generated wrapper for the `privateGetApiDataFuturesTrades` implicit endpoint.
-    pub async fn private_get_api_data_futures_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_data_futures_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_data_futures_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiDataGFuturesTrades` implicit endpoint.
-    pub async fn private_get_api_data_g_futures_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_data_g_futures_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_data_g_futures_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiDataFuturesTradingFees` implicit endpoint.
-    pub async fn private_get_api_data_futures_trading_fees(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_data_futures_trading_fees(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_data_futures_trading_fees", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiDataGFuturesTradingFees` implicit endpoint.
-    pub async fn private_get_api_data_g_futures_trading_fees(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_data_g_futures_trading_fees(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_data_g_futures_trading_fees", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiDataFuturesV2TradeAccountDetail` implicit endpoint.
-    pub async fn private_get_api_data_futures_v2_trade_account_detail(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_data_futures_v2_trade_account_detail(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_data_futures_v2_trade_account_detail", optional_args).await
     }
 
@@ -383,17 +384,17 @@ impl Phemex {
     }
 
     /// Auto-generated wrapper for the `privateGetApiDataSpotsPnls` implicit endpoint.
-    pub async fn private_get_api_data_spots_pnls(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_data_spots_pnls(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_data_spots_pnls", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiDataSpotsTrades` implicit endpoint.
-    pub async fn private_get_api_data_spots_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_data_spots_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_data_spots_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetApiDataSpotsTradesByOrderId` implicit endpoint.
-    pub async fn private_get_api_data_spots_trades_by_order_id(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_api_data_spots_trades_by_order_id(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_api_data_spots_trades_by_order_id", optional_args).await
     }
 
@@ -408,12 +409,12 @@ impl Phemex {
     }
 
     /// Auto-generated wrapper for the `privateGetAssetsSpotsSubAccountsTransfer` implicit endpoint.
-    pub async fn private_get_assets_spots_sub_accounts_transfer(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_assets_spots_sub_accounts_transfer(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_assets_spots_sub_accounts_transfer", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetAssetsFuturesSubAccountsTransfer` implicit endpoint.
-    pub async fn private_get_assets_futures_sub_accounts_transfer(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+    pub async fn private_get_assets_futures_sub_accounts_transfer(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("private_get_assets_futures_sub_accounts_transfer", optional_args).await
     }
 

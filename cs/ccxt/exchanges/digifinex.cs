@@ -120,9 +120,7 @@ public partial class digifinex : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         string defaultType = this.safeString(this.options, "defaultType");
-        (string?, IDictionary<string, object>) _tuple1 = this.handleMarginModeAndParams("fetchMarketsV2", parameters);
-        string marginMode = _tuple1.Item1;
-        IDictionary<string, object> query = _tuple1.Item2;
+        (string marginMode, IDictionary<string, object> query) = this.handleMarginModeAndParams("fetchMarketsV2", parameters);
         List<Task<Dictionary<string, object>>> promisesRaw = new List<Task<Dictionary<string, object>>>();
         if ((marginMode != null))
         {
@@ -349,12 +347,8 @@ public partial class digifinex : Exchange
         {
             await this.loadMarkets();
         }
-        IList<object> _tuple2 = this.handleMarketTypeAndParams("fetchBalance", null, parameters);
-        string marketType = ((string)_tuple2[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple2[1]);
-        (string?, IDictionary<string, object>) _tuple3 = this.handleMarginModeAndParams("fetchBalance", paramsMarketType);
-        string marginMode = _tuple3.Item1;
-        IDictionary<string, object> query = _tuple3.Item2;
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchBalance", null, parameters);
+        (string marginMode, IDictionary<string, object> query) = this.handleMarginModeAndParams("fetchBalance", paramsMarketType);
         bool isMargin = (((marginMode != null)) || ((marketType == "margin")));
         Dictionary<string, object> response = await this.fetchBalanceResponse(isMargin, marketType, query);
         //
@@ -441,9 +435,7 @@ public partial class digifinex : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> _tuple4 = this.handleMarketTypeAndParams("fetchOrderBook", market, parameters);
-        string marketType = ((string)_tuple4[0]);
-        IDictionary<string, object> query = ((IDictionary<string, object>)_tuple4[1]);
+        (string marketType, IDictionary<string, object> query) = this.handleMarketTypeAndParams("fetchOrderBook", market, parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((limit != null))
         {
@@ -536,9 +528,7 @@ public partial class digifinex : Exchange
         {
             market = this.market(first);
         }
-        IList<object> _tuple5 = this.handleMarketTypeAndParams("fetchTickers", market, parameters);
-        string type = ((string)_tuple5[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple5[1]);
+        (string type, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchTickers", market, parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         Dictionary<string, object> requestParams = this.extend(request, paramsMarketType);
         Dictionary<string, object> response = ((((type == "swap"))) ? await this.publicSwapGetPublicTickers(requestParams) : await this.publicSpotGetTicker(requestParams));
@@ -1373,12 +1363,8 @@ public partial class digifinex : Exchange
         * @returns {object} request to be sent to the exchange
         */
         Dictionary<string, object> market = this.market(symbol);
-        IList<object> _tuple6 = this.handleMarketTypeAndParams("createOrderRequest", market, parameters);
-        string marketTypeRaw = ((string)_tuple6[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple6[1]);
-        (string?, IDictionary<string, object>) _tuple7 = this.handleMarginModeAndParams("createOrderRequest", paramsMarketType);
-        string marginMode = _tuple7.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple7.Item2;
+        (string marketTypeRaw, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("createOrderRequest", market, parameters);
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("createOrderRequest", paramsMarketType);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         bool swap = ((((marginMode == null)) && ((marketTypeRaw == "swap"))));
         bool isMarketOrder = ((type == "market"));
@@ -1451,9 +1437,7 @@ public partial class digifinex : Exchange
             request["type"] = (side + suffix);
             // limit orders require the amount in the base currency, market orders require the amount in the quote currency
             string quantity = null;
-            (bool?, IDictionary<string, object>) _tuple8 = this.handleOptionBoolAndParams(paramsMarginMode, "createOrderRequest", "createMarketBuyOrderRequiresPrice", true);
-            bool? createMarketBuyOrderRequiresPrice = _tuple8.Item1;
-            IDictionary<string, object> paramsRequiresPrice = _tuple8.Item2;
+            (bool? createMarketBuyOrderRequiresPrice, IDictionary<string, object> paramsRequiresPrice) = this.handleOptionBoolAndParams(paramsMarginMode, "createOrderRequest", "createMarketBuyOrderRequiresPrice", true);
             bool isMarketBuy = (isMarketOrder && ((side == "buy")));
             List<object> keysToOmit = new List<object>() { "postOnly" };
             if (isMarketBuy)
@@ -1557,9 +1541,7 @@ public partial class digifinex : Exchange
             market = this.market(symbol);
         }
         string idValue = this.numberToString(id);
-        IList<object> _tuple9 = this.handleMarketTypeAndParams("cancelOrder", market, parameters);
-        string marketType = ((string)_tuple9[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple9[1]);
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("cancelOrder", market, parameters);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "order_id", idValue } };
         if ((marketType == "swap"))
         {
@@ -1573,9 +1555,7 @@ public partial class digifinex : Exchange
         {
             request["market"] = marketType;
         }
-        (string?, IDictionary<string, object>) _tuple10 = this.handleMarginModeAndParams("cancelOrder", paramsMarketType);
-        string marginMode = _tuple10.Item1;
-        IDictionary<string, object> query = _tuple10.Item2;
+        (string marginMode, IDictionary<string, object> query) = this.handleMarginModeAndParams("cancelOrder", paramsMarketType);
         bool isMargin = (((marginMode != null)) || ((marketType == "margin")));
         Dictionary<string, object> response = await this.cancelOrderResponse(isMargin, marketType, this.extend(request, query));
         //
@@ -1680,9 +1660,7 @@ public partial class digifinex : Exchange
         {
             market = this.market(symbol);
         }
-        IList<object> _tuple11 = this.handleMarketTypeAndParams("cancelOrders", market, parameters);
-        string marketType = ((string)_tuple11[0]);
-        IDictionary<string, object> paramsOmitted = ((IDictionary<string, object>)_tuple11[1]);
+        (string marketType, IDictionary<string, object> paramsOmitted) = this.handleMarketTypeAndParams("cancelOrders", market, parameters);
         if ((marketType == "swap"))
         {
             if ((market == null))
@@ -1800,9 +1778,7 @@ public partial class digifinex : Exchange
             }
             return result;
         }
-        IList<object> _tuple12 = this.handleMarketTypeAndParams("cancelOrdersForSymbols", null, parameters, "spot");
-        string requestType = ((string)_tuple12[0]);
-        IDictionary<string, object> paramsRequest = ((IDictionary<string, object>)_tuple12[1]);
+        (string requestType, IDictionary<string, object> paramsRequest) = this.handleMarketTypeAndParams("cancelOrdersForSymbols", null, parameters, "spot");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "market", requestType }, { "order_id", String.Join(",", ids) } };
         Dictionary<string, object> response = await this.privateSpotPostSpotOrderCancel(this.extend(request, paramsRequest));
         //
@@ -1997,12 +1973,8 @@ public partial class digifinex : Exchange
         {
             market = this.market(symbol);
         }
-        IList<object> _tuple13 = this.handleMarketTypeAndParams("fetchOpenOrders", market, parameters);
-        string marketType = ((string)_tuple13[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple13[1]);
-        (string?, IDictionary<string, object>) _tuple14 = this.handleMarginModeAndParams("fetchOpenOrders", paramsMarketType);
-        string marginMode = _tuple14.Item1;
-        IDictionary<string, object> query = _tuple14.Item2;
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchOpenOrders", market, parameters);
+        (string marginMode, IDictionary<string, object> query) = this.handleMarginModeAndParams("fetchOpenOrders", paramsMarketType);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         bool swap = ((marketType == "swap"));
         if (swap)
@@ -2130,12 +2102,8 @@ public partial class digifinex : Exchange
         {
             market = this.market(symbol);
         }
-        IList<object> _tuple15 = this.handleMarketTypeAndParams("fetchOrders", market, parameters);
-        string marketType = ((string)_tuple15[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple15[1]);
-        (string?, IDictionary<string, object>) _tuple16 = this.handleMarginModeAndParams("fetchOrders", paramsMarketType);
-        string marginMode = _tuple16.Item1;
-        IDictionary<string, object> query = _tuple16.Item2;
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchOrders", market, parameters);
+        (string marginMode, IDictionary<string, object> query) = this.handleMarginModeAndParams("fetchOrders", paramsMarketType);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((marketType == "swap"))
         {
@@ -2265,12 +2233,8 @@ public partial class digifinex : Exchange
         {
             market = this.market(symbol);
         }
-        IList<object> _tuple17 = this.handleMarketTypeAndParams("fetchOrder", market, parameters);
-        string marketType = ((string)_tuple17[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple17[1]);
-        (string?, IDictionary<string, object>) _tuple18 = this.handleMarginModeAndParams("fetchOrder", paramsMarketType);
-        string marginMode = _tuple18.Item1;
-        IDictionary<string, object> query = _tuple18.Item2;
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchOrder", market, parameters);
+        (string marginMode, IDictionary<string, object> query) = this.handleMarginModeAndParams("fetchOrder", paramsMarketType);
         string idValue = this.numberToString(id);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "order_id", idValue } };
         if ((marketType == "swap"))
@@ -2387,12 +2351,8 @@ public partial class digifinex : Exchange
         {
             market = this.market(symbol);
         }
-        IList<object> _tuple19 = this.handleMarketTypeAndParams("fetchMyTrades", market, parameters);
-        string marketType = ((string)_tuple19[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple19[1]);
-        (string?, IDictionary<string, object>) _tuple20 = this.handleMarginModeAndParams("fetchMyTrades", paramsMarketType);
-        string marginMode = _tuple20.Item1;
-        IDictionary<string, object> query = _tuple20.Item2;
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchMyTrades", market, parameters);
+        (string marginMode, IDictionary<string, object> query) = this.handleMarginModeAndParams("fetchMyTrades", paramsMarketType);
         if ((marketType == "swap"))
         {
             if ((since != null))
@@ -2559,12 +2519,8 @@ public partial class digifinex : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
-        IList<object> _tuple21 = this.handleMarketTypeAndParams("fetchLedger", null, parameters);
-        string marketType = ((string)_tuple21[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple21[1]);
-        (string?, IDictionary<string, object>) _tuple22 = this.handleMarginModeAndParams("fetchLedger", paramsMarketType);
-        string marginMode = _tuple22.Item1;
-        IDictionary<string, object> query = _tuple22.Item2;
+        (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchLedger", null, parameters);
+        (string marginMode, IDictionary<string, object> query) = this.handleMarginModeAndParams("fetchLedger", paramsMarketType);
         if ((marketType == "swap"))
         {
             if ((since != null))
@@ -2714,7 +2670,7 @@ public partial class digifinex : Exchange
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
         Dictionary<string, ccxt.DepositAddress> addresses = this.indexBy(this.parseDepositAddresses(data, new List<object>() { (currency != null && currency.ContainsKey("code") ? currency["code"] : null) }, false), "currency");
-        ccxt.DepositAddress address = (code != null && addresses?.TryGetValue(code, out var _item23) == true ? _item23 : default(ccxt.DepositAddress));
+        ccxt.DepositAddress address = (code != null && addresses?.TryGetValue(code, out var _item1) == true ? _item1 : default(ccxt.DepositAddress));
         if (EqualityComparer<ccxt.DepositAddress>.Default.Equals(address, default(ccxt.DepositAddress)))
         {
             throw new InvalidAddress((((this.id + " fetchDepositAddress() did not return an address for ") + code) + " - create the deposit address in the user settings on the exchange website first."));
@@ -2977,9 +2933,7 @@ public partial class digifinex : Exchange
     public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> _tuple24 = this.handleParamString(parameters, "tag");
-        string tagWithdrawTag = ((string)_tuple24[0]);
-        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)_tuple24[1]);
+        (string tagWithdrawTag, IDictionary<string, object> paramsWithdrawTag) = this.handleParamString(parameters, "tag");
         this.checkAddress(address, code, tagWithdrawTag);
         if ((this.markets == null))
         {
@@ -3420,12 +3374,8 @@ public partial class digifinex : Exchange
             string symbol = this.safeString(symbolsNormalized, 0);
             market = this.market(symbol);
         }
-        IList<object> _tuple25 = this.handleMarketTypeAndParams("fetchPositions", market, parameters);
-        string marketTypeRaw = ((string)_tuple25[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple25[1]);
-        (string?, IDictionary<string, object>) _tuple26 = this.handleMarginModeAndParams("fetchPositions", paramsMarketType);
-        string marginMode = _tuple26.Item1;
-        IDictionary<string, object> query = _tuple26.Item2;
+        (string marketTypeRaw, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchPositions", market, parameters);
+        (string marginMode, IDictionary<string, object> query) = this.handleMarginModeAndParams("fetchPositions", paramsMarketType);
         string marketType = ((((marginMode != null))) ? "margin" : marketTypeRaw);
         if ((market != null))
         {
@@ -3529,12 +3479,8 @@ public partial class digifinex : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
-        IList<object> _tuple27 = this.handleMarketTypeAndParams("fetchPosition", market, parameters);
-        string marketTypeRaw = ((string)_tuple27[0]);
-        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)_tuple27[1]);
-        (string?, IDictionary<string, object>) _tuple28 = this.handleMarginModeAndParams("fetchPosition", paramsMarketType);
-        string marginMode = _tuple28.Item1;
-        IDictionary<string, object> query = _tuple28.Item2;
+        (string marketTypeRaw, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("fetchPosition", market, parameters);
+        (string marginMode, IDictionary<string, object> query) = this.handleMarginModeAndParams("fetchPosition", paramsMarketType);
         string marketType = ((((marginMode != null))) ? "margin" : marketTypeRaw);
         string marketIdRequest = "symbol";
         if ((marketType == "swap"))
@@ -3981,9 +3927,7 @@ public partial class digifinex : Exchange
         */
         string defaultType = this.safeString(this.options, "defaultType");
         bool? isMargin = this.safeBool(parameters, "margin", false);
-        (string?, IDictionary<string, object>) _tuple29 = base.handleMarginModeAndParams(methodName, parameters, defaultValue);
-        string marginMode = _tuple29.Item1;
-        IDictionary<string, object> paramsMarginMode = _tuple29.Item2;
+        (string marginMode, IDictionary<string, object> paramsMarginMode) = base.handleMarginModeAndParams(methodName, parameters, defaultValue);
         if ((marginMode != null))
         {
             if ((marginMode != "cross"))
@@ -4231,9 +4175,7 @@ public partial class digifinex : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
-        IList<object> _tuple30 = this.handleUntilOption("end_timestamp", request, parameters);
-        IDictionary<string, object> requestUntil = ((IDictionary<string, object>)_tuple30[0]);
-        IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)_tuple30[1]);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("end_timestamp", request, parameters);
         IDictionary<string, object> market = null;
         if ((symbol != null))
         {
@@ -4324,7 +4266,7 @@ public partial class digifinex : Exchange
         }
         string request = ("/" + this.implodeParams(path, parameters));
         string payload = (pathPart + request);
-        string apiUrl = ((string)(this.urlsApi?.TryGetValue("rest", out var _item31) == true ? _item31 : null));
+        string apiUrl = ((string)(this.urlsApi?.TryGetValue("rest", out var _item2) == true ? _item2 : null));
         if ((apiUrl == null))
         {
             throw new ExchangeError((this.id + " sign() has no API URL for this endpoint"));

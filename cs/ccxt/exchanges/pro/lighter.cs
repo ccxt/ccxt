@@ -816,9 +816,7 @@ public partial class lighter : ccxt.lighter
         {
             await this.loadMarkets();
         }
-        (Int64?, IDictionary<string, object>) _tuple5 = await this.handleAccountIndex(parameters, "watchMyTrades", "accountIndex", "account_index");
-        Int64? accountIndex = _tuple5.Item1;
-        IDictionary<string, object> paramsAccountIndex = _tuple5.Item2;
+        (Int64? accountIndex, IDictionary<string, object> paramsAccountIndex) = await this.handleAccountIndex(parameters, "watchMyTrades", "accountIndex", "account_index");
         string messageHash = this.getMessageHash("myTrades");
         string symbolResolved = null;
         if ((symbol != null))
@@ -854,9 +852,7 @@ public partial class lighter : ccxt.lighter
         {
             throw new NotSupported((this.id + " unWatchMyTrades() does not support a symbol argument, the account trades channel covers every market, unWatch from all markets only"));
         }
-        (Int64?, IDictionary<string, object>) _tuple6 = await this.handleAccountIndex(parameters, "unWatchMyTrades", "accountIndex", "account_index");
-        Int64? accountIndex = _tuple6.Item1;
-        IDictionary<string, object> paramsAccountIndex = _tuple6.Item2;
+        (Int64? accountIndex, IDictionary<string, object> paramsAccountIndex) = await this.handleAccountIndex(parameters, "unWatchMyTrades", "accountIndex", "account_index");
         string subMessageHash = this.getMessageHash("myTrades");
         string messageHash = ("unsubscribe:" + subMessageHash);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "channel", ("account_all_trades/" + this.numberToString(accountIndex)) } };
@@ -1013,12 +1009,8 @@ public partial class lighter : ccxt.lighter
             await this.loadMarkets();
         }
         string defaultType = this.safeString2(this.options, "watchBalance", "defaultType", "spot");
-        IList<object> _tuple7 = this.handleParamString(parameters, "type", defaultType);
-        string type = ((string)_tuple7[0]);
-        IDictionary<string, object> paramsType = ((IDictionary<string, object>)_tuple7[1]);
-        (Int64?, IDictionary<string, object>) _tuple8 = await this.handleAccountIndex(paramsType, "watchBalance", "accountIndex", "account_index");
-        Int64? accountIndex = _tuple8.Item1;
-        IDictionary<string, object> paramsAccountIndex = _tuple8.Item2;
+        (string type, IDictionary<string, object> paramsType) = this.handleParamString(parameters, "type", defaultType);
+        (Int64? accountIndex, IDictionary<string, object> paramsAccountIndex) = await this.handleAccountIndex(paramsType, "watchBalance", "accountIndex", "account_index");
         string messageHash = this.getMessageHash("balances", null, type);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((type == "spot"))
@@ -1150,9 +1142,7 @@ public partial class lighter : ccxt.lighter
         {
             await this.loadMarkets();
         }
-        (Int64?, IDictionary<string, object>) _tuple9 = await this.handleAccountIndex(parameters, "watchOrders", "accountIndex", "account_index");
-        Int64? accountIndex = _tuple9.Item1;
-        IDictionary<string, object> paramsAccountIndex = _tuple9.Item2;
+        (Int64? accountIndex, IDictionary<string, object> paramsAccountIndex) = await this.handleAccountIndex(parameters, "watchOrders", "accountIndex", "account_index");
         string messageHash = null;
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((symbol != null))
@@ -1191,9 +1181,7 @@ public partial class lighter : ccxt.lighter
         {
             await this.loadMarkets();
         }
-        (Int64?, IDictionary<string, object>) _tuple10 = await this.handleAccountIndex(parameters, "unWatchOrders", "accountIndex", "account_index");
-        Int64? accountIndex = _tuple10.Item1;
-        IDictionary<string, object> paramsAccountIndex = _tuple10.Item2;
+        (Int64? accountIndex, IDictionary<string, object> paramsAccountIndex) = await this.handleAccountIndex(parameters, "unWatchOrders", "accountIndex", "account_index");
         string subMessageHash = null;
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((symbol != null))
@@ -1245,15 +1233,12 @@ public partial class lighter : ccxt.lighter
     public async override Task<ccxt.Order> CreateOrderWs(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item11) == true ? _item11 : null));
+        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item5) == true ? _item5 : null));
         Int64 nextId = this.requestId(url);
         // the venue takes a string request id
         string requestId = nextId.ToString();
         string messageHash = ("jsonapi/sendtx:" + requestId);
-        (byte?, string?, Dictionary<string, object>) _tuple12 = await this.signAndCreateOrder("createOrderWs", symbol, type, side, amount, price, parameters);
-        byte? txType = _tuple12.Item1;
-        string? txInfo = _tuple12.Item2;
-        Dictionary<string, object> order = _tuple12.Item3;
+        (byte? txType, string? txInfo, Dictionary<string, object> order) = await this.signAndCreateOrder("createOrderWs", symbol, type, side, amount, price, parameters);
         Dictionary<string, object> market = this.market(symbol);
         IDictionary<string, object> parsedTx = ((IDictionary<string, object>)JsonHelper.DeserializeDict(txInfo));
         Dictionary<string, object> message = new Dictionary<string, object>() { { "type", "jsonapi/sendtx" }, { "data", new Dictionary<string, object>() { { "id", requestId }, { "tx_type", txType }, { "tx_info", parsedTx } } } };
@@ -1276,14 +1261,12 @@ public partial class lighter : ccxt.lighter
     public async override Task<ccxt.Order> CancelOrderWs(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item13) == true ? _item13 : null));
+        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item6) == true ? _item6 : null));
         Int64 nextId = this.requestId(url);
         // the venue takes a string request id
         string requestId = nextId.ToString();
         string messageHash = ("jsonapi/sendtx:" + requestId);
-        (byte, string) _tuple14 = await this.signAndCancelOrder("cancelOrderWs", id, symbol, parameters);
-        byte txType = _tuple14.Item1;
-        string txInfo = _tuple14.Item2;
+        (byte txType, string txInfo) = await this.signAndCancelOrder("cancelOrderWs", id, symbol, parameters);
         Dictionary<string, object> market = this.market(symbol);
         IDictionary<string, object> parsedTx = ((IDictionary<string, object>)JsonHelper.DeserializeDict(txInfo));
         Dictionary<string, object> message = new Dictionary<string, object>() { { "type", "jsonapi/sendtx" }, { "data", new Dictionary<string, object>() { { "id", requestId }, { "tx_type", txType }, { "tx_info", parsedTx } } } };
@@ -1306,14 +1289,12 @@ public partial class lighter : ccxt.lighter
     public async override Task<List<ccxt.Order>> CancelAllOrdersWs(string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item15) == true ? _item15 : null));
+        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item7) == true ? _item7 : null));
         Int64 nextId = this.requestId(url);
         // the venue takes a string request id
         string requestId = nextId.ToString();
         string messageHash = ("jsonapi/sendtx:" + requestId);
-        (byte, string) _tuple16 = await this.signAndCancelAllOrders("cancelAllOrdersWs", symbol, parameters);
-        byte txType = _tuple16.Item1;
-        string txInfo = _tuple16.Item2;
+        (byte txType, string txInfo) = await this.signAndCancelAllOrders("cancelAllOrdersWs", symbol, parameters);
         IDictionary<string, object> parsedTx = ((IDictionary<string, object>)JsonHelper.DeserializeDict(txInfo));
         Dictionary<string, object> message = new Dictionary<string, object>() { { "type", "jsonapi/sendtx" }, { "data", new Dictionary<string, object>() { { "id", requestId }, { "tx_type", txType }, { "tx_info", parsedTx } } } };
         Dictionary<string, object> subscription = new Dictionary<string, object>() { { "id", requestId } };
