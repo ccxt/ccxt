@@ -3824,6 +3824,266 @@
                 "disabledCS": "c# double-completes the ws auth future when the login ack is replayed - investigate separately",
                 "disabledGO": "go newUpdates tail returns the full cache instead of only the new updates - same family as the other disabledGO entries"
             }
+        ],
+        "watchPositions": [
+            {
+                "description": "newUpdates limit 1 returns the newest row of one snapshot",
+                "input": [
+                    null,
+                    null,
+                    1
+                ],
+                "url": "wss://ws.bitget.com/v2/ws/private",
+                "messages": [
+                    {
+                        "event": "login",
+                        "code": 0,
+                        "connId": "static-ws-watchpositions"
+                    },
+                    {
+                        "event": "subscribe",
+                        "arg": {
+                            "instType": "USDT-FUTURES",
+                            "channel": "positions",
+                            "instId": "default"
+                        }
+                    },
+                    {
+                        "action": "snapshot",
+                        "arg": {
+                            "instType": "USDT-FUTURES",
+                            "channel": "positions",
+                            "instId": "default"
+                        },
+                        "data": [
+                            {
+                                "posId": "1394100370000000001",
+                                "instId": "BTCUSDT",
+                                "marginCoin": "USDT",
+                                "marginSize": "10",
+                                "marginMode": "crossed",
+                                "holdSide": "long",
+                                "posMode": "hedge_mode",
+                                "total": "0.001",
+                                "available": "0.001",
+                                "frozen": "0",
+                                "openPriceAvg": "64000",
+                                "leverage": 20,
+                                "achievedProfits": "0",
+                                "unrealizedPL": "0",
+                                "unrealizedPLR": "0",
+                                "liquidationPrice": "0",
+                                "keepMarginRate": "0.004",
+                                "marginRate": "0.01",
+                                "cTime": "1786542349220",
+                                "uTime": "1786542349220"
+                            },
+                            {
+                                "posId": "1394100370000000002",
+                                "instId": "ETHUSDT",
+                                "marginCoin": "USDT",
+                                "marginSize": "10",
+                                "marginMode": "crossed",
+                                "holdSide": "long",
+                                "posMode": "hedge_mode",
+                                "total": "0.01",
+                                "available": "0.01",
+                                "frozen": "0",
+                                "openPriceAvg": "3200",
+                                "leverage": 20,
+                                "achievedProfits": "0",
+                                "unrealizedPL": "0",
+                                "unrealizedPLR": "0",
+                                "liquidationPrice": "0",
+                                "keepMarginRate": "0.004",
+                                "marginRate": "0.01",
+                                "cTime": "1786542349230",
+                                "uTime": "1786542349230"
+                            }
+                        ],
+                        "ts": 1786542349240
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "posId": "1394100370000000002",
+                            "instId": "ETHUSDT",
+                            "marginCoin": "USDT",
+                            "marginSize": "10",
+                            "marginMode": "crossed",
+                            "holdSide": "long",
+                            "posMode": "hedge_mode",
+                            "total": "0.01",
+                            "available": "0.01",
+                            "frozen": "0",
+                            "openPriceAvg": "3200",
+                            "leverage": 20,
+                            "achievedProfits": "0",
+                            "unrealizedPL": "0",
+                            "unrealizedPLR": "0",
+                            "liquidationPrice": "0",
+                            "keepMarginRate": "0.004",
+                            "marginRate": "0.01",
+                            "cTime": "1786542349230",
+                            "uTime": "1786542349230"
+                        },
+                        "id": "1394100370000000002",
+                        "symbol": "ETH/USDT:USDT",
+                        "notional": null,
+                        "marginMode": "cross",
+                        "liquidationPrice": 0,
+                        "entryPrice": 3200,
+                        "unrealizedPnl": 0,
+                        "percentage": 0,
+                        "contracts": 0.01,
+                        "contractSize": 1,
+                        "markPrice": null,
+                        "side": "long",
+                        "hedged": true,
+                        "timestamp": 1786542349230,
+                        "datetime": "2026-08-12T13:45:49.230Z",
+                        "maintenanceMargin": null,
+                        "maintenanceMarginPercentage": 0.004,
+                        "collateral": 0.01,
+                        "initialMargin": 10,
+                        "initialMarginPercentage": 0.05,
+                        "leverage": 20,
+                        "marginRatio": 0.01,
+                        "positionMargin": null
+                    }
+                ],
+                "disabledCS": "c# double-completes the ws auth future when the login ack is replayed - investigate separately"
+            },
+            {
+                "description": "newUpdates watching ETH returns only the ETH row of one snapshot",
+                "input": [
+                    [
+                        "ETH/USDT:USDT"
+                    ]
+                ],
+                "url": "wss://ws.bitget.com/v2/ws/private",
+                "messages": [
+                    {
+                        "event": "login",
+                        "code": 0,
+                        "connId": "static-ws-watchpositions"
+                    },
+                    {
+                        "event": "subscribe",
+                        "arg": {
+                            "instType": "USDT-FUTURES",
+                            "channel": "positions",
+                            "instId": "default"
+                        }
+                    },
+                    {
+                        "action": "snapshot",
+                        "arg": {
+                            "instType": "USDT-FUTURES",
+                            "channel": "positions",
+                            "instId": "default"
+                        },
+                        "data": [
+                            {
+                                "posId": "1394100370000000001",
+                                "instId": "BTCUSDT",
+                                "marginCoin": "USDT",
+                                "marginSize": "10",
+                                "marginMode": "crossed",
+                                "holdSide": "long",
+                                "posMode": "hedge_mode",
+                                "total": "0.001",
+                                "available": "0.001",
+                                "frozen": "0",
+                                "openPriceAvg": "64000",
+                                "leverage": 20,
+                                "achievedProfits": "0",
+                                "unrealizedPL": "0",
+                                "unrealizedPLR": "0",
+                                "liquidationPrice": "0",
+                                "keepMarginRate": "0.004",
+                                "marginRate": "0.01",
+                                "cTime": "1786542349220",
+                                "uTime": "1786542349220"
+                            },
+                            {
+                                "posId": "1394100370000000002",
+                                "instId": "ETHUSDT",
+                                "marginCoin": "USDT",
+                                "marginSize": "10",
+                                "marginMode": "crossed",
+                                "holdSide": "long",
+                                "posMode": "hedge_mode",
+                                "total": "0.01",
+                                "available": "0.01",
+                                "frozen": "0",
+                                "openPriceAvg": "3200",
+                                "leverage": 20,
+                                "achievedProfits": "0",
+                                "unrealizedPL": "0",
+                                "unrealizedPLR": "0",
+                                "liquidationPrice": "0",
+                                "keepMarginRate": "0.004",
+                                "marginRate": "0.01",
+                                "cTime": "1786542349230",
+                                "uTime": "1786542349230"
+                            }
+                        ],
+                        "ts": 1786542349240
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "posId": "1394100370000000002",
+                            "instId": "ETHUSDT",
+                            "marginCoin": "USDT",
+                            "marginSize": "10",
+                            "marginMode": "crossed",
+                            "holdSide": "long",
+                            "posMode": "hedge_mode",
+                            "total": "0.01",
+                            "available": "0.01",
+                            "frozen": "0",
+                            "openPriceAvg": "3200",
+                            "leverage": 20,
+                            "achievedProfits": "0",
+                            "unrealizedPL": "0",
+                            "unrealizedPLR": "0",
+                            "liquidationPrice": "0",
+                            "keepMarginRate": "0.004",
+                            "marginRate": "0.01",
+                            "cTime": "1786542349230",
+                            "uTime": "1786542349230"
+                        },
+                        "id": "1394100370000000002",
+                        "symbol": "ETH/USDT:USDT",
+                        "notional": null,
+                        "marginMode": "cross",
+                        "liquidationPrice": 0,
+                        "entryPrice": 3200,
+                        "unrealizedPnl": 0,
+                        "percentage": 0,
+                        "contracts": 0.01,
+                        "contractSize": 1,
+                        "markPrice": null,
+                        "side": "long",
+                        "hedged": true,
+                        "timestamp": 1786542349230,
+                        "datetime": "2026-08-12T13:45:49.230Z",
+                        "maintenanceMargin": null,
+                        "maintenanceMarginPercentage": 0.004,
+                        "collateral": 0.01,
+                        "initialMargin": 10,
+                        "initialMarginPercentage": 0.05,
+                        "leverage": 20,
+                        "marginRatio": 0.01,
+                        "positionMargin": null
+                    }
+                ],
+                "disabledCS": "c# double-completes the ws auth future when the login ack is replayed - investigate separately"
+            }
         ]
     }
 }
