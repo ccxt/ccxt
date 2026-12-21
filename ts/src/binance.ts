@@ -4141,11 +4141,14 @@ export default class binance extends Exchange {
         } else {
             const balances: Dict[] = response;
             const linearSettles: string[] = [];
-            if (type !== 'inverse') {
-                const marketsList: Dict[] = this.toArray (this.markets);
-                const marketsLength = marketsList.length;
-                for (let j = 0; j < marketsLength; j++) {
-                    const market = marketsList[j];
+            if ((type !== 'inverse') && (this.symbols !== undefined) && (this.markets !== undefined)) {
+                const symbolsLength = this.symbols.length;
+                for (let j = 0; j < symbolsLength; j++) {
+                    const marketSymbol = this.safeString (this.symbols, j);
+                    if (marketSymbol === undefined) {
+                        continue;
+                    }
+                    const market = this.market (marketSymbol);
                     const marketType = this.safeString (market, 'type');
                     const isLinear = this.safeBool (market, 'linear', false);
                     const isActive = this.safeBool (market, 'active', false);
