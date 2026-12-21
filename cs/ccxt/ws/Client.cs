@@ -56,7 +56,7 @@ public partial class BaseExchange
 
         public object keepAlive = 30000;
 
-        public int maxPingPongMisses = 3;
+        public int maxPingPongMisses = 2;
 
         // true when the runtime itself sends PING frames and aborts the socket on a missing
         // PONG (.NET 9+ KeepAliveTimeout); the ping loop then leaves stale detection to it
@@ -135,10 +135,7 @@ public partial class BaseExchange
             {
                 return null;
             }
-            lock (this.settleLock)
-            {
-                return this.futures.TryGetValue(messageHash, out Future existing) ? existing : null;
-            }
+            return this.futures.TryGetValue(messageHash, out Future existing) ? existing : null;
         }
 
         // the subscription value under a key; null when absent, null or an empty string
@@ -148,14 +145,11 @@ public partial class BaseExchange
             {
                 return null;
             }
-            lock (this.settleLock)
+            if (this.subscriptions.TryGetValue(messageHash, out object existing) && existing != null && existing.ToString().Length > 0)
             {
-                if (this.subscriptions.TryGetValue(messageHash, out object existing) && existing != null && existing.ToString().Length > 0)
-                {
-                    return existing;
-                }
-                return null;
+                return existing;
             }
+            return null;
         }
 
         // claims the keys this call won; a key already claimed under the same
@@ -167,23 +161,16 @@ public partial class BaseExchange
                 return new List<string>();
             }
             var value = subscription ?? true;
-            lock (this.settleLock)
+            var subs = (ConcurrentDictionary<string, object>)this.subscriptions;
+            var won = new List<string>();
+            foreach (var key in keys)
             {
-                var won = new List<string>();
-                foreach (var key in keys)
+                if (key != null && subs.TryAdd(key, value))
                 {
-                    if (key == null)
-                    {
-                        continue;
-                    }
-                    if (!this.subscriptions.ContainsKey(key))
-                    {
-                        this.subscriptions[key] = value;
-                        won.Add(key);
-                    }
+                    won.Add(key);
                 }
-                return won;
             }
+            return won;
         }
 
         public void releaseSubscriptions(List<string> keys)
@@ -192,14 +179,11 @@ public partial class BaseExchange
             {
                 return;
             }
-            lock (this.settleLock)
+            foreach (var key in keys)
             {
-                foreach (var key in keys)
+                if (key != null)
                 {
-                    if (key != null)
-                    {
-                        this.subscriptions.Remove(key);
-                    }
+                    this.subscriptions.Remove(key);
                 }
             }
         }
@@ -363,38 +347,29 @@ public partial class BaseExchange
             }
             else
             {
-                this.rejectAll(content, clearSubscriptions: false);
+                List<Future> settled = null;
+                lock (this.settleLock)
+                {
+                    if (this.futures.Count > 0)
+                    {
+                        settled = new List<Future>(this.futures.Values);
+                        this.futures.Clear();
+                    }
+                }
+                if (settled != null)
+                {
+                    foreach (var future in settled)
+                    {
+                        this.rejectFuture(future, content);
+                    }
+                }
             }
         }
 
-        // Reject every pending future and clear the consumer state.
+        // Reject every pending future, matching TS/Python Client.reset() without clearing subscriptions.
         public void reset(object error)
         {
-            this.rejectAll(error, clearSubscriptions: true);
-        }
-
-        private void rejectAll(object error, bool clearSubscriptions)
-        {
-            List<Future> settled = null;
-            lock (this.settleLock)
-            {
-                if (this.futures.Count > 0)
-                {
-                    settled = new List<Future>(this.futures.Values);
-                    this.futures.Clear();
-                }
-                if (clearSubscriptions)
-                {
-                    this.subscriptions.Clear();
-                }
-            }
-            if (settled != null)
-            {
-                foreach (var future in settled)
-                {
-                    this.rejectFuture(future, error);
-                }
-            }
+            this.reject(error);
         }
 
         private void rejectFuture(Future future, object error)
@@ -438,6 +413,7 @@ public partial class BaseExchange
                 var connectionError = error as Exception ?? new Exception(error?.ToString() ?? "WebSocket connection failed");
                 this.connected.TrySetException(connectionError);
             }
+            this.subscriptions.Clear();
             this.reset(error);
             this.onErrorCallback?.Invoke(this, error);
         }

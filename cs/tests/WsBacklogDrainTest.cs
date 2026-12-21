@@ -33,6 +33,7 @@ public partial class BaseTest
         await testWsFutureDoesNotHijackReceivingThread();
         await testWsClientRejectPreservesWriteOnceSemanticsInBatch();
         await testWsClientDecodesLargeAndFragmentedFramesOver64KiB();
+        await testWsClientResetAndLockFreeHelpers();
         Helper.Green(" [C#] WebSocketClient backlog drain tests passed");
     }
 
@@ -142,5 +143,22 @@ public partial class BaseTest
             await sendWs(ws, expectedBin, WebSocketMessageType.Binary);
             Assert((await binDone.Task.WaitAsync(wsTimeout)).SequenceEqual(expectedBin), ">64 KiB raw binary frame truncated");
         }, decompressBinary: false);
+    }
+
+    private async Task testWsClientResetAndLockFreeHelpers()
+    {
+        var client = new BaseExchange.WebSocketClient("ws://localhost:1234/lifecycle", null, (_, _) => { }) { keepAlive = null };
+        Assert(client.maxPingPongMisses == 2, "default maxPingPongMisses must match TS/Python/Go (2)");
+        var claims = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => client.claimSubscriptions(new List<string> { "s1", "s2" }, "v"))));
+        Assert(claims.Sum(w => w.Count) == 2 && (string)client.getSubscription("s1") == "v", "claimSubscriptions must elect one winner per key");
+        var pending = client.future("h1");
+        Assert(ReferenceEquals(client.getFuture("h1"), pending), "getFuture must return active future");
+        var err = new NetworkError("desync");
+        client.reset(err);
+        Assert(ReferenceEquals(pending.task.Exception?.InnerException, err), "reset must reject pending futures");
+        Assert((string)client.getSubscription("s1") == "v" && client.subscriptions.Count == 2, "reset must keep subscriptions like TS/Python");
+        client.releaseSubscriptions(new List<string> { "s1" });
+        Assert(client.getSubscription("s1") == null && client.getSubscription("s2") != null, "releaseSubscriptions must remove only listed keys");
+        client.webSocket.Dispose();
     }
 }
