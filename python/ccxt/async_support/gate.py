@@ -45,6 +45,8 @@ class gate(Exchange, ImplicitAPI):
                 'www': 'https://gate.com',
                 'api': {
                     'public': {
+                        'stock': 'https://api.gateio.ws/api/v4',
+                        'crossex': 'https://api.gateio.ws/api/v4',
                         'wallet': 'https://api.gateio.ws/api/v4',
                         'futures': 'https://api.gateio.ws/api/v4',
                         'margin': 'https://api.gateio.ws/api/v4',
@@ -56,6 +58,8 @@ class gate(Exchange, ImplicitAPI):
                     },
                     'private': {
                         'withdrawals': 'https://api.gateio.ws/api/v4',
+                        'stock': 'https://api.gateio.ws/api/v4',
+                        'crossex': 'https://api.gateio.ws/api/v4',
                         'wallet': 'https://api.gateio.ws/api/v4',
                         'futures': 'https://api.gateio.ws/api/v4',
                         'margin': 'https://api.gateio.ws/api/v4',
@@ -128,10 +132,13 @@ class gate(Exchange, ImplicitAPI):
                 'createTakeProfitOrder': True,
                 'createTriggerOrder': True,
                 'editOrder': True,
+                'editOrders': True,
                 'fetchBalance': True,
                 'fetchBorrowInterest': True,
                 'fetchBorrowRateHistories': False,
                 'fetchBorrowRateHistory': False,
+                'fetchCanceledAndClosedOrders': True,
+                'fetchCanceledOrders': True,
                 'fetchClosedOrders': True,
                 'fetchCrossBorrowRate': False,
                 'fetchCrossBorrowRates': False,
@@ -205,6 +212,41 @@ class gate(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     # all public endpoints 200r/10s per endpoint
+                    'stock': {
+                        'get': {
+                            'symbols': {
+                                'cost': 4,
+                            },
+                            'symbols/detail': {
+                                'cost': 4,
+                            },
+                            'market/{symbol}/orderbook': {
+                                'cost': 4,
+                            },
+                            'exchanges': {
+                                'cost': 4,
+                            },
+                            'fee-rate': {
+                                'cost': 4,
+                            },
+                        },
+                    },
+                    'crossex': {
+                        'get': {
+                            'rule/symbols': {
+                                'cost': 1,
+                            },
+                            'rule/open_capacity': {
+                                'cost': 1,
+                            },
+                            'rule/risk_limits': {
+                                'cost': 1,
+                            },
+                            'transfers/coin': {
+                                'cost': 1,
+                            },
+                        },
+                    },
                     'wallet': {
                         'get': {
                             'currency_chains': {
@@ -460,6 +502,206 @@ class gate(Exchange, ImplicitAPI):
                 },
                 'private': {
                     # private endpoints default is 150r/10s per endpoint
+                    'stock': {
+                        'get': {
+                            'users/assets': {
+                                'cost': 4,
+                            },
+                            'orders': {
+                                'cost': 4,
+                            },
+                            'orders/history': {
+                                'cost': 4,
+                            },
+                            'orders/deals': {
+                                'cost': 4,
+                            },
+                            'positions': {
+                                'cost': 4,
+                            },
+                            'transactions': {
+                                'cost': 4,
+                            },
+                            'users/balance-records': {
+                                'cost': 4,
+                            },
+                        },
+                        'post': {
+                            'orders': {
+                                'cost': 4,
+                            },
+                            'positions/close': {
+                                'cost': 4,
+                            },
+                            'transactions': {
+                                'cost': 4,
+                            },
+                        },
+                        'put': {
+                            'users/margin-feature': {
+                                'cost': 4,
+                            },
+                            'orders/{order_id}': {
+                                'cost': 4,
+                            },
+                        },
+                        'delete': {
+                            'orders': {
+                                'cost': 4,
+                            },
+                            'orders/{order_id}': {
+                                'cost': 4,
+                            },
+                        },
+                    },
+                    'crossex': {
+                        'get': {
+                            'transfers': {
+                                'cost': 1,
+                            },
+                            'orders/{order_id}': {
+                                'cost': 1,
+                            },
+                            'accounts': {
+                                'cost': 1,
+                            },
+                            'positions/leverage': {
+                                'cost': 1,
+                            },
+                            'margin_positions/leverage': {
+                                'cost': 1,
+                            },
+                            'positions/margin_mode': {
+                                'cost': 1,
+                            },
+                            'interest_rate': {
+                                'cost': 1,
+                            },
+                            'fee': {
+                                'cost': 1,
+                            },
+                            'positions': {
+                                'cost': 1,
+                            },
+                            'security_positions': {
+                                'cost': 1,
+                            },
+                            'margin_positions': {
+                                'cost': 1,
+                            },
+                            'adl_rank': {
+                                'cost': 1,
+                            },
+                            'open_orders': {
+                                'cost': 1,
+                            },
+                            'history_orders': {
+                                'cost': 1,
+                            },
+                            'history_positions': {
+                                'cost': 1,
+                            },
+                            'history_margin_positions': {
+                                'cost': 1,
+                            },
+                            'history_margin_interests': {
+                                'cost': 1,
+                            },
+                            'history_trades': {
+                                'cost': 1,
+                            },
+                            'account_book': {
+                                'cost': 1,
+                            },
+                            'coin_discount_rate': {
+                                'cost': 1,
+                            },
+                            'market/tickers': {
+                                'cost': 20,
+                            },
+                            'market/funding_info': {
+                                'cost': 20,
+                            },
+                            'prediction/rule/symbols': {
+                                'cost': 1,
+                            },
+                            'fund_accounts': {
+                                'cost': 1,
+                            },
+                            'fund_account_book': {
+                                'cost': 1,
+                            },
+                            'prediction/orders/{order_id}': {
+                                'cost': 1,
+                            },
+                            'prediction/open_orders': {
+                                'cost': 1,
+                            },
+                            'prediction/history_orders': {
+                                'cost': 1,
+                            },
+                            'prediction/history_trades': {
+                                'cost': 1,
+                            },
+                            'prediction/positions': {
+                                'cost': 1,
+                            },
+                            'prediction/history_positions': {
+                                'cost': 1,
+                            },
+                        },
+                        'post': {
+                            'transfers': {
+                                'cost': 20,
+                            },
+                            'orders': {
+                                'cost': 2,
+                            },
+                            'batch_cancel_orders': {
+                                'cost': 2,
+                            },
+                            'convert/quote': {
+                                'cost': 20,
+                            },
+                            'convert/orders': {
+                                'cost': 20,
+                            },
+                            'positions/leverage': {
+                                'cost': 2,
+                            },
+                            'margin_positions/leverage': {
+                                'cost': 2,
+                            },
+                            'position': {
+                                'cost': 20,
+                            },
+                            'positions/margin_mode': {
+                                'cost': 2,
+                            },
+                            'positions/margin': {
+                                'cost': 2,
+                            },
+                            'prediction/orders': {
+                                'cost': 2,
+                            },
+                        },
+                        'put': {
+                            'orders/{order_id}': {
+                                'cost': 2,
+                            },
+                            'accounts': {
+                                'cost': 12,
+                            },
+                        },
+                        'delete': {
+                            'orders/{order_id}': {
+                                'cost': 2,
+                            },
+                            'prediction/orders/{order_id}': {
+                                'cost': 2,
+                            },
+                        },
+                    },
                     'withdrawals': {
                         'post': {
                             'withdrawals': {
@@ -1063,6 +1305,9 @@ class gate(Exchange, ImplicitAPI):
                             '{settle}/orders/{order_id}': {
                                 'cost': 1,
                             },
+                            '{settle}/price_orders/amend/{order_id}': {
+                                'cost': 1,
+                            },
                             '{settle}/price_orders/{order_id}': {
                                 'cost': 1,
                             },
@@ -1503,6 +1748,9 @@ class gate(Exchange, ImplicitAPI):
                                 'cost': 1,
                             },
                             'order/list': {
+                                'cost': 1,
+                            },
+                            'stable_coin/order/detail': {
                                 'cost': 1,
                             },
                             'stable_coin/order/list': {
@@ -2020,6 +2268,7 @@ class gate(Exchange, ImplicitAPI):
                     'TOO_BUSY': ExchangeNotAvailable,
                     'CROSS_ACCOUNT_NOT_FOUND': ExchangeError,
                     'RISK_LIMIT_TOO_LOW': BadRequest,
+                    'APIOrderNotSupportUpdateTouchOrder': NotSupported,
                     'AUTO_TRIGGER_PRICE_LESS_LAST': InvalidOrder,
                     'AUTO_TRIGGER_PRICE_GREATE_LAST': InvalidOrder,
                     'POSITION_HOLDING': BadRequest,
@@ -2163,8 +2412,9 @@ class gate(Exchange, ImplicitAPI):
 
     async def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
-        retrieves data on all markets for gate
+        retrieves Gate markets, with exchange-qualified symbols such as AAPL.US/USD for native stocks
 
+        https://www.gate.com/docs/developers/apiv4/en/stock/
         https://www.gate.com/docs/developers/apiv4/#query-all-supported-currency-pairs                                       // spot
         https://www.gate.com/docs/developers/apiv4/en/#list-all-supported-currency-pairs-supported-in-margin-trading         // margin
         https://www.gate.com/docs/developers/apiv4/en/#query-all-futures-contracts                                           // swap
@@ -2172,10 +2422,18 @@ class gate(Exchange, ImplicitAPI):
         https://www.gate.com/docs/developers/apiv4/en/#list-all-contracts-for-specified-underlying-and-expiration-date       // option
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.stock]: load only native stocks and ETFs, or include 'stock' in options.fetchMarkets.types for mixed markets
+        :param str [params.exchange]: stock exchange code us, hk, jp or kr
+        :param str [params.symbols]: comma-separated stock symbols
+        :param int [params.page]: fetch a single stock page instead of all pages
+        :param int [params.page_size]: stock page size, maximum 500
         :returns dict[]: an array of objects representing market data
         """
         if self.safe_bool(self.options, 'adjustForTimeDifference', False):
             await self.load_time_difference()
+        stock, query = self.handle_option_bool_and_params(params, 'fetchMarkets', 'stock', False)
+        if stock:
+            return await self.fetch_stock_markets(query)
         if self.check_required_credentials(False):
             await self.load_unified_status()
         rawPromises = []
@@ -2184,17 +2442,109 @@ class gate(Exchange, ImplicitAPI):
         for i in range(0, len(types)):
             marketType = self.safe_string(types, i)
             if marketType == 'spot':
-                # if (!sandboxMode) {
-                # gate doesn't have a sandbox for spot markets
-                rawPromises.append(self.fetch_spot_markets(params))
+                rawPromises.append(self.fetch_spot_markets(query))
             elif marketType == 'swap':
-                rawPromises.append(self.fetch_swap_markets(params))
+                rawPromises.append(self.fetch_swap_markets(query))
             elif marketType == 'future':
-                rawPromises.append(self.fetch_future_markets(params))
+                rawPromises.append(self.fetch_future_markets(query))
             elif marketType == 'option':
-                rawPromises.append(self.fetch_option_markets(params))
+                rawPromises.append(self.fetch_option_markets(query))
         results = await asyncio.gather(*rawPromises)
-        return self.arrays_concat(results)
+        markets = self.arrays_concat(results)
+        if ('stock' in types):
+            stockMarkets = await self.fetch_stock_markets(query)
+            return (markets + stockMarkets)
+        return markets
+
+    async def fetch_stock_markets(self, params: dict = {}) -> list[Market]:
+        """
+        @ignore
+        load stock and ETF listings with share increments and order limits
+        """
+        requestedPage = self.safe_integer(params, 'page')
+        page = self.safe_integer(params, 'page', 1)
+        result = []
+        while True:
+            request = {
+                'page_size': 500,
+                'page': page,
+            }
+            response = await self.public_stock_get_symbols_detail(self.extend(request, params))
+            data = self.safe_dict(response, 'data', {})
+            rows = self.safe_list(data, 'list', [])
+            for i in range(0, len(rows)):
+                item = self.safe_dict(rows, i, {})
+                marketId = self.safe_string(item, 'symbol')
+                base = self.gate_stock_base(item)
+                quote = self.safe_string(item, 'quote_currency')
+                if (base is None) or (quote is None):
+                    continue
+                mode = self.safe_integer(item, 'trade_mode')
+                active = (mode == 1) or (mode == 2) or (mode == 4)
+                step = self.safe_string(item, 'step_order_volume', self.parse_precision(self.safe_string(item, 'volume_precision')))
+                marginMode = self.safe_integer(item, 'margin_mode', 0)
+                result.append(self.safe_market_structure({
+                    'id': marketId,
+                    'symbol': base + '/' + quote,
+                    'base': base,
+                    'baseId': base,
+                    'quote': quote,
+                    'quoteId': quote,
+                    'type': 'spot',
+                    'spot': True,
+                    'stock': True,
+                    'tokenized': False,
+                    'product': self.safe_string_lower(item, 'asset_type', 'stock'),
+                    'margin': marginMode != 0,
+                    'active': active,
+                    'precision': {
+                        'price': self.parse_number(self.parse_precision(self.safe_string(item, 'price_precision'))),
+                        'amount': self.parse_number(step),
+                    },
+                    'limits': {
+                        'amount': {
+                            'min': self.safe_number(item, 'min_order_volume'),
+                            'max': self.safe_number(item, 'max_order_volume'),
+                        },
+                        'cost': {
+                            'min': self.safe_number(item, 'min_order_amount'),
+                            'max': None,
+                        },
+                        'price': {
+                            'min': None,
+                            'max': None,
+                        },
+                        'leverage': {
+                            'min': None,
+                            'max': None,
+                        },
+                    },
+                    'info': item,
+                }))
+            totalPages = self.safe_integer(data, 'total_page', 1)
+            count = len(rows)
+            if (requestedPage is not None) or (page >= totalPages) or (count == 0):
+                break
+            page += 1
+        return result
+
+    def gate_stock_base(self, item: dict) -> Str:
+        """
+        @ignore
+        qualify stock tickers by exchange to keep BTC.US/USD distinct from BTC/USD
+        """
+        ticker = self.safe_string(item, 'symbol')
+        exchangeCode = self.safe_string_upper(item, 'exchange')
+        if (ticker is None) or (exchangeCode is None):
+            return None
+        return ticker + '.' + exchangeCode
+
+    def is_gate_stock(self, market: Market) -> bool:
+        """
+        @ignore
+        only native shares use the stock API, tokens and perpetuals keep their own endpoints
+        """
+        return self.safe_bool(market, 'stock', False) and self.safe_bool(market, 'spot', False) and not self.safe_bool(market, 'tokenized', False)
 
     async def fetch_spot_markets(self, params: dict = {}) -> list[Market]:
         marginPromise = self.publicMarginGetCurrencyPairs(params)
@@ -2250,6 +2600,7 @@ class gate(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
+        currencies = self.safe_dict(self.options, 'cachedCurrencies', {})
         result = []
         for i in range(0, len(spotMarkets)):
             spotMarket = self.safe_dict(spotMarkets, i, {})
@@ -2263,6 +2614,9 @@ class gate(Exchange, ImplicitAPI):
             quote = self.safe_currency_code(quoteId)
             if (base is None) or (quote is None):
                 continue
+            currency = self.safe_dict(currencies, base, {})
+            currencyInfo = self.safe_dict(currency, 'info', {})
+            tokenized = self.safe_dict(currencyInfo, 'tokenized_security_info') is not None
             takerPercent = self.safe_string(market, 'fee')
             makerPercent = self.safe_string(market, 'maker_fee_rate', takerPercent)
             amountPrecision = self.parse_number(self.parse_precision(self.safe_string(market, 'amount_precision')))
@@ -2283,6 +2637,8 @@ class gate(Exchange, ImplicitAPI):
                 'quoteId': quoteId,
                 'settleId': None,
                 'type': 'spot',
+                'stock': tokenized,
+                'tokenized': tokenized,
                 'spot': True,
                 'margin': margin,
                 'swap': False,
@@ -2515,6 +2871,7 @@ class gate(Exchange, ImplicitAPI):
             'quoteId': quoteId,
             'settleId': settleId,
             'type': marketType,
+            'stock': self.safe_string(market, 'contract_type') == 'stocks',
             'spot': False,
             'margin': False,
             'swap': swap,
@@ -3562,6 +3919,7 @@ class gate(Exchange, ImplicitAPI):
         https://www.gate.com/docs/developers/apiv4/en/#query-futures-market-depth-information
         https://www.gate.com/docs/developers/apiv4/en/#query-futures-market-depth-information-2
         https://www.gate.com/docs/developers/apiv4/en/#query-options-contract-order-book
+        https://www.gate.com/docs/developers/apiv4/en/stock/
 
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
@@ -3579,6 +3937,8 @@ class gate(Exchange, ImplicitAPI):
         #         'with_id': true, // return order book ID
         #     };
         #
+        if self.is_gate_stock(market):
+            raise NotSupported(self.id + ' stock quotes have no sizes, use fetchTicker() for bid and ask prices')
         request, query = self.prepare_request(market, market['type'], params)
         if limit is not None:
             # gateeu returns an empty book for a spot limit above 100
@@ -3683,6 +4043,7 @@ class gate(Exchange, ImplicitAPI):
         https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics
         https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics-2
         https://www.gate.com/docs/developers/apiv4/en/#query-options-market-ticker-information
+        https://www.gate.com/docs/developers/apiv4/en/stock/
 
         :param str symbol: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -3691,6 +4052,22 @@ class gate(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
+        if self.is_gate_stock(market):
+            stockResponse = await self.public_stock_get_market_symbol_orderbook(self.extend(self.omit(params, 'stock'), {
+                'symbol': market['id'],
+            }))
+            data = self.safe_dict(stockResponse, 'data', {})
+            bid = self.safe_dict(self.safe_list(data, 'bids', []), 0)
+            ask = self.safe_dict(self.safe_list(data, 'asks', []), 0)
+            timestamp = self.safe_integer(stockResponse, 'timestamp')
+            return self.safe_ticker({
+                'symbol': symbol,
+                'timestamp': timestamp,
+                'datetime': self.iso8601(timestamp),
+                'bid': self.safe_number(bid, 'p'),
+                'ask': self.safe_number(ask, 'p'),
+                'info': data,
+            }, market)
         request, query = self.prepare_request(market, None, params)
         response = await self.request_tickers(market, request, query)
         ticker = None
@@ -3844,9 +4221,11 @@ class gate(Exchange, ImplicitAPI):
         https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics
         https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics-2
         https://www.gate.com/docs/developers/apiv4/en/#query-options-market-ticker-information
+        https://www.gate.com/docs/developers/apiv4/en/stock/
 
         :param str[]|None symbols: unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.stock]: fetch stock quotes for the specified symbols
         :returns dict: a dictionary of `ticker structures <https://docs.ccxt.com/?id=ticker-structure>`
         """
         if self.markets is None:
@@ -3856,6 +4235,14 @@ class gate(Exchange, ImplicitAPI):
         market = None
         if first is not None:
             market = self.market(first)
+        if self.is_gate_stock(market) or self.safe_bool(params, 'stock', False):
+            if symbolsNormalized is None:
+                raise ArgumentsRequired(self.id + ' fetchTickers() requires symbols for stock markets')
+            tickers = {}
+            for i in range(0, len(symbolsNormalized)):
+                stockSymbol = self.safe_string(symbolsNormalized, i)
+                tickers[stockSymbol] = await self.fetch_ticker(stockSymbol, self.omit(params, 'stock'))
+            return tickers
         type, query = self.handle_market_type_and_params('fetchTickers', market, params)
         request, requestParams = self.prepare_request(None, type, query)
         request['timezone'] = 'utc0'  # default to utc
@@ -3893,6 +4280,7 @@ class gate(Exchange, ImplicitAPI):
         https://www.gate.com/docs/developers/apiv4/en/#get-futures-account
         https://www.gate.com/docs/developers/apiv4/en/#get-futures-account-2
         https://www.gate.com/docs/developers/apiv4/en/#query-account-information
+        https://www.gate.com/docs/developers/apiv4/en/stock/
 
         :param dict [params]: exchange specific parameters
         :param str [params.type]: spot, margin, swap or future, if not provided this.options['defaultType'] is used
@@ -3900,10 +4288,25 @@ class gate(Exchange, ImplicitAPI):
         :param str [params.marginMode]: 'cross' or 'isolated' - marginMode for margin trading if not provided this.options['defaultMarginMode'] is used
         :param str [params.symbol]: margin only - unified ccxt symbol
         :param boolean [params.unifiedAccount]: default False, set to True for fetching the unified account balance
+        :param boolean [params.stock]: query the stock account
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
         if self.markets is None:
             await self.load_markets()
+        stock, stockParams = self.handle_option_bool_and_params(params, 'fetchBalance', 'stock', False)
+        if stock:
+            assets = await self.private_stock_get_users_assets(stockParams)
+            stockData = self.safe_dict(assets, 'data', {})
+            stockBalance = {
+                'info': assets,
+                'timestamp': self.safe_integer(assets, 'timestamp'),
+                'USDT': {
+                    'total': self.safe_string(stockData, 'balance'),
+                    'free': self.safe_string(stockData, 'available'),
+                    'debt': self.safe_string(stockData, 'loan_amount'),
+                },
+            }
+            return self.safe_balance(stockBalance)
         await self.load_unified_status()
         symbol = self.safe_string(params, 'symbol')
         paramsOmitted = self.omit(params, 'symbol')
@@ -4191,6 +4594,8 @@ class gate(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
+        if self.is_gate_stock(market):
+            raise NotSupported(self.id + ' fetchOHLCV() is not supported for stock markets')
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
         if paginate:
             return await self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, 1000)
@@ -4366,6 +4771,7 @@ class gate(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest trade to fetch
         :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param str [params.timeUnit]: set to 'microsecond' for additional futures trade timestamps in info.create_time_us
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
         if self.markets is None:
@@ -4374,6 +4780,8 @@ class gate(Exchange, ImplicitAPI):
         if paginate:
             return await self.fetch_paginated_call_dynamic('fetchTrades', symbol, since, limit, paramsPaginate)
         market = self.market(symbol)
+        if self.is_gate_stock(market):
+            raise NotSupported(self.id + ' fetchTrades() is not supported for stock markets')
         #
         # spot
         #
@@ -4461,6 +4869,7 @@ class gate(Exchange, ImplicitAPI):
         https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-by-time-range
         https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-3
         https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-4
+        https://www.gate.com/docs/developers/apiv4/en/stock/
 
         :param str id: order id
         :param str symbol: unified market symbol
@@ -4492,6 +4901,40 @@ class gate(Exchange, ImplicitAPI):
         #          }
         #      ]
         #
+        market = self.market(symbol)
+        if self.is_gate_stock(market):
+            if since is not None:
+                raise NotSupported(self.id + ' stock fills have no timestamps, use params.page instead of since')
+            request = {
+                'order_id': id,
+            }
+            if limit is not None:
+                request['page_size'] = min(limit, 100)
+            response = await self.private_stock_get_orders_deals(self.extend(self.omit(params, 'stock'), request))
+            data = self.safe_dict(response, 'data', {})
+            rows = self.safe_list(data, 'list', [])
+            result = []
+            for i in range(0, len(rows)):
+                deal = self.safe_dict(rows, i, {})
+                side = self.safe_integer(deal, 'side')
+                tradeSide = 'buy' if (side == 2) else 'sell'
+                trade = self.safe_trade({
+                    'id': self.safe_string_2(deal, 'deal_id', 'id'),
+                    'order': self.safe_string(deal, 'order_id', id),
+                    'symbol': symbol,
+                    'side': tradeSide,
+                    'takerOrMaker': self.safe_string(deal, 'role'),
+                    'price': self.safe_string(deal, 'price'),
+                    'amount': self.safe_string(deal, 'quantity'),
+                    'cost': self.safe_string(deal, 'value'),
+                    'fee': {
+                        'currency': market['quote'],
+                        'cost': self.safe_number(deal, 'fee'),
+                    },
+                    'info': deal,
+                }, market)
+                result.append(trade)
+            return result
         return await self.fetch_my_trades(symbol, since, limit, {
             'order_id': id,
         })
@@ -4504,6 +4947,7 @@ class gate(Exchange, ImplicitAPI):
         https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-by-time-range
         https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-3
         https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-4
+        https://www.gate.com/docs/developers/apiv4/en/stock/
 
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch trades for
@@ -4520,11 +4964,14 @@ class gate(Exchange, ImplicitAPI):
         :param int [params.count_total]: *contract only* whether to return total number matched, default to 0(no return)
         :param bool [params.unifiedAccount]: set to True for fetching trades in a unified account
         :param bool [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param str [params.timeUnit]: set to 'microsecond' for additional futures trade timestamps in info.create_time_us
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
         if self.markets is None:
             await self.load_markets()
         await self.load_unified_status()
+        if (symbol is None) and self.safe_bool(params, 'stock', False):
+            raise ArgumentsRequired(self.id + ' fetchMyTrades() requires a symbol and order_id for stocks')
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchMyTrades', 'paginate', False)
         if paginate:
             return await self.fetch_paginated_call_dynamic('fetchMyTrades', symbol, since, limit, paramsPaginate)
@@ -4534,6 +4981,11 @@ class gate(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
+        if self.is_gate_stock(market):
+            orderId = self.safe_string_2(paramsPaginate, 'order_id', 'order')
+            if orderId is None:
+                raise ArgumentsRequired(self.id + ' fetchMyTrades() requires params.order_id for stocks')
+            return await self.fetch_order_trades(orderId, symbol, since, limit, self.omit(paramsPaginate, ['order_id', 'order']))
         until = self.safe_integer(paramsPaginate, 'until')
         paramsOmitted = self.omit(paramsPaginate, ['until'])
         type, paramsMarketType = self.handle_market_type_and_params('fetchMyTrades', market, paramsOmitted)
@@ -5046,11 +5498,12 @@ class gate(Exchange, ImplicitAPI):
         https://www.gate.com/docs/developers/apiv4/en/#place-futures-order-2
         https://www.gate.com/docs/developers/apiv4/en/#create-price-triggered-order-3
         https://www.gate.com/docs/developers/apiv4/en/#create-an-options-order
+        https://www.gate.com/docs/developers/apiv4/en/stock/
 
         :param str symbol: Unified CCXT market symbol
         :param str type: 'limit' or 'market' *"market" is contract only*
         :param str side: 'buy' or 'sell'
-        :param float amount: the amount of currency to trade
+        :param float amount: the amount of currency to trade, specified in shares for stock orders
         :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param float [params.triggerPrice]: The price at which a trigger order is triggered at
@@ -5070,21 +5523,20 @@ class gate(Exchange, ImplicitAPI):
         :param float [params.cost]: *spot market buy only* the quote quantity that can be used as an alternative for the amount
         :param bool [params.unifiedAccount]: set to True for creating an order in the unified account
         :param str [params.clientOrderId]: the clientOrderId of the order
+        :param bool [params.trigger]: require a trigger price for this order
         :returns dict|None: `An order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
             await self.load_markets()
         await self.load_unified_status()
         market = self.market(symbol)
-        trigger = self.safe_bool(params, 'trigger')
-        triggerPrice = self.safe_number_2(params, 'triggerPrice', 'stopPrice')
-        stopLossPrice = self.safe_number(params, 'stopLossPrice', triggerPrice)
-        takeProfitPrice = self.safe_string(params, 'takeProfitPrice')
-        isStopLossOrder = stopLossPrice is not None
-        isTakeProfitOrder = takeProfitPrice is not None
-        isTpsl = isStopLossOrder or isTakeProfitOrder
-        nonTriggerOrder = not isTpsl and (trigger is None)
+        if self.is_gate_stock(market):
+            request = self.stock_order_request(symbol, type, side, amount, price, params)
+            response = await self.private_stock_post_orders(request)
+            data = self.safe_dict(response, 'data', {})
+            return self.parse_stock_order(self.extend(request, data), market)
         orderRequest = self.create_order_request(symbol, type, side, amount, price, params)
+        nonTriggerOrder = not ('trigger' in orderRequest)
         # const response = await this[method] (this.deepExtend (request, params));
         #
         # spot
@@ -5170,6 +5622,128 @@ class gate(Exchange, ImplicitAPI):
         optionOrder = await self.privateOptionsPostOrders(orderRequest)
         return self.parse_order(optionOrder, market)
 
+    def stock_order_request(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num, orderParams: dict) -> dict:
+        """
+        @ignore
+        build a day order in shares for the Gate stock account
+        """
+        if ('cost' in orderParams) or ('quoteOrderQty' in orderParams):
+            raise NotSupported(self.id + ' stock orders require a share quantity')
+        if ('stopLoss' in orderParams) or ('takeProfit' in orderParams) or ('trailing' in orderParams):
+            raise NotSupported(self.id + ' stock orders do not support attached or trailing orders')
+        trigger = self.safe_bool_2(orderParams, 'trigger', 'stop', False)
+        triggerPrice = self.safe_string_n(orderParams, [
+            'triggerPrice',
+            'stopPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'trailingPercent',
+            'trailingAmount',
+        ])
+        if trigger or (triggerPrice is not None) or self.safe_bool(orderParams, 'postOnly', False) or self.safe_bool(orderParams, 'reduceOnly', False):
+            raise NotSupported(self.id + ' stock orders do not support trigger, post-only or reduce-only instructions')
+        tif = self.safe_string_lower_2(orderParams, 'timeInForce', 'time_in_force', 'day')
+        if (tif != 'day') or ((type != 'market') and (type != 'limit')):
+            raise InvalidOrder(self.id + ' stocks support only day market or limit orders')
+        if (side != 'buy') and (side != 'sell'):
+            raise InvalidOrder(self.id + ' stock orders require a buy or sell side')
+        orderSide = 2 if (side == 'buy') else 1
+        session = 'all' if (type == 'limit') else 'regular'
+        request = {
+            'symbol': self.market_id(symbol),
+            'volume': self.amount_to_precision(symbol, amount),
+            'side': orderSide,
+            'price_type': type,
+            'trading_session': session,
+            'time_in_force': 'day',
+        }
+        if type == 'limit':
+            if price is None:
+                raise ArgumentsRequired(self.id + ' createOrder() requires a price for stock limit orders')
+            request['price'] = self.price_to_precision(symbol, price)
+        clientOrderId = self.safe_string_2(orderParams, 'clientOrderId', 'client_order_id')
+        if clientOrderId is not None:
+            request['client_order_id'] = clientOrderId
+        return request
+
+    def parse_stock_order(self, order: dict, market: Market) -> Order:
+        """
+        @ignore
+        normalize Gate stock acknowledgements and orders
+        """
+        statuses = {
+            '1': 'open',
+            '2': 'open',
+            '3': 'closed',
+            '4': 'canceled',
+            '5': 'rejected',
+            '6': 'open',
+            '7': 'open',
+            '8': 'open',
+        }
+        sides = {
+            '1': 'sell',
+            '2': 'buy',
+        }
+        timestamp = self.safe_timestamp(order, 'time_setup')
+        base = self.gate_stock_base(order)
+        quote = self.safe_string(order, 'quote_currency')
+        symbol = self.safe_string(market, 'symbol')
+        if (base is not None) and (quote is not None):
+            symbol = base + '/' + quote
+        commission = self.safe_number(order, 'commission')
+        fee = None
+        if commission is not None:
+            fee = {
+                'cost': commission,
+                'currency': quote,
+            }
+        return self.safe_order({
+            'id': self.safe_string_2(order, 'order_id', 'id'),
+            'clientOrderId': self.safe_string(order, 'client_order_id'),
+            'symbol': symbol,
+            'side': self.safe_string(sides, self.safe_string(order, 'side')),
+            'status': self.safe_string(statuses, self.safe_string(order, 'status')),
+            'type': self.safe_string(order, 'price_type'),
+            'timeInForce': self.safe_string_upper(order, 'time_in_force'),
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
+            'lastUpdateTimestamp': self.safe_timestamp_2(order, 'time_update', 'time_done'),
+            'price': self.safe_string(order, 'price'),
+            'average': self.safe_string(order, 'avg_fill_price'),
+            'amount': self.safe_string(order, 'volume'),
+            'filled': self.safe_string(order, 'fill_volume'),
+            'fee': fee,
+            'info': order,
+        }, market)
+
+    async def fetch_stock_orders(self, market: Market, openOnly: bool, since: Int, limit: Int, orderParams: dict) -> list[Order]:
+        """
+        @ignore
+        fetch open or historical orders for the stock account
+        """
+        request = {}
+        symbol = self.safe_string(market, 'symbol')
+        if market is not None:
+            request['symbol'] = market['id']
+        if not openOnly:
+            if since is not None:
+                request['begin_time'] = self.parse_to_int(since / 1000)
+            until = self.safe_integer(orderParams, 'until')
+            if until is not None:
+                request['end_time'] = self.parse_to_int(until / 1000)
+            if limit is not None:
+                request['page_size'] = min(limit, 500)
+        query = self.omit(orderParams, ['stock', 'until', 'type'])
+        extendedRequest = self.extend(request, query)
+        response = await self.private_stock_get_orders(extendedRequest) if openOnly else await self.private_stock_get_orders_history(extendedRequest)
+        data = self.safe_dict(response, 'data', {})
+        rows = self.safe_list(data, 'list', [])
+        orders = []
+        for i in range(0, len(rows)):
+            orders.append(self.parse_stock_order(self.safe_dict(rows, i, {}), market))
+        return self.filter_by_symbol_since_limit(self.sort_by(orders, 'timestamp'), symbol, since, limit)
+
     def create_orders_request(self, orders: list[OrderRequest], params: dict = {}) -> list[dict]:
         ordersRequests = []
         orderSymbols = []
@@ -5181,6 +5755,8 @@ class gate(Exchange, ImplicitAPI):
         for i in range(0, len(orders)):
             rawOrder = self.safe_dict(orders, i)
             marketId = self.safe_string(rawOrder, 'symbol')
+            if self.is_gate_stock(self.market(marketId)):
+                raise NotSupported(self.id + ' createOrders() is not supported for stock markets')
             orderSymbols.append(marketId)
             type = self.safe_string(rawOrder, 'type')
             side = self.safe_string(rawOrder, 'side')
@@ -5188,8 +5764,8 @@ class gate(Exchange, ImplicitAPI):
             price = self.safe_number(rawOrder, 'price')
             orderParams = self.safe_dict(rawOrder, 'params', {})
             extendedParams = self.extend(orderParams, params)  # the request does not accept extra params since it's a list, so we're extending each order with the common params
-            triggerValue = self.safe_string_n(orderParams, ['triggerPrice', 'stopPrice', 'takeProfitPrice', 'stopLossPrice'])
-            if triggerValue is not None:
+            triggerValue = self.safe_string_n(extendedParams, ['triggerPrice', 'stopPrice', 'takeProfitPrice', 'stopLossPrice'])
+            if (triggerValue is not None) or self.safe_bool(extendedParams, 'trigger', False):
                 raise NotSupported(self.id + ' createOrders() does not support advanced order properties (stopPrice, takeProfitPrice, stopLossPrice)')
             extendedParams['textIsRequired'] = True  # the exchange requires a text parameter for each order here
             orderRequest = self.create_order_request(marketId, type, side, amount, price, extendedParams)
@@ -5245,7 +5821,7 @@ class gate(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' requires a side argument')
         market = self.market(symbol)
         contract = market['contract']
-        trigger = self.safe_bool(params, 'trigger')
+        trigger = self.safe_bool(params, 'trigger', False)
         triggerPrice = self.safe_number_2(params, 'triggerPrice', 'stopPrice')
         stopLossPrice = self.safe_number(params, 'stopLossPrice', triggerPrice)
         takeProfitPrice = self.safe_number(params, 'takeProfitPrice')
@@ -5264,6 +5840,8 @@ class gate(Exchange, ImplicitAPI):
         # this is because the other params will get extended into the request
         clientOrderIdRaw = self.safe_string_2(paramsPostOnly, 'text', 'clientOrderId')
         clientOrderId = clientOrderIdRaw
+        if clientOrderIdRaw is not None:
+            clientOrderId = self.gate_client_order_id(clientOrderIdRaw)
         query = self.omit(paramsPostOnly, [
             'stopPrice',
             'triggerPrice',
@@ -5273,7 +5851,12 @@ class gate(Exchange, ImplicitAPI):
             'timeInForce',
             'postOnly',
             'clientOrderId',
+            'text',
+            'trigger',
+            'textIsRequired',
         ])
+        if trigger and not isTpsl:
+            raise ArgumentsRequired(self.id + ' createOrder() requires triggerPrice, stopLossPrice or takeProfitPrice for trigger orders')
         isLimitOrder = (type == 'limit')
         isMarketOrder = (type == 'market')
         if isLimitOrder and price is None:
@@ -5305,8 +5888,7 @@ class gate(Exchange, ImplicitAPI):
         if useGateFuturesDecimalSize:
             sizeRequest = signedAmount
         request = {}
-        nonTriggerOrder = not isTpsl and (trigger is None)
-        if nonTriggerOrder:
+        if not isTpsl:
             if contract is True:
                 # contract order
                 request = {
@@ -5359,20 +5941,9 @@ class gate(Exchange, ImplicitAPI):
                     request['price'] = self.price_to_precision(symbol, priceResolved)
                 if timeInForce is not None:
                     request['time_in_force'] = timeInForce
-            textIsRequired = self.safe_bool(query, 'textIsRequired', False)
-            if clientOrderIdRaw is not None:
-                # user-defined, must follow the rules if not empty
-                #     prefixed with t-
-                #     no longer than 28 bytes without t- prefix
-                #     can only include 0-9, A-Z, a-z, underscores (_), hyphens (-) or dots (.)
-                if len(clientOrderIdRaw) > 28:
-                    raise BadRequest(self.id + ' createOrder () clientOrderId or text param must be up to 28 characters')
-                query = self.omit(query, 'textIsRequired')
-                if not clientOrderIdRaw.startswith('t'):
-                    clientOrderId = 't-' + clientOrderIdRaw
+            if clientOrderId is not None:
                 request['text'] = clientOrderId
-            elif textIsRequired:
-                # batchOrders requires text in the request
+            elif self.safe_bool(paramsPostOnly, 'textIsRequired', False):
                 request['text'] = 't-' + self.uuid16()
         else:
             if market['option']:
@@ -5400,27 +5971,26 @@ class gate(Exchange, ImplicitAPI):
                     'initial': initial,
                     'settle': market['settleId'],
                 }
-                if trigger is None:
-                    rule = None
-                    triggerOrderPrice = None
-                    if isStopLossOrder:
-                        # we let trigger orders be aliases for stopLoss orders because
-                        # gateio doesn't accept conventional trigger orders for spot markets
-                        rule = 1 if (side == 'buy') else 2
-                        triggerOrderPrice = self.price_to_precision(symbol, stopLossPrice)
-                    elif isTakeProfitOrder:
-                        rule = 2 if (side == 'buy') else 1
-                        triggerOrderPrice = self.price_to_precision(symbol, takeProfitPrice)
-                    priceType = self.safe_integer(query, 'price_type', 0)
-                    if priceType < 0 or priceType > 2:
-                        raise BadRequest(self.id + ' createOrder () price_type should be 0 latest deal price, 1 mark price, 2 index price')
-                    query = self.omit(query, ['price_type'])
-                    request['trigger'] = {
-                        # 'strategy_type': 0, // 0 = by price, 1 = by price gap, only 0 is supported currently
-                        'price_type': priceType,
-                        'price': self.price_to_precision(symbol, triggerOrderPrice),
-                        'rule': rule,
-                    }
+                rule = None
+                triggerOrderPrice = None
+                if isStopLossOrder:
+                    # we let trigger orders be aliases for stopLoss orders because
+                    # gateio doesn't accept conventional trigger orders for spot markets
+                    rule = 1 if (side == 'buy') else 2
+                    triggerOrderPrice = self.price_to_precision(symbol, stopLossPrice)
+                elif isTakeProfitOrder:
+                    rule = 2 if (side == 'buy') else 1
+                    triggerOrderPrice = self.price_to_precision(symbol, takeProfitPrice)
+                priceType = self.safe_integer(query, 'price_type', 0)
+                if priceType < 0 or priceType > 2:
+                    raise BadRequest(self.id + ' createOrder () price_type should be 0 latest deal price, 1 mark price, 2 index price')
+                query = self.omit(query, ['price_type'])
+                request['trigger'] = {
+                    # 'strategy_type': 0, // 0 = by price, 1 = by price gap, only 0 is supported currently
+                    'price_type': priceType,
+                    'price': self.price_to_precision(symbol, triggerOrderPrice),
+                    'rule': rule,
+                }
             else:
                 # spot conditional order
                 options = self.options['createOrder']
@@ -5439,27 +6009,26 @@ class gate(Exchange, ImplicitAPI):
                     },
                     'market': market['id'],
                 }
-                if trigger is None:
-                    defaultExpiration = self.safe_integer(options, 'expiration')
-                    expiration = self.safe_integer(query, 'expiration', defaultExpiration)
-                    rule = None
-                    triggerOrderPrice = None
-                    if isStopLossOrder:
-                        # we let trigger orders be aliases for stopLoss orders because
-                        # gateio doesn't accept conventional trigger orders for spot markets
-                        rule = '>=' if (side == 'buy') else '<='
-                        triggerOrderPrice = self.price_to_precision(symbol, stopLossPrice)
-                    elif isTakeProfitOrder:
-                        rule = '<=' if (side == 'buy') else '>='
-                        triggerOrderPrice = self.price_to_precision(symbol, takeProfitPrice)
-                    triggerRequest = {
-                        'price': self.price_to_precision(symbol, triggerOrderPrice),
-                        'rule': rule,
-                        'expiration': expiration,
-                    }
-                    if clientOrderId is not None:
-                        triggerRequest['text'] = clientOrderId
-                    request['trigger'] = triggerRequest
+                defaultExpiration = self.safe_integer(options, 'expiration')
+                expiration = self.safe_integer(query, 'expiration', defaultExpiration)
+                rule = None
+                triggerOrderPrice = None
+                if isStopLossOrder:
+                    # we let trigger orders be aliases for stopLoss orders because
+                    # gateio doesn't accept conventional trigger orders for spot markets
+                    rule = '>=' if (side == 'buy') else '<='
+                    triggerOrderPrice = self.price_to_precision(symbol, stopLossPrice)
+                elif isTakeProfitOrder:
+                    rule = '<=' if (side == 'buy') else '>='
+                    triggerOrderPrice = self.price_to_precision(symbol, takeProfitPrice)
+                triggerRequest = {
+                    'price': self.price_to_precision(symbol, triggerOrderPrice),
+                    'rule': rule,
+                    'expiration': expiration,
+                }
+                if clientOrderId is not None:
+                    triggerRequest['text'] = clientOrderId
+                request['trigger'] = triggerRequest
         return self.extend(request, query)
 
     async def create_market_buy_order_with_cost(self, symbol: str, cost: float, params: dict = {}) -> Order:
@@ -5478,6 +6047,8 @@ class gate(Exchange, ImplicitAPI):
             await self.load_markets()
         await self.load_unified_status()
         market = self.market(symbol)
+        if self.is_gate_stock(market):
+            raise NotSupported(self.id + ' stock market buys require a share quantity')
         if not market['spot']:
             raise NotSupported(self.id + ' createMarketBuyOrderWithCost() supports spot orders only')
         paramsExtended = self.extend(params, {
@@ -5487,6 +6058,8 @@ class gate(Exchange, ImplicitAPI):
 
     def edit_order_request(self, id: str, symbol: Str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> dict:
         market = self.market(symbol)
+        if not market['spot'] and not market['swap']:
+            raise NotSupported(self.id + ' editOrder() only supports spot and swap markets')
         marketType, paramsMarketType = self.handle_market_type_and_params('editOrder', market, params)
         accountParsed = None
         if marketType is not None:
@@ -5520,10 +6093,11 @@ class gate(Exchange, ImplicitAPI):
 
     async def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
         """
-        edit a trade order, gate currently only supports the modification of the price or amount fields
+        edit a spot or perpetual order
 
         https://www.gate.com/docs/developers/apiv4/en/#amend-single-order
         https://www.gate.com/docs/developers/apiv4/en/#amend-single-order-2
+        https://www.gate.com/docs/developers/apiv4/en/stock/
 
         :param str id: order id
         :param str symbol: unified symbol of the market to create an order in
@@ -5532,6 +6106,8 @@ class gate(Exchange, ImplicitAPI):
         :param float amount: how much of the currency you want to trade in units of the base currency
         :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param bool [params.trigger]: amend a pending perpetual take-profit or stop-loss order
+        :param float [params.triggerPrice]: new trigger price for a perpetual trigger order
         :param bool [params.unifiedAccount]: set to True for editing an order in a unified account
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -5539,7 +6115,37 @@ class gate(Exchange, ImplicitAPI):
             await self.load_markets()
         await self.load_unified_status()
         market = self.market(symbol)
-        extendedRequest = self.edit_order_request(id, symbol, type, side, amount, price, params)
+        if self.is_gate_stock(market):
+            if (type != 'limit') or (amount is None) or (price is None):
+                raise ArgumentsRequired(self.id + ' editOrder() requires a limit order, amount and price for stocks')
+            request = self.stock_order_request(symbol, type, side, amount, price, params)
+            update = {
+                'order_id': id,
+                'volume': request['volume'],
+                'price': request['price'],
+            }
+            response = await self.private_stock_put_orders_order_id(update)
+            data = self.safe_dict(response, 'data', {})
+            return self.parse_stock_order(self.extend(request, data), market)
+        triggerPrice = self.safe_number_2(params, 'triggerPrice', 'trigger_price')
+        trigger = self.safe_bool_2(params, 'trigger', 'stop', False)
+        query = self.omit(params, ['trigger', 'stop', 'triggerPrice', 'trigger_price'])
+        extendedRequest = self.edit_order_request(id, symbol, type, side, amount, price, query)
+        if trigger or (triggerPrice is not None):
+            if not market['swap']:
+                raise NotSupported(self.id + ' editOrder() only supports trigger orders on swap markets')
+            triggerRequest = self.omit(extendedRequest, ['currency_pair', 'account'])
+            if triggerPrice is not None:
+                triggerRequest['trigger_price'] = self.price_to_precision(symbol, triggerPrice)
+            if self.is_gate_futures_contract_with_decimal_size(market) and (amount is not None):
+                triggerRequest['amount'] = self.safe_string(triggerRequest, 'size')
+                triggerRequest = self.omit(triggerRequest, 'size')
+            response = await self.private_futures_put_settle_price_orders_amend_order_id(triggerRequest)
+            # Gate also returns the trigger order id directly on testnet.
+            triggerOrder = self.safe_dict([response], 0, {
+                'id': response,
+            })
+            return self.parse_order(triggerOrder, market)
         #
         #     {
         #         "id": "243233276443",
@@ -5577,13 +6183,85 @@ class gate(Exchange, ImplicitAPI):
         swapOrder = await self.privateFuturesPutSettleOrdersOrderId(extendedRequest)
         return self.parse_order(swapOrder, market)
 
+    async def edit_orders(self, orders: list[OrderRequest], params: dict = {}) -> list[Order]:
+        """
+        amend up to five spot orders or ten perpetual orders with the same settlement currency
+
+        https://www.gate.com/docs/developers/apiv4/en/spot/
+        https://www.gate.com/docs/developers/apiv4/en/futures/
+
+        :param dict[] orders: orders with id, symbol, type, side, amount or price and optional params
+        :param dict [params]: extra parameters applied to each order
+        :returns dict[]: a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+        """
+        ordersLength = len(orders)
+        if ordersLength == 0:
+            raise ArgumentsRequired(self.id + ' editOrders() requires at least one order')
+        if self.markets is None:
+            await self.load_markets()
+        await self.load_unified_status()
+        firstMarket = self.market(self.safe_string(orders[0], 'symbol'))
+        spot = self.safe_bool(firstMarket, 'spot')
+        settle = self.safe_string(firstMarket, 'settleId')
+        maxOrders = 5 if spot else 10
+        if ordersLength > maxOrders:
+            raise BadRequest(self.id + ' editOrders() accepts at most ' + str(maxOrders) + ' orders')
+        requests = []
+        if not spot:
+            requests.append({
+                'settle': settle,
+            })
+        for i in range(0, len(orders)):
+            order = self.safe_dict(orders, i)
+            symbol = self.safe_string(order, 'symbol')
+            market = self.market(symbol)
+            if self.is_gate_stock(market):
+                raise NotSupported(self.id + ' editOrders() is not supported for stock markets')
+            if (self.safe_bool(market, 'spot') != spot) or (self.safe_string(market, 'settleId') != settle):
+                raise BadRequest(self.id + ' editOrders() requires the same market type and settlement currency')
+            id = self.safe_string(order, 'id')
+            if id is None:
+                raise ArgumentsRequired(self.id + ' editOrders() requires an id for each order')
+            orderParams = self.extend(params, self.safe_dict(order, 'params', {}))
+            trigger = self.safe_bool_2(orderParams, 'trigger', 'stop', False)
+            if trigger or (self.safe_string_2(orderParams, 'triggerPrice', 'trigger_price') is not None):
+                raise NotSupported(self.id + ' editOrders() does not support trigger orders')
+            amount = self.safe_number(order, 'amount')
+            price = self.safe_number(order, 'price')
+            if spot and (amount is not None) and (price is not None):
+                raise BadRequest(self.id + ' editOrders() can only change one of amount or price per spot order')
+            orderType = self.safe_string(order, 'type')
+            side = self.safe_string(order, 'side')
+            request = self.edit_order_request(id, symbol, orderType, side, amount, price, self.omit(orderParams, ['trigger', 'stop']))
+            if spot:
+                requests.append(request)
+            else:
+                item = self.omit(request, ['settle', 'currency_pair', 'account'])
+                if amount is not None:
+                    item['size'] = self.safe_string(request, 'size')
+                requests.append(item)
+        response = await self.privateSpotPostAmendBatchOrders(requests) if spot else await self.privateFuturesPostSettleBatchAmendOrders(requests)
+        return self.parse_gate_batch_orders(response, False)
+
     def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'open': 'open',
             '_new': 'open',
             'filled': 'closed',
             'cancelled': 'canceled',
-            'liquidated': 'closed',
+            'liquidated': 'canceled',
+            'liquidate_cancelled': 'canceled',
+            'depth_not_enough': 'canceled',
+            'trader_not_enough': 'canceled',
+            'price_protect_cancelled': 'canceled',
+            'small': 'rejected',
+            'poc': 'rejected',
+            'fok': 'canceled',
+            'stp': 'canceled',
+            'auto_deleveraged': 'closed',
+            'reduce_only': 'canceled',
+            'position_closed': 'canceled',
+            'reduce_out': 'canceled',
             'ioc': 'canceled',
             'failed': 'canceled',
             'expired': 'canceled',
@@ -5594,6 +6272,8 @@ class gate(Exchange, ImplicitAPI):
         return self.safe_string(statuses, status, status)
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
+        if self.is_gate_stock(market):
+            return self.parse_stock_order(order, market)
         #
         # SPOT
         # createOrder/cancelOrder/fetchOrder/editOrder
@@ -5828,7 +6508,8 @@ class gate(Exchange, ImplicitAPI):
             isMarketOrder = Precise.string_equals(price, '0') and (timeInForce == 'IOC')
             type = 'market' if isMarketOrder else 'limit'
             side = 'buy' if Precise.string_gt(amount, '0') else 'sell'
-        rawStatus = self.safe_string_n(order, ['finish_as', 'status', 'open'])
+        finishAs = self.safe_string(order, 'finish_as')
+        rawStatus = self.safe_string(order, 'status') if ((finishAs is None) or (finishAs == 'unknown') or (finishAs == '')) else finishAs
         timestampStr = self.safe_string(order, 'create_time_ms')
         if timestampStr is None:
             timestampStr = self.safe_string_2(order, 'create_time', 'ctime')
@@ -5935,6 +6616,21 @@ class gate(Exchange, ImplicitAPI):
             'info': order,
         }, market)
 
+    def gate_client_order_id(self, clientOrderId: str) -> str:
+        """
+        @ignore
+        normalize the Gate text field for order creation and lookup
+        """
+        text = clientOrderId if clientOrderId.startswith('t-') else ('t-' + clientOrderId)
+        textLength = len(text)
+        if textLength > 30:
+            raise BadRequest(self.id + ' clientOrderId must be at most 28 bytes excluding the t- prefix')
+        allowed = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-.'
+        for i in range(2, textLength):
+            if allowed.find(text[i:i + 1]) < 0:
+                raise BadRequest(self.id + ' clientOrderId can only contain ASCII letters, digits, underscores, hyphens and dots')
+        return text
+
     def fetch_order_request(self, id: str, symbol: Str = None, params: dict = {}) -> list:
         market = None
         if symbol is not None:
@@ -5944,10 +6640,7 @@ class gate(Exchange, ImplicitAPI):
         clientOrderIdRaw = self.safe_string_2(paramsOmitted, 'text', 'clientOrderId')
         orderId = id
         if clientOrderIdRaw is not None:
-            if not clientOrderIdRaw.startswith('t'):
-                orderId = 't-' + clientOrderIdRaw
-            else:
-                orderId = clientOrderIdRaw
+            orderId = self.gate_client_order_id(clientOrderIdRaw)
         paramsOrder = self.omit(paramsOmitted, ['text', 'clientOrderId']) if (clientOrderIdRaw is not None) else paramsOmitted
         type, query = self.handle_market_type_and_params('fetchOrder', market, paramsOrder)
         contract = (type == 'swap') or (type == 'future') or (type == 'option')
@@ -5974,6 +6667,7 @@ class gate(Exchange, ImplicitAPI):
         https://www.gate.com/docs/developers/apiv4/en/#query-single-order-details-3
         https://www.gate.com/docs/developers/apiv4/en/#query-single-auto-order-details-3
         https://www.gate.com/docs/developers/apiv4/en/#query-single-order-details-4
+        https://www.gate.com/docs/developers/apiv4/en/stock/
 
         :param str id: Order id
         :param str symbol: Unified market symbol, *required for spot and margin*
@@ -5983,6 +6677,7 @@ class gate(Exchange, ImplicitAPI):
         :param str [params.type]: 'spot', 'swap', or 'future', if not provided this.options['defaultMarginMode'] is used
         :param str [params.settle]: 'btc' or 'usdt' - settle currency for perpetual swap and future - market settle currency is used if symbol is not None, default="usdt" for swap and "btc" for future
         :param bool [params.unifiedAccount]: set to True for fetching a unified account order
+        :param boolean [params.stock]: select the stock account when no symbol is supplied
         :returns: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -5991,6 +6686,18 @@ class gate(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
+        if self.is_gate_stock(market) or ((symbol is None) and self.safe_bool(params, 'stock', False)):
+            history = await self.fetch_stock_orders(market, False, None, None, self.extend(params, {
+                'order_ids': id,
+            }))
+            found = self.index_by(history, 'id')
+            if id in found:
+                return found[id]
+            pending = await self.fetch_stock_orders(market, True, None, None, params)
+            openOrders = self.index_by(pending, 'id')
+            if id in openOrders:
+                return openOrders[id]
+            raise OrderNotFound(self.id + ' fetchOrder() stock order not found ' + id)
         type = self.handle_market_type_and_params('fetchOrder', market, params)[0]
         trigger = self.safe_bool_n(params, ['trigger', 'is_stop_order', 'stop'], False)
         request, requestParams = self.fetch_order_request(id, symbol, params)
@@ -6023,6 +6730,7 @@ class gate(Exchange, ImplicitAPI):
         fetch all unfilled currently open orders
 
         https://www.gate.com/docs/developers/apiv4/en/#list-all-open-orders
+        https://www.gate.com/docs/developers/apiv4/en/stock/
 
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch open orders for
@@ -6032,13 +6740,14 @@ class gate(Exchange, ImplicitAPI):
         :param str [params.type]: spot, margin, swap or future, if not provided this.options['defaultType'] is used
         :param str [params.marginMode]: 'cross' or 'isolated' - marginMode for type='margin', if not provided this.options['defaultMarginMode'] is used
         :param bool [params.unifiedAccount]: set to True for fetching unified account orders
+        :param boolean [params.stock]: query the stock account when no symbol is supplied
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         return await self.fetch_orders_by_status('open', symbol, since, limit, params)
 
     async def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-        fetches information on multiple closed orders made by the user
+        fetch Gate's finished history, including canceled and partially filled orders
 
         https://www.gate.com/en-eu/docs/developers/apiv4/#list-orders
         https://www.gate.com/en-eu/docs/developers/apiv4/#retrieve-running-auto-order-list
@@ -6048,6 +6757,7 @@ class gate(Exchange, ImplicitAPI):
         https://www.gate.com/docs/developers/apiv4/en/#query-auto-order-list-2
         https://www.gate.com/docs/developers/apiv4/en/#list-options-orders
         https://www.gate.com/docs/developers/apiv4/en/#query-futures-order-list-by-time-range
+        https://www.gate.com/docs/developers/apiv4/en/stock/
 
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
@@ -6059,23 +6769,80 @@ class gate(Exchange, ImplicitAPI):
         :param boolean [params.historical]: *swap only* True for using historical endpoint
         :param bool [params.unifiedAccount]: set to True for fetching unified account orders
         :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param boolean [params.stock]: query the stock account when no symbol is supplied
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
+        """
+        return await self.fetch_finished_orders('fetchClosedOrders', symbol, since, limit, params)
+
+    async def fetch_canceled_and_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
+        """
+        fetch filled and canceled orders together
+
+        https://www.gate.com/docs/developers/apiv4/en/spot/
+        https://www.gate.com/docs/developers/apiv4/en/futures/
+        https://www.gate.com/docs/developers/apiv4/en/stock/
+
+        :param str [symbol]: unified market symbol
+        :param int [since]: earliest order timestamp in milliseconds
+        :param int [limit]: maximum number of finished orders to search
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param bool [params.trigger]: fetch trigger orders
+        :param int [params.until]: latest order timestamp in milliseconds
+        :param bool [params.historical]: use perpetual order history by time range
+        :param bool [params.paginate]: paginate results
+        :param boolean [params.stock]: query the stock account when no symbol is supplied
+        :returns dict[]: a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+        """
+        return await self.fetch_finished_orders('fetchCanceledAndClosedOrders', symbol, since, limit, params)
+
+    async def fetch_canceled_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
+        """
+        fetch canceled orders from Gate's finished order history
+
+        https://www.gate.com/docs/developers/apiv4/en/spot/
+        https://www.gate.com/docs/developers/apiv4/en/futures/
+        https://www.gate.com/docs/developers/apiv4/en/stock/
+
+        :param str [symbol]: unified market symbol
+        :param int [since]: earliest order timestamp in milliseconds
+        :param int [limit]: maximum number of finished orders to search
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param bool [params.trigger]: fetch trigger orders
+        :param int [params.until]: latest order timestamp in milliseconds
+        :param bool [params.historical]: use perpetual order history by time range
+        :param bool [params.paginate]: paginate results
+        :param boolean [params.stock]: query the stock account when no symbol is supplied
+        :returns dict[]: a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+        """
+        orders = await self.fetch_finished_orders('fetchCanceledOrders', symbol, since, limit, params)
+        canceled = self.filter_by(orders, 'status', 'canceled')
+        return self.filter_by_limit(canceled, limit, 'timestamp', since is not None)
+
+    async def fetch_finished_orders(self, method: str, symbol: Str, since: Int, limit: Int, orderParams: dict) -> list[Order]:
+        """
+        @ignore
+        Gate lists filled and canceled orders together
         """
         if self.markets is None:
             await self.load_markets()
         await self.load_unified_status()
-        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchClosedOrders', 'paginate', False)
+        paginate, paramsPaginate = self.handle_option_bool_and_params(orderParams, method, 'paginate', False)
         if paginate:
-            # see https://github.com/ccxt/ccxt/issues/22825
-            return await self.fetch_paginated_call_dynamic('fetchClosedOrders', symbol, since, limit, paramsPaginate)
+            # Advance on every finished order, even when a page contains no cancellations.
+            pageParams = self.extend(paramsPaginate, {
+                'paginate': False,
+            })
+            historyLimit = None if (method == 'fetchCanceledOrders') else limit
+            return await self.fetch_paginated_call_dynamic('fetchCanceledAndClosedOrders', symbol, since, historyLimit, pageParams)
         until = self.safe_integer(paramsPaginate, 'until')
         market = None
         if symbol is not None:
             market = self.market(symbol)
         symbolResolved = market['symbol'] if (market is not None) else symbol
-        type = self.handle_market_type_and_params('fetchClosedOrders', market, paramsPaginate)[0]
-        useHistorical, paramsHistorical = self.handle_option_bool_and_params(paramsPaginate, 'fetchClosedOrders', 'historical', False)
-        if not useHistorical and ((since is None and until is None) or (type != 'swap')):
+        type = self.handle_market_type_and_params(method, market, paramsPaginate)[0]
+        useHistorical, paramsHistorical = self.handle_option_bool_and_params(paramsPaginate, method, 'historical', False)
+        trigger = self.safe_bool_2(paramsHistorical, 'trigger', 'stop', False)
+        if trigger or (type != 'swap') or (not useHistorical and (since is None) and (until is None)):
             return await self.fetch_orders_by_status('finished', symbolResolved, since, limit, paramsHistorical)
         request, paramsRequest = self.prepare_request(market, type, self.omit(paramsHistorical, 'type'))
         if since is not None:
@@ -6124,6 +6891,8 @@ class gate(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
+        if self.is_gate_stock(market) or ((symbol is None) and self.safe_bool(params, 'stock', False)):
+            return await self.fetch_stock_orders(market, status == 'open', since, limit, params)
         symbolResolved = market['symbol'] if (market is not None) else None
         triggerValue = self.safe_bool_2(params, 'trigger', 'stop')
         trigger = triggerValue is True
@@ -6316,12 +7085,14 @@ class gate(Exchange, ImplicitAPI):
         https://www.gate.com/docs/developers/apiv4/en/#cancel-single-order-3
         https://www.gate.com/docs/developers/apiv4/en/#cancel-single-auto-order-3
         https://www.gate.com/docs/developers/apiv4/en/#cancel-single-order-4
+        https://www.gate.com/docs/developers/apiv4/en/stock/
 
         :param str id: Order id
         :param str symbol: Unified market symbol
         :param dict [params]: Parameters specified by the exchange api
         :param bool [params.trigger]: True if the order to be cancelled is a trigger order
         :param bool [params.unifiedAccount]: set to True for canceling unified account orders
+        :param boolean [params.stock]: select the stock account when no symbol is supplied
         :returns: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -6330,6 +7101,17 @@ class gate(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
+        if self.is_gate_stock(market) or ((symbol is None) and self.safe_bool(params, 'stock', False)):
+            if self.safe_bool_2(params, 'trigger', 'stop', False):
+                raise NotSupported(self.id + ' cancelOrder() does not support stock trigger orders')
+            response = await self.private_stock_delete_orders_order_id({
+                'order_id': id,
+            })
+            return self.safe_order({
+                'id': id,
+                'symbol': symbol,
+                'info': response,
+            }, market)
         trigger = self.safe_bool_n(params, ['is_stop_order', 'stop', 'trigger'], False)
         paramsOmitted = self.omit(params, ['is_stop_order', 'stop', 'trigger'])
         type, query = self.handle_market_type_and_params('cancelOrder', market, paramsOmitted)
@@ -6460,13 +7242,17 @@ class gate(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
+        if self.is_gate_stock(market) or ((symbol is None) and self.safe_bool(params, 'stock', False)):
+            raise NotSupported(self.id + ' cancelOrders() does not support stocks, use cancelOrder() for each order')
         defaultSettle = None
         if market is None:
             defaultSettle = 'usdt'
         else:
-            defaultSettle = self.safe_string(market, 'settle')
+            defaultSettle = self.safe_string(market, 'settleId')
         settle = self.safe_string_lower(params, 'settle', defaultSettle)
         type, paramsMarketType = self.handle_market_type_and_params('cancelOrders', market, params)
+        if (type != 'spot') and (type != 'swap'):
+            raise NotSupported(self.id + ' cancelOrders() only supports spot and swap markets')
         isSpot = (type == 'spot')
         if isSpot and (symbol is None):
             raise ArgumentsRequired(self.id + ' cancelOrders requires a symbol argument for spot markets')
@@ -6488,7 +7274,7 @@ class gate(Exchange, ImplicitAPI):
         for i in range(0, len(ids)):
             finalList.append(self.safe_string(ids, i, ''))
         response = await self.privateFuturesPostSettleBatchCancelOrders(finalList)
-        return self.parse_orders(response)
+        return self.parse_gate_batch_orders(response, True)
 
     async def cancel_orders_for_symbols(self, orders: list[CancellationRequest], params: dict = {}) -> list[Order]:
         """
@@ -6510,6 +7296,8 @@ class gate(Exchange, ImplicitAPI):
             order = self.safe_dict(orders, i)
             symbol = self.safe_string(order, 'symbol')
             market = self.market(symbol)
+            if self.is_gate_stock(market):
+                raise NotSupported(self.id + ' cancelOrdersForSymbols() does not support stocks')
             if not market['spot']:
                 raise NotSupported(self.id + ' cancelOrdersForSymbols() supports only spot markets')
             id = self.safe_string(order, 'id')
@@ -6527,7 +7315,21 @@ class gate(Exchange, ImplicitAPI):
         #     }
         # ]
         #
-        return self.parse_orders(response)
+        return self.parse_gate_batch_orders(response, True)
+
+    def parse_gate_batch_orders(self, response: list, canceled: bool) -> list[Order]:
+        """
+        @ignore
+        preserve batch result order and normalize successful cancellation acknowledgements
+        """
+        orders = []
+        for i in range(0, len(response)):
+            item = self.safe_dict(response, i, {})
+            order = self.parse_order(item)
+            if canceled and self.safe_bool(item, 'succeeded', False):
+                order['status'] = 'canceled'
+            orders.append(order)
+        return orders
 
     async def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -6540,10 +7342,12 @@ class gate(Exchange, ImplicitAPI):
         https://www.gate.com/docs/developers/apiv4/en/#cancel-all-orders-with-open-status-2
         https://www.gate.com/docs/developers/apiv4/en/#cancel-all-auto-orders-3
         https://www.gate.com/docs/developers/apiv4/en/#cancel-all-orders-with-open-status-3
+        https://www.gate.com/docs/developers/apiv4/en/stock/
 
         :param str [symbol]: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param bool [params.unifiedAccount]: set to True for canceling unified account orders
+        :param boolean [params.stock]: cancel all orders in the stock account when no symbol is supplied
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -6552,6 +7356,15 @@ class gate(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
+        if self.is_gate_stock(market):
+            # Gate's stock bulk cancel endpoint cannot be scoped to one symbol.
+            raise NotSupported(self.id + ' cancelAllOrders() cannot cancel stocks by symbol')
+        if (symbol is None) and self.safe_bool(params, 'stock', False):
+            filters = self.omit(params, 'stock')
+            if len(filters) > 0:
+                raise NotSupported(self.id + ' stock order cancellation cannot be filtered')
+            await self.private_stock_delete_orders()
+            return []
         trigger = self.safe_bool_2(params, 'stop', 'trigger')
         paramsOmitted = self.omit(params, ['stop', 'trigger'])
         type, query = self.handle_market_type_and_params('cancelAllOrders', market, paramsOmitted)
@@ -6907,6 +7720,7 @@ class gate(Exchange, ImplicitAPI):
         https://www.gate.com/docs/developers/apiv4/en/#get-single-position-information
         https://www.gate.com/docs/developers/apiv4/en/#get-single-position-information-2
         https://www.gate.com/docs/developers/apiv4/en/#get-specified-contract-position
+        https://www.gate.com/docs/developers/apiv4/en/stock/
 
         :param str symbol: unified market symbol of the market the position is held in
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -6915,6 +7729,12 @@ class gate(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
+        if self.is_gate_stock(market):
+            holdings = await self.fetch_positions([symbol], params)
+            count = len(holdings)
+            if count == 0:
+                raise NullResponse(self.id + ' fetchPosition() no stock holding for ' + symbol)
+            return holdings[0]
         if not market['contract']:
             raise BadRequest(self.id + ' fetchPosition() supports contract markets only')
         request, paramsValue = self.prepare_request(market, market['type'], params)
@@ -6996,11 +7816,13 @@ class gate(Exchange, ImplicitAPI):
         https://www.gate.com/docs/developers/apiv4/en/#get-user-position-list
         https://www.gate.com/docs/developers/apiv4/en/#get-user-position-list-2
         https://www.gate.com/docs/developers/apiv4/en/#list-user-s-positions-of-specified-underlying
+        https://www.gate.com/docs/developers/apiv4/en/stock/
 
         :param str[]|None symbols: Not used by gate, but parsed internally by CCXT
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.settle]: 'btc' or 'usdt' - settle currency for perpetual swap and future - default="usdt" for swap and "btc" for future
         :param str [params.type]: swap, future or option, if not provided this.options['defaultType'] is used
+        :param boolean [params.stock]: query the stock account
         :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>`
         """
         if self.markets is None:
@@ -7011,6 +7833,39 @@ class gate(Exchange, ImplicitAPI):
             symbolsLength = len(symbolsNormalized)
             if symbolsLength > 0:
                 market = self.market(symbolsNormalized[0])
+        if self.is_gate_stock(market) or ((market is None) and self.safe_bool(params, 'stock', False)):
+            stockRequest = self.omit(params, 'stock')
+            if symbolsNormalized is not None:
+                count = len(symbolsNormalized)
+                if (count == 1) and (market is not None):
+                    stockRequest['symbol'] = market['id']
+            holdings = await self.private_stock_get_positions(stockRequest)
+            stockData = self.safe_dict(holdings, 'data', {})
+            rows = self.safe_list(stockData, 'list', [])
+            positions = []
+            for i in range(0, len(rows)):
+                row = self.safe_dict(rows, i, {})
+                base = self.gate_stock_base(row)
+                quote = self.safe_string(row, 'quote_currency')
+                if (base is None) or (quote is None):
+                    continue
+                stockSymbol = base + '/' + quote
+                if (symbolsNormalized is not None) and (stockSymbol not in symbolsNormalized):
+                    continue
+                volume = self.safe_string(row, 'volume')
+                side = 'short' if Precise.string_lt(volume, '0') else 'long'
+                positions.append(self.safe_position({
+                    'symbol': stockSymbol,
+                    'timestamp': self.safe_integer(holdings, 'timestamp'),
+                    'side': side,
+                    'contracts': self.parse_number(Precise.string_abs(volume)),
+                    'contractSize': 1,
+                    'entryPrice': self.safe_number(row, 'avg_cost_price'),
+                    'markPrice': self.safe_number(row, 'last_price'),
+                    'unrealizedPnl': self.safe_number(row, 'position_pnl'),
+                    'info': row,
+                }))
+            return positions
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchPositions', market, params)
         type = marketType
         if (marketType is None) or (marketType == 'spot'):
@@ -7541,17 +8396,35 @@ class gate(Exchange, ImplicitAPI):
             raise ExchangeError(self.id + ' nonce() requires a numeric options["timeDifference"]')
         return self.milliseconds() - timeDifference
 
+    def gate_amendment_json(self, request: dict) -> str:
+        """
+        @ignore
+        Gate requires unquoted int64 ids that can exceed JavaScript's safe integer range
+        """
+        orderId = self.safe_string(request, 'order_id', '')
+        digits = '0123456789'
+        if (orderId == '') or orderId.startswith('0'):
+            raise InvalidOrder(self.id + ' requires a positive numeric order id')
+        for i in range(0, len(orderId)):
+            if digits.find(orderId[i:i + 1]) < 0:
+                raise InvalidOrder(self.id + ' requires a numeric order id')
+        fields = self.json(self.omit(request, 'order_id'))
+        suffix = '}' if (fields == '{}') else (',' + fields[1:])
+        return '{"order_id":' + orderId + suffix
+
     def sign(self, path: str, api: list[str] = [], method: str = 'GET', params: dict = {}) -> dict:
         authentication = api[0]  # public, private
         type = api[1]  # spot, margin, future, delivery
         query = self.omit(params, self.extract_params(path))
+        if not isinstance(params, list) and ('stock' in params):
+            query = self.omit(query, 'stock')
         pathImploded = ''
         bodyJson = None
         signedHeaders = None
         containsSettle = path.find('settle') > -1
-        if containsSettle and (path.endswith('batch_cancel_orders')):
+        if containsSettle and (path.endswith('batch_cancel_orders') or path.endswith('batch_amend_orders')):
             # special case where we need to extract the settle from the path
-            # but the body is an array of strings
+            # keep the settlement currency out of the batch body
             settle = self.safe_dict(params, 0)
             pathImploded = self.implode_params(path, settle)
             # remove the first element from params
@@ -7573,6 +8446,11 @@ class gate(Exchange, ImplicitAPI):
         baseUrl = self.safe_string(self.urls['api'][authentication], type)
         if baseUrl is None:
             raise NotSupported(self.id + ' does not have a testnet for the ' + type + ' market type.')
+        timeUnit = None
+        if (type == 'futures') and ((path == '{settle}/trades') or (path == '{settle}/my_trades') or (path == '{settle}/my_trades_timerange')):
+            timeUnit = self.safe_string(query, 'timeUnit')
+            if timeUnit is not None:
+                query = self.omit(query, 'timeUnit')
         url = baseUrl + entirePath
         if authentication == 'public':
             if len(query) > 0:
@@ -7606,7 +8484,17 @@ class gate(Exchange, ImplicitAPI):
                     queryString = self.urlencode(urlQueryParams)
                     url += '?' + queryString
                 query = self.omit(query, 'query')
-                bodyJson = self.json(query)
+                if path.endswith('batch_amend_orders'):
+                    amendments = query[0:]
+                    items = []
+                    for i in range(0, len(amendments)):
+                        items.append(self.gate_amendment_json(self.safe_dict(amendments, i, {})))
+                    bodyJson = '[' + ','.join(items) + ']'
+                elif path.endswith('price_orders/amend/{order_id}'):
+                    query['order_id'] = self.safe_string(params, 'order_id')
+                    bodyJson = self.gate_amendment_json(query)
+                else:
+                    bodyJson = self.json(query)
             bodyPayload = '' if (bodyJson is None) else bodyJson
             bodySignature = self.hash(self.encode(bodyPayload), 'sha512')
             nonce = self.nonce()
@@ -7628,6 +8516,8 @@ class gate(Exchange, ImplicitAPI):
             if headersResolved is None:
                 headersResolved = {}
             headersResolved['X-Gate-Size-Decimal'] = '1'
+            if timeUnit is not None:
+                headersResolved['timeUnit'] = timeUnit
         bodyResolved = bodyJson
         return {
             'url': url,
@@ -9050,7 +9940,7 @@ class gate(Exchange, ImplicitAPI):
         #    {"user_id":10406147,"id":"id","succeeded":false,"message":"INVALID_PROTOCOL","label":"INVALID_PROTOCOL"}
         #
         label = self.safe_string(response, 'label')
-        if label is not None:
+        if (label is not None) and (label != ''):
             feedback = self.id + ' ' + body
             self.throw_exactly_matched_exception(self.exceptions['exact'], label, feedback)
             raise ExchangeError(feedback)
