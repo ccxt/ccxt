@@ -126,7 +126,6 @@ For "where should I buy 1 BTC?" or "what's the best way to turn 5,000 USDT into 
 
 ## Troubleshooting
 
-- Gate order history includes cancellations. Check the filled amount even when the status is `canceled`.
 - **"Trading is not enabled for account …"** — enable the tier in the config file; it can't be enabled from the conversation.
 - **AUTH_FAILED on a sandbox account** — you need testnet keys from the exchange's testnet portal, not live keys.
 - **A private tool doesn't exist** — its tier isn't enabled; run `get_safety_status` to see what's active.

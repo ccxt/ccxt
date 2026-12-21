@@ -873,8 +873,6 @@ Console.WriteLine(exchange.rateLimit);  // Milliseconds between requests
 
 ## Common Pitfalls
 
-On Gate, `FetchClosedOrders` and `FetchCanceledAndClosedOrders` include cancellations. Check the filled amount even when the status is `canceled`.
-
 ### Wrong Method Casing
 ```csharp
 // Wrong - lowercase (JavaScript style)

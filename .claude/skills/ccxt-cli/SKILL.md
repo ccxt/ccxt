@@ -312,7 +312,6 @@ Errors print in red with the CCXT exception class name (`ExchangeError` subclass
 
 ## Quirks and pitfalls
 
-- Gate order history includes cancellations. Check the filled amount even when the status is `canceled`.
 - **Positional `undefined` padding is mandatory** when skipping optionals and especially before `--param` (see Argument rules Rule 3).
 - **Perpetual swaps** use the `BASE/QUOTE:SETTLE` symbol format (`BTC/USDT:USDT`) or `--swap` with the plain symbol, depending on the exchange.
 - **Date-only strings don't auto-convert** — `"2025-05-01"` stays a string; use `"2025-05-01T00:00:00Z"`.
