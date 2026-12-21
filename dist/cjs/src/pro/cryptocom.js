@@ -6,6 +6,7 @@ var sha2_js = require('@noble/hashes/sha2.js');
 var cryptocom$1 = require('../cryptocom.js');
 var errors = require('../base/errors.js');
 var Cache = require('../base/ws/Cache.js');
+var Precise = require('../base/Precise.js');
 
 // ----------------------------------------------------------------------------
 //  ---------------------------------------------------------------------------
@@ -630,7 +631,7 @@ class cryptocom extends cryptocom$1["default"] {
         const bidVolume = this.safeNumber(ticker, 'bs');
         const ask = this.safeNumber(ticker, 'k');
         const askVolume = this.safeNumber(ticker, 'ks');
-        const percentage = this.safeString(ticker, 'c');
+        const percentage = Precise["default"].stringMul(this.safeString(ticker, 'c'), '100');
         const baseVolume = this.safeString(ticker, 'v');
         const quoteVolume = (quote === 'USD') ? this.safeString(ticker, 'vv') : undefined;
         return this.safeTicker({
