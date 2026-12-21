@@ -2,6 +2,7 @@ import assert from 'assert';
 import { Exchange } from "../../../ccxt.js";
 import testOHLCV from './base/test.ohlcv.js';
 import testSharedMethods from './base/test.sharedMethods.js';
+import Precise from '../../base/Precise.js';
 import type { Num, Str } from '../../base/types.js';
 
 async function testFetchOHLCV (exchange: Exchange, skippedProperties: object, symbol: string) {
@@ -28,6 +29,9 @@ async function testFetchOHLCV (exchange: Exchange, skippedProperties: object, sy
             // testSharedMethods.assertNonEmtpyArray (exchange, skippedProperties, method, ohlcvs, symbol);
             helperFetchOHLCVChecker (exchange, skippedProperties, symbol, ohlcvs, chosenTimeframeKey, sinceCurrent, limit);
         }
+    }
+    if (exchange.inArray ('1d', timeframeKeys)) {
+        await helperFetchOHLCVVolumeNotional (exchange, skippedProperties, symbol);
     }
     return true;
 }
@@ -98,6 +102,91 @@ function helperFetchOHLCVChecker (exchange: Exchange, skippedProperties: object,
             }
         }
     }
+}
+
+async function helperFetchOHLCVVolumeNotional (exchange: Exchange, skippedProperties: object, symbol: string) {
+    const method = 'fetchOHLCV';
+    // compare one closed 1d candle to ticker quoteVolume when the volume unit is declared
+    if (exchange.has['fetchTicker'] !== true) {
+        return true;
+    }
+    if ('ohlcvVolumeNotional' in skippedProperties) {
+        return true;
+    }
+    const market = exchange.market (symbol);
+    // the Rust test harness exposes features but not featureValue
+    let methods = exchange.safeDict (exchange.features, market['type']);
+    const subType = exchange.safeString (market, 'subType');
+    if (subType !== undefined) {
+        methods = exchange.safeDict (methods, subType);
+    }
+    const features = exchange.safeDict (methods, method);
+    const volumeUnit = exchange.safeString (features, 'volume');
+    const allowedVolumeUnits = [ 'base', 'quote', 'contracts' ];
+    if (!exchange.inArray (volumeUnit, allowedVolumeUnits)) {
+        return true;
+    }
+    // inverse tickers report quoteVolume in the base coin, so it is not comparable with the candle notional
+    if (market['inverse']) {
+        return true;
+    }
+    let candleLimit = 100;
+    const maxLimit = exchange.safeInteger (features, 'limit');
+    if ((maxLimit !== undefined) && (maxLimit < candleLimit)) {
+        candleLimit = maxLimit;
+    }
+    const ticker = await exchange.fetchTicker (symbol);
+    const dailyCandles = await exchange.fetchOHLCV (symbol, '1d', undefined, candleLimit);
+    const nowMs = exchange.milliseconds ();
+    const oneDay = 86400000;
+    const wholeDays = exchange.parseToInt (nowMs / oneDay);
+    const utcDayStart = wholeDays * oneDay;
+    let closedCandle = undefined;
+    let closedTimestamp = undefined;
+    const candlesLength = dailyCandles.length;
+    for (let i = 0; i < candlesLength; i++) {
+        const candle = dailyCandles[i];
+        const candleTimestamp = exchange.safeInteger (candle, 0);
+        if ((candleTimestamp !== undefined) && (candleTimestamp < utcDayStart)) {
+            if ((closedTimestamp === undefined) || (candleTimestamp > closedTimestamp)) {
+                closedCandle = candle;
+                closedTimestamp = candleTimestamp;
+            }
+        }
+    }
+    if (closedCandle === undefined) {
+        return true;
+    }
+    const close = exchange.omitZero (exchange.safeString (closedCandle, 4));
+    const candleVolume = exchange.omitZero (exchange.safeString (closedCandle, 5));
+    const quoteVolume = exchange.omitZero (exchange.safeString (ticker, 'quoteVolume'));
+    if ((close === undefined) || (candleVolume === undefined) || (quoteVolume === undefined)) {
+        return true;
+    }
+    let contractSize = exchange.safeString (market, 'contractSize');
+    if (contractSize === undefined) {
+        contractSize = '1';
+    }
+    let notional: Str = candleVolume;
+    if (volumeUnit === 'quote') {
+        notional = candleVolume;
+    } else {
+        let multiplier = '1';
+        if (volumeUnit === 'contracts') {
+            multiplier = contractSize;
+        }
+        notional = Precise.stringMul (Precise.stringMul (candleVolume, multiplier), close);
+    }
+    let larger = notional;
+    let smaller: Str = quoteVolume;
+    if (Precise.stringGt (quoteVolume, notional)) {
+        larger = quoteVolume;
+        smaller = notional;
+    }
+    const threshold = Precise.stringMul (smaller, '10');
+    const logText = testSharedMethods.logTemplate (exchange, method, closedCandle);
+    assert (Precise.stringLt (larger, threshold), exchange.id + ' ' + symbol + ' ' + method + ' candle notional ' + notional + ' (' + volumeUnit + ') is not within 10x of ticker quoteVolume ' + quoteVolume + logText);
+    return true;
 }
 
 export default testFetchOHLCV;
