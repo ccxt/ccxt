@@ -184215,14 +184215,25 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
             'expiryDatetime': undefined,
             'strike': undefined,
             'optionType': undefined,
-            'precision': {
+            'precision': undefined,
+            'limits': undefined,
+            'marginModes': undefined,
+            'created': undefined,
+            'info': undefined
+        };
+        // Keep field order but allocate nested defaults only when the exchange omitted them.
+        const result = market === undefined ? this.extend(cleanStructure) : this.extend(cleanStructure, market);
+        if (market === undefined || !('precision' in market)) {
+            result['precision'] = {
                 'amount': undefined,
                 'price': undefined,
                 'cost': undefined,
                 'base': undefined,
                 'quote': undefined
-            },
-            'limits': {
+            };
+        }
+        if (market === undefined || !('limits' in market)) {
+            result['limits'] = {
                 'leverage': {
                     'min': undefined,
                     'max': undefined
@@ -184239,37 +184250,33 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                     'min': undefined,
                     'max': undefined
                 }
-            },
-            'marginModes': {
+            };
+        }
+        if (market === undefined || !('marginModes' in market)) {
+            result['marginModes'] = {
                 'cross': undefined,
                 'isolated': undefined
-            },
-            'created': undefined,
-            'info': undefined
-        };
-        if (market !== undefined) {
-            const result = this.extend(cleanStructure, market);
-            // set undefined swap/future/etc
-            if (this.safeBool(result, 'spot', false)) {
-                if (this.safeBool(result, 'contract') === undefined) {
-                    result['contract'] = false;
-                }
-                if (this.safeBool(result, 'swap') === undefined) {
-                    result['swap'] = false;
-                }
-                if (this.safeBool(result, 'future') === undefined) {
-                    result['future'] = false;
-                }
-                if (this.safeBool(result, 'option') === undefined) {
-                    result['option'] = false;
-                }
-                if (this.safeBool(result, 'index') === undefined) {
-                    result['index'] = false;
-                }
-            }
-            return result;
+            };
         }
-        return this.extend(cleanStructure);
+        if (this.safeBool(result, 'spot', false)) {
+            // The merged structure already contains these keys, so check their types directly.
+            if (typeof result['contract'] !== 'boolean') {
+                result['contract'] = false;
+            }
+            if (typeof result['swap'] !== 'boolean') {
+                result['swap'] = false;
+            }
+            if (typeof result['future'] !== 'boolean') {
+                result['future'] = false;
+            }
+            if (typeof result['option'] !== 'boolean') {
+                result['option'] = false;
+            }
+            if (typeof result['index'] !== 'boolean') {
+                result['index'] = false;
+            }
+        }
+        return result;
     }
     setMarkets(markets, currencies = undefined) {
         const values = [];
@@ -186616,9 +186623,16 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
         });
     }
     safeMarket(marketId = undefined, market = undefined, delimiter = undefined, marketType = undefined) {
+        if (marketId === undefined && market !== undefined) {
+            return market;
+        }
         if (marketId !== undefined) {
-            if (this.markets_by_id !== undefined && marketId in this.markets_by_id) {
-                const markets = this.safeList(this.markets_by_id, marketId, []);
+            // Look up known ids once, retaining the ambiguity checks for malformed entries.
+            let markets = this.safeList(this.markets_by_id, marketId);
+            if (markets === undefined && this.markets_by_id !== undefined && marketId in this.markets_by_id) {
+                markets = [];
+            }
+            if (markets !== undefined) {
                 const numMarkets = markets.length;
                 if (numMarkets === 1) {
                     return markets[0];
@@ -422021,7 +422035,10 @@ class kalshi extends _abstract_kalshi_js__rspack_import_0/* ["default"] */.A {
         };
     }
     handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
-        if (code >= 400 && response !== undefined && response !== null) {
+        if (response === undefined || response === null) {
+            return undefined;
+        }
+        if (code >= 400) {
             const error = this.safeDict(response, 'error', {});
             const errorCode = this.safeString(error, 'code', this.safeString(response, 'code'));
             const feedback = this.id + ' ' + body;
