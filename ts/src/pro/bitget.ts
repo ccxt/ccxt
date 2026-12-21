@@ -1568,6 +1568,10 @@ export default class bitget extends bitgetRest {
         }
         const cache = this.positionsByType[instType];
         const rawPositions: Dict[] = this.safeList (message, 'data', []);
+        if (this.newUpdates && (action === 'update') && this.isEmpty (rawPositions)) {
+            // Without an append the cache still counts the previous batch. An empty snapshot, in contrast, clears it.
+            return;
+        }
         const newPositions: Position[] = [];
         for (let i = 0; i < rawPositions.length; i++) {
             const rawPosition = rawPositions[i];

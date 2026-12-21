@@ -3952,8 +3952,7 @@
                         "marginRatio": 0.01,
                         "positionMargin": null
                     }
-                ],
-                "disabledCS": "c# double-completes the ws auth future when the login ack is replayed - investigate separately"
+                ]
             },
             {
                 "description": "newUpdates watching ETH returns only the ETH row of one snapshot",
@@ -4081,8 +4080,110 @@
                         "marginRatio": 0.01,
                         "positionMargin": null
                     }
+                ]
+            },
+            {
+                "description": "UTA newUpdates ignores an empty delta but delivers an empty snapshot",
+                "input": [
+                    null,
+                    null,
+                    null,
+                    {
+                        "uta": true
+                    }
                 ],
-                "disabledCS": "c# double-completes the ws auth future when the login ack is replayed - investigate separately"
+                "url": "wss://ws.bitget.com/v3/ws/private",
+                "messages": [
+                    {
+                        "event": "login",
+                        "code": 0,
+                        "connId": "static-ws-watchpositions-uta"
+                    },
+                    {
+                        "event": "subscribe",
+                        "arg": {
+                            "instType": "UTA",
+                            "topic": "position"
+                        }
+                    },
+                    {
+                        "action": "snapshot",
+                        "arg": {
+                            "instType": "UTA",
+                            "topic": "position"
+                        },
+                        "data": [
+                            {
+                                "symbol": "BTCUSDT",
+                                "size": "1",
+                                "holdMode": "hedge_mode",
+                                "marginMode": "crossed",
+                                "marginCoin": "USDT",
+                                "posSide": "long",
+                                "avgPrice": "64000",
+                                "updatedTime": "1786542349220",
+                                "leverage": "20"
+                            }
+                        ]
+                    },
+                    {
+                        "action": "update",
+                        "arg": {
+                            "instType": "UTA",
+                            "topic": "position"
+                        },
+                        "data": []
+                    },
+                    {
+                        "action": "snapshot",
+                        "arg": {
+                            "instType": "UTA",
+                            "topic": "position"
+                        },
+                        "data": []
+                    }
+                ],
+                "parsedResponses": [
+                    [
+                        {
+                            "info": {
+                                "symbol": "BTCUSDT",
+                                "size": "1",
+                                "holdMode": "hedge_mode",
+                                "marginMode": "crossed",
+                                "marginCoin": "USDT",
+                                "posSide": "long",
+                                "avgPrice": "64000",
+                                "updatedTime": "1786542349220",
+                                "leverage": "20"
+                            },
+                            "id": null,
+                            "symbol": "BTC/USDT:USDT",
+                            "notional": null,
+                            "marginMode": "cross",
+                            "liquidationPrice": null,
+                            "entryPrice": 64000,
+                            "unrealizedPnl": null,
+                            "percentage": null,
+                            "contracts": 1,
+                            "contractSize": 1,
+                            "markPrice": null,
+                            "side": "long",
+                            "hedged": true,
+                            "timestamp": 1786542349220,
+                            "datetime": "2026-08-12T13:45:49.220Z",
+                            "maintenanceMargin": null,
+                            "maintenanceMarginPercentage": null,
+                            "collateral": null,
+                            "initialMargin": null,
+                            "initialMarginPercentage": 0.05,
+                            "leverage": 20,
+                            "marginRatio": null,
+                            "positionMargin": null
+                        }
+                    ],
+                    []
+                ]
             }
         ]
     }
