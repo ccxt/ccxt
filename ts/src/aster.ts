@@ -1987,7 +1987,8 @@ export default class aster extends Exchange {
             const eightHours = '28800000';
             let window = Precise.stringMul (Precise.stringAdd (resultLimit, '1'), eightHours);
             let rows: Dict[] = [];
-            while (Precise.stringGe (endTime, '0')) {
+            // Aster treats endTime=0 as unbounded and would return the most recent rates.
+            while (Precise.stringGt (endTime, '0')) {
                 const windowStart = Precise.stringMax ('0', Precise.stringSub (endTime, window));
                 query['limit'] = 1000;
                 query['startTime'] = this.parseToInt (windowStart);

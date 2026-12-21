@@ -1897,6 +1897,34 @@
                         "datetime": "2026-12-05T00:00:00.000Z"
                     }
                 ]
+            },
+            {
+                "description": "stop after an empty window starting at 1 ms because Aster treats endTime=0 as unbounded",
+                "method": "fetchFundingRateHistory",
+                "input": [
+                    "BTC/USDT:USDT",
+                    null,
+                    2,
+                    {
+                        "until": 86400001
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "endTime=86400001": [],
+                    "endTime=0": [
+                        {
+                            "symbol": "BTCUSDT",
+                            "fundingTime": 1797811200000,
+                            "fundingRate": "0.00005399"
+                        },
+                        {
+                            "symbol": "BTCUSDT",
+                            "fundingTime": 1797840000000,
+                            "fundingRate": "0.00004502"
+                        }
+                    ]
+                },
+                "parsedResponse": []
             }
         ],
         "fetchTicker": [
