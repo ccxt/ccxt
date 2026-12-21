@@ -23,6 +23,7 @@ use crate::types::*;
 use crate::value::*;
 use crate::pro::*;
 use crate::types::OrderBook;
+use crate::base::exchanges::{MexcExchange, MexcExchangeBase};
 
 pub struct Mexc {
     pub parent: crate::exchanges::mexc::Mexc,
@@ -125,6 +126,11 @@ impl ExchangeBase for Mexc {
             }
         })
     }
+}
+
+impl MexcExchangeBase for Mexc {
+    fn mexc_exchange(&self) -> &MexcExchange { self.parent.mexc_exchange() }
+    fn mexc_exchange_mut(&mut self) -> &mut MexcExchange { self.parent.mexc_exchange_mut() }
 }
 
 impl Deref for Mexc {

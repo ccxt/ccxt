@@ -23,6 +23,7 @@ use crate::types::*;
 use crate::value::*;
 use crate::pro::*;
 use crate::types::OrderBook;
+use crate::base::exchanges::{StarknetExchange, StarknetExchangeBase};
 
 pub struct Paradex {
     pub parent: crate::exchanges::paradex::Paradex,
@@ -155,6 +156,11 @@ impl ExchangeBase for Paradex {
             }
         })
     }
+}
+
+impl StarknetExchangeBase for Paradex {
+    fn starknet_exchange(&self) -> &StarknetExchange { self.parent.starknet_exchange() }
+    fn starknet_exchange_mut(&mut self) -> &mut StarknetExchange { self.parent.starknet_exchange_mut() }
 }
 
 impl Deref for Paradex {
