@@ -5274,10 +5274,24 @@ export default class binance extends binanceRest {
             return this.filterBySymbolsSinceLimit (snapshot, symbolsNormalized, since, limit, true);
         }
         const newPositions = await this.watch (url, messageHash, undefined, type);
+        // one socket read can carry several position pushes, and only the first one
+        // resolves the pending future, so read every row cached since the last call
+        // (as watchOrders does) rather than the rows of the resolving push alone;
+        // the cache is read after the wake because a snapshot load replaces it
+        const positionsCache: ArrayCacheBySymbolBySide = this.positionsByType[type];
         if (this.newUpdates) {
-            return newPositions;
+            if (this.isEmpty (newPositions)) {
+                // a push without position rows (e.g. a balance-only ACCOUNT_UPDATE) appended
+                // nothing, while the cache's update count still holds the last call's rows
+                return newPositions;
+            }
+            // the update count spans every symbol, so take the new rows before the symbol filter
+            const newRowsCount = positionsCache.getLimit (undefined, undefined);
+            const newRows = this.filterBySinceLimit (positionsCache, undefined, newRowsCount, 'timestamp', true);
+            const symbolRows = this.filterByArray (newRows, 'symbol', symbolsNormalized, false);
+            return this.filterBySinceLimit (symbolRows, since, limit, 'timestamp', true);
         }
-        return this.filterBySymbolsSinceLimit (cache, symbolsNormalized, since, limit, true);
+        return this.filterBySymbolsSinceLimit (positionsCache, symbolsNormalized, since, limit, true);
     }
 
     setPositionsCache (client: Client, type: string, symbols: Strings = undefined, isPortfolioMargin: boolean = false): void {
@@ -5334,6 +5348,10 @@ export default class binance extends binanceRest {
             if ((contracts !== undefined) && (contracts > 0)) {
                 cache.append (position);
             }
+        }
+        if (this.newUpdates) {
+            // Count only subsequent pushes, even when the caller did not await the snapshot.
+            cache.getLimit (undefined, undefined);
         }
         // don't remove the future from the .futures cache
         if (messageHash in client.futures) {
