@@ -1709,14 +1709,8 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
     // trait methods (not inherent on `Exchange`) so `self` is the concrete Core
     // and `dispatch_to_derived("handle_message", …)` reaches the venue override.
     //
-    // Model: `watch` drives synchronously — it connects, sends the subscribe
-    // frame once, then loops reading inbound frames and feeding each to the
-    // venue's `handle_message` (which calls `client.resolve(value, hash)`),
-    // returning as soon as one of the awaited hashes is settled. A repeated
-    // `while true { watch_x().await }` consumer therefore gets one update per
-    // call, exactly like the TS Future model. (Concurrently awaiting two streams
-    // on the *same* socket via join is a known limitation — each drive loop
-    // pulls from the shared frame queue.)
+    // `watch` subscribes once and dispatches a bounded batch before taking a settled value.
+    // Concurrent watches on the same socket share the inbound queue.
 
     /// Shared drive loop for `watch` / `watch_multiple`.
     fn ws_run<T: crate::pro::ws_client::Settled>(
@@ -1727,26 +1721,41 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         subscribe_hashes: Vec<String>,
         subscription: Value,
     ) -> impl ::std::future::Future<Output = T> + Send { async move {
-        let __ws_proxy = [&self.wsProxy, &self.ws_proxy, &self.wssProxy]
-            .iter()
-            .find_map(|v| v.as_str().filter(|s| !s.is_empty()).map(str::to_owned));
-        // binary frames are decompressed unless the exchange opts out (mexc, paradex)
-        let __decompress_binary = !matches!(self.options.get("decompressBinary"), Some(Value::Bool(false)));
-        // options.ws.options.headers ride on the upgrade request, as in the other ports
-        let __ws_options = self.options.get("ws").unwrap_or(&Value::Null).at("options");
-        let __ws_headers: Vec<(String, String)> = match __ws_options.at("headers") {
-            Value::Dict(m) => m.iter().filter_map(|(k, v)| match v {
-                Value::Str(s) => Some((k.clone(), s.to_string())),
-                Value::Int(n) => Some((k.clone(), n.to_string())),
+        let client = if let Some(c) = crate::pro::ws_client::get_connected_client(&url) {
+            c
+        } else {
+            let __ws_proxy = [&self.wsProxy, &self.ws_proxy, &self.wssProxy]
+                .iter()
+                .find_map(|v| v.as_str().filter(|s| !s.is_empty()).map(str::to_owned));
+            // binary frames are decompressed unless the exchange opts out (mexc, paradex)
+            let __decompress_binary = !matches!(self.options.get("decompressBinary"), Some(Value::Bool(false)));
+            // options.ws.options.headers ride on the upgrade request, as in the other ports
+            let __ws_options = self.options.get("ws").unwrap_or(&Value::Null).at("options");
+            let __ws_headers: Vec<(String, String)> = match __ws_options.at("headers") {
+                Value::Dict(m) => m.iter().filter_map(|(k, v)| match v {
+                    Value::Str(s) => Some((k.clone(), s.to_string())),
+                    Value::Int(n) => Some((k.clone(), n.to_string())),
+                    _ => None,
+                }).collect(),
+                _ => Vec::new(),
+            };
+            let __ws_keep_alive = match __ws_options.at("keepAlive") {
+                Value::Int(n) => Some(*n),
+                Value::Float(f) if f.is_finite() => Some(*f as i64),
                 _ => None,
-            }).collect(),
-            _ => Vec::new(),
+            };
+            let __ws_max_misses = match __ws_options.at("maxPingPongMisses") {
+                Value::Int(n) => Some(*n),
+                Value::Float(f) if f.is_finite() => Some(*f as i64),
+                _ => None,
+            };
+            crate::pro::ws_client::configure_keep_alive(&url, __ws_keep_alive, __ws_max_misses);
+            match crate::pro::ws_client::ensure_client_with_options(&url, &__ws_headers, __ws_proxy, __decompress_binary, self.validates_server_ssl()).await {
+                Ok(c) => c,
+                Err(e) => panic!("{}", e),
+            }
         };
-        let client = match crate::pro::ws_client::ensure_client_with_options(&url, &__ws_headers, __ws_proxy, __decompress_binary, self.validates_server_ssl()).await {
-            Ok(c) => c,
-            Err(e) => panic!("{}", e),
-        };
-        if std::env::var("CCXT_WS_DEBUG").is_ok() {
+        if crate::pro::ws_client::ws_debug_enabled() {
             eprintln!("[wswait] {:?}", hashes);
         }
         client.note_futures(&hashes);
@@ -1772,40 +1781,40 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         // subscription for the type). The handle serves `subscriptions` /
         // `futures` live from the registry, so this stays coherent as
         // subscriptions come and go.
+        let client_value = client.client_value();
         if let Value::Dict(m) = &mut self.clients {
-            Arc::make_mut(m).insert(url.clone(), crate::pro::ws_client::client_value(&url));
+            if !m.contains_key(&url) {
+                Arc::make_mut(m).insert(url.clone(), client_value.clone());
+            }
         }
         // If an ancestor ws_run on this task is already driving `url`, don't
         // start a nested loop — the subscribe frame was sent above; report the
         // current settled state and let the outer loop resolve `hashes`.
-        let driving = WS_DRIVEN_URLS
-            .try_with(|v| v.iter().any(|u| u == &url))
-            .unwrap_or(false);
-        if driving {
+        if WS_DRIVEN_URLS.try_with(|v| v.iter().any(|u| u == &url)).unwrap_or(false) {
             return match client.take_settled_as::<T>(&hashes) {
                 Some(Ok(v)) => v,
                 _ => T::default(),
             };
         }
-        // Mark `url` for the duration of this drive so a nested watch on the same
-        // url takes the branch above. The inner scope carries the ancestors' urls
-        // plus this one, and restores the outer set on the way out.
         let mut urls = WS_DRIVEN_URLS.try_with(|v| v.clone()).unwrap_or_default();
         urls.push(url.clone());
         WS_DRIVEN_URLS
-            .scope(urls, self.ws_drive_loop(client, hashes, url.clone()))
+            .scope(urls, self.ws_drive_loop(client, client_value, hashes, url))
             .await
     } }
 
-    /// One inbound frame → the venue's `handle_message`, through the typed
-    /// handle this loop owns. Still hands over the untyped view, so generated
-    /// handlers keep their untyped `handle_message` signature.
-    fn ws_handle_message<'a>(
-        &'a mut self,
-        client: &'a mut crate::pro::ws_client::ClientHandle,
+    /// One inbound frame → the venue's `handle_message`, handing over the
+    /// untyped client view so generated handlers keep their signature.
+    fn ws_handle_message(
+        &mut self,
+        client: &Value,
         message: Value,
-    ) -> std::pin::Pin<Box<dyn ::std::future::Future<Output = ()> + Send + 'a>> {
-        Box::pin(async move {
+    ) -> impl ::std::future::Future<Output = ()> + Send {
+        async move {
+            if let Some(n) = crate::pro::ws_client::ws_debug_limit() {
+                let s = serde_json::Value::from(&message).to_string();
+                eprintln!("[wsmsg] {}", s.chars().take(n).collect::<String>());
+            }
             // the base routeMessage of ts/src/base/Exchange.ts: the frame goes to the handler that
             // takes its shape. The port carries raw bytes as an array of byte values, so a
             // non-empty array of them is the binary frame (no venue's json array frame is one).
@@ -1815,10 +1824,9 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
                 Value::Arr(_) => "handle_list_message",
                 _ => "handle_message",
             };
-            let _ = self
-                .dispatch_to_derived(method, &[client.as_value(), message])
-                .await;
-        })
+            let args = [client.clone(), message];
+            let _ = self.call_dynamic(method, &args).await;
+        }
     }
 
     /// Read → dispatch → drain loop, split out so `ws_run` can wrap it in the
@@ -1826,20 +1834,32 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
     fn ws_drive_loop<T: crate::pro::ws_client::Settled>(
         &mut self,
         client: std::sync::Arc<crate::pro::ws_client::ClientState>,
+        client_value: Value,
         hashes: Vec<String>,
         url: String,
     ) -> impl ::std::future::Future<Output = T> + Send { async move {
+        const WS_MAX_DRAIN_BATCH: usize = 1024;
+        let is_mock = client.is_mock();
+        let mut handled = 0usize;
         loop {
-            // Run coroutines scheduled via spawn/delay, inline (they need
-            // &mut self). Drain repeatedly: a coroutine may schedule another
-            // (handle_order_book → delay(watch_order_book_snapshot)). Runs at
-            // the top of the iteration rather than after the dispatch below so
-            // the `continue` on a fired deadline reaches it too.
+            // Drain queued frames until empty or WS_MAX_DRAIN_BATCH total for this turn
+            // (including the 1st awaited frame on an idle-to-burst wake) before settling.
+            // Mock mode delivers strictly one preloaded frame per watch call.
+            if !is_mock {
+                while handled < WS_MAX_DRAIN_BATCH {
+                    let Some(msg) = client.try_recv_message() else {
+                        break;
+                    };
+                    handled += 1;
+                    self.ws_handle_message(&client_value, msg).await;
+                }
+            }
+            // Run due coroutines inline, including any they schedule, even on deadline wakeups.
             loop {
                 let batch = crate::exchange_stubs::drain_spawn_queue();
                 if batch.is_empty() { break; }
                 for (method, args) in batch {
-                    if std::env::var("CCXT_WS_DEBUG").is_ok() {
+                    if crate::pro::ws_client::ws_debug_enabled() {
                         eprintln!("[wsdrain] {}", method);
                     }
                     if method == "load_order_book" {
@@ -1864,23 +1884,30 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
                 Some(d) => match tokio::time::timeout(d, client.next_message()).await {
                     Ok(m) => m,
                     // Deadline reached: loop back round to the drain above.
-                    Err(_) => continue,
+                    Err(_) => {
+                        handled = 0;
+                        continue;
+                    }
                 },
                 None => client.next_message().await,
             };
             let msg = match received {
                 Some(m) => m,
-                None => panic!("[NetworkError] {} websocket connection closed", url),
+                None => {
+                    if let Some(settled) = client.take_settled_as::<T>(&hashes) {
+                        match settled {
+                            Ok(v) => return v,
+                            Err(e) => panic!("{e}"),
+                        }
+                    }
+                    if let Some(err) = client.close_error() {
+                        panic!("{err}");
+                    }
+                    panic!("[NetworkError] {} websocket connection closed", url);
+                }
             };
-            if std::env::var("CCXT_WS_DEBUG").is_ok() {
-                let n: usize = std::env::var("CCXT_WS_DEBUG").ok()
-                    .and_then(|v| v.parse().ok()).filter(|v| *v > 1).unwrap_or(220);
-                let s = serde_json::Value::from(&msg).to_string();
-                eprintln!("[wsmsg] {}", s.chars().take(n).collect::<String>());
-            }
-            let mut client_handle = crate::pro::ws_client::ClientHandle::from_value(
-                &crate::pro::ws_client::client_value(&url));
-            self.ws_handle_message(&mut client_handle, msg).await;
+            self.ws_handle_message(&client_value, msg).await;
+            handled = 1;
         }
     } }
 
