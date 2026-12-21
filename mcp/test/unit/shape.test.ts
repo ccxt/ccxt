@@ -56,6 +56,14 @@ test ('fields keeps nulls and reports names that exist on no entry', () => {
     assert.deepEqual (shaped.meta.fields, [ 'fundingRate', 'nextFundingDatetime' ]);
 });
 
+test ('fields found only after the first 20 entries survive sorting and projection', () => {
+    const rows = Array.from ({ 'length': 20 }, (_, i) => ({ 'symbol': 'COIN' + i, 'price': i }));
+    const option = { 'symbol': 'OPT', 'price': 100, 'optionType': 'call' };
+    const shaped = shapeResult ([ ...rows, option ], { 'sortBy': '-price', 'limit': 1, 'fields': [ 'optionType', 'nope' ] });
+    assert.deepEqual (shaped.data, [ { 'symbol': 'OPT', 'optionType': 'call' } ]);
+    assert.deepEqual (shaped.meta.unknownFields, [ 'nope' ]);
+});
+
 test ('array rows keep symbol when projecting, and numeric strings sort numerically', () => {
     const rows = [ { 'symbol': 'X', 'v': '10' }, { 'symbol': 'Y', 'v': '9' }, { 'symbol': 'Z', 'v': '100' } ];
     const shaped = shapeResult (rows, { 'sortBy': '-v', 'fields': [ 'v' ] });
@@ -101,6 +109,16 @@ test ('a balance shapes its per-currency entries, not the free/used/total aggreg
     const shaped = shapeResult (balance, { 'fields': [ 'free' ], 'sortBy': '-total' });
     assert.deepEqual (shaped.data, { 'ETH': { 'free': 0 }, 'BTC': { 'free': 1 } });
     assert.ok (shaped.meta.balance.includes ('aggregates'));
+});
+
+test ('the optional debt aggregate is not counted as a currency', () => {
+    const balance = {
+        'BTC': { 'free': 1, 'used': 1, 'total': 2, 'debt': 0.5 },
+        'free': { 'BTC': 1 }, 'used': { 'BTC': 1 }, 'total': { 'BTC': 2 }, 'debt': { 'BTC': 0.5 },
+    };
+    const shaped = shapeResult (balance, { 'fields': [ 'debt' ], 'sortBy': '-debt' });
+    assert.equal (shaped.meta.matched, 1);
+    assert.deepEqual (shaped.data, { 'BTC': { 'debt': 0.5 } });
 });
 
 test ('empty strings sort last like missing values', () => {

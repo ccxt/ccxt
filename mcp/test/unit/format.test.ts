@@ -116,6 +116,34 @@ test ('oversized array data is paginated across every row', () => {
     assert.deepEqual (indexes, rows.map ((row) => row.index));
 });
 
+test ('snapshot rows, surrounding fields and meta cannot drift after page one', () => {
+    const rows = Array.from ({ 'length': 2 }, (_, i) => ({ 'index': i, 'padding': 'x'.repeat (MAX_RESULT_CHARS / 2) }));
+    const raw = { rows, 'time': 1 };
+    const meta = { 'window': { 'count': 2 } };
+    const first = parse (toContent (ok (raw, meta)));
+    rows[1].index = 99;
+    rows.push (rows[0]);
+    raw.time = 2;
+    meta.window.count = 3;
+    const second = parse (toContent (nextPage (first.meta.page.nextCursor)));
+    assert.equal (second.data.rows[0].index, 1);
+    assert.equal (second.data.time, 1);
+    assert.equal (second.meta.window.count, 2);
+    assert.equal (second.meta.page.total, 2);
+    assert.equal (second.meta.page.hasMore, false);
+});
+
+test ('the shorter final-page notice can fit a row that would overflow with a cursor', () => {
+    const rows = [ 'a'.repeat (5000), 'b'.repeat (MAX_RESULT_CHARS - 300), 'c' ];
+    const first = parse (toContent (ok (rows)));
+    assert.equal (first.meta.page.returned, 1);
+    const last = parse (toContent (nextPage (first.meta.page.nextCursor)));
+    assert.equal (last.meta.page.skipped, undefined);
+    assert.equal (last.meta.page.hasMore, false);
+    assert.deepEqual (last.data, rows.slice (1));
+    assert.ok (JSON.stringify (last).length <= MAX_RESULT_CHARS);
+});
+
 test ('payloads in the old 60k-80k char blind spot are now paginated', () => {
     // under the previous 80k-char cap these passed through untouched, yet at ~3 chars/token
     // they exceed 20k+ tokens

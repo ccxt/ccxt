@@ -262,16 +262,31 @@ function pageMeta (id: string, snapshot: Snapshot, offset: number, returned: num
 // an explicit marker and skipped, so paging can always continue.
 export function renderPage (id: string, snapshot: Snapshot, offset: number): Envelope {
     const remaining = snapshot.items.length - offset;
+    const makePage = (count: number): Envelope => ({
+        'ok': true,
+        'data': pageData (snapshot, offset, count),
+        'meta': pageMeta (id, snapshot, offset, count, count),
+    });
     let low = 1;
     let high = remaining;
     let best: Envelope | undefined = undefined;
     while (low <= high) {
         const mid = Math.floor ((low + high) / 2);
-        const candidate: Envelope = { 'ok': true, 'data': pageData (snapshot, offset, mid), 'meta': pageMeta (id, snapshot, offset, mid, mid) };
-        if (fitsBudget (redact (jsonStringify (candidate)))) {
+        const candidate = makePage (mid);
+        const text = redact (jsonStringify (candidate));
+        if (fitsBudget (text)) {
             best = candidate;
             low = mid + 1;
         } else {
+            // The final page drops the cursor and has a shorter notice, so it can fit
+            // even when a smaller prefix overflows. Check it before ruling it out,
+            // but avoid serializing the entire tail if the data alone is already too big.
+            if (high === remaining && mid < remaining && text.length - redact (jsonStringify (candidate.meta)).length <= MAX_RESULT_CHARS) {
+                const last = makePage (remaining);
+                if (fitsBudget (redact (jsonStringify (last)))) {
+                    return last;
+                }
+            }
             high = mid - 1;
         }
     }
@@ -322,13 +337,17 @@ export function toContent (envelope: Envelope): Content {
         }
         return out;
     };
-    let text = redact (jsonStringify (envelope));
+    const serialized = jsonStringify (envelope);
+    let text = redact (serialized);
     if (fitsBudget (text)) {
         return wrap (envelope);
     }
-    const collection = envelope.ok ? findCollection (envelope.data) : undefined;
+    // Detach the snapshot from mutable exchange data and meta using the JSON we
+    // already serialized. Each page is still redacted before it leaves the server.
+    const captured: Envelope = envelope.ok ? JSON.parse (serialized) : envelope;
+    const collection = captured.ok ? findCollection (captured.data) : undefined;
     if (collection !== undefined) {
-        const snapshot: Omit<Snapshot, 'lastAccess'> = { ...collection, 'meta': envelope.meta ?? {} };
+        const snapshot: Omit<Snapshot, 'lastAccess'> = { ...collection, 'meta': captured.meta ?? {} };
         const id = storeSnapshot (snapshot);
         const page = renderPage (id, { ...snapshot, 'lastAccess': Date.now () }, 0);
         if (fitsBudget (redact (jsonStringify (page)))) {

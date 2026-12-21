@@ -41,7 +41,8 @@ function entriesOf (data: any): { kind: 'array' | 'map', entries: [ string | num
         return undefined;
     }
     if (isBalance (data)) {
-        const skip = [ ...BALANCE_AGGREGATES, ...BALANCE_METADATA ];
+        // safeBalance adds a debt aggregate only when a currency reports debt.
+        const skip = [ ...BALANCE_AGGREGATES, 'debt', ...BALANCE_METADATA ];
         return { 'kind': 'map', 'entries': Object.entries (data).filter (([ key ]) => !skip.includes (key)), 'balance': true };
     }
     const entries = Object.entries (data);
@@ -60,7 +61,7 @@ function entriesOf (data: any): { kind: 'array' | 'map', entries: [ string | num
 
 function availableFields (items: any[]): string[] {
     const fields = new Set<string> ();
-    for (const item of items.slice (0, 20)) {
+    for (const item of items) {
         if (isPlainObject (item)) {
             for (const key of Object.keys (item)) {
                 fields.add (key);
@@ -138,9 +139,10 @@ export function shapeResult (data: any, options: ShapeOptions): Shaped {
     }
     let entries = layout.entries;
     const items = entries.map (([ , value ]) => value);
-    const known = availableFields (items);
+    const needsFields = sortBy !== undefined || fields !== undefined;
+    const known = needsFields ? availableFields (items) : [];
     const matched = entries.length;
-    if ((sortBy !== undefined || fields !== undefined) && entries.length > 0 && known.length === 0) {
+    if (needsFields && entries.length > 0 && known.length === 0) {
         throw new ArgError ('sortBy/fields need entries that are objects — this result\'s entries are ' + (Array.isArray (items[0]) ? 'arrays (e.g. OHLCV rows)' : 'scalars'), 'use limit/offset only, or a dedicated tool such as get_ohlcv');
     }
     if (layout.balance) {
