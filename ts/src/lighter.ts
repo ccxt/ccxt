@@ -1505,7 +1505,7 @@ export default class lighter extends Exchange {
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://apidocs.lighter.xyz/reference/orderbookorders
      * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of resting orders to request, up to 250. the venue counts individual orders, so the number of returned price levels is lower, and the deepest level is dropped when the quota is filled because it would be partial
+     * @param {int} [limit] maximum number of resting orders per side (default 100, max 250), not price levels. when a side reaches the requested limit, its deepest level may be partial and is omitted unless it is the only level
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.n_sig_figs] 2 to 6, makes the venue also return its own top 20 levels rounded to that many significant figures, under ask_levels and bid_levels, which ccxt does not parse
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
@@ -1525,7 +1525,8 @@ export default class lighter extends Exchange {
         if (limit !== undefined) {
             request['limit'] = Math.min (limit, 250);
         }
-        const response = await this.publicGetOrderBookOrders (this.extend (request, params));
+        const query: Dict = this.extend (request, params);
+        const response = await this.publicGetOrderBookOrders (query);
         //
         //     {
         //         "code": 200,
@@ -1555,7 +1556,7 @@ export default class lighter extends Exchange {
         //         ]
         //     }
         //
-        const requestedLimit = this.safeInteger (request, 'limit');
+        const requestedLimit = this.safeInteger (query, 'limit');
         const aggregated: Dict = {
             'bids': this.aggregateBookSide (this.safeList (response, 'bids', []), requestedLimit),
             'asks': this.aggregateBookSide (this.safeList (response, 'asks', []), requestedLimit),

@@ -1032,6 +1032,32 @@
         ],
         "fetchOrderBook": [
             {
+                "description": "keep complete levels below the params.limit override",
+                "method": "fetchOrderBook",
+                "input": ["ETH/USDC:USDC", 2, {"limit": 3}],
+                "httpResponse": {
+                    "code": 200,
+                    "total_asks": 2,
+                    "asks": [
+                        {"price": "1527.56", "remaining_base_amount": "1.3080"},
+                        {"price": "1527.62", "remaining_base_amount": "1.2784"}
+                    ],
+                    "total_bids": 2,
+                    "bids": [
+                        {"price": "1527.47", "remaining_base_amount": "0.1635"},
+                        {"price": "1527.46", "remaining_base_amount": "3.9557"}
+                    ]
+                },
+                "parsedResponse": {
+                    "symbol": "ETH/USDC:USDC",
+                    "bids": [[1527.47, 0.1635], [1527.46, 3.9557]],
+                    "asks": [[1527.56, 1.308], [1527.62, 1.2784]],
+                    "timestamp": null,
+                    "datetime": null,
+                    "nonce": null
+                }
+            },
+            {
                 "description": "order book with repeated price levels",
                 "method": "fetchOrderBook",
                 "input": [
