@@ -6,7 +6,7 @@ namespace ccxt\abstract;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 
-abstract class apex extends \ccxt\Exchange {
+abstract class apex extends \ccxt\base\exchanges\ZklinkExchange {
     /**
      * @return array<string, mixed>
      */

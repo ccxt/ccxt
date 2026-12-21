@@ -920,7 +920,6 @@ class hibachi extends Exchange {
             $priceInternal = Precise::string_div(Precise::string_div(Precise::string_mul(Precise::string_mul($priceStr, $priceFactor), '1e' . $this->safe_string($info, 'settlementDecimals', '')), $underlying), $one, 0);
             $price16 = $this->int_to_base16($this->parse_to_int($priceInternal));
             $pricePadded = str_pad($price16, 16, '0', STR_PAD_LEFT);
-            // @ts-expect-error
             $encodedPrice = $this->base16_to_binary($pricePadded);
         }
         $message = ($encodedNonce . $encodedMarketId . $encodedQuantity . $encodedSide . $encodedPrice . $encodedFeeRate);

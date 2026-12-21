@@ -6,7 +6,7 @@ namespace ccxt\async\abstract;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 
-abstract class apex extends \ccxt\async\Exchange {
+abstract class apex extends \ccxt\async\base\exchanges\ZklinkExchange {
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
