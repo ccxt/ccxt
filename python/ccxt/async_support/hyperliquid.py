@@ -1482,6 +1482,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         #     {
         #         "prevDayPx": "3400.5",
         #         "dayNtlVlm": "511297257.47936022",
+        #         "dayBaseVlm": "147553.4718",
         #         "markPx": "3464.7",
         #         "midPx": "3465.05",
         #         "oraclePx": "3460.1", // only in swap
@@ -1506,7 +1507,10 @@ class hyperliquid(Exchange, ImplicitAPI):
             'last': self.safe_number(ticker, 'price'),
             'bid': self.safe_number(bidAsk, 0),
             'ask': self.safe_number(bidAsk, 1),
+            'baseVolume': self.safe_number(ticker, 'dayBaseVlm'),
             'quoteVolume': self.safe_number(ticker, 'dayNtlVlm'),
+            'markPrice': self.safe_number(ticker, 'markPx'),
+            'indexPrice': self.safe_number(ticker, 'oraclePx'),
             'info': ticker,
         }, marketResolved)
 
