@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -68,26 +69,21 @@ type Client struct {
 	// readers access it via GetFutures(), and a published map is never mutated.
 	Futures map[string]*Future
 
-	// storeMu guards futures, futuresSnapshot, Futures, rejections, lastPong, and
-	// deferred batch settlements. It is never held across callbacks or Future
-	// channel operations.
+	// storeMu guards futures, futuresSnapshot, Futures, rejections, subscriptions,
+	// lastPong, MockSentMessages, StartedConnecting, timers, and deferred batch
+	// settlements. It is never held across callbacks, I/O, or Future operations.
 	storeMu         sync.Mutex
 	futures         map[string]*Future
 	futuresSnapshot map[string]*Future
 	rejections      map[string]any
+	subscriptions   map[string]any
 	lastPong        *int64
 	dispatching     bool
 	deferred        []deferredSettlement
 
-	// connMu guards conn, writeMu serializes outbound writes (never held across
-	// Close, which runs outside both locks), dialMu serializes once-only dialing,
-	// and subsMu guards subscriptions.
-	connMu        sync.Mutex
-	writeMu       sync.Mutex
-	conn          *websocket.Conn
-	dialMu        sync.Mutex
-	subsMu        sync.Mutex
-	subscriptions map[string]any
+	// conn is swapped atomically; writeMu serializes outbound writes (never held across Close).
+	conn    atomic.Pointer[websocket.Conn]
+	writeMu sync.Mutex
 
 	ReadLoopClosed chan struct{}
 
@@ -99,13 +95,12 @@ type Client struct {
 	ConnectionTimeout     any   // e.g. *time.Timer or context.CancelFunc
 	Verbose               bool  // default false
 	DecompressBinary      bool
-	IsMock                bool       // static ws tests: transport is stubbed, sends are recorded
-	MockSentMessages      []any      // frames recorded in mock mode; read via MockSent
-	mockSentMu            sync.Mutex // guards MockSentMessages: each send records on its own goroutine
-	ConnectionTimer       any        // e.g. *time.Timer or custom timer
-	MaxPingPongMisses     any        // int or counter type
-	PingInterval          any        // time.Duration recommended
-	ConnectionEstablished any        // signal or state variable
+	IsMock                bool  // static ws tests: transport is stubbed, sends are recorded
+	MockSentMessages      []any // frames recorded in mock mode; read via MockSent
+	ConnectionTimer       any   // e.g. *time.Timer or custom timer
+	MaxPingPongMisses     any   // int or counter type
+	PingInterval          any   // time.Duration recommended
+	ConnectionEstablished any   // signal or state variable
 	Gunzip                bool
 	Inflate               bool
 	URL                   string // URL string
@@ -335,16 +330,14 @@ func (this *Client) OnPong() {
 }
 
 func (this *Client) Reset(err any) {
-	// Stop any active timers/intervals
-	if t, ok := this.ConnectionTimer.(*time.Timer); ok {
-		t.Stop()
-	}
-	if tk, ok := this.PingInterval.(*time.Ticker); ok {
+	this.ClearConnectionTimeout()
+	this.storeMu.Lock()
+	pingInterval := this.PingInterval
+	this.PingInterval = nil
+	this.storeMu.Unlock()
+	if tk, ok := pingInterval.(*time.Ticker); ok {
 		tk.Stop()
 	}
-	// Clear error and close connection
-	_ = this.Close()
-	// Reject all pending futures with provided error (or generic)
 	if err == nil {
 		err = "connection reset"
 	}
@@ -367,17 +360,21 @@ func (this *Client) OnConnectionTimeout() {
 func (this *Client) SetConnectionTimeout() {
 	if this.ConnectionTimeout != nil && this.ConnectionTimeout != false {
 		if timeout, ok := this.ConnectionTimeout.(int); ok {
-			this.ConnectionTimer = time.AfterFunc(time.Duration(timeout)*time.Millisecond, this.OnConnectionTimeout)
+			timer := time.AfterFunc(time.Duration(timeout)*time.Millisecond, this.OnConnectionTimeout)
+			this.storeMu.Lock()
+			this.ConnectionTimer = timer
+			this.storeMu.Unlock()
 		}
 	}
 }
 
 func (this *Client) ClearConnectionTimeout() {
-	if this.ConnectionTimer != nil && this.ConnectionTimer != false {
-		if timer, ok := this.ConnectionTimer.(*time.Timer); ok {
-			timer.Stop()
-		}
-		this.ConnectionTimer = nil
+	this.storeMu.Lock()
+	timer := this.ConnectionTimer
+	this.ConnectionTimer = nil
+	this.storeMu.Unlock()
+	if t, ok := timer.(*time.Timer); ok {
+		t.Stop()
 	}
 }
 
@@ -408,7 +405,9 @@ func (this *Client) OnClose(event any) {
 	if this.Disconnected != nil {
 		this.Disconnected.(*Future).Resolve(true)
 	}
-	this.OnCloseCallback(this, event) // TODO: What to do with event? parameter is error
+	if this.OnCloseCallback != nil {
+		this.OnCloseCallback(this, event) // TODO: What to do with event? parameter is error
+	}
 }
 
 func (this *Client) SendAsync(message any) <-chan AsyncResult[bool] {
@@ -433,13 +432,13 @@ func (this *Client) SendAsync(message any) <-chan AsyncResult[bool] {
 			if err := json.Unmarshal([]byte(msgStr), &recorded); err != nil {
 				recorded = msgStr
 			}
-			this.mockSentMu.Lock()
+			this.storeMu.Lock()
 			this.MockSentMessages = append(this.MockSentMessages, recorded)
-			this.mockSentMu.Unlock()
+			this.storeMu.Unlock()
 			ch <- AsyncResult[bool]{Value: true}
 			return
 		}
-		// writeText reads conn under connMu and reports ok=false with nil error when absent
+		// writeText loads conn atomically and reports ok=false with nil error when absent
 		sent, err := this.writeText(msgStr)
 		if !sent && err == nil {
 			err = NetworkError("not connected to " + this.Url)
@@ -458,8 +457,8 @@ func (this *Client) SendAsync(message any) <-chan AsyncResult[bool] {
 
 // MockSent returns a copy of the frames recorded in mock mode.
 func (this *Client) MockSent() []any {
-	this.mockSentMu.Lock()
-	defer this.mockSentMu.Unlock()
+	this.storeMu.Lock()
+	defer this.storeMu.Unlock()
 	return append([]any(nil), this.MockSentMessages...)
 }
 
@@ -560,9 +559,9 @@ func (this *Client) SubscriptionHas(key any) bool {
 	if !ok {
 		return false
 	}
-	this.subsMu.Lock()
+	this.storeMu.Lock()
 	_, exists := this.subscriptions[keyStr]
-	this.subsMu.Unlock()
+	this.storeMu.Unlock()
 	return exists
 }
 
@@ -572,9 +571,9 @@ func (this *Client) SubscriptionGet(key any) any {
 	if !ok {
 		return nil
 	}
-	this.subsMu.Lock()
+	this.storeMu.Lock()
 	value := derefScalar(this.subscriptions[keyStr])
-	this.subsMu.Unlock()
+	this.storeMu.Unlock()
 	return value
 }
 
@@ -681,12 +680,12 @@ func (this *Client) SubscriptionSet(key any, value any) {
 	if !ok {
 		return
 	}
-	this.subsMu.Lock()
+	this.storeMu.Lock()
 	if this.subscriptions == nil {
 		this.subscriptions = make(map[string]any)
 	}
 	this.subscriptions[keyStr] = value
-	this.subsMu.Unlock()
+	this.storeMu.Unlock()
 }
 
 // SubscriptionDel removes a subscription, panicking on a non-string key like Remove.
@@ -695,56 +694,56 @@ func (this *Client) SubscriptionDel(key any) {
 	if !ok {
 		panic("provided key is not a string")
 	}
-	this.subsMu.Lock()
+	this.storeMu.Lock()
 	delete(this.subscriptions, keyStr)
-	this.subsMu.Unlock()
+	this.storeMu.Unlock()
 }
 
 // SubscriptionLoadOrStore registers a subscription, reporting whether it was already there.
 func (this *Client) SubscriptionLoadOrStore(key string, value any) (any, bool) {
-	this.subsMu.Lock()
+	this.storeMu.Lock()
 	if existing, ok := this.subscriptions[key]; ok {
-		this.subsMu.Unlock()
+		this.storeMu.Unlock()
 		return existing, true
 	}
 	if this.subscriptions == nil {
 		this.subscriptions = make(map[string]any)
 	}
 	this.subscriptions[key] = value
-	this.subsMu.Unlock()
+	this.storeMu.Unlock()
 	return value, false
 }
 
 // SubscriptionKeys lists the subscription hashes.
 func (this *Client) SubscriptionKeys() []string {
-	this.subsMu.Lock()
+	this.storeMu.Lock()
 	keys := make([]string, 0, len(this.subscriptions))
 	for key := range this.subscriptions {
 		keys = append(keys, key)
 	}
-	this.subsMu.Unlock()
+	this.storeMu.Unlock()
 	return keys
 }
 
 // SubscriptionValues lists the stored subscriptions.
 func (this *Client) SubscriptionValues() []any {
-	this.subsMu.Lock()
+	this.storeMu.Lock()
 	values := make([]any, 0, len(this.subscriptions))
 	for _, value := range this.subscriptions {
 		values = append(values, value)
 	}
-	this.subsMu.Unlock()
+	this.storeMu.Unlock()
 	return values
 }
 
 // SubscriptionsSnapshot copies the table for read-only iteration.
 func (this *Client) SubscriptionsSnapshot() map[string]any {
-	this.subsMu.Lock()
+	this.storeMu.Lock()
 	snapshot := make(map[string]any, len(this.subscriptions))
 	for key, value := range this.subscriptions {
 		snapshot[key] = value
 	}
-	this.subsMu.Unlock()
+	this.storeMu.Unlock()
 	return snapshot
 }
 
@@ -948,13 +947,10 @@ func (this *Client) storeCall(_ storeKind, hash string, _ any) {
 }
 
 // AdoptConnection installs a freshly dialed handle, closing any different prior
-// handle outside connMu and writeMu; the caller keeps at most a read reference
-// and must not write or close it.
+// handle outside writeMu; the caller keeps at most a read reference and must not
+// write or close it.
 func (this *Client) AdoptConnection(conn *websocket.Conn) {
-	this.connMu.Lock()
-	prev := this.conn
-	this.conn = conn
-	this.connMu.Unlock()
+	prev := this.conn.Swap(conn)
 	if prev != nil && prev != conn {
 		_ = prev.Close()
 	}
@@ -962,18 +958,13 @@ func (this *Client) AdoptConnection(conn *websocket.Conn) {
 
 // HasConnection reports whether the client still holds a transport handle.
 func (this *Client) HasConnection() bool {
-	this.connMu.Lock()
-	has := this.conn != nil
-	this.connMu.Unlock()
-	return has
+	return this.conn.Load() != nil
 }
 
 // writeText sends one text frame serialized by writeMu; ok is false with a nil
 // error when there is no handle.
 func (this *Client) writeText(message string) (bool, error) {
-	this.connMu.Lock()
-	c := this.conn
-	this.connMu.Unlock()
+	c := this.conn.Load()
 	if c == nil {
 		return false, nil
 	}
@@ -986,9 +977,7 @@ func (this *Client) writeText(message string) (bool, error) {
 // writePing sends one control ping serialized by writeMu; ok is false when there
 // is no handle, and an error carries the transport failure.
 func (this *Client) writePing() (bool, error) {
-	this.connMu.Lock()
-	c := this.conn
-	this.connMu.Unlock()
+	c := this.conn.Load()
 	if c == nil {
 		return false, nil
 	}
@@ -998,29 +987,21 @@ func (this *Client) writePing() (bool, error) {
 	return err == nil, err
 }
 
-// closeConnection drops the handle under connMu and closes it outside both
-// locks; ok is false when there was none.
+// closeConnection drops the handle atomically and closes it outside writeMu;
+// ok is false when there was none.
 func (this *Client) closeConnection() (bool, error) {
-	this.connMu.Lock()
-	closing := this.conn
-	this.conn = nil
-	this.connMu.Unlock()
+	closing := this.conn.Swap(nil)
 	if closing == nil {
 		return false, nil
 	}
 	return true, closing.Close()
 }
 
-// ReleaseConnection closes a handle the caller still refers to (outside both
-// locks), but only while it is the current one: a handle already replaced is
-// left alone.
+// ReleaseConnection closes a handle the caller still refers to (outside writeMu),
+// but only while it is the current one: a handle already replaced is left alone.
 func (this *Client) ReleaseConnection(conn *websocket.Conn) {
-	this.connMu.Lock()
-	if this.conn == nil || this.conn != conn {
-		this.connMu.Unlock()
+	if conn == nil || !this.conn.CompareAndSwap(conn, nil) {
 		return
 	}
-	this.conn = nil
-	this.connMu.Unlock()
 	_ = conn.Close()
 }

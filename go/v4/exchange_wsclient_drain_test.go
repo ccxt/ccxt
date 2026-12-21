@@ -288,10 +288,51 @@ func TestClientConcurrentStoreOperationsRaceFree(t *testing.T) {
 					for range c.GetFutures() {
 						break
 					}
+					c.SubscriptionSet(h, i)
+					_, _ = c.SubscriptionLoadOrStore(h, i)
+					_, _, _ = c.SubscriptionHas(h), c.SubscriptionsSnapshot(), c.MockSent()
+					c.SubscriptionDel(h)
+					_ = c.HasConnection()
+					c.ReleaseConnection(nil)
 					_, _, _, _, _ = c.FutureHas(h), c.FutureGet(h), c.FutureTyped(h), c.FutureKeys(), c.PendingFutureCount()
 				}
 			}
 		})
 	}
 	wg.Wait()
+}
+
+func TestWSClientResetAndKeepAliveTimeout(t *testing.T) {
+	errCh := make(chan any, 4)
+	client, conn, _, closed := startWSLoopback(t, func(c *websocket.Conn) error {
+		for {
+			if _, _, err := c.ReadMessage(); err != nil {
+				return nil
+			}
+		}
+	})
+	client.OnErrorCallback = func(_ ClientInterface, err any) { errCh <- err }
+	client.IsConnected = true
+	go client.handleMessages(conn)
+
+	// Reset stops timers and rejects pending futures without closing the socket.
+	client.KeepAlive = 60_000
+	client.SetPingInterval()
+	resetFut := client.NewFuture("before-reset")
+	client.Reset(NetworkError("desync"))
+	checkEq(t, waitChan(t, resetFut.Await(), "reset future").Err, NetworkError("desync"), "reset err")
+	checkEq(t, client.HasConnection(), true, "reset must keep socket open")
+
+	// Keepalive timeout (default 2 misses) delivers RequestTimeout and closes the socket.
+	client.KeepAlive = 30
+	timeoutFut := client.NewFuture("before-timeout")
+	client.SetLastPong(time.Now().UnixMilli() - 200)
+	client.OnPingInterval()
+	gotErr := waitChan(t, errCh, "keepalive error")
+	futErr := waitChan(t, timeoutFut.Await(), "timeout future").Err
+	if !strings.Contains(fmt.Sprint(gotErr), "RequestTimeout") || !strings.Contains(fmt.Sprint(futErr), "RequestTimeout") {
+		t.Fatalf("expected RequestTimeout, got cb=%v fut=%v", gotErr, futErr)
+	}
+	checkEq(t, client.HasConnection(), false, "keepalive timeout must close socket")
+	waitChan(t, closed, "close")
 }

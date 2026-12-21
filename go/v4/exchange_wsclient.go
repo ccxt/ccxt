@@ -136,8 +136,8 @@ func (this *WSClient) CreateConnection() error {
 	if err != nil {
 		return err
 	}
-	// Client holds the handle under connMu from here on; writes are serialized
-	// by writeMu and closes run outside both locks.
+	// Client holds the handle atomically from here on; writes are serialized
+	// by writeMu and closes run outside the lock.
 	this.AdoptConnection(conn)
 
 	// handle connection pong here:
@@ -223,35 +223,32 @@ func (this *WSClient) handleMessages(conn *websocket.Conn) {
 	}
 }
 
-// ConnectWithBackoff serializes the once-only dial decision under dialMu;
-// estimate runs only when this call starts the socket, so counting real dials needs no extra lock.
+// ConnectWithBackoff elects a single dialer under storeMu and dials outside the lock.
 func (this *WSClient) ConnectWithBackoff(estimate func() int) (*Future, error) {
-	var dialErr error
+	this.storeMu.Lock()
+	if this.StartedConnecting {
+		this.storeMu.Unlock()
+		return this.Connected.(*Future), nil
+	}
+	this.StartedConnecting = true
+	this.storeMu.Unlock()
+
 	delay := 0
-	func() {
-		this.dialMu.Lock()
-		defer this.dialMu.Unlock()
-		if this.StartedConnecting {
-			return
-		}
-		this.StartedConnecting = true
-		if estimate != nil {
-			delay = estimate()
-		}
-		if delay <= 0 {
-			dialErr = this.CreateConnection()
-		}
-	}()
+	if estimate != nil {
+		delay = estimate()
+	}
 	if delay > 0 {
 		go func() {
 			time.Sleep(time.Duration(delay) * time.Millisecond)
-			this.dialMu.Lock()
-			defer this.dialMu.Unlock()
-			_ = this.CreateConnection()
+			if err := this.CreateConnection(); err != nil {
+				this.Connected.(*Future).Reject(err)
+			}
 		}()
+		return this.Connected.(*Future), nil
 	}
-	if dialErr != nil {
-		return nil, dialErr
+	if err := this.CreateConnection(); err != nil {
+		this.Connected.(*Future).Reject(err)
+		return nil, err
 	}
 	return this.Connected.(*Future), nil
 }
@@ -259,7 +256,9 @@ func (this *WSClient) ConnectWithBackoff(estimate func() int) (*Future, error) {
 func (this *WSClient) SetPingInterval() {
 	if this.KeepAlive > 0 {
 		ticker := time.NewTicker(time.Duration(this.KeepAlive) * time.Millisecond)
+		this.storeMu.Lock()
 		this.PingInterval = ticker
+		this.storeMu.Unlock()
 		go func() {
 			defer ticker.Stop() // Ensure ticker is stopped when goroutine exits
 			for {
@@ -287,14 +286,16 @@ func (this *WSClient) OnPingInterval() {
 				lastPongVal = *lastPong
 			}
 			maxPingPongMisses := float64(2.0)
-			if this.MaxPingPongMisses != nil {
-				if misses, ok := this.MaxPingPongMisses.(float64); ok {
-					maxPingPongMisses = misses
-				}
+			switch misses := this.MaxPingPongMisses.(type) {
+			case float64:
+				maxPingPongMisses = misses
+			case int:
+				maxPingPongMisses = float64(misses)
 			}
 			if (lastPongVal + this.KeepAlive*int64(maxPingPongMisses)) < now {
 				err := RequestTimeout("Connection to " + this.Url + " timed out due to a ping-pong keepalive missing on time")
 				this.OnError(err)
+				this.Close()
 			} else {
 				var message any
 				if this.Ping != nil {
