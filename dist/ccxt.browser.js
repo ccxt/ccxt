@@ -547105,7 +547105,11 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
                 });
                 // hoisted out of the delay call: the transpilers garble an inline
                 // dict literal nested inside a delay argument
-                let delayParams = paramsOmitted;
+                // carry the resolved type: keepAliveListenKey falls back to defaultType
+                // ('spot') otherwise, looks up the wrong options bucket and never renews
+                let delayParams = this.extend(paramsOmitted, {
+                    'type': type
+                });
                 if (isStock) {
                     delayParams = this.extend(paramsOmitted, {
                         'type': 'stock',
@@ -547113,6 +547117,7 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
                     });
                 } else if (isPortfolioMargin) {
                     delayParams = this.extend(paramsOmitted, {
+                        'type': type,
                         'portfolioMargin': true
                     });
                 }
@@ -547237,14 +547242,17 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
             refreshRateKey = 'stockListenKeyRefreshRate';
         }
         const listenKeyRefreshRate = this.safeInteger(this.options, refreshRateKey, 1200000);
-        let delayParams = paramsOmitted;
+        // params had type omitted above - restore it so the next cycle routes back here
+        let delayParams = this.extend(paramsOmitted, {
+            'type': type
+        });
         if (isStock) {
-            // params had type omitted above - restore it so the next cycle routes back here
             delayParams = this.extend(paramsOmitted, {
                 'type': 'stock'
             });
         } else if (isPortfolioMargin) {
             delayParams = this.extend(paramsOmitted, {
+                'type': type,
                 'portfolioMargin': true
             });
         }
