@@ -1451,7 +1451,8 @@ export default class bitget extends bitgetRest {
         const args: Dict = {
             'instType': instType,
         };
-        messageHash = this.safeString (args, 'instType', '') + ':positions' + messageHash;
+        const instTypeValue: string = this.safeString (args, 'instType', '');
+        messageHash = instTypeValue + ':positions' + messageHash;
         let topicOrChannel: Str = 'channel';
         if (uta) {
             topicOrChannel = 'topic';
@@ -1468,11 +1469,18 @@ export default class bitget extends bitgetRest {
         if (!uta) {
             args['instId'] = 'default';
         }
-        const newPositions = await this.watchPrivate (uta, messageHash, subscriptionHash, args, paramsRequest) as Position[];
+        await this.watchPrivate (uta, messageHash, subscriptionHash, args, paramsRequest);
+        // Only the first push in a socket read resolves the future. Read the cache
+        // after waking so we also see later pushes, including replacement snapshots.
+        const positionsCache = this.positionsByType[instTypeValue];
         if (this.newUpdates) {
-            return newPositions;
+            // the update count spans every symbol, so take the new rows before the symbol filter
+            const newRowsCount = positionsCache.getLimit (undefined, undefined);
+            const newRows = this.filterBySinceLimit (positionsCache, undefined, newRowsCount, 'timestamp', true);
+            const symbolRows = this.filterByArray (newRows, 'symbol', symbolsNormalized, false);
+            return this.filterBySinceLimit (symbolRows, since, limit, 'timestamp', true);
         }
-        return this.filterBySymbolsSinceLimit (newPositions, symbolsNormalized, since, limit, true);
+        return this.filterBySymbolsSinceLimit (positionsCache, symbolsNormalized, since, limit, true);
     }
 
     handlePositions (client: Client, message: Dict): void {
@@ -1560,6 +1568,10 @@ export default class bitget extends bitgetRest {
         }
         const cache = this.positionsByType[instType];
         const rawPositions: Dict[] = this.safeList (message, 'data', []);
+        if (this.newUpdates && (action === 'update') && this.isEmpty (rawPositions)) {
+            // Without an append the cache still counts the previous batch. An empty snapshot, in contrast, clears it.
+            return;
+        }
         const newPositions: Position[] = [];
         for (let i = 0; i < rawPositions.length; i++) {
             const rawPosition = rawPositions[i];
