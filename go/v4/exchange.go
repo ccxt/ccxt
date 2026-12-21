@@ -1899,6 +1899,22 @@ func (this *BaseExchange) CallEndpointAsync(endpointName string, args ...any) <-
 	return this.callEndpointAsync(endpointName, args...)
 }
 
+// throttleWs applies the per-client limiter or the callback supplied in options.ws.
+func (this *BaseExchange) throttleWs(client *WSClient) error {
+	if !this.EnableRateLimit || client.Throttle == nil {
+		return nil
+	}
+	options := SafeValue(this.Options, "ws", nil)
+	cost := SafeValue(options, "cost", 1)
+	switch throttle := client.Throttle.(type) {
+	case *Throttler:
+		<-throttle.Throttle(cost)
+	case func(any) error:
+		return throttle(cost)
+	}
+	return nil
+}
+
 // SendWsMessageAsync waits for the write without registering a subscription or waiting for a reply.
 func (this *BaseExchange) SendWsMessageAsync(url any, message map[string]any) <-chan AsyncResult[any] {
 	ch := make(chan AsyncResult[any], 1)
@@ -1916,15 +1932,8 @@ func (this *BaseExchange) SendWsMessageAsync(url any, message map[string]any) <-
 		if err == nil {
 			err = (<-connected.Await()).Err
 		}
-		if err == nil && this.EnableRateLimit && client.Throttle != nil {
-			options := SafeValue(this.Options, "ws", map[string]any{})
-			cost := SafeValue(options, "cost", 1)
-			switch throttle := client.Throttle.(type) {
-			case *Throttler:
-				<-throttle.Throttle(cost)
-			case func(any) error:
-				err = throttle(cost)
-			}
+		if err == nil {
+			err = this.throttleWs(client)
 		}
 		if err == nil {
 			err = (<-client.SendAsync(message)).Err
@@ -2010,16 +2019,10 @@ func (this *BaseExchange) Watch(args ...any) <-chan AsyncResult[any] {
 				future.Reject(err)
 				return
 			}
-			options := SafeValue(this.Options, "ws", make(map[string]any))
-			cost := SafeValue(options, "cost", 1)
 			if message != nil {
-				if this.EnableRateLimit && client.Throttle != nil {
-					// add cost here |
-					//               |
-					//               V
-					if throttler, ok := client.Throttle.(*Throttler); ok {
-						<-throttler.Throttle(cost)
-					}
+				if err := this.throttleWs(client); err != nil {
+					client.OnError(err)
+					return
 				}
 				if err := (<-client.SendAsync(message)).Err; err != nil {
 					client.OnError(err)
@@ -2307,16 +2310,10 @@ func (this *BaseExchange) WatchMultiple(args ...any) <-chan AsyncResult[any] {
 				future.Reject(err)
 				return
 			}
-			options := SafeValue(this.Options, "ws", make(map[string]any))
-			cost := SafeValue(options, "cost", 1)
 			if message != nil {
-				if this.EnableRateLimit && client.Throttle != nil {
-					// add cost here |
-					//               |
-					//               V
-					if throttler, ok := client.Throttle.(*Throttler); ok {
-						<-throttler.Throttle(cost)
-					}
+				if err := this.throttleWs(client); err != nil {
+					client.OnError(err)
+					return
 				}
 				if err := (<-client.SendAsync(message)).Err; err != nil {
 					for _, subscribeHash := range missingSubscriptions {
