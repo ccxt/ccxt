@@ -8033,7 +8033,7 @@
                     }
                 ],
                 "httpResponseByUrl": {
-                    "limit=200&end=1796372400&start=1796372280": {
+                    "start=1796372280": {
                         "data": {
                             "BTCUSDT": [
                                 {
@@ -8098,7 +8098,7 @@
                     }
                 ],
                 "httpResponseByUrl": {
-                    "limit=200&end=1796372400&start=1796372281": {
+                    "start=1796372281": {
                         "data": {
                             "BTCUSDT": [
                                 {
@@ -8163,7 +8163,7 @@
                     }
                 ],
                 "httpResponseByUrl": {
-                    "limit=1&end=1796372400": {
+                    "end=1796372400": {
                         "data": {
                             "BTCUSDT": [
                                 {
@@ -8206,12 +8206,12 @@
                     }
                 ],
                 "httpResponseByUrl": {
-                    "end=1796372279&start=1796360280": {
+                    "start=1796360280": {
                         "data": {
                             "BTCUSDT": []
                         }
                     },
-                    "end=1796372400&start=1796372280": {
+                    "start=1796372280": {
                         "data": {
                             "BTCUSDT": [
                                 {
