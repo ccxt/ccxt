@@ -470,10 +470,10 @@
   },
   "ethereum": "0x26a3CB49578F07000575405a57888681249c35Fd",
   "dependencies": {
-    "@noble/curves": "2.2.0",
-    "@noble/hashes": "2.2.0",
-    "@scure/base": "2.2.0",
-    "@scure/starknet": "2.2.0",
+    "@noble/curves": "2.5.1",
+    "@noble/hashes": "2.5.1",
+    "@scure/base": "2.5.1",
+    "@scure/starknet": "2.5.0",
     "undici": "7.30.2",
     "ws": "8.21.0"
   },
