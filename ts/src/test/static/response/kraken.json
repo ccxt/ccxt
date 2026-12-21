@@ -5,7 +5,7 @@
     "methods": {
         "fetchMarkets": [
             {
-                "description": "spot market fee defaults for empty AssetPairs schedules",
+                "description": "BTC/USD fee defaults for empty AssetPairs schedules",
                 "method": "fetchMarkets",
                 "input": [],
                 "httpResponse": {
@@ -16,276 +16,6 @@
                             "base": "XXBT",
                             "aclass_quote": "currency",
                             "quote": "ZUSD",
-                            "lot": "unit",
-                            "cost_decimals": 5,
-                            "pair_decimals": 1,
-                            "lot_decimals": 8,
-                            "lot_multiplier": 1,
-                            "leverage_buy": [
-                                2,
-                                3,
-                                4,
-                                5,
-                                6,
-                                7,
-                                8,
-                                9,
-                                10
-                            ],
-                            "leverage_sell": [
-                                2,
-                                3,
-                                4,
-                                5,
-                                6,
-                                7,
-                                8,
-                                9,
-                                10
-                            ],
-                            "fees": [],
-                            "fees_maker": [],
-                            "fee_volume_currency": "ZUSD",
-                            "margin_call": 80,
-                            "margin_stop": 40,
-                            "ordermin": "0.00006",
-                            "costmin": "0.5",
-                            "tick_size": "0.1",
-                            "status": "online",
-                            "execution_venue": "international",
-                            "long_position_limit": 350,
-                            "short_position_limit": 250
-                        },
-                        "USDTZUSD": {
-                            "aclass_base": "currency",
-                            "base": "USDT",
-                            "aclass_quote": "currency",
-                            "quote": "ZUSD",
-                            "lot": "unit",
-                            "cost_decimals": 5,
-                            "pair_decimals": 1,
-                            "lot_decimals": 8,
-                            "lot_multiplier": 1,
-                            "leverage_buy": [
-                                2,
-                                3,
-                                4,
-                                5,
-                                6,
-                                7,
-                                8,
-                                9,
-                                10
-                            ],
-                            "leverage_sell": [
-                                2,
-                                3,
-                                4,
-                                5,
-                                6,
-                                7,
-                                8,
-                                9,
-                                10
-                            ],
-                            "fees": [],
-                            "fees_maker": [],
-                            "fee_volume_currency": "ZUSD",
-                            "margin_call": 80,
-                            "margin_stop": 40,
-                            "ordermin": "0.00006",
-                            "costmin": "0.5",
-                            "tick_size": "0.1",
-                            "status": "online",
-                            "execution_venue": "international",
-                            "long_position_limit": 350,
-                            "short_position_limit": 250
-                        },
-                        "ZEURZUSD": {
-                            "aclass_base": "currency",
-                            "base": "ZEUR",
-                            "aclass_quote": "currency",
-                            "quote": "ZUSD",
-                            "lot": "unit",
-                            "cost_decimals": 5,
-                            "pair_decimals": 1,
-                            "lot_decimals": 8,
-                            "lot_multiplier": 1,
-                            "leverage_buy": [
-                                2,
-                                3,
-                                4,
-                                5,
-                                6,
-                                7,
-                                8,
-                                9,
-                                10
-                            ],
-                            "leverage_sell": [
-                                2,
-                                3,
-                                4,
-                                5,
-                                6,
-                                7,
-                                8,
-                                9,
-                                10
-                            ],
-                            "fees": [],
-                            "fees_maker": [],
-                            "fee_volume_currency": "ZUSD",
-                            "margin_call": 80,
-                            "margin_stop": 40,
-                            "ordermin": "0.00006",
-                            "costmin": "0.5",
-                            "tick_size": "0.1",
-                            "status": "online",
-                            "execution_venue": "international",
-                            "long_position_limit": 350,
-                            "short_position_limit": 250
-                        },
-                        "WBTCXBT": {
-                            "aclass_base": "currency",
-                            "base": "WBTC",
-                            "aclass_quote": "currency",
-                            "quote": "XXBT",
-                            "lot": "unit",
-                            "cost_decimals": 5,
-                            "pair_decimals": 1,
-                            "lot_decimals": 8,
-                            "lot_multiplier": 1,
-                            "leverage_buy": [
-                                2,
-                                3,
-                                4,
-                                5,
-                                6,
-                                7,
-                                8,
-                                9,
-                                10
-                            ],
-                            "leverage_sell": [
-                                2,
-                                3,
-                                4,
-                                5,
-                                6,
-                                7,
-                                8,
-                                9,
-                                10
-                            ],
-                            "fees": [],
-                            "fees_maker": [],
-                            "fee_volume_currency": "ZUSD",
-                            "margin_call": 80,
-                            "margin_stop": 40,
-                            "ordermin": "0.00006",
-                            "costmin": "0.5",
-                            "tick_size": "0.1",
-                            "status": "online",
-                            "execution_venue": "international",
-                            "long_position_limit": 350,
-                            "short_position_limit": 250
-                        },
-                        "USDGUSDC": {
-                            "aclass_base": "currency",
-                            "base": "USDG",
-                            "aclass_quote": "currency",
-                            "quote": "USDC",
-                            "lot": "unit",
-                            "cost_decimals": 5,
-                            "pair_decimals": 1,
-                            "lot_decimals": 8,
-                            "lot_multiplier": 1,
-                            "leverage_buy": [
-                                2,
-                                3,
-                                4,
-                                5,
-                                6,
-                                7,
-                                8,
-                                9,
-                                10
-                            ],
-                            "leverage_sell": [
-                                2,
-                                3,
-                                4,
-                                5,
-                                6,
-                                7,
-                                8,
-                                9,
-                                10
-                            ],
-                            "fees": [],
-                            "fees_maker": [],
-                            "fee_volume_currency": "ZUSD",
-                            "margin_call": 80,
-                            "margin_stop": 40,
-                            "ordermin": "0.00006",
-                            "costmin": "0.5",
-                            "tick_size": "0.1",
-                            "status": "online",
-                            "execution_venue": "international",
-                            "long_position_limit": 350,
-                            "short_position_limit": 250
-                        },
-                        "USDEUSD": {
-                            "aclass_base": "currency",
-                            "base": "USDE",
-                            "aclass_quote": "currency",
-                            "quote": "ZUSD",
-                            "lot": "unit",
-                            "cost_decimals": 5,
-                            "pair_decimals": 1,
-                            "lot_decimals": 8,
-                            "lot_multiplier": 1,
-                            "leverage_buy": [
-                                2,
-                                3,
-                                4,
-                                5,
-                                6,
-                                7,
-                                8,
-                                9,
-                                10
-                            ],
-                            "leverage_sell": [
-                                2,
-                                3,
-                                4,
-                                5,
-                                6,
-                                7,
-                                8,
-                                9,
-                                10
-                            ],
-                            "fees": [],
-                            "fees_maker": [],
-                            "fee_volume_currency": "ZUSD",
-                            "margin_call": 80,
-                            "margin_stop": 40,
-                            "ordermin": "0.00006",
-                            "costmin": "0.5",
-                            "tick_size": "0.1",
-                            "status": "online",
-                            "execution_venue": "international",
-                            "long_position_limit": 350,
-                            "short_position_limit": 250
-                        },
-                        "XBTUSDT": {
-                            "aclass_base": "currency",
-                            "base": "XXBT",
-                            "aclass_quote": "currency",
-                            "quote": "USDT",
                             "lot": "unit",
                             "cost_decimals": 5,
                             "pair_decimals": 1,
@@ -425,7 +155,64 @@
                             "long_position_limit": 350,
                             "short_position_limit": 250
                         }
-                    },
+                    }
+                ]
+            },
+            {
+                "description": "USDT/USD fee defaults for empty AssetPairs schedules",
+                "method": "fetchMarkets",
+                "input": [],
+                "httpResponse": {
+                    "error": [],
+                    "result": {
+                        "USDTZUSD": {
+                            "aclass_base": "currency",
+                            "base": "USDT",
+                            "aclass_quote": "currency",
+                            "quote": "ZUSD",
+                            "lot": "unit",
+                            "cost_decimals": 5,
+                            "pair_decimals": 1,
+                            "lot_decimals": 8,
+                            "lot_multiplier": 1,
+                            "leverage_buy": [
+                                2,
+                                3,
+                                4,
+                                5,
+                                6,
+                                7,
+                                8,
+                                9,
+                                10
+                            ],
+                            "leverage_sell": [
+                                2,
+                                3,
+                                4,
+                                5,
+                                6,
+                                7,
+                                8,
+                                9,
+                                10
+                            ],
+                            "fees": [],
+                            "fees_maker": [],
+                            "fee_volume_currency": "ZUSD",
+                            "margin_call": 80,
+                            "margin_stop": 40,
+                            "ordermin": "0.00006",
+                            "costmin": "0.5",
+                            "tick_size": "0.1",
+                            "status": "online",
+                            "execution_venue": "international",
+                            "long_position_limit": 350,
+                            "short_position_limit": 250
+                        }
+                    }
+                },
+                "parsedResponse": [
                     {
                         "id": "USDTZUSD",
                         "wsId": null,
@@ -522,7 +309,64 @@
                             "long_position_limit": 350,
                             "short_position_limit": 250
                         }
-                    },
+                    }
+                ]
+            },
+            {
+                "description": "EUR/USD fee defaults for empty AssetPairs schedules",
+                "method": "fetchMarkets",
+                "input": [],
+                "httpResponse": {
+                    "error": [],
+                    "result": {
+                        "ZEURZUSD": {
+                            "aclass_base": "currency",
+                            "base": "ZEUR",
+                            "aclass_quote": "currency",
+                            "quote": "ZUSD",
+                            "lot": "unit",
+                            "cost_decimals": 5,
+                            "pair_decimals": 1,
+                            "lot_decimals": 8,
+                            "lot_multiplier": 1,
+                            "leverage_buy": [
+                                2,
+                                3,
+                                4,
+                                5,
+                                6,
+                                7,
+                                8,
+                                9,
+                                10
+                            ],
+                            "leverage_sell": [
+                                2,
+                                3,
+                                4,
+                                5,
+                                6,
+                                7,
+                                8,
+                                9,
+                                10
+                            ],
+                            "fees": [],
+                            "fees_maker": [],
+                            "fee_volume_currency": "ZUSD",
+                            "margin_call": 80,
+                            "margin_stop": 40,
+                            "ordermin": "0.00006",
+                            "costmin": "0.5",
+                            "tick_size": "0.1",
+                            "status": "online",
+                            "execution_venue": "international",
+                            "long_position_limit": 350,
+                            "short_position_limit": 250
+                        }
+                    }
+                },
+                "parsedResponse": [
                     {
                         "id": "ZEURZUSD",
                         "wsId": null,
@@ -619,7 +463,64 @@
                             "long_position_limit": 350,
                             "short_position_limit": 250
                         }
-                    },
+                    }
+                ]
+            },
+            {
+                "description": "WBTC/BTC fee defaults for empty AssetPairs schedules",
+                "method": "fetchMarkets",
+                "input": [],
+                "httpResponse": {
+                    "error": [],
+                    "result": {
+                        "WBTCXBT": {
+                            "aclass_base": "currency",
+                            "base": "WBTC",
+                            "aclass_quote": "currency",
+                            "quote": "XXBT",
+                            "lot": "unit",
+                            "cost_decimals": 5,
+                            "pair_decimals": 1,
+                            "lot_decimals": 8,
+                            "lot_multiplier": 1,
+                            "leverage_buy": [
+                                2,
+                                3,
+                                4,
+                                5,
+                                6,
+                                7,
+                                8,
+                                9,
+                                10
+                            ],
+                            "leverage_sell": [
+                                2,
+                                3,
+                                4,
+                                5,
+                                6,
+                                7,
+                                8,
+                                9,
+                                10
+                            ],
+                            "fees": [],
+                            "fees_maker": [],
+                            "fee_volume_currency": "ZUSD",
+                            "margin_call": 80,
+                            "margin_stop": 40,
+                            "ordermin": "0.00006",
+                            "costmin": "0.5",
+                            "tick_size": "0.1",
+                            "status": "online",
+                            "execution_venue": "international",
+                            "long_position_limit": 350,
+                            "short_position_limit": 250
+                        }
+                    }
+                },
+                "parsedResponse": [
                     {
                         "id": "WBTCXBT",
                         "wsId": null,
@@ -716,7 +617,64 @@
                             "long_position_limit": 350,
                             "short_position_limit": 250
                         }
-                    },
+                    }
+                ]
+            },
+            {
+                "description": "USDG/USDC fee defaults for empty AssetPairs schedules",
+                "method": "fetchMarkets",
+                "input": [],
+                "httpResponse": {
+                    "error": [],
+                    "result": {
+                        "USDGUSDC": {
+                            "aclass_base": "currency",
+                            "base": "USDG",
+                            "aclass_quote": "currency",
+                            "quote": "USDC",
+                            "lot": "unit",
+                            "cost_decimals": 5,
+                            "pair_decimals": 1,
+                            "lot_decimals": 8,
+                            "lot_multiplier": 1,
+                            "leverage_buy": [
+                                2,
+                                3,
+                                4,
+                                5,
+                                6,
+                                7,
+                                8,
+                                9,
+                                10
+                            ],
+                            "leverage_sell": [
+                                2,
+                                3,
+                                4,
+                                5,
+                                6,
+                                7,
+                                8,
+                                9,
+                                10
+                            ],
+                            "fees": [],
+                            "fees_maker": [],
+                            "fee_volume_currency": "ZUSD",
+                            "margin_call": 80,
+                            "margin_stop": 40,
+                            "ordermin": "0.00006",
+                            "costmin": "0.5",
+                            "tick_size": "0.1",
+                            "status": "online",
+                            "execution_venue": "international",
+                            "long_position_limit": 350,
+                            "short_position_limit": 250
+                        }
+                    }
+                },
+                "parsedResponse": [
                     {
                         "id": "USDGUSDC",
                         "wsId": null,
@@ -813,7 +771,64 @@
                             "long_position_limit": 350,
                             "short_position_limit": 250
                         }
-                    },
+                    }
+                ]
+            },
+            {
+                "description": "USDE/USD fee defaults for empty AssetPairs schedules",
+                "method": "fetchMarkets",
+                "input": [],
+                "httpResponse": {
+                    "error": [],
+                    "result": {
+                        "USDEUSD": {
+                            "aclass_base": "currency",
+                            "base": "USDE",
+                            "aclass_quote": "currency",
+                            "quote": "ZUSD",
+                            "lot": "unit",
+                            "cost_decimals": 5,
+                            "pair_decimals": 1,
+                            "lot_decimals": 8,
+                            "lot_multiplier": 1,
+                            "leverage_buy": [
+                                2,
+                                3,
+                                4,
+                                5,
+                                6,
+                                7,
+                                8,
+                                9,
+                                10
+                            ],
+                            "leverage_sell": [
+                                2,
+                                3,
+                                4,
+                                5,
+                                6,
+                                7,
+                                8,
+                                9,
+                                10
+                            ],
+                            "fees": [],
+                            "fees_maker": [],
+                            "fee_volume_currency": "ZUSD",
+                            "margin_call": 80,
+                            "margin_stop": 40,
+                            "ordermin": "0.00006",
+                            "costmin": "0.5",
+                            "tick_size": "0.1",
+                            "status": "online",
+                            "execution_venue": "international",
+                            "long_position_limit": 350,
+                            "short_position_limit": 250
+                        }
+                    }
+                },
+                "parsedResponse": [
                     {
                         "id": "USDEUSD",
                         "wsId": null,
@@ -910,7 +925,64 @@
                             "long_position_limit": 350,
                             "short_position_limit": 250
                         }
-                    },
+                    }
+                ]
+            },
+            {
+                "description": "BTC/USDT fee defaults for empty AssetPairs schedules",
+                "method": "fetchMarkets",
+                "input": [],
+                "httpResponse": {
+                    "error": [],
+                    "result": {
+                        "XBTUSDT": {
+                            "aclass_base": "currency",
+                            "base": "XXBT",
+                            "aclass_quote": "currency",
+                            "quote": "USDT",
+                            "lot": "unit",
+                            "cost_decimals": 5,
+                            "pair_decimals": 1,
+                            "lot_decimals": 8,
+                            "lot_multiplier": 1,
+                            "leverage_buy": [
+                                2,
+                                3,
+                                4,
+                                5,
+                                6,
+                                7,
+                                8,
+                                9,
+                                10
+                            ],
+                            "leverage_sell": [
+                                2,
+                                3,
+                                4,
+                                5,
+                                6,
+                                7,
+                                8,
+                                9,
+                                10
+                            ],
+                            "fees": [],
+                            "fees_maker": [],
+                            "fee_volume_currency": "ZUSD",
+                            "margin_call": 80,
+                            "margin_stop": 40,
+                            "ordermin": "0.00006",
+                            "costmin": "0.5",
+                            "tick_size": "0.1",
+                            "status": "online",
+                            "execution_venue": "international",
+                            "long_position_limit": 350,
+                            "short_position_limit": 250
+                        }
+                    }
+                },
+                "parsedResponse": [
                     {
                         "id": "XBTUSDT",
                         "wsId": null,
