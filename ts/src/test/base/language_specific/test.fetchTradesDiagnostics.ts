@@ -9,7 +9,10 @@ async function testFetchTradesDiagnostics () {
     const exchange = new ccxt.bingx ();
     const symbol = 'BTC/USDT:USDT';
     const timestamp = 1700000000000;
-    const market = { 'id': 'BTC-USDT', 'symbol': symbol, 'linear': true, 'swap': true, 'contractSize': 1 };
+    const market = { 'symbol': symbol, 'id': 'BTC-USDT', 'swap': true, 'linear': true,  'contractSize': 1 };
+    exchange.markets = {
+        'BTC/USDT:USDT': market,
+    };
     exchange.milliseconds = () => timestamp + 1000;
     for (const side of [ 'buy', 'sell' ]) {
         const raw = [ 100, 101 ].map ((price, index) => ({
@@ -21,7 +24,7 @@ async function testFetchTradesDiagnostics () {
         const failing = (side === 'buy') ? trades.slice ().reverse () : trades;
         exchange.fetchTrades = async () => failing;
         await assert.rejects (testFetchTrades (exchange, {}, symbol), (error) => {
-            assert (error.message.indexOf ('Price is ') >= 0);
+            assert (error.message.indexOf ('Price is ') >= 0, error.message);
             assert.strictEqual (error.message.includes (failing[0].info.fillId), true);
             assert.strictEqual (error.message.includes (failing[1].info.fillId), true);
             return true;
