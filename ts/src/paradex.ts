@@ -177,6 +177,8 @@ export default class paradex extends Exchange {
                         'system/time': { 'cost': 1 } as Endpoint<Dict>,
                         'system/volume-tiers': { 'cost': 1 } as Endpoint<Dict>,
                         'trades': { 'cost': 1 } as Endpoint<Dict>,
+                        'v2/markets': { 'cost': 1 } as Endpoint<Dict>,
+                        'v2/markets/summary': { 'cost': 1 } as Endpoint<Dict>,
                         'vaults': { 'cost': 1 } as Endpoint<Dict>,
                         'vaults/analytics': { 'cost': 1 } as Endpoint<Dict>,
                         'vaults/balance': { 'cost': 1 } as Endpoint<Dict>,
@@ -559,7 +561,7 @@ export default class paradex extends Exchange {
      * @method
      * @name paradex#fetchMarkets
      * @description retrieves data on all markets for paradex
-     * @see https://docs.paradex.trade/api/prod/markets/get-markets
+     * @see https://docs.paradex.trade/api/prod/markets-v-2/get-markets-v-2
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string[]|string} [params.types] the market types to load, any of 'swap', 'spot' and 'option' as a list or a comma separated string, default is options.fetchMarkets.types, which loads all of them
      * @returns {object[]} an array of objects representing market data
@@ -578,43 +580,7 @@ export default class paradex extends Exchange {
                 types = typesList;
             }
         }
-        const request = this.omit (params, 'types');
-        const response = await this.publicGetMarkets (request);
-        //
-        //     {
-        //         "results": [
-        //             {
-        //                 "symbol": "BODEN-USD-PERP",
-        //                 "base_currency": "BODEN",
-        //                 "quote_currency": "USD",
-        //                 "settlement_currency": "USDC",
-        //                 "order_size_increment": "1",
-        //                 "price_tick_size": "0.00001",
-        //                 "min_notional": "200",
-        //                 "open_at": 1717065600000,
-        //                 "expiry_at": 0,
-        //                 "asset_kind": "PERP",
-        //                 "position_limit": "2000000",
-        //                 "price_bands_width": "0.2",
-        //                 "max_open_orders": 50,
-        //                 "max_funding_rate": "0.05",
-        //                 "delta1_cross_margin_params": {
-        //                     "imf_base": "0.2",
-        //                     "imf_shift": "180000",
-        //                     "imf_factor": "0.00071",
-        //                     "mmf_factor": "0.5"
-        //                 },
-        //                 "price_feed_id": "9LScEHse1ioZt2rUuhwiN6bmYnqpMqvZkQJDNUpxVHN5",
-        //                 "oracle_ewma_factor": "0.14999987905913592",
-        //                 "max_order_size": "520000",
-        //                 "max_funding_rate_change": "0.0005",
-        //                 "max_tob_spread": "0.2"
-        //             }
-        //         ]
-        //     }
-        //
-        const data = this.safeList (response, 'results', []);
-        // the endpoint has no type filter, so unwanted kinds are dropped before the costly parse
+        // the asset kinds of the wanted types
         const assetKinds: Dict = {};
         for (let i = 0; i < types.length; i++) {
             const marketType: string = this.safeString (types, i, '');
@@ -629,6 +595,67 @@ export default class paradex extends Exchange {
                 throw new BadRequest (this.id + ' fetchMarkets() types must be any of swap, spot and option, got ' + marketType);
             }
         }
+        const assetKindsList: string[] = this.sort (Object.keys (assetKinds));
+        const assetKindsLength = assetKindsList.length;
+        const request: Dict = {};
+        // every type is the one listing all clients share, a subset of the types is asked for by asset kind
+        if (assetKindsLength < 4) {
+            request['asset_kind'] = assetKindsList.join (',');
+        }
+        const response = await this.publicGetV2Markets (this.extend (request, this.omit (params, 'types')));
+        //
+        //     {
+        //         "configs": [
+        //             {
+        //                 "asset_kind": "PERP",
+        //                 "base_currency": "BTC",
+        //                 "base_currency_name": "Bitcoin",
+        //                 "clamp_rate": "0.0005",
+        //                 "delta1_cross_margin_params": {
+        //                     "imf_base": "0.02",
+        //                     "imf_shift": "0",
+        //                     "imf_factor": "0",
+        //                     "mmf_factor": "0.5"
+        //                 },
+        //                 "fee_config": {
+        //                     "api_fee": {
+        //                         "maker_fee": { "fee": "0" },
+        //                         "taker_fee": { "fee": "0.0002" }
+        //                     }
+        //                 },
+        //                 "funding_period_hours": 8,
+        //                 "interest_rate": "0.0001",
+        //                 "market_kind": "cross",
+        //                 "max_funding_rate": "0.05",
+        //                 "max_funding_rate_change": "0.0005",
+        //                 "max_open_orders": 150,
+        //                 "max_order_size": "100",
+        //                 "max_tob_spread": "0.02",
+        //                 "min_notional": "10",
+        //                 "oracle_ewma_factor": "0.043647610787352464",
+        //                 "order_size_increment": "0.00001",
+        //                 "position_limit": "60",
+        //                 "price_bands_width": "0.05",
+        //                 "price_feed_id": "",
+        //                 "price_tick_size": "0.1",
+        //                 "settlement_currency": "USDC"
+        //             }
+        //         ],
+        //         "results": [
+        //             {
+        //                 "symbol": "BTC-USD-PERP",
+        //                 "asset_kind": "PERP",
+        //                 "base_currency": "BTC",
+        //                 "quote_currency": "USD",
+        //                 "open_at": 1784170158921,
+        //                 "tags": [ "LAYER-1" ],
+        //                 "trading_mode": "STANDARD"
+        //             }
+        //         ]
+        //     }
+        //
+        const data = this.marketsV2Results (response);
+        // a kind the types do not name, as a future, is dropped before the costly parse
         const wanted: List = [];
         for (let i = 0; i < data.length; i++) {
             const assetKind = this.safeString (data[i], 'asset_kind');
@@ -637,6 +664,50 @@ export default class paradex extends Exchange {
             }
         }
         return this.parseMarkets (wanted);
+    }
+
+    /**
+     * @method
+     * @ignore
+     * @name paradex#marketsV2Results
+     * @description rebuilds each market of a v2 markets response in full: a row carries the market's own fields, the config of its asset kind and base currency the fields its markets share, and the row's overrides the shared fields where the market differs, an override with no value leaves the field out
+     * @param {object} response the v2 markets response
+     * @returns {object[]} the markets, each with every field of the v1 markets response
+     */
+    marketsV2Results (response: Dict): Dict[] {
+        const configs: Dict[] = this.safeList (response, 'configs', []);
+        const configsByGroup: Dict = {};
+        for (let i = 0; i < configs.length; i++) {
+            const config: Dict = configs[i];
+            const configGroup = this.safeString (config, 'asset_kind', '') + ':' + this.safeString (config, 'base_currency', '');
+            configsByGroup[configGroup] = config;
+        }
+        const rows: Dict[] = this.safeList (response, 'results', []);
+        const result: Dict[] = [];
+        for (let i = 0; i < rows.length; i++) {
+            const row: Dict = rows[i];
+            const rowGroup = this.safeString (row, 'asset_kind', '') + ':' + this.safeString (row, 'base_currency', '');
+            const config: Dict = this.safeDict (configsByGroup, rowGroup, {});
+            const overrides: Dict = this.safeDict (row, 'overrides', {});
+            let market: Dict = this.extend (config, this.omit (row, 'overrides'));
+            const overrideKeys = Object.keys (overrides);
+            const omitted: string[] = [];
+            for (let j = 0; j < overrideKeys.length; j++) {
+                const key = overrideKeys[j];
+                const value = overrides[key];
+                if ((value === undefined) || (value === null)) {
+                    omitted.push (key);
+                } else {
+                    market[key] = value;
+                }
+            }
+            const omittedLength = omitted.length;
+            if (omittedLength > 0) {
+                market = this.omit (market, omitted);
+            }
+            result.push (market);
+        }
+        return result;
     }
 
     override parseMarket (market: Dict): Market {
@@ -763,7 +834,8 @@ export default class paradex extends Exchange {
         if (!isSpot && (settle !== undefined)) {
             symbol = symbol + ':' + settle;
         }
-        let expiry = this.safeInteger (market, 'expiry_at');
+        // a market that does not expire leaves expiry_at out
+        let expiry: Int = this.safeInteger (market, 'expiry_at', 0);
         const optionType = this.safeString (market, 'option_type');
         const strikePrice = this.safeString (market, 'strike_price');
         if (isOption) {
@@ -1015,7 +1087,7 @@ export default class paradex extends Exchange {
      * @method
      * @name paradex#fetchTradingFee
      * @description fetch the trading fees for a market
-     * @see https://docs.paradex.trade/api/prod/markets/get-markets
+     * @see https://docs.paradex.trade/api/prod/markets-v-2/get-markets-v-2
      * @param {string} symbol unified market symbol
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
@@ -1029,14 +1101,15 @@ export default class paradex extends Exchange {
         }
         const market = this.market (symbol);
         const request: Dict = {
-            'market': market['id'],
+            'symbol': market['id'],
         };
-        const response = await this.publicGetMarkets (this.extend (request, params));
+        const response = await this.publicGetV2Markets (this.extend (request, params));
         //
         //     {
-        //         "results": [
+        //         "configs": [
         //             {
-        //                 "symbol": "BTC-USD-PERP",
+        //                 "asset_kind": "PERP",
+        //                 "base_currency": "BTC",
         //                 "fee_config": {
         //                     "api_fee": {
         //                         "maker_fee": {
@@ -1046,12 +1119,21 @@ export default class paradex extends Exchange {
         //                             "fee": "0.000125"
         //                         }
         //                     }
-        //                 }
+        //                 },
+        //                 ...
+        //             }
+        //         ],
+        //         "results": [
+        //             {
+        //                 "symbol": "BTC-USD-PERP",
+        //                 "asset_kind": "PERP",
+        //                 "base_currency": "BTC",
+        //                 ...
         //             }
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'results', []);
+        const data: Dict[] = this.marketsV2Results (response);
         const first: Dict = this.safeDict (data, 0, {});
         return this.parseTradingFee (first, market);
     }
@@ -1060,7 +1142,7 @@ export default class paradex extends Exchange {
      * @method
      * @name paradex#fetchTradingFees
      * @description fetch the trading fees for multiple markets
-     * @see https://docs.paradex.trade/api/prod/markets/get-markets
+     * @see https://docs.paradex.trade/api/prod/markets-v-2/get-markets-v-2
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
@@ -1068,12 +1150,13 @@ export default class paradex extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const response = await this.publicGetMarkets (params);
+        const response = await this.publicGetV2Markets (params);
         //
         //     {
-        //         "results": [
+        //         "configs": [
         //             {
-        //                 "symbol": "BTC-USD-PERP",
+        //                 "asset_kind": "PERP",
+        //                 "base_currency": "BTC",
         //                 "fee_config": {
         //                     "api_fee": {
         //                         "maker_fee": {
@@ -1083,12 +1166,21 @@ export default class paradex extends Exchange {
         //                             "fee": "0.000125"
         //                         }
         //                     }
-        //                 }
+        //                 },
+        //                 ...
+        //             }
+        //         ],
+        //         "results": [
+        //             {
+        //                 "symbol": "BTC-USD-PERP",
+        //                 "asset_kind": "PERP",
+        //                 "base_currency": "BTC",
+        //                 ...
         //             }
         //         ]
         //     }
         //
-        const fees = this.safeList (response, 'results', []) as List;
+        const fees: Dict[] = this.marketsV2Results (response);
         // markets left out by options.fetchMarkets.types are skipped
         const loadedFees: Dict[] = this.filterLoadedSummaries (fees);
         const result: Dict = {};
@@ -1200,7 +1292,7 @@ export default class paradex extends Exchange {
      * @method
      * @name paradex#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
-     * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
+     * @see https://docs.paradex.trade/api/prod/markets-v-2/get-markets-summary-v-2
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
@@ -1210,12 +1302,14 @@ export default class paradex extends Exchange {
             await this.loadMarkets ();
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
-        const request: Dict = {
-            'market': this.summaryMarketId (symbolsNormalized),
-        };
-        const response = await this.publicGetMarketsSummary (this.extend (request, params));
+        const request: NullableDict = this.summariesV2Request (this.summariesV2Markets (symbolsNormalized), symbolsNormalized !== undefined);
+        if (request === undefined) {
+            return this.parseTickers ([], symbolsNormalized);
+        }
+        const response = await this.publicGetV2MarketsSummary (this.extend (request, params));
         //
         //     {
+        //         "underlyings": [],
         //         "results": [
         //             {
         //                 "symbol": "BTC-USD-PERP",
@@ -1235,8 +1329,8 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'results', []);
-        if (this.safeString (request, 'market') === 'ALL') {
+        const data: Dict[] = this.summariesV2Results (response);
+        if (symbolsNormalized === undefined) {
             return this.parseTickers (this.filterLoadedSummaries (data), symbolsNormalized);
         }
         return this.parseTickers (data, symbolsNormalized);
@@ -1245,19 +1339,131 @@ export default class paradex extends Exchange {
     /**
      * @method
      * @ignore
-     * @name paradex#summaryMarketId
-     * @description the market a markets/summary request asks for, the endpoint takes one market id or ALL, which answers for every market on the venue in megabytes, so a single symbol is asked for by name
+     * @name paradex#summariesV2Markets
+     * @description the markets a markets/summary request is for, the markets of the symbols, or without symbols every loaded market of the type
      * @param {string[]|undefined} symbols unified market symbols
-     * @returns {string} the market id, or ALL
+     * @param {string} [marketType] without symbols, the loaded markets of this type only
+     * @returns {object[]} the markets
      */
-    summaryMarketId (symbols: Strings = undefined): string {
-        if (symbols !== undefined) {
-            const symbolsLength = symbols.length;
-            if (symbolsLength === 1) {
-                return this.safeString (this.market (symbols[0]), 'id', '');
+    summariesV2Markets (symbols: Strings = undefined, marketType: Str = undefined): Market[] {
+        const result: Market[] = [];
+        const symbolsList: string[] = (symbols === undefined) ? this.symbols : symbols;
+        for (let i = 0; i < symbolsList.length; i++) {
+            const market = this.market (symbolsList[i]);
+            if ((symbols !== undefined) || (marketType === undefined) || (this.safeString (market, 'type') === marketType)) {
+                result.push (market);
             }
         }
-        return 'ALL';
+        return result;
+    }
+
+    /**
+     * @method
+     * @ignore
+     * @name paradex#summariesV2Request
+     * @description the filter of a markets/summary request for markets, up to a hundred named markets are asked for by symbol, more of them or every loaded market by asset kind, and also by base currency when they include dated options, which the endpoint requires
+     * @param {object[]} markets the markets to ask for
+     * @param {boolean} bySymbol whether the markets were named, and are asked for by symbol when there are few enough
+     * @returns {object|undefined} the request filter, undefined without a market to ask for
+     */
+    summariesV2Request (markets: Market[], bySymbol: boolean): NullableDict {
+        const marketsLength = markets.length;
+        if (marketsLength === 0) {
+            return undefined;
+        }
+        if (bySymbol && (marketsLength <= 100)) {
+            const marketIds: string[] = [];
+            for (let i = 0; i < marketsLength; i++) {
+                const marketId: string = this.safeString (markets[i], 'id', '');
+                marketIds.push (marketId);
+            }
+            return {
+                'symbol': marketIds.join (','),
+            };
+        }
+        const assetKinds: Dict = {};
+        const baseIds: Dict = {};
+        for (let i = 0; i < marketsLength; i++) {
+            const market = markets[i];
+            assetKinds[this.marketAssetKind (market)] = true;
+            baseIds[this.safeString (market, 'baseId', '')] = true;
+        }
+        const assetKindsList: string[] = this.sort (Object.keys (assetKinds));
+        const request: Dict = {
+            'asset_kind': assetKindsList.join (','),
+        };
+        if ('OPTION' in assetKinds) {
+            const baseIdsList: string[] = this.sort (Object.keys (baseIds));
+            request['base_asset'] = baseIdsList.join (',');
+        }
+        return request;
+    }
+
+    /**
+     * @method
+     * @ignore
+     * @name paradex#marketAssetKind
+     * @description the asset kind of a market, PERP, PERP_OPTION, OPTION or SPOT
+     * @param {object} market a unified market structure
+     * @returns {string} the asset kind
+     */
+    marketAssetKind (market: Market): string {
+        const assetKind = this.safeString (this.safeDict (market, 'info', {}), 'asset_kind');
+        if (assetKind !== undefined) {
+            return assetKind;
+        }
+        // an expired option rebuilt from its id has no info
+        if (this.safeBool (market, 'option', false)) {
+            return 'OPTION';
+        }
+        if (this.safeBool (market, 'spot', false)) {
+            return 'SPOT';
+        }
+        return 'PERP';
+    }
+
+    /**
+     * @method
+     * @ignore
+     * @name paradex#summariesV2Results
+     * @description the rows of a markets/summary response, a dated option row takes the underlying price, risk free rate and future funding rate its base asset shares, which the response sends once per base in underlyings
+     * @param {object} response the markets/summary response
+     * @returns {object[]} the rows
+     */
+    summariesV2Results (response: Dict): Dict[] {
+        const rows: Dict[] = this.safeList (response, 'results', []);
+        const underlyings: Dict[] = this.safeList (response, 'underlyings', []);
+        const underlyingsLength = underlyings.length;
+        if (underlyingsLength === 0) {
+            return rows;
+        }
+        const underlyingsByBase: Dict = {};
+        for (let i = 0; i < underlyingsLength; i++) {
+            const underlying: Dict = underlyings[i];
+            underlyingsByBase[this.safeString (underlying, 'base_asset', '')] = underlying;
+        }
+        const result: Dict[] = [];
+        for (let i = 0; i < rows.length; i++) {
+            const row: Dict = rows[i];
+            const marketId = this.safeString (row, 'symbol', '');
+            const marketIdParts = marketId.split ('-');
+            const underlying: NullableDict = this.safeDict (underlyingsByBase, this.safeString (marketIdParts, 0, ''));
+            if ((underlying !== undefined) && !('underlying_price' in row)) {
+                // the volume and open interest of the base are not the option's own
+                const shared: Dict = {
+                    'underlying_price': this.safeString (underlying, 'underlying_price'),
+                    'risk_free_rate': this.safeString (underlying, 'risk_free_rate'),
+                };
+                const futureFundingRate = this.safeString (underlying, 'future_funding_rate');
+                if (futureFundingRate !== undefined) {
+                    shared['future_funding_rate'] = futureFundingRate;
+                }
+                result.push (this.extend (shared, row));
+            } else {
+                result.push (row);
+            }
+        }
+        return result;
     }
 
     /**
@@ -1296,7 +1502,7 @@ export default class paradex extends Exchange {
      * @method
      * @name paradex#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-     * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
+     * @see https://docs.paradex.trade/api/prod/markets-v-2/get-markets-summary-v-2
      * @param {string} symbol unified symbol of the market to fetch the ticker for
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
@@ -1307,9 +1513,9 @@ export default class paradex extends Exchange {
         }
         const market = this.market (symbol);
         const request: Dict = {
-            'market': market['id'],
+            'symbol': market['id'],
         };
-        const response = await this.publicGetMarketsSummary (this.extend (request, params));
+        const response = await this.publicGetV2MarketsSummary (this.extend (request, params));
         //
         //     {
         //         "results": [
@@ -1331,7 +1537,7 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'results', []);
+        const data: Dict[] = this.summariesV2Results (response);
         const ticker: Dict = this.safeDict (data, 0, {});
         return this.parseTicker (ticker, market);
     }
@@ -1393,7 +1599,7 @@ export default class paradex extends Exchange {
      * @method
      * @name paradex#fetchFundingRates
      * @description fetches the current funding rate for multiple markets
-     * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
+     * @see https://docs.paradex.trade/api/prod/markets-v-2/get-markets-summary-v-2
      * @param {string[]} [symbols] unified market symbols
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-structure}
@@ -1403,13 +1609,14 @@ export default class paradex extends Exchange {
             await this.loadMarkets ();
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
-        const request: Dict = {
-            'market': this.summaryMarketId (symbolsNormalized),
-        };
-        const response = await this.publicGetMarketsSummary (this.extend (request, params));
-        const data: Dict[] = this.safeList (response, 'results', []);
-        // only a perpetual funds, the other rows are dropped before they are parsed
-        if (this.safeString (request, 'market') === 'ALL') {
+        // only a perpetual funds, without symbols the loaded perpetuals are asked for
+        const request: NullableDict = this.summariesV2Request (this.summariesV2Markets (symbolsNormalized, 'swap'), symbolsNormalized !== undefined);
+        if (request === undefined) {
+            return this.parseFundingRates ([], symbolsNormalized);
+        }
+        const response = await this.publicGetV2MarketsSummary (this.extend (request, params));
+        const data: Dict[] = this.summariesV2Results (response);
+        if (symbolsNormalized === undefined) {
             return this.parseFundingRates (this.filterLoadedSummaries (data, 'swap'), symbolsNormalized);
         }
         return this.parseFundingRates (data, symbolsNormalized);
@@ -1419,7 +1626,7 @@ export default class paradex extends Exchange {
      * @method
      * @name paradex#fetchFundingRate
      * @description fetches the current funding rate
-     * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
+     * @see https://docs.paradex.trade/api/prod/markets-v-2/get-markets-summary-v-2
      * @param {string} symbol unified market symbol
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
@@ -1672,7 +1879,7 @@ export default class paradex extends Exchange {
      * @method
      * @name paradex#fetchOpenInterest
      * @description retrieves the open interest of a contract trading pair
-     * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
+     * @see https://docs.paradex.trade/api/prod/markets-v-2/get-markets-summary-v-2
      * @param {string} symbol unified CCXT market symbol
      * @param {object} [params] exchange specific parameters
      * @returns {object} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
@@ -1686,9 +1893,9 @@ export default class paradex extends Exchange {
             throw new BadRequest (this.id + ' fetchOpenInterest() supports contract markets only');
         }
         const request: Dict = {
-            'market': market['id'],
+            'symbol': market['id'],
         };
-        const response = await this.publicGetMarketsSummary (this.extend (request, params));
+        const response = await this.publicGetV2MarketsSummary (this.extend (request, params));
         //
         //     {
         //         "results": [
@@ -1710,7 +1917,7 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'results', []);
+        const data: Dict[] = this.summariesV2Results (response);
         const interest: Dict = this.safeDict (data, 0, {});
         return this.parseOpenInterest (interest, market);
     }
@@ -3559,7 +3766,7 @@ export default class paradex extends Exchange {
      * @method
      * @name paradex#fetchGreeks
      * @description fetches an option contracts greeks, financial metrics used to measure the factors that affect the price of an options contract
-     * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
+     * @see https://docs.paradex.trade/api/prod/markets-v-2/get-markets-summary-v-2
      * @param {string} symbol unified symbol of the market to fetch greeks for
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [greeks structure]{@link https://docs.ccxt.com/?id=greeks-structure}
@@ -3570,9 +3777,9 @@ export default class paradex extends Exchange {
         }
         const market = this.market (symbol);
         const request: Dict = {
-            'market': market['id'],
+            'symbol': market['id'],
         };
-        const response = await this.publicGetMarketsSummary (this.extend (request, params));
+        const response = await this.publicGetV2MarketsSummary (this.extend (request, params));
         //
         //     {
         //         "results": [
@@ -3607,7 +3814,7 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'results', []);
+        const data: Dict[] = this.summariesV2Results (response);
         const greeks: Dict = this.safeDict (data, 0, {});
         return this.parseGreeks (greeks, market);
     }
@@ -3616,7 +3823,7 @@ export default class paradex extends Exchange {
      * @method
      * @name paradex#fetchAllGreeks
      * @description fetches all option contracts greeks, financial metrics used to measure the factors that affect the price of an options contract
-     * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
+     * @see https://docs.paradex.trade/api/prod/markets-v-2/get-markets-summary-v-2
      * @param {string[]} [symbols] unified symbols of the option markets to fetch greeks for, all options are returned if not assigned
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [greeks structures]{@link https://docs.ccxt.com/?id=greeks-structure} indexed by market symbol
@@ -3626,10 +3833,11 @@ export default class paradex extends Exchange {
             await this.loadMarkets ();
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, true, true, true);
-        const request: Dict = {
-            'market': this.summaryMarketId (symbolsNormalized),
-        };
-        const response = await this.publicGetMarketsSummary (this.extend (request, params));
+        const request: NullableDict = this.summariesV2Request (this.summariesV2Markets (symbolsNormalized, 'option'), symbolsNormalized !== undefined);
+        if (request === undefined) {
+            return this.parseAllGreeks ([], symbolsNormalized);
+        }
+        const response = await this.publicGetV2MarketsSummary (this.extend (request, params));
         //
         //     {
         //         "results": [
@@ -3664,9 +3872,9 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const results: Dict[] = this.safeList (response, 'results', []);
-        // the summary also answers for perpetuals, spot and the USDC collateral, which carry no option greeks
-        if (this.safeString (request, 'market') === 'ALL') {
+        const results: Dict[] = this.summariesV2Results (response);
+        // without symbols the loaded options are kept, as fetchTickers does
+        if (symbolsNormalized === undefined) {
             return this.parseAllGreeks (this.filterLoadedSummaries (results, 'option'), symbolsNormalized);
         }
         return this.parseAllGreeks (results, symbolsNormalized);
@@ -3737,7 +3945,7 @@ export default class paradex extends Exchange {
      * @method
      * @name paradex#fetchOption
      * @description fetches option data that is commonly found in an option chain
-     * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
+     * @see https://docs.paradex.trade/api/prod/markets-v-2/get-markets-summary-v-2
      * @param {string} symbol unified market symbol
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [option chain structure]{@link https://docs.ccxt.com/?id=option-chain-structure}
@@ -3751,9 +3959,9 @@ export default class paradex extends Exchange {
             throw new BadSymbol (this.id + ' fetchOption() supports option markets only');
         }
         const request: Dict = {
-            'market': market['id'],
+            'symbol': market['id'],
         };
-        const response = await this.publicGetMarketsSummary (this.extend (request, params));
+        const response = await this.publicGetV2MarketsSummary (this.extend (request, params));
         //
         //     {
         //         "results": [
@@ -3784,7 +3992,7 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'results', []);
+        const data: Dict[] = this.summariesV2Results (response);
         const chain = this.safeDict (data, 0, {});
         return this.parseOption (chain, undefined, market);
     }
@@ -3793,7 +4001,7 @@ export default class paradex extends Exchange {
      * @method
      * @name paradex#fetchOptionChain
      * @description fetches data for an underlying asset that is commonly found in an option chain
-     * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
+     * @see https://docs.paradex.trade/api/prod/markets-v-2/get-markets-summary-v-2
      * @param {string} code base currency to fetch an option chain for
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a list of [option chain structures]{@link https://docs.ccxt.com/?id=option-chain-structure}
@@ -3804,10 +4012,11 @@ export default class paradex extends Exchange {
         }
         // the summary takes one market or all of them, so the chain is cut from the whole venue
         const request: Dict = {
-            'market': 'ALL',
+            'asset_kind': 'OPTION,PERP_OPTION',
+            'base_asset': code,
         };
-        const response = await this.publicGetMarketsSummary (this.extend (request, params));
-        const data: Dict[] = this.safeList (response, 'results', []);
+        const response = await this.publicGetV2MarketsSummary (this.extend (request, params));
+        const data: Dict[] = this.summariesV2Results (response);
         const result: Dict = {};
         const prefix = code + '-';
         for (let i = 0; i < data.length; i++) {
@@ -4099,6 +4308,13 @@ export default class paradex extends Exchange {
         if (apiName === 'public') {
             if (Object.keys (query).length > 0) {
                 url += '?' + this.urlencode (query);
+            }
+            if (version === 'v2') {
+                // the v2 markets endpoints answer gzip only, and refuse a request that does not accept it
+                const publicHeaders: Dict = {
+                    'Accept-Encoding': 'gzip',
+                };
+                return { 'url': url, 'method': method, 'body': undefined, 'headers': publicHeaders };
             }
         } else if (apiName === 'private') {
             const privateHeaders: Dict = {
