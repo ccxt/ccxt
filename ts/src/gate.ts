@@ -885,6 +885,7 @@ export default class gate extends Exchange {
                 'MM': 'MILLION', // conflict with MilliMeter
                 'MPH': 'MORPHER', // conflict with 88MPH
                 'NANO': 'XNO',
+                'XNO': 'XNOETH', // Gate's disabled ETH-chain row, so that XNO always resolves to NANO (Nano)
                 'POINT': 'GATEPOINT',
                 'RAI': 'RAIREFLEXINDEX', // conflict with RAI Finance
                 'SBTC': 'SUPERBITCOIN',
