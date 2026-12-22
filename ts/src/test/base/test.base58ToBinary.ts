@@ -46,6 +46,14 @@ function testBase58ToBinary () {
     const b58_7 = '4SoiMiEYtTt5tPdi81Fik'; // {"key":"value"}
     const binary7 = exchange.base58ToBinary (b58_7);
     assert (exchange.binaryToBase58 (binary7) === b58_7);
+
+    // Test 8: each leading '1' is a leading zero byte
+    const binary8 = exchange.base58ToBinary ('112g');
+    assert (exchange.binaryToBase16 (binary8) === '000061');
+
+    // Test 9: only zero bytes
+    const binary9 = exchange.base58ToBinary ('11');
+    assert (exchange.binaryToBase16 (binary9) === '0000');
     // @SKIP_END_GO
 
     assert (exchange.parseNumber (undefined) === undefined, 'GO skip trick');

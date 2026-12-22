@@ -43,6 +43,14 @@ function testBinaryToBase58 () {
     // Test 7: JSON-like binary
     const binary7 = helperStrToBinary5 (exchange, '{"key":"value"}');
     assert (exchange.binaryToBase58 (binary7) === '4SoiMiEYtTt5tPdi81Fik');
+
+    // Test 8: each leading zero byte is a leading '1'
+    const binary8 = exchange.base16ToBinary ('000061');
+    assert (exchange.binaryToBase58 (binary8) === '112g');
+
+    // Test 9: only zero bytes
+    const binary9 = exchange.base16ToBinary ('0000');
+    assert (exchange.binaryToBase58 (binary9) === '11');
     // @SKIP_END_GO
 }
 
