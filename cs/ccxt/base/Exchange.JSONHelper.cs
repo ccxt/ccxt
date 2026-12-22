@@ -58,6 +58,86 @@ public static class JsonHelper
 {
     public static object Deserialize(string json)
     {
+        // a scalar or an error page has nothing to gain from the direct reader
+        var start = 0;
+        while (json != null && start < json.Length && char.IsWhiteSpace(json[start]))
+            start++;
+        if (json == null || start == json.Length || (json[start] != '{' && json[start] != '['))
+            return DeserializeTokens(json);
+        using (var sr = new StringReader(json))
+        using (var jr = new JsonTextReader(sr) { DateParseHandling = DateParseHandling.None })
+        {
+            if (TryReadDocument(jr, out var result))
+                return result;
+        }
+        return DeserializeTokens(json);
+    }
+
+    // Reads an object or an array straight into dictionaries and lists, without a JToken tree in between.
+    // False on anything out of the ordinary (malformed input, comments, constructors, scalars at the root):
+    // DeserializeTokens then reads the text again, and decides on the value or the exception.
+    private static bool TryReadDocument(JsonTextReader reader, out object result)
+    {
+        result = null;
+        try
+        {
+            return reader.Read() && (reader.TokenType == JsonToken.StartObject || reader.TokenType == JsonToken.StartArray) && TryReadValue(reader, out result);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    // the recursion is bounded by the MaxDepth of the reader
+    private static bool TryReadValue(JsonTextReader reader, out object result)
+    {
+        switch (reader.TokenType)
+        {
+            case JsonToken.StartObject:
+                var map = new dict();
+                result = map;
+                while (reader.Read())
+                {
+                    if (reader.TokenType == JsonToken.EndObject)
+                        return true;
+                    if (reader.TokenType != JsonToken.PropertyName)
+                        return false;
+                    var name = (string)reader.Value;
+                    if (!reader.Read() || !TryReadValue(reader, out var member))
+                        return false;
+                    map[name] = member; // the last of the duplicate names wins, in the place of the first
+                }
+                return false;
+            case JsonToken.StartArray:
+                var list = new List<object>();
+                result = list;
+                while (reader.Read())
+                {
+                    if (reader.TokenType == JsonToken.EndArray)
+                        return true;
+                    if (!TryReadValue(reader, out var item))
+                        return false;
+                    list.Add(item);
+                }
+                return false;
+            case JsonToken.String:
+            case JsonToken.Integer:
+            case JsonToken.Float:
+            case JsonToken.Boolean:
+                result = reader.Value;
+                return true;
+            case JsonToken.Null:
+                result = null;
+                return true;
+            default:
+                result = null;
+                return false;
+        }
+    }
+
+    private static object DeserializeTokens(string json)
+    {
         using (var sr = new StringReader(json))
         using (var jr = new JsonTextReader(sr) { DateParseHandling = DateParseHandling.None })
         {
