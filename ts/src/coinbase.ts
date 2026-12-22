@@ -3,7 +3,7 @@
 
 import { sha256 } from '@noble/hashes/sha2.js';
 import Exchange from './abstract/coinbase.js';
-import { ExchangeError, ArgumentsRequired, AuthenticationError, BadRequest, InvalidOrder, NotSupported, OrderNotFound, RateLimitExceeded, InvalidNonce, PermissionDenied, InsufficientFunds } from './base/errors.js';
+import { ExchangeError, ArgumentsRequired, AuthenticationError, BadRequest, InvalidOrder, NotSupported, OrderNotFound, RateLimitExceeded, InvalidNonce, PermissionDenied, InsufficientFunds, OrderImmediatelyFillable } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import { jwt } from './base/functions/rsa.js';
@@ -387,6 +387,8 @@ export default class coinbase extends Exchange {
                     'INVALID_ARGUMENT': BadRequest,
                     'PREVIEW_STOP_PRICE_ABOVE_LAST_TRADE_PRICE': InvalidOrder,
                     'PREVIEW_INSUFFICIENT_FUND': InsufficientFunds,
+                    'INVALID_LIMIT_PRICE_POST_ONLY': OrderImmediatelyFillable,
+                    'PREVIEW_INVALID_LIMIT_PRICE_POST_ONLY': OrderImmediatelyFillable,
                 },
                 'broad': {
                     'Insufficient balance in source account': InsufficientFunds,
@@ -5482,8 +5484,10 @@ export default class coinbase extends Exchange {
         }
         const errorResponse = this.safeDict (response, 'error_response');
         if (errorResponse !== undefined) {
-            const errorMessageInner = this.safeString2 (errorResponse, 'preview_failure_reason', 'preview_failure_reason');
+            const errorMessageInner = this.safeString (errorResponse, 'preview_failure_reason');
+            const errorTitle = this.safeString (errorResponse, 'error');
             this.throwExactlyMatchedException (this.exceptions['exact'], errorMessageInner, feedback);
+            this.throwExactlyMatchedException (this.exceptions['exact'], errorTitle, feedback);
             this.throwBroadlyMatchedException (this.exceptions['broad'], errorMessageInner, feedback);
             throw new ExchangeError (feedback);
         }
