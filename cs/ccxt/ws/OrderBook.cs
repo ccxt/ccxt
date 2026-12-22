@@ -119,8 +119,8 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
         this.stale = true;
     }
 
-    // Brings `published` up to date. Waits for a mutation in progress, so the pair is never
-    // taken from a half-applied one.
+    // Brings `published` up to date. Waits for a delta in progress, so the pair is never taken
+    // from a half-applied one. A reset freezes once between its sides, see ResetCore.
     internal void FreezeRows()
     {
         if (!this.stale)
@@ -400,7 +400,7 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
 
     private object UpdateOwned(object snapshot)
     {
-        this.FreezeRows(); // the slots written below are not to be published if the reset fails
+        this.FreezeRows(); // the slots written below are not to be published if the first ask turns out malformed
         var snapshotNonce = Exchange.SafeValue(snapshot as dict, "nonce");
         if (snapshotNonce != null && this.nonce != null && (long)snapshotNonce <= this.nonce)
         {
@@ -433,7 +433,7 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
         }
 
         var bidSide = this.bids as OrderBookSide;
-        this.FreezeRows();
+        this.FreezeRows(); // likewise: until the first bid is stored, the new asks are read next to the old bids
         bidSide._index.Clear();
         bidSide.Clear();
         bidSide.MarkDirty();
@@ -492,7 +492,7 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
             }
         }
         var bidSide = this.bids as OrderBookSide;
-        this.FreezeRows();
+        this.FreezeRows(); // likewise: until the first bid is stored, the new asks are read next to the old bids
         bidSide._index.Clear();
         bidSide.Clear();
         bidSide.MarkDirty();

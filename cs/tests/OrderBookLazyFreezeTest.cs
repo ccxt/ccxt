@@ -63,9 +63,12 @@ public partial class BaseTest
         {
             kept => kept.update(new Dictionary<string, object>() { { "timestamp", 5000L }, { "asks", bad } }),
             kept => kept.reset(new Dictionary<string, object>() { { "asks", good }, { "bids", bad } }),
+            kept => kept.update(new Dictionary<string, object>() { { "nonce", 2L }, { "timestamp", 5000L }, { "asks", good }, { "bids", bad } }),
         };
         // the asks that were replaced before the first malformed bid are read, next to the bids from before
-        var asksLeft = new int[] { 11, 1 };
+        var asksLeft = new int[] { 11, 1, 1 };
+        // update writes its slots before the reset, so they are read together with the new asks
+        var slotsLeft = new (long nonce, long? timestamp)[] { (1, null), (1, null), (2, 5000) };
         for (var i = 0; i < failing.Count; i++)
         {
             var kept = buildDeepBook(10);
@@ -80,7 +83,7 @@ public partial class BaseTest
                 refused = true;
             }
             var last = kept.Copy();
-            Assert(refused && last.asks.Count == asksLeft[i] && last.bids.Count == 10 && last.nonce == 1 && last.timestamp == null, "a malformed snapshot must not empty a side");
+            Assert(refused && last.asks.Count == asksLeft[i] && last.bids.Count == 10 && last.nonce == slotsLeft[i].nonce && last.timestamp == slotsLeft[i].timestamp, "a malformed snapshot must not empty a side");
         }
 
         // a side that leaves its book keeps its last deltas, however it was replaced
