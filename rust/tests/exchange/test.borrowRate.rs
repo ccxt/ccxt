@@ -2,31 +2,29 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testBorrowRate(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value, mut requestedCode: Value) {
-    let format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("info".to_string(), Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-            m.insert("currency".to_string(), Value::Str("USDT".into()));
-            m.insert("timestamp".to_string(), Value::Int(1638230400000));
-            m.insert("datetime".to_string(), Value::Str("2021-11-30T00:00:00.000Z".into()));
-            m.insert("rate".to_string(), exchange.parse_number(Value::Str("0.0006".into()), &[]));
-            m.insert("period".to_string(), Value::Int(86400000));
-        m
-    });
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format]);
-    crate::tests_support::shared::assert_timestamp_and_datetime(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone()]);
-    crate::tests_support::shared::assert_currency_code(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), entry.as_map().and_then(|__m| __m.get("currency")).cloned().unwrap_or(Value::Null).clone(), requestedCode.clone()]);
-    //
-    // assert!(borrowRate['period'] === 86400000 || borrowRate['period'] === 3600000) // Milliseconds in an hour or a day
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("period".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method, entry, Value::Str("rate".into()), Value::Str("0".into())]);
+pub fn testBorrowRate(exchange: &Value, skippedProperties: Option<&Dict>, method: &str, entry: Option<&Dict>, requestedCode: Option<&str>) {
+    let format = Arc::new(IndexMap::from([("info".to_string(), Value::Map(IndexMap::new())), ("currency".to_string(), Value::Str("USDT".into())), ("timestamp".to_string(), Value::Int(1638230400000i64)), ("datetime".to_string(), Value::Str("2021-11-30T00:00:00.000Z".into())), ("rate".to_string(), exchange.parse_number("0.0006", &[])), ("period".to_string(), Value::Int(86400000i64))]));
+    shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format)]);
+    shared::assert_timestamp_and_datetime(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry)]);
+    shared::assert_currency_code(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), entry.key_read("currency"), Value::from(requestedCode)]);
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("period".into()), Value::Str("0".into())]);
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("rate".into()), Value::Str("0".into())]);
 }

@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"sort"
 	"strconv"
+	"sync"
 )
 
 func numericSortValue(v any) (float64, bool) {
@@ -195,6 +196,10 @@ func (this *BaseExchange) Extend(aa any, bb ...any) map[string]any {
 			for key, value := range m {
 				outDict[key] = derefScalar(value)
 			}
+		case *sync.Map:
+			for key, value := range SafeMapToMap(m) {
+				outDict[key] = derefScalar(value)
+			}
 		case map[string]func(...any) error:
 			for key, value := range m {
 				outDict[key] = value
@@ -217,6 +222,8 @@ func (this *BaseExchange) DeepExtend(objs ...any) map[string]any {
 		switch v := x.(type) {
 		case map[string]any:
 			dictX = v
+		case *sync.Map:
+			dictX = SafeMapToMap(v)
 		default:
 			outObj = x
 			continue

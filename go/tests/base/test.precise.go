@@ -6,11 +6,11 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 func TestPrecise() {
-	var w string = "-1.123e-6"
-	var x string = "0.00000002"
-	var y string = "69696900000"
-	var z string = "0"
-	var a string = "1e8"
+	w := "-1.123e-6"
+	x := "0.00000002"
+	y := "69696900000"
+	z := "0"
+	a := "1e8"
 	Assert(IsEqual(ccxt.Precise.StringMul(x, y), "1393.938"))
 	Assert(IsEqual(ccxt.Precise.StringMul(y, x), "1393.938"))
 	Assert(IsEqual(ccxt.Precise.StringAdd(x, y), "69696900000.00000002"))
@@ -71,9 +71,6 @@ func TestPrecise() {
 	Assert(ccxt.Precise.StringEquals("-0.0", "0"))
 	Assert(ccxt.Precise.StringEquals("-0.0", "0.0"))
 	Assert(ccxt.Precise.StringEquals("5.534000", "5.5340"))
-	// equal values whose decimal exponent falls outside a typical small-int
-	// cache range (e.g. Java's boxed Integer cache is -128..127) — guards
-	// against comparing the exponent by object identity instead of value
 	Assert(ccxt.Precise.StringEquals("0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001", "1e-200"))
 	Assert(IsEqual(ccxt.Precise.StringMin("1.0000", "2"), "1"))
 	Assert(IsEqual(ccxt.Precise.StringMin("2", "1.2345"), "1.2345"))
@@ -110,22 +107,16 @@ func TestPrecise() {
 	Assert(ccxt.Precise.StringLe("3.1415", "3.1415"))
 	Assert(ccxt.Precise.StringLe("3.1415", "3.14150000000000000000001"))
 	Assert(IsEqual(ccxt.Precise.StringOr("5", "3"), "7"))
-	Assert(IsEqual(ccxt.Precise.StringOr("10", "5"), "15")) // 1010 | 0101 = 1111 = 15
+	Assert(IsEqual(ccxt.Precise.StringOr("10", "5"), "15"))
 	Assert(IsEqual(ccxt.Precise.StringOr("0", "0"), "0"))
 	Assert(IsEqual(ccxt.Precise.StringOr("7", "0"), "7"))
-	// zero divisor
-
-	Assert((ccxt.Precise.StringDiv("1", "0") == nil))
-	Assert((ccxt.Precise.StringDiv("0", "0") == nil))
+	Assert(ccxt.Precise.StringDiv("1", "0") == nil)
+	Assert(ccxt.Precise.StringDiv("0", "0") == nil)
 	Assert(IsEqual(ccxt.Precise.StringDiv("0", "5"), "0"))
-	// float precision classics (would fail with binary floats)
-
 	Assert(IsEqual(ccxt.Precise.StringAdd("0.1", "0.2"), "0.3"))
 	Assert(IsEqual(ccxt.Precise.StringSub("0.3", "0.1"), "0.2"))
 	Assert(IsEqual(ccxt.Precise.StringMul("0.1", "0.2"), "0.02"))
 	Assert(IsEqual(ccxt.Precise.StringMul("0.1", "0.3"), "0.03"))
-	// trailing zero reduction
-
 	Assert(IsEqual(ccxt.Precise.StringMul("10.00", "1.0"), "10"))
 	Assert(IsEqual(ccxt.Precise.StringMul("1000", "1"), "1000"))
 	Assert(IsEqual(ccxt.Precise.StringMul("0.500", "20.00"), "10"))
@@ -133,44 +124,31 @@ func TestPrecise() {
 	Assert(IsEqual(ccxt.Precise.StringAdd("0.000", "0"), "0"))
 	Assert(ccxt.Precise.StringEquals("1.2300", "1.23"))
 	Assert(ccxt.Precise.StringEquals("1000", "1e3"))
-	// scientific notation
-
 	Assert(IsEqual(ccxt.Precise.StringMul("1.23e2", "1e-2"), "1.23"))
-	Assert(IsEqual(ccxt.Precise.StringMul("1E8", "2"), "200000000")) // uppercase exponent marker
+	Assert(IsEqual(ccxt.Precise.StringMul("1E8", "2"), "200000000"))
 	Assert(IsEqual(ccxt.Precise.StringAdd("1e2", "1e-2"), "100.01"))
 	Assert(IsEqual(ccxt.Precise.StringAbs("-1.23e-6"), "0.00000123"))
 	Assert(IsEqual(ccxt.Precise.StringNeg("1.23e-6"), "-0.00000123"))
-	// division truncates toward zero
-
 	Assert(IsEqual(ccxt.Precise.StringDiv("10", "4"), "2.5"))
 	Assert(IsEqual(ccxt.Precise.StringDiv("-10", "4"), "-2.5"))
 	Assert(IsEqual(ccxt.Precise.StringDiv("1", "3", 5), "0.33333"))
 	Assert(IsEqual(ccxt.Precise.StringDiv("-1", "3", 5), "-0.33333"))
+	Assert(IsEqual(ccxt.Precise.StringDiv("-1.5", "1", 0), "-1"))
+	Assert(IsEqual(ccxt.Precise.StringDiv("-0.129", "1", 2), "-0.12"))
+	Assert(IsEqual(ccxt.Precise.StringDiv("-0.129", "-1", 2), "0.12"))
+	Assert(IsEqual(ccxt.Precise.StringDiv("-1.0000000000000000001", "1", 18), "-1"))
 	Assert(IsEqual(ccxt.Precise.StringDiv("1", "7", 25), "0.1428571428571428571428571"))
-	// negative distance (more decimals than precision) truncates to zero
 	Assert(IsEqual(ccxt.Precise.StringDiv("0.00000000000000000000000000001", "1"), "0"))
-	// precision around the boundary of implementations with a precomputed
-	// power-of-ten table (js/python cover exponents up to 128, then fall
-	// back to exponentiation — the results must not differ)
 	Assert(IsEqual(ccxt.Precise.StringDiv("1", "3", 128), "0.33333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333"))
 	Assert(IsEqual(ccxt.Precise.StringDiv("1", "3", 129), "0.333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333"))
 	Assert(IsEqual(ccxt.Precise.StringDiv("1", "3", 130), "0.3333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333"))
-	// uppercase negative exponent marker
-
 	Assert(IsEqual(ccxt.Precise.StringMul("-1.5E-3", "2"), "-0.003"))
-	// comparisons with scientific notation
-
 	Assert(ccxt.Precise.StringGt("1e3", "999.999"))
-	Assert(!ccxt.Precise.StringLt("1e-3", "0.001")) // equal values, different representation
+	Assert(!ccxt.Precise.StringLt("1e-3", "0.001"))
 	Assert(IsEqual(ccxt.Precise.StringMax("1e3", "999.999"), "1000"))
 	Assert(IsEqual(ccxt.Precise.StringMin("999.999", "1e3"), "999.999"))
-	// large integers
-
 	Assert(IsEqual(ccxt.Precise.StringMul("123456789012345678901234567890", "987654321"), "121932631124828532112482853211126352690"))
 	Assert(IsEqual(ccxt.Precise.StringAdd("123456789012345678901234567890", "123456789012345678901234567890"), "246913578024691357802469135780"))
-	// alignment across a decimal-scale difference beyond the exact range of
-	// binary floats (implementations scaling by a float power of ten lose
-	// precision here — the scaling must use exact integer arithmetic)
 	Assert(IsEqual(ccxt.Precise.StringAdd("1", "1e-30"), "1.000000000000000000000000000001"))
 	Assert(IsEqual(ccxt.Precise.StringAdd("1e-30", "1"), "1.000000000000000000000000000001"))
 	Assert(IsEqual(ccxt.Precise.StringAdd("1e-30", "-1e-30"), "0"))
@@ -180,39 +158,34 @@ func TestPrecise() {
 	Assert(ccxt.Precise.StringLt("1e-30", "1.1e-30"))
 	Assert(IsEqual(ccxt.Precise.StringAdd("1", "1e-130"), "1.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001"))
 	Assert(IsEqual(ccxt.Precise.StringSub("1", "1e-130"), "0.9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999"))
-	// positive modulo
-
 	Assert(IsEqual(ccxt.Precise.StringMod("1000000000.123", "7"), "6.123"))
 	Assert(IsEqual(ccxt.Precise.StringMod("7.5", "2.5"), "0"))
-	// with undefined arguments
-	Assert((ccxt.Precise.StringMul(nil, "1") == nil))
-	Assert((ccxt.Precise.StringMul("1", nil) == nil))
-	Assert((ccxt.Precise.StringMul(nil, nil) == nil))
-	Assert((ccxt.Precise.StringDiv(nil, "1") == nil))
-	Assert((ccxt.Precise.StringDiv("1", nil) == nil))
-	Assert((ccxt.Precise.StringDiv(nil, nil) == nil))
-	Assert((ccxt.Precise.StringAdd(nil, "1") == nil))
-	Assert((ccxt.Precise.StringAdd("1", nil) == nil))
-	Assert((ccxt.Precise.StringAdd(nil, nil) == nil))
-	Assert((ccxt.Precise.StringSub(nil, "1") == nil))
-	Assert((ccxt.Precise.StringSub("1", nil) == nil))
-	Assert((ccxt.Precise.StringSub(nil, nil) == nil))
-	Assert((ccxt.Precise.StringAbs(nil) == nil))
-	Assert((ccxt.Precise.StringNeg(nil) == nil))
-	Assert((ccxt.Precise.StringMod(nil, "1") == nil))
-	Assert((ccxt.Precise.StringMod("1", nil) == nil))
-	Assert((ccxt.Precise.StringMod(nil, nil) == nil))
-	Assert((ccxt.Precise.StringOr(nil, "1") == nil))
-	Assert((ccxt.Precise.StringOr("1", nil) == nil))
-	Assert((ccxt.Precise.StringOr(nil, nil) == nil))
-	Assert((ccxt.Precise.StringMin(nil, "1") == nil))
-	Assert((ccxt.Precise.StringMin("1", nil) == nil))
-	Assert((ccxt.Precise.StringMin(nil, nil) == nil))
-	Assert((ccxt.Precise.StringMax(nil, "1") == nil))
-	Assert((ccxt.Precise.StringMax("1", nil) == nil))
-	Assert((ccxt.Precise.StringMax(nil, nil) == nil))
-	// bool false
-
+	Assert(ccxt.Precise.StringMul(nil, "1") == nil)
+	Assert(ccxt.Precise.StringMul("1", nil) == nil)
+	Assert(ccxt.Precise.StringMul(nil, nil) == nil)
+	Assert(ccxt.Precise.StringDiv(nil, "1") == nil)
+	Assert(ccxt.Precise.StringDiv("1", nil) == nil)
+	Assert(ccxt.Precise.StringDiv(nil, nil) == nil)
+	Assert(ccxt.Precise.StringAdd(nil, "1") == nil)
+	Assert(ccxt.Precise.StringAdd("1", nil) == nil)
+	Assert(ccxt.Precise.StringAdd(nil, nil) == nil)
+	Assert(ccxt.Precise.StringSub(nil, "1") == nil)
+	Assert(ccxt.Precise.StringSub("1", nil) == nil)
+	Assert(ccxt.Precise.StringSub(nil, nil) == nil)
+	Assert(ccxt.Precise.StringAbs(nil) == nil)
+	Assert(ccxt.Precise.StringNeg(nil) == nil)
+	Assert(ccxt.Precise.StringMod(nil, "1") == nil)
+	Assert(ccxt.Precise.StringMod("1", nil) == nil)
+	Assert(ccxt.Precise.StringMod(nil, nil) == nil)
+	Assert(ccxt.Precise.StringOr(nil, "1") == nil)
+	Assert(ccxt.Precise.StringOr("1", nil) == nil)
+	Assert(ccxt.Precise.StringOr(nil, nil) == nil)
+	Assert(ccxt.Precise.StringMin(nil, "1") == nil)
+	Assert(ccxt.Precise.StringMin("1", nil) == nil)
+	Assert(ccxt.Precise.StringMin(nil, nil) == nil)
+	Assert(ccxt.Precise.StringMax(nil, "1") == nil)
+	Assert(ccxt.Precise.StringMax("1", nil) == nil)
+	Assert(ccxt.Precise.StringMax(nil, nil) == nil)
 	Assert(!ccxt.Precise.StringEquals(nil, "1"))
 	Assert(!ccxt.Precise.StringEquals("1", nil))
 	Assert(!ccxt.Precise.StringEquals(nil, nil))

@@ -236,6 +236,14 @@ public partial class BaseExchange
         });
     }
 
+    public virtual async Task sendWsMessage(string url, IDictionary<string, object> message)
+    {
+        var client = this.client(url);
+        var backoffDelay = client.startedConnecting ? 0 : this.calculateWsBackoffDelay(url);
+        await client.connect(backoffDelay);
+        await client.send(message);
+    }
+
     public async Task<object> watch(object url2, object messageHash2, object message = null, object subscribeHash2 = null, object subscription = null)
     {
         var url = url2.ToString();

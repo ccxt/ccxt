@@ -7,13 +7,13 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.bitopro import ImplicitAPI
 import hashlib
 import math
-from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees, DepositWithdrawFees, Transaction
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, DepositWithdrawFee, DepositWithdrawFees, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction
 from ccxt.base.errors import BadRequest
-from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import InvalidOrder
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -24,7 +24,7 @@ class bitopro(Exchange, ImplicitAPI):
         return self.deep_extend(super(bitopro, self).describe(), {
             'id': 'bitopro',
             'name': 'BitoPro',
-            'countries': ['TW'],  # Taiwan
+            'countries': ['TW'],
             'version': 'v3',
             'rateLimit': 100,
             'pro': True,
@@ -156,9 +156,7 @@ class bitopro(Exchange, ImplicitAPI):
                     'rest': 'https://api.bitopro.com/v3',
                 },
                 'www': 'https://www.bitopro.com',
-                'doc': [
-                    'https://github.com/bitoex/bitopro-offical-api-docs/blob/master/v3-1/rest-1/rest.md',
-                ],
+                'doc': ['https://github.com/bitoex/bitopro-offical-api-docs/blob/master/v3-1/rest-1/rest.md'],
                 'fees': 'https://www.bitopro.com/fees',
             },
             'requiredCredentials': {
@@ -168,42 +166,94 @@ class bitopro(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'order-book/{pair}': {'cost': 1},
-                        'tickers': {'cost': 1},
-                        'tickers/{pair}': {'cost': 1},
-                        'trades/{pair}': {'cost': 1},
-                        'provisioning/currencies': {'cost': 1},
-                        'provisioning/trading-pairs': {'cost': 1},
-                        'provisioning/limitations-and-fees': {'cost': 1},
-                        'trading-history/{pair}': {'cost': 1},
-                        'price/otc/{currency}': {'cost': 1},
+                        'order-book/{pair}': {
+                            'cost': 1,
+                        },
+                        'tickers': {
+                            'cost': 1,
+                        },
+                        'tickers/{pair}': {
+                            'cost': 1,
+                        },
+                        'trades/{pair}': {
+                            'cost': 1,
+                        },
+                        'provisioning/currencies': {
+                            'cost': 1,
+                        },
+                        'provisioning/trading-pairs': {
+                            'cost': 1,
+                        },
+                        'provisioning/limitations-and-fees': {
+                            'cost': 1,
+                        },
+                        'trading-history/{pair}': {
+                            'cost': 1,
+                        },
+                        'price/otc/{currency}': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'accounts/balance': {'cost': 1},
-                        'orders/history': {'cost': 1},
-                        'orders/all/{pair}': {'cost': 1},
-                        'orders/trades/{pair}': {'cost': 1},
-                        'orders/{pair}/{orderId}': {'cost': 1},
-                        'wallet/withdraw/{currency}/{serial}': {'cost': 1},
-                        'wallet/withdraw/{currency}/id/{id}': {'cost': 1},
-                        'wallet/depositHistory/{currency}': {'cost': 1},
-                        'wallet/withdrawHistory/{currency}': {'cost': 1},
-                        'orders/open': {'cost': 1},
+                        'accounts/balance': {
+                            'cost': 1,
+                        },
+                        'orders/history': {
+                            'cost': 1,
+                        },
+                        'orders/all/{pair}': {
+                            'cost': 1,
+                        },
+                        'orders/trades/{pair}': {
+                            'cost': 1,
+                        },
+                        'orders/{pair}/{orderId}': {
+                            'cost': 1,
+                        },
+                        'wallet/withdraw/{currency}/{serial}': {
+                            'cost': 1,
+                        },
+                        'wallet/withdraw/{currency}/id/{id}': {
+                            'cost': 1,
+                        },
+                        'wallet/depositHistory/{currency}': {
+                            'cost': 1,
+                        },
+                        'wallet/withdrawHistory/{currency}': {
+                            'cost': 1,
+                        },
+                        'orders/open': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'orders/{pair}': {'cost': 1 / 2},  # 1200/m => 20/s => 10/20 = 1/2
-                        'orders/batch': {'cost': 20 / 3},  # 90/m => 1.5/s => 10/1.5 = 20/3
-                        'wallet/withdraw/{currency}': {'cost': 10},  # 60/m => 1/s => 10/1 = 10
+                        'orders/{pair}': {
+                            'cost': 1 / 2,
+                        },
+                        'orders/batch': {
+                            'cost': 20 / 3,
+                        },
+                        'wallet/withdraw/{currency}': {
+                            'cost': 10,
+                        },
                     },
                     'put': {
-                        'orders': {'cost': 5},  # 2/s => 10/2 = 5
+                        'orders': {
+                            'cost': 5,
+                        },
                     },
                     'delete': {
-                        'orders/{pair}/{id}': {'cost': 2 / 3},  # 900/m => 15/s => 10/15 = 2/3
-                        'orders/all': {'cost': 5},  # 2/s => 10/2 = 5
-                        'orders/{pair}': {'cost': 5},  # 2/s => 10/2 = 5
+                        'orders/{pair}/{id}': {
+                            'cost': 2 / 3,
+                        },
+                        'orders/all': {
+                            'cost': 5,
+                        },
+                        'orders/{pair}': {
+                            'cost': 5,
+                        },
                     },
                 },
             },
@@ -242,7 +292,7 @@ class bitopro(Exchange, ImplicitAPI):
                     'BEP20': 'BSC',
                 },
                 'fetchCurrencies': {
-                    'fiatCurrencies': ['TWD'],  # the only fiat currency for exchange
+                    'fiatCurrencies': ['TWD'],
                 },
             },
             'features': {
@@ -252,7 +302,7 @@ class bitopro(Exchange, ImplicitAPI):
                         'marginMode': False,
                         'triggerPrice': True,
                         'triggerPriceType': None,
-                        'triggerDirection': True,  # todo implement
+                        'triggerDirection': True,
                         'stopLossPrice': False,
                         'takeProfitPrice': False,
                         'attachedStopLossTakeProfit': None,
@@ -327,21 +377,20 @@ class bitopro(Exchange, ImplicitAPI):
             'precisionMode': TICK_SIZE,
             'exceptions': {
                 'exact': {
-                    'Unsupported currency.': BadRequest,  # {"error":"Unsupported currency."}
-                    'Unsupported order type': BadRequest,  # {"error":"Unsupported order type"}
-                    'Invalid body': BadRequest,  # {"error":"Invalid body"}
-                    'Invalid Signature': AuthenticationError,  # {"error":"Invalid Signature"}
+                    'Unsupported currency.': BadRequest,
+                    'Unsupported order type': BadRequest,
+                    'Invalid body': BadRequest,
+                    'Invalid Signature': AuthenticationError,
                     'Address not in whitelist.': BadRequest,
                 },
                 'broad': {
-                    'Invalid amount': InvalidOrder,  # {"error":"Invalid amount 0.0000000001, decimal limit is 8."}
-                    'Balance for ': InsufficientFunds,  # {"error":"Balance for eth not enough, only has 0, but ordered 0.01."}
-                    'Invalid ': BadRequest,  # {"error":"Invalid price -1."}
-                    'Wrong parameter': BadRequest,  # {"error":"Wrong parameter: from"}
+                    'Invalid amount': InvalidOrder,
+                    'Balance for ': InsufficientFunds,
+                    'Invalid ': BadRequest,
+                    'Wrong parameter': BadRequest,
                 },
             },
-            'commonCurrencies': {
-            },
+            'commonCurrencies': {},
         })
 
     async def fetch_currencies(self, params: dict = {}) -> Currencies:
@@ -379,12 +428,13 @@ class bitopro(Exchange, ImplicitAPI):
         code = self.safe_currency_code(currencyId)
         deposit = self.safe_bool(rawCurrency, 'deposit')
         withdraw = self.safe_bool(rawCurrency, 'withdraw')
-        isFiat = self.in_array(code, fiatCurrencies)
+        isFiat = (code in fiatCurrencies)
+        currencyType = 'fiat' if isFiat else 'crypto'
         return self.safe_currency_structure({
             'id': currencyId,
             'code': code,
             'info': rawCurrency,
-            'type': 'fiat' if isFiat else 'crypto',
+            'type': currencyType,
             'name': None,
             'active': ((deposit is True) and (withdraw is True)),
             'deposit': deposit,
@@ -606,7 +656,7 @@ class bitopro(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/public/get_orderbook_data.md
 
@@ -850,7 +900,7 @@ class bitopro(Exchange, ImplicitAPI):
             }
         return result
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         return [
             self.safe_integer(ohlcv, 'timestamp'),
             self.safe_number(ohlcv, 'open'),
@@ -897,7 +947,7 @@ class bitopro(Exchange, ImplicitAPI):
             alignedSince = self.parse_to_int(int(math.floor(since / timeframeInMilliseconds))) * timeframeInMilliseconds
             fromSeconds = int(math.floor(since / 1000))
             request['from'] = fromSeconds
-            request['to'] = self.sum(fromSeconds, limitResolved * timeframeInSeconds)
+            request['to'] = (fromSeconds + (limitResolved * timeframeInSeconds))
         response = await self.publicGetTradingHistoryPair(self.extend(request, params))
         data = self.safe_list(response, 'data', [])
         #
@@ -917,7 +967,7 @@ class bitopro(Exchange, ImplicitAPI):
         sparse = self.parse_ohlcvs(data, market, timeframe, since, limitResolved)
         return self.insert_missing_candles(sparse, timeframeInMilliseconds, alignedSince, limitResolved)
 
-    def insert_missing_candles(self, candles: list[object], distanceInMs: float, since: Int, limit: float) -> list[object]:
+    def insert_missing_candles(self, candles: list[list], distanceInMs: int, since: Int, limit: int) -> list[list]:
         # the exchange doesn't send zero volume candles so we emulate them instead
         # otherwise sending a limit arg leads to unexpected results
         length = len(candles)
@@ -937,18 +987,19 @@ class bitopro(Exchange, ImplicitAPI):
         i = 0
         candleLength = len(candles)
         resultLength = 0
-        while((resultLength < limit) and (i < candleLength)):
-            candleTimestamp = self.safe_integer(self.safe_list(candles, i, []), 0)
+        while (resultLength < limit) and (i < candleLength):
+            candle = self.safe_list(candles, i, [])
+            candleTimestamp = self.safe_integer(candle, 0)
             if candleTimestamp == timestamp:
-                result.append(self.safe_list(candles, i, []))
+                result.append(candle)
                 i = i + 1
             else:
                 # set open, high, low to close
-                closeValue = self.safe_value(copyFrom, 4)
+                closeValue = self.safe_number(copyFrom, 4)
                 result.append([timestamp, closeValue, closeValue, closeValue, closeValue, self.parse_number('0')])
-            timestamp = self.parse_to_int(self.sum(timestamp, distanceInMs))
+            timestamp = self.parse_to_int((timestamp + distanceInMs))
             resultLength = len(result)
-            copyFrom = self.safe_list(result, resultLength - 1)
+            copyFrom = self.safe_list(result, resultLength - 1, [])
         return result
 
     def parse_balance_list(self, response: list[dict]) -> Balances:
@@ -1252,22 +1303,20 @@ class bitopro(Exchange, ImplicitAPI):
 
         https://github.com/bitoex/bitopro-offical-api-docs/blob/master/api/v3/private/cancel_all_orders.md
 
-        :param str [symbol]: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param str [symbol]: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
             await self.load_markets()
-        request = {
-            # 'pair': market['id'], // optional
-        }
-        response = None
+        request = {}
         if symbol is not None:
             market = self.market(symbol)
             request['pair'] = market['id']
-            response = await self.privateDeleteOrdersPair(self.extend(request, params))
-        else:
-            response = await self.privateDeleteOrdersAll(self.extend(request, params))
+            pairResponse = await self.privateDeleteOrdersPair(self.extend(request, params))
+            pairOrders = self.safe_dict(pairResponse, 'data', {})
+            return self.parse_cancel_orders(pairOrders)
+        response = await self.privateDeleteOrdersAll(self.extend(request, params))
         data = self.safe_dict(response, 'data', {})
         #
         #     {
@@ -1346,10 +1395,6 @@ class bitopro(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'pair': market['id'],
-            # 'startTimestamp': 0,
-            # 'endTimestamp': 0,
-            # 'statusKind': '',
-            # 'orderId': '',
         }
         if since is not None:
             request['startTimestamp'] = since
@@ -1584,9 +1629,6 @@ class bitopro(Exchange, ImplicitAPI):
         currency = self.safe_currency(code)
         request = {
             'currency': currency['id'],
-            # 'endTimestamp': 0,
-            # 'id': '',
-            # 'statuses': '', // 'ROCESSING,COMPLETE,INVALID,WAIT_PROCESS,CANCELLED,FAILED'
         }
         if since is not None:
             request['startTimestamp'] = since
@@ -1613,7 +1655,9 @@ class bitopro(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        return self.parse_transactions(result, currency, since, limit, {'type': 'deposit'})
+        return self.parse_transactions(result, currency, since, limit, {
+            'type': 'deposit',
+        })
 
     async def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
@@ -1634,9 +1678,6 @@ class bitopro(Exchange, ImplicitAPI):
         currency = self.safe_currency(code)
         request = {
             'currency': currency['id'],
-            # 'endTimestamp': 0,
-            # 'id': '',
-            # 'statuses': '', // 'PROCESSING,COMPLETE,EXPIRED,INVALID,WAIT_PROCESS,WAIT_CONFIRMATION,EMAIL_VERIFICATION,CANCELLED'
         }
         if since is not None:
             request['startTimestamp'] = since
@@ -1662,7 +1703,9 @@ class bitopro(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        return self.parse_transactions(result, currency, since, limit, {'type': 'withdrawal'})
+        return self.parse_transactions(result, currency, since, limit, {
+            'type': 'withdrawal',
+        })
 
     async def fetch_withdrawal(self, id: str, code: Str = None, params: dict = {}) -> Transaction:
         """
@@ -1732,11 +1775,12 @@ class bitopro(Exchange, ImplicitAPI):
         if hasNetwork:
             paramsOmitted = self.omit(paramsWithdrawTag, ['network'])
         if hasNetwork:
-            networks = self.safe_dict(self.options, 'networks', {})
+            networks = self.options['networks']
             requestedNetwork = self.safe_string_upper(paramsWithdrawTag, 'network')
             networkId = None if (requestedNetwork is None) else self.safe_string(networks, self.safe_string(self.networkAliases, requestedNetwork, requestedNetwork))
             if networkId is None:
-                raise ExchangeError(self.id + ' invalid network ' + requestedNetwork)
+                networkText = requestedNetwork if (requestedNetwork is not None) else ''
+                raise ExchangeError(self.id + ' invalid network ' + networkText)
             request['protocol'] = networkId
         if tagWithdrawTag is not None:
             request['message'] = tagWithdrawTag
@@ -1757,7 +1801,7 @@ class bitopro(Exchange, ImplicitAPI):
         #
         return self.parse_transaction(result, currency)
 
-    def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> object:
+    def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> DepositWithdrawFee:
         #    {
         #        "currency":"eth",
         #        "withdrawFee":"0.007",
@@ -1851,13 +1895,18 @@ class bitopro(Exchange, ImplicitAPI):
         elif apiName == 'public' and method == 'GET':
             if queryLength > 0:
                 url += '?' + self.urlencode(query)
-        apiUrl = self.safe_string(self.urls['api'], 'rest')
+        apiUrl = self.urls['api']['rest']
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         fullUrl = apiUrl + url
-        return {'url': fullUrl, 'method': method, 'body': requestBody, 'headers': requestHeaders}
+        return {
+            'url': fullUrl,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to the default error handler
         statusCode = self.parse_to_int(code)

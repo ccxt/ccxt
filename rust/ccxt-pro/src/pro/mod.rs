@@ -82,6 +82,8 @@ pub mod derive;
 pub mod dydx;
 #[cfg(feature = "extended")]
 pub mod extended;
+#[cfg(feature = "foxbit")]
+pub mod foxbit;
 #[cfg(feature = "gate")]
 pub mod gate;
 #[cfg(feature = "gateeu")]
@@ -237,6 +239,8 @@ pub use derive::Derive;
 pub use dydx::Dydx;
 #[cfg(feature = "extended")]
 pub use extended::Extended;
+#[cfg(feature = "foxbit")]
+pub use foxbit::Foxbit;
 #[cfg(feature = "gate")]
 pub use gate::Gate;
 #[cfg(feature = "gateeu")]
@@ -395,6 +399,8 @@ pub async fn with_exchange<V: crate::exchange::ExchangeVisitor>(id: &str, config
         "dydx" => Some(visitor.visit(dydx::Dydx::new(config)).await),
         #[cfg(feature = "extended")]
         "extended" => Some(visitor.visit(extended::Extended::new(config)).await),
+        #[cfg(feature = "foxbit")]
+        "foxbit" => Some(visitor.visit(foxbit::Foxbit::new(config)).await),
         #[cfg(feature = "gate")]
         "gate" => Some(visitor.visit(gate::Gate::new(config)).await),
         #[cfg(feature = "gateeu")]

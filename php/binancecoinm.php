@@ -32,9 +32,7 @@ class binancecoinm extends binance {
             ),
             'options' => array(
                 'fetchMarkets' => array(
-                    'types' => array(
-                        'inverse',
-                    ),
+                    'types' => array('inverse'),
                 ),
                 'defaultSubType' => 'inverse',
                 'leverageBrackets' => null,
@@ -44,11 +42,11 @@ class binancecoinm extends binance {
 
     public function transfer_in(string $code, float $amount, $params = array()): array {
         // transfer from spot wallet to coinm futures wallet
-        return $this->futuresTransfer($code, $amount, 3, $params);
+        return $this->futures_transfer($code, $amount, 3, $params);
     }
 
     public function transfer_out(string $code, float $amount, $params = array()): array {
         // transfer from coinm futures wallet to spot wallet
-        return $this->futuresTransfer($code, $amount, 4, $params);
+        return $this->futures_transfer($code, $amount, 4, $params);
     }
 }

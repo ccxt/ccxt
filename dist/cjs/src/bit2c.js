@@ -489,7 +489,6 @@ class bit2c extends bit2c$1["default"] {
         if (limit !== undefined) {
             request['limit'] = limit; // max 100000
         }
-        let responseList = [];
         if ((method === 'publicGetExchangesPairTrades') || (method === 'public_get_exchanges_pair_trades')) {
             const response = await this.publicGetExchangesPairTrades(this.extend(request, params));
             //
@@ -499,19 +498,23 @@ class bit2c extends bit2c$1["default"] {
             //         {"date":1651786701,"price":128084.03,"amount":0.0015614749161156156626239821,"isBid":true,"tid":1261022},
             //     ]
             //
-            if (typeof response === 'string') {
-                throw new errors.ExchangeError(response);
-            }
-            responseList = this.toArray(response);
+            return this.parseTrades(this.parseTradeRows(response), market, since, limit);
         }
         else {
             const response = await this.publicGetExchangesPairLasttrades(this.extend(request, params));
-            if (typeof response === 'string') {
-                throw new errors.ExchangeError(response);
-            }
-            responseList = this.toArray(response);
+            return this.parseTrades(this.parseTradeRows(response), market, since, limit);
         }
-        return this.parseTrades(responseList, market, since, limit);
+    }
+    parseTradeRows(response) {
+        if (typeof response === 'string') {
+            throw new errors.ExchangeError(response);
+        }
+        if (Array.isArray(response)) {
+            const responseList = response;
+            return responseList;
+        }
+        const trades = response;
+        return this.toArray(trades);
     }
     /**
      * @method
@@ -586,14 +589,10 @@ class bit2c extends bit2c$1["default"] {
             'Amount': amount,
             'Pair': market['id'],
         };
-        let response = undefined;
         if (type === 'market') {
-            if (side === 'buy') {
-                response = await this.privatePostOrderAddOrderMarketPriceBuy(this.extend(request, params));
-            }
-            else {
-                response = await this.privatePostOrderAddOrderMarketPriceSell(this.extend(request, params));
-            }
+            const requestParams = this.extend(request, params);
+            const response = (side === 'buy') ? await this.privatePostOrderAddOrderMarketPriceBuy(requestParams) : await this.privatePostOrderAddOrderMarketPriceSell(requestParams);
+            return this.parseOrder(response, market);
         }
         else {
             request['Price'] = price;
@@ -601,9 +600,9 @@ class bit2c extends bit2c$1["default"] {
             const priceString = this.numberToString(price);
             request['Total'] = this.parseToNumeric(Precise["default"].stringMul(amountString, priceString));
             request['IsBid'] = (side === 'buy');
-            response = await this.privatePostOrderAddOrder(this.extend(request, params));
+            const response = await this.privatePostOrderAddOrder(this.extend(request, params));
+            return this.parseOrder(response, market);
         }
-        return this.parseOrder(response, market);
     }
     /**
      * @method
@@ -718,7 +717,7 @@ class bit2c extends bit2c$1["default"] {
         //
         let orderUnified = undefined;
         let isNewOrder = false;
-        const newOrder = this.safeValue(order, 'NewOrder');
+        const newOrder = this.safeDict(order, 'NewOrder');
         if (newOrder !== undefined) {
             orderUnified = newOrder;
             isNewOrder = true;
@@ -925,7 +924,7 @@ class bit2c extends bit2c$1["default"] {
         let amount = undefined;
         let orderId = undefined;
         let fee = undefined;
-        let side;
+        let side = undefined;
         let makerOrTaker = undefined;
         let tradeMarket = undefined;
         const reference = this.safeString(trade, 'reference');
@@ -968,9 +967,9 @@ class bit2c extends bit2c$1["default"] {
             price = this.safeString(trade, 'price');
             amount = this.safeString(trade, 'amount');
             tradeMarket = this.safeMarket(undefined, market);
-            side = this.safeValue(trade, 'isBid');
-            if (side !== undefined) {
-                // safeValue already drops an empty string, so a present isBid is a buy here
+            const isBid = this.safeBool(trade, 'isBid');
+            if (isBid !== undefined) {
+                // A present isBid flag, even false, denotes a buy here.
                 side = 'buy';
             }
         }
@@ -1045,7 +1044,7 @@ class bit2c extends bit2c$1["default"] {
         return this.milliseconds();
     }
     sign(path, api = ['public'], method = 'GET', params = {}) {
-        const apiUrl = this.safeString(this.urls['api'], 'rest');
+        const apiUrl = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }

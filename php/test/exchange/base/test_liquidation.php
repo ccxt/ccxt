@@ -22,7 +22,16 @@ function test_liquidation($exchange, $skipped_properties, $method, $entry, $symb
         'datetime' => '2017-09-01T00:00:00',
     );
     // todo: atm, many exchanges fail, so temporarily decrease stict mode
-    $empty_allowed_for = ['timestamp', 'datetime', 'quoteValue', 'baseValue', 'previousClose', 'price', 'contractSize', 'contracts'];
+    $empty_allowed_for = array(
+        'timestamp',
+        'datetime',
+        'quoteValue',
+        'baseValue',
+        'previousClose',
+        'price',
+        'contractSize',
+        'contracts',
+    );
     assert_structure($exchange, $skipped_properties, $method, $entry, $format, $empty_allowed_for);
     assert_timestamp_and_datetime($exchange, $skipped_properties, $method, $entry);
     $log_text = log_template($exchange, $method, $entry);

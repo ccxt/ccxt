@@ -1,0 +1,57 @@
+{
+    "exchange": "hollaex",
+    "skipKeys": [],
+    "options": {},
+    "methods": {
+        "unWatchTrades": [
+            {
+                "description": "spot trades unsubscribe resolves on hollaex's answer, a text naming the channel without a request id; frames from a live unsubscribe",
+                "input": [
+                    "BTC/USDT"
+                ],
+                "url": "wss://api.hollaex.com/stream",
+                "messages": [
+                    {
+                        "message": "Welcome!"
+                    },
+                    {
+                        "message": "Unsubscribed from channel trade:btc-usdt"
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "op": "unsubscribe",
+                        "args": [
+                            "trade:btc-usdt"
+                        ]
+                    }
+                ],
+                "parsedResponse": true
+            },
+            {
+                "description": "unsubscribe of a channel not subscribed on the connection resolves on hollaex's error naming the channel, the requested state is reached; frames from a live unsubscribe",
+                "input": [
+                    "BTC/USDT"
+                ],
+                "url": "wss://api.hollaex.com/stream",
+                "messages": [
+                    {
+                        "message": "Welcome!"
+                    },
+                    {
+                        "error": "Not subscribed to channel trade:btc-usdt"
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "op": "unsubscribe",
+                        "args": [
+                            "trade:btc-usdt"
+                        ]
+                    }
+                ],
+                "parsedResponse": true
+            }
+        ]
+    }
+}

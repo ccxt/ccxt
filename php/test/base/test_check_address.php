@@ -23,21 +23,21 @@ function test_check_address() {
     $caught = false;
     try {
         $exchange->check_address($address, 'XRP');
-    } catch(\Throwable $error) {
+    } catch (\Throwable $error) {
         $caught = true;
     }
     assert($caught, 'XRP without a tag should have thrown');
     $caught = false;
     try {
         $exchange->check_address($address, 'XLM', null);
-    } catch(\Throwable $error) {
+    } catch (\Throwable $error) {
         $caught = true;
     }
     assert($caught, 'XLM without a tag should have thrown');
     $caught = false;
     try {
         $exchange->check_address(null, 'BTC');
-    } catch(\Throwable $error) {
+    } catch (\Throwable $error) {
         $caught = true;
     }
     assert($caught, 'an undefined address should have thrown');

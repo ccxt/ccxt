@@ -349,7 +349,6 @@ cancel all open orders in a market
 [bitvavo](/exchanges/bitvavo.md#cancelallordersws)
 [coinbaseinternational](/exchanges/coinbaseinternational.md#cancelallordersws)
 [cryptocom](/exchanges/cryptocom.md#cancelallordersws)
-[gate](/exchanges/gate.md#cancelallordersws)
 [lighter](/exchanges/lighter.md#cancelallordersws)
 [nado](/exchanges/nado.md#cancelallordersws)
 [okx](/exchanges/okx.md#cancelallordersws)
@@ -499,6 +498,7 @@ cancels an open order
 [independentreserve](/exchanges/independentreserve.md#cancelorder)
 [indodax](/exchanges/indodax.md#cancelorder)
 [interactivebrokers](/exchanges/interactivebrokers.md#cancelorder)
+[kalshi](/exchanges/kalshi.md#cancelorder)
 [kraken](/exchanges/kraken.md#cancelorder)
 [krakenfutures](/exchanges/krakenfutures.md#cancelorder)
 [kucoin](/exchanges/kucoin.md#cancelorder)
@@ -559,7 +559,6 @@ cancel multiple orders
 [cex](/exchanges/cex.md#cancelorderws)
 [coinbaseinternational](/exchanges/coinbaseinternational.md#cancelorderws)
 [cryptocom](/exchanges/cryptocom.md#cancelorderws)
-[gate](/exchanges/gate.md#cancelorderws)
 [hyperliquid](/exchanges/hyperliquid.md#cancelorderws)
 [lighter](/exchanges/lighter.md#cancelorderws)
 [nado](/exchanges/nado.md#cancelorderws)
@@ -1197,6 +1196,7 @@ create a trade order
 [independentreserve](/exchanges/independentreserve.md#createorder)
 [indodax](/exchanges/indodax.md#createorder)
 [interactivebrokers](/exchanges/interactivebrokers.md#createorder)
+[kalshi](/exchanges/kalshi.md#createorder)
 [kraken](/exchanges/kraken.md#createorder)
 [krakenfutures](/exchanges/krakenfutures.md#createorder)
 [kucoin](/exchanges/kucoin.md#createorder)
@@ -1261,7 +1261,6 @@ create a trade order
 [cex](/exchanges/cex.md#createorderws)
 [coinbaseinternational](/exchanges/coinbaseinternational.md#createorderws)
 [cryptocom](/exchanges/cryptocom.md#createorderws)
-[gate](/exchanges/gate.md#createorderws)
 [hyperliquid](/exchanges/hyperliquid.md#createorderws)
 [lighter](/exchanges/lighter.md#createorderws)
 [nado](/exchanges/nado.md#createorderws)
@@ -1337,7 +1336,7 @@ create a list of trade orders
 <a name="createOrdersWs" id="createordersws"></a>
 
 ## createOrdersWs
-create a list of trade orders
+create a list of trade orders using WebSocket post request
 
 **Kind**: instance   
 **Returns**: <code>object</code> - an [order structure](https://docs.ccxt.com/?id=order-structure)
@@ -1349,7 +1348,6 @@ create a list of trade orders
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 
 **Supported exchanges:**
-[gate](/exchanges/gate.md#createordersws)
 [hyperliquid](/exchanges/hyperliquid.md#createordersws)
 
 ---
@@ -1764,7 +1762,6 @@ edit a trade order
 [cex](/exchanges/cex.md#editorderws)
 [coinbaseinternational](/exchanges/coinbaseinternational.md#editorderws)
 [cryptocom](/exchanges/cryptocom.md#editorderws)
-[gate](/exchanges/gate.md#editorderws)
 [hyperliquid](/exchanges/hyperliquid.md#editorderws)
 [nado](/exchanges/nado.md#editorderws)
 [okx](/exchanges/okx.md#editorderws)
@@ -1789,6 +1786,7 @@ edit a list of trade orders
 **Supported exchanges:**
 [binance](/exchanges/binance.md#editorders)
 [bybit](/exchanges/bybit.md#editorders)
+[gate](/exchanges/gate.md#editorders)
 [hibachi](/exchanges/hibachi.md#editorders)
 [hyperliquid](/exchanges/hyperliquid.md#editorders)
 [okx](/exchanges/okx.md#editorders)
@@ -2086,6 +2084,7 @@ before crypto positions were included — read `info['account']['cash']` where `
 [independentreserve](/exchanges/independentreserve.md#fetchbalance)
 [indodax](/exchanges/indodax.md#fetchbalance)
 [interactivebrokers](/exchanges/interactivebrokers.md#fetchbalance)
+[kalshi](/exchanges/kalshi.md#fetchbalance)
 [kraken](/exchanges/kraken.md#fetchbalance)
 [krakenfutures](/exchanges/krakenfutures.md#fetchbalance)
 [kucoin](/exchanges/kucoin.md#fetchbalance)
@@ -2309,6 +2308,7 @@ fetches information on multiple canceled orders made by the user
 [bybit](/exchanges/bybit.md#fetchcanceledandclosedorders)
 [deepcoin](/exchanges/deepcoin.md#fetchcanceledandclosedorders)
 [derive](/exchanges/derive.md#fetchcanceledandclosedorders)
+[gate](/exchanges/gate.md#fetchcanceledandclosedorders)
 [hashkey](/exchanges/hashkey.md#fetchcanceledandclosedorders)
 [hyperliquid](/exchanges/hyperliquid.md#fetchcanceledandclosedorders)
 [interactivebrokers](/exchanges/interactivebrokers.md#fetchcanceledandclosedorders)
@@ -2353,6 +2353,7 @@ fetches information on multiple canceled orders made by the user
 [derive](/exchanges/derive.md#fetchcanceledorders)
 [extended](/exchanges/extended.md#fetchcanceledorders)
 [foxbit](/exchanges/foxbit.md#fetchcanceledorders)
+[gate](/exchanges/gate.md#fetchcanceledorders)
 [hibachi](/exchanges/hibachi.md#fetchcanceledorders)
 [htx](/exchanges/htx.md#fetchcanceledorders)
 [hyperliquid](/exchanges/hyperliquid.md#fetchcanceledorders)
@@ -2494,7 +2495,6 @@ fetch closed orders
 
 **Supported exchanges:**
 [binance](/exchanges/binance.md#fetchclosedordersws)
-[gate](/exchanges/gate.md#fetchclosedordersws)
 
 ---
 
@@ -3443,6 +3443,7 @@ fetches the current funding rate for a market
 [hitbtc](/exchanges/hitbtc.md#fetchfundingrate)
 [htx](/exchanges/htx.md#fetchfundingrate)
 [hyperliquid](/exchanges/hyperliquid.md#fetchfundingrate)
+[kalshi](/exchanges/kalshi.md#fetchfundingrate)
 [kucoin](/exchanges/kucoin.md#fetchfundingrate)
 [lbank](/exchanges/lbank.md#fetchfundingrate)
 [mexc](/exchanges/mexc.md#fetchfundingrate)
@@ -3506,6 +3507,7 @@ fetches historical funding rate prices
 [hitbtc](/exchanges/hitbtc.md#fetchfundingratehistory)
 [htx](/exchanges/htx.md#fetchfundingratehistory)
 [hyperliquid](/exchanges/hyperliquid.md#fetchfundingratehistory)
+[kalshi](/exchanges/kalshi.md#fetchfundingratehistory)
 [krakenfutures](/exchanges/krakenfutures.md#fetchfundingratehistory)
 [kucoin](/exchanges/kucoin.md#fetchfundingratehistory)
 [mexc](/exchanges/mexc.md#fetchfundingratehistory)
@@ -3677,6 +3679,7 @@ fetches level 3 information on open orders with bid (buy) and ask (sell) prices,
 **Supported exchanges:**
 [bitfinex](/exchanges/bitfinex.md#fetchl3orderbook)
 [blockchaincom](/exchanges/blockchaincom.md#fetchl3orderbook)
+[kraken](/exchanges/kraken.md#fetchl3orderbook)
 
 ---
 
@@ -4195,6 +4198,7 @@ retrieves data on all markets for alpaca
 [independentreserve](/exchanges/independentreserve.md#fetchmarkets)
 [indodax](/exchanges/indodax.md#fetchmarkets)
 [interactivebrokers](/exchanges/interactivebrokers.md#fetchmarkets)
+[kalshi](/exchanges/kalshi.md#fetchmarkets)
 [kraken](/exchanges/kraken.md#fetchmarkets)
 [krakenfutures](/exchanges/krakenfutures.md#fetchmarkets)
 [kucoin](/exchanges/kucoin.md#fetchmarkets)
@@ -4551,7 +4555,8 @@ fetches historical candlestick data containing the open, high, low, and close pr
 | since | <code>int</code> | No | timestamp in ms of the earliest candle to fetch |
 | limit | <code>int</code> | No | the maximum amount of candles to fetch |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.until | <code>int</code> | No | timestamp in ms of the latest candle to fetch |
+| params.until | <code>int</code> | No | inclusive timestamp in ms of the latest candle to fetch |
+| params.page_token | <code>string</code> | No | Alpaca cursor for the first historical bars request |
 | params.paginate | <code>boolean</code> | No | default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params) |
 | params.paginationCalls | <code>int</code> | No | the maximum number of requests while following next_page_token, default 10 — when the cap is reached the result is silently truncated to the pages already fetched, so raise it for long ranges, 10 requests cover roughly 30 days of 1h candles |
 | params.loc | <code>string</code> | No | crypto location, default: us |
@@ -4938,7 +4943,6 @@ fetch all unfilled currently open orders
 [bitvavo](/exchanges/bitvavo.md#fetchopenordersws)
 [cex](/exchanges/cex.md#fetchopenordersws)
 [coinbaseinternational](/exchanges/coinbaseinternational.md#fetchopenordersws)
-[gate](/exchanges/gate.md#fetchopenordersws)
 
 ---
 
@@ -5080,6 +5084,7 @@ fetches information on an order made by the user
 [independentreserve](/exchanges/independentreserve.md#fetchorder)
 [indodax](/exchanges/indodax.md#fetchorder)
 [interactivebrokers](/exchanges/interactivebrokers.md#fetchorder)
+[kalshi](/exchanges/kalshi.md#fetchorder)
 [kraken](/exchanges/kraken.md#fetchorder)
 [krakenfutures](/exchanges/krakenfutures.md#fetchorder)
 [kucoin](/exchanges/kucoin.md#fetchorder)
@@ -5188,6 +5193,7 @@ fetches information on open orders with bid (buy) and ask (sell) prices, volumes
 [hyperliquid](/exchanges/hyperliquid.md#fetchorderbook)
 [independentreserve](/exchanges/independentreserve.md#fetchorderbook)
 [indodax](/exchanges/indodax.md#fetchorderbook)
+[kalshi](/exchanges/kalshi.md#fetchorderbook)
 [kraken](/exchanges/kraken.md#fetchorderbook)
 [krakenfutures](/exchanges/krakenfutures.md#fetchorderbook)
 [kucoin](/exchanges/kucoin.md#fetchorderbook)
@@ -5357,7 +5363,6 @@ fetches information on an order made by the user
 [bitvavo](/exchanges/bitvavo.md#fetchorderws)
 [cex](/exchanges/cex.md#fetchorderws)
 [coinbaseinternational](/exchanges/coinbaseinternational.md#fetchorderws)
-[gate](/exchanges/gate.md#fetchorderws)
 
 ---
 
@@ -5535,7 +5540,6 @@ fetches information on multiple orders made by the user
 [binance](/exchanges/binance.md#fetchordersws)
 [bitvavo](/exchanges/bitvavo.md#fetchordersws)
 [coinbaseinternational](/exchanges/coinbaseinternational.md#fetchordersws)
-[gate](/exchanges/gate.md#fetchordersws)
 
 ---
 
@@ -5740,6 +5744,7 @@ fetch all open positions
 [htx](/exchanges/htx.md#fetchpositions)
 [hyperliquid](/exchanges/hyperliquid.md#fetchpositions)
 [interactivebrokers](/exchanges/interactivebrokers.md#fetchpositions)
+[kalshi](/exchanges/kalshi.md#fetchpositions)
 [kraken](/exchanges/kraken.md#fetchpositions)
 [krakenfutures](/exchanges/krakenfutures.md#fetchpositions)
 [kucoin](/exchanges/kucoin.md#fetchpositions)
@@ -6208,6 +6213,7 @@ fetches a price ticker, a statistical calculation with the information calculate
 [htx](/exchanges/htx.md#fetchticker)
 [independentreserve](/exchanges/independentreserve.md#fetchticker)
 [indodax](/exchanges/indodax.md#fetchticker)
+[kalshi](/exchanges/kalshi.md#fetchticker)
 [kraken](/exchanges/kraken.md#fetchticker)
 [krakenfutures](/exchanges/krakenfutures.md#fetchticker)
 [kucoin](/exchanges/kucoin.md#fetchticker)
@@ -6327,6 +6333,7 @@ fetches price tickers for multiple markets, statistical information calculated o
 [hyperliquid](/exchanges/hyperliquid.md#fetchtickers)
 [indodax](/exchanges/indodax.md#fetchtickers)
 [interactivebrokers](/exchanges/interactivebrokers.md#fetchtickers)
+[kalshi](/exchanges/kalshi.md#fetchtickers)
 [kraken](/exchanges/kraken.md#fetchtickers)
 [krakenfutures](/exchanges/krakenfutures.md#fetchtickers)
 [kucoin](/exchanges/kucoin.md#fetchtickers)
@@ -6507,6 +6514,7 @@ get the list of most recent trades for a particular symbol
 [hyperliquid](/exchanges/hyperliquid.md#fetchtrades)
 [independentreserve](/exchanges/independentreserve.md#fetchtrades)
 [indodax](/exchanges/indodax.md#fetchtrades)
+[kalshi](/exchanges/kalshi.md#fetchtrades)
 [kraken](/exchanges/kraken.md#fetchtrades)
 [krakenfutures](/exchanges/krakenfutures.md#fetchtrades)
 [kucoin](/exchanges/kucoin.md#fetchtrades)
@@ -7496,6 +7504,25 @@ set the level of leverage for a market
 
 ---
 
+<a name="setFundingPremiumFormulas" id="setfundingpremiumformulas"></a>
+
+## setFundingPremiumFormulas
+sets the funding premium formula of one or more assets of a HIP-3 perp dex, the request must be signed by the deployer of the dex or by one of its sub-deployers
+
+**Kind**: instance   
+**Returns**: <code>object</code> - a response object
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| formulas | <code>object</code> | Yes | a dictionary with the unified symbol or the exchange-specific asset name (eg: 'xyz:AAPL') as key and the formula as value, either 'impactMid' (or 'm', the default of the exchange) or 'impactSpread' (or 's') |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+**Supported exchanges:**
+[hyperliquid](/exchanges/hyperliquid.md#setfundingpremiumformulas)
+
+---
+
 <a name="setLeverage" id="setleverage"></a>
 
 ## setLeverage
@@ -7972,7 +7999,6 @@ unWatches best bid & ask for symbols
 [binance](/exchanges/binance.md#unwatchbidsasks)
 [bybit](/exchanges/bybit.md#unwatchbidsasks)
 [coinbaseinternational](/exchanges/coinbaseinternational.md#unwatchbidsasks)
-[gate](/exchanges/gate.md#unwatchbidsasks)
 [hyperliquid](/exchanges/hyperliquid.md#unwatchbidsasks)
 [mexc](/exchanges/mexc.md#unwatchbidsasks)
 [nado](/exchanges/nado.md#unwatchbidsasks)
@@ -8129,7 +8155,6 @@ unWatches historical candlestick data containing the open, high, low, and close 
 [cryptocom](/exchanges/cryptocom.md#unwatchohlcv)
 [deepcoin](/exchanges/deepcoin.md#unwatchohlcv)
 [dydx](/exchanges/dydx.md#unwatchohlcv)
-[gate](/exchanges/gate.md#unwatchohlcv)
 [htx](/exchanges/htx.md#unwatchohlcv)
 [hyperliquid](/exchanges/hyperliquid.md#unwatchohlcv)
 [kucoin](/exchanges/kucoin.md#unwatchohlcv)
@@ -8200,7 +8225,6 @@ unsubscribe from the orderbook channel
 [deepcoin](/exchanges/deepcoin.md#unwatchorderbook)
 [derive](/exchanges/derive.md#unwatchorderbook)
 [dydx](/exchanges/dydx.md#unwatchorderbook)
-[gate](/exchanges/gate.md#unwatchorderbook)
 [htx](/exchanges/htx.md#unwatchorderbook)
 [hyperliquid](/exchanges/hyperliquid.md#unwatchorderbook)
 [kucoin](/exchanges/kucoin.md#unwatchorderbook)
@@ -8324,7 +8348,6 @@ unWatches a price ticker
 [cryptocom](/exchanges/cryptocom.md#unwatchticker)
 [deepcoin](/exchanges/deepcoin.md#unwatchticker)
 [derive](/exchanges/derive.md#unwatchticker)
-[gate](/exchanges/gate.md#unwatchticker)
 [htx](/exchanges/htx.md#unwatchticker)
 [hyperliquid](/exchanges/hyperliquid.md#unwatchticker)
 [kucoin](/exchanges/kucoin.md#unwatchticker)
@@ -8358,7 +8381,6 @@ unWatches a price ticker, a statistical calculation with the information calcula
 [bybit](/exchanges/bybit.md#unwatchtickers)
 [coinbaseinternational](/exchanges/coinbaseinternational.md#unwatchtickers)
 [cryptocom](/exchanges/cryptocom.md#unwatchtickers)
-[gate](/exchanges/gate.md#unwatchtickers)
 [hyperliquid](/exchanges/hyperliquid.md#unwatchtickers)
 [lighter](/exchanges/lighter.md#unwatchtickers)
 [mexc](/exchanges/mexc.md#unwatchtickers)
@@ -8400,7 +8422,7 @@ unsubscribe from the trades channel
 [deepcoin](/exchanges/deepcoin.md#unwatchtrades)
 [derive](/exchanges/derive.md#unwatchtrades)
 [dydx](/exchanges/dydx.md#unwatchtrades)
-[gate](/exchanges/gate.md#unwatchtrades)
+[hollaex](/exchanges/hollaex.md#unwatchtrades)
 [htx](/exchanges/htx.md#unwatchtrades)
 [hyperliquid](/exchanges/hyperliquid.md#unwatchtrades)
 [kucoin](/exchanges/kucoin.md#unwatchtrades)
@@ -8438,7 +8460,6 @@ unsubscribe from the trades channel
 [bybit](/exchanges/bybit.md#unwatchtradesforsymbols)
 [coinbaseinternational](/exchanges/coinbaseinternational.md#unwatchtradesforsymbols)
 [cryptocom](/exchanges/cryptocom.md#unwatchtradesforsymbols)
-[gate](/exchanges/gate.md#unwatchtradesforsymbols)
 [kucoin](/exchanges/kucoin.md#unwatchtradesforsymbols)
 [nado](/exchanges/nado.md#unwatchtradesforsymbols)
 [okx](/exchanges/okx.md#unwatchtradesforsymbols)
@@ -8537,7 +8558,7 @@ query for balance and get the amount of funds available for trading or funds loc
 [deribit](/exchanges/deribit.md#watchbalance)
 [derive](/exchanges/derive.md#watchbalance)
 [extended](/exchanges/extended.md#watchbalance)
-[gate](/exchanges/gate.md#watchbalance)
+[foxbit](/exchanges/foxbit.md#watchbalance)
 [hashkey](/exchanges/hashkey.md#watchbalance)
 [hollaex](/exchanges/hollaex.md#watchbalance)
 [htx](/exchanges/htx.md#watchbalance)
@@ -8584,7 +8605,6 @@ watches best bid & ask for symbols
 [cryptocom](/exchanges/cryptocom.md#watchbidsasks)
 [deribit](/exchanges/deribit.md#watchbidsasks)
 [derive](/exchanges/derive.md#watchbidsasks)
-[gate](/exchanges/gate.md#watchbidsasks)
 [gemini](/exchanges/gemini.md#watchbidsasks)
 [hyperliquid](/exchanges/hyperliquid.md#watchbidsasks)
 [kucoin](/exchanges/kucoin.md#watchbidsasks)
@@ -8757,7 +8777,6 @@ watch the private liquidations of a trading pair
 
 **Supported exchanges:**
 [binance](/exchanges/binance.md#watchmyliquidations)
-[gate](/exchanges/gate.md#watchmyliquidations)
 [hyperliquid](/exchanges/hyperliquid.md#watchmyliquidations)
 
 ---
@@ -8780,7 +8799,6 @@ watch the private liquidations of a trading pair
 
 **Supported exchanges:**
 [binance](/exchanges/binance.md#watchmyliquidationsforsymbols)
-[gate](/exchanges/gate.md#watchmyliquidationsforsymbols)
 [hyperliquid](/exchanges/hyperliquid.md#watchmyliquidationsforsymbols)
 [okx](/exchanges/okx.md#watchmyliquidationsforsymbols)
 
@@ -8823,7 +8841,7 @@ watches information on multiple trades made by the user
 [deribit](/exchanges/deribit.md#watchmytrades)
 [derive](/exchanges/derive.md#watchmytrades)
 [extended](/exchanges/extended.md#watchmytrades)
-[gate](/exchanges/gate.md#watchmytrades)
+[foxbit](/exchanges/foxbit.md#watchmytrades)
 [grvt](/exchanges/grvt.md#watchmytrades)
 [hashkey](/exchanges/hashkey.md#watchmytrades)
 [hollaex](/exchanges/hollaex.md#watchmytrades)
@@ -8885,7 +8903,7 @@ watches historical candlestick data containing the open, high, low, and close pr
 [deribit](/exchanges/deribit.md#watchohlcv)
 [dydx](/exchanges/dydx.md#watchohlcv)
 [extended](/exchanges/extended.md#watchohlcv)
-[gate](/exchanges/gate.md#watchohlcv)
+[foxbit](/exchanges/foxbit.md#watchohlcv)
 [gemini](/exchanges/gemini.md#watchohlcv)
 [grvt](/exchanges/grvt.md#watchohlcv)
 [hashkey](/exchanges/hashkey.md#watchohlcv)
@@ -8986,7 +9004,7 @@ watches information on open orders with bid (buy) and ask (sell) prices, volumes
 [derive](/exchanges/derive.md#watchorderbook)
 [dydx](/exchanges/dydx.md#watchorderbook)
 [extended](/exchanges/extended.md#watchorderbook)
-[gate](/exchanges/gate.md#watchorderbook)
+[foxbit](/exchanges/foxbit.md#watchorderbook)
 [gemini](/exchanges/gemini.md#watchorderbook)
 [grvt](/exchanges/grvt.md#watchorderbook)
 [hashkey](/exchanges/hashkey.md#watchorderbook)
@@ -9089,7 +9107,7 @@ watches information on multiple orders made by the user
 [deribit](/exchanges/deribit.md#watchorders)
 [derive](/exchanges/derive.md#watchorders)
 [extended](/exchanges/extended.md#watchorders)
-[gate](/exchanges/gate.md#watchorders)
+[foxbit](/exchanges/foxbit.md#watchorders)
 [grvt](/exchanges/grvt.md#watchorders)
 [hashkey](/exchanges/hashkey.md#watchorders)
 [hollaex](/exchanges/hollaex.md#watchorders)
@@ -9185,7 +9203,6 @@ watch all open positions
 [deepcoin](/exchanges/deepcoin.md#watchpositions)
 [derive](/exchanges/derive.md#watchpositions)
 [extended](/exchanges/extended.md#watchpositions)
-[gate](/exchanges/gate.md#watchpositions)
 [grvt](/exchanges/grvt.md#watchpositions)
 [hashkey](/exchanges/hashkey.md#watchpositions)
 [htx](/exchanges/htx.md#watchpositions)
@@ -9239,7 +9256,7 @@ watches a price ticker, a statistical calculation with the information calculate
 [deepcoin](/exchanges/deepcoin.md#watchticker)
 [deribit](/exchanges/deribit.md#watchticker)
 [derive](/exchanges/derive.md#watchticker)
-[gate](/exchanges/gate.md#watchticker)
+[foxbit](/exchanges/foxbit.md#watchticker)
 [grvt](/exchanges/grvt.md#watchticker)
 [hashkey](/exchanges/hashkey.md#watchticker)
 [htx](/exchanges/htx.md#watchticker)
@@ -9291,7 +9308,6 @@ watches a price ticker, a statistical calculation with the information calculate
 [coinbaseinternational](/exchanges/coinbaseinternational.md#watchtickers)
 [cryptocom](/exchanges/cryptocom.md#watchtickers)
 [deribit](/exchanges/deribit.md#watchtickers)
-[gate](/exchanges/gate.md#watchtickers)
 [grvt](/exchanges/grvt.md#watchtickers)
 [hyperliquid](/exchanges/hyperliquid.md#watchtickers)
 [kucoin](/exchanges/kucoin.md#watchtickers)
@@ -9356,7 +9372,7 @@ watches information on multiple trades made in a market
 [derive](/exchanges/derive.md#watchtrades)
 [dydx](/exchanges/dydx.md#watchtrades)
 [extended](/exchanges/extended.md#watchtrades)
-[gate](/exchanges/gate.md#watchtrades)
+[foxbit](/exchanges/foxbit.md#watchtrades)
 [gemini](/exchanges/gemini.md#watchtrades)
 [grvt](/exchanges/grvt.md#watchtrades)
 [hashkey](/exchanges/hashkey.md#watchtrades)
@@ -9411,7 +9427,6 @@ get the list of most recent trades for a list of symbols
 [coinbaseinternational](/exchanges/coinbaseinternational.md#watchtradesforsymbols)
 [cryptocom](/exchanges/cryptocom.md#watchtradesforsymbols)
 [deribit](/exchanges/deribit.md#watchtradesforsymbols)
-[gate](/exchanges/gate.md#watchtradesforsymbols)
 [gemini](/exchanges/gemini.md#watchtradesforsymbols)
 [grvt](/exchanges/grvt.md#watchtradesforsymbols)
 [kucoin](/exchanges/kucoin.md#watchtradesforsymbols)

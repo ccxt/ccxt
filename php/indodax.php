@@ -13,7 +13,7 @@ class indodax extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'indodax',
             'name' => 'INDODAX',
-            'countries' => array( 'ID' ), // Indonesia
+            'countries' => array('ID'),
             // 10 requests per second for making trades => 1000ms / 10 = 100ms
             // 180 requests per minute (public endpoints) = 2 requests per second => cost = (1000ms / rateLimit) / 2 = 5
             'rateLimit' => 50,
@@ -132,7 +132,7 @@ class indodax extends Exchange {
                 'transfer' => false,
                 'withdraw' => true,
             ),
-            'version' => '2.0', // as of 9 April 2018
+            'version' => '2.0',
             'urls' => array(
                 'logo' => 'https://user-images.githubusercontent.com/51840849/87070508-9358c880-c221-11ea-8dc5-5391afbbb422.jpg',
                 'api' => array(
@@ -146,34 +146,82 @@ class indodax extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'api/server_time' => array( 'cost' => 5 ),
-                        'api/pairs' => array( 'cost' => 5 ),
-                        'api/price_increments' => array( 'cost' => 5 ),
-                        'api/summaries' => array( 'cost' => 5 ),
-                        'api/ticker/{pair}' => array( 'cost' => 5 ),
-                        'api/ticker_all' => array( 'cost' => 5 ),
-                        'api/trades/{pair}' => array( 'cost' => 5 ),
-                        'api/depth/{pair}' => array( 'cost' => 5 ),
-                        'tradingview/history_v2' => array( 'cost' => 5 ),
+                        'api/server_time' => array(
+                            'cost' => 5,
+                        ),
+                        'api/pairs' => array(
+                            'cost' => 5,
+                        ),
+                        'api/price_increments' => array(
+                            'cost' => 5,
+                        ),
+                        'api/summaries' => array(
+                            'cost' => 5,
+                        ),
+                        'api/ticker/{pair}' => array(
+                            'cost' => 5,
+                        ),
+                        'api/ticker_all' => array(
+                            'cost' => 5,
+                        ),
+                        'api/trades/{pair}' => array(
+                            'cost' => 5,
+                        ),
+                        'api/depth/{pair}' => array(
+                            'cost' => 5,
+                        ),
+                        'tradingview/history_v2' => array(
+                            'cost' => 5,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'post' => array(
-                        'getInfo' => array( 'cost' => 4 ),
-                        'transHistory' => array( 'cost' => 4 ),
-                        'trade' => array( 'cost' => 1 ),
-                        'tradeHistory' => array( 'cost' => 4 ), // TODO add fetchMyTrades
-                        'openOrders' => array( 'cost' => 4 ),
-                        'orderHistory' => array( 'cost' => 4 ),
-                        'getOrder' => array( 'cost' => 4 ),
-                        'getOrderByClientOrderId' => array( 'cost' => 4 ),
-                        'cancelOrder' => array( 'cost' => 4 ),
-                        'cancelByClientOrderId' => array( 'cost' => 4 ),
-                        'withdrawFee' => array( 'cost' => 4 ),
-                        'withdrawCoin' => array( 'cost' => 4 ),
-                        'listDownline' => array( 'cost' => 4 ),
-                        'checkDownline' => array( 'cost' => 4 ),
-                        'createVoucher' => array( 'cost' => 4 ), // partner only
+                        'getInfo' => array(
+                            'cost' => 4,
+                        ),
+                        'transHistory' => array(
+                            'cost' => 4,
+                        ),
+                        'trade' => array(
+                            'cost' => 1,
+                        ),
+                        'tradeHistory' => array(
+                            'cost' => 4,
+                        ),
+                        'openOrders' => array(
+                            'cost' => 4,
+                        ),
+                        'orderHistory' => array(
+                            'cost' => 4,
+                        ),
+                        'getOrder' => array(
+                            'cost' => 4,
+                        ),
+                        'getOrderByClientOrderId' => array(
+                            'cost' => 4,
+                        ),
+                        'cancelOrder' => array(
+                            'cost' => 4,
+                        ),
+                        'cancelByClientOrderId' => array(
+                            'cost' => 4,
+                        ),
+                        'withdrawFee' => array(
+                            'cost' => 4,
+                        ),
+                        'withdrawCoin' => array(
+                            'cost' => 4,
+                        ),
+                        'listDownline' => array(
+                            'cost' => 4,
+                        ),
+                        'checkDownline' => array(
+                            'cost' => 4,
+                        ),
+                        'createVoucher' => array(
+                            'cost' => 4,
+                        ),
                     ),
                 ),
             ),
@@ -187,7 +235,7 @@ class indodax extends Exchange {
             ),
             'exceptions' => array(
                 'exact' => array(
-                    'invalid_pair' => '\\ccxt\\BadSymbol', // {"error":"invalid_pair","error_description":"Invalid Pair"}
+                    'invalid_pair' => '\\ccxt\\BadSymbol',
                     'Insufficient balance.' => '\\ccxt\\InsufficientFunds',
                     'invalid order.' => '\\ccxt\\OrderNotFound',
                     'Invalid credentials. API not found or session has expired.' => '\\ccxt\\AuthenticationError',
@@ -210,25 +258,14 @@ class indodax extends Exchange {
             ),
             // exchange-specific options
             'options' => array(
-                'recvWindow' => 5 * 1000, // default 5 sec
-                'timeDifference' => 0, // the difference between system clock and exchange clock
-                'adjustForTimeDifference' => false, // controls the adjustment logic upon instantiation
+                'recvWindow' => 5 * 1000,
+                'timeDifference' => 0,
+                'adjustForTimeDifference' => false,
                 'networks' => array(
                     'XLM' => 'Stellar Token',
                     'BEP20' => 'bep20',
                     'TRC20' => 'trc20',
                     'MATIC' => 'polygon',
-                    // 'BEP2': 'bep2',
-                    // 'ARBITRUM': 'arb',
-                    // 'ERC20': 'erc20',
-                    // 'KIP7': 'kip7',
-                    // 'MAINNET': 'mainnet',  // TODO: does mainnet just mean the default?
-                    // 'OEP4': 'oep4',
-                    // 'OP': 'op',
-                    // 'TRC10': 'trc10',
-                    // 'ZRC2': 'zrc2'
-                    // 'ETH': 'eth'
-                    // 'BASE': 'base'
                 ),
             ),
             'features' => array(
@@ -243,7 +280,7 @@ class indodax extends Exchange {
                         'takeProfitPrice' => false,
                         'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
-                            'IOC' => true, // todo implementation
+                            'IOC' => true,
                             'FOK' => false,
                             'PO' => false,
                             'GTD' => false,
@@ -257,7 +294,7 @@ class indodax extends Exchange {
                         'iceberg' => false,
                     ),
                     'createOrders' => null,
-                    'fetchMyTrades' => null, // todo implement
+                    'fetchMyTrades' => null,
                     'fetchOrder' => array(
                         'marginMode' => false,
                         'trigger' => false,
@@ -275,7 +312,7 @@ class indodax extends Exchange {
                     'fetchClosedOrders' => array(
                         'marginMode' => false,
                         'limit' => 1000,
-                        'daysBack' => 100000, // todo
+                        'daysBack' => 100000,
                         'daysBackCanceled' => 1,
                         'untilDays' => null,
                         'trigger' => false,
@@ -283,7 +320,7 @@ class indodax extends Exchange {
                         'symbolRequired' => true,
                     ),
                     'fetchOHLCV' => array(
-                        'limit' => 2000, // todo: not in request
+                        'limit' => 2000,
                     ),
                 ),
                 'swap' => array(
@@ -336,7 +373,7 @@ class indodax extends Exchange {
          * @see https://github.com/btcid/indodax-official-api-docs/blob/master/Public-RestAPI.md#pairs
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market data
+         * @return {array[]} an array of objects representing market data
          */
         $response = $this->publicGetApiPairs($params);
         //
@@ -379,6 +416,7 @@ class indodax extends Exchange {
             }
             $isMaintenance = $this->safe_integer($market, 'is_maintenance');
             $inMaintenance = ($isMaintenance !== null) && ($isMaintenance !== 0);
+            $active = $inMaintenance ? false : true;
             $result[] = array(
                 'id' => $id,
                 'symbol' => $base . '/' . $quote,
@@ -394,7 +432,7 @@ class indodax extends Exchange {
                 'swap' => false,
                 'future' => false,
                 'option' => false,
-                'active' => $inMaintenance ? false : true,
+                'active' => $active,
                 'contract' => false,
                 'linear' => null,
                 'inverse' => null,
@@ -445,7 +483,7 @@ class indodax extends Exchange {
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
         );
-        $currencyIds = is_array($free) ? array_keys($free) : array();
+        $currencyIds = (is_array($free) ? array_keys($free) : array());
         for ($i = 0; $i < count($currencyIds); $i++) {
             $currencyId = $currencyIds[$i];
             $code = $this->safe_currency_code($currencyId);
@@ -466,7 +504,7 @@ class indodax extends Exchange {
          * @see https://github.com/btcid/indodax-official-api-docs/blob/master/Private-RestAPI.md#get-info-endpoint
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -511,10 +549,10 @@ class indodax extends Exchange {
          *
          * @see https://github.com/btcid/indodax-official-api-docs/blob/master/Public-RestAPI.md#depth
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -573,13 +611,13 @@ class indodax extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
-         * @see https://github.com/btcid/indodax-official-api-docs/blob/master/Public-RestAPI.md#$ticker
+         * @see https://github.com/btcid/indodax-official-api-docs/blob/master/Public-RestAPI.md#ticker
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -609,13 +647,13 @@ class indodax extends Exchange {
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
-         * fetches price $tickers for multiple markets, statistical information calculated over the past 24 hours for each $market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
          * @see https://github.com/btcid/indodax-official-api-docs/blob/master/Public-RestAPI.md#ticker-all
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all $market $tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -638,7 +676,7 @@ class indodax extends Exchange {
         //
         $response = $this->publicGetApiTickerAll($params);
         $tickers = $this->safe_dict($response, 'tickers', array());
-        $keys = is_array($tickers) ? array_keys($tickers) : array();
+        $keys = (is_array($tickers) ? array_keys($tickers) : array());
         $parsedTickers = array();
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
@@ -671,15 +709,15 @@ class indodax extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://github.com/btcid/indodax-official-api-docs/blob/master/Public-RestAPI.md#trades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -715,13 +753,13 @@ class indodax extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -731,7 +769,7 @@ class indodax extends Exchange {
         $selectedTimeframe = $this->safe_string($this->timeframes, $timeframe, $timeframe);
         $now = $this->seconds();
         $until = $this->safe_integer($params, 'until', $now);
-        $paramsOmitted = $this->omit($params, array( 'until' ));
+        $paramsOmitted = $this->omit($params, array('until'));
         $request = array(
             'to' => $until,
             'tf' => $selectedTimeframe,
@@ -739,7 +777,7 @@ class indodax extends Exchange {
         );
         $limitResolved = ($limit === null) ? 1000 : $limit;
         if ($since !== null) {
-            $request['from'] = (int) floor($since / 1000);
+            $request['from'] = ((int) floor($since / 1000));
         } else {
             $duration = $this->parse_timeframe($timeframe);
             if ($limit === null) {
@@ -871,14 +909,14 @@ class indodax extends Exchange {
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
-         * fetches information on an $order made by the user
+         * fetches information on an order made by the user
          *
-         * @see https://github.com/btcid/indodax-official-api-docs/blob/master/Private-RestAPI.md#get-$order-endpoints
+         * @see https://github.com/btcid/indodax-official-api-docs/blob/master/Private-RestAPI.md#get-order-endpoints
          *
-         * @param {string} $id $order $id
-         * @param {string} $symbol unified $symbol of the $market the $order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrder() requires a symbol argument');
@@ -893,7 +931,9 @@ class indodax extends Exchange {
         );
         $response = $this->privatePostGetOrder($this->extend($request, $params));
         $orders = $this->safe_dict($response, 'return', array());
-        $order = $this->parse_order($this->extend(array( 'id' => $id ), $orders['order']), $market);
+        $order = $this->parse_order($this->extend(array(
+            'id' => $id,
+        ), $orders['order']), $market);
         $order['info'] = $response;
         return $order;
     }
@@ -904,11 +944,11 @@ class indodax extends Exchange {
          *
          * @see https://github.com/btcid/indodax-official-api-docs/blob/master/Private-RestAPI.md#open-orders-endpoints
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -929,29 +969,29 @@ class indodax extends Exchange {
         }
         // { success: 1, return: { orders: { marketid: [ ... objects ] }}} if all orders are fetched
         $ordersDict = $this->safe_dict($openOrdersResult, 'orders', array());
-        $marketIds = is_array($ordersDict) ? array_keys($ordersDict) : array();
+        $marketIds = (is_array($ordersDict) ? array_keys($ordersDict) : array());
         $exchangeOrders = array();
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
             $marketOrders = $ordersDict[$marketId];
             $market = $this->safe_market($marketId);
             $parsedOrders = $this->parse_orders($marketOrders, $market, $since, $limit);
-            $exchangeOrders = $this->array_concat($exchangeOrders, $parsedOrders);
+            $exchangeOrders = array_merge($exchangeOrders, $parsedOrders);
         }
         return $exchangeOrders;
     }
 
     public function fetch_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches information on multiple closed $orders made by the user
+         * fetches information on multiple closed orders made by the user
          *
          * @see https://github.com/btcid/indodax-official-api-docs/blob/master/Private-RestAPI.md#order-history
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchClosedOrders() requires a symbol argument');
@@ -976,13 +1016,13 @@ class indodax extends Exchange {
          *
          * @see https://github.com/btcid/indodax-official-api-docs/blob/master/Private-RestAPI.md#trade-endpoints
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1052,10 +1092,10 @@ class indodax extends Exchange {
          *
          * @see https://github.com/btcid/indodax-official-api-docs/blob/master/Private-RestAPI.md#cancel-order-endpoints
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument');
@@ -1097,15 +1137,15 @@ class indodax extends Exchange {
         return $this->parse_order($this->extend(array(), $data));
     }
 
-    public function fetch_transaction_fee(string $code, $params = array()) {
+    public function fetch_transaction_fee(string $code, $params = array()): array {
         /**
          * fetch the fee for a transaction
          *
          * @see https://github.com/btcid/indodax-official-api-docs/blob/master/Private-RestAPI.md#withdraw-fee-endpoints
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=fee-structure fee structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=fee-structure fee structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1136,13 +1176,13 @@ class indodax extends Exchange {
 
     public function fetch_deposit_withdraw_fee(string $code, $params = array()): array {
         /**
-         * fetch the withdrawal fee for a $currency; indodax charges no crypto deposit fees, see https://github.com/ccxt/ccxt/issues/25800
+         * fetch the withdrawal fee for a currency; indodax charges no crypto deposit fees, see https://github.com/ccxt/ccxt/issues/25800
          *
          * @see https://github.com/btcid/indodax-official-api-docs/blob/master/Private-RestAPI.md#withdraw-fee-endpoints
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=fee-structure fee structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=fee-structure fee structure}
          */
         $this->load_markets();
         $currency = $this->currency($code);
@@ -1175,15 +1215,15 @@ class indodax extends Exchange {
 
     public function fetch_deposits_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetch history of $deposits and withdrawals
+         * fetch history of deposits and withdrawals
          *
          * @see https://github.com/btcid/indodax-official-api-docs/blob/master/Private-RestAPI.md#transaction-history-endpoints
          *
-         * @param {string} [$code] unified $currency $code for the $currency of the deposit/withdrawals, default is null
-         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is null
-         * @param {int} [$limit] max number of deposit/withdrawals to return, default is null
+         * @param {string} [$code] unified currency code for the currency of the deposit/withdrawals, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
+         * @param {int} [$limit] max number of deposit/withdrawals to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1259,21 +1299,21 @@ class indodax extends Exchange {
         $transactions = array();
         $currency = null;
         if ($code === null) {
-            $withdrawKeys = is_array($withdraw) ? array_keys($withdraw) : array();
+            $withdrawKeys = (is_array($withdraw) ? array_keys($withdraw) : array());
             for ($i = 0; $i < count($withdrawKeys); $i++) {
                 $key = $withdrawKeys[$i];
-                $transactions = $this->array_concat($transactions, $withdraw[$key]);
+                $transactions = array_merge(...array_filter(array($transactions, $withdraw[$key]), 'is_array'));
             }
-            $depositKeys = is_array($deposit) ? array_keys($deposit) : array();
+            $depositKeys = (is_array($deposit) ? array_keys($deposit) : array());
             for ($i = 0; $i < count($depositKeys); $i++) {
                 $key = $depositKeys[$i];
-                $transactions = $this->array_concat($transactions, $deposit[$key]);
+                $transactions = array_merge(...array_filter(array($transactions, $deposit[$key]), 'is_array'));
             }
         } else {
             $currency = $this->currency($code);
             $withdraws = $this->safe_list($withdraw, $currency['id'], array());
             $deposits = $this->safe_list($deposit, $currency['id'], array());
-            $transactions = $this->array_concat($withdraws, $deposits);
+            $transactions = array_merge($withdraws, $deposits);
         }
         return $this->parse_transactions($transactions, $currency, $since, $limit);
     }
@@ -1284,12 +1324,12 @@ class indodax extends Exchange {
          *
          * @see https://github.com/btcid/indodax-official-api-docs/blob/master/Private-RestAPI.md#withdraw-coin-endpoints
          *
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         $this->check_address($address, $code, $tagWithdrawTag);
@@ -1308,7 +1348,7 @@ class indodax extends Exchange {
             'currency' => $currency['id'],
             'withdraw_amount' => $amount,
             'withdraw_address' => $address,
-            'request_id' => (string) $requestId,
+            'request_id' => ((string) $requestId),
         );
         if (($tagWithdrawTag !== null) && ($tagWithdrawTag !== '')) {
             $request['withdraw_memo'] = $tagWithdrawTag;
@@ -1386,6 +1426,7 @@ class indodax extends Exchange {
                 'rate' => null,
             );
         }
+        $transactionType = ($depositId === null) ? 'withdraw' : 'deposit';
         return array(
             'id' => $this->safe_string_2($transaction, 'withdraw_id', 'deposit_id'),
             'txid' => $this->safe_string_2($transaction, 'txid', 'tx'),
@@ -1395,8 +1436,8 @@ class indodax extends Exchange {
             'addressFrom' => null,
             'address' => $this->safe_string($transaction, 'withdraw_address'),
             'addressTo' => null,
-            'amount' => $this->safe_number_n($transaction, array( 'amount', 'withdraw_amount', 'deposit_amount' )),
-            'type' => ($depositId === null) ? 'withdraw' : 'deposit',
+            'amount' => $this->safe_number_n($transaction, array('amount', 'withdraw_amount', 'deposit_amount')),
+            'type' => $transactionType,
             'currency' => $this->safe_currency_code(null, $currency),
             'status' => $this->parse_transaction_status($status),
             'updated' => null,
@@ -1419,13 +1460,13 @@ class indodax extends Exchange {
 
     public function fetch_deposit_addresses(?array $codes = null, $params = array()): array {
         /**
-         * fetch deposit $addresses for multiple currencies and chain types
+         * fetch deposit addresses for multiple currencies and chain types
          *
          * @see https://github.com/btcid/indodax-official-api-docs/blob/master/Private-RestAPI.md#general-information-on-endpoints
          *
-         * @param {string[]} [$codes] list of unified currency $codes, default is null
+         * @param {string[]} [$codes] list of unified currency codes, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=$address-structure $address structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=address-structure address structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1469,13 +1510,13 @@ class indodax extends Exchange {
         $data = $this->safe_dict($response, 'return');
         $addresses = $this->safe_dict($data, 'address', array());
         $networks = $this->safe_dict($data, 'network', array());
-        $addressKeys = is_array($addresses) ? array_keys($addresses) : array();
+        $addressKeys = (is_array($addresses) ? array_keys($addresses) : array());
         $result = array();
         for ($i = 0; $i < count($addressKeys); $i++) {
             $marketId = $addressKeys[$i];
             $code = $this->safe_currency_code($marketId);
             $address = $this->safe_string($addresses, $marketId);
-            if (($address !== null) && (($codes === null) || ($this->in_array($code, $codes)))) {
+            if (($address !== null) && (($codes === null) || (in_array($code, $codes, true)))) {
                 $this->check_address($address);
                 $network = null;
                 if (is_array($networks) && array_key_exists($marketId ?? '', $networks)) {
@@ -1556,32 +1597,38 @@ class indodax extends Exchange {
         if ($isPublic) {
             $requestHeaders = null;
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $requestBody,
+            'headers' => $requestHeaders,
+        );
     }
 
     public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
-        if ($response === null) {
+        if (($response === null) || ($response === null)) {
             return null;
         }
         // { success: 0, error: "invalid order." }
         // or
         // [{ data, ... }, { ... }, ... ]
         // {"success":"1","status":"approved","withdraw_currency":"strm","withdraw_address":"0x2b9A8cd5535D99b419aEfFBF1ae8D90a7eBdb24E","withdraw_amount":"2165.05767839","fee":"21.11000000","amount_after_fee":"2143.94767839","submit_time":"1730759489","withdraw_id":"strm-3423","txid":""}
-        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
-            return null; // public endpoints may return []-arrays
+        if ((gettype($response) === 'array' && array_is_list($response)) || !$this->is_dictionary($response)) {
+            return null; // public endpoints may return []-arrays or non-JSON text
         }
-        $error = $this->safe_string($response, 'error', '');
-        $status = $this->safe_string($response, 'success');
+        $data = $response;
+        $error = $this->safe_string($data, 'error', '');
+        $status = $this->safe_string($data, 'success');
         if (($status === null) && ($error === '')) {
             return null; // no 'success' property on public responses
         }
         if ($status === 'approved') {
             return null;
         }
-        if ($this->safe_integer($response, 'success', 0) === 1) {
+        if (in_array($this->safe_integer($data, 'success', 0), array(1, 1.0), true)) {
             // { success: 1, return: { orders: [] }}
-            if (!(is_array($response) && array_key_exists('return' ?? '', $response))) {
-                throw new ExchangeError($this->id . ' => malformed response => ' . $this->json($response));
+            if (!(is_array($data) && array_key_exists('return', $data))) {
+                throw new ExchangeError($this->id . ': malformed response: ' . $this->json($data));
             } else {
                 return null;
             }

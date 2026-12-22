@@ -6,8 +6,8 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\ExchangeError;
 use ccxt\ArgumentsRequired;
+use ccxt\ExchangeError;
 use ccxt\BadRequest;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -30,11 +30,11 @@ class bithumb extends \ccxt\async\bithumb {
             'urls' => array(
                 'api' => array(
                     'ws' => array(
-                        'public' => 'wss://pubwss.bithumb.com/pub/ws', // v1.2.0
-                        'publicV2' => 'wss://ws-api.bithumb.com/websocket/v1', // backwards compatible alias
-                        'privateV2' => 'wss://ws-api.bithumb.com/websocket/v2/private', // backwards compatible alias
-                        'publicGen2' => 'wss://ws-api.bithumb.com/websocket/v1', // v2.1.5
-                        'privateGen2' => 'wss://ws-api.bithumb.com/websocket/v2/private', // v2.1.5
+                        'public' => 'wss://pubwss.bithumb.com/pub/ws',
+                        'publicV2' => 'wss://ws-api.bithumb.com/websocket/v1',
+                        'privateV2' => 'wss://ws-api.bithumb.com/websocket/v2/private',
+                        'publicGen2' => 'wss://ws-api.bithumb.com/websocket/v1',
+                        'privateGen2' => 'wss://ws-api.bithumb.com/websocket/v2/private',
                     ),
                 ),
             ),
@@ -47,24 +47,26 @@ class bithumb extends \ccxt\async\bithumb {
         ));
     }
 
-    public function pong(Client $client, mixed $message) {
+    public function pong(Client $client, mixed $message): PromiseInterface {
         return Async\async(self::do_pong(...))($client, $message);
     }
 
     private function do_pong(Client $client, mixed $message) {
         $ping = $this->safe_integer($message, 'ping');
         if ($ping !== null) {
-            Async\await($client->send(array( 'pong' => $ping )));
+            Async\await($client->send(array(
+                'pong' => $ping,
+            )));
         } else {
             Async\await($client->send('PONG'));
         }
     }
 
-    public function handle_ping(Client $client, mixed $message) {
+    public function handle_ping(Client $client, mixed $message): void {
         $this->spawn(array($this, 'pong'), $client, $message);
     }
 
-    public function handle_pong(Client $client, mixed $message) {
+    public function handle_pong(Client $client, mixed $message): void {
         $client->lastPong = $this->milliseconds();
     }
 
@@ -74,46 +76,50 @@ class bithumb extends \ccxt\async\bithumb {
 
     private function do_watch_ticker(string $symbol, $params = array()) {
         /**
-         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://apidocs.bithumb.com/v1.2.0/reference/%EB%B9%97%EC%8D%B8-%EA%B1%B0%EB%9E%98%EC%86%8C-%EC%A0%95%EB%B3%B4-%EC%88%98%EC%8B%A0
          * @see https://apidocs.bithumb.com/reference/%ED%98%84%EC%9E%AC%EA%B0%80-ticker
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tickTypes] $generation 1 only, the tick type to subscribe to, '24H' by default (30M, 1H, 12H, 24H, MID)
-         * @param {int} [$params->generation] if you want to use the API $generation 1 or 2, default is 2
+         * @param {string} [$params.tickTypes] generation 1 only, the tick type to subscribe to, '24H' by default (30M, 1H, 12H, 24H, MID)
+         * @param {int} [$params.generation] if you want to use the API generation 1 or 2, default is 2
          * @return {array} a {@link https://github.com/ccxt/ccxt/wiki/Manual#ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         list($generation, $paramsGeneration) = $this->handle_option_integer_and_params($params, 'watchTicker', 'generation', 2);
-        $isGenerationTwo = ($generation === 2);
-        $urlsApi = $this->safe_dict($this->urls, 'api', array());
-        $wsUrls = $this->safe_dict($urlsApi, 'ws', array());
-        $url = $isGenerationTwo ? $this->safe_string($wsUrls, 'publicGen2', '') : $this->safe_string($wsUrls, 'public', '');
+        $isGenerationTwo = (in_array($generation, array(2, 2.0), true));
+        $url = $isGenerationTwo ? $this->urls['api']['ws']['publicGen2'] : $this->urls['api']['ws']['public'];
         $market = $this->market($symbol);
         $messageHash = 'ticker:' . $market['symbol'];
         $tickTypes = $this->safe_string($paramsGeneration, 'tickTypes', '24H');
         $paramsOmitted = $this->omit($paramsGeneration, 'tickTypes');
+        if ($isGenerationTwo) {
+            $marketIdRequest = $this->get_gen2_market_id($market);
+            $frames = $this->gen2_subscription('ticker', array($marketIdRequest), $paramsOmitted);
+            return Async\await($this->watch($url, $messageHash, $frames, $messageHash));
+        }
         $request = array(
             'type' => 'ticker',
-            'symbols' => array( $this->safe_string($market, 'base', '') . '_' . $this->safe_string($market, 'quote', '') ),
-            'tickTypes' => array( $tickTypes ),
+            'symbols' => array($market['base'] . '_' . $market['quote']),
+            'tickTypes' => array($tickTypes),
         );
-        if ($isGenerationTwo) {
-            $marketIdRequest = $this->getGen2MarketId($market);
-            $request = array(
-                array( 'ticket' => $this->uuid() ),
-                $this->extend(array(
-                    'type' => 'ticker',
-                    'codes' => array( $marketIdRequest ),
-                ), $paramsOmitted),
-            );
-            return Async\await($this->watch($url, $messageHash, $request, $messageHash));
-        }
         return Async\await($this->watch($url, $messageHash, $this->extend($request, $paramsOmitted), $messageHash));
+    }
+
+    public function gen2_subscription(string $type, array $codes, array $params): array {
+        return array(
+            array(
+                'ticket' => $this->uuid(),
+            ),
+            $this->extend(array(
+                'type' => $type,
+                'codes' => $codes,
+            ), $params),
+        );
     }
 
     public function watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -127,17 +133,17 @@ class bithumb extends \ccxt\async\bithumb {
          * @see https://apidocs.bithumb.com/v1.2.0/reference/%EB%B9%97%EC%8D%B8-%EA%B1%B0%EB%9E%98%EC%86%8C-%EC%A0%95%EB%B3%B4-%EC%88%98%EC%8B%A0
          * @see https://apidocs.bithumb.com/reference/%ED%98%84%EC%9E%AC%EA%B0%80-ticker
          *
-         * @param {string[]} $symbols unified $symbols of the markets to fetch tickers for
+         * @param {string[]} $symbols unified symbols of the markets to fetch tickers for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tickTypes] $generation 1 only, the tick type to subscribe to, '24H' by default (30M, 1H, 12H, 24H, MID)
-         * @param {int} [$params->generation] if you want to use the API $generation 1 or 2, default is 2
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~ indexed by $market $symbols
+         * @param {string} [$params.tickTypes] generation 1 only, the tick type to subscribe to, '24H' by default (30M, 1H, 12H, 24H, MID)
+         * @param {int} [$params.generation] if you want to use the API generation 1 or 2, default is 2
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures} indexed by market symbols
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         list($generation, $paramsGeneration) = $this->handle_option_integer_and_params($params, 'watchTickers', 'generation', 2);
-        $isGenerationTwo = ($generation === 2);
+        $isGenerationTwo = (in_array($generation, array(2, 2.0), true));
         $symbolsNormalized = $this->market_symbols($symbols, null, false, true, true);
         $symbolsLength = ($symbolsNormalized === null) ? 0 : count($symbolsNormalized);
         if ($isGenerationTwo && ($symbolsLength === 0)) {
@@ -148,9 +154,7 @@ class bithumb extends \ccxt\async\bithumb {
             $symbolsResolved = $symbolsNormalized;
         }
         $symbolsLengthDefined = count($symbolsResolved);
-        $urlsApi = $this->safe_dict($this->urls, 'api', array());
-        $wsUrls = $this->safe_dict($urlsApi, 'ws', array());
-        $url = $isGenerationTwo ? $this->safe_string($wsUrls, 'publicGen2', '') : $this->safe_string($wsUrls, 'public', '');
+        $url = $isGenerationTwo ? $this->urls['api']['ws']['publicGen2'] : $this->urls['api']['ws']['public'];
         $streamMarketIds = array();
         $messageHashes = array();
         for ($i = 0; $i < $symbolsLengthDefined; $i++) {
@@ -158,32 +162,30 @@ class bithumb extends \ccxt\async\bithumb {
             $market = $this->market($symbol);
             $streamMarketId = null;
             if ($isGenerationTwo) {
-                $streamMarketId = $this->getGen2MarketId($market);
+                $streamMarketId = $this->get_gen2_market_id($market);
             } else {
-                $streamMarketId = $this->safe_string($market, 'base', '') . '_' . $this->safe_string($market, 'quote', '');
+                $streamMarketId = $market['base'] . '_' . $market['quote'];
             }
             $streamMarketIds[] = $streamMarketId;
             $messageHashes[] = 'ticker:' . $market['symbol'];
         }
         $tickTypes = $this->safe_string($paramsGeneration, 'tickTypes', '24H');
         $paramsOmitted = $this->omit($paramsGeneration, 'tickTypes');
+        if ($isGenerationTwo) {
+            $frames = $this->gen2_subscription('ticker', $streamMarketIds, $paramsOmitted);
+            $ticker = Async\await($this->watch_multiple($url, $messageHashes, $frames, $messageHashes));
+            return $this->get_watched_tickers($ticker, $symbolsResolved);
+        }
         $message = array(
             'type' => 'ticker',
             'symbols' => $streamMarketIds,
-            'tickTypes' => array( $tickTypes ),
+            'tickTypes' => array($tickTypes),
         );
-        if ($isGenerationTwo) {
-            $message = array(
-                array( 'ticket' => $this->uuid() ),
-                $this->extend(array(
-                    'type' => 'ticker',
-                    'codes' => $streamMarketIds,
-                ), $paramsOmitted),
-            );
-        } else {
-            $message = $this->extend($message, $paramsOmitted);
-        }
-        $newTicker = Async\await($this->watch_multiple($url, $messageHashes, $message, $messageHashes));
+        $newTicker = Async\await($this->watch_multiple($url, $messageHashes, $this->extend($message, $paramsOmitted), $messageHashes));
+        return $this->get_watched_tickers($newTicker, $symbolsResolved);
+    }
+
+    public function get_watched_tickers(array $newTicker, ?array $symbolsResolved): array {
         if ($this->newUpdates) {
             $result = array();
             $newTickerSymbol = $this->safe_string($newTicker, 'symbol');
@@ -195,7 +197,7 @@ class bithumb extends \ccxt\async\bithumb {
         return $this->filter_by_array($this->tickers, 'symbol', $symbolsResolved);
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         // generation 1
         //
@@ -341,11 +343,13 @@ class bithumb extends \ccxt\async\bithumb {
         //
         $code = $this->safe_string($ticker, 'code');
         if ($code !== null) {
-            return $this->parse_ticker($this->extend($ticker, array( 'market' => $this->safe_string($ticker, 'market', $code) )), $market);
+            return $this->parse_ticker($this->extend($ticker, array(
+                'market' => $this->safe_string($ticker, 'market', $code),
+            )), $market);
         }
         $date = $this->safe_string($ticker, 'date', '');
         $time = $this->safe_string($ticker, 'time', '');
-        $kstDatetime = mb_substr($date, 0, 4 - 0) . '-' . mb_substr($date, 4, 6 - 4) . '-' . mb_substr($date, 6, 8 - 6) . 'T' . mb_substr($time, 0, 2 - 0) . ':' . mb_substr($time, 2, 4 - 2) . ':' . mb_substr($time, 4, 6 - 4);
+        $kstDatetime = mb_substr($date, 0, 4) . '-' . mb_substr($date, 4, 6 - 4) . '-' . mb_substr($date, 6, 8 - 6) . 'T' . mb_substr($time, 0, 2) . ':' . mb_substr($time, 2, 4 - 2) . ':' . mb_substr($time, 4, 6 - 4);
         // date/time are the exchange's local KST wall-clock, not UTC — shift -9h like parseWsTrade
         $timestamp = null;
         $kstTimestamp = $this->parse8601($kstDatetime);
@@ -387,46 +391,38 @@ class bithumb extends \ccxt\async\bithumb {
          * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
          * @see https://apidocs.bithumb.com/v1.2.0/reference/%EB%B9%97%EC%8D%B8-%EA%B1%B0%EB%9E%98%EC%86%8C-%EC%A0%95%EB%B3%B4-%EC%88%98%EC%8B%A0
-         * @see https://apidocs.bithumb.com/reference/%ED%98%B8%EA%B0%80-$orderbook
+         * @see https://apidocs.bithumb.com/reference/%ED%98%B8%EA%B0%80-orderbook
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->generation] if you want to use the API $generation 1 or 2, default is 2
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @param {int} [$params.generation] if you want to use the API generation 1 or 2, default is 2
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         list($generation, $paramsGeneration) = $this->handle_option_integer_and_params($params, 'watchOrderBook', 'generation', 2);
-        $isGenerationTwo = ($generation === 2);
-        $urlsApi = $this->safe_dict($this->urls, 'api', array());
-        $wsUrls = $this->safe_dict($urlsApi, 'ws', array());
-        $url = $isGenerationTwo ? $this->safe_string($wsUrls, 'publicGen2', '') : $this->safe_string($wsUrls, 'public', '');
+        $isGenerationTwo = (in_array($generation, array(2, 2.0), true));
+        $url = $isGenerationTwo ? $this->urls['api']['ws']['publicGen2'] : $this->urls['api']['ws']['public'];
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $messageHash = 'orderbook' . ':' . $symbolValue;
+        if ($isGenerationTwo) {
+            $marketIdRequest = $this->get_gen2_market_id($market);
+            $frames = $this->gen2_subscription('orderbook', array($marketIdRequest), $paramsGeneration);
+            $book = Async\await($this->watch($url, $messageHash, $frames, $messageHash));
+            return $book->limit();
+        }
         $request = array(
             'type' => 'orderbookdepth',
-            'symbols' => array( $this->safe_string($market, 'base', '') . '_' . $this->safe_string($market, 'quote', '') ),
+            'symbols' => array($market['base'] . '_' . $market['quote']),
         );
-        if ($isGenerationTwo) {
-            $marketIdRequest = $this->getGen2MarketId($market);
-            $request = array(
-                array( 'ticket' => $this->uuid() ),
-                $this->extend(array(
-                    'type' => 'orderbook',
-                    'codes' => array( $marketIdRequest ),
-                ), $paramsGeneration),
-            );
-        } else {
-            $request = $this->extend($request, $paramsGeneration);
-        }
-        $orderbook = Async\await($this->watch($url, $messageHash, $request, $messageHash));
+        $orderbook = Async\await($this->watch($url, $messageHash, $this->extend($request, $paramsGeneration), $messageHash));
         return $orderbook->limit();
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         //
         // generation 1
         //
@@ -485,7 +481,7 @@ class bithumb extends \ccxt\async\bithumb {
             if ($timestampStr === null) {
                 return;
             }
-            $legacyTimestamp = $this->parse_to_int(mb_substr($timestampStr, 0, 13 - 0));
+            $legacyTimestamp = $this->parse_to_int(mb_substr($timestampStr, 0, 13));
             if (!(is_array($this->orderbooks) && array_key_exists($legacySymbol ?? '', $this->orderbooks))) {
                 $ob = $this->order_book();
                 $ob['symbol'] = $legacySymbol;
@@ -514,7 +510,7 @@ class bithumb extends \ccxt\async\bithumb {
         $gen2TimestampStr = $this->safe_string_2($message, 'timestamp', 'datetime');
         $timestamp = $this->milliseconds();
         if ($gen2TimestampStr !== null) {
-            $timestamp = $this->parse_to_int(mb_substr($gen2TimestampStr, 0, 13 - 0));
+            $timestamp = $this->parse_to_int(mb_substr($gen2TimestampStr, 0, 13));
         }
         $bidsSnapshot = array();
         $asksSnapshot = array();
@@ -525,19 +521,22 @@ class bithumb extends \ccxt\async\bithumb {
             $askPrice = $this->safe_number($entry, 'ask_price');
             $askSize = $this->safe_number($entry, 'ask_size');
             if (($bidPrice !== null) && ($bidSize !== null)) {
-                $bidsSnapshot[] = array( $bidPrice, $bidSize );
+                $bidsSnapshot[] = array($bidPrice, $bidSize);
             }
             if (($askPrice !== null) && ($askSize !== null)) {
-                $asksSnapshot[] = array( $askPrice, $askSize );
+                $asksSnapshot[] = array($askPrice, $askSize);
             }
         }
-        $snapshot = $this->parse_order_book(array( 'bids' => $bidsSnapshot, 'asks' => $asksSnapshot ), $symbol, $timestamp);
+        $snapshot = $this->parse_order_book(array(
+            'bids' => $bidsSnapshot,
+            'asks' => $asksSnapshot,
+        ), $symbol, $timestamp);
         $orderbook->reset($snapshot);
         $messageHash = 'orderbook' . ':' . $symbol;
         $client->resolve($orderbook, $messageHash);
     }
 
-    public function handle_book_delta(mixed $orderbook, mixed $delta) {
+    public function handle_book_delta(mixed $orderbook, mixed $delta): void {
         //
         //    {
         //        symbol: "ETH_BTC",
@@ -563,54 +562,50 @@ class bithumb extends \ccxt\async\bithumb {
 
     private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent $trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://apidocs.bithumb.com/v1.2.0/reference/%EB%B9%97%EC%8D%B8-%EA%B1%B0%EB%9E%98%EC%86%8C-%EC%A0%95%EB%B3%B4-%EC%88%98%EC%8B%A0
          * @see https://apidocs.bithumb.com/reference/%EC%B2%B4%EA%B2%B0-trade
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->generation] if you want to use the API $generation 1 or 2, default is 2
-         * @return {array[]} a list of {@link https://github.com/ccxt/ccxt/wiki/Manual#public-$trades trade structures}
+         * @param {int} [$params.generation] if you want to use the API generation 1 or 2, default is 2
+         * @return {array[]} a list of {@link https://github.com/ccxt/ccxt/wiki/Manual#public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         list($generation, $paramsGeneration) = $this->handle_option_integer_and_params($params, 'watchTrades', 'generation', 2);
-        $isGenerationTwo = ($generation === 2);
-        $urlsApi = $this->safe_dict($this->urls, 'api', array());
-        $wsUrls = $this->safe_dict($urlsApi, 'ws', array());
-        $url = $isGenerationTwo ? $this->safe_string($wsUrls, 'publicGen2', '') : $this->safe_string($wsUrls, 'public', '');
+        $isGenerationTwo = (in_array($generation, array(2, 2.0), true));
+        $url = $isGenerationTwo ? $this->urls['api']['ws']['publicGen2'] : $this->urls['api']['ws']['public'];
         $market = $this->market($symbol);
-        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $symbolValue = $market['symbol'];
         $messageHash = 'trade:' . $symbolValue;
-        $request = array(
-            'type' => 'transaction',
-            'symbols' => array( $this->safe_string($market, 'base', '') . '_' . $this->safe_string($market, 'quote', '') ),
-        );
-        if ($isGenerationTwo) {
-            $marketIdRequest = $this->getGen2MarketId($market);
-            $request = array(
-                array( 'ticket' => $this->uuid() ),
-                $this->extend(array(
-                    'type' => 'trade',
-                    'codes' => array( $marketIdRequest ),
-                ), $paramsGeneration),
-            );
-        } else {
-            $request = $this->extend($request, $paramsGeneration);
-        }
-        $trades = Async\await($this->watch($url, $messageHash, $request, $messageHash));
         $limitResolved = $limit;
-        if ($this->newUpdates) {
-            $limitResolved = $trades->getLimit($symbolValue, $limit);
+        if ($isGenerationTwo) {
+            $marketIdRequest = $this->get_gen2_market_id($market);
+            $frames = $this->gen2_subscription('trade', array($marketIdRequest), $paramsGeneration);
+            $trades = Async\await($this->watch($url, $messageHash, $frames, $messageHash));
+            if ($this->newUpdates) {
+                $limitResolved = $trades->getLimit($symbolValue, $limit);
+            }
+            return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
+        } else {
+            $request = array(
+                'type' => 'transaction',
+                'symbols' => array($market['base'] . '_' . $market['quote']),
+            );
+            $trades = Async\await($this->watch($url, $messageHash, $this->extend($request, $paramsGeneration), $messageHash));
+            if ($this->newUpdates) {
+                $limitResolved = $trades->getLimit($symbolValue, $limit);
+            }
+            return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
         }
-        return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
-    public function handle_trades(Client $client, array $message) {
+    public function handle_trades(Client $client, array $message): void {
         //
         // generation 1
         //
@@ -651,7 +646,7 @@ class bithumb extends \ccxt\async\bithumb {
         //     }
         //
         $content = $this->safe_dict($message, 'content');
-        $rawTrades = $this->safe_list($content, 'list', array( $message ));
+        $rawTrades = $this->safe_list($content, 'list', array($message));
         for ($i = 0; $i < count($rawTrades); $i++) {
             $rawTrade = $rawTrades[$i];
             $marketId = $this->safe_string_2($rawTrade, 'symbol', 'code');
@@ -731,6 +726,7 @@ class bithumb extends \ccxt\async\bithumb {
             $timestamp = $kstTimestamp - 32400000;
         }
         $sideId = $this->safe_string($trade, 'buySellGb');
+        $side = ($sideId === '1') ? 'buy' : 'sell';
         return $this->safe_trade(array(
             'id' => null,
             'info' => $trade,
@@ -739,7 +735,7 @@ class bithumb extends \ccxt\async\bithumb {
             'symbol' => $this->safe_symbol($marketId, $market, '_'),
             'order' => null,
             'type' => null,
-            'side' => ($sideId === '1') ? 'buy' : 'sell',
+            'side' => $side,
             'takerOrMaker' => null,
             'price' => $this->safe_string($trade, 'contPrice'),
             'amount' => $this->safe_string($trade, 'contQty'),
@@ -759,16 +755,14 @@ class bithumb extends \ccxt\async\bithumb {
         if ($error !== null) {
             $errorName = $this->safe_string($error, 'name', 'Error');
             $errorMessage = $this->safe_string($error, 'message', '');
-            $addedMessage = null;
-            if ((strlen($errorMessage) > 0)) {
-                $addedMessage = (' ' . $errorMessage);
-            } else {
-                $addedMessage = '';
+            $addedMessage = '';
+            if (mb_strlen($errorMessage) > 0) {
+                $addedMessage = ' ' . $errorMessage;
             }
             $client->reject(new ExchangeError($this->id . ' websocket error ' . $errorName . $addedMessage));
             return false;
         }
-        if (!(is_array($message) && array_key_exists('status' ?? '', $message))) {
+        if (!(is_array($message) && array_key_exists('status', $message))) {
             return true;
         }
         $errorCode = $this->safe_string($message, 'status');
@@ -777,7 +771,7 @@ class bithumb extends \ccxt\async\bithumb {
                 return true;
             }
             if ($errorCode !== '0000') {
-                $msg = $this->safe_string($message, 'resmsg');
+                $msg = $this->safe_string($message, 'resmsg', '');
                 throw new ExchangeError($this->id . ' ' . $msg);
             }
             return true;
@@ -793,32 +787,32 @@ class bithumb extends \ccxt\async\bithumb {
 
     private function do_watch_balance($params = array()) {
         /**
-         * watch $balance and get the amount of funds available for trading or funds locked in orders
+         * watch balance and get the amount of funds available for trading or funds locked in orders
          *
          * @see https://apidocs.bithumb.com/v2.1.5/reference/%EB%82%B4-%EC%9E%90%EC%82%B0-myasset
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->generation] *only $generation 2 is supported* if you want to use the API $generation 1 or 2, default is 2
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$balance-structure $balance structure~
+         * @param {int} [$params.generation] *only generation 2 is supported* if you want to use the API generation 1 or 2, default is 2
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         list($generation) = $this->handle_option_integer_and_params($params, 'watchBalance', 'generation', 2);
-        if ($generation !== 2) {
+        if (!in_array($generation, array(2, 2.0), true)) {
             throw new BadRequest($this->id . ' watchBalance() is only supported for the generation 2 API');
         }
         Async\await($this->authenticate());
-        $urlsApi = $this->safe_dict($this->urls, 'api', array());
-        $wsUrls = $this->safe_dict($urlsApi, 'ws', array());
-        $url = $this->safe_string($wsUrls, 'privateGen2', '');
+        $url = $this->urls['api']['ws']['privateGen2'];
         $messageHash = 'myAsset';
-        $request = $this->build_gen2_subscription_request($messageHash, array( 'type' => $messageHash ));
+        $request = $this->build_gen2_subscription_request($messageHash, array(
+            'type' => $messageHash,
+        ));
         $balance = Async\await($this->watch($url, $messageHash, $request, $messageHash));
         return $balance;
     }
 
-    public function handle_balance(Client $client, array $message) {
+    public function handle_balance(Client $client, array $message): void {
         //
         //    {
         //        "type": "myAsset",
@@ -862,11 +856,11 @@ class bithumb extends \ccxt\async\bithumb {
         /**
          * @ignore
          * builds the SUBSCRIBE frame for the generation 2 private socket - the venue replaces
-         * the socket's whole $subscription list with every SUBSCRIBE frame, so the frame always carries the
+         * the socket's whole subscription list with every SUBSCRIBE frame, so the frame always carries the
          * union of everything subscribed so far, otherwise a second stream (e.g. watchOrders after
          * watchBalance) would silently cancel the first one
-         * @param {string} $subscriptionType the venue $subscription type ('myAsset' / 'myOrder')
-         * @param {array} $subscription the $subscription entry for that type
+         * @param {string} $subscriptionType the venue subscription type ('myAsset' / 'myOrder')
+         * @param {array} $subscription the subscription entry for that type
          * @return {array[]} the SUBSCRIBE frame to send
          */
         $wsOptions = $this->safe_dict($this->options, 'ws', array());
@@ -875,9 +869,11 @@ class bithumb extends \ccxt\async\bithumb {
         $wsOptions['gen2Subscriptions'] = $subscriptions;
         $this->options['ws'] = $wsOptions;
         $request = array(
-            array( 'ticket' => 'ccxt' ),
+            array(
+                'ticket' => 'ccxt',
+            ),
         );
-        $keys = is_array($subscriptions) ? array_keys($subscriptions) : array();
+        $keys = (is_array($subscriptions) ? array_keys($subscriptions) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $request[] = $subscriptions[$keys[$i]];
         }
@@ -885,6 +881,10 @@ class bithumb extends \ccxt\async\bithumb {
     }
 
     public function authenticate($params = array()): PromiseInterface {
+        return Async\async(self::do_authenticate(...))($params);
+    }
+
+    private function do_authenticate($params = array()) {
         $this->check_required_credentials();
         $wsOptions = $this->safe_dict($this->options, 'ws', array());
         $authenticated = $this->safe_string($wsOptions, 'token');
@@ -903,9 +903,7 @@ class bithumb extends \ccxt\async\bithumb {
             );
             $this->options['ws'] = $wsOptions;
         }
-        $urlsApi = $this->safe_dict($this->urls, 'api', array());
-        $wsUrls = $this->safe_dict($urlsApi, 'ws', array());
-        $url = $this->safe_string($wsUrls, 'privateGen2', '');
+        $url = $this->urls['api']['ws']['privateGen2'];
         $client = $this->client($url);
         return $client;
     }
@@ -916,37 +914,38 @@ class bithumb extends \ccxt\async\bithumb {
 
     private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches information on multiple $orders made by the user
+         * watches information on multiple orders made by the user
          *
          * @see https://apidocs.bithumb.com/v2.1.5/reference/%EB%82%B4-%EC%A3%BC%EB%AC%B8-%EB%B0%8F-%EC%B2%B4%EA%B2%B0-myorder
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified market symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string[]} [$params->codes] $market $codes to filter $orders
-         * @param {int} [$params->generation] *only $generation 2 is supported* if you want to use the API $generation 1 or 2, default is 2
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string[]} [$params.codes] market codes to filter orders
+         * @param {int} [$params.generation] *only generation 2 is supported* if you want to use the API generation 1 or 2, default is 2
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         list($generation) = $this->handle_option_integer_and_params($params, 'watchOrders', 'generation', 2);
-        if ($generation !== 2) {
+        if (!in_array($generation, array(2, 2.0), true)) {
             throw new BadRequest($this->id . ' watchOrders() is only supported for the generation 2 API');
         }
         Async\await($this->authenticate());
-        $urlsApi = $this->safe_dict($this->urls, 'api', array());
-        $wsUrls = $this->safe_dict($urlsApi, 'ws', array());
-        $url = $this->safe_string($wsUrls, 'privateGen2', '');
+        $url = $this->urls['api']['ws']['privateGen2'];
         $messageHash = 'myOrder';
         $codes = $this->safe_list($params, 'codes', array());
-        $request = $this->build_gen2_subscription_request($messageHash, array( 'type' => $messageHash, 'codes' => $codes ));
+        $request = $this->build_gen2_subscription_request($messageHash, array(
+            'type' => $messageHash,
+            'codes' => $codes,
+        ));
         $symbolResolved = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbolResolved = $this->safe_string($market, 'symbol');
-            $messageHash = $messageHash . ':' . $this->safe_string($market, 'symbol', '');
+            $symbolResolved = $market['symbol'];
+            $messageHash = $messageHash . ':' . $market['symbol'];
         }
         $orders = Async\await($this->watch($url, $messageHash, $request, $messageHash));
         $limitResolved = $limit;
@@ -956,7 +955,7 @@ class bithumb extends \ccxt\async\bithumb {
         return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved, true);
     }
 
-    public function handle_orders(Client $client, array $message) {
+    public function handle_orders(Client $client, array $message): void {
         //
         //    {
         //        "type": "myOrder",
@@ -1088,7 +1087,7 @@ class bithumb extends \ccxt\async\bithumb {
         ), $market);
     }
 
-    public function handle_text_message(Client $client, string $message) {
+    public function handle_text_message(Client $client, string $message): void {
         $content = strtolower($message);
         if ($content === 'pong') {
             $this->handle_pong($client, $message);
@@ -1097,17 +1096,17 @@ class bithumb extends \ccxt\async\bithumb {
         }
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         $status = $this->safe_string($message, 'status');
         if ($status === 'UP') {
             $this->handle_pong($client, $message);
             return;
         }
-        if ((is_array($message) && array_key_exists('pong' ?? '', $message)) || (is_array($message) && array_key_exists('PINGPONG' ?? '', $message))) {
+        if ((is_array($message) && array_key_exists('pong', $message)) || (is_array($message) && array_key_exists('PINGPONG', $message))) {
             $this->handle_pong($client, $message);
             return;
         }
-        if (is_array($message) && array_key_exists('ping' ?? '', $message)) {
+        if (is_array($message) && array_key_exists('ping', $message)) {
             $this->handle_ping($client, $message);
             return;
         }
@@ -1115,20 +1114,16 @@ class bithumb extends \ccxt\async\bithumb {
             return;
         }
         $topic = $this->safe_string($message, 'type');
-        if ($topic !== null) {
-            $methods = array(
-                'ticker' => array($this, 'handle_ticker'),
-                'orderbookdepth' => array($this, 'handle_order_book'),
-                'orderbook' => array($this, 'handle_order_book'),
-                'transaction' => array($this, 'handle_trades'),
-                'trade' => array($this, 'handle_trades'),
-                'myAsset' => array($this, 'handle_balance'),
-                'myOrder' => array($this, 'handle_orders'),
-            );
-            $method = $this->safe_value($methods, $topic);
-            if ($method !== null) {
-                $method($client, $message);
-            }
+        if ($topic === 'ticker') {
+            $this->handle_ticker($client, $message);
+        } elseif (($topic === 'orderbookdepth') || ($topic === 'orderbook')) {
+            $this->handle_order_book($client, $message);
+        } elseif (($topic === 'transaction') || ($topic === 'trade')) {
+            $this->handle_trades($client, $message);
+        } elseif ($topic === 'myAsset') {
+            $this->handle_balance($client, $message);
+        } elseif ($topic === 'myOrder') {
+            $this->handle_orders($client, $message);
         }
     }
 }

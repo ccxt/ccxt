@@ -3,6 +3,787 @@
     "skipKeys": [],
     "options": {},
     "methods": {
+        "fetchMarkets": [
+            {
+                "description": "one live and one expired instrument, the expired one is inactive although the venue keeps tradeable true",
+                "method": "fetchMarkets",
+                "input": [],
+                "httpResponse": {
+                    "result": "success",
+                    "instruments": [
+                        {
+                            "symbol": "PF_XBTUSD",
+                            "type": "flexible_futures",
+                            "tickSize": 1,
+                            "contractSize": 1,
+                            "tradeable": true,
+                            "impactMidSize": 0.17,
+                            "maxPositionSize": 1600,
+                            "openingDate": "2022-03-22T13:15:36Z",
+                            "marginLevels": [
+                                {
+                                    "numNonContractUnits": 0,
+                                    "initialMargin": 0.01,
+                                    "maintenanceMargin": 0.005
+                                },
+                                {
+                                    "numNonContractUnits": 1000000,
+                                    "initialMargin": 0.02,
+                                    "maintenanceMargin": 0.01
+                                },
+                                {
+                                    "numNonContractUnits": 3000000,
+                                    "initialMargin": 0.04,
+                                    "maintenanceMargin": 0.02
+                                },
+                                {
+                                    "numNonContractUnits": 5000000,
+                                    "initialMargin": 0.05,
+                                    "maintenanceMargin": 0.025
+                                },
+                                {
+                                    "numNonContractUnits": 10000000,
+                                    "initialMargin": 0.1,
+                                    "maintenanceMargin": 0.05
+                                },
+                                {
+                                    "numNonContractUnits": 30000000,
+                                    "initialMargin": 0.2,
+                                    "maintenanceMargin": 0.1
+                                },
+                                {
+                                    "numNonContractUnits": 50000000,
+                                    "initialMargin": 0.3,
+                                    "maintenanceMargin": 0.15
+                                },
+                                {
+                                    "numNonContractUnits": 150000000,
+                                    "initialMargin": 0.5,
+                                    "maintenanceMargin": 0.25
+                                }
+                            ],
+                            "fundingRateCoefficient": 8,
+                            "maxRelativeFundingRate": 0.005,
+                            "isin": "GB00BQ84JX13",
+                            "contractValueTradePrecision": 4,
+                            "postOnly": false,
+                            "suspended": false,
+                            "mtf": true,
+                            "platformsPermitted": [
+                                "beaufort_fiduciaries",
+                                "dlt",
+                                "dlt_onboarding",
+                                "europa",
+                                "europa_crypto",
+                                "mtf",
+                                "payward_digital_solutions"
+                            ],
+                            "countriesBanned": [],
+                            "base": "BTC",
+                            "quote": "USD",
+                            "pair": "BTC:USD",
+                            "retailMarginLevels": [
+                                {
+                                    "numNonContractUnits": 0,
+                                    "initialMargin": 0.01,
+                                    "maintenanceMargin": 0.005
+                                },
+                                {
+                                    "numNonContractUnits": 1000000,
+                                    "initialMargin": 0.02,
+                                    "maintenanceMargin": 0.01
+                                },
+                                {
+                                    "numNonContractUnits": 3000000,
+                                    "initialMargin": 0.04,
+                                    "maintenanceMargin": 0.02
+                                },
+                                {
+                                    "numNonContractUnits": 5000000,
+                                    "initialMargin": 0.05,
+                                    "maintenanceMargin": 0.025
+                                },
+                                {
+                                    "numNonContractUnits": 10000000,
+                                    "initialMargin": 0.1,
+                                    "maintenanceMargin": 0.05
+                                },
+                                {
+                                    "numNonContractUnits": 30000000,
+                                    "initialMargin": 0.2,
+                                    "maintenanceMargin": 0.1
+                                },
+                                {
+                                    "numNonContractUnits": 50000000,
+                                    "initialMargin": 0.3,
+                                    "maintenanceMargin": 0.15
+                                },
+                                {
+                                    "numNonContractUnits": 150000000,
+                                    "initialMargin": 0.5,
+                                    "maintenanceMargin": 0.25
+                                }
+                            ],
+                            "marginSchedules": {
+                                "europa": {
+                                    "retail": [
+                                        {
+                                            "numNonContractUnits": 0,
+                                            "initialMargin": 0.1,
+                                            "maintenanceMargin": 0.05
+                                        },
+                                        {
+                                            "numNonContractUnits": 30000000,
+                                            "initialMargin": 0.2,
+                                            "maintenanceMargin": 0.1
+                                        },
+                                        {
+                                            "numNonContractUnits": 50000000,
+                                            "initialMargin": 0.3,
+                                            "maintenanceMargin": 0.15
+                                        },
+                                        {
+                                            "numNonContractUnits": 150000000,
+                                            "initialMargin": 0.5,
+                                            "maintenanceMargin": 0.25
+                                        }
+                                    ],
+                                    "professional": [
+                                        {
+                                            "numNonContractUnits": 0,
+                                            "initialMargin": 0.1,
+                                            "maintenanceMargin": 0.05
+                                        },
+                                        {
+                                            "numNonContractUnits": 30000000,
+                                            "initialMargin": 0.2,
+                                            "maintenanceMargin": 0.1
+                                        },
+                                        {
+                                            "numNonContractUnits": 50000000,
+                                            "initialMargin": 0.3,
+                                            "maintenanceMargin": 0.15
+                                        },
+                                        {
+                                            "numNonContractUnits": 150000000,
+                                            "initialMargin": 0.5,
+                                            "maintenanceMargin": 0.25
+                                        }
+                                    ]
+                                },
+                                "europa_crypto": {
+                                    "retail": [
+                                        {
+                                            "numNonContractUnits": 0,
+                                            "initialMargin": 0.1,
+                                            "maintenanceMargin": 0.05
+                                        },
+                                        {
+                                            "numNonContractUnits": 30000000,
+                                            "initialMargin": 0.2,
+                                            "maintenanceMargin": 0.1
+                                        },
+                                        {
+                                            "numNonContractUnits": 50000000,
+                                            "initialMargin": 0.3,
+                                            "maintenanceMargin": 0.15
+                                        },
+                                        {
+                                            "numNonContractUnits": 150000000,
+                                            "initialMargin": 0.5,
+                                            "maintenanceMargin": 0.25
+                                        }
+                                    ],
+                                    "professional": [
+                                        {
+                                            "numNonContractUnits": 0,
+                                            "initialMargin": 0.1,
+                                            "maintenanceMargin": 0.05
+                                        },
+                                        {
+                                            "numNonContractUnits": 30000000,
+                                            "initialMargin": 0.2,
+                                            "maintenanceMargin": 0.1
+                                        },
+                                        {
+                                            "numNonContractUnits": 50000000,
+                                            "initialMargin": 0.3,
+                                            "maintenanceMargin": 0.15
+                                        },
+                                        {
+                                            "numNonContractUnits": 150000000,
+                                            "initialMargin": 0.5,
+                                            "maintenanceMargin": 0.25
+                                        }
+                                    ]
+                                },
+                                "dlt": {
+                                    "retail": [
+                                        {
+                                            "numNonContractUnits": 0,
+                                            "initialMargin": 0.5,
+                                            "maintenanceMargin": 0.25
+                                        }
+                                    ],
+                                    "professional": [
+                                        {
+                                            "numNonContractUnits": 0,
+                                            "initialMargin": 0.02,
+                                            "maintenanceMargin": 0.01
+                                        },
+                                        {
+                                            "numNonContractUnits": 2000000,
+                                            "initialMargin": 0.04,
+                                            "maintenanceMargin": 0.02
+                                        },
+                                        {
+                                            "numNonContractUnits": 5000000,
+                                            "initialMargin": 0.05,
+                                            "maintenanceMargin": 0.025
+                                        },
+                                        {
+                                            "numNonContractUnits": 10000000,
+                                            "initialMargin": 0.1,
+                                            "maintenanceMargin": 0.05
+                                        },
+                                        {
+                                            "numNonContractUnits": 30000000,
+                                            "initialMargin": 0.2,
+                                            "maintenanceMargin": 0.1
+                                        },
+                                        {
+                                            "numNonContractUnits": 50000000,
+                                            "initialMargin": 0.3,
+                                            "maintenanceMargin": 0.15
+                                        },
+                                        {
+                                            "numNonContractUnits": 150000000,
+                                            "initialMargin": 0.5,
+                                            "maintenanceMargin": 0.25
+                                        }
+                                    ]
+                                },
+                                "dlt_onboarding": {
+                                    "retail": [
+                                        {
+                                            "numNonContractUnits": 0,
+                                            "initialMargin": 0.5,
+                                            "maintenanceMargin": 0.25
+                                        }
+                                    ],
+                                    "professional": [
+                                        {
+                                            "numNonContractUnits": 0,
+                                            "initialMargin": 0.02,
+                                            "maintenanceMargin": 0.01
+                                        },
+                                        {
+                                            "numNonContractUnits": 2000000,
+                                            "initialMargin": 0.04,
+                                            "maintenanceMargin": 0.02
+                                        },
+                                        {
+                                            "numNonContractUnits": 5000000,
+                                            "initialMargin": 0.05,
+                                            "maintenanceMargin": 0.025
+                                        },
+                                        {
+                                            "numNonContractUnits": 10000000,
+                                            "initialMargin": 0.1,
+                                            "maintenanceMargin": 0.05
+                                        },
+                                        {
+                                            "numNonContractUnits": 30000000,
+                                            "initialMargin": 0.2,
+                                            "maintenanceMargin": 0.1
+                                        },
+                                        {
+                                            "numNonContractUnits": 50000000,
+                                            "initialMargin": 0.3,
+                                            "maintenanceMargin": 0.15
+                                        },
+                                        {
+                                            "numNonContractUnits": 150000000,
+                                            "initialMargin": 0.5,
+                                            "maintenanceMargin": 0.25
+                                        }
+                                    ]
+                                }
+                            },
+                            "category": "Layer 1",
+                            "tags": [],
+                            "rebateLevels": {},
+                            "tradfi": false,
+                            "isExpired": false
+                        },
+                        {
+                            "symbol": "FI_XBTUSD_171103",
+                            "type": "futures_inverse",
+                            "underlying": "rr_xbtusd",
+                            "lastTradingTime": "2017-11-03T16:00:00Z",
+                            "tickSize": 1,
+                            "contractSize": 1,
+                            "tradeable": true,
+                            "openingDate": "2017-10-20T17:41:47Z",
+                            "marginLevels": [],
+                            "contractValueTradePrecision": 0,
+                            "postOnly": false,
+                            "suspended": true,
+                            "mtf": false,
+                            "platformsPermitted": [],
+                            "countriesBanned": [],
+                            "base": "BTC",
+                            "quote": "USD",
+                            "pair": "BTC:USD",
+                            "retailMarginLevels": [],
+                            "marginSchedules": {},
+                            "tags": [],
+                            "rebateLevels": {},
+                            "tradfi": false,
+                            "isExpired": true
+                        }
+                    ],
+                    "serverTime": "2026-12-20T13:00:00.000Z"
+                },
+                "parsedResponse": [
+                    {
+                        "id": "PF_XBTUSD",
+                        "symbol": "BTC/USD:USD",
+                        "base": "BTC",
+                        "quote": "USD",
+                        "settle": "USD",
+                        "baseId": "XBT",
+                        "quoteId": "usd",
+                        "settleId": "usd",
+                        "type": "swap",
+                        "spot": false,
+                        "margin": false,
+                        "swap": true,
+                        "future": false,
+                        "option": false,
+                        "index": false,
+                        "active": true,
+                        "contract": true,
+                        "linear": true,
+                        "inverse": false,
+                        "contractSize": 1,
+                        "taker": 0.0005,
+                        "maker": 0.0002,
+                        "maintenanceMarginRate": null,
+                        "expiry": null,
+                        "expiryDatetime": null,
+                        "strike": null,
+                        "optionType": null,
+                        "precision": {
+                            "amount": 0.0001,
+                            "price": 1
+                        },
+                        "limits": {
+                            "leverage": {
+                                "min": null,
+                                "max": null
+                            },
+                            "amount": {
+                                "min": null,
+                                "max": 1600
+                            },
+                            "price": {
+                                "min": null,
+                                "max": null
+                            },
+                            "cost": {
+                                "min": null,
+                                "max": null
+                            }
+                        },
+                        "created": 1647954936000,
+                        "info": {
+                            "symbol": "PF_XBTUSD",
+                            "type": "flexible_futures",
+                            "tickSize": 1,
+                            "contractSize": 1,
+                            "tradeable": true,
+                            "impactMidSize": 0.17,
+                            "maxPositionSize": 1600,
+                            "openingDate": "2022-03-22T13:15:36Z",
+                            "marginLevels": [
+                                {
+                                    "numNonContractUnits": 0,
+                                    "initialMargin": 0.01,
+                                    "maintenanceMargin": 0.005
+                                },
+                                {
+                                    "numNonContractUnits": 1000000,
+                                    "initialMargin": 0.02,
+                                    "maintenanceMargin": 0.01
+                                },
+                                {
+                                    "numNonContractUnits": 3000000,
+                                    "initialMargin": 0.04,
+                                    "maintenanceMargin": 0.02
+                                },
+                                {
+                                    "numNonContractUnits": 5000000,
+                                    "initialMargin": 0.05,
+                                    "maintenanceMargin": 0.025
+                                },
+                                {
+                                    "numNonContractUnits": 10000000,
+                                    "initialMargin": 0.1,
+                                    "maintenanceMargin": 0.05
+                                },
+                                {
+                                    "numNonContractUnits": 30000000,
+                                    "initialMargin": 0.2,
+                                    "maintenanceMargin": 0.1
+                                },
+                                {
+                                    "numNonContractUnits": 50000000,
+                                    "initialMargin": 0.3,
+                                    "maintenanceMargin": 0.15
+                                },
+                                {
+                                    "numNonContractUnits": 150000000,
+                                    "initialMargin": 0.5,
+                                    "maintenanceMargin": 0.25
+                                }
+                            ],
+                            "fundingRateCoefficient": 8,
+                            "maxRelativeFundingRate": 0.005,
+                            "isin": "GB00BQ84JX13",
+                            "contractValueTradePrecision": 4,
+                            "postOnly": false,
+                            "suspended": false,
+                            "mtf": true,
+                            "platformsPermitted": [
+                                "beaufort_fiduciaries",
+                                "dlt",
+                                "dlt_onboarding",
+                                "europa",
+                                "europa_crypto",
+                                "mtf",
+                                "payward_digital_solutions"
+                            ],
+                            "countriesBanned": [],
+                            "base": "BTC",
+                            "quote": "USD",
+                            "pair": "BTC:USD",
+                            "retailMarginLevels": [
+                                {
+                                    "numNonContractUnits": 0,
+                                    "initialMargin": 0.01,
+                                    "maintenanceMargin": 0.005
+                                },
+                                {
+                                    "numNonContractUnits": 1000000,
+                                    "initialMargin": 0.02,
+                                    "maintenanceMargin": 0.01
+                                },
+                                {
+                                    "numNonContractUnits": 3000000,
+                                    "initialMargin": 0.04,
+                                    "maintenanceMargin": 0.02
+                                },
+                                {
+                                    "numNonContractUnits": 5000000,
+                                    "initialMargin": 0.05,
+                                    "maintenanceMargin": 0.025
+                                },
+                                {
+                                    "numNonContractUnits": 10000000,
+                                    "initialMargin": 0.1,
+                                    "maintenanceMargin": 0.05
+                                },
+                                {
+                                    "numNonContractUnits": 30000000,
+                                    "initialMargin": 0.2,
+                                    "maintenanceMargin": 0.1
+                                },
+                                {
+                                    "numNonContractUnits": 50000000,
+                                    "initialMargin": 0.3,
+                                    "maintenanceMargin": 0.15
+                                },
+                                {
+                                    "numNonContractUnits": 150000000,
+                                    "initialMargin": 0.5,
+                                    "maintenanceMargin": 0.25
+                                }
+                            ],
+                            "marginSchedules": {
+                                "europa": {
+                                    "retail": [
+                                        {
+                                            "numNonContractUnits": 0,
+                                            "initialMargin": 0.1,
+                                            "maintenanceMargin": 0.05
+                                        },
+                                        {
+                                            "numNonContractUnits": 30000000,
+                                            "initialMargin": 0.2,
+                                            "maintenanceMargin": 0.1
+                                        },
+                                        {
+                                            "numNonContractUnits": 50000000,
+                                            "initialMargin": 0.3,
+                                            "maintenanceMargin": 0.15
+                                        },
+                                        {
+                                            "numNonContractUnits": 150000000,
+                                            "initialMargin": 0.5,
+                                            "maintenanceMargin": 0.25
+                                        }
+                                    ],
+                                    "professional": [
+                                        {
+                                            "numNonContractUnits": 0,
+                                            "initialMargin": 0.1,
+                                            "maintenanceMargin": 0.05
+                                        },
+                                        {
+                                            "numNonContractUnits": 30000000,
+                                            "initialMargin": 0.2,
+                                            "maintenanceMargin": 0.1
+                                        },
+                                        {
+                                            "numNonContractUnits": 50000000,
+                                            "initialMargin": 0.3,
+                                            "maintenanceMargin": 0.15
+                                        },
+                                        {
+                                            "numNonContractUnits": 150000000,
+                                            "initialMargin": 0.5,
+                                            "maintenanceMargin": 0.25
+                                        }
+                                    ]
+                                },
+                                "europa_crypto": {
+                                    "retail": [
+                                        {
+                                            "numNonContractUnits": 0,
+                                            "initialMargin": 0.1,
+                                            "maintenanceMargin": 0.05
+                                        },
+                                        {
+                                            "numNonContractUnits": 30000000,
+                                            "initialMargin": 0.2,
+                                            "maintenanceMargin": 0.1
+                                        },
+                                        {
+                                            "numNonContractUnits": 50000000,
+                                            "initialMargin": 0.3,
+                                            "maintenanceMargin": 0.15
+                                        },
+                                        {
+                                            "numNonContractUnits": 150000000,
+                                            "initialMargin": 0.5,
+                                            "maintenanceMargin": 0.25
+                                        }
+                                    ],
+                                    "professional": [
+                                        {
+                                            "numNonContractUnits": 0,
+                                            "initialMargin": 0.1,
+                                            "maintenanceMargin": 0.05
+                                        },
+                                        {
+                                            "numNonContractUnits": 30000000,
+                                            "initialMargin": 0.2,
+                                            "maintenanceMargin": 0.1
+                                        },
+                                        {
+                                            "numNonContractUnits": 50000000,
+                                            "initialMargin": 0.3,
+                                            "maintenanceMargin": 0.15
+                                        },
+                                        {
+                                            "numNonContractUnits": 150000000,
+                                            "initialMargin": 0.5,
+                                            "maintenanceMargin": 0.25
+                                        }
+                                    ]
+                                },
+                                "dlt": {
+                                    "retail": [
+                                        {
+                                            "numNonContractUnits": 0,
+                                            "initialMargin": 0.5,
+                                            "maintenanceMargin": 0.25
+                                        }
+                                    ],
+                                    "professional": [
+                                        {
+                                            "numNonContractUnits": 0,
+                                            "initialMargin": 0.02,
+                                            "maintenanceMargin": 0.01
+                                        },
+                                        {
+                                            "numNonContractUnits": 2000000,
+                                            "initialMargin": 0.04,
+                                            "maintenanceMargin": 0.02
+                                        },
+                                        {
+                                            "numNonContractUnits": 5000000,
+                                            "initialMargin": 0.05,
+                                            "maintenanceMargin": 0.025
+                                        },
+                                        {
+                                            "numNonContractUnits": 10000000,
+                                            "initialMargin": 0.1,
+                                            "maintenanceMargin": 0.05
+                                        },
+                                        {
+                                            "numNonContractUnits": 30000000,
+                                            "initialMargin": 0.2,
+                                            "maintenanceMargin": 0.1
+                                        },
+                                        {
+                                            "numNonContractUnits": 50000000,
+                                            "initialMargin": 0.3,
+                                            "maintenanceMargin": 0.15
+                                        },
+                                        {
+                                            "numNonContractUnits": 150000000,
+                                            "initialMargin": 0.5,
+                                            "maintenanceMargin": 0.25
+                                        }
+                                    ]
+                                },
+                                "dlt_onboarding": {
+                                    "retail": [
+                                        {
+                                            "numNonContractUnits": 0,
+                                            "initialMargin": 0.5,
+                                            "maintenanceMargin": 0.25
+                                        }
+                                    ],
+                                    "professional": [
+                                        {
+                                            "numNonContractUnits": 0,
+                                            "initialMargin": 0.02,
+                                            "maintenanceMargin": 0.01
+                                        },
+                                        {
+                                            "numNonContractUnits": 2000000,
+                                            "initialMargin": 0.04,
+                                            "maintenanceMargin": 0.02
+                                        },
+                                        {
+                                            "numNonContractUnits": 5000000,
+                                            "initialMargin": 0.05,
+                                            "maintenanceMargin": 0.025
+                                        },
+                                        {
+                                            "numNonContractUnits": 10000000,
+                                            "initialMargin": 0.1,
+                                            "maintenanceMargin": 0.05
+                                        },
+                                        {
+                                            "numNonContractUnits": 30000000,
+                                            "initialMargin": 0.2,
+                                            "maintenanceMargin": 0.1
+                                        },
+                                        {
+                                            "numNonContractUnits": 50000000,
+                                            "initialMargin": 0.3,
+                                            "maintenanceMargin": 0.15
+                                        },
+                                        {
+                                            "numNonContractUnits": 150000000,
+                                            "initialMargin": 0.5,
+                                            "maintenanceMargin": 0.25
+                                        }
+                                    ]
+                                }
+                            },
+                            "category": "Layer 1",
+                            "tags": [],
+                            "rebateLevels": {},
+                            "tradfi": false,
+                            "isExpired": false
+                        }
+                    },
+                    {
+                        "id": "FI_XBTUSD_171103",
+                        "symbol": "BTC/USD:BTC-171103",
+                        "base": "BTC",
+                        "quote": "USD",
+                        "settle": "BTC",
+                        "baseId": "XBT",
+                        "quoteId": "usd",
+                        "settleId": "XBT",
+                        "type": "future",
+                        "spot": false,
+                        "margin": false,
+                        "swap": false,
+                        "future": true,
+                        "option": false,
+                        "index": false,
+                        "active": false,
+                        "contract": true,
+                        "linear": false,
+                        "inverse": true,
+                        "contractSize": 1,
+                        "taker": 0.0005,
+                        "maker": 0.0002,
+                        "maintenanceMarginRate": null,
+                        "expiry": 1509724800000,
+                        "expiryDatetime": "2017-11-03T16:00:00.000Z",
+                        "strike": null,
+                        "optionType": null,
+                        "precision": {
+                            "amount": 1,
+                            "price": 1
+                        },
+                        "limits": {
+                            "leverage": {
+                                "min": null,
+                                "max": null
+                            },
+                            "amount": {
+                                "min": null,
+                                "max": null
+                            },
+                            "price": {
+                                "min": null,
+                                "max": null
+                            },
+                            "cost": {
+                                "min": null,
+                                "max": null
+                            }
+                        },
+                        "created": 1508521307000,
+                        "info": {
+                            "symbol": "FI_XBTUSD_171103",
+                            "type": "futures_inverse",
+                            "underlying": "rr_xbtusd",
+                            "lastTradingTime": "2017-11-03T16:00:00Z",
+                            "tickSize": 1,
+                            "contractSize": 1,
+                            "tradeable": true,
+                            "openingDate": "2017-10-20T17:41:47Z",
+                            "marginLevels": [],
+                            "contractValueTradePrecision": 0,
+                            "postOnly": false,
+                            "suspended": true,
+                            "mtf": false,
+                            "platformsPermitted": [],
+                            "countriesBanned": [],
+                            "base": "BTC",
+                            "quote": "USD",
+                            "pair": "BTC:USD",
+                            "retailMarginLevels": [],
+                            "marginSchedules": {},
+                            "tags": [],
+                            "rebateLevels": {},
+                            "tradfi": false,
+                            "isExpired": true
+                        }
+                    }
+                ]
+            }
+        ],
         "fetchPositionsHistory": [
             {
                 "description": "opening events describe the new position, the exchange filters are not merged into the structures",

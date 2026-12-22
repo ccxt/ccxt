@@ -10,8 +10,15 @@ namespace ccxt;
 
 
 function test_ohlcv($exchange, $skipped_properties, $method, $entry, $symbol, $now) {
-    $format = [1638230400000, $exchange->parse_number('0.123'), $exchange->parse_number('0.125'), $exchange->parse_number('0.121'), $exchange->parse_number('0.122'), $exchange->parse_number('123.456')];
-    $empty_not_allowed_for = [0, 1, 2, 3, 4, 5];
+    $format = array(
+        1638230400000,
+        $exchange->parse_number('0.123'),
+        $exchange->parse_number('0.125'),
+        $exchange->parse_number('0.121'),
+        $exchange->parse_number('0.122'),
+        $exchange->parse_number('123.456'),
+    );
+    $empty_not_allowed_for = array(0, 1, 2, 3, 4, 5);
     assert_structure($exchange, $skipped_properties, $method, $entry, $format, $empty_not_allowed_for);
     assert_timestamp_and_datetime($exchange, $skipped_properties, $method, $entry, $now, 0);
     $log_text = log_template($exchange, $method, $entry);

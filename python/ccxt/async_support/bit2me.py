@@ -7,20 +7,21 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.bit2me import ImplicitAPI
 import asyncio
 import hashlib
+import math
 from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TransferEntry
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import PermissionDenied
-from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import NotSupported
+from ccxt.base.errors import PermissionDenied
 from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import ExchangeNotAvailable
 from ccxt.base.errors import OnMaintenance
+from ccxt.base.errors import OrderNotFound
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import InsufficientFunds
+from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import NotSupported
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -31,8 +32,8 @@ class bit2me(Exchange, ImplicitAPI):
         return self.deep_extend(super(bit2me, self).describe(), {
             'id': 'bit2me',
             'name': 'Bit2Me',
-            'countries': ['ES'],  # Spain
-            'rateLimit': 100,  # 600 requests per minute on the starter tier
+            'countries': ['ES'],
+            'rateLimit': 100,
             'version': 'v1',
             'certified': False,
             'pro': True,
@@ -142,49 +143,86 @@ class bit2me(Exchange, ImplicitAPI):
                 '1d': '1440',
             },
             'urls': {
-                'logo': 'https://github.com/user-attachments/assets/d7c1790a-7e3d-453f-8c31-a7e800f56aaf',  # todo: replace with a github-hosted banner
+                'logo': 'https://github.com/user-attachments/assets/d7c1790a-7e3d-453f-8c31-a7e800f56aaf',
                 'api': {
                     'public': 'https://gateway.bit2me.com',
                     'private': 'https://gateway.bit2me.com',
                 },
                 'www': 'https://bit2me.com/',
-                'doc': [
-                    'https://api.bit2me.com/docs/pro/overview',
-                    'https://api.bit2me.com/docs',
-                ],
+                'doc': ['https://api.bit2me.com/docs/pro/overview', 'https://api.bit2me.com/docs'],
                 'fees': 'https://bit2me.com/fees',
             },
             'api': {
                 'public': {
                     'get': {
-                        'v2/trading/market-config': {'cost': 1},
-                        'v2/trading/tickers': {'cost': 1},
-                        'v2/trading/order-book': {'cost': 1},
-                        'v1/trading/candle': {'cost': 1},
-                        'v1/trading/trade/last': {'cost': 1},
-                        'v2/currency/assets': {'cost': 1},
-                        'v2/currency/assets/{symbol}': {'cost': 1},
-                        'v1/wallet/settings/assets': {'cost': 1},
+                        'v2/trading/market-config': {
+                            'cost': 1,
+                        },
+                        'v2/trading/tickers': {
+                            'cost': 1,
+                        },
+                        'v2/trading/order-book': {
+                            'cost': 1,
+                        },
+                        'v1/trading/candle': {
+                            'cost': 1,
+                        },
+                        'v1/trading/trade/last': {
+                            'cost': 1,
+                        },
+                        'v2/currency/assets': {
+                            'cost': 1,
+                        },
+                        'v2/currency/assets/{symbol}': {
+                            'cost': 1,
+                        },
+                        'v1/wallet/settings/assets': {
+                            'cost': 1,
+                        },
                     },
                 },
                 'private': {
                     'get': {
-                        'v1/trading/order': {'cost': 1},
-                        'v1/trading/order/{id}': {'cost': 1},
-                        'v1/trading/order/{id}/trades': {'cost': 1},
-                        'v1/trading/trade': {'cost': 1},
-                        'v1/trading/wallet/balance': {'cost': 1},
-                        'v1/trading/working-capital': {'cost': 1},
-                        'v1/trading/movement': {'cost': 1},
+                        'v1/trading/order': {
+                            'cost': 1,
+                        },
+                        'v1/trading/order/{id}': {
+                            'cost': 1,
+                        },
+                        'v1/trading/order/{id}/trades': {
+                            'cost': 1,
+                        },
+                        'v1/trading/trade': {
+                            'cost': 1,
+                        },
+                        'v1/trading/wallet/balance': {
+                            'cost': 1,
+                        },
+                        'v1/trading/working-capital': {
+                            'cost': 1,
+                        },
+                        'v1/trading/movement': {
+                            'cost': 1,
+                        },
                     },
                     'post': {
-                        'v1/trading/order': {'cost': 1},  # a list for oco orders
-                        'v1/trading/wallet/deposit': {'cost': 1},
-                        'v1/trading/wallet/withdraw': {'cost': 1},
-                        'v1/signin/apikey': {'cost': 1},
+                        'v1/trading/order': {
+                            'cost': 1,
+                        },
+                        'v1/trading/wallet/deposit': {
+                            'cost': 1,
+                        },
+                        'v1/trading/wallet/withdraw': {
+                            'cost': 1,
+                        },
+                        'v1/signin/apikey': {
+                            'cost': 1,
+                        },
                     },
                     'delete': {
-                        'v1/trading/order/{id}': {'cost': 1},
+                        'v1/trading/order/{id}': {
+                            'cost': 1,
+                        },
                     },
                 },
             },
@@ -283,9 +321,9 @@ class bit2me(Exchange, ImplicitAPI):
                 'fetchCurrencies': {
                     'includeTestnet': False,
                 },
-                'mica': True,  # MiCA compliant, USDT was delisted on 2025-03-21
-                'brokerId': 'CCXT',  # every order carries a clientOrderId of the form CCXT-<id>
-                'createMarketBuyOrderRequiresPrice': True,  # market buy orders with a price are converted to a cost (amount * price), without a price the amount is sent in the base currency
+                'mica': True,
+                'brokerId': 'CCXT',
+                'createMarketBuyOrderRequiresPrice': True,
                 'accountsByType': {
                     'funding': 'wallet',
                     'main': 'wallet',
@@ -332,17 +370,17 @@ class bit2me(Exchange, ImplicitAPI):
             'exceptions': {
                 'exact': {
                     # http status codes returned in the body
-                    '400': BadRequest,  # invalid or missing fields
-                    '401': AuthenticationError,  # hmac or clock problem
-                    '403': AuthenticationError,  # {"code":403,"description":"invalid credentials"}
-                    '404': BadRequest,  # {"statusCode":404,"error":"Not Found","message":"Market not found for symbol FOO/BAR"}
-                    '406': ExchangeError,  # business rule violation
-                    '412': InvalidOrder,  # price or amount outside market min/max
-                    '417': BadRequest,  # amount too low or too high
-                    '418': PermissionDenied,  # api ban after rate-limit abuse
-                    '420': AuthenticationError,  # invalid 2fa
-                    '423': PermissionDenied,  # operation blocked
-                    '428': AuthenticationError,  # step-up (totp) required
+                    '400': BadRequest,
+                    '401': AuthenticationError,
+                    '403': AuthenticationError,
+                    '404': BadRequest,
+                    '406': ExchangeError,
+                    '412': InvalidOrder,
+                    '417': BadRequest,
+                    '418': PermissionDenied,
+                    '420': AuthenticationError,
+                    '423': PermissionDenied,
+                    '428': AuthenticationError,
                     '429': RateLimitExceeded,
                     '500': ExchangeNotAvailable,
                     '502': ExchangeNotAvailable,
@@ -364,14 +402,14 @@ class bit2me(Exchange, ImplicitAPI):
                     'MISSING_FROM_POCKET_ID': BadRequest,
                     'NOT_ENOUGH_BALANCE': InsufficientFunds,
                     'NOT_ENOUGH_LIQUIDITY': InvalidOrder,
-                    'OCO_SIDE_NOT_ALLOWED': InvalidOrder,  # {"statusCode":412,"message":"Only sell OCO orders are allowed","errorPayload":{"code":"OCO_SIDE_NOT_ALLOWED","side":"buy"}}
+                    'OCO_SIDE_NOT_ALLOWED': InvalidOrder,
                     'ONLY_LIMIT_ORDERS_ALLOWED': InvalidOrder,
                     'ORDER_AMOUNT_GREATER_MARKET_MAX': InvalidOrder,
                     'ORDER_AMOUNT_GREATER_TOTAL_AMOUNT_IN_PURCHASE': InvalidOrder,
                     'ORDER_AMOUNT_GREATER_TOTAL_AMOUNT_IN_SALE': InvalidOrder,
                     'ORDER_AMOUNT_LOWER_EQUAL_ZERO': InvalidOrder,
                     'ORDER_AMOUNT_LOWER_MARKET_MIN': InvalidOrder,
-                    'ORDER_NOT_FOUND': OrderNotFound,  # {"statusCode":404,"error":"Not Found","message":"The order with ID ... was not found","errorPayload":{"code":"ORDER_NOT_FOUND"}}
+                    'ORDER_NOT_FOUND': OrderNotFound,
                     'ORDER_PRICE_LOWER_EQUAL_ZERO': InvalidOrder,
                     'ORDER_SIZE_LOWER_MARKET_MIN': InvalidOrder,
                     'ORDER_STOP_PRICE_LOWER_EQUAL_ZERO': InvalidOrder,
@@ -388,11 +426,11 @@ class bit2me(Exchange, ImplicitAPI):
                     'WITHDRAWS_DISABLED_TEMPORALLY': OnMaintenance,
                 },
                 'broad': {
-                    'Market not found': BadSymbol,  # {"statusCode":404,"error":"Not Found","message":"Market not found for symbol FOO/BAR"}
-                    'was not found': OrderNotFound,  # {"statusCode":404,"error":"Not Found","message":"The ID ... was not found","errorPayload":null}
-                    'balance of the pocket is lower': InsufficientFunds,  # {"statusCode":412,"error":"Precondition Failed","message":"The balance of the pocket is lower than the deposit amount"}
-                    'invalid credentials': AuthenticationError,  # {"code":403,"description":"invalid credentials"}
-                    'Validation errors': BadRequest,  # {"message":"Validation errors","errors":[...]}
+                    'Market not found': BadSymbol,
+                    'was not found': OrderNotFound,
+                    'balance of the pocket is lower': InsufficientFunds,
+                    'invalid credentials': AuthenticationError,
+                    'Validation errors': BadRequest,
                     'Invalid parameter': BadRequest,
                 },
             },
@@ -439,8 +477,10 @@ class bit2me(Exchange, ImplicitAPI):
         quoteId = self.safe_string(parts, 1)
         base = self.safe_currency_code(baseId)
         quote = self.safe_currency_code(quoteId)
+        if (base is None) or (quote is None):
+            return None
         status = self.safe_string(market, 'marketEnabled')
-        tradingFees = self.safe_value(self.fees, 'trading')
+        tradingFees = self.fees['trading']
         return self.safe_market_structure({
             'id': id,
             'symbol': base + '/' + quote,
@@ -505,8 +545,9 @@ class bit2me(Exchange, ImplicitAPI):
         :returns dict: an associative dictionary of currencies
         """
         includeTestnet, query = self.handle_option_bool_and_params(params, 'fetchCurrencies', 'includeTestnet', False)
+        includeTestnetValue = 'true' if (includeTestnet) else 'false'
         request = {
-            'includeTestnet': 'true' if (includeTestnet) else 'false',
+            'includeTestnet': includeTestnetValue,
         }
         promises = [
             self.publicGetV2CurrencyAssets(self.extend(request, query)),
@@ -562,7 +603,9 @@ class bit2me(Exchange, ImplicitAPI):
             assetSettings = self.safe_dict(settingsById, id, {})
             # an operation that is not listed for an asset is not available for it
             actions = self.safe_list(assetSettings, 'actions', [])
-            currency = self.parse_currency(self.extend(asset, {'actions': actions}))
+            currency = self.parse_currency(self.extend(asset, {
+                'actions': actions,
+            }))
             code = self.safe_string(currency, 'code')
             if code is not None:
                 result[code] = currency
@@ -576,8 +619,8 @@ class bit2me(Exchange, ImplicitAPI):
         removedAt = self.safe_string(rawCurrency, 'removedAt')
         active = enabled and (removedAt is None)
         actions = self.safe_list(rawCurrency, 'actions', [])
-        deposit = self.in_array('deposit', actions)
-        withdraw = self.in_array('withdrawal', actions)
+        deposit = ('deposit' in actions)
+        withdraw = ('withdrawal' in actions)
         # the exponent is only published for a handful of assets, fall back to the usual decimals
         defaultExponent = '2' if (assetType == 'fiat') else '8'
         precision = self.parse_number(self.parse_precision(self.safe_string(rawCurrency, 'exponent', defaultExponent)))
@@ -605,6 +648,7 @@ class bit2me(Exchange, ImplicitAPI):
                     },
                 },
             }
+        currencyType = 'fiat' if (assetType == 'fiat') else 'crypto'
         return self.safe_currency_structure({
             'info': rawCurrency,
             'id': id,
@@ -616,7 +660,7 @@ class bit2me(Exchange, ImplicitAPI):
             'networks': networks,
             'fee': None,
             'precision': precision,
-            'type': 'fiat' if (assetType == 'fiat') else 'crypto',
+            'type': currencyType,
             'limits': {
                 'amount': {
                     'min': None,
@@ -746,7 +790,7 @@ class bit2me(Exchange, ImplicitAPI):
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://api.bit2me.com/docs/pro/api-reference/marketdata/v2/trading/order-book/get
 
@@ -802,7 +846,7 @@ class bit2me(Exchange, ImplicitAPI):
         reversed = []
         length = len(response)
         for i in range(0, length):
-            reversed.append(response[length - 1 - i])
+            reversed.append(self.safe_list(response, length - 1 - i, []))
         return self.parse_trades(reversed, market, since, limit)
 
     def parse_trade(self, trade: dict | list, market: Market = None) -> Trade:
@@ -899,19 +943,24 @@ class bit2me(Exchange, ImplicitAPI):
 
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
-        :param int [since]: timestamp in ms of the earliest candle to fetch
+        :param int [since]: inclusive lower timestamp in ms
         :param int [limit]: the maximum amount of candles to fetch, default 1000, max 1000
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int [params.until]: timestamp in ms of the latest candle to fetch
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param int [params.until]: exclusive upper timestamp in ms
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         await self.load_markets()
         market = self.market(symbol)
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
         maxLimit = 1000
+        duration = self.parse_timeframe(timeframe) * 1000
         if paginate:
-            return await self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, maxLimit)
+            firstCandle = since
+            if since is not None:
+                # Start the first page at a candle boundary so later pages do not overlap an unaligned first page.
+                firstCandle = self.parse_to_int(int(math.ceil(since / duration))) * duration
+            return await self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, firstCandle, limit, timeframe, paramsPaginate, maxLimit)
         requestLimit = maxLimit if (limit is None) else min(limit, maxLimit)
         until, paramsUntil = self.handle_param_integer(paramsPaginate, 'until')
         request = {
@@ -919,17 +968,20 @@ class bit2me(Exchange, ImplicitAPI):
             'interval': self.safe_string(self.timeframes, timeframe, timeframe),
             'limit': requestLimit,
         }
+        window = requestLimit * duration
+        # Send both bounds because Bit2Me can return candles outside the requested window when endTime is omitted.
+        # Bit2Me excludes startTime, while CCXT includes the lower bound.
         if since is not None:
-            request['startTime'] = since
+            request['startTime'] = max(1, since - 1)
+            request['endTime'] = (since + window) if (until is None) else until
+        elif until is not None:
+            endTime = self.parse_to_int(until)
+            request['startTime'] = endTime - window - 1
+            request['endTime'] = endTime
         else:
-            # the endpoint returns the oldest candles first, so request a window that covers `limit` candles
-            duration = self.parse_timeframe(timeframe) * 1000
-            if until is not None:
-                request['startTime'] = until - requestLimit * duration
-            else:
-                request['startTime'] = self.milliseconds() - requestLimit * duration
-        if until is not None:
-            request['endTime'] = until
+            now = self.milliseconds()
+            request['startTime'] = now - window - 1
+            request['endTime'] = now
         response = await self.publicGetV1TradingCandle(self.extend(request, paramsUntil))
         #
         #     [
@@ -939,7 +991,7 @@ class bit2me(Exchange, ImplicitAPI):
         #
         return self.parse_ohlcvs(response, market, timeframe, since, limit)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: list, market: Market = None) -> list:
         #
         #     [ 1793628000000, 69397.5, 69549.9, 69200.1, 69334.1, 20.37762874 ]
         #
@@ -1006,14 +1058,14 @@ class bit2me(Exchange, ImplicitAPI):
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
         :param float amount: how much you want to trade in units of the base currency
-        :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, required for limit orders, for market buy orders it is used to compute the cost to spend(amount * price)
+        :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, required for limit orders, for market buy orders it is used to compute the cost to spend (amount * price)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param float [params.triggerPrice]: the price at which a stop-limit order is activated, requires a limit price
         :param float [params.stopLossPrice]: the trigger price of a stop loss, placed as a stop-limit order at the limit price, or as the stop loss leg of an OCO when takeProfitPrice is also set
         :param float [params.takeProfitPrice]: the trigger price of a take profit, placed as a stop-limit order at the limit price, or as the take profit leg of an OCO when stopLossPrice is also set
         :param float [params.stopLimitPrice]: OCO only, the limit price of the stop loss leg, defaults to the price argument and then to stopLossPrice
         :param float [params.cost]: for market orders only, the amount to trade in units of the quote currency, overrides amount
-        :param str [params.timeInForce]: 'GTC'(default) or 'FOK'(limit orders only), IOC is not available on bit2me
+        :param str [params.timeInForce]: 'GTC' (default) or 'FOK' (limit orders only), IOC is not available on bit2me
         :param boolean [params.postOnly]: True to place a post-only limit order
         :param str [params.clientOrderId]: a unique identifier for the order
         :returns dict: an [order structure](https://docs.ccxt.com/#/?id=order-structure), for an OCO the take profit leg is returned and both legs are available in info, cancelling one leg does not cancel the other
@@ -1022,6 +1074,9 @@ class bit2me(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = self.create_order_request(symbol, type, side, amount, price, params)
         response = await self.privatePostV1TradingOrder(request)
+        return self.parse_create_order_response(response, market)
+
+    def parse_create_order_response(self, response: dict | list, market: Market) -> Order:
         #
         # oco, the take profit limit leg first and the stop loss stop-limit leg second, linked by orderGroupId
         #
@@ -1063,7 +1118,7 @@ class bit2me(Exchange, ImplicitAPI):
 
     def create_order_request(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> dict:
         """
- @ignore
+        @ignore
         helper function to build the request body for createOrder
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
@@ -1088,7 +1143,15 @@ class bit2me(Exchange, ImplicitAPI):
             brokerId = self.safe_string(self.options, 'brokerId', 'CCXT')
             prefix = brokerId + '-'
             clientOrderId = prefix + self.uuid()
-        query = self.omit(params, ['triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice', 'stopLimitPrice', 'cost', 'clientOrderId'])
+        query = self.omit(params, [
+            'triggerPrice',
+            'stopPrice',
+            'stopLossPrice',
+            'takeProfitPrice',
+            'stopLimitPrice',
+            'cost',
+            'clientOrderId',
+        ])
         postOnly = False
         postOnly, query = self.handle_post_only(isMarketOrder, False, query)
         timeInForce = self.safe_string_upper(query, 'timeInForce')
@@ -1155,7 +1218,9 @@ class bit2me(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an [order structure](https://docs.ccxt.com/#/?id=order-structure)
         """
-        query = self.extend({'cost': cost}, params)
+        query = self.extend({
+            'cost': cost,
+        }, params)
         return await self.create_order(symbol, 'market', 'buy', cost, None, query)
 
     async def create_market_sell_order_with_cost(self, symbol: str, cost: float, params: dict = {}) -> Order:
@@ -1169,7 +1234,9 @@ class bit2me(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an [order structure](https://docs.ccxt.com/#/?id=order-structure)
         """
-        query = self.extend({'cost': cost}, params)
+        query = self.extend({
+            'cost': cost,
+        }, params)
         return await self.create_order(symbol, 'market', 'sell', cost, None, query)
 
     async def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
@@ -1288,7 +1355,7 @@ class bit2me(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch orders for
         :param int [params.offset]: the number of orders to skip, for pagination
-        :param str [params.status]: only orders in exactly self status, one of 'open', 'inactive', 'filled', 'cancelled'
+        :param str [params.status]: only orders in exactly this status, one of 'open', 'inactive', 'filled', 'cancelled'
         :param str [params.status_in]: comma-separated statuses to include
         :param str [params.clientOrderId]: comma-separated client order ids to filter by
         :returns Order[]: a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
@@ -1414,7 +1481,7 @@ class bit2me(Exchange, ImplicitAPI):
     def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'open': 'open',
-            'inactive': 'open',  # stop-limit order waiting for its trigger
+            'inactive': 'open',
             'filled': 'closed',
             'cancelled': 'canceled',
         }
@@ -1604,34 +1671,33 @@ class bit2me(Exchange, ImplicitAPI):
 
     async def transfer(self, code: str, amount: float, fromAccount: str, toAccount: str, params: dict = {}) -> TransferEntry:
         """
-        transfer currency internally between the bit2me wallet and the trading(pro) wallet
+        transfer currency internally between the bit2me wallet and the trading (pro) wallet
 
         https://api.bit2me.com/docs/pro/api-reference/funding/v1/trading/wallet/deposit/post
         https://api.bit2me.com/docs/pro/api-reference/funding/v1/trading/wallet/withdraw/post
 
         :param str code: unified currency code
         :param float amount: amount to transfer
-        :param str fromAccount: 'funding'(the bit2me wallet) or 'spot'(the trading wallet)
-        :param str toAccount: 'funding'(the bit2me wallet) or 'spot'(the trading wallet)
+        :param str fromAccount: 'funding' (the bit2me wallet) or 'spot' (the trading wallet)
+        :param str toAccount: 'funding' (the bit2me wallet) or 'spot' (the trading wallet)
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a [transfer structure](https://docs.ccxt.com/#/?id=transfer-structure)
         """
         await self.load_markets()
         currency = self.currency(code)
-        accountsByType = self.safe_dict(self.options, 'accountsByType', {})
+        accountsByType = self.options['accountsByType']
         fromId = self.safe_string(accountsByType, fromAccount, fromAccount)
         toId = self.safe_string(accountsByType, toAccount, toAccount)
         request = {
             'currency': currency['id'],
             'amount': self.currency_to_precision(code, amount),
         }
-        response = None
-        if (fromId == 'wallet') and (toId == 'trading'):
-            response = await self.privatePostV1TradingWalletDeposit(self.extend(request, params))
-        elif (fromId == 'trading') and (toId == 'wallet'):
-            response = await self.privatePostV1TradingWalletWithdraw(self.extend(request, params))
-        else:
+        deposit = (fromId == 'wallet') and (toId == 'trading')
+        withdraw = (fromId == 'trading') and (toId == 'wallet')
+        if not deposit and not withdraw:
             raise BadRequest(self.id + ' transfer() only supports transfers between the funding account (bit2me wallet) and the spot account (trading wallet)')
+        query = self.extend(request, params)
+        response = await self.privatePostV1TradingWalletDeposit(query) if deposit else await self.privatePostV1TradingWalletWithdraw(query)
         #
         #     {
         #         "balance": 1350.5,
@@ -1652,7 +1718,7 @@ class bit2me(Exchange, ImplicitAPI):
 
     async def fetch_transfers(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[TransferEntry]:
         """
-        fetch the history of movements between the bit2me wallet and the trading(pro) wallet
+        fetch the history of movements between the bit2me wallet and the trading (pro) wallet
 
         https://api.bit2me.com/docs/pro/api-reference/funding/v1/trading/movement/get
 
@@ -1724,7 +1790,7 @@ class bit2me(Exchange, ImplicitAPI):
         #
         currencyId = self.safe_string(transfer, 'currency')
         movementType = self.safe_string(transfer, 'movementType')
-        accountsById = self.safe_dict(self.options, 'accountsById', {})
+        accountsById = self.options['accountsById']
         fromAccount = None
         toAccount = None
         id = None
@@ -1804,9 +1870,14 @@ class bit2me(Exchange, ImplicitAPI):
         if apiUrl is None:
             raise NotSupported(self.id + ' does not have a URL for ' + apiName + ' endpoints')
         fullUrl = apiUrl + url
-        return {'url': fullUrl, 'method': method, 'body': requestBody, 'headers': requestHeaders}
+        return {
+            'url': fullUrl,
+            'method': method,
+            'body': requestBody,
+            'headers': requestHeaders,
+        }
 
-    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #

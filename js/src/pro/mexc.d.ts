@@ -1,6 +1,8 @@
 import mexcRest from '../mexc.js';
-import type { Int, OHLCV, Str, OrderBook, Order, Trade, Ticker, Balances, Dict, NullableDict, Tickers, Strings, FundingRate, Market } from '../base/types.js';
+import { ArrayCacheByTimestamp } from '../base/ws/Cache.js';
+import type { int, Int, List, OHLCV, Str, OrderBook, Order, Trade, Ticker, Balances, Dict, NullableDict, Tickers, Strings, FundingRate, Market, MarketInterface } from '../base/types.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 import Client from '../base/ws/Client.js';
 export default class mexc extends mexcRest {
     describe(): Dict;
@@ -40,10 +42,13 @@ export default class mexc extends mexcRest {
     watchBidsAsks(symbols?: Strings, params?: Dict): Promise<Tickers>;
     handleBidAsk(client: Client, message: Dict): void;
     parseWsBidAsk(ticker: Dict, market?: Market): Ticker;
-    watchSpotPublic(channel: string, messageHash: string, params?: Dict): Promise<any>;
-    watchSpotPrivate(channel: string, messageHash: string, params?: Dict): Promise<any>;
-    watchSwapPublic(channel: string, messageHash: string, requestParams: Dict, params?: Dict): Promise<any>;
-    watchSwapPrivate(messageHash: string, params?: Dict): Promise<any>;
+    watchSpotPublic(channel: string, messageHash: string, params?: Dict): Promise<unknown>;
+    watchSpotPrivate(channel: string, messageHash: string, params?: Dict): Promise<unknown>;
+    watchSwapPublic(channel: string, messageHash: string, requestParams: Dict, params?: Dict): Promise<unknown>;
+    requestId(): int;
+    sendSpotUnsubscription(channels: string[], messageHashes: string[], params: Dict): Promise<void>;
+    sendSwapUnsubscription(messageHash: string, request: Dict, params: Dict): Promise<void>;
+    watchSwapPrivate(messageHash: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name mexc#watchOHLCV
@@ -58,8 +63,9 @@ export default class mexc extends mexcRest {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     watchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
+    subscribeOHLCV(market: MarketInterface, messageHash: string, timeframeId: Str, params: Dict): Promise<ArrayCacheByTimestamp>;
     handleOHLCV(client: Client, message: Dict): void;
-    parseWsOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseWsOHLCV(ohlcv: NullableDict, market?: Market): OHLCV;
     /**
      * @method
      * @name mexc#watchOrderBook
@@ -74,10 +80,10 @@ export default class mexc extends mexcRest {
      */
     watchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
     handleOrderBookSubscription(client: Client, message: Dict): void;
-    getCacheIndex(orderbook: NullableDict, cache: any[]): number;
+    getCacheIndex(orderbook: NullableDict, cache: List): number;
     handleOrderBook(client: Client, message: Dict): void;
-    handleBooksideDelta(bookside: any, bidasks: any[]): void;
-    handleBookDelta(orderbook: WsOrderBook, delta: any): void;
+    handleBooksideDelta(bookside: OrderBookSide, bidasks: List): void;
+    handleBookDelta(orderbook: WsOrderBook, delta: Dict | List | undefined): void;
     /**
      * @method
      * @name mexc#watchTrades
@@ -106,7 +112,7 @@ export default class mexc extends mexcRest {
      */
     watchMyTrades(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
     handleMyTrade(client: Client, message: Dict, subscription?: Dict | undefined): void;
-    parseWsTrade(trade: any, market?: Market): Trade;
+    parseWsTrade(trade: NullableDict, market?: Market): Trade;
     /**
      * @method
      * @name mexc#watchOrders
@@ -122,7 +128,7 @@ export default class mexc extends mexcRest {
      */
     watchOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
     handleOrder(client: Client, message: Dict): void;
-    parseWsOrder(order: any, market?: Market): Order;
+    parseWsOrder(order: NullableDict, market?: Market): Order;
     parseWsOrderStatus(status: Str, market?: Market): Str;
     parseWsOrderType(type: Str): Str;
     parseWsTimeInForce(timeInForce: Str): Str;
@@ -156,7 +162,7 @@ export default class mexc extends mexcRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    unWatchFundingRate(symbol: string, params?: Dict): Promise<any>;
+    unWatchFundingRate(symbol: string, params?: Dict): Promise<unknown>;
     handleFundingRate(client: Client, message: Dict): void;
     /**
      * @method
@@ -166,7 +172,7 @@ export default class mexc extends mexcRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    unWatchTicker(symbol: string, params?: Dict): Promise<any>;
+    unWatchTicker(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name mexc#unWatchTickers
@@ -175,7 +181,7 @@ export default class mexc extends mexcRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    unWatchTickers(symbols?: Strings, params?: Dict): Promise<any>;
+    unWatchTickers(symbols?: Strings, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name mexc#unWatchBidsAsks
@@ -184,7 +190,7 @@ export default class mexc extends mexcRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    unWatchBidsAsks(symbols?: Strings, params?: Dict): Promise<any>;
+    unWatchBidsAsks(symbols?: Strings, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name mexc#unWatchOHLCV
@@ -195,7 +201,7 @@ export default class mexc extends mexcRest {
      * @param {object} [params.timezone] if provided, kline intervals are interpreted in that timezone instead of UTC, example '+08:00'
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<any>;
+    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name mexc#unWatchOrderBook
@@ -205,7 +211,7 @@ export default class mexc extends mexcRest {
      * @param {string} [params.frequency] the frequency of the order book updates, default is '10ms', can be '100ms' or '10ms
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    unWatchOrderBook(symbol: string, params?: Dict): Promise<any>;
+    unWatchOrderBook(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name mexc#unWatchTrades
@@ -215,7 +221,7 @@ export default class mexc extends mexcRest {
      * @param {string} [params.name] the name of the method to call, 'trade' or 'aggTrade', default is 'trade'
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    unWatchTrades(symbol: string, params?: Dict): Promise<any>;
+    unWatchTrades(symbol: string, params?: Dict): Promise<unknown>;
     handleUnsubscriptions(client: Client, messageHashes: string[]): void;
     authenticate(subscriptionHash: Str, params?: Dict): Promise<Str>;
     keepAliveListenKey(listenKey: Str, params?: Dict): Promise<void>;
@@ -225,7 +231,5 @@ export default class mexc extends mexcRest {
     handleTextMessage(client: Client, message: string): void;
     handleBinaryMessage(client: Client, message: unknown): void;
     handleMessage(client: Client, message: Dict): void;
-    ping(client: Client): {
-        method: string;
-    };
+    ping(client: Client): Dict;
 }

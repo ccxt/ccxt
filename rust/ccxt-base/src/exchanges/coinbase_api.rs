@@ -8,6 +8,7 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
+use crate::value::List;
 use super::coinbase::Coinbase;
 use crate::exchange::ExchangeRuntime;
 
@@ -23,8 +24,8 @@ impl Coinbase {
     }
 
     /// Auto-generated wrapper for the `v2PublicGetTime` implicit endpoint.
-    pub async fn v2_public_get_time(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v2_public_get_time", optional_args).await
+    pub async fn v2_public_get_time(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v2_public_get_time".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v2PublicGetExchangeRates` implicit endpoint.
@@ -38,23 +39,23 @@ impl Coinbase {
     }
 
     /// Auto-generated wrapper for the `v2PublicGetPricesSymbolBuy` implicit endpoint.
-    pub async fn v2_public_get_prices_symbol_buy(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v2_public_get_prices_symbol_buy", optional_args).await
+    pub async fn v2_public_get_prices_symbol_buy(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v2_public_get_prices_symbol_buy".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v2PublicGetPricesSymbolSell` implicit endpoint.
-    pub async fn v2_public_get_prices_symbol_sell(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v2_public_get_prices_symbol_sell", optional_args).await
+    pub async fn v2_public_get_prices_symbol_sell(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v2_public_get_prices_symbol_sell".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v2PublicGetPricesSymbolSpot` implicit endpoint.
-    pub async fn v2_public_get_prices_symbol_spot(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v2_public_get_prices_symbol_spot", optional_args).await
+    pub async fn v2_public_get_prices_symbol_spot(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v2_public_get_prices_symbol_spot".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v2PrivateGetAccounts` implicit endpoint.
-    pub async fn v2_private_get_accounts(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v2_private_get_accounts", optional_args).await
+    pub async fn v2_private_get_accounts(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v2_private_get_accounts".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v2PrivateGetAccountsAccountId` implicit endpoint.
@@ -63,8 +64,8 @@ impl Coinbase {
     }
 
     /// Auto-generated wrapper for the `v2PrivateGetAccountsAccountIdAddresses` implicit endpoint.
-    pub async fn v2_private_get_accounts_account_id_addresses(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v2_private_get_accounts_account_id_addresses", optional_args).await
+    pub async fn v2_private_get_accounts_account_id_addresses(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v2_private_get_accounts_account_id_addresses".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v2PrivateGetAccountsAccountIdAddressesAddressId` implicit endpoint.
@@ -78,8 +79,8 @@ impl Coinbase {
     }
 
     /// Auto-generated wrapper for the `v2PrivateGetAccountsAccountIdTransactions` implicit endpoint.
-    pub async fn v2_private_get_accounts_account_id_transactions(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v2_private_get_accounts_account_id_transactions", optional_args).await
+    pub async fn v2_private_get_accounts_account_id_transactions(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v2_private_get_accounts_account_id_transactions".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v2PrivateGetAccountsAccountIdTransactionsTransactionId` implicit endpoint.
@@ -88,8 +89,8 @@ impl Coinbase {
     }
 
     /// Auto-generated wrapper for the `v2PrivateGetAccountsAccountIdBuys` implicit endpoint.
-    pub async fn v2_private_get_accounts_account_id_buys(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v2_private_get_accounts_account_id_buys", optional_args).await
+    pub async fn v2_private_get_accounts_account_id_buys(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v2_private_get_accounts_account_id_buys".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v2PrivateGetAccountsAccountIdBuysBuyId` implicit endpoint.
@@ -98,8 +99,8 @@ impl Coinbase {
     }
 
     /// Auto-generated wrapper for the `v2PrivateGetAccountsAccountIdSells` implicit endpoint.
-    pub async fn v2_private_get_accounts_account_id_sells(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v2_private_get_accounts_account_id_sells", optional_args).await
+    pub async fn v2_private_get_accounts_account_id_sells(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v2_private_get_accounts_account_id_sells".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v2PrivateGetAccountsAccountIdSellsSellId` implicit endpoint.
@@ -108,18 +109,18 @@ impl Coinbase {
     }
 
     /// Auto-generated wrapper for the `v2PrivateGetAccountsAccountIdDeposits` implicit endpoint.
-    pub async fn v2_private_get_accounts_account_id_deposits(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v2_private_get_accounts_account_id_deposits", optional_args).await
+    pub async fn v2_private_get_accounts_account_id_deposits(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v2_private_get_accounts_account_id_deposits".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v2PrivateGetAccountsAccountIdDepositsDepositId` implicit endpoint.
-    pub async fn v2_private_get_accounts_account_id_deposits_deposit_id(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v2_private_get_accounts_account_id_deposits_deposit_id", optional_args).await
+    pub async fn v2_private_get_accounts_account_id_deposits_deposit_id(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v2_private_get_accounts_account_id_deposits_deposit_id".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v2PrivateGetAccountsAccountIdWithdrawals` implicit endpoint.
-    pub async fn v2_private_get_accounts_account_id_withdrawals(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v2_private_get_accounts_account_id_withdrawals", optional_args).await
+    pub async fn v2_private_get_accounts_account_id_withdrawals(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v2_private_get_accounts_account_id_withdrawals".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v2PrivateGetAccountsAccountIdWithdrawalsWithdrawalId` implicit endpoint.
@@ -163,13 +164,13 @@ impl Coinbase {
     }
 
     /// Auto-generated wrapper for the `v2PrivatePostAccountsAccountIdAddresses` implicit endpoint.
-    pub async fn v2_private_post_accounts_account_id_addresses(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v2_private_post_accounts_account_id_addresses", optional_args).await
+    pub async fn v2_private_post_accounts_account_id_addresses(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v2_private_post_accounts_account_id_addresses".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v2PrivatePostAccountsAccountIdTransactions` implicit endpoint.
-    pub async fn v2_private_post_accounts_account_id_transactions(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v2_private_post_accounts_account_id_transactions", optional_args).await
+    pub async fn v2_private_post_accounts_account_id_transactions(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v2_private_post_accounts_account_id_transactions".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v2PrivatePostAccountsAccountIdTransactionsTransactionIdComplete` implicit endpoint.
@@ -203,8 +204,8 @@ impl Coinbase {
     }
 
     /// Auto-generated wrapper for the `v2PrivatePostAccountsAccountIdDeposits` implicit endpoint.
-    pub async fn v2_private_post_accounts_account_id_deposits(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v2_private_post_accounts_account_id_deposits", optional_args).await
+    pub async fn v2_private_post_accounts_account_id_deposits(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v2_private_post_accounts_account_id_deposits".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v2PrivatePostAccountsAccountIdDepositsDepositIdCommit` implicit endpoint.
@@ -243,13 +244,13 @@ impl Coinbase {
     }
 
     /// Auto-generated wrapper for the `v3PublicGetBrokerageTime` implicit endpoint.
-    pub async fn v3_public_get_brokerage_time(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_public_get_brokerage_time", optional_args).await
+    pub async fn v3_public_get_brokerage_time(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_public_get_brokerage_time".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PublicGetBrokerageMarketProductBook` implicit endpoint.
-    pub async fn v3_public_get_brokerage_market_product_book(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_public_get_brokerage_market_product_book", optional_args).await
+    pub async fn v3_public_get_brokerage_market_product_book(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_public_get_brokerage_market_product_book".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PublicGetBrokerageMarketProducts` implicit endpoint.
@@ -263,18 +264,18 @@ impl Coinbase {
     }
 
     /// Auto-generated wrapper for the `v3PublicGetBrokerageMarketProductsProductIdCandles` implicit endpoint.
-    pub async fn v3_public_get_brokerage_market_products_product_id_candles(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_public_get_brokerage_market_products_product_id_candles", optional_args).await
+    pub async fn v3_public_get_brokerage_market_products_product_id_candles(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_public_get_brokerage_market_products_product_id_candles".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PublicGetBrokerageMarketProductsProductIdTicker` implicit endpoint.
-    pub async fn v3_public_get_brokerage_market_products_product_id_ticker(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_public_get_brokerage_market_products_product_id_ticker", optional_args).await
+    pub async fn v3_public_get_brokerage_market_products_product_id_ticker(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_public_get_brokerage_market_products_product_id_ticker".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PrivateGetBrokerageAccounts` implicit endpoint.
-    pub async fn v3_private_get_brokerage_accounts(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_private_get_brokerage_accounts", optional_args).await
+    pub async fn v3_private_get_brokerage_accounts(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_private_get_brokerage_accounts".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PrivateGetBrokerageAccountsAccountUuid` implicit endpoint.
@@ -283,18 +284,18 @@ impl Coinbase {
     }
 
     /// Auto-generated wrapper for the `v3PrivateGetBrokerageOrdersHistoricalBatch` implicit endpoint.
-    pub async fn v3_private_get_brokerage_orders_historical_batch(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_private_get_brokerage_orders_historical_batch", optional_args).await
+    pub async fn v3_private_get_brokerage_orders_historical_batch(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_private_get_brokerage_orders_historical_batch".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PrivateGetBrokerageOrdersHistoricalFills` implicit endpoint.
-    pub async fn v3_private_get_brokerage_orders_historical_fills(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_private_get_brokerage_orders_historical_fills", optional_args).await
+    pub async fn v3_private_get_brokerage_orders_historical_fills(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_private_get_brokerage_orders_historical_fills".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PrivateGetBrokerageOrdersHistoricalOrderId` implicit endpoint.
-    pub async fn v3_private_get_brokerage_orders_historical_order_id(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_private_get_brokerage_orders_historical_order_id", optional_args).await
+    pub async fn v3_private_get_brokerage_orders_historical_order_id(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_private_get_brokerage_orders_historical_order_id".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PrivateGetBrokerageProducts` implicit endpoint.
@@ -308,23 +309,23 @@ impl Coinbase {
     }
 
     /// Auto-generated wrapper for the `v3PrivateGetBrokerageProductsProductIdCandles` implicit endpoint.
-    pub async fn v3_private_get_brokerage_products_product_id_candles(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_private_get_brokerage_products_product_id_candles", optional_args).await
+    pub async fn v3_private_get_brokerage_products_product_id_candles(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_private_get_brokerage_products_product_id_candles".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PrivateGetBrokerageProductsProductIdTicker` implicit endpoint.
-    pub async fn v3_private_get_brokerage_products_product_id_ticker(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_private_get_brokerage_products_product_id_ticker", optional_args).await
+    pub async fn v3_private_get_brokerage_products_product_id_ticker(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_private_get_brokerage_products_product_id_ticker".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PrivateGetBrokerageBestBidAsk` implicit endpoint.
-    pub async fn v3_private_get_brokerage_best_bid_ask(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_private_get_brokerage_best_bid_ask", optional_args).await
+    pub async fn v3_private_get_brokerage_best_bid_ask(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_private_get_brokerage_best_bid_ask".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PrivateGetBrokerageProductBook` implicit endpoint.
-    pub async fn v3_private_get_brokerage_product_book(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_private_get_brokerage_product_book", optional_args).await
+    pub async fn v3_private_get_brokerage_product_book(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_private_get_brokerage_product_book".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PrivateGetBrokerageTransactionSummary` implicit endpoint.
@@ -333,33 +334,33 @@ impl Coinbase {
     }
 
     /// Auto-generated wrapper for the `v3PrivateGetBrokeragePortfolios` implicit endpoint.
-    pub async fn v3_private_get_brokerage_portfolios(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_private_get_brokerage_portfolios", optional_args).await
+    pub async fn v3_private_get_brokerage_portfolios(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_private_get_brokerage_portfolios".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PrivateGetBrokeragePortfoliosPortfolioUuid` implicit endpoint.
-    pub async fn v3_private_get_brokerage_portfolios_portfolio_uuid(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_private_get_brokerage_portfolios_portfolio_uuid", optional_args).await
+    pub async fn v3_private_get_brokerage_portfolios_portfolio_uuid(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_private_get_brokerage_portfolios_portfolio_uuid".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PrivateGetBrokerageConvertTradeTradeId` implicit endpoint.
-    pub async fn v3_private_get_brokerage_convert_trade_trade_id(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_private_get_brokerage_convert_trade_trade_id", optional_args).await
+    pub async fn v3_private_get_brokerage_convert_trade_trade_id(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_private_get_brokerage_convert_trade_trade_id".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PrivateGetBrokerageCfmBalanceSummary` implicit endpoint.
-    pub async fn v3_private_get_brokerage_cfm_balance_summary(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_private_get_brokerage_cfm_balance_summary", optional_args).await
+    pub async fn v3_private_get_brokerage_cfm_balance_summary(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_private_get_brokerage_cfm_balance_summary".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PrivateGetBrokerageCfmPositions` implicit endpoint.
-    pub async fn v3_private_get_brokerage_cfm_positions(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_private_get_brokerage_cfm_positions", optional_args).await
+    pub async fn v3_private_get_brokerage_cfm_positions(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_private_get_brokerage_cfm_positions".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PrivateGetBrokerageCfmPositionsProductId` implicit endpoint.
-    pub async fn v3_private_get_brokerage_cfm_positions_product_id(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_private_get_brokerage_cfm_positions_product_id", optional_args).await
+    pub async fn v3_private_get_brokerage_cfm_positions_product_id(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_private_get_brokerage_cfm_positions_product_id".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PrivateGetBrokerageCfmSweeps` implicit endpoint.
@@ -378,13 +379,13 @@ impl Coinbase {
     }
 
     /// Auto-generated wrapper for the `v3PrivateGetBrokeragePaymentMethods` implicit endpoint.
-    pub async fn v3_private_get_brokerage_payment_methods(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_private_get_brokerage_payment_methods", optional_args).await
+    pub async fn v3_private_get_brokerage_payment_methods(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_private_get_brokerage_payment_methods".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PrivateGetBrokeragePaymentMethodsPaymentMethodId` implicit endpoint.
-    pub async fn v3_private_get_brokerage_payment_methods_payment_method_id(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_private_get_brokerage_payment_methods_payment_method_id", optional_args).await
+    pub async fn v3_private_get_brokerage_payment_methods_payment_method_id(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_private_get_brokerage_payment_methods_payment_method_id".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PrivateGetBrokerageKeyPermissions` implicit endpoint.
@@ -393,28 +394,28 @@ impl Coinbase {
     }
 
     /// Auto-generated wrapper for the `v3PrivatePostBrokerageOrders` implicit endpoint.
-    pub async fn v3_private_post_brokerage_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_private_post_brokerage_orders", optional_args).await
+    pub async fn v3_private_post_brokerage_orders(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_private_post_brokerage_orders".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PrivatePostBrokerageOrdersBatchCancel` implicit endpoint.
-    pub async fn v3_private_post_brokerage_orders_batch_cancel(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_private_post_brokerage_orders_batch_cancel", optional_args).await
+    pub async fn v3_private_post_brokerage_orders_batch_cancel(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_private_post_brokerage_orders_batch_cancel".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PrivatePostBrokerageOrdersEdit` implicit endpoint.
-    pub async fn v3_private_post_brokerage_orders_edit(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_private_post_brokerage_orders_edit", optional_args).await
+    pub async fn v3_private_post_brokerage_orders_edit(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_private_post_brokerage_orders_edit".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PrivatePostBrokerageOrdersEditPreview` implicit endpoint.
-    pub async fn v3_private_post_brokerage_orders_edit_preview(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_private_post_brokerage_orders_edit_preview", optional_args).await
+    pub async fn v3_private_post_brokerage_orders_edit_preview(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_private_post_brokerage_orders_edit_preview".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PrivatePostBrokerageOrdersPreview` implicit endpoint.
-    pub async fn v3_private_post_brokerage_orders_preview(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_private_post_brokerage_orders_preview", optional_args).await
+    pub async fn v3_private_post_brokerage_orders_preview(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_private_post_brokerage_orders_preview".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PrivatePostBrokeragePortfolios` implicit endpoint.
@@ -423,18 +424,18 @@ impl Coinbase {
     }
 
     /// Auto-generated wrapper for the `v3PrivatePostBrokeragePortfoliosMoveFunds` implicit endpoint.
-    pub async fn v3_private_post_brokerage_portfolios_move_funds(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_private_post_brokerage_portfolios_move_funds", optional_args).await
+    pub async fn v3_private_post_brokerage_portfolios_move_funds(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_private_post_brokerage_portfolios_move_funds".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PrivatePostBrokerageConvertQuote` implicit endpoint.
-    pub async fn v3_private_post_brokerage_convert_quote(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_private_post_brokerage_convert_quote", optional_args).await
+    pub async fn v3_private_post_brokerage_convert_quote(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_private_post_brokerage_convert_quote".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PrivatePostBrokerageConvertTradeTradeId` implicit endpoint.
-    pub async fn v3_private_post_brokerage_convert_trade_trade_id(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_private_post_brokerage_convert_trade_trade_id", optional_args).await
+    pub async fn v3_private_post_brokerage_convert_trade_trade_id(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_private_post_brokerage_convert_trade_trade_id".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PrivatePostBrokerageCfmSweepsSchedule` implicit endpoint.
@@ -448,8 +449,8 @@ impl Coinbase {
     }
 
     /// Auto-generated wrapper for the `v3PrivatePostBrokerageOrdersClosePosition` implicit endpoint.
-    pub async fn v3_private_post_brokerage_orders_close_position(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
-        self.call_method_as("v3_private_post_brokerage_orders_close_position", optional_args).await
+    pub async fn v3_private_post_brokerage_orders_close_position(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("v3_private_post_brokerage_orders_close_position".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `v3PrivatePutBrokeragePortfoliosPortfolioUuid` implicit endpoint.

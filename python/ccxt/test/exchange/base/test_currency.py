@@ -12,7 +12,6 @@ sys.path.append(root)
 # ----------------------------------------------------------------------------
 # -*- coding: utf-8 -*-
 
-from ccxt.base.decimal_to_precision import SIGNIFICANT_DIGITS  # noqa E402
 from ccxt.test.exchange.base import test_shared_methods  # noqa E402
 
 def test_currency(exchange, skipped_properties, method, entry):
@@ -29,7 +28,7 @@ def test_currency(exchange, skipped_properties, method, entry):
     currency_type = exchange.safe_string(entry, 'type')
     if is_native:
         format['info'] = {}
-        # todo: 'name': 'Bitcoin', # uppercase string, base currency, 2 or more letters
+        # todo: 'name': 'Bitcoin', // uppercase string, base currency, 2 or more letters
         format['withdraw'] = True  # withdraw enabled
         format['deposit'] = True  # deposit enabled
         format['precision'] = exchange.parse_number('0.0001')  # in case of SIGNIFICANT_DIGITS it will be 4 - number of digits "after the dot"
@@ -64,12 +63,13 @@ def test_currency(exchange, skipped_properties, method, entry):
         test_shared_methods.assert_unified_network_code(exchange, skipped_properties, method, entry, network_keys[i])
     if network_keys_length == 0 and ('skipCurrenciesWithoutNetworks' in skipped_properties):
         return
+    #
     try:
         test_shared_methods.assert_structure(exchange, skipped_properties, method, entry, format, empty_allowed_for)
     except Exception as e:
         message = exchange.exception_message(e)
         # check structure if key is numeric, not string
-        if '"id" key' in message:
+        if message.find('"id" key') >= 0:
             # @ts-ignore
             format['id'] = 123
             test_shared_methods.assert_structure(exchange, skipped_properties, method, entry, format, empty_allowed_for)

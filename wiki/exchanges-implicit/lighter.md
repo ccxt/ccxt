@@ -55,7 +55,7 @@ Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; e
 
 📚 **Official lighter API documentation:** [apidocs.lighter.xyz](https://apidocs.lighter.xyz/)
 
-> 59 implicit endpoints across 3 access groups.
+> 60 implicit endpoints across 3 access groups.
 
 ## root
 
@@ -81,6 +81,7 @@ Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; e
 | `publicGetOrderBookOrders` | GET | `orderBookOrders` | 1 |
 | `publicGetOrderBooks` | GET | `orderBooks` | 1 |
 | `publicGetRecentTrades` | GET | `recentTrades` | 1 |
+| `publicGetTrades` | GET | `trades` | 1 |
 | `publicGetBlockTxs` | GET | `blockTxs` | 1 |
 | `publicGetNextNonce` | GET | `nextNonce` | 1 |
 | `publicGetTx` | GET | `tx` | 1 |

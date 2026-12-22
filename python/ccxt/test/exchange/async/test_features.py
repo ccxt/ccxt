@@ -15,7 +15,7 @@ sys.path.append(root)
 from ccxt.test.exchange.base import test_shared_methods  # noqa E402
 
 async def test_features(exchange, skipped_properties):
-    market_types = ['spot', 'swap', 'future', 'option']
+    market_types = ['spot', 'swap', 'cfd', 'future', 'option']
     sub_types = ['linear', 'inverse']
     features = exchange.features
     keys = list(features.keys())
@@ -38,7 +38,6 @@ async def test_features(exchange, skipped_properties):
                 if sub_value is not None:
                     test_features_inner(exchange, skipped_properties, sub_value)
     return True
-
 
 def test_features_inner(exchange, skipped_properties, feature_obj):
     format = {
@@ -69,6 +68,7 @@ def test_features_inner(exchange, skipped_properties, feature_obj):
                 'GTD': False,
             },
             'hedged': False,
+            # exchange-supported features
             'trailing': False,
         },
         'createOrders': {

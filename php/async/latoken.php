@@ -8,8 +8,8 @@ namespace ccxt\async;
 use Exception; // a common import
 use ccxt\async\abstract\latoken as Exchange;
 use ccxt\ExchangeError;
-use ccxt\ArgumentsRequired;
 use ccxt\NotSupported;
+use ccxt\ArgumentsRequired;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -21,7 +21,7 @@ class latoken extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'latoken',
             'name' => 'Latoken',
-            'countries' => array( 'KY' ), // Cayman Islands
+            'countries' => array('KY'),
             'version' => 'v2',
             'rateLimit' => 1000,
             'has' => array(
@@ -133,88 +133,198 @@ class latoken extends Exchange {
                     'rest' => 'https://api.latoken.com',
                 ),
                 'www' => 'https://latoken.com',
-                'doc' => array(
-                    'https://api.latoken.com',
-                ),
+                'doc' => array('https://api.latoken.com'),
                 'fees' => 'https://latoken.com/fees',
                 'referral' => 'https://latoken.com/invite?r=mvgp2djk',
             ),
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'book/{currency}/{quote}' => array( 'cost' => 1 ),
-                        'chart/week' => array( 'cost' => 1 ),
-                        'chart/week/{currency}/{quote}' => array( 'cost' => 1 ),
-                        'currency' => array( 'cost' => 1 ),
-                        'currency/available' => array( 'cost' => 1 ),
-                        'currency/quotes' => array( 'cost' => 1 ),
-                        'currency/{currency}' => array( 'cost' => 1 ),
-                        'pair' => array( 'cost' => 1 ),
-                        'pair/available' => array( 'cost' => 1 ),
-                        'ticker' => array( 'cost' => 1 ),
-                        'ticker/{base}/{quote}' => array( 'cost' => 1 ),
-                        'time' => array( 'cost' => 1 ),
-                        'trade/history/{currency}/{quote}' => array( 'cost' => 1 ),
-                        'trade/fee/{currency}/{quote}' => array( 'cost' => 1 ),
-                        'trade/feeLevels' => array( 'cost' => 1 ),
-                        'transaction/bindings' => array( 'cost' => 1 ),
+                        'book/{currency}/{quote}' => array(
+                            'cost' => 1,
+                        ),
+                        'chart/week' => array(
+                            'cost' => 1,
+                        ),
+                        'chart/week/{currency}/{quote}' => array(
+                            'cost' => 1,
+                        ),
+                        'currency' => array(
+                            'cost' => 1,
+                        ),
+                        'currency/available' => array(
+                            'cost' => 1,
+                        ),
+                        'currency/quotes' => array(
+                            'cost' => 1,
+                        ),
+                        'currency/{currency}' => array(
+                            'cost' => 1,
+                        ),
+                        'pair' => array(
+                            'cost' => 1,
+                        ),
+                        'pair/available' => array(
+                            'cost' => 1,
+                        ),
+                        'ticker' => array(
+                            'cost' => 1,
+                        ),
+                        'ticker/{base}/{quote}' => array(
+                            'cost' => 1,
+                        ),
+                        'time' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/history/{currency}/{quote}' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/fee/{currency}/{quote}' => array(
+                            'cost' => 1,
+                        ),
+                        'trade/feeLevels' => array(
+                            'cost' => 1,
+                        ),
+                        'transaction/bindings' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'auth/account' => array( 'cost' => 1 ),
-                        'auth/account/currency/{currency}/{type}' => array( 'cost' => 1 ),
-                        'auth/account/filtered' => array( 'cost' => 1 ),
-                        'auth/order' => array( 'cost' => 1 ),
-                        'auth/order/active' => array( 'cost' => 1 ),
-                        'auth/order/getOrder/{id}' => array( 'cost' => 1 ),
-                        'auth/order/pair/{currency}/{quote}' => array( 'cost' => 1 ),
-                        'auth/order/pair/{currency}/{quote}/active' => array( 'cost' => 1 ),
-                        'auth/stopOrder' => array( 'cost' => 1 ),
-                        'auth/stopOrder/getOrder/{id}' => array( 'cost' => 1 ),
-                        'auth/stopOrder/pair/{currency}/{quote}' => array( 'cost' => 1 ),
-                        'auth/stopOrder/pair/{currency}/{quote}/active' => array( 'cost' => 1 ),
-                        'auth/trade' => array( 'cost' => 1 ),
-                        'auth/trade/pair/{currency}/{quote}' => array( 'cost' => 1 ),
-                        'auth/trade/fee/{currency}/{quote}' => array( 'cost' => 1 ),
-                        'auth/transaction' => array( 'cost' => 1 ),
-                        'auth/transaction/bindings' => array( 'cost' => 1 ),
-                        'auth/transaction/bindings/{currency}' => array( 'cost' => 1 ),
-                        'auth/transaction/{id}' => array( 'cost' => 1 ),
-                        'auth/transfer' => array( 'cost' => 1 ),
+                        'auth/account' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/account/currency/{currency}/{type}' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/account/filtered' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/order' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/order/active' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/order/getOrder/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/order/pair/{currency}/{quote}' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/order/pair/{currency}/{quote}/active' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/stopOrder' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/stopOrder/getOrder/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/stopOrder/pair/{currency}/{quote}' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/stopOrder/pair/{currency}/{quote}/active' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/trade' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/trade/pair/{currency}/{quote}' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/trade/fee/{currency}/{quote}' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/transaction' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/transaction/bindings' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/transaction/bindings/{currency}' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/transaction/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/transfer' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'auth/order/cancel' => array( 'cost' => 1 ),
-                        'auth/order/cancelAll' => array( 'cost' => 1 ),
-                        'auth/order/cancelAll/{currency}/{quote}' => array( 'cost' => 1 ),
-                        'auth/order/cancelBulk' => array( 'cost' => 1 ),
-                        'auth/order/place' => array( 'cost' => 1 ),
-                        'auth/order/placeBulk' => array( 'cost' => 1 ),
-                        'auth/spot/deposit' => array( 'cost' => 1 ),
-                        'auth/spot/withdraw' => array( 'cost' => 1 ),
-                        'auth/stopOrder/cancel' => array( 'cost' => 1 ),
-                        'auth/stopOrder/cancelAll' => array( 'cost' => 1 ),
-                        'auth/stopOrder/cancelAll/{currency}/{quote}' => array( 'cost' => 1 ),
-                        'auth/stopOrder/place' => array( 'cost' => 1 ),
-                        'auth/transaction/depositAddress' => array( 'cost' => 1 ),
-                        'auth/transaction/withdraw' => array( 'cost' => 1 ),
-                        'auth/transaction/withdraw/cancel' => array( 'cost' => 1 ),
-                        'auth/transaction/withdraw/confirm' => array( 'cost' => 1 ),
-                        'auth/transaction/withdraw/resendCode' => array( 'cost' => 1 ),
-                        'auth/transfer/email' => array( 'cost' => 1 ),
-                        'auth/transfer/id' => array( 'cost' => 1 ),
-                        'auth/transfer/phone' => array( 'cost' => 1 ),
+                        'auth/order/cancel' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/order/cancelAll' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/order/cancelAll/{currency}/{quote}' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/order/cancelBulk' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/order/place' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/order/placeBulk' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/spot/deposit' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/spot/withdraw' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/stopOrder/cancel' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/stopOrder/cancelAll' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/stopOrder/cancelAll/{currency}/{quote}' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/stopOrder/place' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/transaction/depositAddress' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/transaction/withdraw' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/transaction/withdraw/cancel' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/transaction/withdraw/confirm' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/transaction/withdraw/resendCode' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/transfer/email' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/transfer/id' => array(
+                            'cost' => 1,
+                        ),
+                        'auth/transfer/phone' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
             'precisionMode' => TICK_SIZE,
             'fees' => array(
                 'trading' => array(
-                    'feeSide' => 'get',
-                    'tierBased' => false,
+                    'feeSide' => 'quote',
+                    'tierBased' => true,
                     'percentage' => true,
-                    'maker' => $this->parse_number('0.0049'),
-                    'taker' => $this->parse_number('0.0049'),
+                    'maker' => $this->parse_number('0.0059'),
+                    'taker' => $this->parse_number('0.0059'),
                 ),
             ),
             'commonCurrencies' => array(
@@ -237,40 +347,40 @@ class latoken extends Exchange {
             ),
             'exceptions' => array(
                 'exact' => array(
-                    'INTERNAL_ERROR' => '\\ccxt\\ExchangeError', // internal server error. You can contact our support to solve this problem. {"message":"Internal Server Error","error":"INTERNAL_ERROR","status":"FAILURE"}
-                    'SERVICE_UNAVAILABLE' => '\\ccxt\\ExchangeNotAvailable', // requested information currently not available. You can contact our support to solve this problem or retry later.
-                    'NOT_AUTHORIZED' => '\\ccxt\\AuthenticationError', // user's query not authorized. Check if you are logged in.
-                    'UNAUTHORIZED' => '\\ccxt\\AuthenticationError', // {"result":false,"message":"user must be authenticated","error":"UNAUTHORIZED","status":"FAILURE"}
-                    'FORBIDDEN' => '\\ccxt\\PermissionDenied', // you don't have enough access rights.
-                    'BAD_REQUEST' => '\\ccxt\\BadRequest', // some bad request, for example bad fields values or something else. Read response message for more information.
-                    'NOT_FOUND' => '\\ccxt\\ExchangeError', // entity not found. Read message for more information.
-                    'ACCESS_DENIED' => '\\ccxt\\PermissionDenied', // access is denied. Probably you don't have enough access rights, you contact our support.
-                    'REQUEST_REJECTED' => '\\ccxt\\ExchangeError', // user's request rejected for some reasons. Check error message.
-                    'HTTP_MEDIA_TYPE_NOT_SUPPORTED' => '\\ccxt\\BadRequest', // http media type not supported.
-                    'MEDIA_TYPE_NOT_ACCEPTABLE' => '\\ccxt\\BadRequest', // media type not acceptable
-                    'METHOD_ARGUMENT_NOT_VALID' => '\\ccxt\\BadRequest', // one of method argument is invalid. Check argument types and error message for more information.
-                    'VALIDATION_ERROR' => '\\ccxt\\BadRequest', // check errors field to get reasons.
-                    'ACCOUNT_EXPIRED' => '\\ccxt\\AccountSuspended', // restore your account or create a new one.
-                    'BAD_CREDENTIALS' => '\\ccxt\\AuthenticationError', // invalid username or password.
-                    'COOKIE_THEFT' => '\\ccxt\\AuthenticationError', // cookie has been stolen. Let's try reset your cookies.
-                    'CREDENTIALS_EXPIRED' => '\\ccxt\\AccountSuspended', // credentials expired.
-                    'INSUFFICIENT_AUTHENTICATION' => '\\ccxt\\AuthenticationError', // for example, 2FA required.
-                    'UNKNOWN_LOCATION' => '\\ccxt\\AuthenticationError', // user logged from unusual location, email confirmation required.
-                    'TOO_MANY_REQUESTS' => '\\ccxt\\RateLimitExceeded', // too many requests at the time. A response header X-Rate-Limit-Remaining indicates the number of allowed request per a period.
-                    'INSUFFICIENT_FUNDS' => '\\ccxt\\InsufficientFunds', // {"message":"not enough balance on the spot account for currency (USDT), need (20.000)","error":"INSUFFICIENT_FUNDS","status":"FAILURE"}
-                    'ORDER_VALIDATION' => '\\ccxt\\InvalidOrder', // {"message":"Quantity (0) is not positive","error":"ORDER_VALIDATION","status":"FAILURE"}
-                    'BAD_TICKS' => '\\ccxt\\InvalidOrder', // {"status":"FAILURE","message":"Quantity (1.4) does not match quantity tick (10)","error":"BAD_TICKS","errors":null,"result":false}
+                    'INTERNAL_ERROR' => '\\ccxt\\ExchangeError',
+                    'SERVICE_UNAVAILABLE' => '\\ccxt\\ExchangeNotAvailable',
+                    'NOT_AUTHORIZED' => '\\ccxt\\AuthenticationError',
+                    'UNAUTHORIZED' => '\\ccxt\\AuthenticationError',
+                    'FORBIDDEN' => '\\ccxt\\PermissionDenied',
+                    'BAD_REQUEST' => '\\ccxt\\BadRequest',
+                    'NOT_FOUND' => '\\ccxt\\ExchangeError',
+                    'ACCESS_DENIED' => '\\ccxt\\PermissionDenied',
+                    'REQUEST_REJECTED' => '\\ccxt\\ExchangeError',
+                    'HTTP_MEDIA_TYPE_NOT_SUPPORTED' => '\\ccxt\\BadRequest',
+                    'MEDIA_TYPE_NOT_ACCEPTABLE' => '\\ccxt\\BadRequest',
+                    'METHOD_ARGUMENT_NOT_VALID' => '\\ccxt\\BadRequest',
+                    'VALIDATION_ERROR' => '\\ccxt\\BadRequest',
+                    'ACCOUNT_EXPIRED' => '\\ccxt\\AccountSuspended',
+                    'BAD_CREDENTIALS' => '\\ccxt\\AuthenticationError',
+                    'COOKIE_THEFT' => '\\ccxt\\AuthenticationError',
+                    'CREDENTIALS_EXPIRED' => '\\ccxt\\AccountSuspended',
+                    'INSUFFICIENT_AUTHENTICATION' => '\\ccxt\\AuthenticationError',
+                    'UNKNOWN_LOCATION' => '\\ccxt\\AuthenticationError',
+                    'TOO_MANY_REQUESTS' => '\\ccxt\\RateLimitExceeded',
+                    'INSUFFICIENT_FUNDS' => '\\ccxt\\InsufficientFunds',
+                    'ORDER_VALIDATION' => '\\ccxt\\InvalidOrder',
+                    'BAD_TICKS' => '\\ccxt\\InvalidOrder',
                 ),
                 'broad' => array(
-                    'invalid API key, signature or digest' => '\\ccxt\\AuthenticationError', // {"result":false,"message":"invalid API key, signature or digest","error":"BAD_REQUEST","status":"FAILURE"}
-                    'Invalid API key specified' => '\\ccxt\\AuthenticationError', // {"result":false,"message":"Invalid API key specified","error":"NOT_FOUND","status":"FAILURE"}
-                    'The API key was revoked' => '\\ccxt\\AuthenticationError', // {"result":false,"message":"The API key was revoked","error":"BAD_REQUEST","status":"FAILURE"}
-                    'request expired or bad' => '\\ccxt\\InvalidNonce', // {"result":false,"message":"request expired or bad <timeAlive>/<timestamp> format","error":"BAD_REQUEST","status":"FAILURE"}
-                    'For input string' => '\\ccxt\\BadRequest', // {"result":false,"message":"Internal error","error":"For input string: \"NaN\"","status":"FAILURE"}
-                    'Unable to resolve currency by tag' => '\\ccxt\\BadSymbol', // {"message":"Unable to resolve currency by tag (undefined)","error":"NOT_FOUND","status":"FAILURE"}
-                    "Can't find currency with tag" => '\\ccxt\\BadSymbol', // {"status":"FAILURE","message":"Can't find currency with tag = undefined","error":"NOT_FOUND","errors":null,"result":false}
-                    'Unable to place order because pair is in inactive state' => '\\ccxt\\BadSymbol', // {"message":"Unable to place order because pair is in inactive state (PAIR_STATUS_INACTIVE)","error":"ORDER_VALIDATION","status":"FAILURE"}
-                    'API keys are not available for' => '\\ccxt\\AccountSuspended', // {"result":false,"message":"API keys are not available for FROZEN user","error":"BAD_REQUEST","status":"FAILURE"}
+                    'invalid API key, signature or digest' => '\\ccxt\\AuthenticationError',
+                    'Invalid API key specified' => '\\ccxt\\AuthenticationError',
+                    'The API key was revoked' => '\\ccxt\\AuthenticationError',
+                    'request expired or bad' => '\\ccxt\\InvalidNonce',
+                    'For input string' => '\\ccxt\\BadRequest',
+                    'Unable to resolve currency by tag' => '\\ccxt\\BadSymbol',
+                    'Can\'t find currency with tag' => '\\ccxt\\BadSymbol',
+                    'Unable to place order because pair is in inactive state' => '\\ccxt\\BadSymbol',
+                    'API keys are not available for' => '\\ccxt\\AccountSuspended',
                 ),
             ),
             'options' => array(
@@ -309,13 +419,13 @@ class latoken extends Exchange {
                     'XRP' => 'XRP_TOKEN',
                 ),
                 'networksById' => array(
-                    'BSC' => 'BEP20', // second provider id for the same chain
+                    'BSC' => 'BEP20',
                 ),
                 'fetchTradingFee' => array(
-                    'method' => 'fetchPrivateTradingFee', // or 'fetchPublicTradingFee'
+                    'method' => 'fetchPrivateTradingFee',
                 ),
-                'timeDifference' => 0, // the difference between system clock and exchange clock
-                'adjustForTimeDifference' => true, // controls the adjustment logic upon instantiation
+                'timeDifference' => 0,
+                'adjustForTimeDifference' => true,
             ),
             'features' => array(
                 'spot' => array(
@@ -325,11 +435,11 @@ class latoken extends Exchange {
                         'triggerPrice' => true,
                         'triggerPriceType' => null,
                         'triggerDirection' => false,
-                        'stopLossPrice' => false, // todo
-                        'takeProfitPrice' => false, // todo
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
                         'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
-                            'IOC' => true, // todo: for non-trigger orders
+                            'IOC' => true,
                             'FOK' => true,
                             'PO' => false,
                             'GTD' => false,
@@ -346,7 +456,7 @@ class latoken extends Exchange {
                     'fetchMyTrades' => array(
                         'marginMode' => false,
                         'limit' => 1000,
-                        'daysBack' => 100000, // todo
+                        'daysBack' => 100000,
                         'untilDays' => null,
                         'symbolRequired' => false,
                     ),
@@ -375,7 +485,7 @@ class latoken extends Exchange {
                     'fetchClosedOrders' => array(
                         'marginMode' => false,
                         'limit' => 1000,
-                        'daysBack' => 100000, // todo
+                        'daysBack' => 100000,
                         'daysBackCanceled' => 1,
                         'untilDays' => null,
                         'trigger' => true,
@@ -437,7 +547,7 @@ class latoken extends Exchange {
          * @see https://api.latoken.com/doc/v2/#tag/Pair/operation/getActivePairs
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market data
+         * @return {array[]} an array of objects representing market data
          */
         $response = Async\await($this->publicGetPair($params));
         //
@@ -501,7 +611,7 @@ class latoken extends Exchange {
                     'swap' => false,
                     'future' => false,
                     'option' => false,
-                    'active' => ($status === 'PAIR_STATUS_ACTIVE'), // assuming true
+                    'active' => ($status === 'PAIR_STATUS_ACTIVE'),
                     'contract' => false,
                     'linear' => null,
                     'inverse' => null,
@@ -619,7 +729,9 @@ class latoken extends Exchange {
             $bindings = $this->safe_list($bindingEntry, 'bindings');
             $mergedCurrency = $rawCurrency;
             if ($bindings !== null) {
-                $mergedCurrency = $this->extend($rawCurrency, array( 'bindings' => $bindings ));
+                $mergedCurrency = $this->extend($rawCurrency, array(
+                    'bindings' => $bindings,
+                ));
             }
             $merged[] = $mergedCurrency;
         }
@@ -668,12 +780,13 @@ class latoken extends Exchange {
                 );
             }
         }
+        $currencyTypeValue = $isCrypto ? 'crypto' : 'other';
         return $this->safe_currency_structure(array(
             'id' => $id,
             'code' => $code,
             'info' => $currency,
             'name' => $this->safe_string($currency, 'name'),
-            'type' => $isCrypto ? 'crypto' : 'other',
+            'type' => $currencyTypeValue,
             'active' => $this->safe_string($currency, 'status') === 'CURRENCY_STATUS_ACTIVE',
             'deposit' => null,
             'withdraw' => null,
@@ -699,12 +812,12 @@ class latoken extends Exchange {
 
     private function do_fetch_balance($params = array()) {
         /**
-         * query for $balance and get the amount of funds available for trading or funds locked in orders
+         * query for balance and get the amount of funds available for trading or funds locked in orders
          *
          * @see https://api.latoken.com/doc/v2/#tag/Account/operation/getBalancesByUser
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$balance-structure $balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -740,7 +853,7 @@ class latoken extends Exchange {
             'timestamp' => null,
             'datetime' => null,
         );
-        $types = $this->safe_dict($this->options, 'types', array());
+        $types = $this->options['types'];
         $accountType = $this->safe_string($types, $type, $type);
         $balancesByType = $this->group_by($response, 'type');
         $balances = $this->safe_list($balancesByType, $accountType, array());
@@ -778,10 +891,10 @@ class latoken extends Exchange {
          *
          * @see https://api.latoken.com/doc/v2/#tag/Order-Book/operation/getOrderBook
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -837,7 +950,10 @@ class latoken extends Exchange {
                 $bids[] = $bidEntry;
             }
         }
-        $filtered = array( 'ask' => $asks, 'bid' => $bids );
+        $filtered = array(
+            'ask' => $asks,
+            'bid' => $bids,
+        );
         return $this->parse_order_book($filtered, $symbol, null, 'bid', 'ask', 'price', 'quantity');
     }
 
@@ -920,13 +1036,13 @@ class latoken extends Exchange {
 
     private function do_fetch_ticker(string $symbol, $params = array()) {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://api.latoken.com/doc/v2/#tag/Ticker/operation/getTicker
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -970,9 +1086,9 @@ class latoken extends Exchange {
          *
          * @see https://api.latoken.com/doc/v2/#tag/Ticker/operation/getAllTickers
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1044,12 +1160,10 @@ class latoken extends Exchange {
         $side = $this->safe_string($trade, 'direction');
         if ($side === null) {
             $side = $makerBuyer ? 'sell' : 'buy';
-        } else {
-            if ($side === 'TRADE_DIRECTION_BUY') {
-                $side = 'buy';
-            } elseif ($side === 'TRADE_DIRECTION_SELL') {
-                $side = 'sell';
-            }
+        } elseif ($side === 'TRADE_DIRECTION_BUY') {
+            $side = 'buy';
+        } elseif ($side === 'TRADE_DIRECTION_SELL') {
+            $side = 'sell';
         }
         $isBuy = ($side === 'buy');
         $isMaker = $makerBuyer && $isBuy;
@@ -1100,15 +1214,15 @@ class latoken extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://api.latoken.com/doc/v2/#tag/Trade/operation/getTradesByPair
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1117,8 +1231,6 @@ class latoken extends Exchange {
         $request = array(
             'currency' => $market['baseId'],
             'quote' => $market['quoteId'],
-            // 'from': since.toString (), // milliseconds
-            // 'limit': limit, // default 100, limit 100
         );
         if ($limit !== null) {
             $request['limit'] = min($limit, 100); // default 100, limit 100
@@ -1145,11 +1257,11 @@ class latoken extends Exchange {
          * @see https://api.latoken.com/doc/v2/#tag/Trade/operation/getFeeByPair
          * @see https://api.latoken.com/doc/v2/#tag/Trade/operation/getAuthFeeByPair
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=fee-structure fee structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=fee-structure fee structure}
          */
-        $options = $this->safe_dict($this->options, 'fetchTradingFee', array());
+        $options = $this->options['fetchTradingFee'];
         $defaultMethod = $this->safe_string($options, 'method', 'fetchPrivateTradingFee');
         $method = $this->safe_string($params, 'method', $defaultMethod);
         $paramsOmitted = $this->omit($params, 'method');
@@ -1237,34 +1349,27 @@ class latoken extends Exchange {
          * @see https://api.latoken.com/doc/v2/#tag/Trade/operation/getTradesByTrader
          * @see https://api.latoken.com/doc/v2/#tag/Trade/operation/getTradesByAssetAndTrader
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $request = array(
-            // 'currency': market['baseId'],
-            // 'quote': market['quoteId'],
-            // 'from': this.milliseconds (),
-            // 'limit': limit, // default '100'
-        );
+        $request = array();
         $market = null;
         if ($limit !== null) {
             $request['limit'] = $limit; // default 100
         }
-        $response = array();
         if ($symbol !== null) {
             $market = $this->market($symbol);
             $request['currency'] = $market['baseId'];
             $request['quote'] = $market['quoteId'];
-            $response = Async\await($this->privateGetAuthTradePairCurrencyQuote($this->extend($request, $params)));
-        } else {
-            $response = Async\await($this->privateGetAuthTrade($this->extend($request, $params)));
         }
+        $requestParams = $this->extend($request, $params);
+        $response = ($symbol !== null) ? Async\await($this->privateGetAuthTradePairCurrencyQuote($requestParams)) : Async\await($this->privateGetAuthTrade($requestParams));
         //
         //     [
         //         {
@@ -1430,12 +1535,12 @@ class latoken extends Exchange {
          * @see https://api.latoken.com/doc/v2/#tag/Order/operation/getMyActiveOrdersByPair
          * @see https://api.latoken.com/doc/v2/#tag/StopOrder/operation/getMyActiveStopOrdersByPair  // stop
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] true if fetching trigger orders
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.trigger] true if fetching trigger orders
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOpenOrders() requires a symbol argument');
@@ -1444,18 +1549,15 @@ class latoken extends Exchange {
             Async\await($this->load_markets());
         }
         $isTrigger = $this->safe_bool_2($params, 'trigger', 'stop');
-        $paramsOmitted = $this->omit($params, array( 'stop', 'trigger' ));
+        $paramsOmitted = $this->omit($params, array('stop', 'trigger'));
         // privateGetAuthOrderActive doesn't work even though its listed at https://api.latoken.com/doc/v2/#tag/Order/operation/getMyActiveOrders
         $market = $this->market($symbol);
         $request = array(
             'currency' => $market['baseId'],
             'quote' => $market['quoteId'],
         );
-        if ($isTrigger === true) {
-            $response = Async\await($this->privateGetAuthStopOrderPairCurrencyQuoteActive($this->extend($request, $paramsOmitted)));
-        } else {
-            $response = Async\await($this->privateGetAuthOrderPairCurrencyQuoteActive($this->extend($request, $paramsOmitted)));
-        }
+        $requestParams = $this->extend($request, $paramsOmitted);
+        $response = ($isTrigger === true) ? Async\await($this->privateGetAuthStopOrderPairCurrencyQuoteActive($requestParams)) : Async\await($this->privateGetAuthOrderPairCurrencyQuoteActive($requestParams));
         //
         //     [
         //         {
@@ -1494,25 +1596,20 @@ class latoken extends Exchange {
          * @see https://api.latoken.com/doc/v2/#tag/StopOrder/operation/getMyStopOrders       // stop
          * @see https://api.latoken.com/doc/v2/#tag/StopOrder/operation/getMyStopOrdersByPair // stop
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] true if fetching trigger orders
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.trigger] true if fetching trigger orders
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $request = array(
-            // 'currency': market['baseId'],
-            // 'quote': market['quoteId'],
-            // 'from': this.milliseconds (),
-            // 'limit': limit, // default '100'
-        );
+        $request = array();
         $market = null;
         $isTrigger = $this->safe_bool_2($params, 'trigger', 'stop');
-        $paramsOmitted = $this->omit($params, array( 'stop', 'trigger' ));
+        $paramsOmitted = $this->omit($params, array('stop', 'trigger'));
         if ($limit !== null) {
             $request['limit'] = $limit; // default 100
         }
@@ -1520,41 +1617,14 @@ class latoken extends Exchange {
             $market = $this->market($symbol);
             $request['currency'] = $market['baseId'];
             $request['quote'] = $market['quoteId'];
-            if ($isTrigger === true) {
-                $response = Async\await($this->privateGetAuthStopOrderPairCurrencyQuote($this->extend($request, $paramsOmitted)));
-            } else {
-                $response = Async\await($this->privateGetAuthOrderPairCurrencyQuote($this->extend($request, $paramsOmitted)));
-            }
+            $requestParams = $this->extend($request, $paramsOmitted);
+            $response = ($isTrigger === true) ? Async\await($this->privateGetAuthStopOrderPairCurrencyQuote($requestParams)) : Async\await($this->privateGetAuthOrderPairCurrencyQuote($requestParams));
+            return $this->parse_orders($response, $market, $since, $limit);
         } else {
-            if ($isTrigger === true) {
-                $response = Async\await($this->privateGetAuthStopOrder($this->extend($request, $paramsOmitted)));
-            } else {
-                $response = Async\await($this->privateGetAuthOrder($this->extend($request, $paramsOmitted)));
-            }
+            $requestParams = $this->extend($request, $paramsOmitted);
+            $response = ($isTrigger === true) ? Async\await($this->privateGetAuthStopOrder($requestParams)) : Async\await($this->privateGetAuthOrder($requestParams));
+            return $this->parse_orders($response, $market, $since, $limit);
         }
-        //
-        //     [
-        //         {
-        //             "id":"a76bd262-3560-4bfb-98ac-1cedd394f4fc",
-        //             "status":"ORDER_STATUS_PLACED",
-        //             "side":"ORDER_SIDE_BUY",
-        //             "condition":"ORDER_CONDITION_GOOD_TILL_CANCELLED",
-        //             "type":"ORDER_TYPE_LIMIT",
-        //             "baseCurrency":"620f2019-33c0-423b-8a9d-cde4d7f8ef7f",
-        //             "quoteCurrency":"0c3a106d-bde3-4c13-a26e-3fd2394529e5",
-        //             "clientOrderId":"web-macos_chrome_1a6a6659-6f7c-4fac-be0b-d1d7ac06d",
-        //             "price":"4000.00",
-        //             "quantity":"0.01000",
-        //             "cost":"40.00",
-        //             "filled":"0.00000",
-        //             "trader":"7244bb3a-b6b2-446a-ac78-fa4bce5b59a9",
-        //             "creator":"USER",
-        //             "creatorId":"",
-        //             "timestamp":1635920767648
-        //         }
-        //     ]
-        //
-        return $this->parse_orders($response, $market, $since, $limit);
     }
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -1568,11 +1638,11 @@ class latoken extends Exchange {
          * @see https://api.latoken.com/doc/v2/#tag/Order/operation/getOrderById
          * @see https://api.latoken.com/doc/v2/#tag/StopOrder/operation/getStopOrderById
          *
-         * @param {string} $id order $id
+         * @param {string} $id order id
          * @param {string} [$symbol] not used by latoken fetchOrder
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] true if fetching a trigger order
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {boolean} [$params.trigger] true if fetching a trigger order
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1581,12 +1651,9 @@ class latoken extends Exchange {
             'id' => $id,
         );
         $isTrigger = $this->safe_bool_2($params, 'trigger', 'stop');
-        $paramsOmitted = $this->omit($params, array( 'stop', 'trigger' ));
-        if ($isTrigger === true) {
-            $response = Async\await($this->privateGetAuthStopOrderGetOrderId($this->extend($request, $paramsOmitted)));
-        } else {
-            $response = Async\await($this->privateGetAuthOrderGetOrderId($this->extend($request, $paramsOmitted)));
-        }
+        $paramsOmitted = $this->omit($params, array('stop', 'trigger'));
+        $requestParams = $this->extend($request, $paramsOmitted);
+        $response = ($isTrigger === true) ? Async\await($this->privateGetAuthStopOrderGetOrderId($requestParams)) : Async\await($this->privateGetAuthOrderGetOrderId($requestParams));
         //
         //     {
         //         "id":"a76bd262-3560-4bfb-98ac-1cedd394f4fc",
@@ -1621,18 +1688,18 @@ class latoken extends Exchange {
          * @see https://api.latoken.com/doc/v2/#tag/Order/operation/placeOrder
          * @see https://api.latoken.com/doc/v2/#tag/StopOrder/operation/placeStopOrder  // stop
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->triggerPrice] the $price at which a trigger order is triggered at
+         * @param {float} [$params.triggerPrice] the price at which a trigger order is triggered at
          *
          * EXCHANGE SPECIFIC PARAMETERS
-         * @param {string} [$params->condition] "GTC", "IOC", or  "FOK"
-         * @param {string} [$params->clientOrderId] array( 0 .. 50 ) characters, client's custom order id (free field for your convenience)
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {string} [$params.condition] "GTC", "IOC", or  "FOK"
+         * @param {string} [$params.clientOrderId] [ 0 .. 50 ] characters, client's custom order id (free field for your convenience)
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1643,10 +1710,10 @@ class latoken extends Exchange {
         $request = array(
             'baseCurrency' => $market['baseId'],
             'quoteCurrency' => $market['quoteId'],
-            'side' => strtoupper($side), // "BUY", "BID", "SELL", "ASK"
-            'condition' => 'GTC', // "GTC", "GOOD_TILL_CANCELLED", "IOC", "IMMEDIATE_OR_CANCEL", "FOK", "FILL_OR_KILL"
-            'type' => $uppercaseType, // "LIMIT", "MARKET"
-            'clientOrderId' => $this->uuid(), // 50 characters max
+            'side' => strtoupper($side),
+            'condition' => 'GTC',
+            'type' => $uppercaseType,
+            'clientOrderId' => $this->uuid(),
             // 'price': this.priceToPrecision (symbol, price),
             // 'quantity': this.amountToPrecision (symbol, amount),
             'quantity' => $this->amount_to_precision($symbol, $amount),
@@ -1656,13 +1723,12 @@ class latoken extends Exchange {
             $request['price'] = $this->price_to_precision($symbol, $price);
         }
         $triggerPrice = $this->safe_string_2($params, 'triggerPrice', 'stopPrice');
-        $paramsOmitted = $this->omit($params, array( 'triggerPrice', 'stopPrice' ));
+        $paramsOmitted = $this->omit($params, array('triggerPrice', 'stopPrice'));
         if ($triggerPrice !== null) {
             $request['stopPrice'] = $this->price_to_precision($symbol, $triggerPrice);
-            $response = Async\await($this->privatePostAuthStopOrderPlace($this->extend($request, $paramsOmitted)));
-        } else {
-            $response = Async\await($this->privatePostAuthOrderPlace($this->extend($request, $paramsOmitted)));
         }
+        $requestParams = $this->extend($request, $paramsOmitted);
+        $response = ($triggerPrice !== null) ? Async\await($this->privatePostAuthStopOrderPlace($requestParams)) : Async\await($this->privatePostAuthOrderPlace($requestParams));
         //
         //    {
         //        "baseCurrency": "f7dac554-8139-4ff6-841f-0e586a5984a0",
@@ -1689,11 +1755,11 @@ class latoken extends Exchange {
          * @see https://api.latoken.com/doc/v2/#tag/Order/operation/cancelOrder
          * @see https://api.latoken.com/doc/v2/#tag/StopOrder/operation/cancelStopOrder  // stop
          *
-         * @param {string} $id order $id
+         * @param {string} $id order id
          * @param {string} $symbol not used by cancelOrder ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] true if cancelling a trigger order
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {boolean} [$params.trigger] true if cancelling a trigger order
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1702,12 +1768,9 @@ class latoken extends Exchange {
             'id' => $id,
         );
         $isTrigger = $this->safe_bool_2($params, 'trigger', 'stop');
-        $paramsOmitted = $this->omit($params, array( 'stop', 'trigger' ));
-        if ($isTrigger === true) {
-            $response = Async\await($this->privatePostAuthStopOrderCancel($this->extend($request, $paramsOmitted)));
-        } else {
-            $response = Async\await($this->privatePostAuthOrderCancel($this->extend($request, $paramsOmitted)));
-        }
+        $paramsOmitted = $this->omit($params, array('stop', 'trigger'));
+        $requestParams = $this->extend($request, $paramsOmitted);
+        $response = ($isTrigger === true) ? Async\await($this->privatePostAuthStopOrderCancel($requestParams)) : Async\await($this->privatePostAuthOrderCancel($requestParams));
         //
         //     {
         //         "id": "12345678-1234-1244-1244-123456789012",
@@ -1726,53 +1789,43 @@ class latoken extends Exchange {
 
     private function do_cancel_all_orders(?string $symbol = null, $params = array()) {
         /**
-         * cancel all open orders in a $market
+         * cancel all open orders in a market
          *
          * @see https://api.latoken.com/doc/v2/#tag/Order/operation/cancelAllOrders
          * @see https://api.latoken.com/doc/v2/#tag/Order/operation/cancelAllOrdersByPair
          *
-         * @param {string} [$symbol] unified $market $symbol of the $market to cancel orders in
+         * @param {string} [$symbol] unified market symbol of the market to cancel orders in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] true if cancelling trigger orders
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.trigger] true if cancelling trigger orders
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $request = array(
-            // 'currency': market['baseId'],
-            // 'quote': market['quoteId'],
-        );
+        $request = array();
         $market = null;
         $isTrigger = $this->safe_bool_2($params, 'trigger', 'stop');
-        $paramsOmitted = $this->omit($params, array( 'stop', 'trigger' ));
+        $paramsOmitted = $this->omit($params, array('stop', 'trigger'));
         if ($symbol !== null) {
             $market = $this->market($symbol);
             $request['currency'] = $market['baseId'];
             $request['quote'] = $market['quoteId'];
-            if ($isTrigger === true) {
-                $response = Async\await($this->privatePostAuthStopOrderCancelAllCurrencyQuote($this->extend($request, $paramsOmitted)));
-            } else {
-                $response = Async\await($this->privatePostAuthOrderCancelAllCurrencyQuote($this->extend($request, $paramsOmitted)));
-            }
+            $requestParams = $this->extend($request, $paramsOmitted);
+            $response = ($isTrigger === true) ? Async\await($this->privatePostAuthStopOrderCancelAllCurrencyQuote($requestParams)) : Async\await($this->privatePostAuthOrderCancelAllCurrencyQuote($requestParams));
+            return array(
+                $this->safe_order(array(
+                    'info' => $response,
+                )),
+            );
         } else {
-            if ($isTrigger === true) {
-                $response = Async\await($this->privatePostAuthStopOrderCancelAll($this->extend($request, $paramsOmitted)));
-            } else {
-                $response = Async\await($this->privatePostAuthOrderCancelAll($this->extend($request, $paramsOmitted)));
-            }
+            $requestParams = $this->extend($request, $paramsOmitted);
+            $response = ($isTrigger === true) ? Async\await($this->privatePostAuthStopOrderCancelAll($requestParams)) : Async\await($this->privatePostAuthOrderCancelAll($requestParams));
+            return array(
+                $this->safe_order(array(
+                    'info' => $response,
+                )),
+            );
         }
-        //
-        //     {
-        //         "message":"cancellation request successfully submitted",
-        //         "status":"SUCCESS"
-        //     }
-        //
-        return array(
-            $this->safe_order(array(
-                'info' => $response,
-            )),
-        );
     }
 
     public function fetch_transactions(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1786,19 +1839,16 @@ class latoken extends Exchange {
          *
          * @see https://api.latoken.com/doc/v2/#tag/Transaction/operation/getUserTransactions
          *
-         * @param {string} $code unified $currency $code for the $currency of the transactions, default is null
-         * @param {int} [$since] timestamp in ms of the earliest transaction, default is null
-         * @param {int} [$limit] max number of transactions to return, default is null
+         * @param {string} $code unified currency code for the currency of the transactions, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest transaction, default is undefined
+         * @param {int} [$limit] max number of transactions to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $request = array(
-            // 'page': '1',
-            // 'size': 100,
-        );
+        $request = array();
         $response = Async\await($this->privateGetAuthTransaction($this->extend($request, $params)));
         //
         //     {
@@ -1915,7 +1965,7 @@ class latoken extends Exchange {
             'TRANSACTION_TYPE_DEPOSIT' => 'deposit',
             'TRANSACTION_TYPE_WITHDRAWAL' => 'withdrawal',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function fetch_transfers(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1924,15 +1974,15 @@ class latoken extends Exchange {
 
     private function do_fetch_transfers(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetch a history of internal $transfers made on an account
+         * fetch a history of internal transfers made on an account
          *
          * @see https://api.latoken.com/doc/v2/#tag/Transfer/operation/getUsersTransfers
          *
-         * @param {string} $code unified $currency $code of the $currency transferred
-         * @param {int} [$since] the earliest time in ms to fetch $transfers for
-         * @param {int} [$limit] the maximum number of  $transfers structures to retrieve
+         * @param {string} $code unified currency code of the currency transferred
+         * @param {int} [$since] the earliest time in ms to fetch transfers for
+         * @param {int} [$limit] the maximum number of  transfers structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transfer-structure transfer structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transfer-structure transfer structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1980,18 +2030,18 @@ class latoken extends Exchange {
 
     private function do_transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()) {
         /**
-         * transfer $currency internally between wallets on the same account
+         * transfer currency internally between wallets on the same account
          *
          * @see https://api.latoken.com/doc/v2/#tag/Transfer/operation/transferByEmail
          * @see https://api.latoken.com/doc/v2/#tag/Transfer/operation/transferById
          * @see https://api.latoken.com/doc/v2/#tag/Transfer/operation/transferByPhone
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {float} $amount amount to transfer
          * @param {string} $fromAccount account to transfer from
          * @param {string} $toAccount account to transfer to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transfer-structure transfer structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2004,34 +2054,14 @@ class latoken extends Exchange {
         );
         if (mb_strpos($toAccount, '@') !== false) {
             $response = Async\await($this->privatePostAuthTransferEmail($this->extend($request, $params)));
-        } elseif (strlen($toAccount) === 36) {
+            return $this->parse_transfer($response);
+        } elseif (mb_strlen($toAccount) === 36) {
             $response = Async\await($this->privatePostAuthTransferId($this->extend($request, $params)));
+            return $this->parse_transfer($response);
         } else {
             $response = Async\await($this->privatePostAuthTransferPhone($this->extend($request, $params)));
+            return $this->parse_transfer($response);
         }
-        //
-        //     {
-        //         "id": "e6fc4ace-7750-44e4-b7e9-6af038ac7107",
-        //         "status": "TRANSFER_STATUS_COMPLETED",
-        //         "type": "TRANSFER_TYPE_DEPOSIT_SPOT",
-        //         "fromAccount": "3bf61015-bf32-47a6-b237-c9f70df772ad",
-        //         "toAccount": "355eb279-7c7e-4515-814a-575a49dc0325",
-        //         "transferringFunds": "500000.000000000000000000",
-        //         "usdValue": "0.000000000000000000",
-        //         "rejectReason": "",
-        //         "timestamp": 1576844438402,
-        //         "direction": "INTERNAL",
-        //         "method": "TRANSFER_METHOD_UNKNOWN",
-        //         "recipient": "",
-        //         "sender": "",
-        //         "currency": "40af7879-a8cc-4576-a42d-7d2749821b58",
-        //         "codeRequired": false,
-        //         "fromUser": "cd555555-666d-46fb-9ae6-487f66738073",
-        //         "toUser": "cd555555-666d-46fb-9ae6-487f66738073",
-        //         "fee": 0
-        //     }
-        //
-        return $this->parse_transfer($response);
     }
 
     public function parse_transfer(array $transfer, ?array $currency = null): array {
@@ -2104,19 +2134,24 @@ class latoken extends Exchange {
             $requestHeaders = array(
                 'X-LA-APIKEY' => $this->apiKey,
                 'X-LA-SIGNATURE' => $signature,
-                'X-LA-DIGEST' => 'HMAC-SHA512', // HMAC-SHA384, HMAC-SHA512, optional
+                'X-LA-DIGEST' => 'HMAC-SHA512',
             );
             if ($method === 'POST') {
                 $requestHeaders['Content-Type'] = 'application/json';
                 $requestBody = $this->json($query);
             }
         }
-        $apiUrl = $this->safe_string($this->urls['api'], 'rest');
+        $apiUrl = $this->urls['api']['rest'];
         if ($apiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
         $url = $apiUrl . $requestString;
-        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $requestBody,
+            'headers' => $requestHeaders,
+        );
     }
 
     public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {

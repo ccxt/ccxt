@@ -349,12 +349,10 @@ func (this *Cryptomus) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncResult
 	go this.fetchMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Cryptomus) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
+func (this *Cryptomus) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-
 	r := <-this.PublicGetV2UserApiExchangeMarkets(params)
 	if r.Err != nil {
 		panic(r.Err)
@@ -379,15 +377,13 @@ func (this *Cryptomus) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], 
 	//         ]
 	//     }
 	//
-	var result []any
-	result, _ = response["result"].([]any)
+	result, _ := response["result"].([]any)
 	if result == nil {
 		result = []any{}
 	}
-
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ParseMarkets(result))}
-	return nil
 }
+
 func (this *Cryptomus) ParseMarket(market any) map[string]any {
 	//
 	//     {
@@ -415,8 +411,8 @@ func (this *Cryptomus) ParseMarket(market any) map[string]any {
 	if (base == nil) || (quote == nil) {
 		return nil
 	}
-	var fees map[string]any
-	fees, _ = this.Fees["trading"].(map[string]any)
+	v1, _ := this.Fees["trading"].(map[string]any)
+	var fees map[string]any = v1
 	return this.SafeMarketStructure(map[string]any{
 		"id":             marketId,
 		"symbol":         *base + "/" + *quote,
@@ -487,12 +483,10 @@ func (this *Cryptomus) FetchCurrenciesAsync(optionalArgs ...any) <-chan AsyncRes
 	go this.fetchCurrenciesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Cryptomus) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *Cryptomus) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-
 	r := <-this.PublicGetV1ExchangeMarketAssets(params)
 	if r.Err != nil {
 		panic(r.Err)
@@ -516,25 +510,27 @@ func (this *Cryptomus) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], 
 	//         ]
 	//     }
 	//
-	var coins []any
-	coins, _ = response["result"].([]any)
+	coins, _ := response["result"].([]any)
 	var groupedById map[string]any = this.GroupBy(coins, "currency_code")
-	var keys []string = nil
-	if groupedById != nil {
-		keys = make([]string, 0, len(groupedById))
-		for objectKey := range groupedById {
-			keys = append(keys, objectKey)
-		}
+	keys1 := make([]string, 0, len(groupedById))
+	for k := range groupedById {
+		keys1 = append(keys1, k)
 	}
+	var keys []string = keys1
 	var result map[string]any = map[string]any{}
-	for i := 0; i < len(keys); i++ {
+	for i := int64(0); i < int64(len(keys)); i++ {
 		var key string = keys[i]
-		var chains, _ = groupedById[key].([]any)
-		var id *string = this.SafeString(this.SafeDict(chains, 0), "currency_code") // all entries have same id, as they were grouped by
+		v2, _ := groupedById[key].([]any)
+		var chains []any = v2
+		var dict3 map[string]any
+		if 0 < len(chains) {
+			dict3, _ = chains[0].(map[string]any)
+		}
+		var id *string = this.SafeString(dict3, "currency_code") // all entries have same id, as they were grouped by
 		var code *string = this.SafeCurrencyCode(id)
 		var networks map[string]any = map[string]any{}
-		for j := 0; j < len(chains); j++ {
-			var networkEntry, _ = chains[j].(map[string]any)
+		for j := int64(0); j < int64(len(chains)); j++ {
+			networkEntry, _ := chains[j].(map[string]any)
 			var networkId *string = this.SafeString(networkEntry, "network_code")
 			var networkCode *string = this.NetworkIdToCode(networkId, code)
 			if networkCode != nil {
@@ -569,9 +565,7 @@ func (this *Cryptomus) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], 
 			})
 		}
 	}
-
 	ch <- AsyncResult[map[string]any]{Value: result}
-	return nil
 }
 
 /**
@@ -588,13 +582,11 @@ func (this *Cryptomus) FetchTickerAsync(symbol string, optionalArgs ...any) <-ch
 	go this.fetchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Cryptomus) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) any {
+func (this *Cryptomus) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
 	if SafeMapIsNil(this.Markets) {
-
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
@@ -604,29 +596,26 @@ func (this *Cryptomus) fetchTickerBody(ch chan AsyncResult[Ticker], symbol strin
 	var request map[string]any = map[string]any{
 		"symbol": market["id"],
 	}
-
 	r1 := <-this.PublicGetV2UserApiExchangeMarketsPrice(this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-
 	//
 	//     {
 	//         "price": "78450.4"
 	//     }
 	//
 	ch <- AsyncResult[Ticker]{Value: this.ParseTicker(response, market)}
-	return nil
 }
+
 func (this *Cryptomus) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
+	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	//
 	//     {
 	//         "price": "78450.4"
 	//     }
 	//
-	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = market
 	var marketResolved map[string]any = this.SafeMarket(nil, market)
 	var last *string = this.SafeString(ticker, "price")
 	return this.SafeTicker(map[string]any{
@@ -669,40 +658,23 @@ func (this *Cryptomus) FetchOrderBookAsync(symbol string, optionalArgs ...any) <
 	go this.fetchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Cryptomus) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) any {
+func (this *Cryptomus) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
-	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
 	if SafeMapIsNil(this.Markets) {
-
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market MarketInterface = MarketInterfaceFromMap(this.Market(&symbol))
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
-		"currencyPair": nil,
+		"currencyPair": market["id"],
 	}
-	if market.Id != nil {
-		request["currencyPair"] = *market.Id
-	}
-	var level int = 0
-	var levelOptionparamsLevelVariable []any = this.HandleOptionIntegerAndParamsNullable(params, "fetchOrderBook", "level", level)
-	var levelOption *int64 = nil
-	if p, ok := levelOptionparamsLevelVariable[0].(*int64); ok {
-		levelOption = p
-	}
-	paramsLevel := levelOptionparamsLevelVariable[1]
-	if levelOption != nil {
-		request["level"] = *levelOption
-	} else {
-		request["level"] = nil
-	}
-
+	var level int64 = 0
+	levelOption, paramsLevel := this.HandleOptionIntegerAndParams(params, "fetchOrderBook", "level", level)
+	request["level"] = levelOption
 	r1 := <-this.PublicGetV1ExchangeMarketOrderBookCurrencyPair(this.Extend(request, paramsLevel))
 	if r1.Err != nil {
 		panic(r1.Err)
@@ -727,15 +699,12 @@ func (this *Cryptomus) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol
 	//         }
 	//     }
 	//
-	var data map[string]any
-	data, _ = response["data"].(map[string]any)
+	data, _ := response["data"].(map[string]any)
 	if data == nil {
 		data = map[string]any{}
 	}
 	var timestamp *int64 = this.SafeTimestamp(data, "timestamp")
-
 	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(this.ParseOrderBook(data, symbol, timestamp, "bids", "asks", "price", "quantity"))}
-	return nil
 }
 
 /**
@@ -754,14 +723,13 @@ func (this *Cryptomus) FetchTradesAsync(symbol string, since *int64, limit *int6
 	go this.fetchTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Cryptomus) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) any {
+func (this *Cryptomus) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
 		params = map[string]any{}
 	}
 	if SafeMapIsNil(this.Markets) {
-
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
@@ -771,7 +739,6 @@ func (this *Cryptomus) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol stri
 	var request map[string]any = map[string]any{
 		"currencyPair": market["id"],
 	}
-
 	r1 := <-this.PublicGetV1ExchangeMarketTradesCurrencyPair(this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
@@ -791,17 +758,16 @@ func (this *Cryptomus) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol stri
 	//         ]
 	//     }
 	//
-	var data []any
-	data, _ = response["data"].([]any)
+	data, _ := response["data"].([]any)
 	var dataList []any = []any{}
 	if data != nil {
 		dataList = data
 	}
-
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(dataList, market, since, limit))}
-	return nil
 }
+
 func (this *Cryptomus) ParseTrade(trade any, optionalArgs ...any) Trade {
+	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	//
 	//     {
 	//         "trade_id": "01J017Q6B3JGHZRP9D2NZHVKFX",
@@ -812,8 +778,6 @@ func (this *Cryptomus) ParseTrade(trade any, optionalArgs ...any) Trade {
 	//         "type": "sell"
 	//     }
 	//
-	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = market
 	var timestamp *int64 = this.SafeTimestamp(trade, "timestamp")
 	return this.SafeTrade(map[string]any{
 		"id":           this.SafeString(trade, "trade_id"),
@@ -848,20 +812,17 @@ func (this *Cryptomus) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncResult
 	go this.fetchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Cryptomus) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) any {
+func (this *Cryptomus) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
 	if SafeMapIsNil(this.Markets) {
-
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	var request map[string]any = map[string]any{}
-
 	r1 := <-this.PrivateGetV2UserApiExchangeAccountBalance(this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
@@ -878,15 +839,13 @@ func (this *Cryptomus) fetchBalanceBody(ch chan AsyncResult[Balances], optionalA
 	//         ]
 	//     }
 	//
-	var result []any
-	result, _ = response["result"].([]any)
+	result, _ := response["result"].([]any)
 	if result == nil {
 		result = []any{}
 	}
-
 	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalanceList(result))}
-	return nil
 }
+
 func (this *Cryptomus) ParseBalanceList(balance []any) map[string]any {
 	//
 	//     {
@@ -898,8 +857,8 @@ func (this *Cryptomus) ParseBalanceList(balance []any) map[string]any {
 	var result map[string]any = map[string]any{
 		"info": balance,
 	}
-	for i := 0; i < len(balance); i++ {
-		var balanceEntry, _ = balance[i].(map[string]any)
+	for i := int64(0); i < int64(len(balance)); i++ {
+		balanceEntry, _ := balance[i].(map[string]any)
 		var currencyId *string = this.SafeString(balanceEntry, "ticker")
 		var code *string = this.SafeCurrencyCode(currencyId)
 		var account map[string]any = this.Account()
@@ -909,7 +868,8 @@ func (this *Cryptomus) ParseBalanceList(balance []any) map[string]any {
 			result[*code] = account
 		}
 	}
-	return this.SafeBalance(result).(map[string]any)
+	v1, _ := this.SafeBalance(result).(map[string]any)
+	return v1
 }
 
 /**
@@ -933,15 +893,12 @@ func (this *Cryptomus) CreateOrderAsync(symbol string, typeVar string, side stri
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Cryptomus) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
+func (this *Cryptomus) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
-	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
 	if SafeMapIsNil(this.Markets) {
-
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
@@ -954,76 +911,92 @@ func (this *Cryptomus) createOrderBody(ch chan AsyncResult[Order], symbol string
 		"tag":       "ccxt",
 	}
 	var clientOrderId *string = this.SafeString(params, "clientOrderId")
-	var paramsOmitted map[string]any
+	var tern1 map[string]any
 	if clientOrderId != nil {
-		paramsOmitted = this.OmitDict(params, "clientOrderId")
+		tern1 = this.OmitDict(params, "clientOrderId")
 	} else {
-		paramsOmitted = params
+		tern1 = params
 	}
+	var paramsOmitted map[string]any = tern1
 	if clientOrderId != nil {
-		request["client_order_id"] = clientOrderId
+		request["client_order_id"] = *clientOrderId
 	}
-	var sideBuy bool = (side == "buy")
+	var sideBuy bool = side == "buy"
 	var amountToString *string = this.NumberToString(amount)
 	var priceToString *string = this.NumberToString(price)
 	var paramsCost map[string]any = this.OmitDict(paramsOmitted, "cost")
 	var costParam *string = this.SafeString(paramsOmitted, "cost")
 	var cost *string = costParam
-	var response map[string]any = nil
 	if typeVar == "market" {
-		requiresPriceAndParamsSlot0, requiresPriceAndParamsSlot1 := this.HandleOptionBoolAndParams(paramsCost, "createOrder", "createMarketBuyOrderRequiresPrice", true)
+		option2, params3 := this.HandleOptionBoolAndParams(paramsCost, "createOrder", "createMarketBuyOrderRequiresPrice", true)
+		var requiresPriceAndParams []any = []any{option2, params3}
 		var paramsMarket map[string]any = paramsCost
 		if sideBuy {
-			paramsMarket = requiresPriceAndParamsSlot1
+			v4, _ := requiresPriceAndParams[1].(map[string]any)
+			paramsMarket = v4
 		}
 		if sideBuy {
-			var createMarketBuyOrderRequiresPrice *bool = SafeBoolPtr(requiresPriceAndParamsSlot0)
-			if createMarketBuyOrderRequiresPrice != nil && *createMarketBuyOrderRequiresPrice {
+			var createMarketBuyOrderRequiresPrice bool = *this.SafeBool(requiresPriceAndParams, 0, false)
+			if createMarketBuyOrderRequiresPrice {
 				if (price == nil) && (costParam == nil) {
 					panic(InvalidOrder(this.Id + " createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option of param to false and pass the cost to spend in the amount argument"))
 				} else if costParam == nil {
 					cost = Precise.StringMul(amountToString, priceToString)
 				}
 			} else {
-				if (costParam != nil) && (costParam == nil || *costParam != "") {
-					cost = costParam
+				var tern5 string
+				if (costParam != nil) && (*costParam != "") {
+					tern5 = *costParam
 				} else {
-					cost = amountToString
+					tern5 = *amountToString
 				}
+				var ptr6 string = tern5
+				cost = &ptr6
 			}
-			request["value"] = cost
+			if cost != nil {
+				request["value"] = *cost
+			} else {
+				request["value"] = nil
+			}
 		} else {
-			request["quantity"] = amountToString
+			if amountToString != nil {
+				request["quantity"] = *amountToString
+			} else {
+				request["quantity"] = nil
+			}
 		}
-
+		//
+		//     {
+		//         "order_id": "01JEXAFCCC5ZVJPZAAHHDKQBMG"
+		//     }
+		//
 		r1 := <-this.PrivatePostV2UserApiExchangeOrdersMarket(this.Extend(request, paramsMarket))
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		response = r1.Value
+		var response map[string]any = r1.Value
+		ch <- AsyncResult[Order]{Value: this.ParseOrder(response, market)}
+		return
 	} else if typeVar == "limit" {
 		if price == nil {
 			panic(ArgumentsRequired(this.Id + " createOrder() requires a price parameter for a " + typeVar + " order"))
 		}
-		request["quantity"] = amountToString
+		if amountToString != nil {
+			request["quantity"] = *amountToString
+		} else {
+			request["quantity"] = nil
+		}
 		request["price"] = *price
-
 		r2 := <-this.PrivatePostV2UserApiExchangeOrders(this.Extend(request, paramsCost))
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		response = r2.Value
+		var response map[string]any = r2.Value
+		ch <- AsyncResult[Order]{Value: this.ParseOrder(response, market)}
+		return
 	} else {
 		panic(ArgumentsRequired(this.Id + " createOrder() requires a type parameter (limit or market)"))
 	}
-
-	//
-	//     {
-	//         "order_id": "01JEXAFCCC5ZVJPZAAHHDKQBMG"
-	//     }
-	//
-	ch <- AsyncResult[Order]{Value: this.ParseOrder(response, market)}
-	return nil
 }
 
 /**
@@ -1041,15 +1014,11 @@ func (this *Cryptomus) CancelOrderAsync(id string, optionalArgs ...any) <-chan A
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Cryptomus) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
+func (this *Cryptomus) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
 	if SafeMapIsNil(this.Markets) {
-
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
@@ -1057,13 +1026,11 @@ func (this *Cryptomus) cancelOrderBody(ch chan AsyncResult[Order], id string, op
 	}
 	var request map[string]any = map[string]any{}
 	request["orderId"] = id
-
 	r1 := <-this.PrivateDeleteV2UserApiExchangeOrdersOrderId(this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Raw
-
+	var response map[string]any = r1.Value
 	//
 	//     {
 	//         "success": true
@@ -1072,7 +1039,6 @@ func (this *Cryptomus) cancelOrderBody(ch chan AsyncResult[Order], id string, op
 	ch <- AsyncResult[Order]{Value: this.SafeOrder(map[string]any{
 		"info": response,
 	})}
-	return nil
 }
 
 /**
@@ -1096,19 +1062,13 @@ func (this *Cryptomus) FetchCanceledAndClosedOrdersAsync(optionalArgs ...any) <-
 	go this.fetchCanceledAndClosedOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Cryptomus) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Cryptomus) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
 	if SafeMapIsNil(this.Markets) {
-
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
@@ -1123,7 +1083,6 @@ func (this *Cryptomus) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Or
 	if limit != nil {
 		request["limit"] = *limit
 	}
-
 	r1 := <-this.PrivateGetV2UserApiExchangeOrdersHistory(this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
@@ -1168,19 +1127,16 @@ func (this *Cryptomus) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Or
 	//         ]
 	//     }
 	//
-	var result []any
-	result, _ = response["result"].([]any)
+	result, _ := response["result"].([]any)
 	var orders []any = []any{}
-	for i := 0; i < len(result); i++ {
-		resultDict88742, _ := result[i].(map[string]any)
-		if resultDict88742 == nil {
-			resultDict88742 = map[string]any{}
+	for i := int64(0); i < int64(len(result)); i++ {
+		dict1, _ := result[i].(map[string]any)
+		if dict1 == nil {
+			dict1 = map[string]any{}
 		}
-		orders = append(orders, OrderToMap(this.ParseOrder(resultDict88742, market)))
+		orders = append(orders, OrderToMap(this.ParseOrder(dict1, market)))
 	}
-
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(orders)}
-	return nil
 }
 
 /**
@@ -1204,14 +1160,13 @@ func (this *Cryptomus) FetchOpenOrdersAsync(symbol *string, since *int64, limit 
 	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Cryptomus) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
+func (this *Cryptomus) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if params == nil {
 		params = map[string]any{}
 	}
 	if SafeMapIsNil(this.Markets) {
-
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
@@ -1225,7 +1180,6 @@ func (this *Cryptomus) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol 
 	if market != nil {
 		request["market"] = market["id"]
 	}
-
 	r1 := <-this.PrivateGetV2UserApiExchangeOrders(this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
@@ -1250,16 +1204,12 @@ func (this *Cryptomus) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol 
 	//             ...
 	//         ]
 	//     }
-	var result []any
-	result, _ = response["result"].([]any)
-	if result == nil {
-		result = []any{}
-	}
-
+	result, _ := response["result"].([]any)
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(result, market, nil, nil))}
-	return nil
 }
+
 func (this *Cryptomus) ParseOrder(order map[string]any, optionalArgs ...any) Order {
+	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	//
 	// createOrder
 	//     {
@@ -1316,19 +1266,17 @@ func (this *Cryptomus) ParseOrder(order map[string]any, optionalArgs ...any) Ord
 	//         "stopLossPrice": "101.12"
 	//     }
 	//
-	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = market
 	var id *string = this.SafeString2(order, "order_id", "id")
 	var marketId *string = this.SafeString(order, "symbol")
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
 	var dateTime *string = this.SafeString(order, "createdAt")
 	var timestamp *int64 = this.Parse8601(dateTime)
-	var deal, _ = order["deal"].(map[string]any)
+	deal, _ := order["deal"].(map[string]any)
 	var averageFilledPrice *float64 = this.SafeNumber(deal, "averageFilledPrice")
 	var typeVar *string = this.SafeString(order, "type")
 	var side *string = this.SafeString(order, "direction")
 	var price *float64 = this.SafeNumber(order, "price")
-	var transaction, _ = deal["transactions"].([]any)
+	transaction, _ := deal["transactions"].([]any)
 	var fee map[string]any = nil
 	var firstTx map[string]any
 	if 0 < len(transaction) {
@@ -1373,9 +1321,9 @@ func (this *Cryptomus) ParseOrder(order map[string]any, optionalArgs ...any) Ord
 		"info":               order,
 	}, marketResolved)
 }
+
 func (this *Cryptomus) ParseOrderStatus(optionalArgs ...any) *string {
 	var status *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = status
 	var statuses map[string]any = map[string]any{
 		"active":              "open",
 		"completed":           "closed",
@@ -1384,7 +1332,7 @@ func (this *Cryptomus) ParseOrderStatus(optionalArgs ...any) *string {
 		"expired":             "expired",
 		"failed":              "failed",
 	}
-	return this.SafeString(statuses, status, status)
+	return this.SafeString(statuses, (status), status)
 }
 
 /**
@@ -1400,17 +1348,15 @@ func (this *Cryptomus) FetchTradingFeesAsync(optionalArgs ...any) <-chan AsyncRe
 	go this.fetchTradingFeesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Cryptomus) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingFeeInterface], optionalArgs ...any) any {
+func (this *Cryptomus) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingFeeInterface], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-
-	responseReply := <-this.PrivateGetV2UserApiExchangeAccountTariffs(params)
-	if responseReply.Err != nil {
-		panic(responseReply.Err)
+	r := <-this.PrivateGetV2UserApiExchangeAccountTariffs(params)
+	if r.Err != nil {
+		panic(r.Err)
 	}
-	var response map[string]any = responseReply.Value
+	var response map[string]any = r.Value
 	//
 	//     {
 	//         result: {
@@ -1459,14 +1405,13 @@ func (this *Cryptomus) fetchTradingFeesBody(ch chan AsyncResult[map[string]Tradi
 	//         }
 	//     }
 	//
-	var data, _ = response["result"].(map[string]any)
-	var currentFeeTier, _ = data["current_tariff_step"].(map[string]any)
+	data, _ := response["result"].(map[string]any)
+	currentFeeTier, _ := data["current_tariff_step"].(map[string]any)
 	var makerFee *string = this.SafeString(currentFeeTier, "maker_percent")
 	var takerFee *string = this.SafeString(currentFeeTier, "taker_percent")
 	makerFee = Precise.StringDiv(makerFee, "100")
 	takerFee = Precise.StringDiv(takerFee, "100")
-	var feeTiers []any
-	feeTiers, _ = data["tariff_steps"].([]any)
+	feeTiers, _ := data["tariff_steps"].([]any)
 	if feeTiers == nil {
 		feeTiers = []any{}
 	}
@@ -1474,14 +1419,13 @@ func (this *Cryptomus) fetchTradingFeesBody(ch chan AsyncResult[map[string]Tradi
 	var tiers map[string]any = this.ParseFeeTiers(feeTiers)
 	var symbols []string = this.Symbols.Get()
 	if symbols == nil {
-
 		ch <- AsyncResult[map[string]TradingFeeInterface]{Value: TradingFeeInterfaceMapFromMap(result)}
-		return nil
+		return
 	}
-	for i := 0; i < len(symbols); i++ {
+	for i := int64(0); i < int64(len(symbols)); i++ {
 		var symbol string = symbols[i]
 		result[symbol] = map[string]any{
-			"info":       responseReply.Raw,
+			"info":       response,
 			"symbol":     symbol,
 			"maker":      this.ParseNumber(makerFee),
 			"taker":      this.ParseNumber(takerFee),
@@ -1490,17 +1434,14 @@ func (this *Cryptomus) fetchTradingFeesBody(ch chan AsyncResult[map[string]Tradi
 			"tiers":      tiers,
 		}
 	}
-
 	ch <- AsyncResult[map[string]TradingFeeInterface]{Value: TradingFeeInterfaceMapFromMap(result)}
-	return nil
 }
+
 func (this *Cryptomus) ParseFeeTiers(feeTiers []any, optionalArgs ...any) map[string]any {
-	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = market
 	var takerFees []any = []any{}
 	var makerFees []any = []any{}
-	for i := 0; i < len(feeTiers); i++ {
-		var tier, _ = feeTiers[i].(map[string]any)
+	for i := int64(0); i < int64(len(feeTiers)); i++ {
+		tier, _ := feeTiers[i].(map[string]any)
 		var turnover *float64 = this.SafeNumber(tier, "from_turnover")
 		var taker *string = this.SafeString(tier, "taker_percent")
 		var maker *string = this.SafeString(tier, "maker_percent")
@@ -1514,13 +1455,11 @@ func (this *Cryptomus) ParseFeeTiers(feeTiers []any, optionalArgs ...any) map[st
 		"taker": takerFees,
 	}
 }
+
 func (this *Cryptomus) Sign(path string, optionalArgs ...any) map[string]any {
 	var api []string = GetArgStringSlice(optionalArgs, 0, []string{"public"})
-	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
-	_ = method
 	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
-	_ = params
 	var endpoint string = this.ImplodeParams(path, params)
 	var paramsOmitted map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var apiName string = api[0]
@@ -1540,21 +1479,21 @@ func (this *Cryptomus) Sign(path string, optionalArgs ...any) map[string]any {
 			privateHeaders["Content-Type"] = "application/json"
 		} else {
 			var query string = this.Urlencode(paramsOmitted)
-			if len(query) != 0 {
+			if int64(len(query)) != 0 {
 				url += "?" + query
 			}
 		}
 		var jsonParamsBase64 string = this.StringToBase64(jsonParams)
 		var stringToSign string = jsonParamsBase64 + this.Secret
-		var signature string = this.HashString(this.Encode(stringToSign), md5, "hex")
+		var signature string = this.HashString(this.Encode(stringToSign), Md5, "hex")
 		privateHeaders["sign"] = signature
-		var privateBody *string
+		var tern1 *string
 		if method != "GET" {
-			retStr := jsonParams
-			privateBody = &retStr
+			tern1 = &jsonParams
 		} else {
-			privateBody = nil
+			tern1 = nil
 		}
+		var privateBody *string = tern1
 		return map[string]any{
 			"url":     url,
 			"method":  method,
@@ -1563,7 +1502,7 @@ func (this *Cryptomus) Sign(path string, optionalArgs ...any) map[string]any {
 		}
 	} else {
 		var query string = this.Urlencode(paramsOmitted)
-		if len(query) != 0 {
+		if int64(len(query)) != 0 {
 			url += "?" + query
 		}
 	}
@@ -1574,6 +1513,7 @@ func (this *Cryptomus) Sign(path string, optionalArgs ...any) map[string]any {
 		"headers": nil,
 	}
 }
+
 func (this *Cryptomus) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if response == nil {
 		return nil
@@ -1592,7 +1532,7 @@ func (this *Cryptomus) HandleErrors(code int64, reason string, url string, metho
 		var feedback string = this.Id + " " + body
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
 		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
-		panic(ExchangeError(feedback))
+		panic(ExchangeError(feedback)) // unknown message
 	}
 	return nil
 }
@@ -1797,6 +1737,23 @@ func (this *Cryptomus) CancelOrder(id string, options ...CancelOrderOptions) (Or
 	var res Order = r.Value
 	return res, nil
 }
+
+/**
+ * @method
+ * @name cryptomus#fetchOrders
+ * @description fetches information on multiple orders made by the user
+ * @see https://doc.cryptomus.com/personal/exchange/history-of-completed-orders
+ * @param {string} symbol unified market symbol of the market orders were made in (not used in cryptomus)
+ * @param {int} [since] the earliest time in ms to fetch orders for (not used in cryptomus)
+ * @param {int} [limit] the maximum number of order structures to retrieve (not used in cryptomus)
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.direction] order direction 'buy' or 'sell'
+ * @param {string} [params.order_id] order id
+ * @param {string} [params.client_order_id] client order id
+ * @param {string} [params.limit] A special parameter that sets the maximum number of records the request will return
+ * @param {string} [params.offset] A special parameter that sets the number of records from the beginning of the list
+ * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+ */
 func (this *Cryptomus) FetchCanceledAndClosedOrders(options ...FetchCanceledAndClosedOrdersOptions) ([]Order, error) {
 
 	opts := FetchCanceledAndClosedOrdersOptionsStruct{}
