@@ -30,6 +30,15 @@ public partial class BaseTest
             }
             return defaultValue;
         }
+        if (obj is System.Collections.IDictionary typed)
+        {
+            var members = new Dictionary<string, object>();
+            foreach (System.Collections.DictionaryEntry entry in typed)
+                members[entry.Key.ToString()] = entry.Value;
+            return ReferenceSafeValue(members, keys, defaultValue);
+        }
+        if (obj is IReadOnlyList<object> texts && obj is not IList<object>)
+            obj = texts.ToList();
         if (obj is IList<object> list)
         {
             foreach (var key in keys)
@@ -101,7 +110,11 @@ public partial class BaseTest
         {
             map[i.ToString()] = values[i];
         }
-        var containers = new object[] { null, map, new ConcurrentDictionary<string, object>(map), values.ToList(), values, new ccxt.pro.SlimConcurrentList<object>(), new Dictionary<string, object>(), new List<object>(), "text", 5 };
+        var cache = new ccxt.pro.SlimConcurrentList<object>();
+        cache.AddRange(values);
+        var texts = new List<string>() { "a", "", null, "12", "1.5" };
+        var typedMap = new Dictionary<string, string>() { { "0", "a" }, { "1", "" }, { "2", null }, { "3", "12" }, { "x", "1.5" } };
+        var containers = new object[] { cache, texts, typedMap, new Dictionary<string, long>() { { "0", 0 }, { "x", 7 } }, null, map, new ConcurrentDictionary<string, object>(map), values.ToList(), values, new ccxt.pro.SlimConcurrentList<object>(), new Dictionary<string, object>(), new List<object>(), "text", 5 };
         var keys = new List<object>() { null, "", "x", "-1", "+1", "1.0", " 2", -1, int.MaxValue, 3L, (long)int.MaxValue + 1, 2.0, true, "99" };
         for (var i = 0; i <= values.Length; i++)
         {
