@@ -151,11 +151,10 @@ func copyIndex(index []float64) []float64 {
 	return append([]float64(nil), index...)
 }
 
-// dropRows shortens the rows the writer owns, and lets go of the dropped ones
+// dropRows shortens the rows the writer owns, and lets go of the dropped ones. It panics when there are fewer
+// rows than that, instead of growing into the spare capacity.
 func dropRows(data [][]any, length int) [][]any {
-	if length < len(data) {
-		clear(data[length:])
-	}
+	clear(data[length:])
 	return data[:length]
 }
 

@@ -172,6 +172,19 @@ func TestOrderBookSideSurvivesBadDelta(t *testing.T) {
 	}
 }
 
+// a side whose length was forced past its rows fails loudly, it does not grow empty rows
+func TestOrderBookSideOutOfStep(t *testing.T) {
+	side := NewOrderBookSide(false, [][]any{{1.0, 1.0}, {2.0, 1.0}, {3.0, 1.0}}, nil)
+	side.GetData()
+	side.SetLen(6)
+	defer func() {
+		if recover() == nil {
+			t.Fatalf("expected a panic, got %v", side.GetData())
+		}
+	}()
+	side.StoreArray([]any{2.0, 0.0})
+}
+
 // a side as a delta stores its first row, also into itself
 func TestOrderBookSideAsDelta(t *testing.T) {
 	for kind, side := range newTestSides(false) {
