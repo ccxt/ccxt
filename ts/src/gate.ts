@@ -884,6 +884,7 @@ export default class gate extends Exchange {
                 'HIT': 'HITCHAIN',
                 'MM': 'MILLION', // conflict with MilliMeter
                 'MPH': 'MORPHER', // conflict with 88MPH
+                'NANO': 'XNO',
                 'POINT': 'GATEPOINT',
                 'RAI': 'RAIREFLEXINDEX', // conflict with RAI Finance
                 'SBTC': 'SUPERBITCOIN',
