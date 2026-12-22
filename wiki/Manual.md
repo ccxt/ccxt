@@ -1189,7 +1189,7 @@ Raydium's `buildConversionTransaction({ swapResponse: quote.info, wallet: wallet
 
 When `createConvertTrade` builds a transaction internally, SOL and WSOL inputs without `params.inputAccount` wrap native SOL by default. For WSOL with an input account, wrapping defaults to false; `params.wrapSol` overrides either default. Non-SOL input tokens require `params.inputAccount`. These requirements do not apply to a caller-signed transaction.
 
-Raydium configures a non-browser `User-Agent` in `options.headers` for requests, including Solana RPC broadcasts. Override it with `options.headers['User-Agent']` or the exchange's top-level `headers` constructor option; the latter takes precedence. Browsers control this header and may ignore the configured value.
+Raydium configures the non-browser `User-Agent` `ccxt-raydium/1.0` for requests, including Solana RPC broadcasts. Override it with `options.headers['User-Agent']`, the top-level `userAgent` setting, or the top-level `headers` setting; an explicit `userAgent` takes precedence over `options.headers`, and `headers` takes precedence over both. Browsers control this header and may ignore the configured value.
 
 Raydium's default `fetchMarkets()` includes spot pools and public linear perpetual swap markets. Use `fetchMarkets({ type: 'pool' })` for spot pools only, `type: 'launchlab'` for LaunchLab mints, `type: 'swap'` for swaps only, or `type: 'all'` for all three sources. Sandbox default discovery includes pools only; requesting swaps explicitly is unsupported in sandbox.
 

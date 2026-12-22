@@ -19,6 +19,7 @@ export default class raydium extends Exchange {
             'certified': false,
             'pro': false,
             'dex': true,
+            'userAgent': undefined,
             'has': {
                 'CORS': undefined,
                 'spot': true,
@@ -226,7 +227,7 @@ export default class raydium extends Exchange {
             'options': {
                 'defaultType': 'spot',
                 'headers': {
-                    'User-Agent': 'ccxt-raydium-test/1.0',
+                    'User-Agent': 'ccxt-raydium/1.0',
                 },
                 'builderFee': true,
                 'referrerBps': 10,
@@ -4539,6 +4540,18 @@ export default class raydium extends Exchange {
     override setHeaders (headers: Dict): Dict {
         const optionHeaders = this.safeDict (this.options, 'headers', {});
         let userAgent = this.safeString (optionHeaders, 'User-Agent');
+        const configured = { 'userAgent': this.userAgent };
+        const configuredAgent = this.safeString (configured, 'userAgent');
+        const configuredAgentHeaders = this.safeDict (configured, 'userAgent', {});
+        const configuredHeader = this.safeString (configuredAgentHeaders, 'User-Agent');
+        const disabled = (this.safeBool (configured, 'userAgent') === false);
+        if (configuredAgent !== undefined) {
+            userAgent = configuredAgent;
+        } else if (configuredHeader !== undefined) {
+            userAgent = configuredHeader;
+        } else if (disabled) {
+            userAgent = undefined;
+        }
         const customKeys = Object.keys (this.headers);
         for (let i = 0; i < customKeys.length; i++) {
             const key = customKeys[i];
@@ -4547,7 +4560,7 @@ export default class raydium extends Exchange {
             }
         }
         const result = this.extend ({}, headers);
-        if (userAgent !== undefined) {
+        if ((userAgent !== undefined) || disabled) {
             const keys = Object.keys (result);
             for (let i = 0; i < keys.length; i++) {
                 const key = keys[i];
@@ -4555,7 +4568,9 @@ export default class raydium extends Exchange {
                     delete result[key];
                 }
             }
-            result['User-Agent'] = userAgent;
+            if (userAgent !== undefined) {
+                result['User-Agent'] = userAgent;
+            }
         }
         return result;
     }
