@@ -254,7 +254,7 @@ export default class sxbet extends Exchange {
             }
             const response = await this.sxbetPublicGetMarketsActive (this.extend (request, extra));
             const result = this.safeDict (response, 'data', {});
-            const pageMarkets = this.safeList (result, 'markets', []);
+            const pageMarkets = Array.isArray (result?.['markets']) ? result['markets'] : [];
             const pageMarketsLength = pageMarkets.length;
             for (let i = 0; i < pageMarketsLength; i++) {
                 rawMarkets.push (pageMarkets[i]);
@@ -608,7 +608,7 @@ export default class sxbet extends Exchange {
                 throw new ExchangeError (this.id + ' parseEvent() could not resolve parsed market');
             }
             marketsList.push (parsed);
-            if (this.safeBool (parsed, 'active', false)) {
+            if (parsed?.['active'] === true) {
                 anyActive = true;
             }
             if (teamOneName === undefined) {
@@ -802,14 +802,14 @@ export default class sxbet extends Exchange {
             throw new ArgumentsRequired (this.id + ' approve() requires params.amount - the USDC amount to move into the proxy wallet');
         }
         const proxy = await this.fetchSxbetProxy ();
-        const deployed = this.safeBool (proxy, 'deployed', false);
+        const deployed = proxy?.['deployed'] === true;
         if (!deployed) {
             await this.sxbetPrivatePostUserDeployProxy ();
             // deployment is asynchronous - poll until the proxy exists
             for (let i = 0; i < 30; i++) {
                 await this.sleep (2000);
                 const state = await this.fetchSxbetProxy ();
-                if (this.safeBool (state, 'deployed', false)) {
+                if (state?.['deployed'] === true) {
                     break;
                 }
             }
@@ -909,7 +909,7 @@ export default class sxbet extends Exchange {
         }
         // the venue has no post-only or trigger mechanics - reject the unified params instead
         // of forwarding fields the exchange would silently ignore
-        const postOnly = this.safeBool (params, 'postOnly', false);
+        const postOnly = params?.['postOnly'] === true;
         if (postOnly) {
             throw new NotSupported (this.id + ' createOrder() does not support postOnly - GTC orders may cross on entry');
         }
@@ -1007,12 +1007,12 @@ export default class sxbet extends Exchange {
         if (externalUserId !== undefined) {
             orderItem['externalUserId'] = externalUserId;
         }
-        const waitForOutcome = this.safeBool (paramsTimeInForce, 'waitForOutcome', true);
+        const waitForOutcome = paramsTimeInForce?.['waitForOutcome'] !== false;
         const rest = this.omit (paramsTimeInForce, [ 'salt', 'expiry', 'clientOrderId', 'waitForOutcome', 'useBetCredits', 'externalUserId' ]);
         const request: Dict = { 'orders': [ orderItem ], 'waitForOutcome': waitForOutcome };
         const response = await this.sxbetPrivatePostOrdersV3 (this.extend (request, rest));
         const data = this.safeDict (response, 'data', {});
-        const results = this.safeList (data, 'orders', []);
+        const results = Array.isArray (data?.['orders']) ? data['orders'] : [];
         const first = this.safeDict (results, 0, {});
         const status = this.safeStringUpper (first, 'status');
         if (status === 'FAILED') {
@@ -1101,7 +1101,7 @@ export default class sxbet extends Exchange {
                 'info': response,
             }));
         }
-        const notCancelled = this.safeList (data, 'notCancelled', []);
+        const notCancelled = Array.isArray (data?.['notCancelled']) ? data['notCancelled'] : [];
         const notCancelledLength = notCancelled.length;
         for (let i = 0; i < notCancelledLength; i++) {
             // the venue reports why (e.g. NOT_FOUND) - the order was not cancelled, report it honestly
@@ -1111,7 +1111,7 @@ export default class sxbet extends Exchange {
                 'info': response,
             }));
         }
-        const unconfirmed = this.safeList (data, 'unconfirmed', []);
+        const unconfirmed = Array.isArray (data?.['unconfirmed']) ? data['unconfirmed'] : [];
         const unconfirmedLength = unconfirmed.length;
         for (let i = 0; i < unconfirmedLength; i++) {
             result.push (this.safePredictionOrder ({
@@ -1257,7 +1257,7 @@ export default class sxbet extends Exchange {
         //
         const orderId = this.safeString2 (order, 'id', 'orderId');
         const marketHash = this.safeString (order, 'marketHash', '');
-        const isBettingOutcomeOne = this.safeBool (order, 'isBettingOutcomeOne', true);
+        const isBettingOutcomeOne = order?.['isBettingOutcomeOne'] !== false;
         let outcomeSuffix = '';
         if (!isBettingOutcomeOne) {
             outcomeSuffix = '-2';
@@ -1360,7 +1360,7 @@ export default class sxbet extends Exchange {
         }
         const response = await this.sxbetPrivateGetOrdersV3 (this.extend (request, params));
         const data = this.safeDict (response, 'data', {});
-        const rawOrders = this.safeList (data, 'orders', []);
+        const rawOrders = Array.isArray (data?.['orders']) ? data['orders'] : [];
         return this.parsePredictionOrders (rawOrders, outcomeObj, since, limit);
     }
 
@@ -1429,7 +1429,7 @@ export default class sxbet extends Exchange {
         }
         const response = await this.sxbetPublicGetTradesV3Public (this.extend (request, params));
         const data = this.safeDict (response, 'data', {});
-        const rawTrades = this.safeList (data, 'trades', []);
+        const rawTrades = Array.isArray (data?.['trades']) ? data['trades'] : [];
         let trades: PredictionTrade[] = [];
         const rawTradesLength = rawTrades.length;
         for (let i = 0; i < rawTradesLength; i++) {
@@ -1470,7 +1470,7 @@ export default class sxbet extends Exchange {
         }
         const response = await this.sxbetPrivateGetFillsV3 (this.extend (request, params));
         const data = this.safeDict (response, 'data', {});
-        const rawFills = this.safeList (data, 'fills', []);
+        const rawFills = Array.isArray (data?.['fills']) ? data['fills'] : [];
         let trades: PredictionTrade[] = [];
         const rawFillsLength = rawFills.length;
         for (let i = 0; i < rawFillsLength; i++) {
@@ -1506,7 +1506,7 @@ export default class sxbet extends Exchange {
         //     }
         //
         const marketHash = this.safeString (fill, 'marketHash', '');
-        const isBettingOutcomeOne = this.safeBool (fill, 'isBettingOutcomeOne', true);
+        const isBettingOutcomeOne = fill?.['isBettingOutcomeOne'] !== false;
         let outcomeSuffix = '';
         if (!isBettingOutcomeOne) {
             outcomeSuffix = '-2';
@@ -1567,7 +1567,7 @@ export default class sxbet extends Exchange {
         //         "escrowedAmount": "0", "pendingEscrowAmount": "0" } ] } }
         //
         const data = this.safeDict (response, 'data', {});
-        const balances: Dict[] = this.safeList (data, 'balances', []);
+        const balances: Dict[] = Array.isArray (data?.['balances']) ? data['balances'] : [];
         const result: Dict = { 'info': response };
         const usdcDecimals = '1000000';
         const balancesLength = balances.length;
@@ -1620,7 +1620,7 @@ export default class sxbet extends Exchange {
         const rest = this.omit (params, [ 'status' ]);
         const response = await this.sxbetPrivateGetPositionsV3 (this.extend (request, rest));
         const data = this.safeDict (response, 'data', {});
-        const rawPositions: Dict[] = this.safeList (data, 'positions', []);
+        const rawPositions: Dict[] = Array.isArray (data?.['positions']) ? data['positions'] : [];
         const result: PredictionPosition[] = [];
         const rawPositionsLength = rawPositions.length;
         for (let i = 0; i < rawPositionsLength; i++) {
@@ -1656,7 +1656,7 @@ export default class sxbet extends Exchange {
         //     }
         //
         const marketHash = this.safeString (raw, 'marketHash', '');
-        const isOutcomeOneMaxWin = this.safeBool (raw, 'isOutcomeOneMaxWin', true);
+        const isOutcomeOneMaxWin = raw?.['isOutcomeOneMaxWin'] !== false;
         let outcomeSuffix = '';
         if (!isOutcomeOneMaxWin) {
             outcomeSuffix = '-2';
@@ -1733,7 +1733,7 @@ export default class sxbet extends Exchange {
         }
         const response = await this.sxbetPrivateGetTradesV3 (this.extend (request, params));
         const data = this.safeDict (response, 'data', {});
-        const rawTrades = this.safeList (data, 'trades', []);
+        const rawTrades = Array.isArray (data?.['trades']) ? data['trades'] : [];
         const result: PredictionSettlement[] = [];
         const rawTradesLength = rawTrades.length;
         for (let i = 0; i < rawTradesLength; i++) {
@@ -1768,7 +1768,7 @@ export default class sxbet extends Exchange {
         //     }
         //
         const marketHash = this.safeString (trade, 'marketHash', '');
-        const isBettingOutcomeOne = this.safeBool (trade, 'isBettingOutcomeOne', true);
+        const isBettingOutcomeOne = trade?.['isBettingOutcomeOne'] !== false;
         let outcomeSuffix = '';
         if (!isBettingOutcomeOne) {
             outcomeSuffix = '-2';
@@ -1870,7 +1870,7 @@ export default class sxbet extends Exchange {
         const request: Dict = { 'marketHashes': marketHashes.join (',') };
         const response = await this.sxbetPrivateGetOrdersV3OddsBest (this.extend (request, params));
         const data = this.safeDict (response, 'data', {});
-        return this.safeList (data, 'bestOdds', []);
+        return Array.isArray (data?.['bestOdds']) ? data['bestOdds'] : [];
     }
 
     /**
@@ -1883,8 +1883,8 @@ export default class sxbet extends Exchange {
      */
     parseSxbetSnapshotBestOdds (snapshot: Dict): Dict {
         // levels arrive sorted best-first; the best level's odds mirror the v2 best-odds fields
-        const oneLevels = this.safeList (snapshot, 'outcomeOne', []);
-        const twoLevels = this.safeList (snapshot, 'outcomeTwo', []);
+        const oneLevels = Array.isArray (snapshot?.['outcomeOne']) ? snapshot['outcomeOne'] : [];
+        const twoLevels = Array.isArray (snapshot?.['outcomeTwo']) ? snapshot['outcomeTwo'] : [];
         const bestOne = this.safeDict (oneLevels, 0, {});
         const bestTwo = this.safeDict (twoLevels, 0, {});
         return {
@@ -2082,8 +2082,8 @@ export default class sxbet extends Exchange {
         const response = await this.sxbetPublicGetOrderbookV3Snapshot (this.extend (request, params));
         const snapshot = this.safeDict (response, 'data', {});
         const sides = this.parseSxbetV3BookSides (snapshot, isOutcomeOne);
-        let sortedBids: List = this.safeList (sides, 'bids', []);
-        let sortedAsks: List = this.safeList (sides, 'asks', []);
+        let sortedBids: List = Array.isArray (sides?.['bids']) ? sides['bids'] : [];
+        let sortedAsks: List = Array.isArray (sides?.['asks']) ? sides['asks'] : [];
         if (limit !== undefined) {
             const bidsLength = sortedBids.length;
             if (limit < bidsLength) {
@@ -2304,7 +2304,7 @@ export default class sxbet extends Exchange {
         }
         const pub = this.safeDict (push, 'pub', {});
         // rows arrive either shaped like one object or like an array of objects - normalize to a list
-        const batch = this.safeList (pub, 'data');
+        const batch = Array.isArray (pub?.['data']) ? pub['data'] : undefined;
         let rows: Dict[] = [];
         if (batch !== undefined) {
             rows = batch;
@@ -2561,7 +2561,7 @@ export default class sxbet extends Exchange {
      */
     parseSxbetV3PublicTrade (trade: Dict): PredictionTrade {
         const marketHash = this.safeString (trade, 'marketHash', '');
-        const isBettingOutcomeOne = this.safeBool (trade, 'isBettingOutcomeOne', true);
+        const isBettingOutcomeOne = trade?.['isBettingOutcomeOne'] !== false;
         let outcomeSuffix = '';
         if (!isBettingOutcomeOne) {
             outcomeSuffix = '-2';

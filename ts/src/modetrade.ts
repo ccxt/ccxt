@@ -672,7 +672,7 @@ export default class modetrade extends Exchange {
         //   }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'rows', []);
+        const rows: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseMarkets (rows);
     }
 
@@ -709,13 +709,13 @@ export default class modetrade extends Exchange {
         // }
         //
         const data = this.safeDict (response, 'data', {});
-        const tokenRows = this.safeList (data, 'rows', []);
+        const tokenRows = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseCurrencies (tokenRows);
     }
 
     override parseCurrency (rawCurrency: Dict): CurrencyInterface {
         const currencyId = this.safeString (rawCurrency, 'token');
-        const networks: Dict[] = this.safeList (rawCurrency, 'chain_details', []);
+        const networks: Dict[] = Array.isArray (rawCurrency?.['chain_details']) ? rawCurrency['chain_details'] : [];
         const code = this.safeCurrencyCode (currencyId);
         let minPrecision: Str = undefined;
         const resultingNetworks: Dict = {};
@@ -887,7 +887,7 @@ export default class modetrade extends Exchange {
         // }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'rows', []);
+        const rows: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseTrades (rows, market, since, limit);
     }
 
@@ -1028,7 +1028,7 @@ export default class modetrade extends Exchange {
         // }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'rows', []);
+        const rows: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseFundingRates (rows, symbolsNormalized);
     }
 
@@ -1085,7 +1085,7 @@ export default class modetrade extends Exchange {
         // }
         //
         const data = this.safeDict (response, 'data', {});
-        const result: Dict[] = this.safeList (data, 'rows', []);
+        const result: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         const rates: List = [];
         for (let i = 0; i < result.length; i++) {
             const entry = result[i];
@@ -1218,7 +1218,7 @@ export default class modetrade extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'rows', []);
+        const rows: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         const timestamp = this.safeInteger (response, 'timestamp');
         const result: Dict[] = [];
         for (let i = 0; i < rows.length; i++) {
@@ -1301,7 +1301,7 @@ export default class modetrade extends Exchange {
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const response = await this.v1PublicGetPublicFutures (params);
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'rows', []);
+        const rows: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         const timestamp = this.safeInteger (response, 'timestamp');
         const result: Dict[] = [];
         for (let i = 0; i < rows.length; i++) {
@@ -1411,7 +1411,7 @@ export default class modetrade extends Exchange {
         // }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'rows', []);
+        const rows: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseIncomes (rows, market, since, limit);
     }
 
@@ -1577,7 +1577,7 @@ export default class modetrade extends Exchange {
         //     }
         // }
         //
-        const rows = this.safeList (data, 'rows', []);
+        const rows = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseOHLCVs (rows, market, timeframe, since, limit);
     }
 
@@ -1648,14 +1648,14 @@ export default class modetrade extends Exchange {
         const remaining = Precise.stringSub (cost, filled);
         const fee = this.safeNumber2 (order, 'total_fee', 'totalFee');
         const feeCurrency = this.safeString2 (order, 'fee_asset', 'feeAsset');
-        const transactions = this.safeList (order, 'Transactions');
+        const transactions = Array.isArray (order?.['Transactions']) ? order['Transactions'] : undefined;
         const triggerPrice = this.safeNumber (order, 'triggerPrice');
         let takeProfitPrice: Num = undefined;
         let stopLossPrice: Num = undefined;
-        const childOrders = this.safeList (order, 'childOrders');
+        const childOrders = Array.isArray (order?.['childOrders']) ? order['childOrders'] : undefined;
         if (childOrders !== undefined) {
             const first = this.safeDict (childOrders, 0);
-            const innerChildOrders = this.safeList (first, 'childOrders', []);
+            const innerChildOrders = Array.isArray (first?.['childOrders']) ? first['childOrders'] : [];
             const innerChildOrdersLength = innerChildOrders.length;
             if (innerChildOrdersLength > 0) {
                 const takeProfitOrder = this.safeDict (innerChildOrders, 0);
@@ -1779,7 +1779,7 @@ export default class modetrade extends Exchange {
         const hasStopLoss = (stopLoss !== undefined) || (this.safeString (params, 'stopLoss') !== undefined);
         const hasTakeProfit = (takeProfit !== undefined) || (this.safeString (params, 'takeProfit') !== undefined);
         const algoType = this.safeString (params, 'algoType');
-        const paramsChildOrders = this.safeList (params, 'childOrders');
+        const paramsChildOrders = Array.isArray (params?.['childOrders']) ? params['childOrders'] : undefined;
         const isConditional = triggerPrice !== undefined || hasStopLoss || hasTakeProfit || (paramsChildOrders !== undefined);
         const isMarket = orderType === 'MARKET';
         const timeInForce = this.safeStringLower (params, 'timeInForce');
@@ -1911,7 +1911,7 @@ export default class modetrade extends Exchange {
         const request = this.createOrderRequest (symbol, type, side, amount, price, params);
         const response: Dict = await this.submitOrder (request, params);
         const data = this.safeDict (response, 'data', {});
-        const rows = this.safeList (data, 'rows');
+        const rows = Array.isArray (data?.['rows']) ? data['rows'] : undefined;
         let orderData: Dict = data;
         if (rows !== undefined) {
             // an order with an attached stop loss or take profit answers with
@@ -1928,7 +1928,7 @@ export default class modetrade extends Exchange {
         const triggerPrice = this.safeString2 (params, 'triggerPrice', 'stopPrice');
         const hasStopLoss = (this.safeDict (params, 'stopLoss') !== undefined) || (this.safeString (params, 'stopLoss') !== undefined);
         const hasTakeProfit = (this.safeDict (params, 'takeProfit') !== undefined) || (this.safeString (params, 'takeProfit') !== undefined);
-        const childOrders = this.safeList (params, 'childOrders');
+        const childOrders = Array.isArray (params?.['childOrders']) ? params['childOrders'] : undefined;
         const isConditional = triggerPrice !== undefined || hasStopLoss || hasTakeProfit || (childOrders !== undefined);
         if (isConditional) {
             //
@@ -1992,7 +1992,7 @@ export default class modetrade extends Exchange {
             const triggerPrice = this.safeString2 (orderParams, 'triggerPrice', 'stopPrice');
             const stopLoss = this.safeDict (orderParams, 'stopLoss');
             const takeProfit = this.safeDict (orderParams, 'takeProfit');
-            const childOrders = this.safeList (orderParams, 'childOrders');
+            const childOrders = Array.isArray (orderParams?.['childOrders']) ? orderParams['childOrders'] : undefined;
             const isConditional = triggerPrice !== undefined || stopLoss !== undefined || takeProfit !== undefined || (childOrders !== undefined);
             if (isConditional) {
                 throw new NotSupported (this.id + ' createOrders() only support non-stop order');
@@ -2022,7 +2022,7 @@ export default class modetrade extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'rows', []);
+        const rows: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseOrders (rows);
     }
 
@@ -2056,7 +2056,7 @@ export default class modetrade extends Exchange {
         if (triggerPrice !== undefined) {
             request['triggerPrice'] = this.priceToPrecision (symbol, triggerPrice);
         }
-        const childOrders = this.safeList (params, 'childOrders');
+        const childOrders = Array.isArray (params?.['childOrders']) ? params['childOrders'] : undefined;
         const isConditional = (triggerPrice !== undefined) || (childOrders !== undefined);
         let orderQtyKey: Str = 'order_quantity';
         if (isConditional) {
@@ -2404,7 +2404,7 @@ export default class modetrade extends Exchange {
         if (isTrigger) {
             const algoResponse: Dict = await this.v1PrivateGetAlgoOrders (this.extend (requestUntil, paramsUntil));
             const algoData = this.safeDict (algoResponse, 'data', algoResponse);
-            const algoOrders: Dict[] = this.safeList (algoData, 'rows', []);
+            const algoOrders: Dict[] = Array.isArray (algoData?.['rows']) ? algoData['rows'] : [];
             return this.parseOrders (algoOrders, market, since, limit);
         }
         const response: Dict = await this.v1PrivateGetOrders (this.extend (requestUntil, paramsUntil));
@@ -2443,7 +2443,7 @@ export default class modetrade extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', response);
-        const orders: Dict[] = this.safeList (data, 'rows', []);
+        const orders: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseOrders (orders, market, since, limit);
     }
 
@@ -2543,7 +2543,7 @@ export default class modetrade extends Exchange {
         // }
         //
         const data = this.safeDict (response, 'data', {});
-        const trades: Dict[] = this.safeList (data, 'rows', []);
+        const trades: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseTrades (trades, market, since, limit, params);
     }
 
@@ -2611,7 +2611,7 @@ export default class modetrade extends Exchange {
         // }
         //
         const data = this.safeDict (response, 'data', {});
-        const trades: Dict[] = this.safeList (data, 'rows', []);
+        const trades: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseTrades (trades, market, since, limit, paramsUntil);
     }
 
@@ -2619,7 +2619,7 @@ export default class modetrade extends Exchange {
         const result: Dict = {
             'info': response,
         };
-        const balances: Dict[] = this.safeList (response, 'holding', []);
+        const balances: Dict[] = Array.isArray (response?.['holding']) ? response['holding'] : [];
         for (let i = 0; i < balances.length; i++) {
             const balance = this.safeDict (balances, i);
             const code = this.safeCurrencyCode (this.safeString (balance, 'token'));
@@ -2713,7 +2713,7 @@ export default class modetrade extends Exchange {
         // }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'rows', []);
+        const rows: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return rows;
     }
 
@@ -3306,7 +3306,7 @@ export default class modetrade extends Exchange {
         // }
         //
         const result = this.safeDict (response, 'data', {});
-        const positions: Dict[] = this.safeList (result, 'rows', []);
+        const positions: Dict[] = Array.isArray (result?.['rows']) ? result['rows'] : [];
         return this.parsePositions (positions, symbols);
     }
 
@@ -3338,7 +3338,7 @@ export default class modetrade extends Exchange {
                 if (!isSandboxMode) {
                     const brokerId = this.safeString (this.options, 'brokerId', 'CCXTMODE');
                     if (path === 'batch-order') {
-                        const ordersList = this.safeList (paramsSorted, 'orders', []);
+                        const ordersList = Array.isArray (paramsSorted?.['orders']) ? paramsSorted['orders'] : [];
                         const taggedOrders: List = [];
                         for (let i = 0; i < ordersList.length; i++) {
                             taggedOrders.push (this.extend (this.safeDict (ordersList, i, {}), { 'order_tag': brokerId }));

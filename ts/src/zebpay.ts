@@ -369,7 +369,7 @@ export default class zebpay extends Exchange {
         //             ]
         //     }
         //
-        const rows = this.safeList (response, 'data', []);
+        const rows = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseCurrencies (rows);
     }
 
@@ -378,7 +378,7 @@ export default class zebpay extends Exchange {
         const code = this.safeCurrencyCode (currencyId);
         const name = this.safeString (rawCurrency, 'name');
         const precision = this.parseNumber (this.parsePrecision (this.safeString (rawCurrency, 'precision')));
-        const chains: Dict[] = this.safeList (rawCurrency, 'chains', []);
+        const chains: Dict[] = Array.isArray (rawCurrency?.['chains']) ? rawCurrency['chains'] : [];
         const networks: Dict = {};
         let minWithdrawFeeString: Str = undefined;
         let minWithdrawString: Str = undefined;
@@ -389,11 +389,11 @@ export default class zebpay extends Exchange {
             const chain = chains[j];
             const networkId = this.safeString (chain, 'chainId');
             const networkCode = this.networkIdToCode (networkId, code);
-            const depositAllowed = this.safeBool (chain, 'isDepositEnabled', false);
+            const depositAllowed = chain?.['isDepositEnabled'] === true;
             if (depositAllowed) {
                 deposit = true;
             }
-            const withdrawAllowed = this.safeBool (chain, 'isWithdrawEnabled', false);
+            const withdrawAllowed = chain?.['isWithdrawEnabled'] === true;
             if (withdrawAllowed) {
                 withdraw = true;
             }
@@ -523,7 +523,7 @@ export default class zebpay extends Exchange {
             //     "customMessage": ["OK"]
             // }
             //
-            const responseData = this.safeList (response, 'data', []);
+            const responseData = Array.isArray (response?.['data']) ? response['data'] : [];
             return this.parseTradingFee (this.safeDict (responseData, 0, {}), market);
         }
     }
@@ -555,7 +555,7 @@ export default class zebpay extends Exchange {
         //     "customMessage": ["OK"]
         // }
         //
-        const fees = this.safeList (response, 'data', []);
+        const fees = Array.isArray (response?.['data']) ? response['data'] : [];
         const result: Dict = {};
         for (let i = 0; i < fees.length; i++) {
             const feeRow = this.safeDict (fees, i, {});
@@ -691,7 +691,7 @@ export default class zebpay extends Exchange {
         //        }
         //     ]
         //
-        const tickerList: Dict[] = this.safeList (response, 'data', []);
+        const tickerList: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTickers (tickerList, symbolsNormalized);
     }
 
@@ -786,7 +786,7 @@ export default class zebpay extends Exchange {
         //                 ]
         //             ]
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOHLCVs (data, market, timeframe, since, limitResolved);
     }
 
@@ -828,7 +828,7 @@ export default class zebpay extends Exchange {
         //         }
         //     ]
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTrades (data, market, since, limit);
     }
 
@@ -857,7 +857,7 @@ export default class zebpay extends Exchange {
         }
         const response: Dict = await this.privateSwapGetV1TradeHistory (paramsMarketType);
         const data = this.safeDict (response, 'data', {});
-        const items = this.safeList (data, 'items', []);
+        const items = Array.isArray (data?.['items']) ? data['items'] : [];
         return this.parseTrades (items, market, since, limit);
     }
 
@@ -1207,7 +1207,7 @@ export default class zebpay extends Exchange {
             }
             const response: Dict = await this.privateSpotGetV2ExOrders (this.extend (request, params));
             const responseData = this.safeDict (response, 'data', {});
-            orders = this.safeList (responseData, 'items', []);
+            orders = Array.isArray (responseData?.['items']) ? responseData['items'] : [];
         } else {
             if (since !== undefined) {
                 request['since'] = since;
@@ -1217,7 +1217,7 @@ export default class zebpay extends Exchange {
             }
             const response: Dict = await this.privateSwapGetV1TradeOrderOpenOrders (this.extend (request, params));
             const responseData = this.safeDict (response, 'data', {});
-            orders = this.safeList (responseData, 'data', []);
+            orders = Array.isArray (responseData?.['data']) ? responseData['data'] : [];
         }
         //
         //     {
@@ -1413,7 +1413,7 @@ export default class zebpay extends Exchange {
         //         ]
         //     }
         //
-        const leveragePreferences = this.safeList (response, 'data', []);
+        const leveragePreferences = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseLeverages (leveragePreferences, symbols, 'symbol');
     }
 
@@ -1504,7 +1504,7 @@ export default class zebpay extends Exchange {
         //        ],
         //    }
         //
-        const positions: Dict[] = this.safeList (response, 'data', []);
+        const positions: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const result = this.parsePositions (positions);
         return this.filterByArrayPositions (result, 'symbol', symbols);
     }
@@ -1619,7 +1619,7 @@ export default class zebpay extends Exchange {
         //
         const result: List = [];
         const data = this.safeDict (response, 'data', {});
-        const markets: Dict[] = this.safeList (data, 'symbols', []);
+        const markets: Dict[] = Array.isArray (data?.['symbols']) ? data['symbols'] : [];
         for (let i = 0; i < markets.length; i++) {
             const market = markets[i];
             const id = this.safeString (market, 'symbol');
@@ -1701,7 +1701,7 @@ export default class zebpay extends Exchange {
         //
         const result: List = [];
         const data = this.safeDict (response, 'data', {});
-        const markets: Dict[] = this.safeList (data, 'symbols', []);
+        const markets: Dict[] = Array.isArray (data?.['symbols']) ? data['symbols'] : [];
         for (let i = 0; i < markets.length; i++) {
             const market = markets[i];
             const id = this.safeString (market, 'symbol');
@@ -1755,7 +1755,7 @@ export default class zebpay extends Exchange {
             'timestamp': undefined,
             'datetime': undefined,
         };
-        const currencyList: Dict[] = this.safeList (response, 'data', []);
+        const currencyList: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         for (let i = 0; i < currencyList.length; i++) {
             const entry = this.safeDict (currencyList, i);
             const account: BalanceAccount = this.account ();

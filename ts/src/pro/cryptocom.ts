@@ -432,7 +432,7 @@ export default class cryptocom extends cryptocomRest {
             this.trades[symbol] = new ArrayCache (limit);
         }
         const stored = this.trades[symbol];
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const dataLength = data.length;
         if (dataLength === 0) {
             return;
@@ -610,7 +610,7 @@ export default class cryptocom extends cryptocomRest {
         const messageHash = this.safeString (message, 'subscription');
         const marketId = this.safeString (message, 'instrument_name');
         const market = this.safeMarket (marketId);
-        const data: Dict[] = this.safeList (message, 'data', []);
+        const data: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         for (let i = 0; i < data.length; i++) {
             const ticker = this.safeDict (data, i, {});
             const parsed = this.parseWsTicker (ticker, market);
@@ -723,7 +723,7 @@ export default class cryptocom extends cryptocomRest {
     }
 
     handleBidAsk (client: Client, message: Dict): void {
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const ticker = this.safeDict (data, 0, {});
         const parsedTicker = this.parseWsBidAsk (ticker);
         const symbol = this.safeString (parsedTicker, 'symbol', '');
@@ -828,7 +828,7 @@ export default class cryptocom extends cryptocomRest {
             this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
         }
         const stored = this.ohlcvs[symbol][timeframe];
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         for (let i = 0; i < data.length; i++) {
             const tick = this.safeDict (data, i, {});
             const parsed = this.parseOHLCV (tick, market);
@@ -903,7 +903,7 @@ export default class cryptocom extends cryptocomRest {
         //
         const channel = this.safeString (message, 'channel');
         const symbolSpecificMessageHash = this.safeString (message, 'subscription');
-        const orders = this.safeList (message, 'data', []);
+        const orders = Array.isArray (message?.['data']) ? message['data'] : [];
         const ordersLength = orders.length;
         if (ordersLength > 0) {
             if (this.orders === undefined) {
@@ -1029,9 +1029,9 @@ export default class cryptocom extends cryptocomRest {
         //
         // each account is connected to a different endpoint
         // and has exactly one subscriptionhash which is the account type
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const firstData = this.safeDict (data, 0, {});
-        const rawPositions: Dict[] = this.safeList (firstData, 'positions', []);
+        const rawPositions: Dict[] = Array.isArray (firstData?.['positions']) ? firstData['positions'] : [];
         if (this.positions === undefined) {
             this.positions = new ArrayCacheBySymbolBySide ();
         }
@@ -1117,7 +1117,7 @@ export default class cryptocom extends cryptocomRest {
         //     }
         //
         const messageHash = this.safeString (message, 'subscription');
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const positionBalances: Dict[] = this.safeList (this.safeDict (data, 0), 'position_balances', []);
         this.balance['info'] = data;
         for (let i = 0; i < positionBalances.length; i++) {
@@ -1527,7 +1527,7 @@ export default class cryptocom extends cryptocomRest {
                     continue;
                 }
                 const messageHashes: Strings = this.safeStringList (subscription, [ 'messageHashes' ]);
-                const subMessageHashes: string[] = this.safeList (subscription, 'subMessageHashes', []);
+                const subMessageHashes: string[] = Array.isArray (subscription?.['subMessageHashes']) ? subscription['subMessageHashes'] : [];
                 if (messageHashes !== undefined) {
                     for (let j = 0; j < messageHashes.length; j++) {
                         const unsubHash = messageHashes[j];

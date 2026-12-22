@@ -856,7 +856,7 @@ export default class bybit extends bybitRest {
         //         "type": "snapshot"
         //     }
         //
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const topic = this.safeString (message, 'topic', '');
         const topicParts = topic.split ('.');
         const topicLength = topicParts.length;
@@ -905,7 +905,7 @@ export default class bybit extends bybitRest {
         //         "timestamp": 1670363219614
         //     }
         //
-        const isInverse = this.safeBool (market, 'inverse', false);
+        const isInverse = market?.['inverse'] === true;
         let volumeIndex: Str = 'volume';
         if (isInverse) {
             volumeIndex = 'turnover';
@@ -1097,8 +1097,8 @@ export default class bybit extends bybitRest {
             const snapshot = this.parseOrderBook (data, symbol, timestamp, 'b', 'a');
             orderbook.reset (snapshot);
         } else {
-            const asks = this.safeList (data, 'a', []);
-            const bids = this.safeList (data, 'b', []);
+            const asks = Array.isArray (data?.['a']) ? data['a'] : [];
+            const bids = Array.isArray (data?.['b']) ? data['b'] : [];
             this.handleDeltas (orderbook['asks'], asks);
             this.handleDeltas (orderbook['bids'], bids);
             orderbook['timestamp'] = timestamp;
@@ -1249,7 +1249,7 @@ export default class bybit extends bybitRest {
         //         ]
         //     }
         //
-        const trades: Dict[] = this.safeList (message, 'data', []);
+        const trades: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         const topic = this.safeString (message, 'topic', '');
         const parts = topic.split ('.');
         const isSpot = client.url.indexOf ('spot') >= 0;
@@ -1322,7 +1322,7 @@ export default class bybit extends bybitRest {
         let takerOrMaker: Str = undefined;
         if (side === undefined) {
             side = 'sell';
-            if (this.safeBool (trade, 'm', false)) {
+            if (trade?.['m'] === true) {
                 side = 'buy';
             }
         } else {
@@ -1534,7 +1534,7 @@ export default class bybit extends bybitRest {
         const topic = this.safeString (message, 'topic', '');
         const spot = topic === 'ticketInfo';
         const executionFast = topic === 'execution.fast';
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         if (this.myTrades === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             this.myTrades = new ArrayCacheBySymbolById (limit);
@@ -1714,7 +1714,7 @@ export default class bybit extends bybitRest {
         }
         const cache = this.positions;
         const newPositions: Position[] = [];
-        const rawPositions: Dict[] = this.safeList (message, 'data', []);
+        const rawPositions: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         for (let i = 0; i < rawPositions.length; i++) {
             const rawPosition = rawPositions[i];
             const position = this.parsePosition (rawPosition);
@@ -1835,7 +1835,7 @@ export default class bybit extends bybitRest {
         //     }
         //
         if (Array.isArray (message['data'])) {
-            const rawLiquidations: Dict[] = this.safeList (message, 'data', []);
+            const rawLiquidations: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
             for (let i = 0; i < rawLiquidations.length; i++) {
                 const rawLiquidation = this.safeDict (rawLiquidations, i);
                 const marketId = this.safeString (rawLiquidation, 's');
@@ -2105,7 +2105,7 @@ export default class bybit extends bybitRest {
             this.orders = new ArrayCacheBySymbolById (limit);
         }
         const orders = this.orders;
-        const rawOrders = this.safeList (message, 'data', []);
+        const rawOrders = Array.isArray (message?.['data']) ? message['data'] : [];
         const symbols: Dict = {};
         for (let i = 0; i < rawOrders.length; i++) {
             const parsed = this.parseOrder (this.safeDict (rawOrders, i, {}));
@@ -2339,7 +2339,7 @@ export default class bybit extends bybitRest {
         let account: Str = undefined;
         if (topic === 'outboundAccountInfo') {
             account = 'spot';
-            const data: Dict[] = this.safeList (message, 'data', []);
+            const data: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
             for (let i = 0; i < data.length; i++) {
                 const B = this.safeList (data[i], 'B', []);
                 rawBalances = this.arrayConcat (rawBalances, B);
@@ -2347,13 +2347,13 @@ export default class bybit extends bybitRest {
             info = rawBalances;
         }
         if (topic === 'wallet') {
-            const data: List = this.safeList (message, 'data', []);
+            const data: List = Array.isArray (message?.['data']) ? message['data'] : [];
             for (let i = 0; i < data.length; i++) {
                 const result = this.safeDict (data, 0, {});
                 account = this.safeStringLower (result, 'accountType');
                 rawBalances = this.arrayConcat (rawBalances, this.safeList (result, 'coin', []));
             }
-            info = this.safeList (message, 'data', []);
+            info = Array.isArray (message?.['data']) ? message['data'] : [];
         }
         for (let i = 0; i < rawBalances.length; i++) {
             this.parseWsBalance (this.safeDict (rawBalances, i, {}), account);
@@ -2460,7 +2460,7 @@ export default class bybit extends bybitRest {
             const subscriptionHashes = Object.keys (subscriptionsByHash);
             for (let i = 0; i < subscriptionHashes.length; i++) {
                 const existing = this.safeDict (client.subscriptions, subscriptionHashes[i], {});
-                const recordedTopics = this.safeList (existing, 'topics', []);
+                const recordedTopics = Array.isArray (existing?.['topics']) ? existing['topics'] : [];
                 const recordedLength = recordedTopics.length;
                 for (let j = 0; j < recordedLength; j++) {
                     const recordedTopic: string = this.safeString (recordedTopics, j, '');
@@ -2778,7 +2778,7 @@ export default class bybit extends bybitRest {
         //        "conn_id": "d266o6hqo29sqmnq4vk0-1yus1"
         //    }
         //
-        const success = this.safeBool (message, 'success', false);
+        const success = message?.['success'] === true;
         const code = this.safeInteger (message, 'retCode');
         const messageHash = 'authenticated';
         if (success || (code === 0)) {

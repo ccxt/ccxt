@@ -232,7 +232,7 @@ export default class gemini extends geminiRest {
         //
         const marketId = this.safeStringLower (message, 'symbol');
         const market = this.safeMarket (marketId);
-        const trades = this.safeList (message, 'trades');
+        const trades = Array.isArray (message?.['trades']) ? message['trades'] : undefined;
         if (trades !== undefined) {
             const symbol = this.safeString (market, 'symbol', '');
             const tradesLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
@@ -352,7 +352,7 @@ export default class gemini extends geminiRest {
         const marketId = this.safeString (message, 'symbol', '').toLowerCase ();
         const market = this.safeMarket (marketId);
         const symbol = this.safeSymbol (marketId, market);
-        const changes: List[] = this.safeList (message, 'changes', []);
+        const changes: List[] = Array.isArray (message?.['changes']) ? message['changes'] : [];
         const timeframe = this.findTimeframe (timeframeId);
         if ((symbol === undefined) || (timeframe === undefined)) {
             return message;
@@ -417,7 +417,7 @@ export default class gemini extends geminiRest {
 
     handleOrderBook (client: Client, message: Dict): void {
         const isInitial = ('auction_events' in message) && ('trades' in message) && ('changes' in message);
-        const changes: List[] = this.safeList (message, 'changes', []);
+        const changes: List[] = Array.isArray (message?.['changes']) ? message['changes'] : [];
         const marketId = this.safeStringLower (message, 'symbol');
         const market = this.safeMarket (marketId);
         const symbol = this.safeString (market, 'symbol', '');
@@ -944,7 +944,7 @@ export default class gemini extends geminiRest {
         if (type === 'update') {
             const ts = this.safeInteger (message, 'timestampms', this.milliseconds ());
             const eventId = this.safeInteger (message, 'eventId');
-            const events = this.safeList (message, 'events');
+            const events = Array.isArray (message?.['events']) ? message['events'] : undefined;
             if (events === undefined) {
                 return;
             }

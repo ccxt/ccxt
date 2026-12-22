@@ -1295,7 +1295,7 @@ export default class upbit extends Exchange {
         const postOnly = this.isPostOnly (type === 'market', false, params);
         const timeInForce = this.safeStringLower2 (params, 'timeInForce', 'time_in_force');
         const selfTradePrevention = this.safeString2 (params, 'selfTradePrevention', 'smp_type');
-        const test = this.safeBool (params, 'test', false);
+        const test = params?.['test'] === true;
         if (postOnly && (selfTradePrevention !== undefined)) {
             throw new ExchangeError (this.id + ' createOrder() does not support post_only and selfTradePrevention simultaneously.');
         }

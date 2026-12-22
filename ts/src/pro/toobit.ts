@@ -260,7 +260,7 @@ export default class toobit extends toobitRest {
             this.trades[symbol] = new ArrayCache (limit);
         }
         const stored = this.trades[symbol];
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const parsedTrades = this.arrayConcat (this.parseWsTrades (data, market), []);
         for (let i = 0; i < parsedTrades.length; i++) {
             stored.append (parsedTrades[i]);
@@ -385,7 +385,7 @@ export default class toobit extends toobitRest {
             this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
         }
         const stored = this.ohlcvs[symbol][timeframe];
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         for (let i = 0; i < data.length; i++) {
             const parsed = this.parseWsOHLCV (data[i], market);
             stored.append (parsed);
@@ -506,7 +506,7 @@ export default class toobit extends toobitRest {
         //        "shared": false
         //    }
         //
-        const data = this.safeList (message, 'data');
+        const data = Array.isArray (message?.['data']) ? message['data'] : undefined;
         if (data === undefined) {
             return;
         }
@@ -604,7 +604,7 @@ export default class toobit extends toobitRest {
         //         shared: false
         //     }
         //
-        const isSnapshot = this.safeBool (message, 'f', false);
+        const isSnapshot = message?.['f'] === true;
         if (isSnapshot) {
             this.setOrderBookSnapshot (client, message, 'diffDepth');
             return;
@@ -612,7 +612,7 @@ export default class toobit extends toobitRest {
         const marketId = this.safeString (message, 'symbol');
         const market = this.safeMarket (marketId);
         const symbol = market['symbol'];
-        const data: Dict[] = this.safeList (message, 'data', []);
+        const data: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         for (let i = 0; i < data.length; i++) {
             const entry = this.safeDict (data, i);
             const messageHash = 'orderBook::' + symbol + '::' + 'diffDepth';
@@ -622,8 +622,8 @@ export default class toobit extends toobitRest {
             }
             const orderBook = this.orderbooks[symbol];
             const timestamp = this.safeInteger (entry, 't');
-            const bids = this.safeList (entry, 'b', []);
-            const asks = this.safeList (entry, 'a', []);
+            const bids = Array.isArray (entry?.['b']) ? entry['b'] : [];
+            const asks = Array.isArray (entry?.['a']) ? entry['a'] : [];
             this.handleDeltas (orderBook['asks'], asks);
             this.handleDeltas (orderBook['bids'], bids);
             orderBook['timestamp'] = timestamp;
@@ -664,7 +664,7 @@ export default class toobit extends toobitRest {
     }
 
     setOrderBookSnapshot (client: Client, message: Dict, channel: string): void {
-        const data: Dict[] = this.safeList (message, 'data', []);
+        const data: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         const length = data.length;
         if (length === 0) {
             return;
@@ -775,7 +775,7 @@ export default class toobit extends toobitRest {
         // ]
         //
         const channel = this.safeString (message, 'e');
-        const data: Dict[] = this.safeList (message, 'B', []);
+        const data: Dict[] = Array.isArray (message?.['B']) ? message['B'] : [];
         const timestamp = this.safeInteger (message, 'E');
         let type: Str = 'spot';
         if (channel === 'outboundContractAccountInfo') {
@@ -785,7 +785,7 @@ export default class toobit extends toobitRest {
             this.balance[type] = {};
         }
         const typeBalance: Dict = this.safeDict (this.balance, type, {});
-        typeBalance['info'] = this.safeList (message, 'B', []);
+        typeBalance['info'] = Array.isArray (message?.['B']) ? message['B'] : [];
         typeBalance['timestamp'] = timestamp;
         typeBalance['datetime'] = this.iso8601 (timestamp);
         for (let i = 0; i < data.length; i++) {
@@ -1009,7 +1009,7 @@ export default class toobit extends toobitRest {
     parseMyTrade (trade: Dict, market: Market = undefined): Trade {
         const marketId = this.safeString (trade, 's');
         const ts = this.safeString (trade, 't');
-        const isMaker = this.safeBool (trade, 'm', false);
+        const isMaker = trade?.['m'] === true;
         let takerOrMaker: Str = 'taker';
         if (isMaker) {
             takerOrMaker = 'maker';

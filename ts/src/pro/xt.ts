@@ -314,7 +314,7 @@ export default class xt extends xtRest {
             'symbols': symbols,
             'topic': topic,
         };
-        const symbolsAndTimeframes = this.safeList (subscriptionParams, 'symbolsAndTimeframes');
+        const symbolsAndTimeframes = Array.isArray (subscriptionParams?.['symbolsAndTimeframes']) ? subscriptionParams['symbolsAndTimeframes'] : undefined;
         if (symbolsAndTimeframes !== undefined) {
             subscription['symbolsAndTimeframes'] = symbolsAndTimeframes;
         }
@@ -1006,7 +1006,7 @@ export default class xt extends xtRest {
         //        ]
         //    }
         //
-        const data: Dict[] = this.safeList (message, 'data', []);
+        const data: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         const firstTicker = this.safeDict (data, 0);
         const spotTest = this.safeString2 (firstTicker, 'cv', 'aq');
         let tradeType: Str = 'contract';
@@ -1236,8 +1236,8 @@ export default class xt extends xtRest {
             }
             const market = this.safeMarket (marketId, undefined, undefined, tradeType);
             const symbol: string = this.safeString (market, 'symbol', '');
-            const obAsks = this.safeList (data, 'a');
-            const obBids = this.safeList (data, 'b');
+            const obAsks = Array.isArray (data?.['a']) ? data['a'] : undefined;
+            const obBids = Array.isArray (data?.['b']) ? data['b'] : undefined;
             const messageHash = event + '::' + tradeType;
             if (!(symbol in this.orderbooks)) {
                 const subscription = this.safeDict (client.subscriptions, messageHash, {});
@@ -1659,7 +1659,7 @@ export default class xt extends xtRest {
         const subscriptionsById = this.indexBy (client.subscriptions, 'id');
         if (id !== undefined) {
             const subscription = this.safeDict (subscriptionsById, id, {});
-            const unsubscribe = this.safeBool (subscription, 'unsubscribe', false);
+            const unsubscribe = subscription?.['unsubscribe'] === true;
             if (unsubscribe) {
                 this.handleUnSubscription (client, subscription);
             }
@@ -1669,7 +1669,7 @@ export default class xt extends xtRest {
 
     handleUnSubscription (client: Client, subscription: Dict): void {
         const messageHashes: Strings = this.safeStringList (subscription, [ 'messageHashes' ]);
-        const subMessageHashes: string[] = this.safeList (subscription, 'subMessageHashes', []);
+        const subMessageHashes: string[] = Array.isArray (subscription?.['subMessageHashes']) ? subscription['subMessageHashes'] : [];
         if (messageHashes !== undefined) {
             for (let j = 0; j < messageHashes.length; j++) {
                 const unsubHash = messageHashes[j];

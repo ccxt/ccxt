@@ -161,7 +161,7 @@ export default class bullish extends bullishRest {
         //
         const subHash = this.safeString (subscription, 'subMessageHash');
         const unsubHash = this.safeString (subscription, 'messageHash');
-        const subHashIsPrefix = this.safeBool (subscription, 'subHashIsPrefix', false);
+        const subHashIsPrefix = subscription?.['subHashIsPrefix'] === true;
         this.cleanUnsubscription (client, subHash, unsubHash, subHashIsPrefix);
         this.cleanCache (subscription);
         const requestId = this.safeString (subscription, 'id', '');
@@ -330,7 +330,7 @@ export default class bullish extends bullishRest {
             return;
         }
         const market = this.market (symbol);
-        const rawTrades = this.safeList (data, 'trades', []);
+        const rawTrades = Array.isArray (data?.['trades']) ? data['trades'] : [];
         const trades = this.parseTrades (rawTrades, market);
         const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
         if (!(symbol in tradesBySymbol)) {
@@ -522,7 +522,7 @@ export default class bullish extends bullishRest {
             'asks': asks,
         };
         const parsed = this.parseOrderBook (snapshot, symbol, timestamp);
-        const sequenceNumberRange = this.safeList (data, 'sequenceNumberRange', []);
+        const sequenceNumberRange = Array.isArray (data?.['sequenceNumberRange']) ? data['sequenceNumberRange'] : [];
         const sequenceNumberRangeLength = sequenceNumberRange.length;
         if (sequenceNumberRangeLength > 0) {
             const lastIndex = sequenceNumberRangeLength - 1;
@@ -659,7 +659,7 @@ export default class bullish extends bullishRest {
             const data = this.safeDict (message, 'data', {});
             rawOrders.push (data); // update is a single order
         } else {
-            rawOrders = this.safeList (message, 'data', []); // snapshot is a list of orders
+            rawOrders = Array.isArray (message?.['data']) ? message['data'] : []; // snapshot is a list of orders
         }
         const numRawOrders = rawOrders.length; // hoisted - inline .length within conditionals becomes strlen for php, fatal on arrays
         if (numRawOrders > 0) {
@@ -791,7 +791,7 @@ export default class bullish extends bullishRest {
             const data = this.safeDict (message, 'data', {});
             rawTrades.push (data); // update is a single trade
         } else {
-            rawTrades = this.safeList (message, 'data', []); // snapshot is a list of trades
+            rawTrades = Array.isArray (message?.['data']) ? message['data'] : []; // snapshot is a list of trades
         }
         const numRawTrades = rawTrades.length; // hoisted - inline .length within conditionals becomes strlen for php, fatal on arrays
         if (numRawTrades > 0) {
@@ -897,7 +897,7 @@ export default class bullish extends bullishRest {
         }
         const messageType = this.safeString (message, 'type');
         if (messageType === 'snapshot') {
-            const data = this.safeList (message, 'data', []);
+            const data = Array.isArray (message?.['data']) ? message['data'] : [];
             const parsed: Dict = this.parseBalanceList (data);
             const parsedKeys = Object.keys (parsed);
             const balance = this.safeDict (this.balance, tradingAccountId, {});
@@ -989,7 +989,7 @@ export default class bullish extends bullishRest {
             const data = this.safeDict (message, 'data', {});
             rawPositions.push (data);
         } else {
-            rawPositions = this.safeList (message, 'data', []);
+            rawPositions = Array.isArray (message?.['data']) ? message['data'] : [];
         }
         if (this.positions === undefined) {
             this.positions = new ArrayCacheBySymbolBySide ();
@@ -1058,7 +1058,7 @@ export default class bullish extends bullishRest {
             return;
         }
         const subscription = this.safeDict (client.subscriptions, messageId);
-        if ((subscription === undefined) || !this.safeBool (subscription, 'unsubscribe', false)) {
+        if ((subscription === undefined) || subscription?.['unsubscribe'] !== true) {
             return;
         }
         // the subscription stays active, only the pending unsubscription is dropped and rejected
@@ -1089,7 +1089,7 @@ export default class bullish extends bullishRest {
             const messageId = this.safeString (message, 'id');
             if ((messageId !== undefined) && (messageId in client.subscriptions)) {
                 const subscription = this.safeDict (client.subscriptions, messageId);
-                if ((subscription !== undefined) && this.safeBool (subscription, 'unsubscribe', false)) {
+                if ((subscription !== undefined) && subscription?.['unsubscribe'] === true) {
                     this.handleUnSubscription (client, subscription);
                 }
             }

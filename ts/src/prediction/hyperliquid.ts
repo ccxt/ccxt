@@ -432,7 +432,7 @@ export default class hyperliquid extends Exchange {
                 const fallbackKey = fallbackOutcome.toString ();
                 outcomesToQuestions[fallbackKey] = question;
             }
-            const namedOutcomes = this.safeList (question, 'namedOutcomes', []);
+            const namedOutcomes = Array.isArray (question?.['namedOutcomes']) ? question['namedOutcomes'] : [];
             for (let ni = 0; ni < namedOutcomes.length; ni++) {
                 const namedOutcomeId = this.safeInteger (namedOutcomes, ni);
                 if (namedOutcomeId !== undefined) {
@@ -455,7 +455,7 @@ export default class hyperliquid extends Exchange {
             const market = this.parseOutcomeMarket (outcomeInfo, outcomeId.toString (), outcomeId, linkedQuestion);
             markets.push (market);
             // Build outcomes dictionary from market outcomes
-            const marketOutcomes = this.safeList (market, 'outcomes', []);
+            const marketOutcomes = Array.isArray (market?.['outcomes']) ? market['outcomes'] : [];
             for (let oi = 0; oi < marketOutcomes.length; oi++) {
                 const outcome = this.safeDict (marketOutcomes, oi, {});
                 const outcomeSymbol = this.safeString2 (outcome, 'outcome', 'symbol');
@@ -485,7 +485,7 @@ export default class hyperliquid extends Exchange {
     parseOutcomeMarket (outcomeInfo: Dict, outcomeKey: string, outcomeId: number, question: Dict = {}): Market {
         const description = this.safeString (outcomeInfo, 'description', '');
         const name = this.safeString (outcomeInfo, 'name', '');
-        const sideSpecs = this.safeList (outcomeInfo, 'sideSpecs', []);
+        const sideSpecs = Array.isArray (outcomeInfo?.['sideSpecs']) ? outcomeInfo['sideSpecs'] : [];
         const desc = this.parseOutcomeDescription (description);
         const parentSymbol = this.buildOutcomeParentSymbol (desc, outcomeKey, name, question);
         const yesEncoding = this.outcomeEncoding (outcomeId, 0);
@@ -761,7 +761,7 @@ export default class hyperliquid extends Exchange {
         // the 2nd arg carries the outcome object (callers pass the resolved outcome)
         const mkt = this.safeOutcome (undefined, market);
         const outcome = this.safeString (mkt, 'outcome');
-        const levels = this.safeList (raw, 'levels', []);
+        const levels = Array.isArray (raw?.['levels']) ? raw['levels'] : [];
         const rawBids = this.safeList (levels, 0, []);
         const rawAsks = this.safeList (levels, 1, []);
         const topBid = this.safeDict (rawBids, 0);
@@ -1042,7 +1042,7 @@ export default class hyperliquid extends Exchange {
         const results: (Dict | List | string)[] = await Promise.all (promises);
         const response = this.safeDict (results, 0);
         const midsResponse = results[1];
-        const balances = this.safeList (response, 'balances', []);
+        const balances = Array.isArray (response?.['balances']) ? response['balances'] : [];
         const allMids: Dict = this.infoDict (midsResponse);
         const mids = this.safeDict (allMids, 'mids', allMids);
         const positions: PredictionPosition[] = [];
@@ -1135,7 +1135,7 @@ export default class hyperliquid extends Exchange {
     }
 
     findOutcomeInMarket (market: Market, sideHint: Str = undefined): Dict {
-        const outcomesList = this.safeList (market, 'outcomes', []);
+        const outcomesList = Array.isArray (market?.['outcomes']) ? market['outcomes'] : [];
         if (sideHint !== undefined && sideHint !== '') {
             const normalizedHint = sideHint.toUpperCase ();
             for (let i = 0; i < outcomesList.length; i++) {
@@ -1262,8 +1262,8 @@ export default class hyperliquid extends Exchange {
         const isMarket = (type.toUpperCase () === 'MARKET');
         const assetId = this.safeInteger (outcomeInfo, 'assetId');
         const clientOrderId = this.safeString2 (params, 'clientOrderId', 'client_id');
-        const reduceOnly = this.safeBool (params, 'reduceOnly', false);
-        const postOnly = this.safeBool (params, 'postOnly', false);
+        const reduceOnly = params?.['reduceOnly'] === true;
+        const postOnly = params?.['postOnly'] === true;
         const defaultSlippage = this.safeString (this.options, 'defaultSlippage', '0.05');
         const slippage = this.safeString (params, 'slippage', defaultSlippage);
         let defaultTif: Str = 'Gtc';
@@ -1344,7 +1344,7 @@ export default class hyperliquid extends Exchange {
         //
         const responseObj = this.safeDict (response, 'response', {});
         const data = this.safeDict (responseObj, 'data', {});
-        const statuses = this.safeList (data, 'statuses', []);
+        const statuses = Array.isArray (data?.['statuses']) ? data['statuses'] : [];
         const firstStatus = this.safeDict (statuses, 0, {});
         const resting = this.safeDict (firstStatus, 'resting', {});
         const filled = this.safeDict (firstStatus, 'filled', {});
@@ -1446,7 +1446,7 @@ export default class hyperliquid extends Exchange {
         const response = await this.privatePostExchange (request);
         const innerResponse = this.safeDict (response, 'response');
         const data = this.safeDict (innerResponse, 'data');
-        const statuses = this.safeList (data, 'statuses', []);
+        const statuses = Array.isArray (data?.['statuses']) ? data['statuses'] : [];
         const outcomeSymbol = this.safeString (outcomeObj, 'outcome', outcome);
         let requestIds: string[] = ids;
         if (clientOrderIds !== undefined) {
@@ -1658,7 +1658,7 @@ export default class hyperliquid extends Exchange {
         const tifRaw = this.safeString (entry, 'tif');
         const tif = this.parseTimeInForce (tifRaw);
         const postOnly = (tif === 'PO');
-        const isTrigger = this.safeBool (entry, 'isTrigger', false);
+        const isTrigger = entry?.['isTrigger'] === true;
         const triggerPrice = isTrigger ? this.safeNumber (entry, 'triggerPx') : undefined;
         return this.safePredictionOrder ({
             'id': this.safeString (entry, 'oid'),
@@ -1675,7 +1675,7 @@ export default class hyperliquid extends Exchange {
             'type': this.parseOrderType (this.safeString (entry, 'orderType', 'limit')),
             'timeInForce': tif,
             'postOnly': postOnly,
-            'reduceOnly': this.safeBool (entry, 'reduceOnly', false),
+            'reduceOnly': entry?.['reduceOnly'] === true,
             'side': side,
             'price': this.safeNumber (entry, 'limitPx'),
             'triggerPrice': triggerPrice,
@@ -1854,7 +1854,7 @@ export default class hyperliquid extends Exchange {
         if ((price !== undefined) && (amount !== undefined)) {
             cost = this.parseNumber (Precise.stringMul (price, amount));
         }
-        const crossed = this.safeBool (trade, 'crossed', false);
+        const crossed = trade?.['crossed'] === true;
         let takerOrMaker: Str = 'maker';
         if (crossed) {
             takerOrMaker = 'taker';
@@ -1910,7 +1910,7 @@ export default class hyperliquid extends Exchange {
         const lowerQueriesLength = lowerQueries.length;
         for (let i = 0; i < marketValues.length; i++) {
             const mkt = marketValues[i];
-            if (!this.safeBool (mkt, 'prediction', false)) {
+            if (mkt?.['prediction'] !== true) {
                 continue;
             }
             const info = this.safeDict (mkt, 'info', {});
@@ -1985,7 +1985,7 @@ export default class hyperliquid extends Exchange {
      */
     parseEvent (raw: Dict): PredictionEvent {
         const parentSymbol = this.safeString (raw, 'parentSymbol');
-        const markets: List = this.safeList (raw, 'markets', []);
+        const markets: List = Array.isArray (raw?.['markets']) ? raw['markets'] : [];
         // Extract info from first market
         const marketsLength = markets.length;
         const firstMarket = (marketsLength > 0) ? markets[0] : {};
@@ -2286,7 +2286,7 @@ export default class hyperliquid extends Exchange {
         // Check for error statuses in order responses
         const responsePayload = this.safeDict (response, 'response', {});
         const data = this.safeDict (responsePayload, 'data', {});
-        const statuses = this.safeList (data, 'statuses', []);
+        const statuses = Array.isArray (data?.['statuses']) ? data['statuses'] : [];
         for (let i = 0; i < statuses.length; i++) {
             const message = this.safeString (statuses[i], 'error');
             if (message !== undefined) {

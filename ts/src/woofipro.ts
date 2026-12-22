@@ -699,7 +699,7 @@ export default class woofipro extends Exchange {
         //   }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'rows', []);
+        const rows: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseMarkets (rows);
     }
 
@@ -740,9 +740,9 @@ export default class woofipro extends Exchange {
         const chainPromise = this.v1PublicGetPublicChainInfo (params);
         const [ tokenResponse, chainResponse ] = await Promise.all ([ tokenPromise, chainPromise ]);
         const tokenData = this.safeDict (tokenResponse, 'data', {});
-        const tokenRows: Dict[] = this.safeList (tokenData, 'rows', []);
+        const tokenRows: Dict[] = Array.isArray (tokenData?.['rows']) ? tokenData['rows'] : [];
         const chainData = this.safeDict (chainResponse, 'data', {});
-        const chainRows = this.safeList (chainData, 'rows', []);
+        const chainRows = Array.isArray (chainData?.['rows']) ? chainData['rows'] : [];
         const indexedChains = this.indexBy (chainRows, 'chain_id');
         for (let i = 0; i < tokenRows.length; i++) {
             const token = tokenRows[i];
@@ -759,7 +759,7 @@ export default class woofipro extends Exchange {
     override parseCurrency (rawCurrency: Dict): CurrencyInterface {
         const token = this.safeDict (rawCurrency, '_token', {});
         const currencyId = this.safeString (token, 'token');
-        const networks: Dict[] = this.safeList (token, 'chain_details', []);
+        const networks: Dict[] = Array.isArray (token?.['chain_details']) ? token['chain_details'] : [];
         const code = this.safeCurrencyCode (currencyId);
         const indexedChains = this.safeDict (rawCurrency, '_indexedChains', {});
         const resultingNetworks: Dict = {};
@@ -930,7 +930,7 @@ export default class woofipro extends Exchange {
         // }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'rows', []);
+        const rows: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseTrades (rows, market, since, limit);
     }
 
@@ -1070,7 +1070,7 @@ export default class woofipro extends Exchange {
         // }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'rows', []);
+        const rows: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseFundingRates (rows, symbolsNormalized);
     }
 
@@ -1207,7 +1207,7 @@ export default class woofipro extends Exchange {
         // }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'rows', []);
+        const rows: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         const timestamp = this.safeInteger (response, 'timestamp');
         const result: Dict[] = [];
         for (let i = 0; i < rows.length; i++) {
@@ -1320,7 +1320,7 @@ export default class woofipro extends Exchange {
         // }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'rows', []);
+        const rows: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         const timestamp = this.safeInteger (response, 'timestamp');
         const result: Dict[] = [];
         for (let i = 0; i < rows.length; i++) {
@@ -1388,7 +1388,7 @@ export default class woofipro extends Exchange {
         // }
         //
         const data = this.safeDict (response, 'data', {});
-        const result: Dict[] = this.safeList (data, 'rows', []);
+        const result: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         const rates: FundingRateHistory[] = [];
         for (let i = 0; i < result.length; i++) {
             const entry = result[i];
@@ -1501,7 +1501,7 @@ export default class woofipro extends Exchange {
         // }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'rows', []);
+        const rows: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseIncomes (rows, market, since, limit);
     }
 
@@ -1665,7 +1665,7 @@ export default class woofipro extends Exchange {
         //     }
         // }
         //
-        const rows = this.safeList (data, 'rows', []);
+        const rows = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseOHLCVs (rows, market, timeframe, since, limit);
     }
 
@@ -1735,14 +1735,14 @@ export default class woofipro extends Exchange {
         const average = this.omitZero (this.safeString2 (order, 'average_executed_price', 'averageExecutedPrice'));
         const fee = this.safeNumber2 (order, 'total_fee', 'totalFee');
         const feeCurrency = this.safeString2 (order, 'fee_asset', 'feeAsset');
-        const transactions = this.safeList (order, 'Transactions');
+        const transactions = Array.isArray (order?.['Transactions']) ? order['Transactions'] : undefined;
         const triggerPrice = this.safeNumber (order, 'triggerPrice');
         let takeProfitPrice: Num = undefined;
         let stopLossPrice: Num = undefined;
-        const childOrders = this.safeList (order, 'childOrders');
+        const childOrders = Array.isArray (order?.['childOrders']) ? order['childOrders'] : undefined;
         if (childOrders !== undefined) {
             const first = this.safeDict (childOrders, 0);
-            const innerChildOrders: Dict[] = this.safeList (first, 'childOrders', []);
+            const innerChildOrders: Dict[] = Array.isArray (first?.['childOrders']) ? first['childOrders'] : [];
             const innerChildOrdersLength = innerChildOrders.length;
             if (innerChildOrdersLength > 0) {
                 const takeProfitOrder = this.safeDict (innerChildOrders, 0);
@@ -1857,7 +1857,7 @@ export default class woofipro extends Exchange {
         const hasStopLoss = (stopLoss !== undefined);
         const hasTakeProfit = (takeProfit !== undefined);
         const algoType = this.safeString (params, 'algoType');
-        const paramsChildOrders = this.safeList (params, 'childOrders');
+        const paramsChildOrders = Array.isArray (params?.['childOrders']) ? params['childOrders'] : undefined;
         const isConditional = triggerPrice !== undefined || hasStopLoss || hasTakeProfit || (paramsChildOrders !== undefined);
         const isMarket = orderType === 'MARKET';
         const timeInForce = this.safeStringLower (params, 'timeInForce');
@@ -1962,7 +1962,7 @@ export default class woofipro extends Exchange {
         const triggerPrice = this.safeString2 (params, 'triggerPrice', 'stopPrice');
         const stopLoss = this.safeDict (params, 'stopLoss');
         const takeProfit = this.safeDict (params, 'takeProfit');
-        const paramsChildOrders = this.safeList (params, 'childOrders');
+        const paramsChildOrders = Array.isArray (params?.['childOrders']) ? params['childOrders'] : undefined;
         const isConditional = triggerPrice !== undefined || stopLoss !== undefined || takeProfit !== undefined || (paramsChildOrders !== undefined);
         const response: Dict = (isConditional) ? await this.v1PrivatePostAlgoOrder (request) : await this.v1PrivatePostOrder (request);
         // conditional
@@ -2027,7 +2027,7 @@ export default class woofipro extends Exchange {
             const triggerPrice = this.safeString2 (orderParams, 'triggerPrice', 'stopPrice');
             const stopLoss = this.safeDict (orderParams, 'stopLoss');
             const takeProfit = this.safeDict (orderParams, 'takeProfit');
-            const paramsChildOrders = this.safeList (orderParams, 'childOrders');
+            const paramsChildOrders = Array.isArray (orderParams?.['childOrders']) ? orderParams['childOrders'] : undefined;
             const isConditional = triggerPrice !== undefined || stopLoss !== undefined || takeProfit !== undefined || (paramsChildOrders !== undefined);
             if (isConditional) {
                 throw new NotSupported (this.id + ' createOrders() only support non-stop order');
@@ -2057,7 +2057,7 @@ export default class woofipro extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'rows', []);
+        const rows: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseOrders (rows);
     }
 
@@ -2091,7 +2091,7 @@ export default class woofipro extends Exchange {
         if (triggerPrice !== undefined) {
             request['triggerPrice'] = this.priceToPrecision (symbol, triggerPrice);
         }
-        const paramsChildOrders = this.safeList (params, 'childOrders');
+        const paramsChildOrders = Array.isArray (params?.['childOrders']) ? params['childOrders'] : undefined;
         const isConditional = (triggerPrice !== undefined) || (paramsChildOrders !== undefined);
         const orderQtyKey = isConditional ? 'quantity' : 'order_quantity';
         const priceKey = isConditional ? 'price' : 'order_price';
@@ -2461,7 +2461,7 @@ export default class woofipro extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', response);
-        const orders = this.safeList (data, 'rows');
+        const orders = Array.isArray (data?.['rows']) ? data['rows'] : undefined;
         return this.parseOrders (orders, market, since, limit);
     }
 
@@ -2561,7 +2561,7 @@ export default class woofipro extends Exchange {
         // }
         //
         const data = this.safeDict (response, 'data', {});
-        const trades: Dict[] = this.safeList (data, 'rows', []);
+        const trades: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseTrades (trades, market, since, limit, params);
     }
 
@@ -2629,7 +2629,7 @@ export default class woofipro extends Exchange {
         // }
         //
         const data = this.safeDict (response, 'data', {});
-        const trades: Dict[] = this.safeList (data, 'rows', []);
+        const trades: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseTrades (trades, market, since, limit, paramsUntil);
     }
 
@@ -2637,7 +2637,7 @@ export default class woofipro extends Exchange {
         const result: Dict = {
             'info': response,
         };
-        const balances: Dict[] = this.safeList (response, 'holding', []);
+        const balances: Dict[] = Array.isArray (response?.['holding']) ? response['holding'] : [];
         for (let i = 0; i < balances.length; i++) {
             const balance = this.safeDict (balances, i);
             const code = this.safeCurrencyCode (this.safeString (balance, 'token'));
@@ -2731,7 +2731,7 @@ export default class woofipro extends Exchange {
         // }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'rows', []);
+        const rows: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return rows;
     }
 
@@ -3062,7 +3062,7 @@ export default class woofipro extends Exchange {
         // }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'rows', []);
+        const rows: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseMarginModes (rows, symbolsNormalized, 'symbol') as MarginModes;
     }
 
@@ -3132,7 +3132,7 @@ export default class woofipro extends Exchange {
         //     }
         //
         const timestamp = this.safeInteger (data, 'timestamp');
-        const success = this.safeBool (data, 'success', false);
+        const success = data?.['success'] === true;
         const status = (success) ? 'ok' : 'failed';
         return {
             'info': data,
@@ -3462,7 +3462,7 @@ export default class woofipro extends Exchange {
         // }
         //
         const result = this.safeDict (response, 'data', {});
-        const positions: Dict[] = this.safeList (result, 'rows', []);
+        const positions: Dict[] = Array.isArray (result?.['rows']) ? result['rows'] : [];
         return this.parsePositions (positions, symbols);
     }
 
@@ -3494,7 +3494,7 @@ export default class woofipro extends Exchange {
                 if (!isSandboxMode) {
                     const brokerId = this.safeString (this.options, 'brokerId', 'CCXT');
                     if (path === 'batch-order') {
-                        const ordersList: Dict[] = this.safeList (requestParams, 'orders', []);
+                        const ordersList: Dict[] = Array.isArray (requestParams?.['orders']) ? requestParams['orders'] : [];
                         const taggedOrders: Dict[] = [];
                         let hasOrders = false;
                         for (let i = 0; i < ordersList.length; i++) {

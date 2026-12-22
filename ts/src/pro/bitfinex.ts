@@ -68,7 +68,7 @@ export default class bitfinex extends bitfinexRest {
         const checksum = this.safeBool (this.options, 'checksum', true);
         if ((checksum) && (channel === 'book')) {
             const sub = client.subscriptions[messageHash];
-            const subChecksum = this.safeBool (sub, 'checksum', false);
+            const subChecksum = sub?.['checksum'] === true;
             if ((sub !== undefined) && !subChecksum) {
                 const subUpdated: Dict = this.extend ({}, sub);
                 subUpdated['checksum'] = true;
@@ -514,7 +514,7 @@ export default class bitfinex extends bitfinexRest {
         //       1655110144596
         //    ]
         //
-        const trade = this.safeList (tradeResult, 'result', []);
+        const trade = Array.isArray (tradeResult?.['result']) ? tradeResult['result'] : [];
         const numFields = trade.length;
         const isPublic = numFields <= 8;
         let marketId: Str = undefined;
@@ -1002,7 +1002,7 @@ export default class bitfinex extends bitfinexRest {
         const subscription = this.safeDict (client.subscriptions, 'unsubscribe:' + subMessageHash);
         delete client.subscriptions[unSubChannel];
         const messageHashes: Strings = this.safeStringList (subscription, [ 'messageHashes' ]);
-        const subMessageHashes: string[] = this.safeList (subscription, 'subMessageHashes', []);
+        const subMessageHashes: string[] = Array.isArray (subscription?.['subMessageHashes']) ? subscription['subMessageHashes'] : [];
         if (messageHashes !== undefined) {
             for (let i = 0; i < messageHashes.length; i++) {
                 const messageHash = messageHashes[i];

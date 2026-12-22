@@ -597,7 +597,7 @@ export default class grvt extends Exchange {
         // }
         //
         const currentBuilders = this.safeDict (results, 0);
-        const approvedBuilder = this.safeList (currentBuilders, 'results', []);
+        const approvedBuilder = Array.isArray (currentBuilders?.['results']) ? currentBuilders['results'] : [];
         const length = approvedBuilder.length;
         let found = false;
         const builderId = this.safeString (this.options, 'builder');
@@ -631,7 +631,7 @@ export default class grvt extends Exchange {
                 // }
                 //
                 const authResult = this.safeDict (authResponse, 'result');
-                const ack = this.safeBool (authResult, 'ack', false);
+                const ack = authResult?.['ack'] === true;
                 if (!ack) {
                     throw new ExchangeError ('Builder authorization failed, ' + this.json (authResponse));
                 }
@@ -811,7 +811,7 @@ export default class grvt extends Exchange {
         //            },
         //            ..
         //
-        const responseResult = this.safeList (response, 'result', []);
+        const responseResult = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseCurrencies (responseResult);
     }
 
@@ -1125,8 +1125,8 @@ export default class grvt extends Exchange {
             side = isTakerBuyer ? 'buy' : 'sell';
             takerOrMaker = 'taker';
         } else {
-            const isTaker = this.safeBool (trade, 'is_taker', false);
-            const isBuyer = this.safeBool (trade, 'is_buyer', false);
+            const isTaker = trade?.['is_taker'] === true;
+            const isBuyer = trade?.['is_buyer'] === true;
             takerOrMaker = isTaker ? 'taker' : 'maker';
             side = isBuyer ? 'buy' : 'sell';
         }
@@ -1218,7 +1218,7 @@ export default class grvt extends Exchange {
         //        "next": "eyJvcGVuVGltZSI6MTc2NzI1ODMwMDAwMDAwMDAwMH0"
         //    }
         //
-        const candles = this.safeList (response, 'result', []);
+        const candles = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseOHLCVs (candles, market, timeframe, since, limit);
     }
 
@@ -1415,7 +1415,7 @@ export default class grvt extends Exchange {
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
         };
-        const spotBalances: Dict[] = this.safeList (response, 'spot_balances', []);
+        const spotBalances: Dict[] = Array.isArray (response?.['spot_balances']) ? response['spot_balances'] : [];
         const availableBalance = this.safeString (response, 'available_balance');
         for (let i = 0; i < spotBalances.length; i++) {
             const balance = this.safeDict (spotBalances, i);
@@ -1581,7 +1581,7 @@ export default class grvt extends Exchange {
         //        "next": ""
         //    }
         //
-        const rows: Dict[] = this.safeList (response, 'result', []);
+        const rows: Dict[] = Array.isArray (response?.['result']) ? response['result'] : [];
         const transfers = this.parseTransfers (rows, currency, since, limit);
         return transfers;
     }
@@ -1759,7 +1759,7 @@ export default class grvt extends Exchange {
         //        "next": ""
         //    }
         //
-        const rows: Dict[] = this.safeList (response, 'result', []);
+        const rows: Dict[] = Array.isArray (response?.['result']) ? response['result'] : [];
         const transfers = this.parseTransfers (rows, currency, since, limit);
         return this.toArray (this.safeList (this.filterTransfersByType (transfers, 'internal', false), 1, []));
     }
@@ -2063,7 +2063,7 @@ export default class grvt extends Exchange {
         const paramsOmitted3: Dict = this.omit (params, [ 'clientOrderId' ]);
         const isMarketOrder = (type === 'market');
         const subAccountId = this.getSubAccountId (paramsOmitted3);
-        const isReduceOnly = this.safeBool (paramsOmitted3, 'reduceOnly', false);
+        const isReduceOnly = paramsOmitted3?.['reduceOnly'] === true;
         const orderMetadata: Dict = {
             'client_order_id': clientOrderId,
         };
@@ -2143,7 +2143,7 @@ export default class grvt extends Exchange {
                 'tpsl': {
                     'trigger_by': triggerPriceType,
                     'trigger_price': selectedPrice,
-                    'close_position': this.safeBool (paramsTriggerPrices, 'closePosition', false),
+                    'close_position': paramsTriggerPrices?.['closePosition'] === true,
                 },
             };
             orderRequest['metadata'] = orderMetadata;
@@ -2235,7 +2235,7 @@ export default class grvt extends Exchange {
 
     eipMessageForOrder (order: Dict, structureType: Str): Dict {
         const priceMultiplier: int = 1000000000;
-        const orderLegs: Dict[] = this.safeList (order, 'legs', []);
+        const orderLegs: Dict[] = Array.isArray (order?.['legs']) ? order['legs'] : [];
         const legs: List = [];
         for (let i = 0; i < orderLegs.length; i++) {
             const leg: Dict = orderLegs[i];
@@ -2516,7 +2516,7 @@ export default class grvt extends Exchange {
         //                "margin_type": "CROSS"
         //            },
         //
-        const results: Dict[] = this.safeList (response, 'results', []);
+        const results: Dict[] = Array.isArray (response?.['results']) ? response['results'] : [];
         return this.parseLeverages (results, symbols);
     }
 
@@ -2606,7 +2606,7 @@ export default class grvt extends Exchange {
         //                "margin_type": "CROSS"
         //            },
         //
-        const results: Dict[] = this.safeList (response, 'results', []);
+        const results: Dict[] = Array.isArray (response?.['results']) ? response['results'] : [];
         return this.parseLeverages (results, symbols);
     }
 
@@ -3050,7 +3050,7 @@ export default class grvt extends Exchange {
                 'id': undefined,
             });
         }
-        const isMarket = this.safeBool (order, 'is_market', false);
+        const isMarket = order?.['is_market'] === true;
         let orderType: Str = 'limit';
         if (isMarket) {
             orderType = 'market';
@@ -3064,11 +3064,11 @@ export default class grvt extends Exchange {
         let price: Str = undefined;
         let filled: Str = undefined;
         let avgPrice: Str = undefined;
-        const legs = this.safeList (order, 'legs', []);
+        const legs = Array.isArray (order?.['legs']) ? order['legs'] : [];
         const metadata = this.safeDict (order, 'metadata', {});
         const stateObj = this.safeDict (order, 'state', {});
-        const filledAmounts = this.safeList (stateObj, 'traded_size', []);
-        const avgPrices = this.safeList (stateObj, 'avg_fill_price', []);
+        const filledAmounts = Array.isArray (stateObj?.['traded_size']) ? stateObj['traded_size'] : [];
+        const avgPrices = Array.isArray (stateObj?.['avg_fill_price']) ? stateObj['avg_fill_price'] : [];
         const primaryOrderIndex = 0;
         const firstLeg = this.safeDict (legs, 0, {});
         const numLegs = legs.length;
@@ -3077,7 +3077,7 @@ export default class grvt extends Exchange {
         const marketResolved: Market = hasLeg ? this.safeMarket (legMarketId, market) : market;
         if (hasLeg) {
             size = this.safeString (firstLeg, 'size');
-            const isBuyingAsset = this.safeBool (firstLeg, 'is_buying_asset', false);
+            const isBuyingAsset = firstLeg?.['is_buying_asset'] === true;
             side = isBuyingAsset ? 'buy' : 'sell';
             price = this.safeString (firstLeg, 'limit_price');
             filled = this.safeString (filledAmounts, primaryOrderIndex);

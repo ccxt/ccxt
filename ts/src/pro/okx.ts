@@ -349,7 +349,7 @@ export default class okx extends okxRest {
         const channel = this.safeString (arg, 'channel');
         const marketId = this.safeString (arg, 'instId');
         const symbol = this.safeSymbol (marketId);
-        const data: Dict[] = this.safeList (message, 'data', []);
+        const data: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         const tradesLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
         for (let i = 0; i < data.length; i++) {
             const trade = this.parseTrade (this.safeDict (data, i, {}));
@@ -450,7 +450,7 @@ export default class okx extends okxRest {
         //     }
         // ]
         //
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         for (let i = 0; i < data.length; i++) {
             const rawfr = this.safeDict (data, i);
             const fundingRate = this.parseFundingRate (rawfr);
@@ -686,7 +686,7 @@ export default class okx extends okxRest {
             // mark-price and index frames lack them and must not overwrite the bid-ask cache
             this.handleBidAsk (client, message);
         }
-        const data: Dict[] = this.safeList (message, 'data', []);
+        const data: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         const newTickers: Dict = {};
         for (let i = 0; i < data.length; i++) {
             const ticker = this.parseTicker (this.safeDict (data, i, {}));
@@ -788,7 +788,7 @@ export default class okx extends okxRest {
         const arg = this.safeDict (message, 'arg', {});
         const marketId = this.safeString (arg, 'instId');
         const market = this.safeMarket (marketId);
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const ticker = this.safeDict (data, 0, {});
         const parsedTicker = this.parseWsBidAsk (ticker, market);
         const symbol = parsedTicker['symbol'];
@@ -809,13 +809,13 @@ export default class okx extends okxRest {
         let bid = this.safeString (ticker, 'bidPx');
         let bidVolume = this.safeString (ticker, 'bidSz');
         if (ask === undefined) {
-            const asks = this.safeList (ticker, 'asks', []);
+            const asks = Array.isArray (ticker?.['asks']) ? ticker['asks'] : [];
             const firstAsk = this.safeList (asks, 0, []);
             ask = this.safeString (firstAsk, 0);
             askVolume = this.safeString (firstAsk, 1);
         }
         if (bid === undefined) {
-            const bids = this.safeList (ticker, 'bids', []);
+            const bids = Array.isArray (ticker?.['bids']) ? ticker['bids'] : [];
             const firstBid = this.safeList (bids, 0, []);
             bid = this.safeString (firstBid, 0);
             bidVolume = this.safeString (firstBid, 1);
@@ -916,7 +916,7 @@ export default class okx extends okxRest {
         //        ]
         //    }
         //
-        const rawLiquidations: Dict[] = this.safeList (message, 'data', []);
+        const rawLiquidations: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         for (let i = 0; i < rawLiquidations.length; i++) {
             const liquidation = this.parseWsLiquidation (this.safeDict (rawLiquidations, i, {}));
             const symbol = this.safeString (liquidation, 'symbol', '');
@@ -1016,7 +1016,7 @@ export default class okx extends okxRest {
         //        }]
         //    }
         //
-        const rawLiquidations: Dict[] = this.safeList (message, 'data', []);
+        const rawLiquidations: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         for (let i = 0; i < rawLiquidations.length; i++) {
             const rawLiquidation = rawLiquidations[i];
             const eventType = this.safeString (rawLiquidation, 'eventType');
@@ -1065,7 +1065,7 @@ export default class okx extends okxRest {
         //        }]
         //    }
         //
-        const posData = this.safeList (liquidation, 'posData', []);
+        const posData = Array.isArray (liquidation?.['posData']) ? liquidation['posData'] : [];
         const firstPosData = this.safeDict (posData, 0, {});
         const marketId = this.safeString (firstPosData, 'instId');
         const marketResolved: Market = this.safeMarket (marketId, market);
@@ -1104,7 +1104,7 @@ export default class okx extends okxRest {
         //        "uly": "IOST-USDT"
         //    }
         //
-        const details = this.safeList (liquidation, 'details', []);
+        const details = Array.isArray (liquidation?.['details']) ? liquidation['details'] : [];
         const liquidationDetails = this.safeDict (details, 0, {});
         const marketId = this.safeString (liquidation, 'instId');
         const marketResolved: Market = this.safeMarket (marketId, market);
@@ -1274,7 +1274,7 @@ export default class okx extends okxRest {
         if (channel === undefined) {
             return;
         }
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const marketId = this.safeString (arg, 'instId');
         const market = this.safeMarket (marketId);
         const symbol = market['symbol'];
@@ -1509,8 +1509,8 @@ export default class okx extends okxRest {
         //         "seqId": 123457
         //     }
         //
-        const asks = this.safeList (message, 'asks', []);
-        const bids = this.safeList (message, 'bids', []);
+        const asks = Array.isArray (message?.['asks']) ? message['asks'] : [];
+        const bids = Array.isArray (message?.['bids']) ? message['bids'] : [];
         this.handleDeltas (orderbook['asks'], asks);
         this.handleDeltas (orderbook['bids'], bids);
         const marketId = this.safeString (message, 'instId');
@@ -1623,7 +1623,7 @@ export default class okx extends okxRest {
         const arg = this.safeDict (message, 'arg', {});
         const channel = this.safeString (arg, 'channel', '');
         const action = this.safeString (message, 'action');
-        const data: Dict[] = this.safeList (message, 'data', []);
+        const data: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         const marketId = this.safeString (arg, 'instId');
         const market = this.safeMarket (marketId);
         const symbol: string = this.safeString (market, 'symbol', '');
@@ -2056,7 +2056,7 @@ export default class okx extends okxRest {
         const market = this.safeMarket (marketId, undefined, '-');
         const symbol = this.safeString (market, 'symbol');
         const channel = this.safeString (arg, 'channel', '');
-        const data: Dict[] = this.safeList (message, 'data', []);
+        const data: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         if (this.positions === undefined) {
             this.positions = new ArrayCacheBySymbolBySide ();
         }
@@ -2202,7 +2202,7 @@ export default class okx extends okxRest {
         this.handleMyTrades (client, message);
         const arg = this.safeDict (message, 'arg', {});
         const channel = this.safeString (arg, 'channel');
-        const orders = this.safeList (message, 'data', []);
+        const orders = Array.isArray (message?.['data']) ? message['data'] : [];
         const ordersLength = orders.length;
         if (ordersLength > 0) {
             const limit = this.safeInteger (this.options, 'ordersLimit', 1000);
@@ -2288,7 +2288,7 @@ export default class okx extends okxRest {
         //
         const arg = this.safeDict (message, 'arg', {});
         const channel = this.safeString (arg, 'channel');
-        const rawOrders: Dict[] = this.safeList (message, 'data', []);
+        const rawOrders: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         const filteredOrders: Dict[] = [];
         // filter orders with no last trade id
         for (let i = 0; i < rawOrders.length; i++) {
@@ -2400,7 +2400,7 @@ export default class okx extends okxRest {
         //    }
         //
         const messageHash = this.safeString (message, 'id');
-        let args = this.safeList (message, 'data', []);
+        let args = Array.isArray (message?.['data']) ? message['data'] : [];
         // filter out partial errors
         args = this.filterBy (args, 'sCode', '0');
         // if empty means request failed and handle error
@@ -2589,7 +2589,7 @@ export default class okx extends okxRest {
         //    }
         //
         const messageHash = this.safeString (message, 'id');
-        let args = this.safeList (message, 'data', []);
+        let args = Array.isArray (message?.['data']) ? message['data'] : [];
         args = this.filterBy (args, 'sCode', '0');
         if (this.isEmpty (args)) {
             const method = this.safeString (message, 'op');
@@ -2615,7 +2615,7 @@ export default class okx extends okxRest {
         //    }
         //
         const messageHash = this.safeString (message, 'id');
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         client.resolve (data, messageHash);
     }
 
@@ -2664,7 +2664,7 @@ export default class okx extends okxRest {
                 if (messageString !== undefined) {
                     this.throwBroadlyMatchedException (this.exceptions['broad'], messageString, feedback);
                 } else {
-                    const data = this.safeList (message, 'data', []);
+                    const data = Array.isArray (message?.['data']) ? message['data'] : [];
                     for (let i = 0; i < data.length; i++) {
                         const d = this.safeDict (data, i);
                         errorCode = this.safeString (d, 'sCode');

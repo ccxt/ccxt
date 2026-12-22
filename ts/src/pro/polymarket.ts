@@ -459,7 +459,7 @@ export default class polymarket extends polymarketRest {
         // the asyncapi spec describes the data field as an array of trade objects while typing it
         // as a single object, so both shapes are handled here
         //
-        const dataList = this.safeList (message, 'data');
+        const dataList = Array.isArray (message?.['data']) ? message['data'] : undefined;
         let rows: List = [];
         if (dataList !== undefined) {
             rows = dataList;
@@ -616,7 +616,7 @@ export default class polymarket extends polymarketRest {
         if (timeframe === undefined) {
             return;
         }
-        const rows = this.safeList (message, 'data', []);
+        const rows = Array.isArray (message?.['data']) ? message['data'] : [];
         const rowsLength = rows.length;
         if (rowsLength === 0) {
             return;
@@ -822,7 +822,7 @@ export default class polymarket extends polymarketRest {
         //         ]
         //     }
         //
-        const dataList = this.safeList (message, 'data');
+        const dataList = Array.isArray (message?.['data']) ? message['data'] : undefined;
         let rows: List = [];
         if (dataList !== undefined) {
             rows = dataList;
@@ -1021,7 +1021,7 @@ export default class polymarket extends polymarketRest {
             this.positions = new ArrayCacheBySymbolBySide ();
         }
         const cache = this.positions;
-        const rows = this.safeList (data, 'positions', []);
+        const rows = Array.isArray (data?.['positions']) ? data['positions'] : [];
         const newPositions = [];
         for (let i = 0; i < rows.length; i++) {
             const row = this.safeDict (rows, i, {});
@@ -1102,11 +1102,11 @@ export default class polymarket extends polymarketRest {
             return;
         }
         delete client.subscriptions[key];
-        const messageHashes = this.safeList (pending, 'messageHashes', []);
-        const subMessageHashes = this.safeList (pending, 'subMessageHashes', []);
+        const messageHashes = Array.isArray (pending?.['messageHashes']) ? pending['messageHashes'] : [];
+        const subMessageHashes = Array.isArray (pending?.['subMessageHashes']) ? pending['subMessageHashes'] : [];
         const action = this.safeString (pending, 'method');
         let errorMessage: Str = undefined;
-        const rows = this.safeList (message, 'data', []);
+        const rows = Array.isArray (message?.['data']) ? message['data'] : [];
         const rowsLength = rows.length;
         for (let i = 0; i < rowsLength; i++) {
             const entry = this.safeDict (rows, i, {});

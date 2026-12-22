@@ -311,7 +311,7 @@ export default class cryptomus extends Exchange {
         //         ]
         //     }
         //
-        const result = this.safeList (response, 'result', []);
+        const result = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseMarkets (result);
     }
 
@@ -428,7 +428,7 @@ export default class cryptomus extends Exchange {
         //         ]
         //     }
         //
-        const coins = this.safeList (response, 'result');
+        const coins = Array.isArray (response?.['result']) ? response['result'] : undefined;
         const groupedById: Dictionary<Dict[]> = this.groupBy (coins, 'currency_code');
         const keys = Object.keys (groupedById);
         const result: Dict = {};
@@ -616,7 +616,7 @@ export default class cryptomus extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'data');
+        const data = Array.isArray (response?.['data']) ? response['data'] : undefined;
         let dataList: Dict[] = [];
         if (data !== undefined) {
             dataList = data;
@@ -681,7 +681,7 @@ export default class cryptomus extends Exchange {
         //         ]
         //     }
         //
-        const result = this.safeList (response, 'result', []);
+        const result = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseBalanceList (result);
     }
 
@@ -882,7 +882,7 @@ export default class cryptomus extends Exchange {
         //         ]
         //     }
         //
-        const result: Dict[] = this.safeList (response, 'result', []);
+        const result: Dict[] = Array.isArray (response?.['result']) ? response['result'] : [];
         const orders: List = [];
         for (let i = 0; i < result.length; i++) {
             orders.push (this.parseOrder (this.safeDict (result, i, {}), market));
@@ -939,7 +939,7 @@ export default class cryptomus extends Exchange {
         //             ...
         //         ]
         //     }
-        const result: Dict[] = this.safeList (response, 'result', []);
+        const result: Dict[] = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseOrders (result, market, undefined, undefined);
     }
 
@@ -1010,7 +1010,7 @@ export default class cryptomus extends Exchange {
         const type = this.safeString (order, 'type');
         const side = this.safeString (order, 'direction');
         let price = this.safeNumber (order, 'price');
-        const transaction = this.safeList (deal, 'transactions', []);
+        const transaction = Array.isArray (deal?.['transactions']) ? deal['transactions'] : [];
         let fee: Fee = undefined;
         const firstTx = this.safeDict (transaction, 0);
         const feeCurrency = this.safeString (firstTx, 'feeCurrency');
@@ -1129,7 +1129,7 @@ export default class cryptomus extends Exchange {
         let takerFee = this.safeString (currentFeeTier, 'taker_percent');
         makerFee = Precise.stringDiv (makerFee, '100');
         takerFee = Precise.stringDiv (takerFee, '100');
-        const feeTiers = this.safeList (data, 'tariff_steps', []);
+        const feeTiers = Array.isArray (data?.['tariff_steps']) ? data['tariff_steps'] : [];
         const result: Dict = {};
         const tiers = this.parseFeeTiers (feeTiers);
         const symbols = this.symbols;

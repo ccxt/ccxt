@@ -534,7 +534,7 @@ export default class hollaex extends Exchange {
     override parseCurrency (rawCurrency: Dict): CurrencyInterface {
         const id = this.safeString (rawCurrency, 'symbol');
         const code = this.safeCurrencyCode (id);
-        const withdrawalLimits = this.safeList (rawCurrency, 'withdrawal_limits', []);
+        const withdrawalLimits = Array.isArray (rawCurrency?.['withdrawal_limits']) ? rawCurrency['withdrawal_limits'] : [];
         const rawType = this.safeString (rawCurrency, 'type');
         let type: Str = 'other';
         if (rawType === 'blockchain') {
@@ -1405,7 +1405,7 @@ export default class hollaex extends Exchange {
         const filled = this.safeString (order, 'filled');
         const status = this.parseOrderStatus (this.safeString (order, 'status'));
         const meta = this.safeDict (order, 'meta', {});
-        const postOnly = this.safeBool (meta, 'post_only', false);
+        const postOnly = meta?.['post_only'] === true;
         return this.safeOrder ({
             'id': id,
             'clientOrderId': undefined,
@@ -1461,7 +1461,7 @@ export default class hollaex extends Exchange {
         };
         const triggerPrice = this.safeNumberN (params, [ 'triggerPrice', 'stopPrice', 'stop' ]);
         const meta = this.safeDict (params, 'meta', {});
-        const exchangeSpecificParam = this.safeBool (meta, 'post_only', false);
+        const exchangeSpecificParam = meta?.['post_only'] === true;
         const isMarketOrder = type === 'market';
         const postOnly = this.isPostOnly (isMarketOrder, exchangeSpecificParam === true, params);
         if (!isMarketOrder) {
@@ -1721,7 +1721,7 @@ export default class hollaex extends Exchange {
         //         ]
         //     }
         //
-        const wallet = this.safeList (response, 'wallet', []);
+        const wallet = Array.isArray (response?.['wallet']) ? response['wallet'] : [];
         if (network === undefined) {
             return this.parseDepositAddresses (wallet, codes, false) as DepositAddress[];
         }
@@ -1838,7 +1838,7 @@ export default class hollaex extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const transaction = this.safeDict (data, 0, {});
         return this.parseTransaction (transaction, currency);
     }
@@ -1957,9 +1957,9 @@ export default class hollaex extends Exchange {
         }
         const currencyId = this.safeString (transaction, 'currency');
         const currencyResolved: Currency = this.safeCurrency (currencyId, currency);
-        const completed = this.safeBool (transaction, 'status', false);
-        const dismissed = this.safeBool (transaction, 'dismissed', false);
-        const rejected = this.safeBool (transaction, 'rejected', false);
+        const completed = transaction?.['status'] === true;
+        const dismissed = transaction?.['dismissed'] === true;
+        const rejected = transaction?.['rejected'] === true;
         let status: Str = undefined;
         if (completed) {
             status = 'ok';
@@ -2094,7 +2094,7 @@ export default class hollaex extends Exchange {
             },
         };
         const networks: Dict = {};
-        const allowWithdrawal = this.safeBool (fee, 'allow_withdrawal', false);
+        const allowWithdrawal = fee?.['allow_withdrawal'] === true;
         if (allowWithdrawal) {
             result['withdraw'] = { 'fee': this.safeNumber (fee, 'withdrawal_fee'), 'percentage': false };
         }

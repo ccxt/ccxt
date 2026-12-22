@@ -796,7 +796,7 @@ export default class toobit extends Exchange {
         //            },
         //          ...
         //
-        const coins: Dict[] = this.safeList (response, 'coins', []);
+        const coins: Dict[] = Array.isArray (response?.['coins']) ? response['coins'] : [];
         const result: Dict = {};
         for (let i = 0; i < coins.length; i++) {
             const coin = coins[i];
@@ -813,7 +813,7 @@ export default class toobit extends Exchange {
         const id = this.safeString (rawCurrency, 'coinId');
         const code = this.safeCurrencyCode (id);
         const networks: Dict = {};
-        const rawNetworks: Dict[] = this.safeList (rawCurrency, 'chainTypes', []);
+        const rawNetworks: Dict[] = Array.isArray (rawCurrency?.['chainTypes']) ? rawCurrency['chainTypes'] : [];
         for (let j = 0; j < rawNetworks.length; j++) {
             const rawNetwork = rawNetworks[j];
             const networkId = this.safeString (rawNetwork, 'chainType');
@@ -1012,8 +1012,8 @@ export default class toobit extends Exchange {
         //            },
         //          ...
         //
-        const symbols = this.safeList (response, 'symbols', []);
-        const contracts = this.safeList (response, 'contracts', []);
+        const symbols = Array.isArray (response?.['symbols']) ? response['symbols'] : [];
+        const contracts = Array.isArray (response?.['contracts']) ? response['contracts'] : [];
         const all = this.arrayConcat (symbols, contracts);
         const result: MarketInterface[] = [];
         for (let i = 0; i < all.length; i++) {
@@ -1040,7 +1040,7 @@ export default class toobit extends Exchange {
         const settle = this.safeCurrencyCode (settleId);
         const status = this.safeString (market, 'status');
         const active = (status === 'TRADING');
-        const filters = this.safeList (market, 'filters', []);
+        const filters = Array.isArray (market?.['filters']) ? market['filters'] : [];
         const filtersByType = this.indexBy (filters, 'filterType');
         const priceFilter = this.safeDict (filtersByType, 'PRICE_FILTER', {});
         const lotSizeFilter = this.safeDict (filtersByType, 'LOT_SIZE', {});
@@ -1244,7 +1244,7 @@ export default class toobit extends Exchange {
         const timestamp = this.safeInteger2 (trade, 't', 'time');
         const priceString = this.safeString2 (trade, 'p', 'price');
         const amountString = this.safeString2 (trade, 'q', 'qty');
-        const isBuyer = this.safeBool (trade, 'isBuyer', false);
+        const isBuyer = trade?.['isBuyer'] === true;
         let side: Str = undefined;
         const isBuyerMaker = this.safeBool (trade, 'ibm');
         const isBuyerTaker = this.safeBool (trade, 'm');
@@ -2260,7 +2260,7 @@ export default class toobit extends Exchange {
         // }
         //
         // or empty array if no orders were canceled
-        const result: Dict[] = this.safeList (response, 'result', []);
+        const result: Dict[] = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseOrders (result, market);
     }
 

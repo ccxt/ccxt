@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isNativeList } from './_native-shape.mjs';
 
 const here = path.dirname (fileURLToPath (import.meta.url));
 let defaultBaseline;
@@ -86,7 +87,7 @@ function isSafeReaderCall (node) {
 
 function isEndpointSource (node) {
     node = unwrap (node);
-    return node && (node.type === 'AwaitExpression' || isSafeReaderCall (node));
+    return node && (node.type === 'AwaitExpression' || isSafeReaderCall (node) || isNativeList (node));
 }
 
 // every value written to the variable: initialiser plus plain `=` assignments

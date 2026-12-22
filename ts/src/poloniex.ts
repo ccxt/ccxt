@@ -745,7 +745,7 @@ export default class poloniex extends Exchange {
             //             "1740770099999",
             //           ],
             //
-            const data = this.safeList (responseRaw, 'data');
+            const data = Array.isArray (responseRaw?.['data']) ? responseRaw['data'] : undefined;
             return this.parseOHLCVs (data as object[], market, timeframe, since, limit);
         }
         const response = await this.publicGetMarketsSymbolCandles (this.extend (requestUntil, paramsUntil));
@@ -866,7 +866,7 @@ export default class poloniex extends Exchange {
         //                "limitMaxQty": "1000000"
         //            },
         //
-        const markets = this.safeList (response, 'data', []);
+        const markets = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseMarkets (markets);
     }
 
@@ -1207,7 +1207,7 @@ export default class poloniex extends Exchange {
             //                "iPx": "2.1834"
             //            },
             //
-            const data = this.safeList (responseRaw, 'data');
+            const data = Array.isArray (responseRaw?.['data']) ? responseRaw['data'] : undefined;
             return this.parseTickers (data, symbolsNormalized);
         }
         const response = await this.publicGetMarketsTicker24h (paramsMarketType);
@@ -1284,7 +1284,7 @@ export default class poloniex extends Exchange {
         const id = this.safeString (currency, 'coin');
         const code = this.safeCurrencyCode (id);
         const networks: Dict = {};
-        const chains: Dict[] = this.safeList (currency, 'networkList', []);
+        const chains: Dict[] = Array.isArray (currency?.['networkList']) ? currency['networkList'] : [];
         const chainsLength = chains.length;
         for (let j = 0; j < chainsLength; j++) {
             const chain = this.safeDict (chains, j, {});
@@ -1550,7 +1550,7 @@ export default class poloniex extends Exchange {
             //             cT: "1740777074704",
             //         },
             //
-            const tradesList: Dict[] = this.safeList (response, 'data', []);
+            const tradesList: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
             return this.parseTrades (tradesList, market, since, limit);
         }
         const trades = await this.publicGetMarketsSymbolTrades (this.extend (request, params));
@@ -1651,7 +1651,7 @@ export default class poloniex extends Exchange {
             //                "actType": "TRADING"
             //            },
             //
-            const data: Dict[] = this.safeList (raw, 'data', []);
+            const data: Dict[] = Array.isArray (raw?.['data']) ? raw['data'] : [];
             return this.parseTrades (data, market, since, limit);
         }
         const response = await this.privateGetTrades (this.extend (requestUntil, paramsUntil));
@@ -1798,7 +1798,7 @@ export default class poloniex extends Exchange {
         const marketId = this.safeString (order, 'symbol');
         const marketResolved: Market = this.safeMarket (marketId, market, '_');
         const symbol = this.safeString (marketResolved, 'symbol');
-        let resultingTrades = this.safeList (order, 'resultingTrades');
+        let resultingTrades = Array.isArray (order?.['resultingTrades']) ? order['resultingTrades'] : undefined;
         if (resultingTrades === undefined) {
             const tradesByMarket = this.safeDict (order, 'resultingTrades');
             if (tradesByMarket !== undefined) {
@@ -1970,7 +1970,7 @@ export default class poloniex extends Exchange {
             //                "qCcy": "USDT"
             //            },
             //
-            const orders = this.safeList (raw, 'data', []);
+            const orders = Array.isArray (raw?.['data']) ? raw['data'] : [];
             return this.parseOrders (orders, market, since, limit, extension);
         }
         const query: Dict = this.extend (request, paramsOmitted);
@@ -2073,7 +2073,7 @@ export default class poloniex extends Exchange {
         //                "qCcy": "USDT"
         //            },
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOrders (data, market, since, limit);
     }
 
@@ -2205,7 +2205,7 @@ export default class poloniex extends Exchange {
             //         ]
             //     }
             //
-            return this.safeList (response, 'data', []);
+            return Array.isArray (response?.['data']) ? response['data'] : [];
         } else {
             //
             //     [
@@ -2461,7 +2461,7 @@ export default class poloniex extends Exchange {
             //         ]
             //     }
             //
-            const data = this.safeList (responseRaw, 'data', []);
+            const data = Array.isArray (responseRaw?.['data']) ? responseRaw['data'] : [];
             return this.parseOrders (data, market);
         }
         if (idsLength > 0) {
@@ -2521,7 +2521,7 @@ export default class poloniex extends Exchange {
             //        ]
             //    }
             //
-            const orders = this.safeList (raw, 'data', []);
+            const orders = Array.isArray (raw?.['data']) ? raw['data'] : [];
             return this.parseOrders (orders, market);
         }
         const isTrigger = this.safeBool2 (paramsMarketType, 'trigger', 'stop');
@@ -2666,7 +2666,7 @@ export default class poloniex extends Exchange {
         if (Array.isArray (response)) {
             for (let i = 0; i < response.length; i++) {
                 const account = this.safeDict (response, i, {});
-                const balances = this.safeList (account, 'balances', []);
+                const balances = Array.isArray (account?.['balances']) ? account['balances'] : [];
                 for (let j = 0; j < balances.length; j++) {
                     const balance = this.safeDict (balances, j);
                     const currencyId = this.safeString (balance, 'currency');
@@ -2685,7 +2685,7 @@ export default class poloniex extends Exchange {
         const ts = this.safeInteger (response, 'uTime');
         result['timestamp'] = ts;
         result['datetime'] = this.iso8601 (ts);
-        const details: Dict[] = this.safeList (response, 'details', []);
+        const details: Dict[] = Array.isArray (response?.['details']) ? response['details'] : [];
         for (let i = 0; i < details.length; i++) {
             const balance = this.safeDict (details, i);
             const currencyId = this.safeString (balance, 'ccy');
@@ -2862,8 +2862,8 @@ export default class poloniex extends Exchange {
         //     }
         //
         const timestamp = this.safeInteger (response, 'time');
-        const asks = this.safeList (response, 'asks', []);
-        const bids = this.safeList (response, 'bids', []);
+        const asks = Array.isArray (response?.['asks']) ? response['asks'] : [];
+        const bids = Array.isArray (response?.['bids']) ? response['bids'] : [];
         const asksResult: List = [];
         const bidsResult: List = [];
         for (let i = 0; i < asks.length; i++) {
@@ -3443,8 +3443,8 @@ export default class poloniex extends Exchange {
         if (code !== undefined) {
             currency = this.currency (code);
         }
-        const withdrawals: Dict[] = this.safeList (response, 'withdrawals', []);
-        const deposits: Dict[] = this.safeList (response, 'deposits', []);
+        const withdrawals: Dict[] = Array.isArray (response?.['withdrawals']) ? response['withdrawals'] : [];
+        const deposits: Dict[] = Array.isArray (response?.['deposits']) ? response['deposits'] : [];
         const withdrawalTransactions = this.parseTransactions (withdrawals, currency, since, limit);
         const depositTransactions = this.parseTransactions (deposits, currency, since, limit);
         const transactions = this.arrayConcat (depositTransactions, withdrawalTransactions);
@@ -3468,7 +3468,7 @@ export default class poloniex extends Exchange {
         if (code !== undefined) {
             currency = this.currency (code);
         }
-        const withdrawals: Dict[] = this.safeList (response, 'withdrawals', []);
+        const withdrawals: Dict[] = Array.isArray (response?.['withdrawals']) ? response['withdrawals'] : [];
         const transactions = this.parseTransactions (withdrawals, currency, since, limit);
         return this.filterByCurrencySinceLimit (transactions, code, since, limit);
     }
@@ -3559,7 +3559,7 @@ export default class poloniex extends Exchange {
                 const currency = this.currency (code);
                 depositWithdrawFees[code] = this.parseDepositWithdrawFee (feeInfo, currency);
                 const parsedFee = this.safeDict (depositWithdrawFees, code, {});
-                const childChains = this.safeList (feeInfo, 'childChains', []);
+                const childChains = Array.isArray (feeInfo?.['childChains']) ? feeInfo['childChains'] : [];
                 const chainsLength = childChains.length;
                 if (chainsLength > 0) {
                     for (let j = 0; j < childChains.length; j++) {
@@ -3638,7 +3638,7 @@ export default class poloniex extends Exchange {
         if (code !== undefined) {
             currency = this.currency (code);
         }
-        const deposits: Dict[] = this.safeList (response, 'deposits', []);
+        const deposits: Dict[] = Array.isArray (response?.['deposits']) ? response['deposits'] : [];
         const transactions = this.parseTransactions (deposits, currency, since, limit);
         return this.filterByCurrencySinceLimit (transactions, code, since, limit);
     }
@@ -3846,7 +3846,7 @@ export default class poloniex extends Exchange {
         let longLeverage: Int = undefined;
         let marketId: Str = undefined;
         let marginMode: Str = undefined;
-        const data: Dict[] = this.safeList (leverage, 'data', []);
+        const data: Dict[] = Array.isArray (leverage?.['data']) ? leverage['data'] : [];
         for (let i = 0; i < data.length; i++) {
             const entry = this.safeDict (data, i);
             marketId = this.safeString (entry, 'symbol');
@@ -3980,7 +3980,7 @@ export default class poloniex extends Exchange {
         //        ]
         //    }
         //
-        const positions: Dict[] = this.safeList (response, 'data', []);
+        const positions: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parsePositions (positions, symbolsNormalized);
     }
 

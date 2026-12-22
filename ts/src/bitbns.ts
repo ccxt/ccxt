@@ -828,7 +828,7 @@ export default class bitbns extends Exchange {
         //         "code":200
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const first = this.safeDict (data, 0, {});
         return this.parseOrder (first, market);
     }
@@ -887,7 +887,7 @@ export default class bitbns extends Exchange {
         //         "code":200
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOrders (data, market, since, limit);
     }
 
@@ -1039,7 +1039,7 @@ export default class bitbns extends Exchange {
         //         "code": 200
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTrades (data, market, since, limit);
     }
 
@@ -1122,7 +1122,7 @@ export default class bitbns extends Exchange {
         //         "code":200
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTransactions (data, currency, since, limit);
     }
 
@@ -1152,7 +1152,7 @@ export default class bitbns extends Exchange {
         //
         //     ...
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTransactions (data, currency, since, limit);
     }
 

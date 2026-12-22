@@ -752,7 +752,7 @@ export default class woo extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'rows', []);
+        const rows: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseMarkets (rows);
     }
 
@@ -890,7 +890,7 @@ export default class woo extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'rows', []);
+        const rows: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseTrades (rows, market, since, limit);
     }
 
@@ -1180,8 +1180,8 @@ export default class woo extends Exchange {
         // }
         //
         const [ tokenResponse, tokenNetworkResponse ] = await Promise.all ([ tokenResponsePromise, tokenNetworkResponsePromise ]);
-        const tokenRows = this.safeList (tokenResponse, 'rows', []);
-        const tokenNetworkRows = this.safeList (tokenNetworkResponse, 'rows', []);
+        const tokenRows = Array.isArray (tokenResponse?.['rows']) ? tokenResponse['rows'] : [];
+        const tokenNetworkRows = Array.isArray (tokenNetworkResponse?.['rows']) ? tokenNetworkResponse['rows'] : [];
         const networksById = this.groupBy (tokenNetworkRows, 'token');
         const tokensById = this.groupBy (tokenRows, 'balance_token');
         const currencyIds = Object.keys (tokensById);
@@ -2052,7 +2052,7 @@ export default class woo extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const orders: Dict[] = this.safeList (data, 'rows', []);
+        const orders: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseOrders (orders, market, since, limit);
     }
 
@@ -2432,7 +2432,7 @@ export default class woo extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows = this.safeList (data, 'rows', []);
+        const rows = Array.isArray (data?.['rows']) ? data['rows'] : [];
         const first = this.safeDict (rows, 0, {});
         const numRows = rows.length;
         if (numRows === 0) {
@@ -2483,7 +2483,7 @@ export default class woo extends Exchange {
         // same as fetchTicker, with multiple rows
         //
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'rows', []);
+        const rows: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         const timestamp = this.safeInteger (response, 'timestamp');
         const result: Dict[] = [];
         for (let i = 0; i < rows.length; i++) {
@@ -2558,7 +2558,7 @@ export default class woo extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows = this.safeList (data, 'rows', []);
+        const rows = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseOHLCVs (rows, market, timeframe, since, limit);
     }
 
@@ -2615,7 +2615,7 @@ export default class woo extends Exchange {
         //       }
         //     ]
         // }
-        const trades: Dict[] = this.safeList (response, 'rows', []);
+        const trades: Dict[] = Array.isArray (response?.['rows']) ? response['rows'] : [];
         return this.parseTrades (trades, market, since, limit, params);
     }
 
@@ -2687,7 +2687,7 @@ export default class woo extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const trades: Dict[] = this.safeList (data, 'rows', []);
+        const trades: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseTrades (trades, market, since, limit, paramsOmitted);
     }
 
@@ -2751,7 +2751,7 @@ export default class woo extends Exchange {
         const mainData = this.safeDict (mainAccountResponse, 'data', {});
         const mainRows = [ mainData ];
         const subData = this.safeDict (subAccountResponse, 'data', {});
-        const subRows = this.safeList (subData, 'rows', []);
+        const subRows = Array.isArray (subData?.['rows']) ? subData['rows'] : [];
         const rows = this.arrayConcat (mainRows, subRows);
         return this.parseAccounts (rows, params);
     }
@@ -2841,7 +2841,7 @@ export default class woo extends Exchange {
         const result: Dict = {
             'info': response,
         };
-        const balances: Dict[] = this.safeList (response, 'holding', []);
+        const balances: Dict[] = Array.isArray (response?.['holding']) ? response['holding'] : [];
         for (let i = 0; i < balances.length; i++) {
             const balance = this.safeDict (balances, i);
             const code = this.safeCurrencyCode (this.safeString (balance, 'token'));
@@ -2979,7 +2979,7 @@ export default class woo extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'rows', []);
+        const rows: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return rows;
     }
 
@@ -3247,7 +3247,7 @@ export default class woo extends Exchange {
         data['status'] = 'ok';
         const transfer = this.parseTransfer (data, currency);
         const transferOptions: Dict = this.options['transfer'];
-        const fillResponseFromRequest = this.safeBool (transferOptions, 'fillResponseFromRequest', true);
+        const fillResponseFromRequest = transferOptions?.['fillResponseFromRequest'] !== false;
         if (fillResponseFromRequest) {
             transfer['amount'] = amount;
             transfer['fromAccount'] = fromAccount;
@@ -3318,7 +3318,7 @@ export default class woo extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'rows', []);
+        const rows: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseTransfers (rows, currency, since, limit, paramsOmitted);
     }
 
@@ -3693,7 +3693,7 @@ export default class woo extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'rows', []);
+        const rows: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseIncomes (rows, market, since, limit);
     }
 
@@ -3802,7 +3802,7 @@ export default class woo extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'rows', []);
+        const rows: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         const first = this.safeDict (rows, 0, {});
         return this.parseFundingRate (first, market);
     }
@@ -3843,7 +3843,7 @@ export default class woo extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'rows', []);
+        const rows: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseFundingRates (rows, symbolsNormalized);
     }
 
@@ -3904,7 +3904,7 @@ export default class woo extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'rows', []);
+        const rows: Dict[] = Array.isArray (data?.['rows']) ? data['rows'] : [];
         const rates: Dict[] = [];
         for (let i = 0; i < rows.length; i++) {
             const entry = rows[i];
@@ -4067,7 +4067,7 @@ export default class woo extends Exchange {
         }
         let longLeverage = spotLeverage;
         let shortLeverage = spotLeverage;
-        const details: Dict[] = this.safeList (leverage, 'details', []);
+        const details: Dict[] = Array.isArray (leverage?.['details']) ? leverage['details'] : [];
         for (let i = 0; i < details.length; i++) {
             const position = this.safeDict (details, i, {});
             const positionLeverage = this.safeInteger (position, 'leverage');
@@ -4114,9 +4114,9 @@ export default class woo extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        if ((symbol === undefined) || (this.safeBool (market, 'spot', false))) {
+        if ((symbol === undefined) || (market?.['spot'] === true)) {
             return await this.v3PrivatePostSpotMarginLeverage (this.extend (request, params));
-        } else if (this.safeBool (market, 'swap', false)) {
+        } else if (market?.['swap'] === true) {
             request['symbol'] = this.safeString (market, 'id');
             const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('setLeverage', params, 'cross');
             request['marginMode'] = this.encodeMarginMode (marginMode);
@@ -4221,7 +4221,7 @@ export default class woo extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'data', {});
-        const positions: Dict[] = this.safeList (result, 'positions', []);
+        const positions: Dict[] = Array.isArray (result?.['positions']) ? result['positions'] : [];
         const first = this.safeDict (positions, 0, {});
         return this.parsePosition (first, market);
     }
@@ -4281,7 +4281,7 @@ export default class woo extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'data', {});
-        const positions: Dict[] = this.safeList (result, 'positions', []);
+        const positions: Dict[] = Array.isArray (result?.['positions']) ? result['positions'] : [];
         return this.parsePositions (positions, symbolsNormalized);
     }
 
@@ -4568,7 +4568,7 @@ export default class woo extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const rows: Dict[] = this.safeList (data, 'tradeVos', []);
+        const rows: Dict[] = Array.isArray (data?.['tradeVos']) ? data['tradeVos'] : [];
         return this.parseConversions (rows, code, 'sellAsset', 'buyAsset', since, limit);
     }
 
@@ -4654,7 +4654,7 @@ export default class woo extends Exchange {
         //     }
         //
         const result: Dict = {};
-        const data: Dict[] = this.safeList (response, 'rows', []);
+        const data: Dict[] = Array.isArray (response?.['rows']) ? response['rows'] : [];
         for (let i = 0; i < data.length; i++) {
             const entry = data[i];
             const id = this.safeString (entry, 'token');
@@ -4748,7 +4748,7 @@ export default class woo extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'data', {});
-        const positions = this.safeList (result, 'positions', []);
+        const positions = Array.isArray (result?.['positions']) ? result['positions'] : [];
         return this.parseADLRanks (positions, symbolsNormalized);
     }
 

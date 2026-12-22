@@ -119,7 +119,7 @@ export default class dydx extends dydxRest {
         const market = this.safeMarket (marketId);
         const symbol = this.safeString (market, 'symbol', '');
         const content = this.safeDict (message, 'contents');
-        const rawTrades = this.safeList (content, 'trades', []);
+        const rawTrades = Array.isArray (content?.['trades']) ? content['trades'] : [];
         const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
         let stored: ArrayCache | undefined = undefined;
         if (symbol in tradesBySymbol) {
@@ -257,8 +257,8 @@ export default class dydx extends dydxRest {
         }
         const orderbookDict: Dict = orderbook;
         orderbookDict['symbol'] = symbol;
-        const asks = this.safeList (content, 'asks', []);
-        const bids = this.safeList (content, 'bids', []);
+        const asks = Array.isArray (content?.['asks']) ? content['asks'] : [];
+        const bids = Array.isArray (content?.['bids']) ? content['bids'] : [];
         this.handleDeltas (orderbookDict['asks'], asks);
         this.handleDeltas (orderbookDict['bids'], bids);
         orderbookDict['nonce'] = this.safeInteger (message, 'message_id');
@@ -399,7 +399,7 @@ export default class dydx extends dydxRest {
         const market = this.safeMarket (marketId);
         const symbol = this.safeString (market, 'symbol', '');
         const content = this.safeDict (message, 'contents', {});
-        const candles = this.safeList (content, 'candles');
+        const candles = Array.isArray (content?.['candles']) ? content['candles'] : undefined;
         const messageHash = 'ohlcv:' + symbol;
         const ohlcv = this.safeDict (candles, 0, content);
         const parsed = this.parseOHLCV (ohlcv, market);

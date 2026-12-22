@@ -374,7 +374,7 @@ export default class foxbit extends Exchange {
         //     }
         //   ]
         // }
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseCurrencies (data);
     }
 
@@ -384,7 +384,7 @@ export default class foxbit extends Exchange {
         const code = this.safeCurrencyCode (currencyId);
         const depositInfo = this.safeDict (rawCurrency, 'deposit_info');
         const withdrawInfo = this.safeDict (rawCurrency, 'withdraw_info');
-        const networks: Dict[] = this.safeList (rawCurrency, 'networks', []);
+        const networks: Dict[] = Array.isArray (rawCurrency?.['networks']) ? rawCurrency['networks'] : [];
         const type = this.safeStringLower (rawCurrency, 'type');
         const parsedNetworks: Dict = {};
         for (let j = 0; j < networks.length; j++) {
@@ -428,8 +428,8 @@ export default class foxbit extends Exchange {
             'name': name,
             'active': true,
             'type': type,
-            'deposit': this.safeBool (depositInfo, 'enabled', false),
-            'withdraw': this.safeBool (withdrawInfo, 'enabled', false),
+            'deposit': depositInfo?.['enabled'] === true,
+            'withdraw': withdrawInfo?.['enabled'] === true,
             'fee': this.safeNumber (withdrawInfo, 'fee'),
             'precision': this.parseNumber (this.parsePrecision (this.safeString (rawCurrency, 'precision'))),
             'limits': {
@@ -554,7 +554,7 @@ export default class foxbit extends Exchange {
         //       }
         //     ]
         //   }
-        const markets = this.safeList (response, 'data', []);
+        const markets = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseMarkets (markets);
     }
 
@@ -607,7 +607,7 @@ export default class foxbit extends Exchange {
         //      }
         //    ]
         //  }
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const result = this.safeDict (data, 0, {});
         return this.parseTicker (result, market);
     }
@@ -648,7 +648,7 @@ export default class foxbit extends Exchange {
         //      }
         //    ]
         //  }
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTickers (data, symbolsNormalized);
     }
 
@@ -672,7 +672,7 @@ export default class foxbit extends Exchange {
         //         "taker": "0.005"
         //     }
         // ]
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const result: Dict = {};
         for (let i = 0; i < data.length; i++) {
             const entry = data[i];
@@ -769,7 +769,7 @@ export default class foxbit extends Exchange {
         //     }
         // ]
         const response = await this.v3PublicGetMarketsMarketTradesHistory (this.extend (request, params));
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTrades (data, market, since, limit);
     }
 
@@ -846,7 +846,7 @@ export default class foxbit extends Exchange {
         //         }
         //     ]
         // }
-        const accounts: Dict[] = this.safeList (response, 'data', []);
+        const accounts: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const result: Dict = {
             'info': response,
         };
@@ -957,7 +957,7 @@ export default class foxbit extends Exchange {
             }
         }
         const response = await this.v3PrivateGetOrders (this.extend (request, params));
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOrders (data);
     }
 
@@ -988,7 +988,7 @@ export default class foxbit extends Exchange {
             throw new InvalidOrder ('Invalid order type: ' + typeValue + '. Must be one of: limit, market, stop_market, stop_limit, instant.');
         }
         const timeInForce = this.safeStringUpper (params, 'timeInForce');
-        const postOnly = this.safeBool (params, 'postOnly', false);
+        const postOnly = params?.['postOnly'] === true;
         const triggerPrice = this.safeNumber (params, 'triggerPrice');
         this.checkRequiredArgument ('createOrder', side, 'side');
         const request: Dict = {
@@ -1060,7 +1060,7 @@ export default class foxbit extends Exchange {
                 throw new InvalidOrder ('Invalid order type: ' + type + '. Must be one of: limit, market, stop_market, stop_limit, instant.');
             }
             const timeInForce = this.safeStringUpper (orderParams, 'timeInForce');
-            const postOnly = this.safeBool (orderParams, 'postOnly', false);
+            const postOnly = orderParams?.['postOnly'] === true;
             const triggerPrice = this.safeNumber (orderParams, 'triggerPrice');
             const request: Dict = {
                 'market_symbol': market['id'],
@@ -1115,7 +1115,7 @@ export default class foxbit extends Exchange {
         //         }
         //     ]
         // }
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOrders (data);
     }
 
@@ -1146,7 +1146,7 @@ export default class foxbit extends Exchange {
         //         }
         //     ]
         // }
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const result = this.safeDict (data, 0, {});
         return this.parseOrder (result);
     }
@@ -1280,7 +1280,7 @@ export default class foxbit extends Exchange {
         //         }
         //     ]
         // }
-        const list: Dict[] = this.safeList (response, 'data', []);
+        const list: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOrders (list, market, since, limit);
     }
 
@@ -1330,7 +1330,7 @@ export default class foxbit extends Exchange {
         //         "created_at": "2021-02-15T22:06:32.999Z"
         //     ]
         // }
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTrades (data, market, since, limit);
     }
 
@@ -1416,7 +1416,7 @@ export default class foxbit extends Exchange {
         //         }
         //     ]
         // }
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTransactions (data, currency, since, limit, { 'type': 'deposit' });
     }
 
@@ -1481,7 +1481,7 @@ export default class foxbit extends Exchange {
         //         }
         //     ]
         // }
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTransactions (data, currency, since, limit, { 'type': 'withdrawal' });
     }
 
@@ -1698,7 +1698,7 @@ export default class foxbit extends Exchange {
         const currency = this.currency (code);
         request['symbol'] = currency['id'];
         const response = await this.v3PrivateGetAccountsSymbolTransactions (this.extend (request, params));
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseLedger (data, currency, since, limit);
     }
 
@@ -2154,7 +2154,7 @@ export default class foxbit extends Exchange {
         }
         const error = this.safeDict (response, 'error');
         const codeError = this.safeString (error, 'code');
-        const details = this.safeList (error, 'details');
+        const details = Array.isArray (error?.['details']) ? error['details'] : undefined;
         const message = this.safeString (error, 'message', '');
         let detailsString = '';
         if (details !== undefined) {

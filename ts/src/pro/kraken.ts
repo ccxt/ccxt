@@ -187,7 +187,7 @@ export default class kraken extends krakenRest {
             priceType = 'pct';
         }
         if (method === 'createOrderWs') {
-            const reduceOnly = this.safeBool (paramsPostOnly, 'reduceOnly', false);
+            const reduceOnly = paramsPostOnly?.['reduceOnly'] === true;
             if (reduceOnly) {
                 orderParams['reduce_only'] = true;
             }
@@ -540,7 +540,7 @@ export default class kraken extends krakenRest {
         //         ]
         //     }
         //
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const ticker = this.safeDict (data, 0);
         const symbol = this.safeString (ticker, 'symbol') as string;
         const messageHash = this.getMessageHash ('ticker', undefined, symbol);
@@ -595,7 +595,7 @@ export default class kraken extends krakenRest {
         //         ]
         //     }
         //
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const trade = this.safeDict (data, 0);
         const symbol = this.safeString (trade, 'symbol') as string;
         const messageHash = this.getMessageHash ('trade', undefined, symbol);
@@ -635,7 +635,7 @@ export default class kraken extends krakenRest {
         //         ]
         //     }
         //
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const first = this.safeDict (data, 0);
         const marketId = this.safeString (first, 'symbol');
         const symbol = this.safeSymbol (marketId);
@@ -1044,11 +1044,11 @@ export default class kraken extends krakenRest {
         //     }
         //
         const type = this.safeString (message, 'type');
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const first = this.safeDict (data, 0, {});
         const symbol = this.safeString (first, 'symbol') as string;
-        const a = this.safeList (first, 'asks', []);
-        const b = this.safeList (first, 'bids', []);
+        const a = Array.isArray (first?.['asks']) ? first['asks'] : [];
+        const b = Array.isArray (first?.['bids']) ? first['bids'] : [];
         const c = this.safeInteger (first, 'checksum');
         const messageHash = this.getMessageHash ('orderbook', undefined, symbol);
         let orderbook: WsOrderBook | undefined = undefined;
@@ -1091,12 +1091,12 @@ export default class kraken extends krakenRest {
             orderbook.reset ({});
             const snapshotStoredAsks = orderbook['asks'];
             const snapshotStoredBids = orderbook['bids'];
-            const snapshotAsks = this.safeList (first, 'asks', []);
+            const snapshotAsks = Array.isArray (first?.['asks']) ? first['asks'] : [];
             const snapshotAsksLength = snapshotAsks.length;
             if (snapshotAsksLength > 0) {
                 this.customHandleDeltas (snapshotStoredAsks, snapshotAsks);
             }
-            const snapshotBids = this.safeList (first, 'bids', []);
+            const snapshotBids = Array.isArray (first?.['bids']) ? first['bids'] : [];
             const snapshotBidsLength = snapshotBids.length;
             if (snapshotBidsLength > 0) {
                 this.customHandleDeltas (snapshotStoredBids, snapshotBids);
@@ -1348,7 +1348,7 @@ export default class kraken extends krakenRest {
         //         "sequence": 10
         //     }
         //
-        const allTrades = this.safeList (message, 'data', []);
+        const allTrades = Array.isArray (message?.['data']) ? message['data'] : [];
         const allTradesLength = allTrades.length;
         if (allTradesLength > 0) {
             if (this.myTrades === undefined) {
@@ -1406,7 +1406,7 @@ export default class kraken extends krakenRest {
             symbol = this.safeString (market, 'symbol');
         }
         let fee: Fee = undefined;
-        const fees = this.safeList (trade, 'fees');
+        const fees = Array.isArray (trade?.['fees']) ? trade['fees'] : undefined;
         if (fees !== undefined) {
             const firstFee = this.safeDict (fees, 0, {});
             fee = {
@@ -1480,7 +1480,7 @@ export default class kraken extends krakenRest {
         //         "sequence": 8
         //     }
         //
-        const allOrders = this.safeList (message, 'data', []);
+        const allOrders = Array.isArray (message?.['data']) ? message['data'] : [];
         const allOrdersLength = allOrders.length;
         if (allOrdersLength > 0) {
             const limit = this.safeInteger (this.options, 'ordersLimit', 1000);
@@ -1687,7 +1687,7 @@ export default class kraken extends krakenRest {
         this.balance[type] = this.safeDict (this.balance, type, {});
         const balance = this.safeDict (this.balance, type, {});
         balance['info'] = message;
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         for (let i = 0; i < data.length; i++) {
             const currencyId = this.safeString (data[i], 'asset');
             const code = this.safeCurrencyCode (currencyId) as string;
@@ -1824,7 +1824,7 @@ export default class kraken extends krakenRest {
         let channel = this.safeString (message, 'channel');
         if (channel !== undefined) {
             if (channel === 'executions') {
-                const data = this.safeList (message, 'data', []);
+                const data = Array.isArray (message?.['data']) ? message['data'] : [];
                 const first = this.safeDict (data, 0, {});
                 const execType = this.safeString (first, 'exec_type');
                 channel = (execType === 'trade') ? 'myTrades' : 'orders';

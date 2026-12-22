@@ -746,7 +746,7 @@ export default class mercado extends Exchange {
         const amount = this.safeString (order, 'quantity');
         const filled = this.safeString (order, 'executed_quantity');
         const lastTradeTimestamp = this.safeTimestamp (order, 'updated_timestamp');
-        const operations = this.safeList (order, 'operations', []);
+        const operations = Array.isArray (order?.['operations']) ? order['operations'] : [];
         const rawTrades = [];
         for (let i = 0; i < operations.length; i++) {
             // operations carry no side, parseTrade reads it from 'type' like in public trades
@@ -982,7 +982,7 @@ export default class mercado extends Exchange {
         };
         const response = await this.privatePostListOrders (this.extend (request, params));
         const responseData = this.safeDict (response, 'response_data', {});
-        const orders: Dict[] = this.safeList (responseData, 'orders', []);
+        const orders: Dict[] = Array.isArray (responseData?.['orders']) ? responseData['orders'] : [];
         return this.parseOrders (orders, market, since, limit);
     }
 
@@ -1010,7 +1010,7 @@ export default class mercado extends Exchange {
         };
         const response = await this.privatePostListOrders (this.extend (request, params));
         const responseData = this.safeDict (response, 'response_data', {});
-        const orders: Dict[] = this.safeList (responseData, 'orders', []);
+        const orders: Dict[] = Array.isArray (responseData?.['orders']) ? responseData['orders'] : [];
         return this.parseOrders (orders, market, since, limit);
     }
 
@@ -1038,7 +1038,7 @@ export default class mercado extends Exchange {
         };
         const response = await this.privatePostListOrders (this.extend (request, params));
         const responseData = this.safeDict (response, 'response_data', {});
-        const ordersRaw: Dict[] = this.safeList (responseData, 'orders', []);
+        const ordersRaw: Dict[] = Array.isArray (responseData?.['orders']) ? responseData['orders'] : [];
         const orders = this.parseOrders (ordersRaw, market, since, limit);
         const trades = this.ordersToTrades (orders);
         return this.filterBySymbolSinceLimit (trades, market['symbol'], since, limit) as Trade[];

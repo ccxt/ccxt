@@ -1536,7 +1536,7 @@ export default class gate extends Exchange {
             const request: Dict = { 'page_size': 500, 'page': page };
             const response = await this.publicStockGetSymbolsDetail (this.extend (request, params));
             const data = this.safeDict (response, 'data', {});
-            const rows = this.safeList (data, 'list', []);
+            const rows = Array.isArray (data?.['list']) ? data['list'] : [];
             for (let i = 0; i < rows.length; i++) {
                 const item = this.safeDict (rows, i, {});
                 const marketId = this.safeString (item, 'symbol');
@@ -1604,7 +1604,7 @@ export default class gate extends Exchange {
      * @description only native shares use the stock API, tokens and perpetuals keep their own endpoints
      */
     isGateStock (market: Market): boolean {
-        return this.safeBool (market, 'stock', false) && this.safeBool (market, 'spot', false) && !this.safeBool (market, 'tokenized', false);
+        return market?.['stock'] === true && market?.['spot'] === true && market?.['tokenized'] !== true;
     }
 
     async fetchSpotMarkets (params: Dict = {}): Promise<Market[]> {
@@ -1931,7 +1931,7 @@ export default class gate extends Exchange {
         }
         const status = this.safeString (market, 'status', 'trading'); // or "suspend"
         let amountPrecision = this.parseNumber ('1');
-        const enableDecimal = this.safeBool (market, 'enable_decimal', false);
+        const enableDecimal = market?.['enable_decimal'] === true;
         const orderSizeMin = this.safeString (market, 'order_size_min');
         const swap = marketType === 'swap';
         const minAmount = this.parseNumber (orderSizeMin);
@@ -2052,7 +2052,7 @@ export default class gate extends Exchange {
                 }
                 const expiry = this.safeTimestamp (market, 'expiration_time');
                 const strike = this.safeString (market, 'strike_price', '');
-                const isCall = this.safeBool (market, 'is_call', false);
+                const isCall = market?.['is_call'] === true;
                 let optionLetter: Str = 'P';
                 if (isCall) {
                     optionLetter = 'C';
@@ -2344,7 +2344,7 @@ export default class gate extends Exchange {
         if (this.isLeveragedCurrency (leveragedId)) {
             type = 'leveraged';
         }
-        const chains: Dict[] = this.safeList (rawCurrency, 'chains', []);
+        const chains: Dict[] = Array.isArray (rawCurrency?.['chains']) ? rawCurrency['chains'] : [];
         const networks: Dict = {};
         for (let j = 0; j < chains.length; j++) {
             const chain = chains[j];
@@ -2356,8 +2356,8 @@ export default class gate extends Exchange {
                     'id': networkId,
                     'network': networkCode,
                     'active': undefined,
-                    'deposit': !this.safeBool (chain, 'deposit_disabled', false),
-                    'withdraw': !this.safeBool (chain, 'withdraw_disabled', false),
+                    'deposit': chain?.['deposit_disabled'] !== true,
+                    'withdraw': chain?.['withdraw_disabled'] !== true,
                     'fee': undefined,
                     'precision': this.parseNumber ('0.0001'), // temporary safe default, because no value provided from API,
                     'limits': {
@@ -2378,9 +2378,9 @@ export default class gate extends Exchange {
             'code': code,
             'name': this.safeString (rawCurrency, 'name'),
             'type': type,
-            'active': !this.safeBool (rawCurrency, 'delisted', false),
-            'deposit': !this.safeBool (rawCurrency, 'deposit_disabled', false),
-            'withdraw': !this.safeBool (rawCurrency, 'withdraw_disabled', false),
+            'active': rawCurrency?.['delisted'] !== true,
+            'deposit': rawCurrency?.['deposit_disabled'] !== true,
+            'withdraw': rawCurrency?.['withdraw_disabled'] !== true,
             'fee': undefined,
             'networks': networks,
             'precision': this.parseNumber ('0.0001'),
@@ -2617,7 +2617,7 @@ export default class gate extends Exchange {
             'currency': currency['id'], // todo: currencies have network-junctions
         };
         const response = await this.privateWalletGetDepositAddress (this.extend (request, params));
-        const addresses: Dict[] = this.safeList (response, 'multichain_addresses', []);
+        const addresses: Dict[] = Array.isArray (response?.['multichain_addresses']) ? response['multichain_addresses'] : [];
         const currencyId = this.safeString (response, 'currency');
         const codeValue: string = this.safeCurrencyCode (currencyId) as string;
         const result: Dict = {};
@@ -2668,7 +2668,7 @@ export default class gate extends Exchange {
             'currency': currency['id'],
         };
         const response = await this.privateWalletGetDepositAddress (this.extend (request, params));
-        const chains: Dict[] = this.safeList (response, 'multichain_addresses', []);
+        const chains: Dict[] = Array.isArray (response?.['multichain_addresses']) ? response['multichain_addresses'] : [];
         const currencyId = this.safeString (response, 'currency');
         currency = this.safeCurrency (currencyId, currency);
         const parsed = this.parseDepositAddresses (chains, undefined, false);
@@ -2808,7 +2808,7 @@ export default class gate extends Exchange {
         //        "futures_maker_fee": "0"
         //    }
         //
-        const gtDiscount = this.safeBool (info, 'gt_discount', false);
+        const gtDiscount = info?.['gt_discount'] === true;
         let taker: Str = 'taker_fee';
         if (gtDiscount) {
             taker = 'gt_taker_fee';
@@ -2817,7 +2817,7 @@ export default class gate extends Exchange {
         if (gtDiscount) {
             maker = 'gt_maker_fee';
         }
-        const contract = this.safeBool (market, 'contract', false);
+        const contract = market?.['contract'] === true;
         let takerKey: Str = taker;
         if (contract) {
             takerKey = 'futures_taker_fee';
@@ -3203,13 +3203,13 @@ export default class gate extends Exchange {
     }
 
     async requestOrderBook (market: Market, request: Dict): Promise<Dict> {
-        if ((this.safeBool (market, 'spot', false)) || (this.safeBool (market, 'margin', false))) {
+        if ((market?.['spot'] === true) || (market?.['margin'] === true)) {
             return await this.publicSpotGetOrderBook (request);
-        } else if (this.safeBool (market, 'swap', false)) {
+        } else if (market?.['swap'] === true) {
             return await this.publicFuturesGetSettleOrderBook (request);
-        } else if (this.safeBool (market, 'future', false)) {
+        } else if (market?.['future'] === true) {
             return await this.publicDeliveryGetSettleOrderBook (request);
-        } else if (this.safeBool (market, 'option', false)) {
+        } else if (market?.['option'] === true) {
             return await this.publicOptionsGetOrderBook (request);
         }
         throw new NotSupported (this.id + ' fetchOrderBook() not support this market type');
@@ -3271,13 +3271,13 @@ export default class gate extends Exchange {
     }
 
     async requestTickers (market: Market, request: Dict, query: Dict): Promise<List> {
-        if ((this.safeBool (market, 'spot', false)) || (this.safeBool (market, 'margin', false))) {
+        if ((market?.['spot'] === true) || (market?.['margin'] === true)) {
             return await this.publicSpotGetTickers (this.extend (request, query));
-        } else if (this.safeBool (market, 'swap', false)) {
+        } else if (market?.['swap'] === true) {
             return await this.publicFuturesGetSettleTickers (this.extend (request, query));
-        } else if (this.safeBool (market, 'future', false)) {
+        } else if (market?.['future'] === true) {
             return await this.publicDeliveryGetSettleTickers (this.extend (request, query));
-        } else if (this.safeBool (market, 'option', false)) {
+        } else if (market?.['option'] === true) {
             const marketId: string = this.safeString (market, 'id', '');
             const optionParts = marketId.split ('-');
             request['underlying'] = this.safeString (optionParts, 0);
@@ -3428,7 +3428,7 @@ export default class gate extends Exchange {
         if (first !== undefined) {
             market = this.market (first);
         }
-        if (this.isGateStock (market) || this.safeBool (params, 'stock', false)) {
+        if (this.isGateStock (market) || params?.['stock'] === true) {
             if (symbolsNormalized === undefined) {
                 throw new ArgumentsRequired (this.id + ' fetchTickers() requires symbols for stock markets');
             }
@@ -4162,7 +4162,7 @@ export default class gate extends Exchange {
             }
             const response = await this.privateStockGetOrdersDeals (this.extend (this.omit (params, 'stock'), request));
             const data = this.safeDict (response, 'data', {});
-            const rows = this.safeList (data, 'list', []);
+            const rows = Array.isArray (data?.['list']) ? data['list'] : [];
             const result: Trade[] = [];
             for (let i = 0; i < rows.length; i++) {
                 const deal = this.safeDict (rows, i, {});
@@ -4219,7 +4219,7 @@ export default class gate extends Exchange {
             await this.loadMarkets ();
         }
         await this.loadUnifiedStatus ();
-        if ((symbol === undefined) && this.safeBool (params, 'stock', false)) {
+        if ((symbol === undefined) && params?.['stock'] === true) {
             throw new ArgumentsRequired (this.id + ' fetchMyTrades() requires a symbol and order_id for stocks');
         }
         const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchMyTrades', 'paginate', false);
@@ -4933,7 +4933,7 @@ export default class gate extends Exchange {
         }
         const trigger = this.safeBool2 (orderParams, 'trigger', 'stop', false);
         const triggerPrice = this.safeStringN (orderParams, [ 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice', 'trailingPercent', 'trailingAmount' ]);
-        if (trigger || (triggerPrice !== undefined) || this.safeBool (orderParams, 'postOnly', false) || this.safeBool (orderParams, 'reduceOnly', false)) {
+        if (trigger || (triggerPrice !== undefined) || orderParams?.['postOnly'] === true || orderParams?.['reduceOnly'] === true) {
             throw new NotSupported (this.id + ' stock orders do not support trigger, post-only or reduce-only instructions');
         }
         const tif = this.safeStringLower2 (orderParams, 'timeInForce', 'time_in_force', 'day');
@@ -5031,7 +5031,7 @@ export default class gate extends Exchange {
         const extendedRequest = this.extend (request, query);
         const response = openOnly ? await this.privateStockGetOrders (extendedRequest) : await this.privateStockGetOrdersHistory (extendedRequest);
         const data = this.safeDict (response, 'data', {});
-        const rows = this.safeList (data, 'list', []);
+        const rows = Array.isArray (data?.['list']) ? data['list'] : [];
         const orders: Order[] = [];
         for (let i = 0; i < rows.length; i++) {
             orders.push (this.parseStockOrder (this.safeDict (rows, i, {}), market));
@@ -5063,7 +5063,7 @@ export default class gate extends Exchange {
             const orderParams = this.safeDict (rawOrder, 'params', {});
             const extendedParams: Dict = this.extend (orderParams, params); // the request does not accept extra params since it's a list, so we're extending each order with the common params
             const triggerValue = this.safeStringN (extendedParams, [ 'triggerPrice', 'stopPrice', 'takeProfitPrice', 'stopLossPrice' ]);
-            if ((triggerValue !== undefined) || this.safeBool (extendedParams, 'trigger', false)) {
+            if ((triggerValue !== undefined) || extendedParams?.['trigger'] === true) {
                 throw new NotSupported (this.id + ' createOrders() does not support advanced order properties (stopPrice, takeProfitPrice, stopLossPrice)');
             }
             extendedParams['textIsRequired'] = true; // the exchange requires a text parameter for each order here
@@ -5111,8 +5111,8 @@ export default class gate extends Exchange {
 
     isGateFuturesContractWithDecimalSize (market: Market): boolean {
         const info = this.safeDict (market, 'info', {});
-        const isSwap = this.safeBool (market, 'swap', false);
-        const enableDecimal = this.safeBool (info, 'enable_decimal', false);
+        const isSwap = market?.['swap'] === true;
+        const enableDecimal = info?.['enable_decimal'] === true;
         return isSwap && enableDecimal;
     }
 
@@ -5133,7 +5133,7 @@ export default class gate extends Exchange {
         }
         const market = this.market (symbol);
         const contract = market['contract'];
-        const trigger = this.safeBool (params, 'trigger', false);
+        const trigger = params?.['trigger'] === true;
         const triggerPrice = this.safeNumber2 (params, 'triggerPrice', 'stopPrice');
         const stopLossPrice = this.safeNumber (params, 'stopLossPrice', triggerPrice);
         const takeProfitPrice = this.safeNumber (params, 'takeProfitPrice');
@@ -5187,7 +5187,7 @@ export default class gate extends Exchange {
         let signedAmount: Str = undefined;
         let useGateFuturesDecimalSize = false;
         if (contract === true) {
-            const isClose = this.safeBool (query, 'close', false);
+            const isClose = query?.['close'] === true;
             if (!isClose) {
                 signedAmount = this.getGateFuturesSignedAmount (symbol, side, amount);
                 useGateFuturesDecimalSize = this.isGateFuturesContractWithDecimalSize (market);
@@ -5277,7 +5277,7 @@ export default class gate extends Exchange {
             }
             if (clientOrderId !== undefined) {
                 request['text'] = clientOrderId;
-            } else if (this.safeBool (paramsPostOnly, 'textIsRequired', false)) {
+            } else if (paramsPostOnly?.['textIsRequired'] === true) {
                 request['text'] = 't-' + this.uuid16 ();
             }
         } else {
@@ -5859,7 +5859,7 @@ export default class gate extends Exchange {
         //         "amend_text": "-"
         //     }
         //
-        const succeeded = this.safeBool (order, 'succeeded', true);
+        const succeeded = order?.['succeeded'] !== false;
         if (!succeeded) {
             // cancelOrders response
             return this.safeOrder ({
@@ -6101,7 +6101,7 @@ export default class gate extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        if (this.isGateStock (market) || ((symbol === undefined) && this.safeBool (params, 'stock', false))) {
+        if (this.isGateStock (market) || ((symbol === undefined) && params?.['stock'] === true)) {
             const history = await this.fetchStockOrders (market, false, undefined, undefined, this.extend (params, { 'order_ids': id }));
             const found = this.indexBy (history, 'id');
             if (id in found) {
@@ -6333,7 +6333,7 @@ export default class gate extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        if (this.isGateStock (market) || ((symbol === undefined) && this.safeBool (params, 'stock', false))) {
+        if (this.isGateStock (market) || ((symbol === undefined) && params?.['stock'] === true)) {
             return await this.fetchStockOrders (market, status === 'open', since, limit, params);
         }
         const symbolResolved: Str = (market !== undefined) ? market['symbol'] : undefined;
@@ -6505,7 +6505,7 @@ export default class gate extends Exchange {
             let spotResult: List = [];
             for (let i = 0; i < response.length; i++) {
                 const responseEntry = this.safeDict (response, i, {});
-                const ordersInner = this.safeList (responseEntry, 'orders', []);
+                const ordersInner = Array.isArray (responseEntry?.['orders']) ? responseEntry['orders'] : [];
                 spotResult = this.arrayConcat (spotResult, ordersInner);
             }
             return spotResult;
@@ -6554,7 +6554,7 @@ export default class gate extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        if (this.isGateStock (market) || ((symbol === undefined) && this.safeBool (params, 'stock', false))) {
+        if (this.isGateStock (market) || ((symbol === undefined) && params?.['stock'] === true)) {
             if (this.safeBool2 (params, 'trigger', 'stop', false)) {
                 throw new NotSupported (this.id + ' cancelOrder() does not support stock trigger orders');
             }
@@ -6698,7 +6698,7 @@ export default class gate extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        if (this.isGateStock (market) || ((symbol === undefined) && this.safeBool (params, 'stock', false))) {
+        if (this.isGateStock (market) || ((symbol === undefined) && params?.['stock'] === true)) {
             throw new NotSupported (this.id + ' cancelOrders() does not support stocks, use cancelOrder() for each order');
         }
         let defaultSettle: Str = undefined;
@@ -6795,7 +6795,7 @@ export default class gate extends Exchange {
         for (let i = 0; i < response.length; i++) {
             const item = this.safeDict (response, i, {});
             const order: Dict = this.parseOrder (item);
-            if (canceled && this.safeBool (item, 'succeeded', false)) {
+            if (canceled && item?.['succeeded'] === true) {
                 order['status'] = 'canceled';
             }
             orders.push (order as Order);
@@ -6834,7 +6834,7 @@ export default class gate extends Exchange {
             // Gate's stock bulk cancel endpoint cannot be scoped to one symbol.
             throw new NotSupported (this.id + ' cancelAllOrders() cannot cancel stocks by symbol');
         }
-        if ((symbol === undefined) && this.safeBool (params, 'stock', false)) {
+        if ((symbol === undefined) && params?.['stock'] === true) {
             const filters = this.omit (params, 'stock');
             if (Object.keys (filters).length > 0) {
                 throw new NotSupported (this.id + ' stock order cancellation cannot be filtered');
@@ -7352,7 +7352,7 @@ export default class gate extends Exchange {
                 market = this.market (symbolsNormalized[0]);
             }
         }
-        if (this.isGateStock (market) || ((market === undefined) && this.safeBool (params, 'stock', false))) {
+        if (this.isGateStock (market) || ((market === undefined) && params?.['stock'] === true)) {
             const stockRequest: Dict = this.omit (params, 'stock');
             if (symbolsNormalized !== undefined) {
                 const count = symbolsNormalized.length;
@@ -7362,7 +7362,7 @@ export default class gate extends Exchange {
             }
             const holdings = await this.privateStockGetPositions (stockRequest);
             const stockData = this.safeDict (holdings, 'data', {});
-            const rows = this.safeList (stockData, 'list', []);
+            const rows = Array.isArray (stockData?.['list']) ? stockData['list'] : [];
             const positions: Position[] = [];
             for (let i = 0; i < rows.length; i++) {
                 const row = this.safeDict (rows, i, {});
@@ -8420,7 +8420,7 @@ export default class gate extends Exchange {
             //
             const delivery: Dict = await this.privateDeliveryGetSettleSettlements (queryParams);
             const deliveryResult = this.safeDict (delivery, 'result', {});
-            const deliveryRows: Dict[] = this.safeList (deliveryResult, 'list', []);
+            const deliveryRows: Dict[] = Array.isArray (deliveryResult?.['list']) ? deliveryResult['list'] : [];
             const deliverySettlements = this.parseSettlements (deliveryRows, market);
             const sortedDelivery = this.sortBy (deliverySettlements, 'timestamp');
             return this.filterBySymbolSinceLimit (sortedDelivery, symbolResolved, since, limit);
@@ -8442,7 +8442,7 @@ export default class gate extends Exchange {
             //
             const options: Dict = await this.privateOptionsGetMySettlements (queryParams);
             const optionsResult = this.safeDict (options, 'result', {});
-            const optionRows: Dict[] = this.safeList (optionsResult, 'list', []);
+            const optionRows: Dict[] = Array.isArray (optionsResult?.['list']) ? optionsResult['list'] : [];
             const optionSettlements = this.parseSettlements (optionRows, market);
             const sortedOptions = this.sortBy (optionSettlements, 'timestamp');
             return this.filterBySymbolSinceLimit (sortedOptions, symbolResolved, since, limit);
@@ -9207,9 +9207,9 @@ export default class gate extends Exchange {
             market = this.market (symbol);
         }
         const request: Dict = {};
-        const isUnified = this.safeBool (params, 'unified', false);
+        const isUnified = params?.['unified'] === true;
         const paramsOmitted: Dict = this.omit (params, 'unified');
-        if (this.safeBool (market, 'spot', false)) {
+        if (market?.['spot'] === true) {
             request['currency_pair'] = this.safeString (market, 'id');
             if (isUnified) {
                 const unifiedPair: Dict = await this.publicMarginGetUniCurrencyPairsCurrencyPair (this.extend (request, paramsOmitted));
@@ -9310,7 +9310,7 @@ export default class gate extends Exchange {
             await this.loadMarkets ();
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
-        const isUnified = this.safeBool (params, 'unified', false);
+        const isUnified = params?.['unified'] === true;
         const paramsOmitted: Dict = this.omit (params, 'unified');
         if (isUnified) {
             const unifiedPairs: List = await this.publicMarginGetUniCurrencyPairs (paramsOmitted);

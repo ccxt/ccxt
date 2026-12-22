@@ -386,7 +386,7 @@ export default class polymarket extends Exchange {
         //         "engine_version": "0.0.69"
         //     }
         //
-        const cancelOnly = this.safeBool (response, 'cancel_only', false);
+        const cancelOnly = response?.['cancel_only'] === true;
         const status = (cancelOnly) ? 'maintenance' : 'ok';
         return {
             'status': status,
@@ -532,7 +532,7 @@ export default class polymarket extends Exchange {
         if ((base === undefined) || (quote === undefined) || (settle === undefined)) {
             return undefined;
         }
-        const crossAllowed = !(this.safeBool (market, 'isolated_only', false));
+        const crossAllowed = !(market?.['isolated_only'] === true);
         return this.safeMarketStructure ({
             'id': numericId,
             'symbol': base + '/' + quote + ':' + settle,
@@ -865,7 +865,7 @@ export default class polymarket extends Exchange {
         //         "more": true
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTrades (data, market, since, limit);
     }
 
@@ -973,7 +973,7 @@ export default class polymarket extends Exchange {
         //         "more": false
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOHLCVs (data, market, timeframe, since, limit);
     }
 
@@ -1121,7 +1121,7 @@ export default class polymarket extends Exchange {
         //         "more": false
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const rates = [];
         for (let i = 0; i < data.length; i++) {
             const entry = data[i];
@@ -1231,7 +1231,7 @@ export default class polymarket extends Exchange {
         //         ]
         //     }
         //
-        const schedule = this.safeList (response, 'fee_schedule', []);
+        const schedule = Array.isArray (response?.['fee_schedule']) ? response['fee_schedule'] : [];
         const byCategory: Dict = {};
         for (let i = 0; i < schedule.length; i++) {
             const entry = schedule[i];
@@ -1299,7 +1299,7 @@ export default class polymarket extends Exchange {
             }
         }
         const tif = timeInForce.toLowerCase ();
-        const reduceOnly = this.safeBool (paramsOmitted, 'reduceOnly', false);
+        const reduceOnly = paramsOmitted?.['reduceOnly'] === true;
         const clientOrderId = this.safeString2 (paramsOmitted, 'clientOrderId', 'c');
         paramsOmitted = this.omit (paramsOmitted, [ 'timeInForce', 'reduceOnly', 'clientOrderId' ]);
         const instrumentId = this.parseToInt (market['id']);
@@ -1844,7 +1844,7 @@ export default class polymarket extends Exchange {
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const response = await this.privateGetAccountPortfolio (params);
         const timestamp = this.safeInteger (response, 'timestamp');
-        const rows = this.safeList (response, 'positions', []);
+        const rows = Array.isArray (response?.['positions']) ? response['positions'] : [];
         const positions = [];
         for (let i = 0; i < rows.length; i++) {
             // the wrapper timestamp flows into the parser through the merged input
@@ -2093,7 +2093,7 @@ export default class polymarket extends Exchange {
         //         "cursor": "..."
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTrades (data, market, since, limit);
     }
 
@@ -2145,7 +2145,7 @@ export default class polymarket extends Exchange {
         //         "more": false
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const result = [];
         for (let i = 0; i < data.length; i++) {
             const entry = data[i];
@@ -2272,7 +2272,7 @@ export default class polymarket extends Exchange {
             request['end_timestamp'] = until;
         }
         const response = await this.privateGetAccountDeposits (this.extend (request, paramsOmitted));
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         let currency: Currency = undefined;
         if (code !== undefined) {
             currency = this.currency (code);
@@ -2306,7 +2306,7 @@ export default class polymarket extends Exchange {
             request['end_timestamp'] = until;
         }
         const response = await this.privateGetAccountWithdrawals (this.extend (request, paramsOmitted));
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         let currency: Currency = undefined;
         if (code !== undefined) {
             currency = this.currency (code);
@@ -2820,7 +2820,7 @@ export default class polymarket extends Exchange {
         }
         if ((path === 'trade/orders') || (path === 'trade/orders-coid')) {
             const op = this.safeDict (params, 'op', {});
-            const args = this.safeList (op, 'args', []);
+            const args = Array.isArray (op?.['args']) ? op['args'] : [];
             return this.sum (1, this.parseToInt (args.length / 20));
         }
         if (path === 'info/book') {

@@ -956,7 +956,7 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
             client.resolve (orderbook, messageHash);
         } else if (type === 'l2update') {
             const timestamp = this.parse8601 (this.safeString (message, 'time'));
-            const changes = this.safeList (message, 'changes', []);
+            const changes = Array.isArray (message?.['changes']) ? message['changes'] : [];
             for (let i = 0; i < changes.length; i++) {
                 const change = this.safeList (changes, i);
                 const side = this.safeString (change, 0);

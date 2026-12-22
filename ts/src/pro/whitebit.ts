@@ -118,7 +118,7 @@ export default class whitebit extends whitebitRest {
         //     "id": null
         // }
         //
-        const params: List[] = this.safeList (message, 'params', []);
+        const params: List[] = Array.isArray (message?.['params']) ? message['params'] : [];
         for (let i = 0; i < params.length; i++) {
             const data = params[i];
             const marketId = this.safeString (data, 7);
@@ -208,7 +208,7 @@ export default class whitebit extends whitebitRest {
         //     "id":null
         //  }
         //
-        const params = this.safeList (message, 'params', []);
+        const params = Array.isArray (message?.['params']) ? message['params'] : [];
         const isSnapshot = this.safeBool (params, 0, false);
         const marketId = this.safeString (params, 2);
         const market = this.safeMarket (marketId);
@@ -226,8 +226,8 @@ export default class whitebit extends whitebitRest {
             const snapshot = this.parseOrderBook (data, symbol);
             orderbook.reset (snapshot);
         } else {
-            const asks = this.safeList (data, 'asks', []);
-            const bids = this.safeList (data, 'bids', []);
+            const asks = Array.isArray (data?.['asks']) ? data['asks'] : [];
+            const bids = Array.isArray (data?.['bids']) ? data['bids'] : [];
             this.handleDeltas (orderbook['asks'], asks);
             this.handleDeltas (orderbook['bids'], bids);
         }
@@ -321,7 +321,7 @@ export default class whitebit extends whitebitRest {
         //       "id": null
         //   }
         //
-        const tickers = this.safeList (message, 'params', []);
+        const tickers = Array.isArray (message?.['params']) ? message['params'] : [];
         const marketId = this.safeString (tickers, 0);
         const market = this.safeMarket (marketId);
         const symbol: string = this.safeString (market, 'symbol', '');
@@ -404,7 +404,7 @@ export default class whitebit extends whitebitRest {
         //        ]
         //    }
         //
-        const params = this.safeList (message, 'params', []);
+        const params = Array.isArray (message?.['params']) ? message['params'] : [];
         const marketId = this.safeString (params, 0);
         const market = this.safeMarket (marketId);
         const symbol: string = this.safeString (market, 'symbol', '');
@@ -487,7 +487,7 @@ export default class whitebit extends whitebitRest {
         //       "id": null
         //   }
         //
-        const trade = this.safeList (message, 'params', []);
+        const trade = Array.isArray (message?.['params']) ? message['params'] : [];
         if (this.myTrades === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             this.myTrades = new ArrayCache (limit);
@@ -627,7 +627,7 @@ export default class whitebit extends whitebitRest {
         //     "id": null
         // }
         //
-        const params = this.safeList (message, 'params', []);
+        const params = Array.isArray (message?.['params']) ? message['params'] : [];
         const data = this.safeDict (params, 1);
         if (this.orders === undefined) {
             const limit = this.safeInteger (this.options, 'ordersLimit', 1000);
@@ -857,7 +857,7 @@ export default class whitebit extends whitebitRest {
             return;
         }
         const isMargin = (method.indexOf ('Margin') >= 0);
-        const data = this.safeList (message, 'params', []);
+        const data = Array.isArray (message?.['params']) ? message['params'] : [];
         for (let i = 0; i < data.length; i++) {
             const balanceDict = this.safeDict (data, i, {});
             this.balance['info'] = this.safeDict (data, i, {});

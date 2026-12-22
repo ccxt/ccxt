@@ -209,7 +209,7 @@ export default class independentreserve extends independentreserveRest {
         const orderBook = this.safeDict (message, 'Data', {});
         const messageHash = 'orderbook:' + symbol + ':' + depth;
         const subscription = this.safeDict (client.subscriptions, messageHash, {});
-        const receivedSnapshot = this.safeBool (subscription, 'receivedSnapshot', false);
+        const receivedSnapshot = subscription?.['receivedSnapshot'] === true;
         const timestamp = this.safeInteger (message, 'Time');
         if (!(symbol in this.orderbooks)) {
             this.orderbooks[symbol] = this.orderBook ({});
@@ -224,8 +224,8 @@ export default class independentreserve extends independentreserveRest {
                 'receivedSnapshot': true,
             });
         } else {
-            const asks = this.safeList (orderBook, 'Offers', []);
-            const bids = this.safeList (orderBook, 'Bids', []);
+            const asks = Array.isArray (orderBook?.['Offers']) ? orderBook['Offers'] : [];
+            const bids = Array.isArray (orderBook?.['Bids']) ? orderBook['Bids'] : [];
             this.handleDeltas (orderbook['asks'], asks);
             this.handleDeltas (orderbook['bids'], bids);
             orderbook['timestamp'] = timestamp;

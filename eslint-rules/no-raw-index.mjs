@@ -11,7 +11,8 @@
 //  - receiver is an identifier declared with a list type (`List`, `T[]`, `Array<T>`) or initialised from a list shape
 //    (`[]`, `this.safeList (..)`, `s.split (..)`, `Object.keys (..)`, `x as List`), and the index is either a numeric
 //    literal or the counter of an enclosing `for (let i = 0; i < xs.length; i++)` over the same list
-//    (also `i < n` where `const n = xs.length`).
+//    (also `i < n` where `const n = xs.length`);
+//  - the operands of a native safeBool / safeList spelling (see _native-shape.mjs).
 // Everything else is reported: untyped locals (`const response = await this.publicGet..`), `this.options['k']`,
 // chained reads `a['b']['c']` (the outer read), calls `f ()[0]`, a list indexed by an unproven expression.
 //
@@ -21,6 +22,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isNativeList, isNativeShapeRead } from './_native-shape.mjs';
 
 const RULE_NAME = 'no-raw-index';
 const here = path.dirname (fileURLToPath (import.meta.url));
@@ -172,6 +174,7 @@ function kindOfInit (e, awaited = false) {
     switch (e.type) {
         case 'ObjectExpression': return 'dict';
         case 'ArrayExpression': return 'list';
+        case 'ConditionalExpression': return isNativeList (e) ? 'list' : undefined;
         case 'TSAsExpression': case 'TSTypeAssertion': return kindOfType (e.typeAnnotation);
         case 'AwaitExpression': return kindOfInit (e.argument, true);
         case 'MemberExpression':
@@ -350,7 +353,7 @@ export default {
         const findings = [];
         return {
             'MemberExpression' (node) {
-                if (!node.computed || isWriteTarget (node)) {
+                if (!node.computed || isWriteTarget (node) || isNativeShapeRead (node)) {
                     return;
                 }
                 const obj = node.object;

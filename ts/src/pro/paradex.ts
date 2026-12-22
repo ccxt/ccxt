@@ -380,7 +380,7 @@ export default class paradex extends paradexRest {
                 continue;
             }
             const unsubscription = this.safeDict (client.subscriptions, unsubHash);
-            const pendingHashes = this.safeList (unsubscription, 'subscribeHashes', []);
+            const pendingHashes = Array.isArray (unsubscription?.['subscribeHashes']) ? unsubscription['subscribeHashes'] : [];
             let pending = false;
             for (let j = 0; j < pendingHashes.length; j++) {
                 if (this.inArray (pendingHashes[j], subscribeHashes)) {
@@ -519,7 +519,7 @@ export default class paradex extends paradexRest {
     }
 
     cleanUnsubscribed (client: Client, unsubHash: string, subscription: Dict): void {
-        const subscribeHashes = this.safeList (subscription, 'subscribeHashes', []);
+        const subscribeHashes = Array.isArray (subscription?.['subscribeHashes']) ? subscription['subscribeHashes'] : [];
         for (let j = 0; j < subscribeHashes.length; j++) {
             const subscribeHash: string = this.safeString (subscribeHashes, j, '');
             if (subscribeHash in client.subscriptions) {
@@ -531,8 +531,8 @@ export default class paradex extends paradexRest {
                 delete client.subscriptions[requestedHash];
             }
         }
-        const prefix = this.safeBool (subscription, 'prefix', false);
-        const subMessageHashes = this.safeList (subscription, 'subMessageHashes', []);
+        const prefix = subscription?.['prefix'] === true;
+        const subMessageHashes = Array.isArray (subscription?.['subMessageHashes']) ? subscription['subMessageHashes'] : [];
         for (let j = 0; j < subMessageHashes.length; j++) {
             this.cleanUnsubscription (client, this.safeString (subMessageHashes, j), unsubHash, prefix);
         }
@@ -771,7 +771,7 @@ export default class paradex extends paradexRest {
         }
         // an SBE frame names its market but not the subscription it was sent for,
         // so the trades.ALL subscription is resolved from the per-market channel too
-        const isSbe = this.safeBool (message, 'sbe', false);
+        const isSbe = message?.['sbe'] === true;
         if (isSbe && (messageHash !== 'trades.ALL')) {
             client.resolve (stored, 'trades.ALL');
         }

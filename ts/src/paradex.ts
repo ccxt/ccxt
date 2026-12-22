@@ -613,7 +613,7 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'results', []);
+        const data = Array.isArray (response?.['results']) ? response['results'] : [];
         // the endpoint has no type filter, so unwanted kinds are dropped before the costly parse
         const assetKinds: Dict = {};
         for (let i = 0; i < types.length; i++) {
@@ -1051,7 +1051,7 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'results', []);
+        const data: Dict[] = Array.isArray (response?.['results']) ? response['results'] : [];
         const first: Dict = this.safeDict (data, 0, {});
         return this.parseTradingFee (first, market);
     }
@@ -1235,7 +1235,7 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'results', []);
+        const data: Dict[] = Array.isArray (response?.['results']) ? response['results'] : [];
         if (this.safeString (request, 'market') === 'ALL') {
             return this.parseTickers (this.filterLoadedSummaries (data), symbolsNormalized);
         }
@@ -1331,7 +1331,7 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'results', []);
+        const data: Dict[] = Array.isArray (response?.['results']) ? response['results'] : [];
         const ticker: Dict = this.safeDict (data, 0, {});
         return this.parseTicker (ticker, market);
     }
@@ -1407,7 +1407,7 @@ export default class paradex extends Exchange {
             'market': this.summaryMarketId (symbolsNormalized),
         };
         const response = await this.publicGetMarketsSummary (this.extend (request, params));
-        const data: Dict[] = this.safeList (response, 'results', []);
+        const data: Dict[] = Array.isArray (response?.['results']) ? response['results'] : [];
         // only a perpetual funds, the other rows are dropped before they are parsed
         if (this.safeString (request, 'market') === 'ALL') {
             return this.parseFundingRates (this.filterLoadedSummaries (data, 'swap'), symbolsNormalized);
@@ -1592,7 +1592,7 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const trades = this.safeList (response, 'results', []);
+        const trades = Array.isArray (response?.['results']) ? response['results'] : [];
         const tagged: List = [];
         for (let i = 0; i < trades.length; i++) {
             tagged.push (this.extend (trades[i], { 'next': this.safeString (response, 'next') }));
@@ -1710,7 +1710,7 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'results', []);
+        const data: Dict[] = Array.isArray (response?.['results']) ? response['results'] : [];
         const interest: Dict = this.safeDict (data, 0, {});
         return this.parseOpenInterest (interest, market);
     }
@@ -1959,7 +1959,7 @@ export default class paradex extends Exchange {
             postOnly = (timeInForce === 'PO');
         }
         const lastUpdateTimestamp = this.safeInteger (order, 'last_updated_at');
-        const flags = this.safeList (order, 'flags');
+        const flags = Array.isArray (order?.['flags']) ? order['flags'] : undefined;
         let reduceOnly: Bool = undefined;
         if (flags !== undefined) {
             reduceOnly = this.inArray ('REDUCE_ONLY', flags);
@@ -2672,7 +2672,7 @@ export default class paradex extends Exchange {
         //     ]
         //   }
         //
-        const orders: Dict[] = this.safeList (response, 'results', []);
+        const orders: Dict[] = Array.isArray (response?.['results']) ? response['results'] : [];
         const paginationCursor = this.safeString (response, 'next');
         const ordersLength = orders.length;
         if ((paginationCursor !== undefined) && (ordersLength > 0)) {
@@ -2766,7 +2766,7 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'results', []);
+        const data = Array.isArray (response?.['results']) ? response['results'] : [];
         return this.parseBalanceList (data);
     }
 
@@ -2844,7 +2844,7 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const trades = this.safeList (response, 'results', []);
+        const trades = Array.isArray (response?.['results']) ? response['results'] : [];
         const tagged: List = [];
         for (let i = 0; i < trades.length; i++) {
             tagged.push (this.extend (trades[i], { 'next': this.safeString (response, 'next') }));
@@ -2868,7 +2868,7 @@ export default class paradex extends Exchange {
         }
         const market = this.market (symbol);
         const response = await this.privateGetPositions (params);
-        const data = this.safeList (response, 'results', []);
+        const data = Array.isArray (response?.['results']) ? response['results'] : [];
         // unlike fetchPositions, a closed or flat position is kept so the market still gets a structured position
         const matching: List = [];
         const marketId: string = this.safeString (market, 'id', '');
@@ -3092,7 +3092,7 @@ export default class paradex extends Exchange {
             const transactionsOfKind = this.filterTransactionsByKind (transactions, 'DEPOSIT');
             return this.filterBySinceLimit (transactionsOfKind, since, limit) as Transaction[];
         }
-        const allKinds = this.safeBool (paramsPaginate, 'allKinds', false);
+        const allKinds = paramsPaginate?.['allKinds'] === true;
         const paramsKinds = this.omit (paramsPaginate, 'allKinds');
         const request: Dict = {};
         if (limit !== undefined) {
@@ -3162,7 +3162,7 @@ export default class paradex extends Exchange {
             const transactionsOfKind = this.filterTransactionsByKind (transactions, 'WITHDRAWAL');
             return this.filterBySinceLimit (transactionsOfKind, since, limit) as Transaction[];
         }
-        const allKinds = this.safeBool (paramsPaginate, 'allKinds', false);
+        const allKinds = paramsPaginate?.['allKinds'] === true;
         const paramsKinds = this.omit (paramsPaginate, 'allKinds');
         const request: Dict = {};
         if (limit !== undefined) {
@@ -3263,7 +3263,7 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const rows = this.safeList (response, 'results', []);
+        const rows = Array.isArray (response?.['results']) ? response['results'] : [];
         // the cursor pagination reads the next page cursor from the parsed entries
         const next = this.safeString (response, 'next');
         const tagged: List = [];
@@ -3420,7 +3420,7 @@ export default class paradex extends Exchange {
         //     ]
         // }
         //
-        const configs = this.safeList (response, 'configs');
+        const configs = Array.isArray (response?.['configs']) ? response['configs'] : undefined;
         return this.parseMarginMode (this.safeDict (configs, 0, {}), market);
     }
 
@@ -3503,7 +3503,7 @@ export default class paradex extends Exchange {
         //     ]
         // }
         //
-        const configs = this.safeList (response, 'configs');
+        const configs = Array.isArray (response?.['configs']) ? response['configs'] : undefined;
         return this.parseLeverage (this.safeDict (configs, 0, {}), market);
     }
 
@@ -3607,7 +3607,7 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'results', []);
+        const data: Dict[] = Array.isArray (response?.['results']) ? response['results'] : [];
         const greeks: Dict = this.safeDict (data, 0, {});
         return this.parseGreeks (greeks, market);
     }
@@ -3664,7 +3664,7 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const results: Dict[] = this.safeList (response, 'results', []);
+        const results: Dict[] = Array.isArray (response?.['results']) ? response['results'] : [];
         // the summary also answers for perpetuals, spot and the USDC collateral, which carry no option greeks
         if (this.safeString (request, 'market') === 'ALL') {
             return this.parseAllGreeks (this.filterLoadedSummaries (results, 'option'), symbolsNormalized);
@@ -3784,7 +3784,7 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'results', []);
+        const data: Dict[] = Array.isArray (response?.['results']) ? response['results'] : [];
         const chain = this.safeDict (data, 0, {});
         return this.parseOption (chain, undefined, market);
     }
@@ -3807,7 +3807,7 @@ export default class paradex extends Exchange {
             'market': 'ALL',
         };
         const response = await this.publicGetMarketsSummary (this.extend (request, params));
-        const data: Dict[] = this.safeList (response, 'results', []);
+        const data: Dict[] = Array.isArray (response?.['results']) ? response['results'] : [];
         const result: Dict = {};
         const prefix = code + '-';
         for (let i = 0; i < data.length; i++) {
@@ -3936,7 +3936,7 @@ export default class paradex extends Exchange {
         //     ]
         // }
         //
-        const results: Dict[] = this.safeList (response, 'results', []);
+        const results: Dict[] = Array.isArray (response?.['results']) ? response['results'] : [];
         // the cursor pagination reads the next page cursor from the parsed entries
         const next = this.safeString (response, 'next');
         const tagged: List = [];

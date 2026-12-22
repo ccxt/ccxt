@@ -772,7 +772,7 @@ export default class bitrue extends Exchange {
         //         ],
         //     }
         //
-        const coins = this.safeList (response, 'coins', []);
+        const coins = Array.isArray (response?.['coins']) ? response['coins'] : [];
         return this.parseCurrencies (coins);
     }
 
@@ -780,7 +780,7 @@ export default class bitrue extends Exchange {
         const id = this.safeString (rawCurrency, 'coin');
         const name = this.safeString (rawCurrency, 'coinFulName');
         const code = this.safeCurrencyCode (id);
-        const networkDetails: Dict[] = this.safeList (rawCurrency, 'chainDetail', []);
+        const networkDetails: Dict[] = Array.isArray (rawCurrency?.['chainDetail']) ? rawCurrency['chainDetail'] : [];
         const networks: Dict = {};
         for (let j = 0; j < networkDetails.length; j++) {
             const entry = networkDetails[j];
@@ -976,7 +976,7 @@ export default class bitrue extends Exchange {
         if (settle !== undefined) {
             symbol += ':' + settle;
         }
-        const filters = this.safeList (market, 'filters', []);
+        const filters = Array.isArray (market?.['filters']) ? market['filters'] : [];
         const filtersByType = this.indexBy (filters, 'filterType');
         const status = this.safeString (market, 'status');
         // spot markets say TRADING, futures contracts 1 (0 when offline)
@@ -1343,7 +1343,7 @@ export default class bitrue extends Exchange {
         const last = this.safeString2 (ticker, 'lastPrice', 'last');
         const timestamp = this.safeInteger (ticker, 'time');
         let percentage: Str = undefined;
-        if (this.safeBool (market, 'swap', false)) {
+        if (market?.['swap'] === true) {
             percentage = Precise.stringMul (this.safeString (ticker, 'rose'), '100');
         } else {
             percentage = this.safeString (ticker, 'priceChangePercent');
@@ -1509,7 +1509,7 @@ export default class bitrue extends Exchange {
         }
         const paramsOmitted: Dict = (until !== undefined) ? this.omit (params, 'until') : params;
         const response: Dict = await this.spotV1PublicGetMarketKline (this.extend (request, paramsOmitted));
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         //
         // spot
         //
@@ -1972,7 +1972,7 @@ export default class bitrue extends Exchange {
         const id = this.safeString (order, 'orderId');
         let type = this.safeStringLower (order, 'type');
         const side = this.safeStringLower (order, 'side');
-        const fills = this.safeList (order, 'fills', []);
+        const fills = Array.isArray (order?.['fills']) ? order['fills'] : [];
         const clientOrderId = this.safeString (order, 'clientOrderId');
         const timeInForce = this.safeString (order, 'timeInForce');
         const postOnly = (type === 'limit_maker') || (timeInForce === 'GTX') || (type === 'post_only');
@@ -2520,11 +2520,11 @@ export default class bitrue extends Exchange {
         //
         if (market['linear']) {
             const linearResponse: Dict = await this.fapiV2PrivatePostAllOpenOrders (this.extend (request, params));
-            const orders: Dict[] = this.safeList (linearResponse, 'data', []);
+            const orders: Dict[] = Array.isArray (linearResponse?.['data']) ? linearResponse['data'] : [];
             return this.parseOrders (orders, market);
         } else if (market['inverse']) {
             const inverseResponse: Dict = await this.dapiV2PrivatePostAllOpenOrders (this.extend (request, params));
-            const orders: Dict[] = this.safeList (inverseResponse, 'data', []);
+            const orders: Dict[] = Array.isArray (inverseResponse?.['data']) ? inverseResponse['data'] : [];
             return this.parseOrders (orders, market);
         }
         return this.parseOrders ([], market);
@@ -2563,11 +2563,11 @@ export default class bitrue extends Exchange {
             request['contractName'] = market['id'];
             if (market['linear']) {
                 const linearResponse: Dict = await this.fapiV2PrivateGetMyTrades (this.extend (request, params));
-                const trades: Dict[] = this.safeList (linearResponse, 'data', []);
+                const trades: Dict[] = Array.isArray (linearResponse?.['data']) ? linearResponse['data'] : [];
                 return this.parseTrades (trades, market, since, limitResolved);
             } else if (market['inverse']) {
                 const inverseResponse: Dict = await this.dapiV2PrivateGetMyTrades (this.extend (request, params));
-                const trades: Dict[] = this.safeList (inverseResponse, 'data', []);
+                const trades: Dict[] = Array.isArray (inverseResponse?.['data']) ? inverseResponse['data'] : [];
                 return this.parseTrades (trades, market, since, limitResolved);
             }
             return this.parseTrades ([], market, since, limitResolved);
@@ -2696,7 +2696,7 @@ export default class bitrue extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTransactions (data, currency, since, limit);
     }
 
@@ -2758,7 +2758,7 @@ export default class bitrue extends Exchange {
         //        ]
         //    }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTransactions (data, currency);
     }
 
@@ -2972,7 +2972,7 @@ export default class bitrue extends Exchange {
         //       "chainDetail": [ [Object] ]
         //   }
         //
-        const chainDetails: Dict[] = this.safeList (fee, 'chainDetail', []);
+        const chainDetails: Dict[] = Array.isArray (fee?.['chainDetail']) ? fee['chainDetail'] : [];
         const chainDetailLength = chainDetails.length;
         const networks: Dict = {};
         const result: DepositWithdrawFee = {
@@ -3021,7 +3021,7 @@ export default class bitrue extends Exchange {
             await this.loadMarkets ();
         }
         const response = await this.spotV1PublicGetExchangeInfo (params);
-        const coins = this.safeList (response, 'coins');
+        const coins = Array.isArray (response?.['coins']) ? response['coins'] : undefined;
         return this.parseDepositWithdrawFees (coins, codes, 'coin');
     }
 
@@ -3117,7 +3117,7 @@ export default class bitrue extends Exchange {
         //         }]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTransfers (data, currency, since, limitResolved);
     }
 
@@ -3412,7 +3412,7 @@ export default class bitrue extends Exchange {
             return config['noSymbol'];
         } else if (('byLimit' in config) && (paramsLimit !== undefined)) {
             const limit = this.safeInteger (params, 'limit');
-            const byLimit: number[][] = this.safeList (config, 'byLimit', []);
+            const byLimit: number[][] = Array.isArray (config?.['byLimit']) ? config['byLimit'] : [];
             for (let i = 0; i < byLimit.length; i++) {
                 const entry = byLimit[i];
                 const threshold = this.safeInteger (entry, 0);

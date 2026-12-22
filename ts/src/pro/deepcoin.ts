@@ -314,7 +314,7 @@ export default class deepcoin extends deepcoinRest {
         //         }
         //     ]
         //
-        const response = this.safeList (message, 'r', []);
+        const response = Array.isArray (message?.['r']) ? message['r'] : [];
         const first = this.safeDict (response, 0, {});
         const data = this.safeDict (first, 'd', {});
         const marketId = this.safeString (data, 'I');
@@ -358,7 +358,7 @@ export default class deepcoin extends deepcoinRest {
         const ask = this.safeNumber (ticker, 'AP1');
         let baseVolume = this.safeNumber (ticker, 'V');
         let quoteVolume = this.safeNumber (ticker, 'T');
-        if (this.safeBool (market, 'inverse', false)) {
+        if (market?.['inverse'] === true) {
             const temp = baseVolume;
             baseVolume = quoteVolume;
             quoteVolume = temp;
@@ -454,7 +454,7 @@ export default class deepcoin extends deepcoinRest {
         //         ]
         //     }
         //
-        const response = this.safeList (message, 'r', []);
+        const response = Array.isArray (message?.['r']) ? message['r'] : [];
         const first = this.safeDict (response, 0, {});
         const data = this.safeDict (first, 'd', {});
         const marketId = this.safeString (data, 'I');
@@ -634,7 +634,7 @@ export default class deepcoin extends deepcoinRest {
         //         ]
         //     }
         //
-        const response = this.safeList (message, 'r', []);
+        const response = Array.isArray (message?.['r']) ? message['r'] : [];
         const first = this.safeDict (response, 0, {});
         const data = this.safeDict (first, 'd', {});
         const marketId = this.safeString (data, 'I');
@@ -773,7 +773,7 @@ export default class deepcoin extends deepcoinRest {
         //         "mt": 1760975816446
         //     }
         //
-        const response = this.safeList (message, 'r', []);
+        const response = Array.isArray (message?.['r']) ? message['r'] : [];
         const first = this.safeDict (response, 0, {});
         const data = this.safeDict (first, 'd', {});
         const marketId = this.safeString (data, 'I');
@@ -802,7 +802,7 @@ export default class deepcoin extends deepcoinRest {
     }
 
     handleOrderBookSnapshot (client: Client, message: Dict): void {
-        const entries: Dict[] = this.safeList (message, 'r', []);
+        const entries: Dict[] = Array.isArray (message?.['r']) ? message['r'] : [];
         const first = this.safeDict (entries, 0, {});
         const data = this.safeDict (first, 'd', {});
         const marketId = this.safeString (data, 'I');
@@ -862,7 +862,7 @@ export default class deepcoin extends deepcoinRest {
         const timestamp = this.safeInteger (message, 'mt', 0);
         const currentTimestamp = this.safeInteger (orderbook, 'timestamp');
         if ((currentTimestamp !== undefined) && (timestamp > currentTimestamp)) {
-            const response = this.safeList (message, 'r', []);
+            const response = Array.isArray (message?.['r']) ? message['r'] : [];
             this.handleBookDeltas (orderbook, response);
             orderbook['timestamp'] = timestamp;
             orderbook['datetime'] = this.iso8601 (timestamp);
@@ -946,7 +946,7 @@ export default class deepcoin extends deepcoinRest {
         //         ]
         //     }
         //
-        const result = this.safeList (message, 'result', []);
+        const result = Array.isArray (message?.['result']) ? message['result'] : [];
         const first = this.safeDict (result, 0, {});
         const data = this.safeDict (first, 'data', {});
         const marketId = this.safeString (data, 'I');
@@ -1027,7 +1027,7 @@ export default class deepcoin extends deepcoinRest {
         //         ]
         //     }
         //
-        const result = this.safeList (message, 'result', []);
+        const result = Array.isArray (message?.['result']) ? message['result'] : [];
         const first = this.safeDict (result, 0, {});
         const data = this.safeDict (first, 'data', {});
         const marketId = this.safeString (data, 'I');
@@ -1172,7 +1172,7 @@ export default class deepcoin extends deepcoinRest {
         //         ]
         //     }
         //
-        const result = this.safeList (message, 'result', []);
+        const result = Array.isArray (message?.['result']) ? message['result'] : [];
         const first = this.safeDict (result, 0, {});
         const data = this.safeDict (first, 'data', {});
         const marketId = this.safeString (data, 'I');
@@ -1313,7 +1313,7 @@ export default class deepcoin extends deepcoinRest {
         //         ]
         //     }
         //
-        const response = this.safeList (message, 'r', []);
+        const response = Array.isArray (message?.['r']) ? message['r'] : [];
         const first = this.safeDict (response, 0, {});
         const data = this.safeDict (first, 'd', {});
         const action = this.safeString (data, 'A'); // 1 = subscribe, 0 = unsubscribe
@@ -1354,7 +1354,7 @@ export default class deepcoin extends deepcoinRest {
         //     }
         //
         const messageText = this.safeString (message, 'm', '');
-        const response = this.safeList (message, 'r', []);
+        const response = Array.isArray (message?.['r']) ? message['r'] : [];
         const first = this.safeDict (response, 0, {});
         const data = this.safeDict (first, 'd', {});
         const requestId = this.safeInteger (data, 'L');

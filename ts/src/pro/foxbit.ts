@@ -232,7 +232,7 @@ export default class foxbit extends foxbitRest {
             this.trades[symbol] = new ArrayCache (limit);
         }
         const stored = this.trades[symbol];
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         for (let i = 0; i < data.length; i++) {
             const trade = this.parseWsTrade (data[i], market);
             stored.append (trade);
@@ -396,8 +396,8 @@ export default class foxbit extends foxbitRest {
         const untrustedSnapshots = this.safeInteger (subscription, 'untrustedSnapshots', 0);
         let deadEpochNonce = this.safeInteger (subscription, 'deadEpochNonce');
         const sequenceId = this.safeInteger (data, 'sequence_id');
-        const snapshotBids: List = this.safeList (data, 'bids', []);
-        const snapshotAsks: List = this.safeList (data, 'asks', []);
+        const snapshotBids: List = Array.isArray (data?.['bids']) ? data['bids'] : [];
+        const snapshotAsks: List = Array.isArray (data?.['asks']) ? data['asks'] : [];
         const bidsLength = snapshotBids.length;
         const asksLength = snapshotAsks.length;
         const notReady = (sequenceId === 0) && (bidsLength === 0) && (asksLength === 0);
@@ -843,7 +843,7 @@ export default class foxbit extends foxbitRest {
             this.ohlcvs = ohlcvsBySymbol;
         }
         const stored: ArrayCacheByTimestamp = symbolOhlcvs[timeframe];
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         for (let i = 0; i < data.length; i++) {
             const candle = this.parseWsOHLCV (data[i], market);
             stored.append (candle);
@@ -897,7 +897,7 @@ export default class foxbit extends foxbitRest {
     handleAuthenticate (client: Client, message: Dict): void {
         const messageHash = 'authenticated';
         const data = this.safeDict (message, 'data', {});
-        const succeeded = (this.safeString (message, 'event') === 'success') && this.safeBool (data, 'authenticated', false);
+        const succeeded = (this.safeString (message, 'event') === 'success') && data?.['authenticated'] === true;
         if (succeeded) {
             client.subscriptions['loggedIn'] = true;
             if (messageHash in client.futures) {
@@ -960,7 +960,7 @@ export default class foxbit extends foxbitRest {
         const url = this.urls['api']['ws']['private'];
         const client = this.client (url);
         const options = this.safeDict (this.options, 'watchBalance', {});
-        const fetchBalanceSnapshot = this.safeBool (options, 'fetchBalanceSnapshot', true);
+        const fetchBalanceSnapshot = options?.['fetchBalanceSnapshot'] !== false;
         if (fetchBalanceSnapshot && !('accounts:BALANCE' in client.subscriptions)) {
             this.balance = {};
             this.options['balanceSnapshotId'] = this.sum (this.safeInteger (this.options, 'balanceSnapshotId', 0), 1);
@@ -1019,7 +1019,7 @@ export default class foxbit extends foxbitRest {
         this.balance[code] = account;
         this.balance = this.safeBalance (this.balance);
         const options = this.safeDict (this.options, 'watchBalance', {});
-        const awaitBalanceSnapshot = this.safeBool (options, 'awaitBalanceSnapshot', true);
+        const awaitBalanceSnapshot = options?.['awaitBalanceSnapshot'] !== false;
         if (awaitBalanceSnapshot && ('fetchBalanceSnapshot' in client.subscriptions)) {
             return;
         }

@@ -133,7 +133,7 @@ export default class bingx extends bingxRest {
             'symbols': symbols,
             'topic': topic,
         };
-        const symbolsAndTimeframes = this.safeList (query, 'symbolsAndTimeframes');
+        const symbolsAndTimeframes = Array.isArray (query?.['symbolsAndTimeframes']) ? query['symbolsAndTimeframes'] : undefined;
         if (symbolsAndTimeframes !== undefined) {
             subscription['symbolsAndTimeframes'] = symbolsAndTimeframes;
             query = this.omit (query, 'symbolsAndTimeframes');
@@ -520,7 +520,7 @@ export default class bingx extends bingxRest {
         //         }
         //     }
         //
-        const dataList = this.safeList (message, 'data', []);
+        const dataList = Array.isArray (message?.['data']) ? message['data'] : [];
         const rawHash = this.safeString (message, 'dataType', '');
         const hashParts = rawHash.split ('@');
         const marketId = this.safeString (hashParts, 0);
@@ -750,13 +750,13 @@ export default class bingx extends bingxRest {
         //
         // for spot, opening-time (t) is used instead of closing-time (T), to be compatible with fetchOHLCV
         // for linear swap, (T) is the opening time
-        const isSpot = this.safeBool (market, 'spot', false);
-        const isInverse = this.safeBool (market, 'inverse', false);
+        const isSpot = market?.['spot'] === true;
+        const isInverse = market?.['inverse'] === true;
         let timestamp: Str = 'T';
         if (isSpot) {
             timestamp = 't';
         }
-        if (this.safeBool (market, 'swap', false)) {
+        if (market?.['swap'] === true) {
             timestamp = isInverse ? 't' : 'T';
         }
         return [
@@ -850,7 +850,7 @@ export default class bingx extends bingxRest {
             if (market['inverse']) {
                 candles = [ this.safeDict (message, 'data', {}) ];
             } else {
-                candles = this.safeList (message, 'data', []);
+                candles = Array.isArray (message?.['data']) ? message['data'] : [];
             }
         } else {
             const data = this.safeDict (message, 'data', {});
@@ -1411,7 +1411,7 @@ export default class bingx extends bingxRest {
         if (!('P' in data)) {
             return;
         }
-        const rawPositions: Dict[] = this.safeList (data, 'P', []);
+        const rawPositions: Dict[] = Array.isArray (data?.['P']) ? data['P'] : [];
         const newPositions: List = [];
         for (let i = 0; i < rawPositions.length; i++) {
             const rawPosition = rawPositions[i];
@@ -1820,7 +1820,7 @@ export default class bingx extends bingxRest {
         //     }
         //
         const a = this.safeDict (message, 'a', {});
-        const data: Dict[] = this.safeList (a, 'B', []);
+        const data: Dict[] = Array.isArray (a?.['B']) ? a['B'] : [];
         const timestamp = this.safeInteger2 (message, 'T', 'E');
         const spotUrl = this.safeString (this.urls['api']['ws'], 'spot');
         const isSpot = (spotUrl !== undefined) && (client.url.indexOf (spotUrl) === 0);
@@ -1832,7 +1832,7 @@ export default class bingx extends bingxRest {
             this.balance[type] = {};
         }
         const typeBalance = this.safeDict (this.balance, type, {});
-        typeBalance['info'] = this.safeList (a, 'B', []);
+        typeBalance['info'] = Array.isArray (a?.['B']) ? a['B'] : [];
         typeBalance['timestamp'] = timestamp;
         typeBalance['datetime'] = this.iso8601 (timestamp);
         for (let i = 0; i < data.length; i++) {
@@ -1938,7 +1938,7 @@ export default class bingx extends bingxRest {
         const id = this.safeString (message, 'id');
         const subscriptionsById = this.indexBy (client.subscriptions, 'id');
         const subscription = this.safeDict (subscriptionsById, id, {});
-        const isUnSubMessage = this.safeBool (subscription, 'unsubscribe', false);
+        const isUnSubMessage = subscription?.['unsubscribe'] === true;
         if (isUnSubMessage) {
             this.handleUnSubscription (client, subscription);
         }
@@ -1946,7 +1946,7 @@ export default class bingx extends bingxRest {
     }
 
     handleUnSubscription (client: Client, subscription: Dict): void {
-        const messageHashes: string[] = this.safeList (subscription, 'messageHashes', []);
+        const messageHashes: string[] = Array.isArray (subscription?.['messageHashes']) ? subscription['messageHashes'] : [];
         const subMessageHashes = this.safeList (subscription, 'subMessageHashes', []) as List;
         for (let i = 0; i < messageHashes.length; i++) {
             const unsubHash = this.safeString (messageHashes, i, '');

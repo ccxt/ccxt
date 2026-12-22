@@ -608,7 +608,7 @@ export default class opinion extends Exchange {
         } else {
             eventHandle = this.shortenSlug (slug);
         }
-        const rawChildren = this.safeList (rawEvent, 'childMarkets', []);
+        const rawChildren = Array.isArray (rawEvent?.['childMarkets']) ? rawEvent['childMarkets'] : [];
         const rawChildrenLength = rawChildren.length;
         const marketsList: Market[] = [];
         for (let i = 0; i < rawChildrenLength; i++) {
@@ -622,7 +622,7 @@ export default class opinion extends Exchange {
             end = this.safeTimestamp (rawEvent, 'cutoffAt');
         }
         const created = this.safeTimestamp (rawEvent, 'createdAt');
-        const labels = this.safeList (rawEvent, 'labels', []);
+        const labels = Array.isArray (rawEvent?.['labels']) ? rawEvent['labels'] : [];
         return this.extend ({
             'id': eventId,
             'event': eventHandle,
@@ -693,8 +693,8 @@ export default class opinion extends Exchange {
         const priceResult = this.safeDict (priceResponse, 'result', {});
         const bookResponse = this.safeDict (ticker, 'book', {});
         const bookResult = this.safeDict (bookResponse, 'result', {});
-        const bids = this.safeList (bookResult, 'bids', []);
-        const asks = this.safeList (bookResult, 'asks', []);
+        const bids = Array.isArray (bookResult?.['bids']) ? bookResult['bids'] : [];
+        const asks = Array.isArray (bookResult?.['asks']) ? bookResult['asks'] : [];
         const bestBid = this.safeDict (bids, 0, {});
         const bestAsk = this.safeDict (asks, 0, {});
         const last = this.safeNumber (priceResult, 'price');
@@ -840,7 +840,7 @@ export default class opinion extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const history: Dict[] = this.safeList (result, 'history', []);
+        const history: Dict[] = Array.isArray (result?.['history']) ? result['history'] : [];
         const candles = [];
         const historyLength = history.length;
         for (let i = 0; i < historyLength; i++) {
@@ -892,7 +892,7 @@ export default class opinion extends Exchange {
         }
         const response = await this.opinionPublicGetQuoteToken ({});
         const result = this.safeDict (response, 'result', {});
-        const list: Dict[] = this.safeList (result, 'list', []);
+        const list: Dict[] = Array.isArray (result?.['list']) ? result['list'] : [];
         const listLength = list.length;
         const quoteTokens: Dict = {};
         for (let i = 0; i < listLength; i++) {
@@ -1042,7 +1042,7 @@ export default class opinion extends Exchange {
         const takerAmount = this.safeString (amounts, 'takerAmount');
         const sideInt = (sideStr === 'BUY') ? 0 : 1;
         const salt = this.numberToString (this.milliseconds ());
-        const postOnly = this.safeBool (params, 'postOnly', false);
+        const postOnly = params?.['postOnly'] === true;
         const rest = this.omit (params, [ 'postOnly' ]);
         const maker = await this.loadMultiSignAddress ();
         // Ethereum addresses are case-insensitive - a checksummed multiSignAddress compared
@@ -1119,7 +1119,7 @@ export default class opinion extends Exchange {
         const request: Dict = { 'orderId': id };
         const response = await this.opinionPrivatePostOrderCancel (this.extend (request, params));
         const result = this.safeDict (response, 'result', {});
-        const canceled = this.safeBool (result, 'result', false);
+        const canceled = result?.['result'] === true;
         // a false result does NOT mean the order is still open — it may already be filled,
         // already cancelled, or unknown; don't invent a status the venue didn't report.
         // error responses with an errno never reach this line, handleErrors throws on them
@@ -1230,7 +1230,7 @@ export default class opinion extends Exchange {
         }
         const response = await this.opinionPrivateGetOrder (this.extend (request, params));
         const result = this.safeDict (response, 'result', {});
-        const orders = this.safeList (result, 'list', []);
+        const orders = Array.isArray (result?.['list']) ? result['list'] : [];
         return this.parsePredictionOrders (orders, outcomeObj, since, limit);
     }
 
@@ -1317,7 +1317,7 @@ export default class opinion extends Exchange {
         }
         const response = await this.opinionPrivateGetTradeUserWalletAddress (this.extend (request, params));
         const result = this.safeDict (response, 'result', {});
-        const trades: Dict[] = this.safeList (result, 'list', []);
+        const trades: Dict[] = Array.isArray (result?.['list']) ? result['list'] : [];
         const tradesLength = trades.length;
         const filled: Dict[] = [];
         for (let i = 0; i < tradesLength; i++) {
@@ -1420,7 +1420,7 @@ export default class opinion extends Exchange {
         const request: Dict = { 'chain_id': '56' };
         const response = await this.opinionPrivateGetUserBalance (this.extend (request, params));
         const result = this.safeDict (response, 'result', {});
-        const rawBalances: Dict[] = this.safeList (result, 'balances', []);
+        const rawBalances: Dict[] = Array.isArray (result?.['balances']) ? result['balances'] : [];
         const enrichedBalances: Dict[] = [];
         const rawBalancesLength = rawBalances.length;
         for (let i = 0; i < rawBalancesLength; i++) {
@@ -1445,7 +1445,7 @@ export default class opinion extends Exchange {
     override parseBalance (response: Dict): Balances {
         const result: Dict = { 'info': response };
         const data = this.safeDict (response, 'result', {});
-        const balances: Dict[] = this.safeList (data, 'balances', []);
+        const balances: Dict[] = Array.isArray (data?.['balances']) ? data['balances'] : [];
         const balancesLength = balances.length;
         for (let i = 0; i < balancesLength; i++) {
             const balance = this.safeDict (balances, i);
@@ -1481,7 +1481,7 @@ export default class opinion extends Exchange {
         const request: Dict = { 'walletAddress': this.walletAddress };
         const response = await this.opinionPrivateGetPositionsUserWalletAddress (this.extend (request, params));
         const result = this.safeDict (response, 'result', {});
-        const positions = this.safeList (result, 'list', []);
+        const positions = Array.isArray (result?.['list']) ? result['list'] : [];
         if (outcomesLength === 0) {
             return this.parsePredictionPositions (positions);
         }
@@ -1765,7 +1765,7 @@ export default class opinion extends Exchange {
             const market = this.safeDict (this.markets, marketKeys[i]);
             const info = this.safeDict (market, 'info', {});
             if (this.safeInteger (info, 'marketId') === marketId) {
-                const outcomes = this.safeList (market, 'outcomes', []);
+                const outcomes = Array.isArray (market?.['outcomes']) ? market['outcomes'] : [];
                 const index = (outcomeSide === 2) ? 1 : 0;
                 return this.safeDict (outcomes, index);
             }

@@ -708,7 +708,7 @@ export default class nado extends Exchange {
         }
         const requestId = this.safeInteger (paramsRecvWindow, 'id');
         const spotLeverage = this.safeBool2 (paramsRecvWindow, 'spotLeverage', 'spot_leverage');
-        const placeRequiresUnfilled = this.safeBool2 (paramsRecvWindow, 'placeRequiresUnfilled', 'place_requires_unfilled', this.safeBool (editOrderOptions, 'placeRequiresUnfilled', true));
+        const placeRequiresUnfilled = this.safeBool2 (paramsRecvWindow, 'placeRequiresUnfilled', 'place_requires_unfilled', editOrderOptions?.['placeRequiresUnfilled'] !== false);
         const paramsOmitted: Dict = this.omit (paramsRecvWindow, [ 'expiration', 'nonce', 'appendix', 'reduceOnly', 'postOnly', 'timeInForce', 'id', 'spotLeverage', 'spot_leverage', 'placeRequiresUnfilled', 'place_requires_unfilled' ]);
         const sender = this.createSubaccount (this.walletAddress, subaccount);
         const cancelTx: Dict = {
@@ -800,7 +800,7 @@ export default class nado extends Exchange {
         const response: Dict = await this.executeOrderRequest (request, trigger === true);
         // Same response as cancelOrders, with request_type "execute_cancel_product_orders".
         const data = this.safeDict (response, 'data', {});
-        const cancelledOrders = this.safeList (data, 'cancelled_orders', []);
+        const cancelledOrders = Array.isArray (data?.['cancelled_orders']) ? data['cancelled_orders'] : [];
         const result: Order[] = [];
         for (let i = 0; i < cancelledOrders.length; i++) {
             result.push (this.parseOrder (this.extend ({ 'status': 'canceled' }, cancelledOrders[i]), market));
@@ -911,7 +911,7 @@ export default class nado extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const cancelledOrders = this.safeList (data, 'cancelled_orders', []);
+        const cancelledOrders = Array.isArray (data?.['cancelled_orders']) ? data['cancelled_orders'] : [];
         const result: Order[] = [];
         for (let i = 0; i < cancelledOrders.length; i++) {
             result.push (this.parseOrder (this.extend ({ 'status': 'canceled' }, cancelledOrders[i]), market));
@@ -1097,7 +1097,7 @@ export default class nado extends Exchange {
         // }
         //
         const data = this.safeDict (response, 'data', {});
-        const orders: Dict[] = this.safeList (data, 'orders', []);
+        const orders: Dict[] = Array.isArray (data?.['orders']) ? data['orders'] : [];
         return this.parseOrders (orders, market, since, limit);
     }
 
@@ -1168,7 +1168,7 @@ export default class nado extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const orders: Dict[] = this.safeList (data, 'orders', []);
+        const orders: Dict[] = Array.isArray (data?.['orders']) ? data['orders'] : [];
         return this.parseOrders (orders, market, since, limit, { 'status': 'open' });
     }
 
@@ -1242,7 +1242,7 @@ export default class nado extends Exchange {
         //     }
         //
         const closedOrders: Dict[] = [];
-        const orders: Dict[] = this.safeList (response, 'orders', []);
+        const orders: Dict[] = Array.isArray (response?.['orders']) ? response['orders'] : [];
         for (let i = 0; i < orders.length; i++) {
             const order = orders[i];
             if (this.isArchiveOrderClosed (order)) {
@@ -1359,8 +1359,8 @@ export default class nado extends Exchange {
         //         ]
         //     }
         //
-        const matches: Dict[] = this.safeList (response, 'matches', []);
-        const txs: Dict[] = this.safeList (response, 'txs', []);
+        const matches: Dict[] = Array.isArray (response?.['matches']) ? response['matches'] : [];
+        const txs: Dict[] = Array.isArray (response?.['txs']) ? response['txs'] : [];
         const txsBySubmission = this.indexBy (txs, 'submission_idx');
         const trades: Trade[] = [];
         for (let i = 0; i < matches.length; i++) {
@@ -1516,8 +1516,8 @@ export default class nado extends Exchange {
         //         ]
         //     }
         //
-        const events: Dict[] = this.safeList (response, 'events', []);
-        const txs: Dict[] = this.safeList (response, 'txs', []);
+        const events: Dict[] = Array.isArray (response?.['events']) ? response['events'] : [];
+        const txs: Dict[] = Array.isArray (response?.['txs']) ? response['txs'] : [];
         const transactions: Transaction[] = [];
         for (let i = 0; i < events.length; i++) {
             const event = events[i];
@@ -1588,8 +1588,8 @@ export default class nado extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const positions: Dict[] = this.safeList (data, 'perp_balances', []);
-        const products: Dict[] = this.safeList (data, 'perp_products', []);
+        const positions: Dict[] = Array.isArray (data?.['perp_balances']) ? data['perp_balances'] : [];
+        const products: Dict[] = Array.isArray (data?.['perp_products']) ? data['perp_products'] : [];
         const result: Position[] = [];
         for (let i = 0; i < positions.length; i++) {
             const position = positions[i];
@@ -1715,10 +1715,10 @@ export default class nado extends Exchange {
             if (previous === undefined) {
                 assetsByCode[assetCode] = rawAsset;
             } else {
-                const previousDeposit = this.safeBool (previous, 'can_deposit', false);
-                const previousWithdraw = this.safeBool (previous, 'can_withdraw', false);
-                const currentDeposit = this.safeBool (rawAsset, 'can_deposit', false);
-                const currentWithdraw = this.safeBool (rawAsset, 'can_withdraw', false);
+                const previousDeposit = previous?.['can_deposit'] === true;
+                const previousWithdraw = previous?.['can_withdraw'] === true;
+                const currentDeposit = rawAsset?.['can_deposit'] === true;
+                const currentWithdraw = rawAsset?.['can_withdraw'] === true;
                 if ((!previousDeposit) && (!previousWithdraw) && ((currentDeposit) || (currentWithdraw))) {
                     assetsByCode[assetCode] = rawAsset;
                 }
@@ -1849,13 +1849,13 @@ export default class nado extends Exchange {
                 continue;
             }
             const previous = this.safeDict (result, code);
-            const canDeposit = this.safeBool (currency, 'can_deposit', false);
-            const canWithdraw = this.safeBool (currency, 'can_withdraw', false);
+            const canDeposit = currency?.['can_deposit'] === true;
+            const canWithdraw = currency?.['can_withdraw'] === true;
             if (previous === undefined) {
                 result[code] = parsed;
             } else {
-                const previousDeposit = this.safeBool (previous, 'deposit', false);
-                const previousWithdraw = this.safeBool (previous, 'withdraw', false);
+                const previousDeposit = previous?.['deposit'] === true;
+                const previousWithdraw = previous?.['withdraw'] === true;
                 if ((!previousDeposit) && (!previousWithdraw) && ((canDeposit) || (canWithdraw))) {
                     result[code] = parsed;
                 }
@@ -2017,7 +2017,7 @@ export default class nado extends Exchange {
         //         "next_idx": "1314805"
         //     }
         //
-        const fundingPayments = this.safeList (response, 'funding_payments', []);
+        const fundingPayments = Array.isArray (response?.['funding_payments']) ? response['funding_payments'] : [];
         const result: Dict[] = [];
         for (let i = 0; i < fundingPayments.length; i++) {
             result.push (this.parseFundingHistory (fundingPayments[i], market));
@@ -2291,7 +2291,7 @@ export default class nado extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'candlesticks', []);
+        const data = Array.isArray (response?.['candlesticks']) ? response['candlesticks'] : [];
         return this.parseOHLCVs (data, market, timeframe, since, limit);
     }
 
@@ -2569,8 +2569,8 @@ export default class nado extends Exchange {
     }
 
     override parseCurrency (rawCurrency: Dict): Currency {
-        const canDeposit = this.safeBool (rawCurrency, 'can_deposit', false);
-        const canWithdraw = this.safeBool (rawCurrency, 'can_withdraw', false);
+        const canDeposit = rawCurrency?.['can_deposit'] === true;
+        const canWithdraw = rawCurrency?.['can_withdraw'] === true;
         const id = this.safeString (rawCurrency, 'product_id');
         const currencyId = this.safeString (rawCurrency, 'symbol');
         const code = this.safeCurrencyCode (this.removeMarketSuffix (currencyId));
@@ -2618,7 +2618,7 @@ export default class nado extends Exchange {
         const result: Dict = {
             'info': response,
         };
-        const balances: Dict[] = this.safeList (response, 'spot_balances', []);
+        const balances: Dict[] = Array.isArray (response?.['spot_balances']) ? response['spot_balances'] : [];
         for (let i = 0; i < balances.length; i++) {
             const rawBalance = this.safeDict (balances, i);
             const currencyId = this.safeString (rawBalance, 'product_id');
@@ -3029,7 +3029,7 @@ export default class nado extends Exchange {
         // | value   | builder | builder fee rate | reserved | trigger | reduce only | order type | isolated | version |
         // | 64 bits | 16 bits | 10 bits          | 24 bits  | 2 bits  | 1 bit       | 2 bits     | 1 bit    | 8 bits  |
         // | 127..64 | 63..48  | 47..38           | 37..14   | 13..12  | 11          | 10..9      | 8        | 7..0    |
-        const reduceOnly = this.safeBool (params, 'reduceOnly', false);
+        const reduceOnly = params?.['reduceOnly'] === true;
         const postOnly = this.isPostOnly (false, false, params);
         const timeInForce = this.safeStringUpper (params, 'timeInForce');
         let orderType = 0;
@@ -3237,7 +3237,7 @@ export default class nado extends Exchange {
                 }
             }
         }
-        const byRows = this.safeList (config, 'byRows');
+        const byRows = Array.isArray (config?.['byRows']) ? config['byRows'] : undefined;
         if (byRows !== undefined) {
             // distinct local names: the C# emitter rejects a name already used in a sibling block
             const rowsBaseWeight = this.safeInteger (byRows, 0, 2);

@@ -97,7 +97,7 @@ export default class hyperliquid extends hyperliquidRest {
         const response = await this.watch (url, postHash, request, postHash);
         const responseOjb = this.safeDict (response, 'response', {});
         const data = this.safeDict (responseOjb, 'data', {});
-        const statuses = this.safeList (data, 'statuses', []);
+        const statuses = Array.isArray (data?.['statuses']) ? data['statuses'] : [];
         return this.parseOrders (statuses, undefined);
     }
 
@@ -175,7 +175,7 @@ export default class hyperliquid extends hyperliquidRest {
         // response is the same as in this.editOrder
         const responseObject = this.safeDict (response, 'response', {});
         const dataObject = this.safeDict (responseObject, 'data', {});
-        const statuses = this.safeList (dataObject, 'statuses', []);
+        const statuses = Array.isArray (dataObject?.['statuses']) ? dataObject['statuses'] : [];
         const first = this.safeDict (statuses, 0, {});
         const parsedOrder = this.parseOrder (first, market);
         return parsedOrder;
@@ -210,7 +210,7 @@ export default class hyperliquid extends hyperliquidRest {
         const response = await this.watch (url, postHash, wsRequest, postHash);
         const responseObj = this.safeDict (response, 'response', {});
         const data = this.safeDict (responseObj, 'data', {});
-        const statuses = this.safeList (data, 'statuses', []);
+        const statuses = Array.isArray (data?.['statuses']) ? data['statuses'] : [];
         const orders: Order[] = [];
         for (let i = 0; i < statuses.length; i++) {
             const statusDict = this.safeDict (statuses, i);
@@ -349,7 +349,7 @@ export default class hyperliquid extends hyperliquidRest {
         const marketId = this.coinToMarketId (coin);
         const market = this.market (marketId);
         const symbol: string = market['symbol'];
-        const rawData = this.safeList (entry, 'levels', []);
+        const rawData = Array.isArray (entry?.['levels']) ? entry['levels'] : [];
         const data: Dict = {
             'bids': this.safeList (rawData, 0, []),
             'asks': this.safeList (rawData, 1, []),
@@ -485,7 +485,7 @@ export default class hyperliquid extends hyperliquidRest {
         const marketResolved: Market = this.safeMarket (marketId, market);
         const timestamp = this.safeInteger (ticker, 'time');
         // either side is null when the book has no orders on it
-        const levels = this.safeList (ticker, 'bbo', []);
+        const levels = Array.isArray (ticker?.['bbo']) ? ticker['bbo'] : [];
         const bid = this.safeDict (levels, 0, {});
         const ask = this.safeDict (levels, 1, {});
         return this.safeTicker ({
@@ -903,7 +903,7 @@ export default class hyperliquid extends hyperliquidRest {
         }
         const trades = this.myTrades;
         const symbols: Dict = {};
-        const data: Dict[] = this.safeList (entry, 'fills', []);
+        const data: Dict[] = Array.isArray (entry?.['fills']) ? entry['fills'] : [];
         const dataLength = data.length;
         if (dataLength === 0) {
             return;
@@ -936,13 +936,13 @@ export default class hyperliquid extends hyperliquidRest {
         //
         const entry = this.safeDict (message, 'data', {});
         // every subscription starts with a snapshot, a resubscribe replays it
-        const isSnapshot = this.safeBool (entry, 'isSnapshot', false);
+        const isSnapshot = entry?.['isSnapshot'] === true;
         if (isSnapshot || (this.myLiquidations === undefined)) {
             const limit = this.safeInteger (this.options, 'myLiquidationsLimit', 1000);
             this.myLiquidations = new ArrayCache (limit);
         }
         const user = this.safeStringLower (entry, 'user');
-        const fills: Dict[] = this.safeList (entry, 'fills', []);
+        const fills: Dict[] = Array.isArray (entry?.['fills']) ? entry['fills'] : [];
         const newLiquidations: Liquidation[] = [];
         for (let i = 0; i < fills.length; i++) {
             const fill = fills[i];
@@ -1062,7 +1062,7 @@ export default class hyperliquid extends hyperliquidRest {
         //         ]
         //     }
         //
-        const entry = this.safeList (message, 'data', []);
+        const entry = Array.isArray (message?.['data']) ? message['data'] : [];
         const entryLength = entry.length;
         if (entryLength === 0) {
             return;
@@ -1436,7 +1436,7 @@ export default class hyperliquid extends hyperliquidRest {
         const data = this.safeDict (message, 'data', {});
         if (topic === 'spotState') {
             const spotState = this.safeDict (data, 'spotState');
-            rawBalances = this.safeList (spotState, 'balances', []);
+            rawBalances = Array.isArray (spotState?.['balances']) ? spotState['balances'] : [];
             account = 'spot';
         }
         if (topic === 'clearinghouseState') {
@@ -1598,7 +1598,7 @@ export default class hyperliquid extends hyperliquidRest {
         const data = this.safeDict (message, 'data', {});
         const clearinghouseState = this.safeDict (data, 'clearinghouseState', {});
         const newPositions: Position[] = [];
-        const rawPositions: Dict[] = this.safeList (clearinghouseState, 'assetPositions', []);
+        const rawPositions: Dict[] = Array.isArray (clearinghouseState?.['assetPositions']) ? clearinghouseState['assetPositions'] : [];
         for (let i = 0; i < rawPositions.length; i++) {
             const rawPosition = rawPositions[i];
             const position = this.parsePosition (rawPosition);
@@ -1758,7 +1758,7 @@ export default class hyperliquid extends hyperliquidRest {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (message, 'data', []);
+        const data: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         if (this.orders === undefined) {
             const limit = this.safeInteger (this.options, 'ordersLimit', 1000);
             this.orders = new ArrayCacheBySymbolById (limit);

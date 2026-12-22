@@ -40,10 +40,14 @@ test ('no-untyped-enumeration', () => {
             // Array.isArray control-flow narrowing (branch and early-exit guard)
             wrap ('if (Array.isArray (response)) { for (let i = 0; i < response.length; i++) { } }'),
             wrap ('if (!Array.isArray (response)) { return []; }\nfor (let i = 0; i < response.length; i++) { }'),
+            // native safeList spelling
+            wrap ("const rows = Array.isArray (response?.['rows']) ? response['rows'] : [];\nreturn rows.length;"),
             // same-class declared method return type
             'export default class x {\nasync helper (): Promise<string[]> { return []; }\nasync parse () {\nconst items = await this.helper ();\nreturn items.length;\n}\n}',
         ],
         'invalid': [
+            // a ternary that is not the native safeList spelling stays untyped
+            { 'code': wrap ("const rows = Array.isArray (response?.['rows']) ? response['data'] : [];\nreturn rows.length;"), 'errors': [ err ('length') ] },
             // okx fetchDepositAddress: Object.keys on an untyped response
             { 'code': wrap ('const keys = Object.keys (response);'), 'errors': [ err ('enumerate', { 'name': 'keys' }) ] },
             // Object.values on a safeValue read

@@ -723,8 +723,8 @@ export default class onetrading extends Exchange {
         //
         const spotFees = this.safeDict (response, 0, {});
         const futuresFees = this.safeDict (response, 1, {});
-        const spotFeeTiers = this.safeList (spotFees, 'fee_tiers', []);
-        const futuresFeeTiers = this.safeList (futuresFees, 'fee_tiers', []);
+        const spotFeeTiers = Array.isArray (spotFees?.['fee_tiers']) ? spotFees['fee_tiers'] : [];
+        const futuresFeeTiers = Array.isArray (futuresFees?.['fee_tiers']) ? futuresFees['fee_tiers'] : [];
         const spotTiers = this.parseFeeTiers (spotFeeTiers);
         const futuresTiers = this.parseFeeTiers (futuresFeeTiers);
         const firstSpotTier = this.safeDict (spotTiers, 0, {});
@@ -784,7 +784,7 @@ export default class onetrading extends Exchange {
         //    ]
         // }
         //
-        const activeFeeTier = this.safeList (response, 'active_fee_tiers');
+        const activeFeeTier = Array.isArray (response?.['active_fee_tiers']) ? response['active_fee_tiers'] : undefined;
         const spotFees = this.safeDict (activeFeeTier, 0, {});
         const futuresFees = this.safeDict (activeFeeTier, 1, {});
         let spotMakerFee = this.safeString (spotFees, 'maker_fee');
@@ -1249,7 +1249,7 @@ export default class onetrading extends Exchange {
     }
 
     override parseBalance (response: Dict): Balances {
-        const balances: Dict[] = this.safeList (response, 'balances', []);
+        const balances: Dict[] = Array.isArray (response?.['balances']) ? response['balances'] : [];
         const result: Dict = { 'info': response };
         for (let i = 0; i < balances.length; i++) {
             const balance = this.safeDict (balances, i);
@@ -1395,7 +1395,7 @@ export default class onetrading extends Exchange {
         const type = this.safeStringLower (rawOrder, 'type');
         const timeInForce = this.parseTimeInForce (this.safeString (rawOrder, 'time_in_force'));
         const postOnly = this.safeBool (rawOrder, 'is_post_only');
-        const rawTrades = this.safeList (order, 'trades', []);
+        const rawTrades = Array.isArray (order?.['trades']) ? order['trades'] : [];
         return this.safeOrder ({
             'id': id,
             'clientOrderId': clientOrderId,
@@ -1853,7 +1853,7 @@ export default class onetrading extends Exchange {
         //         "cursor": "string"
         //     }
         //
-        const tradeHistory: Dict[] = this.safeList (response, 'trade_history', []);
+        const tradeHistory: Dict[] = Array.isArray (response?.['trade_history']) ? response['trade_history'] : [];
         let market: Market = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);

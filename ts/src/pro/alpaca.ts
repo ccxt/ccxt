@@ -267,7 +267,7 @@ export default class alpaca extends alpacaRest {
         const symbol = this.safeSymbol (marketId);
         const datetime = this.safeString (message, 't');
         const timestamp = this.parse8601 (datetime);
-        const isSnapshot = this.safeBool (message, 'r', false);
+        const isSnapshot = message?.['r'] === true;
         if (!(symbol in this.orderbooks)) {
             this.orderbooks[symbol] = this.orderBook ();
         }
@@ -276,8 +276,8 @@ export default class alpaca extends alpacaRest {
             const snapshot = this.parseOrderBook (message, symbol, timestamp, 'b', 'a', 'p', 's');
             (orderbook as WsOrderBook).reset (snapshot);
         } else {
-            const asks = this.safeList (message, 'a', []);
-            const bids = this.safeList (message, 'b', []);
+            const asks = Array.isArray (message?.['a']) ? message['a'] : [];
+            const bids = Array.isArray (message?.['b']) ? message['b'] : [];
             this.handleDeltas (orderbook['asks'], asks);
             this.handleDeltas (orderbook['bids'], bids);
             orderbook['timestamp'] = timestamp;

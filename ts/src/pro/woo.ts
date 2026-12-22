@@ -125,7 +125,7 @@ export default class woo extends wooRest {
             'subMessageHashes': [ subHash ],
             'unsubMessageHashes': [ unsubHash ],
         };
-        const symbolsAndTimeframes = this.safeList (params, 'symbolsAndTimeframes');
+        const symbolsAndTimeframes = Array.isArray (params?.['symbolsAndTimeframes']) ? params['symbolsAndTimeframes'] : undefined;
         const paramsOmitted = (symbolsAndTimeframes !== undefined) ? this.omit (params, 'symbolsAndTimeframes') : params;
         if (symbolsAndTimeframes !== undefined) {
             subscription['symbolsAndTimeframes'] = symbolsAndTimeframes;
@@ -542,7 +542,7 @@ export default class woo extends wooRest {
         //     }
         //
         const topic = this.safeString (message, 'topic');
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const timestamp = this.safeInteger (message, 'ts');
         const result: List = [];
         for (let i = 0; i < data.length; i++) {
@@ -621,7 +621,7 @@ export default class woo extends wooRest {
         //     }
         //
         const topic = this.safeString (message, 'topic');
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const timestamp = this.safeInteger (message, 'ts');
         const result: Dict = {};
         for (let i = 0; i < data.length; i++) {
@@ -1225,7 +1225,7 @@ export default class woo extends wooRest {
         //     }
         //
         const topic: string = this.safeString (message, 'topic', '');
-        const dataList = this.safeList (message, 'data');
+        const dataList = Array.isArray (message?.['data']) ? message['data'] : undefined;
         if (dataList !== undefined) {
             // algoexecutionreportv2
             for (let i = 0; i < dataList.length; i++) {
@@ -1263,7 +1263,7 @@ export default class woo extends wooRest {
                 if (fee !== undefined) {
                     parsed['fee'] = fee;
                 }
-                const fees = this.safeList (order, 'fees');
+                const fees = Array.isArray (order?.['fees']) ? order['fees'] : undefined;
                 if (fees !== undefined) {
                     (parsed as Dict)['fees'] = fees;
                 }
@@ -1583,7 +1583,7 @@ export default class woo extends wooRest {
         if (!('success' in message)) {
             return false;
         }
-        const success = this.safeBool (message, 'success', false);
+        const success = message?.['success'] === true;
         if (success) {
             return false;
         }
@@ -1621,8 +1621,8 @@ export default class woo extends wooRest {
         const subscribeHash = this.safeString (message, 'data', '');
         const unsubscribeHash = 'unsubscribe::' + subscribeHash;
         const subscription = this.safeDict (client.subscriptions, unsubscribeHash, {});
-        const subMessageHashes: string[] = this.safeList (subscription, 'subMessageHashes', []);
-        const unsubMessageHashes: string[] = this.safeList (subscription, 'unsubMessageHashes', []);
+        const subMessageHashes: string[] = Array.isArray (subscription?.['subMessageHashes']) ? subscription['subMessageHashes'] : [];
+        const unsubMessageHashes: string[] = Array.isArray (subscription?.['unsubMessageHashes']) ? subscription['unsubMessageHashes'] : [];
         for (let i = 0; i < subMessageHashes.length; i++) {
             const subHash = this.safeString (subMessageHashes, i);
             const unsubHash = this.safeString (unsubMessageHashes, i);
@@ -1722,7 +1722,7 @@ export default class woo extends wooRest {
         //     }
         //
         const messageHash = 'authenticated';
-        const success = this.safeBool (message, 'success', false);
+        const success = message?.['success'] === true;
         if (success) {
             // client.resolve (message, messageHash);
             const future = client.futures[messageHash];

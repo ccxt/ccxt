@@ -1158,7 +1158,7 @@ export default class bullish extends Exchange {
         const price = this.safeString (trade, 'price');
         const amount = this.safeString (trade, 'quantity');
         const side = this.safeStringLower (trade, 'side');
-        const isTaker = this.safeBool (trade, 'isTaker', false);
+        const isTaker = trade?.['isTaker'] === true;
         const currency = this.safeString (marketResolved, 'quote');
         const code = this.safeCurrencyCode (currency);
         const feeCost = this.safeNumber (trade, 'quoteFee');
@@ -1518,7 +1518,7 @@ export default class bullish extends Exchange {
         await this.loadMarkets ();
         await this.handleToken ();
         const tradingAccountId = await this.loadAccount (params);
-        const paginate = this.safeBool (params, 'paginate', false);
+        const paginate = params?.['paginate'] === true;
         if (paginate) {
             const paramsPagination: Dict = this.handlePaginationParams ('fetchOrders', since, params);
             return await this.fetchPaginatedCallDynamic ('fetchOrders', symbol, since, limit, paramsPagination, 100) as Order[];
@@ -1869,7 +1869,7 @@ export default class bullish extends Exchange {
         if (type !== undefined) {
             request['type'] = type.toUpperCase ();
         }
-        const postOnly = this.safeBool (params, 'postOnly', false);
+        const postOnly = params?.['postOnly'] === true;
         if (postOnly) {
             request['type'] = 'POST_ONLY';
         }
@@ -2139,7 +2139,7 @@ export default class bullish extends Exchange {
         //         "totalCount": 1
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         let currency: Currency = undefined;
         if (code !== undefined) {
             currency = this.currency (code);
@@ -2233,7 +2233,7 @@ export default class bullish extends Exchange {
         const currencyId = this.safeString (transaction, 'symbol');
         const code = this.safeCurrencyCode (currencyId, currency);
         const status = this.safeString (transaction, 'status');
-        const sources = this.safeList (transactionDetails, 'sources', []);
+        const sources = Array.isArray (transactionDetails?.['sources']) ? transactionDetails['sources'] : [];
         const source = this.safeDict (sources, 0, {});
         const sourceAddress = this.safeString (source, 'address');
         const fee: FeeInterface = {
@@ -2760,7 +2760,7 @@ export default class bullish extends Exchange {
         //     }
         //
         const transferOptions = this.safeDict (this.options, 'transfer', {});
-        const fillResponseFromRequest = this.safeBool (transferOptions, 'fillResponseFromRequest', true);
+        const fillResponseFromRequest = transferOptions?.['fillResponseFromRequest'] !== false;
         const transfer = this.parseTransfer (response, currency);
         if (fillResponseFromRequest) {
             transfer['fromAccount'] = fromAccount;

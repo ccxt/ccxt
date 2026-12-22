@@ -602,7 +602,7 @@ export default class latoken extends Exchange {
         for (let i = 0; i < rawCurrencies.length; i++) {
             const rawCurrency = this.safeDict (rawCurrencies, i);
             const bindingEntry = this.safeDict (bindingsById, this.safeString (rawCurrency, 'id'));
-            const bindings = this.safeList (bindingEntry, 'bindings');
+            const bindings = Array.isArray (bindingEntry?.['bindings']) ? bindingEntry['bindings'] : undefined;
             let mergedCurrency = rawCurrency;
             if (bindings !== undefined) {
                 mergedCurrency = this.extend (rawCurrency, { 'bindings': bindings });
@@ -618,7 +618,7 @@ export default class latoken extends Exchange {
         const code = this.safeCurrencyCode (tag);
         const currencyType = this.safeString (currency, 'type');
         const isCrypto = (currencyType === 'CURRENCY_TYPE_CRYPTO' || currencyType === 'CURRENCY_TYPE_IEO');
-        const bindings: Dict[] = this.safeList (currency, 'bindings', []);
+        const bindings: Dict[] = Array.isArray (currency?.['bindings']) ? currency['bindings'] : [];
         const networks: Dict = {};
         for (let i = 0; i < bindings.length; i++) {
             const binding = bindings[i];
@@ -798,8 +798,8 @@ export default class latoken extends Exchange {
         // observed live on 2026-08-17 with bestAskQuantity -0.1791852 served
         // for over half an hour - such a level is a deleted level their
         // aggregation failed to drop, so it is removed here
-        const rawAsks: Dict[] = this.safeList (response, 'ask', []);
-        const rawBids: Dict[] = this.safeList (response, 'bid', []);
+        const rawAsks: Dict[] = Array.isArray (response?.['ask']) ? response['ask'] : [];
+        const rawBids: Dict[] = Array.isArray (response?.['bid']) ? response['bid'] : [];
         const asks: Dict[] = [];
         const bids: Dict[] = [];
         for (let i = 0; i < rawAsks.length; i++) {
@@ -1011,7 +1011,7 @@ export default class latoken extends Exchange {
         const priceString = this.safeString (trade, 'price');
         const amountString = this.safeString (trade, 'quantity');
         const costString = this.safeString (trade, 'cost');
-        const makerBuyer = this.safeBool (trade, 'makerBuyer', false);
+        const makerBuyer = trade?.['makerBuyer'] === true;
         let side = this.safeString (trade, 'direction');
         if (side === undefined) {
             side = makerBuyer ? 'sell' : 'buy';
@@ -1727,7 +1727,7 @@ export default class latoken extends Exchange {
         if (code !== undefined) {
             currency = this.currency (code);
         }
-        const content: Dict[] = this.safeList (response, 'content', []);
+        const content: Dict[] = Array.isArray (response?.['content']) ? response['content'] : [];
         return this.parseTransactions (content, currency, since, limit);
     }
 
@@ -1863,7 +1863,7 @@ export default class latoken extends Exchange {
         //         "hasContent": true
         //     }
         //
-        const transfers: Dict[] = this.safeList (response, 'content', []);
+        const transfers: Dict[] = Array.isArray (response?.['content']) ? response['content'] : [];
         return this.parseTransfers (transfers, currency, since, limit);
     }
 

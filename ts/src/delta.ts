@@ -567,7 +567,7 @@ export default class delta extends Exchange {
         //         "success":true
         //     }
         //
-        const currencies = this.safeList (response, 'result', []);
+        const currencies = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseCurrencies (currencies);
     }
 
@@ -575,7 +575,7 @@ export default class delta extends Exchange {
         const id = this.safeString (rawCurrency, 'symbol');
         const numericId = this.safeInteger (rawCurrency, 'id');
         const code = this.safeCurrencyCode (id);
-        const chains: Dict[] = this.safeList (rawCurrency, 'networks', []);
+        const chains: Dict[] = Array.isArray (rawCurrency?.['networks']) ? rawCurrency['networks'] : [];
         const networks: Dict = {};
         for (let j = 0; j < chains.length; j++) {
             const chain = chains[j];
@@ -847,7 +847,7 @@ export default class delta extends Exchange {
         //         "success":true
         //     }
         //
-        const markets: Dict[] = this.safeList (response, 'result', []);
+        const markets: Dict[] = Array.isArray (response?.['result']) ? response['result'] : [];
         const result: Market[] = [];
         for (let i = 0; i < markets.length; i++) {
             const market = markets[i];
@@ -1424,7 +1424,7 @@ export default class delta extends Exchange {
         //         "success":true
         //     }
         //
-        const tickers: Dict[] = this.safeList (response, 'result', []);
+        const tickers: Dict[] = Array.isArray (response?.['result']) ? response['result'] : [];
         const result: Dict = {};
         for (let i = 0; i < tickers.length; i++) {
             const contractType = this.safeString (tickers[i], 'contract_type');
@@ -1616,7 +1616,7 @@ export default class delta extends Exchange {
         //         "success":true
         //     }
         //
-        const result: Dict[] = this.safeList (response, 'result', []);
+        const result: Dict[] = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseTrades (result, market, since, limit);
     }
 
@@ -1703,12 +1703,12 @@ export default class delta extends Exchange {
         //         ]
         //     }
         //
-        const result = this.safeList (response, 'result', []);
+        const result = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseOHLCVs (result, market, timeframe, since, limitValue);
     }
 
     override parseBalance (response: Dict): Balances {
-        const balances: Dict[] = this.safeList (response, 'result', []);
+        const balances: Dict[] = Array.isArray (response?.['result']) ? response['result'] : [];
         const result: Dict = { 'info': response };
         const currenciesByNumericId = this.safeDict (this.options, 'currenciesByNumericId', {});
         for (let i = 0; i < balances.length; i++) {
@@ -1827,7 +1827,7 @@ export default class delta extends Exchange {
         //         ]
         //     }
         //
-        const result: Dict[] = this.safeList (response, 'result', []);
+        const result: Dict[] = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parsePositions (result, symbols);
     }
 
@@ -2408,7 +2408,7 @@ export default class delta extends Exchange {
         //         }
         //     }
         //
-        const result: Dict[] = this.safeList (response, 'result', []);
+        const result: Dict[] = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseOrders (result, market, since, limit);
     }
 
@@ -2491,7 +2491,7 @@ export default class delta extends Exchange {
         //         "success":true
         //     }
         //
-        const result: Dict[] = this.safeList (response, 'result', []);
+        const result: Dict[] = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseTrades (result, market, since, limit);
     }
 
@@ -2545,7 +2545,7 @@ export default class delta extends Exchange {
         //         "success":true
         //     }
         //
-        const result: Dict[] = this.safeList (response, 'result', []);
+        const result: Dict[] = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseLedger (result, currency, since, limit);
     }
 
@@ -2822,7 +2822,7 @@ export default class delta extends Exchange {
         //         "success":true
         //     }
         //
-        const rates: Dict[] = this.safeList (response, 'result', []);
+        const rates: Dict[] = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseFundingRates (rates, symbolsNormalized);
     }
 
@@ -3297,7 +3297,7 @@ export default class delta extends Exchange {
         //         "success": true
         //     }
         //
-        const result: Dict[] = this.safeList (response, 'result', []);
+        const result: Dict[] = Array.isArray (response?.['result']) ? response['result'] : [];
         const settlements = this.parseSettlements (result, market);
         const sorted = this.sortBy (settlements, 'timestamp');
         return this.filterBySymbolSinceLimit (sorted, this.safeString (market, 'symbol'), since, limit);
@@ -3998,7 +3998,7 @@ export default class delta extends Exchange {
         //         "success": true
         //     }
         //
-        const result = this.safeList (response, 'result', []);
+        const result = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseADLRanks (result, symbolsNormalized);
     }
 

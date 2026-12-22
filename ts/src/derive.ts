@@ -571,7 +571,7 @@ export default class derive extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const subaccountIds = this.safeList (result, 'subaccount_ids', []);
+        const subaccountIds = Array.isArray (result?.['subaccount_ids']) ? result['subaccount_ids'] : [];
         const accounts: Account[] = [];
         for (let i = 0; i < subaccountIds.length; i++) {
             const subaccountId = this.safeString (subaccountIds, i);
@@ -650,7 +650,7 @@ export default class derive extends Exchange {
         //         ]
         //     }
         //
-        const currencies = this.safeList (tokenResponse, 'result', []);
+        const currencies = Array.isArray (tokenResponse?.['result']) ? tokenResponse['result'] : [];
         return this.parseCurrencies (currencies);
     }
 
@@ -799,7 +799,7 @@ export default class derive extends Exchange {
             const requestExtended = this.extend (this.extend (request, requestExtension), paramsOmitted); // nested because the csharp base defines extend with two arguments only
             const response = await this.publicPostGetAllInstruments (requestExtended);
             const result = this.safeDict (response, 'result', {});
-            const data = this.safeList (result, 'instruments', []);
+            const data = Array.isArray (result?.['instruments']) ? result['instruments'] : [];
             allInstruments = this.arrayConcat (allInstruments, data);
             const pagination = this.safeDict (result, 'pagination', {});
             const totalCount = this.safeInteger (pagination, 'count', 0); // not named count: that collides with the php builtin the length mapping expands to
@@ -1032,7 +1032,7 @@ export default class derive extends Exchange {
         const stats = this.safeDict (interest, 'stats', {});
         const amount = this.safeString (stats, 'oi');
         let value: Str = undefined;
-        const isOption = this.safeBool (market, 'option', false);
+        const isOption = market?.['option'] === true;
         // for options the mark is the premium, a notional derived from it would be misleading, so only the contract amount is reported there
         if ((market !== undefined) && !isOption) {
             value = Precise.stringMul (amount, this.safeString (interest, 'M'));
@@ -1232,7 +1232,7 @@ export default class derive extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const expiries = this.safeList (result, 'expiries', []);
+        const expiries = Array.isArray (result?.['expiries']) ? result['expiries'] : [];
         const settlements = this.parseSettlements (expiries, undefined);
         const sorted = this.sortBy (settlements, 'timestamp');
         return this.filterBySinceLimit (sorted, since, limit);
@@ -1283,7 +1283,7 @@ export default class derive extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const settlements = this.safeList (result, 'settlements', []);
+        const settlements = Array.isArray (result?.['settlements']) ? result['settlements'] : [];
         const parsed = this.parseSettlements (settlements, market);
         const sorted = this.sortBy (parsed, 'timestamp');
         const symbolResolved = this.safeString (market, 'symbol');
@@ -1546,7 +1546,7 @@ export default class derive extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const data: Dict[] = this.safeList (result, 'trades', []);
+        const data: Dict[] = Array.isArray (result?.['trades']) ? result['trades'] : [];
         return this.parseTrades (data, market, since, limitResolved);
     }
 
@@ -1650,7 +1650,7 @@ export default class derive extends Exchange {
             //         ]
             //     }
             //
-            const indexCandles: Dict[] = this.safeList (indexResponse, 'result', []);
+            const indexCandles: Dict[] = Array.isArray (indexResponse?.['result']) ? indexResponse['result'] : [];
             return this.parseOHLCVs (indexCandles, market, timeframe, since, limit);
         } else {
             request['instrument_name'] = market['id'];
@@ -1672,7 +1672,7 @@ export default class derive extends Exchange {
             //         ]
             //     }
             //
-            const result = this.safeList (response, 'result', []);
+            const result = Array.isArray (response?.['result']) ? response['result'] : [];
             return this.parseOHLCVs (result, market, timeframe, since, limit);
         }
     }
@@ -1823,7 +1823,7 @@ export default class derive extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const data: Dict[] = this.safeList (result, 'funding_rate_history', []);
+        const data: Dict[] = Array.isArray (result?.['funding_rate_history']) ? result['funding_rate_history'] : [];
         const rates: List = [];
         for (let i = 0; i < data.length; i++) {
             const entry = data[i];
@@ -2010,7 +2010,7 @@ export default class derive extends Exchange {
             throw new ArgumentsRequired (this.id + ' createOrder() requires a price argument');
         }
         const [ subaccountId, paramsDeriveSubaccountId ] = this.handleDeriveSubaccountId ('createOrder', params);
-        const test = this.safeBool (paramsDeriveSubaccountId, 'test', false);
+        const test = paramsDeriveSubaccountId?.['test'] === true;
         const reduceOnly = this.safeBool2 (paramsDeriveSubaccountId, 'reduceOnly', 'reduce_only');
         const timeInForce = this.safeStringLower2 (paramsDeriveSubaccountId, 'timeInForce', 'time_in_force');
         const postOnly = this.safeBool (paramsDeriveSubaccountId, 'postOnly');
@@ -2579,7 +2579,7 @@ export default class derive extends Exchange {
                 return [];
             }
         }
-        const orders: Dict[] = this.safeList (data, 'orders', []);
+        const orders: Dict[] = Array.isArray (data?.['orders']) ? data['orders'] : [];
         const parsedOrders = this.parseOrders (orders, market);
         return this.filterBySymbolSinceLimit (parsedOrders, symbol, since, limit) as Order[];
     }
@@ -2650,7 +2650,7 @@ export default class derive extends Exchange {
         if (trigger === true) {
             const triggerResponse: Dict = await this.privatePostGetTriggerOrders (request);
             const triggerResult = this.safeDict (triggerResponse, 'result');
-            return this.safeList (triggerResult, 'orders', []);
+            return Array.isArray (triggerResult?.['orders']) ? triggerResult['orders'] : [];
         }
         const response: Dict = await this.privatePostGetOpenOrders (request);
         //
@@ -2701,7 +2701,7 @@ export default class derive extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'result');
-        return this.safeList (data, 'orders', []);
+        return Array.isArray (data?.['orders']) ? data['orders'] : [];
     }
 
     /**
@@ -2820,7 +2820,7 @@ export default class derive extends Exchange {
         const filled = this.safeString (order, 'filled_amount');
         const fee = this.safeString (order, 'order_fee');
         const orderType = this.safeStringLower (order, 'order_type');
-        const isBid = this.safeBool (order, 'is_bid', false);
+        const isBid = order?.['is_bid'] === true;
         let side = this.safeString (order, 'direction');
         if (side === undefined) {
             if (isBid) {
@@ -2951,7 +2951,7 @@ export default class derive extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const trades: Dict[] = this.safeList (result, 'trades', []);
+        const trades: Dict[] = Array.isArray (result?.['trades']) ? result['trades'] : [];
         return this.parseTrades (trades, market, since, limit, paramsDeriveSubaccountId);
     }
 
@@ -3066,7 +3066,7 @@ export default class derive extends Exchange {
                 return [];
             }
         }
-        const trades: Dict[] = this.safeList (result, 'trades', []);
+        const trades: Dict[] = Array.isArray (result?.['trades']) ? result['trades'] : [];
         return this.parseTrades (trades, market, since, limit, paramsDeriveSubaccountId);
     }
 
@@ -3130,7 +3130,7 @@ export default class derive extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const positions: Dict[] = this.safeList (result, 'positions', []);
+        const positions: Dict[] = Array.isArray (result?.['positions']) ? result['positions'] : [];
         return this.parsePositions (positions, symbols);
     }
 
@@ -3298,7 +3298,7 @@ export default class derive extends Exchange {
                 return [];
             }
         }
-        const events: Dict[] = this.safeList (result, 'events', []);
+        const events: Dict[] = Array.isArray (result?.['events']) ? result['events'] : [];
         return this.parseIncomes (events, market, since, limit);
     }
 
@@ -3604,7 +3604,7 @@ export default class derive extends Exchange {
         //         ]
         //     }
         //
-        const result = this.safeList (response, 'result');
+        const result = Array.isArray (response?.['result']) ? response['result'] : undefined;
         return this.parseBalanceList (result);
     }
 
@@ -3618,7 +3618,7 @@ export default class derive extends Exchange {
         for (let i = 0; i < subaccounts.length; i++) {
             const subaccount = this.safeDict (subaccounts, i);
             usedUsd = Precise.stringSub (usedUsd, Precise.stringAdd (this.safeString (subaccount, 'positions_initial_margin', '0'), this.safeString (subaccount, 'open_orders_margin', '0')));
-            const collaterals: Dict[] = this.safeList (subaccount, 'collaterals', []);
+            const collaterals: Dict[] = Array.isArray (subaccount?.['collaterals']) ? subaccount['collaterals'] : [];
             for (let j = 0; j < collaterals.length; j++) {
                 const balance = this.safeDict (collaterals, j);
                 const code = this.safeCurrencyCode (this.safeString (balance, 'currency'));
@@ -3740,7 +3740,7 @@ export default class derive extends Exchange {
         const result = this.safeDict (response, 'result', {});
         const transferEntry = this.parseTransfer (result, currency);
         const transferOptions = this.safeDict (this.options, 'transfer', {});
-        const fillResponseFromRequest = this.safeBool (transferOptions, 'fillResponseFromRequest', true);
+        const fillResponseFromRequest = transferOptions?.['fillResponseFromRequest'] !== false;
         if (fillResponseFromRequest) {
             // normalized through the int ids: the raw arguments arrive as strings in some languages and as numbers in others
             transferEntry['fromAccount'] = this.numberToString (fromId);
@@ -3821,7 +3821,7 @@ export default class derive extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const transfers = this.safeList (result, 'transfers', []);
+        const transfers = Array.isArray (result?.['transfers']) ? result['transfers'] : [];
         const parsed = [];
         for (let i = 0; i < transfers.length; i++) {
             const transfer = this.extend (this.parseTransfer (this.safeDict (transfers, i, {})), {});
@@ -3892,7 +3892,7 @@ export default class derive extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const rows = this.safeList (result, 'interest_rate_history', []);
+        const rows = Array.isArray (result?.['interest_rate_history']) ? result['interest_rate_history'] : [];
         const rates = [];
         for (let i = 0; i < rows.length; i++) {
             // the base history helper parses without a currency, while the rows carry none, so the rate entries are built here with the requested currency attached
@@ -3961,7 +3961,7 @@ export default class derive extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const events = this.safeList (result, 'events', []);
+        const events = Array.isArray (result?.['events']) ? result['events'] : [];
         const interests = this.parseBorrowInterests (events, undefined);
         const sorted = this.sortBy (interests, 'timestamp');
         return this.filterByCurrencySinceLimit (sorted, code, since, limit);
@@ -4067,7 +4067,7 @@ export default class derive extends Exchange {
         const transaction = this.parseTransaction (result, currency);
         transaction['type'] = 'withdrawal';
         const withdrawOptions = this.safeDict (this.options, 'withdraw', {});
-        const fillResponseFromRequest = this.safeBool (withdrawOptions, 'fillResponseFromRequest', true);
+        const fillResponseFromRequest = withdrawOptions?.['fillResponseFromRequest'] !== false;
         if (fillResponseFromRequest) {
             // the response carries only the operation ids, the known request values fill the rest
             transaction['currency'] = currency['code'];
@@ -4132,7 +4132,7 @@ export default class derive extends Exchange {
         //
         const currency = this.safeCurrency (code);
         const result = this.safeDict (response, 'result', {});
-        const deposits: Dict[] = this.safeList (result, 'deposits', []);
+        const deposits: Dict[] = Array.isArray (result?.['deposits']) ? result['deposits'] : [];
         return this.parseTransactions (deposits, currency, since, limit, paramsDeriveSubaccountId);
     }
 
@@ -4185,7 +4185,7 @@ export default class derive extends Exchange {
         //
         const currency = this.safeCurrency (code);
         const result = this.safeDict (response, 'result', {});
-        const withdrawals: Dict[] = this.safeList (result, 'withdrawals', []);
+        const withdrawals: Dict[] = Array.isArray (result?.['withdrawals']) ? result['withdrawals'] : [];
         return this.parseTransactions (withdrawals, currency, since, limit, paramsDeriveSubaccountId);
     }
 

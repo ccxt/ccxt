@@ -639,7 +639,7 @@ export default class bitvavo extends Exchange {
         const code = this.safeCurrencyCode (id);
         const isFiat = this.inArray (code, fiatCurrencies);
         const networks: Dict = {};
-        const networksArray = this.safeList (rawCurrency, 'networks', []);
+        const networksArray = Array.isArray (rawCurrency?.['networks']) ? rawCurrency['networks'] : [];
         const deposit = this.safeString (rawCurrency, 'depositStatus') === 'OK';
         const withdrawal = this.safeString (rawCurrency, 'withdrawalStatus') === 'OK';
         const active = deposit && withdrawal;
@@ -1260,7 +1260,7 @@ export default class bitvavo extends Exchange {
         //         "maxItems": 0
         //     }
         //
-        const accounts = this.safeList (response, 'items', []);
+        const accounts = Array.isArray (response?.['items']) ? response['items'] : [];
         return this.parseAccounts (accounts);
     }
 
@@ -1384,7 +1384,7 @@ export default class bitvavo extends Exchange {
         //         "limit": 25
         //     }
         //
-        const items: Dict[] = this.safeList (response, 'items', []);
+        const items: Dict[] = Array.isArray (response?.['items']) ? response['items'] : [];
         return this.parseTransfers (items, currency, since, limit);
     }
 
@@ -2144,7 +2144,7 @@ export default class bitvavo extends Exchange {
                 'currency': feeCurrencyCode,
             };
         }
-        const rawTrades = this.safeList (order, 'fills', []);
+        const rawTrades = Array.isArray (order?.['fills']) ? order['fills'] : [];
         const timeInForce = this.safeString (order, 'timeInForce');
         const postOnly = this.safeBool (order, 'postOnly');
         // https://github.com/ccxt/ccxt/issues/8489
@@ -2293,7 +2293,7 @@ export default class bitvavo extends Exchange {
         //         "maxItems": 100
         //     }
         //
-        const items: Dict[] = this.safeList (response, 'items', []);
+        const items: Dict[] = Array.isArray (response?.['items']) ? response['items'] : [];
         return this.parseLedger (items, currency, since, limit);
     }
 
@@ -2640,7 +2640,7 @@ export default class bitvavo extends Exchange {
             },
             'networks': {},
         };
-        const networks = this.safeList (fee, 'networks');
+        const networks = Array.isArray (fee?.['networks']) ? fee['networks'] : undefined;
         let networkId = this.safeString (networks, 0); // Bitvavo currently only supports one network per currency
         const currencyCode = this.safeString (currency, 'code');
         if (networkId === 'Mainnet') {

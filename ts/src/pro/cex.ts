@@ -248,7 +248,7 @@ export default class cex extends cexRest {
 
     handleTradesInner (client: Client, message: Dict): void {
         // elements are 'side:ts:amount:price:id' strings (history) or lists (history-update), never dicts
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const symbol = this.safeString (this.options['watchTrades'], 'symbol');
         if (symbol === undefined) {
             return;
@@ -431,7 +431,7 @@ export default class cex extends cexRest {
         //        "priceChangePercentage": "0.23",
         //        "pair": ["BTC", "USDT"]
         //    }
-        const pair = this.safeList (ticker, 'pair', []);
+        const pair = Array.isArray (ticker?.['pair']) ? ticker['pair'] : [];
         let baseId = this.safeString (ticker, 'symbol1');
         if (baseId === undefined) {
             baseId = this.safeString (pair, 0);
@@ -809,7 +809,7 @@ export default class cex extends cexRest {
         }
         const orderUpdate: Dict = {};
         orderUpdate['remaining'] = remains;
-        const canceled = this.safeBool (data, 'cancel', false);
+        const canceled = data?.['cancel'] === true;
         if (canceled) {
             orderUpdate['status'] = 'canceled';
         }
@@ -907,7 +907,7 @@ export default class cex extends cexRest {
         if (isTransaction) {
             timestamp = this.parse8601 (time);
         }
-        const canceled = this.safeBool (order, 'cancel', false);
+        const canceled = order?.['cancel'] === true;
         let status = 'open';
         if (canceled) {
             status = 'canceled';
@@ -980,7 +980,7 @@ export default class cex extends cexRest {
         //     }
         //
         const symbol = this.safeString (message, 'oid', ''); // symbol is set as requestId in watchOrders
-        const rawOrders: Dict[] = this.safeList (message, 'data', []);
+        const rawOrders: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         if (this.orders === undefined) {
             const limit = this.safeInteger (this.options, 'ordersLimit', 1000);
             this.orders = new ArrayCacheBySymbolById (limit);
@@ -1128,8 +1128,8 @@ export default class cex extends cexRest {
             const nonce = this.safeInteger (storedOrderBook, 'nonce');
             if ((nonce !== undefined) && (incrementalId === nonce + 1)) {
                 const timestamp = this.safeInteger (data, 'time');
-                const asks = this.safeList (data, 'asks', []);
-                const bids = this.safeList (data, 'bids', []);
+                const asks = Array.isArray (data?.['asks']) ? data['asks'] : [];
+                const bids = Array.isArray (data?.['bids']) ? data['bids'] : [];
                 this.handleDeltas (storedOrderBook['asks'], asks);
                 this.handleDeltas (storedOrderBook['bids'], bids);
                 storedOrderBook['timestamp'] = timestamp;
@@ -1239,7 +1239,7 @@ export default class cex extends cexRest {
         }
         const symbol = base + '/' + quote;
         const market = this.safeMarket (symbol);
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const candles: OHLCV[] = [];
         const sorted = this.sortBy (data, 0);
         for (let i = 0; i < sorted.length; i++) {
@@ -1303,7 +1303,7 @@ export default class cex extends cexRest {
         //         "pair": "BTC:USD"
         //     }
         //
-        const data: Dict[] = this.safeList (message, 'data', []);
+        const data: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         const pair = this.safeString (message, 'pair');
         const symbol = this.pairToSymbol (pair);
         if (symbol === '') {
@@ -1572,7 +1572,7 @@ export default class cex extends cexRest {
         //    "ok": "ok"
         //    }
         //
-        const data = this.safeList (message, 'data');
+        const data = Array.isArray (message?.['data']) ? message['data'] : undefined;
         const messageHash = this.safeString (message, 'oid');
         client.resolve (data, messageHash);
     }

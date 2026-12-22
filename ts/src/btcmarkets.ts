@@ -1096,8 +1096,8 @@ export default class btcmarkets extends Exchange {
         //        ]
         //    }
         //
-        const cancelOrders = this.safeList (response, 'cancelOrders', []);
-        const unprocessedRequests = this.safeList (response, 'unprocessedRequests', []);
+        const cancelOrders = Array.isArray (response?.['cancelOrders']) ? response['cancelOrders'] : [];
+        const unprocessedRequests = Array.isArray (response?.['unprocessedRequests']) ? response['unprocessedRequests'] : [];
         const orders = this.arrayConcat (cancelOrders, unprocessedRequests);
         return this.parseOrders (orders);
     }

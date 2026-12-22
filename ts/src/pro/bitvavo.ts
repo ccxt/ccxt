@@ -178,7 +178,7 @@ export default class bitvavo extends bitvavoRest {
         //
         this.handleBidAsk (client, message);
         const event = this.safeString (message, 'event');
-        const tickers: Dict[] = this.safeList (message, 'data', []);
+        const tickers: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         const result: List = [];
         for (let i = 0; i < tickers.length; i++) {
             const marketId = this.safeString (tickers[i], 'market');
@@ -216,7 +216,7 @@ export default class bitvavo extends bitvavoRest {
 
     handleBidAsk (client: Client, message: Dict): void {
         const event = 'bidask';
-        const tickers: Dict[] = this.safeList (message, 'data', []);
+        const tickers: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         const result: List = [];
         for (let i = 0; i < tickers.length; i++) {
             const ticker = this.parseWsBidAsk (this.safeDict (tickers, i, {}));
@@ -439,7 +439,7 @@ export default class bitvavo extends bitvavoRest {
         //        ]
         //    }
         //
-        const response = this.safeList (message, 'response');
+        const response = Array.isArray (message?.['response']) ? message['response'] : undefined;
         const ohlcv = this.parseOHLCVs (response, undefined, undefined, undefined);
         const messageHash = this.safeString (message, 'requestId');
         client.resolve (ohlcv, messageHash);
@@ -471,7 +471,7 @@ export default class bitvavo extends bitvavoRest {
         // use a reverse lookup in a static map instead
         const timeframe = this.findTimeframe (interval);
         const messageHash = name + '@' + this.safeString (message, 'market', '') + '_' + interval;
-        const candles = this.safeList (message, 'candle', []);
+        const candles = Array.isArray (message?.['candle']) ? message['candle'] : [];
         if (timeframe === undefined) {
             return;
         }
@@ -1198,7 +1198,7 @@ export default class bitvavo extends bitvavoRest {
         //    }
         //
         // const action = this.safeString (message, 'action');
-        const response = this.safeList (message, 'response');
+        const response = Array.isArray (message?.['response']) ? message['response'] : undefined;
         // const firstRawOrder = this.safeValue (response, 0, {});
         // const marketId = this.safeString (firstRawOrder, 'market');
         const orders = this.parseOrders (response);
@@ -1349,7 +1349,7 @@ export default class bitvavo extends bitvavoRest {
         //
         //
         // const action = this.safeString (message, 'action');
-        const response = this.safeList (message, 'response', []);
+        const response = Array.isArray (message?.['response']) ? message['response'] : [];
         // const marketId = this.safeString (firstRawTrade, 'market');
         const trades = this.parseTrades (response, undefined, undefined, undefined);
         // const messageHash = this.buildMessageHash (action, { 'market': marketId });
@@ -1437,7 +1437,7 @@ export default class bitvavo extends bitvavoRest {
         //
         // const action = this.safeString (message, 'action');
         // const messageHash = this.buildMessageHash (action, message);
-        const response = this.safeList (message, 'response', []);
+        const response = Array.isArray (message?.['response']) ? message['response'] : [];
         const messageHash = this.safeString (message, 'requestId');
         const withdrawals = this.parseTransactions (response, undefined, undefined, undefined, { 'type': 'withdrawal' });
         client.resolve (withdrawals, messageHash);
@@ -1502,7 +1502,7 @@ export default class bitvavo extends bitvavoRest {
         //        ]
         //    }
         //
-        const response = this.safeList (message, 'response', []);
+        const response = Array.isArray (message?.['response']) ? message['response'] : [];
         const deposits = this.parseTransactions (response, undefined, undefined, undefined, { 'type': 'deposit' });
         const messageHash = this.safeString (message, 'requestId');
         client.resolve (deposits, messageHash);
@@ -1573,7 +1573,7 @@ export default class bitvavo extends bitvavoRest {
         //    }
         //
         const messageHash = this.safeString (message, 'requestId');
-        const response = this.safeList (message, 'response', []);
+        const response = Array.isArray (message?.['response']) ? message['response'] : [];
         const currencies = this.parseCurrencies (response);
         client.resolve (currencies, messageHash);
     }
@@ -1627,7 +1627,7 @@ export default class bitvavo extends bitvavoRest {
         //    }
         //
         const messageHash = this.safeString (message, 'requestId');
-        const response = this.safeList (message, 'response', []);
+        const response = Array.isArray (message?.['response']) ? message['response'] : [];
         const balance = this.parseBalanceList (response);
         client.resolve (balance, messageHash);
     }
@@ -1687,7 +1687,7 @@ export default class bitvavo extends bitvavoRest {
         //        ]
         //    }
         //
-        const response = this.safeList (message, 'response', []);
+        const response = Array.isArray (message?.['response']) ? message['response'] : [];
         const markets = this.parseMarkets (response);
         const messageHash = this.safeString (message, 'requestId');
         client.resolve (markets, messageHash);
@@ -1792,7 +1792,7 @@ export default class bitvavo extends bitvavoRest {
         //     }
         //
         const subscriptions = this.safeDict (message, 'subscriptions', {});
-        const marketIds = this.safeList (subscriptions, 'book');
+        const marketIds = Array.isArray (subscriptions?.['book']) ? subscriptions['book'] : undefined;
         if (marketIds !== undefined) {
             this.handleOrderBookSubscriptions (client, message, marketIds);
         }
@@ -1830,7 +1830,7 @@ export default class bitvavo extends bitvavoRest {
         //     }
         //
         const messageHash = 'authenticated';
-        const authenticated = this.safeBool (message, 'authenticated', false);
+        const authenticated = message?.['authenticated'] === true;
         if (authenticated) {
             // we resolve the future here permanently so authentication only happens once
             if (messageHash in client.futures) {

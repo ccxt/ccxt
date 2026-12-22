@@ -1430,7 +1430,7 @@ export default class htx extends Exchange {
         //         "success":true
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const first = this.safeDict (data, 0, {});
         return this.parseTradingFee (first, market);
     }
@@ -1685,7 +1685,7 @@ export default class htx extends Exchange {
         //         "ts":1640736207263
         //     }
         //
-        const markets: Dict[] = this.safeList (response, 'data', []);
+        const markets: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const numMarkets = markets.length;
         if (numMarkets < 1) {
             throw new OperationFailed (this.id + ' fetchMarkets() returned an empty response: ' + this.json (response));
@@ -1934,7 +1934,7 @@ export default class htx extends Exchange {
             }
             const marketBase: string = this.safeString (market, 'base', '');
             const marketQuote: string = this.safeString (market, 'quote', '');
-            const marketLinear: boolean = this.safeBool (market, 'linear', false);
+            const marketLinear: boolean = market?.['linear'] === true;
             const marketSymbol: string = this.safeString (market, 'symbol', '');
             // see comment on formats a bit above
             let constructedId: string = marketBase + '_' + contractSuffix;
@@ -2031,9 +2031,9 @@ export default class htx extends Exchange {
         const baseVolume = this.safeString (ticker, 'amount');
         let quoteVolume = this.safeString (ticker, 'vol');
         const marketResolved = this.safeDict (this.markets, symbol, market);
-        if (this.safeBool (marketResolved, 'contract', false)) {
+        if (marketResolved?.['contract'] === true) {
             // contract tickers count 'vol' in contracts
-            if (this.safeBool (marketResolved, 'linear', false)) {
+            if (marketResolved?.['linear'] === true) {
                 quoteVolume = this.safeString (ticker, 'trade_turnover');
             } else {
                 quoteVolume = Precise.stringMul (quoteVolume, this.safeString (marketResolved, 'contractSize'));
@@ -2288,7 +2288,7 @@ export default class htx extends Exchange {
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchLastPrices', market, paramsSubType);
         const response: Dict = await this.fetchLastPricesResponse (type, subType, paramsMarketType);
         const tick = this.safeDict (response, 'tick', {});
-        const data: Dict[] = this.safeList (tick, 'data', []);
+        const data: Dict[] = Array.isArray (tick?.['data']) ? tick['data'] : [];
         return this.parseLastPrices (data, symbolsNormalized);
     }
 
@@ -2711,7 +2711,7 @@ export default class htx extends Exchange {
             'order-id': id,
         };
         const response = await this.spotPrivateGetV1OrderOrdersOrderIdMatchresults (this.extend (request, params));
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTrades (data, undefined, since, limit);
     }
 
@@ -2742,7 +2742,7 @@ export default class htx extends Exchange {
             market = this.market (symbol);
         }
         const response: NullableDict = await this.fetchMyTradesResponse (market, since, limit, paramsPaginate);
-        let trades = this.safeList (response, 'data');
+        let trades = Array.isArray (response?.['data']) ? response['data'] : undefined;
         if (trades === undefined) {
             trades = this.safeList (this.safeDict (response, 'data'), 'trades', []);
         }
@@ -2936,7 +2936,7 @@ export default class htx extends Exchange {
         }
         const market = this.market (symbol);
         const response: NullableDict = await this.fetchTradesResponse (market, limit, params);
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         let result: List = [];
         for (let i = 0; i < data.length; i++) {
             const trades: Dict[] = this.safeList (data[i], 'data', []);
@@ -3095,7 +3095,7 @@ export default class htx extends Exchange {
             }
         }
         const response: NullableDict = await this.fetchOHLCVResponse (market, request, priceType, since, untilSeconds, limit, paramsUntil);
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOHLCVs (data, market, timeframe, since, rangeLimit);
     }
 
@@ -3207,7 +3207,7 @@ export default class htx extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'data');
+        const data = Array.isArray (response?.['data']) ? response['data'] : undefined;
         return this.parseAccounts (data);
     }
 
@@ -3321,7 +3321,7 @@ export default class htx extends Exchange {
         //        ]
         //    }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         this.options['networkNamesByChainIds'] = {};
         this.options['networkChainIdsByNames'] = {};
         return this.parseCurrencies (data);
@@ -3346,7 +3346,7 @@ export default class htx extends Exchange {
             chainIdsByNames[code] = {};
             this.options['networkChainIdsByNames'] = chainIdsByNames;
         }
-        const chains: Dict[] = this.safeList (rawCurrency, 'chains', []);
+        const chains: Dict[] = Array.isArray (rawCurrency?.['chains']) ? rawCurrency['chains'] : [];
         const networks: Dict = {};
         for (let j = 0; j < chains.length; j++) {
             const chainEntry = chains[j];
@@ -3660,10 +3660,10 @@ export default class htx extends Exchange {
         //     }
         //
         let result: Dict = { 'info': response };
-        const dataRows: Dict[] = this.safeList (response, 'data', []);
+        const dataRows: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const data = this.safeDict (response, 'data');
         if (linearBalance) {
-            const details: Dict[] = this.safeList (data, 'details', []);
+            const details: Dict[] = Array.isArray (data?.['details']) ? data['details'] : [];
             for (let i = 0; i < details.length; i++) {
                 const balance = this.safeDict (details, i);
                 const currencyId = this.safeString (balance, 'currency');
@@ -3680,7 +3680,7 @@ export default class htx extends Exchange {
             if (isolated) {
                 for (let i = 0; i < dataRows.length; i++) {
                     const entry = this.safeDict (dataRows, i);
-                    const balances: Dict[] = this.safeList (entry, 'list', []);
+                    const balances: Dict[] = Array.isArray (entry?.['list']) ? entry['list'] : [];
                     const subResult: Dict = {};
                     for (let j = 0; j < balances.length; j++) {
                         const balance = balances[j];
@@ -3698,7 +3698,7 @@ export default class htx extends Exchange {
                 }
                 result = this.safeBalance (result);
             } else {
-                const balances: Dict[] = this.safeList (data, 'list', []);
+                const balances: Dict[] = Array.isArray (data?.['list']) ? data['list'] : [];
                 for (let i = 0; i < balances.length; i++) {
                     const balance = balances[i];
                     const currencyId = this.safeString (balance, 'currency');
@@ -3789,10 +3789,10 @@ export default class htx extends Exchange {
             }
         } else {
             const trigger = this.safeBool2 (paramsMarketType, 'stop', 'trigger');
-            const stopLossTakeProfit = this.safeBool (paramsMarketType, 'stopLossTakeProfit', false);
-            const stopLoss = this.safeBool (paramsMarketType, 'stopLoss', false);
-            const takeProfit = this.safeBool (paramsMarketType, 'takeProfit', false);
-            const trailing = this.safeBool (paramsMarketType, 'trailing', false);
+            const stopLossTakeProfit = paramsMarketType?.['stopLossTakeProfit'] === true;
+            const stopLoss = paramsMarketType?.['stopLoss'] === true;
+            const takeProfit = paramsMarketType?.['takeProfit'] === true;
+            const trailing = paramsMarketType?.['trailing'] === true;
             const isAlgo = ((trigger === true) || stopLoss || takeProfit || stopLossTakeProfit || trailing);
             const paramsOmitted: Dict = this.omit (paramsMarketType, [ 'stop', 'stopLossTakeProfit', 'trailing', 'trigger', 'stopLoss', 'takeProfit' ]);
             const clientOrderId = this.safeStringN (paramsOmitted, [ 'client_order_id', 'clientOrderId', 'algo_client_order_id' ]);
@@ -3810,7 +3810,7 @@ export default class htx extends Exchange {
                     request['client_order_id'] = clientOrderId;
                 }
             }
-            if (this.safeBool (market, 'linear', false)) {
+            if (market?.['linear'] === true) {
                 if (isAlgo) {
                     if (trigger === true) {
                         request['type'] = 'trigger';
@@ -3833,7 +3833,7 @@ export default class htx extends Exchange {
                     request['margin_mode'] = marginMode;
                     return await this.contractPrivateGetV5TradeOrder (this.extend (request, paramsMarginMode));
                 }
-            } else if (this.safeBool (market, 'inverse', false)) {
+            } else if (market?.['inverse'] === true) {
                 if (marketType === 'future') {
                     request['symbol'] = this.safeString (market, 'settleId');
                     return await this.contractPrivatePostApiV1ContractOrderInfo (this.extend (request, paramsClientOrderId));
@@ -4030,7 +4030,7 @@ export default class htx extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOrders (data, market, since, limit);
     }
 
@@ -4055,7 +4055,7 @@ export default class htx extends Exchange {
     }
 
     parseOrdersResponse (response: NullableDict, market: Market, since: Int, limit: Int): Order[] {
-        let orders = this.safeList (response, 'data');
+        let orders = Array.isArray (response?.['data']) ? response['data'] : undefined;
         if (orders === undefined) {
             orders = this.safeList (this.safeDict (response, 'data'), 'orders', []);
         }
@@ -4066,10 +4066,10 @@ export default class htx extends Exchange {
         let request: Dict = {};
         let paramsUntil: NullableDict = undefined;
         const trigger = this.safeBool2 (params, 'stop', 'trigger');
-        const stopLossTakeProfit = this.safeBool (params, 'stopLossTakeProfit', false);
-        const stopLoss = this.safeBool (params, 'stopLoss', false);
-        const takeProfit = this.safeBool (params, 'takeProfit', false);
-        const trailing = this.safeBool (params, 'trailing', false);
+        const stopLossTakeProfit = params?.['stopLossTakeProfit'] === true;
+        const stopLoss = params?.['stopLoss'] === true;
+        const takeProfit = params?.['takeProfit'] === true;
+        const trailing = params?.['trailing'] === true;
         const isAlgo = ((trigger === true) || stopLoss || takeProfit || stopLossTakeProfit || (trailing));
         const paramsOmitted: Dict = this.omit (params, [ 'stop', 'stopLossTakeProfit', 'trailing', 'trigger', 'stopLoss', 'takeProfit' ]);
         if (since !== undefined) {
@@ -4215,10 +4215,10 @@ export default class htx extends Exchange {
         const market = this.market (symbol);
         if (market['linear']) {
             const trigger = this.safeBool2 (params, 'stop', 'trigger');
-            const stopLossTakeProfit = this.safeBool (params, 'stopLossTakeProfit', false);
-            const stopLoss = this.safeBool (params, 'stopLoss', false);
-            const takeProfit = this.safeBool (params, 'takeProfit', false);
-            const trailing = this.safeBool (params, 'trailing', false);
+            const stopLossTakeProfit = params?.['stopLossTakeProfit'] === true;
+            const stopLoss = params?.['stopLoss'] === true;
+            const takeProfit = params?.['takeProfit'] === true;
+            const trailing = params?.['trailing'] === true;
             const isAlgo = ((trigger === true) || stopLoss || takeProfit || stopLossTakeProfit || (trailing));
             if (isAlgo) {
                 request['states'] = 'effective';
@@ -4311,12 +4311,12 @@ export default class htx extends Exchange {
                 throw new ArgumentsRequired (this.id + ' fetchCanceledOrders() requires a symbol argument for ' + marketType + ' orders');
             }
             const request: Dict = {};
-            if (this.safeBool (market, 'linear', false)) {
+            if (market?.['linear'] === true) {
                 const trigger = this.safeBool2 (paramsMarketType, 'stop', 'trigger');
-                const stopLossTakeProfit = this.safeBool (paramsMarketType, 'stopLossTakeProfit', false);
-                const stopLoss = this.safeBool (paramsMarketType, 'stopLoss', false);
-                const takeProfit = this.safeBool (paramsMarketType, 'takeProfit', false);
-                const trailing = this.safeBool (paramsMarketType, 'trailing', false);
+                const stopLossTakeProfit = paramsMarketType?.['stopLossTakeProfit'] === true;
+                const stopLoss = paramsMarketType?.['stopLoss'] === true;
+                const takeProfit = paramsMarketType?.['takeProfit'] === true;
+                const trailing = paramsMarketType?.['trailing'] === true;
                 const isAlgo = ((trigger === true) || stopLoss || takeProfit || stopLossTakeProfit || (trailing));
                 if (isAlgo) {
                     request['states'] = 'canceled';
@@ -4441,10 +4441,10 @@ export default class htx extends Exchange {
                 }
             }
             const trigger = this.safeBool2 (paramsSubType, 'stop', 'trigger');
-            const stopLossTakeProfit = this.safeBool (paramsSubType, 'stopLossTakeProfit', false);
-            const stopLoss = this.safeBool (paramsSubType, 'stopLoss', false);
-            const takeProfit = this.safeBool (paramsSubType, 'takeProfit', false);
-            const trailing = this.safeBool (paramsSubType, 'trailing', false);
+            const stopLossTakeProfit = paramsSubType?.['stopLossTakeProfit'] === true;
+            const stopLoss = paramsSubType?.['stopLoss'] === true;
+            const takeProfit = paramsSubType?.['takeProfit'] === true;
+            const trailing = paramsSubType?.['trailing'] === true;
             const paramsOmitted: Dict = this.omit (paramsSubType, [ 'stop', 'stopLossTakeProfit', 'trailing', 'trigger', 'stopLoss', 'takeProfit' ]);
             if (isLinear) {
                 if ((trigger === true) || (trailing) || stopLossTakeProfit || stopLoss || takeProfit) {
@@ -5048,7 +5048,7 @@ export default class htx extends Exchange {
             };
         }
         const average = this.safeString (order, 'trade_avg_price');
-        const trades = this.safeList (order, 'trades');
+        const trades = Array.isArray (order?.['trades']) ? order['trades'] : undefined;
         let reduceOnly: Bool = undefined;
         if (isLinearOrder) {
             reduceOnly = this.safeBool (order, 'reduce_only');
@@ -5315,7 +5315,7 @@ export default class htx extends Exchange {
         let query: Dict = paramsSubType;
         const isLinear = (subType === 'linear');
         const reduceOnly = this.safeBool2 (query, 'reduceOnly', 'reduce_only', false);
-        const hedged = this.safeBool (query, 'hedged', false);
+        const hedged = query?.['hedged'] === true;
         const timeInForce = this.safeStringLower2 (query, 'timeInForce', 'time_in_force', 'gtc');
         if (isLinear) {
             const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('createOrder', query, 'cross');
@@ -5611,7 +5611,7 @@ export default class htx extends Exchange {
         let result: NullableDict = undefined;
         if (market['linear']) {
             if (isTrigger || isTrailingPercentOrder || isTpsl) {
-                const data = this.safeList (response, 'data', []);
+                const data = Array.isArray (response?.['data']) ? response['data'] : [];
                 result = this.safeDict (data, 0, {});
             } else {
                 result = this.safeDict (response, 'data', {});
@@ -5790,16 +5790,16 @@ export default class htx extends Exchange {
         //
         //
         let result: NullableList = undefined;
-        if (this.safeBool (market, 'spot', false)) {
-            result = this.safeList (response, 'data', []);
+        if (market?.['spot'] === true) {
+            result = Array.isArray (response?.['data']) ? response['data'] : [];
         } else {
-            const data = this.safeList (response, 'data');
+            const data = Array.isArray (response?.['data']) ? response['data'] : undefined;
             if (data !== undefined) {
                 result = data;
             } else {
                 const batchData = this.safeDict (response, 'data', {});
-                const success = this.safeList (batchData, 'success', []);
-                const errors = this.safeList (batchData, 'errors', []);
+                const success = Array.isArray (batchData?.['success']) ? batchData['success'] : [];
+                const errors = Array.isArray (batchData?.['errors']) ? batchData['errors'] : [];
                 result = this.arrayConcat (success, errors);
             }
         }
@@ -5807,17 +5807,17 @@ export default class htx extends Exchange {
     }
 
     async createOrdersResponse (market: Market, ordersRequests: List): Promise<NullableDict> {
-        if (this.safeBool (market, 'spot', false)) {
+        if (market?.['spot'] === true) {
             return await this.privatePostOrderBatchOrders (ordersRequests);
         }
-        if (this.safeBool (market, 'linear', false)) {
+        if (market?.['linear'] === true) {
             return await this.contractPrivatePostV5TradeBatchOrders (ordersRequests);
         }
-        if (this.safeBool (market, 'inverse', false)) {
+        if (market?.['inverse'] === true) {
             const request: Dict = { 'orders_data': ordersRequests };
-            if (this.safeBool (market, 'swap', false)) {
+            if (market?.['swap'] === true) {
                 return await this.contractPrivatePostSwapApiV1SwapBatchorder (request);
-            } else if (this.safeBool (market, 'future', false)) {
+            } else if (market?.['future'] === true) {
                 return await this.contractPrivatePostApiV1ContractBatchorder (request);
             }
         }
@@ -5853,12 +5853,12 @@ export default class htx extends Exchange {
         const isLinear = (subType === 'linear');
         const trigger = this.safeBool2 (paramsSubType, 'stop', 'trigger');
         const stopLossTakeProfit = this.safeBoolN (paramsSubType, [ 'stopLossTakeProfit', 'stopLoss', 'takeProfit' ]);
-        const trailing = this.safeBool (paramsSubType, 'trailing', false);
+        const trailing = paramsSubType?.['trailing'] === true;
         const response: NullableDict = await this.cancelOrderResponse (id, market, marketType, isLinear, trigger, stopLossTakeProfit, trailing, paramsSubType);
         let result: NullableDict = undefined;
         if (isLinear) {
             if ((trigger === true) || (stopLossTakeProfit === true) || (trailing)) {
-                const data = this.safeList (response, 'data', []);
+                const data = Array.isArray (response?.['data']) ? response['data'] : [];
                 result = this.safeDict (data, 0, {});
             } else {
                 result = this.safeDict (response, 'data', {});
@@ -6032,9 +6032,9 @@ export default class htx extends Exchange {
         }
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('cancelOrders', market, params);
         const trigger = this.safeBool2 (paramsMarketType, 'stop', 'trigger');
-        const stopLossTakeProfit = this.safeBool (paramsMarketType, 'stopLossTakeProfit', false);
+        const stopLossTakeProfit = paramsMarketType?.['stopLossTakeProfit'] === true;
         const response: NullableDict = await this.cancelOrdersResponse (ids, market, marketType, trigger, stopLossTakeProfit, paramsMarketType);
-        if ((this.safeBool (market, 'linear', false)) && (trigger !== true) && !stopLossTakeProfit) {
+        if ((market?.['linear'] === true) && (trigger !== true) && !stopLossTakeProfit) {
             return this.parseCancelOrders (response);
         }
         const data = this.safeDict (response, 'data');
@@ -6253,7 +6253,7 @@ export default class htx extends Exchange {
             }
         }
         const failed: Dict[] = this.safeList2 (orders, 'errors', 'failed', []);
-        const data: Dict[] = this.safeList (orders, 'data', []);
+        const data: Dict[] = Array.isArray (orders?.['data']) ? orders['data'] : [];
         const result: Order[] = [];
         for (let i = 0; i < data.length; i++) {
             const order = data[i];
@@ -6344,15 +6344,15 @@ export default class htx extends Exchange {
             if (symbol === undefined) {
                 throw new ArgumentsRequired (this.id + ' cancelAllOrders() requires a symbol argument');
             }
-            if (this.safeBool (market, 'future', false)) {
+            if (market?.['future'] === true) {
                 request['symbol'] = this.safeString (market, 'settleId');
             }
             request['contract_code'] = this.safeString (market, 'id');
             const trigger = this.safeBool2 (paramsMarketType, 'stop', 'trigger');
-            const stopLossTakeProfit = this.safeBool (paramsMarketType, 'stopLossTakeProfit', false);
-            const trailing = this.safeBool (paramsMarketType, 'trailing', false);
+            const stopLossTakeProfit = paramsMarketType?.['stopLossTakeProfit'] === true;
+            const trailing = paramsMarketType?.['trailing'] === true;
             const paramsOmitted: Dict = this.omit (paramsMarketType, [ 'stop', 'stopLossTakeProfit', 'trailing', 'trigger' ]);
-            if (this.safeBool (market, 'linear', false)) {
+            if (market?.['linear'] === true) {
                 const response: Dict = await this.contractPrivatePostV5TradeCancelAllOrders (this.extend (request, paramsOmitted));
                 //
                 //     {
@@ -6374,7 +6374,7 @@ export default class htx extends Exchange {
                 }
                 return this.parseCancelOrders (this.safeDict (response, 'data'));
             }
-            if (!this.safeBool (market, 'inverse', false)) {
+            if (market?.['inverse'] !== true) {
                 throw new NotSupported (this.id + ' cancelAllOrders() does not support ' + marketType + ' markets');
             }
             const query: Dict = this.extend (request, paramsOmitted);
@@ -6395,7 +6395,7 @@ export default class htx extends Exchange {
     }
 
     async cancelAllInverseOrdersResponse (market: Market, trigger: Bool, stopLossTakeProfit: boolean, trailing: boolean, query: Dict): Promise<NullableDict> {
-        if (this.safeBool (market, 'swap', false)) {
+        if (market?.['swap'] === true) {
             if (trigger === true) {
                 return await this.contractPrivatePostSwapApiV1SwapTriggerCancelall (query);
             } else if (stopLossTakeProfit) {
@@ -6404,7 +6404,7 @@ export default class htx extends Exchange {
                 return await this.contractPrivatePostSwapApiV1SwapTrackCancelall (query);
             }
             return await this.contractPrivatePostSwapApiV1SwapCancelall (query);
-        } else if (this.safeBool (market, 'future', false)) {
+        } else if (market?.['future'] === true) {
             if (trigger === true) {
                 return await this.contractPrivatePostApiV1ContractTriggerCancelall (query);
             } else if (stopLossTakeProfit) {
@@ -6509,7 +6509,7 @@ export default class htx extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const parsed = this.parseDepositAddresses (data, [ currency['code'] ], false);
         return this.indexBy (parsed, 'network') as DepositAddresses;
     }
@@ -6557,7 +6557,7 @@ export default class htx extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const allAddresses: Dict[] = this.parseDepositAddresses (data, [ currency['code'] ], false);
         const addresses: List = [];
         for (let i = 0; i < allAddresses.length; i++) {
@@ -6627,7 +6627,7 @@ export default class htx extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTransactions (data, currency, since, limitValue);
     }
 
@@ -6685,7 +6685,7 @@ export default class htx extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTransactions (data, currency, since, limitValue);
     }
 
@@ -6848,7 +6848,7 @@ export default class htx extends Exchange {
         }
         let amountValue = this.parseNumber (amountPrecision);
         const withdrawOptions: Dict = this.options['withdraw'];
-        const includeFee = this.safeBool (withdrawOptions, 'includeFee', false);
+        const includeFee = withdrawOptions?.['includeFee'] === true;
         let paramsFee: Dict = paramsNetwork;
         if (includeFee) {
             paramsFee = this.omit (paramsNetwork, 'fee');
@@ -7111,7 +7111,7 @@ export default class htx extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTransfers (data, currency, since, limit);
     }
 
@@ -7157,7 +7157,7 @@ export default class htx extends Exchange {
         //     ]
         // }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseIsolatedBorrowRates (data);
     }
 
@@ -7187,7 +7187,7 @@ export default class htx extends Exchange {
         //
         const marketId = this.safeString (info, 'symbol');
         const symbol = this.safeSymbol (marketId, market);
-        const currencies = this.safeList (info, 'currencies', []);
+        const currencies = Array.isArray (info?.['currencies']) ? info['currencies'] : [];
         const baseData = this.safeDict (currencies, 0);
         const quoteData = this.safeDict (currencies, 1);
         const baseId = this.safeString (baseData, 'currency');
@@ -7279,7 +7279,7 @@ export default class htx extends Exchange {
             //
             const data = this.safeDict (response, 'data', {});
             const cursor = this.safeString (data, 'current_page');
-            const result: Dict[] = this.safeList (data, 'data', []);
+            const result: Dict[] = Array.isArray (data?.['data']) ? data['data'] : [];
             for (let i = 0; i < result.length; i++) {
                 const entry = this.extend (result[i], { 'current_page': cursor });
                 const marketId = this.safeString (entry, 'contract_code');
@@ -7311,7 +7311,7 @@ export default class htx extends Exchange {
             //         "ts": 1781254621720
             //     }
             //
-            const linearRates: Dict[] = this.safeList (response, 'data', []);
+            const linearRates: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
             for (let i = 0; i < linearRates.length; i++) {
                 const entry = linearRates[i];
                 const marketId = this.safeString (entry, 'contract_code');
@@ -7453,7 +7453,7 @@ export default class htx extends Exchange {
             //         "ts": 1781235318758
             //     }
             //
-            const data = this.safeList (response, 'data', []);
+            const data = Array.isArray (response?.['data']) ? response['data'] : [];
             return this.parseFundingRate (this.safeDict (data, 0, {}), market);
         }
         throw new NotSupported (this.id + ' fetchFundingRate() supports inverse and linear swaps only');
@@ -7507,7 +7507,7 @@ export default class htx extends Exchange {
         //         "ts": 1643346173103
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseFundingRates (data, symbolsNormalized);
     }
 
@@ -7571,7 +7571,7 @@ export default class htx extends Exchange {
         //        ]
         //    }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const interest = this.parseBorrowInterests (data, market);
         return this.filterByCurrencySinceLimit (interest, code, since, limit);
     }
@@ -7843,7 +7843,7 @@ export default class htx extends Exchange {
             this.throwExactlyMatchedException (this.exceptions['exact'], codeError, feedback);
         }
         const data = this.safeDict (response, 'data');
-        const errorsList = this.safeList (data, 'errors');
+        const errorsList = Array.isArray (data?.['errors']) ? data['errors'] : undefined;
         if (errorsList !== undefined) {
             const first = this.safeDict (errorsList, 0);
             const errcode = this.safeString (first, 'err_code');
@@ -7875,7 +7875,7 @@ export default class htx extends Exchange {
         }
         const market = this.market (symbol);
         const response: Dict = await this.fetchFundingHistoryResponse (market, since, limit, params);
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseIncomes (data, market, since, limit);
     }
 
@@ -8237,7 +8237,7 @@ export default class htx extends Exchange {
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const response: Dict = await this.fetchPositionsResponse ('fetchPositions', symbolsNormalized, params);
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const timestamp = this.safeInteger (response, 'ts');
         const result: List = [];
         for (let i = 0; i < data.length; i++) {
@@ -8425,7 +8425,7 @@ export default class htx extends Exchange {
             //         "ts": 1780903761300
             //     }
             //
-            const positionRows = this.safeList (linearResponse, 'data', []);
+            const positionRows = Array.isArray (linearResponse?.['data']) ? linearResponse['data'] : [];
             const positionRow = this.safeDict (positionRows, 0, {});
             return this.parsePosition (positionRow, market);
         } else {
@@ -8511,11 +8511,11 @@ export default class htx extends Exchange {
         if ((marginModeOption === undefined) || (marginModeOption === 'cross')) {
             account = this.safeDict (response, 'data');
         } else {
-            const accounts = this.safeList (response, 'data');
+            const accounts = Array.isArray (response?.['data']) ? response['data'] : undefined;
             account = this.safeDict (accounts, 0);
         }
         const omitted = this.omit (account, [ 'positions' ]);
-        const positions: Dict[] = this.safeList (account, 'positions', []);
+        const positions: Dict[] = Array.isArray (account?.['positions']) ? account['positions'] : [];
         let position: NullableDict = undefined;
         if ((market['future']) && (market['inverse'])) {
             const marketId = market['id'];
@@ -8673,7 +8673,7 @@ export default class htx extends Exchange {
         //         "ok": true
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseLedger (data, currency, since, limit);
     }
 
@@ -8719,7 +8719,7 @@ export default class htx extends Exchange {
         //        ]
         //    }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseLeverageTiers (data, symbols, 'contract_code');
     }
 
@@ -8727,11 +8727,11 @@ export default class htx extends Exchange {
         const currencyId = this.safeString (info, 'trade_partition');
         const marketId = this.safeString (info, 'contract_code');
         const tiers: List = [];
-        const brackets: Dict[] = this.safeList (info, 'list', []);
+        const brackets: Dict[] = Array.isArray (info?.['list']) ? info['list'] : [];
         for (let i = 0; i < brackets.length; i++) {
             const item = this.safeDict (brackets, i);
             const leverage = this.safeString (item, 'lever_rate');
-            const ladders: Dict[] = this.safeList (item, 'ladders', []);
+            const ladders: Dict[] = Array.isArray (item?.['ladders']) ? item['ladders'] : [];
             for (let k = 0; k < ladders.length; k++) {
                 const bracket = ladders[k];
                 const adjustFactor = this.safeString (bracket, 'adjust_factor');
@@ -8790,7 +8790,7 @@ export default class htx extends Exchange {
         }
         const response: Dict = await this.fetchOpenInterestHistoryResponse (market, request, params);
         const data = this.safeDict (response, 'data');
-        const tick = this.safeList (data, 'tick', []);
+        const tick = Array.isArray (data?.['tick']) ? data['tick'] : [];
         return this.parseOpenInterestsHistory (tick, market, since, limit);
     }
 
@@ -8918,7 +8918,7 @@ export default class htx extends Exchange {
             //         "ts": 1664337928805
             //     }
             //
-            const data: Dict[] = this.safeList (response, 'data', []);
+            const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
             return this.parseOpenInterests (data, symbolsNormalized) as OpenInterests;
         } else if (subType === 'inverse') {
             const response: Dict = await this.contractPublicGetSwapApiV1SwapOpenInterest (this.extend (request, paramsMarketType));
@@ -8939,7 +8939,7 @@ export default class htx extends Exchange {
             //         "ts": 1664337226028
             //     }
             //
-            const data: Dict[] = this.safeList (response, 'data', []);
+            const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
             return this.parseOpenInterests (data, symbolsNormalized) as OpenInterests;
         }
         throw new NotSupported (this.id + ' fetchOpenInterests() does not currently support linear markets');
@@ -9031,7 +9031,7 @@ export default class htx extends Exchange {
                 'datetime': this.iso8601 (timestamp),
             }) as OpenInterest;
         }
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const openInterest = this.parseOpenInterest (data[0], market);
         openInterest['timestamp'] = timestamp;
         openInterest['datetime'] = this.iso8601 (timestamp);
@@ -9227,7 +9227,7 @@ export default class htx extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'Data', []);
+        const data = Array.isArray (response?.['Data']) ? response['Data'] : [];
         const loan = this.safeDict (data, 0);
         const transaction: MarginLoan = this.parseMarginLoan (loan, currency);
         return this.extend (transaction, {
@@ -9269,7 +9269,7 @@ export default class htx extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'Data', []);
+        const data = Array.isArray (response?.['Data']) ? response['Data'] : [];
         const loan = this.safeDict (data, 0);
         const transaction: MarginLoan = this.parseMarginLoan (loan, currency);
         return this.extend (transaction, {
@@ -9420,12 +9420,12 @@ export default class htx extends Exchange {
         //     }
         //
         if (market['linear']) {
-            const dataLinear: Dict[] = this.safeList (response, 'data', []);
+            const dataLinear: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
             const settlementsLinear = this.parseSettlements (dataLinear, market);
             return this.sortBy (settlementsLinear, 'timestamp');
         }
         const data = this.safeDict (response, 'data');
-        const settlementRecord = this.safeList (data, 'settlement_record', []);
+        const settlementRecord = Array.isArray (data?.['settlement_record']) ? data['settlement_record'] : [];
         const settlements = this.parseSettlements (settlementRecord, market);
         return this.sortBy (settlements, 'timestamp');
     }
@@ -9490,7 +9490,7 @@ export default class htx extends Exchange {
         //        ]
         //    }
         //
-        const data = this.safeList (response, 'data');
+        const data = Array.isArray (response?.['data']) ? response['data'] : undefined;
         return this.parseDepositWithdrawFees (data, codes, 'currency');
     }
 
@@ -9526,7 +9526,7 @@ export default class htx extends Exchange {
         //              "instStatus": "normal"
         //          }
         //
-        const chains: Dict[] = this.safeList (fee, 'chains', []);
+        const chains: Dict[] = Array.isArray (fee?.['chains']) ? fee['chains'] : [];
         const code = this.safeString (currency, 'code');
         const result = this.depositWithdrawFee (fee);
         const networks: Dict = {};
@@ -9617,7 +9617,7 @@ export default class htx extends Exchange {
         const result: List = [];
         for (let i = 0; i < settlements.length; i++) {
             const settlement = this.safeDict (settlements, i);
-            const list = this.safeList (settlement, 'list');
+            const list = Array.isArray (settlement?.['list']) ? settlement['list'] : undefined;
             if (market['linear']) {
                 result.push (this.parseSettlement (settlement, market));
             } else if (list !== undefined) {
@@ -9714,7 +9714,7 @@ export default class htx extends Exchange {
         }
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('end_time', request, paramsOmitted);
         const response: Dict = await this.fetchLiquidationsResponse (market, limit, requestUntil, paramsUntil);
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseLiquidations (data, market, since, limit);
     }
 
@@ -10035,7 +10035,7 @@ export default class htx extends Exchange {
         //         "ts": 1603868312729
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseADLRanks (data, symbolsNormalized);
     }
 

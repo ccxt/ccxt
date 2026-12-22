@@ -1083,7 +1083,7 @@ export default class mexc extends Exchange {
             //
             //     {"success":true,"code":"0","data":"1648124374985"}
             //
-            const success = this.safeBool (response, 'success', false);
+            const success = response?.['success'] === true;
             const status: string = success ? 'ok' : this.json (response);
             return {
                 'status': status,
@@ -1191,7 +1191,7 @@ export default class mexc extends Exchange {
         const id = this.safeString (rawCurrency, 'coin');
         const code = this.safeCurrencyCode (id);
         const networks: Dict = {};
-        const chains: Dict[] = this.safeList (rawCurrency, 'networkList', []);
+        const chains: Dict[] = Array.isArray (rawCurrency?.['networkList']) ? rawCurrency['networkList'] : [];
         for (let j = 0; j < chains.length; j++) {
             const chain = chains[j];
             const networkId = this.safeString2 (chain, 'netWork', 'network');
@@ -1202,8 +1202,8 @@ export default class mexc extends Exchange {
                     'id': networkId,
                     'network': network,
                     'active': undefined,
-                    'deposit': this.safeBool (chain, 'depositEnable', false),
-                    'withdraw': this.safeBool (chain, 'withdrawEnable', false),
+                    'deposit': chain?.['depositEnable'] === true,
+                    'withdraw': chain?.['withdrawEnable'] === true,
                     'fee': this.safeNumber (chain, 'withdrawFee'),
                     'precision': undefined,
                     'limits': {
@@ -1309,7 +1309,7 @@ export default class mexc extends Exchange {
         // Notes:
         // - 'quoteAssetPrecision' & 'baseAssetPrecision' are not currency's real blockchain precision (to view currency's actual individual precision, refer to fetchCurrencies() method).
         //
-        const data: Dict[] = this.safeList (response, 'symbols', []);
+        const data: Dict[] = Array.isArray (response?.['symbols']) ? response['symbols'] : [];
         const result: List = [];
         for (let i = 0; i < data.length; i++) {
             const market = data[i];
@@ -1444,7 +1444,7 @@ export default class mexc extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const result: List = [];
         for (let i = 0; i < data.length; i++) {
             const market = data[i];
@@ -1694,7 +1694,7 @@ export default class mexc extends Exchange {
             //         ]
             //     }
             //
-            const trades: Dict[] = this.safeList (response, 'data', []);
+            const trades: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
             return this.parseTrades (trades, market, since, limit);
         }
         return this.parseTrades ([], market, since, limit);
@@ -2083,7 +2083,7 @@ export default class mexc extends Exchange {
                 const ticker: Dict = this.safeDict (response, 'data', {}); // when queried with a symbol, "data" holds a single ticker object, like in fetchTicker
                 return this.parseTickers ([ ticker ], symbols);
             }
-            const tickers: Dict[] = this.safeList (response, 'data', []);
+            const tickers: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
             return this.parseTickers (tickers, symbols);
         }
         if (isSingularMarket) {
@@ -2517,7 +2517,7 @@ export default class mexc extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const test = this.safeBool (params, 'test', false);
+        const test = params?.['test'] === true;
         const paramsOmitted = this.omit (params, 'test');
         const request = this.createSpotOrderRequest (market, type, side, amount, price, marginMode, paramsOmitted);
         const response: Dict = await this.submitSpotOrder (request, test === true);
@@ -2649,8 +2649,8 @@ export default class mexc extends Exchange {
                 throw new ArgumentsRequired (this.id + ' createSwapOrder() requires a leverage parameter for isolated margin orders');
             }
         }
-        const reduceOnly = this.safeBool (paramsPostOnly, 'reduceOnly', false);
-        const hedged = this.safeBool (paramsPostOnly, 'hedged', false);
+        const reduceOnly = paramsPostOnly?.['reduceOnly'] === true;
+        const hedged = paramsPostOnly?.['hedged'] === true;
         let sideInteger: Int = undefined;
         if (hedged) {
             if (reduceOnly) {
@@ -3077,7 +3077,7 @@ export default class mexc extends Exchange {
                 //          ]
                 //     }
                 //
-                ordersOfRegular = this.safeList (response, 'data', []);
+                ordersOfRegular = Array.isArray (response?.['data']) ? response['data'] : [];
             } else {
                 // the Planorder endpoints work not only for stop-market orders, but also for stop-limit orders that were supposed to have a separate endpoint
                 const response = await this.contractPrivateGetPlanorderListOrders (this.extend (request, query));
@@ -3107,7 +3107,7 @@ export default class mexc extends Exchange {
                 //         ]
                 //     }
                 //
-                ordersOfTrigger = this.safeList (response, 'data', []);
+                ordersOfTrigger = Array.isArray (response?.['data']) ? response['data'] : [];
             }
             const merged = this.arrayConcat (ordersOfTrigger, ordersOfRegular);
             return this.parseOrders (merged, market, since, limit, paramsOmitted);
@@ -3164,7 +3164,7 @@ export default class mexc extends Exchange {
             //         ]
             //     }
             //
-            const data = this.safeList (response, 'data');
+            const data = Array.isArray (response?.['data']) ? response['data'] : undefined;
             return this.parseOrders (data, market);
         }
     }
@@ -3264,10 +3264,10 @@ export default class mexc extends Exchange {
             if (trigger === true) {
                 request['states'] = 1; // untriggered
                 const triggerResponse = await this.contractPrivateGetPlanorderListOrders (this.extend (request, swapParams));
-                data = this.safeList (triggerResponse, 'data', []);
+                data = Array.isArray (triggerResponse?.['data']) ? triggerResponse['data'] : [];
             } else {
                 const swapResponse = await this.contractPrivateGetOrderListOpenOrders (this.extend (request, swapParams));
-                data = this.safeList (swapResponse, 'data', []);
+                data = Array.isArray (swapResponse?.['data']) ? swapResponse['data'] : [];
             }
             return this.parseOrders (data, market, since, limit, swapParams);
         }
@@ -3438,7 +3438,7 @@ export default class mexc extends Exchange {
             //         ]
             //     }
             //
-            const rows = this.safeList (response, 'data', []);
+            const rows = Array.isArray (response?.['data']) ? response['data'] : [];
             const data: Dict = this.safeDict (rows, 0, {});
             const errorMsg = this.safeString (data, 'errorMsg', '');
             if (errorMsg !== 'success') {
@@ -3481,7 +3481,7 @@ export default class mexc extends Exchange {
             //         ]
             //     }
             //
-            const data = this.safeList (response, 'data');
+            const data = Array.isArray (response?.['data']) ? response['data'] : undefined;
             return this.parseOrders (data, market);
         }
     }
@@ -3935,7 +3935,7 @@ export default class mexc extends Exchange {
             await this.loadMarkets ();
         }
         const response = await this.fetchAccountHelper (marketType, query);
-        const data: Dict[] = this.safeList (response, 'balances', []);
+        const data: Dict[] = Array.isArray (response?.['balances']) ? response['balances'] : [];
         const result: Account[] = [];
         for (let i = 0; i < data.length; i++) {
             const account = data[i];
@@ -4059,11 +4059,11 @@ export default class mexc extends Exchange {
         const isSwapType: boolean = marketType === 'swap';
         let wallet: List;
         if (isMarginType) {
-            wallet = this.safeList (response, 'assets', []);
+            wallet = Array.isArray (response?.['assets']) ? response['assets'] : [];
         } else if (isSwapType) {
-            wallet = this.safeList (response, 'data', []);
+            wallet = Array.isArray (response?.['data']) ? response['data'] : [];
         } else {
-            wallet = this.safeList (response, 'balances', []);
+            wallet = Array.isArray (response?.['balances']) ? response['balances'] : [];
         }
         let result: Dict = { 'info': response };
         if (isMarginType) {
@@ -4139,13 +4139,13 @@ export default class mexc extends Exchange {
         const request: Dict = {};
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchBalance', undefined, params);
         const marginMode = this.safeString (paramsMarketType, 'marginMode');
-        const isMargin = this.safeBool (paramsMarketType, 'margin', false);
+        const isMargin = paramsMarketType?.['margin'] === true;
         const paramsOmitted2: Dict = this.omit (paramsMarketType, [ 'margin', 'marginMode' ]);
         if ((marginMode !== undefined) || (isMargin) || (marketType === 'margin')) {
             let parsedSymbols: Str = undefined;
             const symbol = this.safeString (paramsOmitted2, 'symbol');
             if (symbol === undefined) {
-                const symbols = this.safeList (paramsOmitted2, 'symbols');
+                const symbols = Array.isArray (paramsOmitted2?.['symbols']) ? paramsOmitted2['symbols'] : undefined;
                 if (symbols !== undefined) {
                     const symbolIds = this.marketIds (symbols);
                     parsedSymbols = symbolIds.join (',');
@@ -4349,7 +4349,7 @@ export default class mexc extends Exchange {
             //         ]
             //     }
             //
-            const swapTrades: Dict[] = this.safeList (response, 'data', []);
+            const swapTrades: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
             return this.parseTrades (swapTrades, market, since, limit);
         }
     }
@@ -4432,7 +4432,7 @@ export default class mexc extends Exchange {
             //         ]
             //     }
             //
-            const swapTrades: Dict[] = this.safeList (response, 'data', []);
+            const swapTrades: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
             return this.parseTrades (swapTrades, market, since, limit, query);
         }
     }
@@ -4588,7 +4588,7 @@ export default class mexc extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const resultList: Dict[] = this.safeList (data, 'resultList', []);
+        const resultList: Dict[] = Array.isArray (data?.['resultList']) ? data['resultList'] : [];
         const result: Dict[] = [];
         for (let i = 0; i < resultList.length; i++) {
             const entry = resultList[i];
@@ -4751,7 +4751,7 @@ export default class mexc extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseFundingRates (data, symbolsNormalized);
     }
 
@@ -4808,7 +4808,7 @@ export default class mexc extends Exchange {
         //    }
         //
         const data = this.safeDict (response, 'data');
-        const result: Dict[] = this.safeList (data, 'resultList', []);
+        const result: Dict[] = Array.isArray (data?.['resultList']) ? data['resultList'] : [];
         const rates: FundingRateHistory[] = [];
         for (let i = 0; i < result.length; i++) {
             const entry = result[i];
@@ -4887,7 +4887,7 @@ export default class mexc extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'data');
+        const data = Array.isArray (response?.['data']) ? response['data'] : undefined;
         return this.parseLeverageTiers (data, symbolsNormalized, 'symbol');
     }
 
@@ -5420,7 +5420,7 @@ export default class mexc extends Exchange {
         //         "data": []
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parsePositions (data);
     }
 
@@ -5489,7 +5489,7 @@ export default class mexc extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parsePositions (data, symbols);
     }
 
@@ -5938,7 +5938,7 @@ export default class mexc extends Exchange {
         }
         const currency = this.currency (code);
         const [ tagResolved, paramsWithdrawTag ] = this.handleParamString (params, 'tag');
-        const internal = this.safeBool (paramsWithdrawTag, 'internal', false);
+        const internal = paramsWithdrawTag?.['internal'] === true;
         if (internal) {
             const paramsInternal: Dict = this.omit (paramsWithdrawTag, 'internal');
             const requestForInternal: Dict = {
@@ -6124,7 +6124,7 @@ export default class mexc extends Exchange {
         //        ]
         //    }
         //
-        const networkList: Dict[] = this.safeList (transaction, 'networkList', []);
+        const networkList: Dict[] = Array.isArray (transaction?.['networkList']) ? transaction['networkList'] : [];
         const result: Dict = {};
         for (let j = 0; j < networkList.length; j++) {
             const networkEntry = this.safeDict (networkList, j);
@@ -6209,7 +6209,7 @@ export default class mexc extends Exchange {
         //        ]
         //    }
         //
-        const networkList: Dict[] = this.safeList (fee, 'networkList', []);
+        const networkList: Dict[] = Array.isArray (fee?.['networkList']) ? fee['networkList'] : [];
         const result = this.depositWithdrawFee (fee);
         const networks: Dict = {};
         for (let j = 0; j < networkList.length; j++) {
@@ -6281,7 +6281,7 @@ export default class mexc extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseLeverageList (data, market);
     }
 
@@ -6333,7 +6333,7 @@ export default class mexc extends Exchange {
          * @returns {Array} the marginMode in lowercase
          */
         const defaultType = this.safeString (this.options, 'defaultType');
-        const isMargin = this.safeBool (params, 'margin', false);
+        const isMargin = params?.['margin'] === true;
         const [ marginMode, paramsMarginMode ] = super.handleMarginModeAndParams (methodName, params, defaultValue);
         if ((defaultType === 'margin') || (isMargin)) {
             return [ 'isolated', paramsMarginMode ];
@@ -6412,7 +6412,7 @@ export default class mexc extends Exchange {
         //        ]
         //    }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const positions = this.parsePositions (data, symbols, params);
         return this.filterBySinceLimit (positions, since, limit);
     }

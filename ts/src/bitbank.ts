@@ -306,7 +306,7 @@ export default class bitbank extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data');
-        const pairs = this.safeList (data, 'pairs', []);
+        const pairs = Array.isArray (data?.['pairs']) ? data['pairs'] : [];
         return this.parseMarkets (pairs);
     }
 
@@ -513,7 +513,7 @@ export default class bitbank extends Exchange {
         };
         const response = await this.publicGetPairTransactions (this.extend (request, params));
         const data = this.safeDict (response, 'data', {});
-        const trades: Dict[] = this.safeList (data, 'transactions', []);
+        const trades: Dict[] = Array.isArray (data?.['transactions']) ? data['transactions'] : [];
         return this.parseTrades (trades, market, since, limit);
     }
 
@@ -559,7 +559,7 @@ export default class bitbank extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const pairs: Dict[] = this.safeList (data, 'pairs', []);
+        const pairs: Dict[] = Array.isArray (data?.['pairs']) ? data['pairs'] : [];
         const result: Dict = {};
         for (let i = 0; i < pairs.length; i++) {
             const pair = pairs[i];
@@ -650,9 +650,9 @@ export default class bitbank extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const candlestick = this.safeList (data, 'candlestick', []);
+        const candlestick = Array.isArray (data?.['candlestick']) ? data['candlestick'] : [];
         const first = this.safeDict (candlestick, 0, {});
-        const ohlcv = this.safeList (first, 'ohlcv', []);
+        const ohlcv = Array.isArray (first?.['ohlcv']) ? first['ohlcv'] : [];
         return this.parseOHLCVs (ohlcv, market, timeframe, sinceResolved, limitResolved);
     }
 
@@ -663,7 +663,7 @@ export default class bitbank extends Exchange {
             'datetime': undefined,
         };
         const data = this.safeDict (response, 'data', {});
-        const assets: Dict[] = this.safeList (data, 'assets', []);
+        const assets: Dict[] = Array.isArray (data?.['assets']) ? data['assets'] : [];
         for (let i = 0; i < assets.length; i++) {
             const balance = this.safeDict (assets, i);
             const currencyId = this.safeString (balance, 'asset');
@@ -929,7 +929,7 @@ export default class bitbank extends Exchange {
         }
         const response = await this.privateGetUserSpotActiveOrders (this.extend (request, params));
         const data = this.safeDict (response, 'data', {});
-        const orders: Dict[] = this.safeList (data, 'orders', []);
+        const orders: Dict[] = Array.isArray (data?.['orders']) ? data['orders'] : [];
         return this.parseOrders (orders, market, since, limit);
     }
 
@@ -962,7 +962,7 @@ export default class bitbank extends Exchange {
         }
         const response = await this.privateGetUserSpotTradeHistory (this.extend (request, params));
         const data = this.safeDict (response, 'data', {});
-        const trades: Dict[] = this.safeList (data, 'trades', []);
+        const trades: Dict[] = Array.isArray (data?.['trades']) ? data['trades'] : [];
         return this.parseTrades (trades, market, since, limit);
     }
 
@@ -986,7 +986,7 @@ export default class bitbank extends Exchange {
         const response = await this.privateGetUserWithdrawalAccount (this.extend (request, params));
         const data = this.safeDict (response, 'data', {});
         // Not sure about this if there could be more than one account...
-        const accounts = this.safeList (data, 'accounts', []);
+        const accounts = Array.isArray (data?.['accounts']) ? data['accounts'] : [];
         const firstAccount = this.safeDict (accounts, 0, {});
         const address = this.safeString (firstAccount, 'address');
         return {

@@ -61,6 +61,13 @@ const FAMILY = {
     [ts.SyntaxKind.EqualsEqualsEqualsToken]: 'IsEqual', [ts.SyntaxKind.ExclamationEqualsEqualsToken]: 'IsEqual',
 };
 
+// `x?.['k'] === true | false`: the native safeBool spelling, lowered to a typed read
+function isNativeBool (read, literal) {
+    return (literal.kind === ts.SyntaxKind.TrueKeyword || literal.kind === ts.SyntaxKind.FalseKeyword) &&
+        ts.isElementAccessExpression (read) && read.questionDotToken !== undefined &&
+        ts.isIdentifier (read.expression) && ts.isStringLiteral (read.argumentExpression);
+}
+
 // '' when the type is plain, else 'any' | 'unknown' | 'possibly undefined'
 function weakness (type) {
     if (type.flags & ts.TypeFlags.Any) {
@@ -157,7 +164,7 @@ export function checkSourceFile (sf, checker) {
                 const r = isLiteral (node.right);
                 if (l !== r) {
                     const other = l ? node.right : node.left;
-                    if (!isTypeofExpr (other)) {
+                    if (!isTypeofExpr (other) && !isNativeBool (other, l ? node.left : node.right)) {
                         // Str / Int === literal prints natively (x != nil && *x == "lit"); only any / unknown is counted
                         const w = weakness (typeOf (other));
                         if (w === 'any' || w === 'unknown') {

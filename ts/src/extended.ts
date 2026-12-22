@@ -496,7 +496,7 @@ export default class extended extends Exchange {
         //       ]
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseMarkets (data);
     }
 
@@ -679,7 +679,7 @@ export default class extended extends Exchange {
         //       ]
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseCurrencies (data);
     }
 
@@ -826,7 +826,7 @@ export default class extended extends Exchange {
         //       ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const tickers: Dict = {};
         for (let i = 0; i < data.length; i++) {
             const marketData = this.safeDict (data, i);
@@ -987,7 +987,7 @@ export default class extended extends Exchange {
         //       ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTrades (data, market, since, limit);
     }
 
@@ -1045,7 +1045,7 @@ export default class extended extends Exchange {
         //         }
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const pagination = this.safeDict (response, 'pagination', {});
         const cursor = this.safeString (pagination, 'cursor');
         const result: List = [];
@@ -1115,7 +1115,7 @@ export default class extended extends Exchange {
         //         }
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const pagination = this.safeDict (response, 'pagination', {});
         const cursor = this.safeString (pagination, 'cursor');
         const result: List = [];
@@ -1300,7 +1300,7 @@ export default class extended extends Exchange {
         //       ]
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOHLCVs (data, market, timeframe, since, limit);
     }
 
@@ -1382,7 +1382,7 @@ export default class extended extends Exchange {
         //       }
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const pagination = this.safeDict (response, 'pagination', {});
         const cursor = this.safeString (pagination, 'cursor');
         const result: List = [];
@@ -1466,7 +1466,7 @@ export default class extended extends Exchange {
         //       ]
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOpenInterestsHistory (data, market, sinceResolved, limitResolved);
     }
 
@@ -1531,7 +1531,7 @@ export default class extended extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseBalanceList (data);
     }
 
@@ -1617,7 +1617,7 @@ export default class extended extends Exchange {
         //       }
         //     ]}
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseAccounts (data);
     }
 
@@ -1662,7 +1662,7 @@ export default class extended extends Exchange {
             request['limit'] = limit;
         }
         const response = await this.v1PrivateGetUserAssetOperations (this.extend (request, paramsPaginate));
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const pagination = this.safeDict (response, 'pagination', {});
         const cursor = this.safeString (pagination, 'cursor');
         const result: List = [];
@@ -1783,7 +1783,7 @@ export default class extended extends Exchange {
         //         }
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const pagination = this.safeDict (response, 'pagination', {});
         const cursor = this.safeString (pagination, 'cursor');
         const result: List = [];
@@ -1929,7 +1929,7 @@ export default class extended extends Exchange {
             request['limit'] = limit;
         }
         const response = await this.v1PrivateGetUserAssetOperations (this.extend (request, paramsPaginate));
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const pagination = this.safeDict (response, 'pagination', {});
         const cursor = this.safeString (pagination, 'cursor');
         const result: List = [];
@@ -2169,7 +2169,7 @@ export default class extended extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const first = this.safeDict (data, 0, {});
         return this.parseTradingFee (first, market);
     }
@@ -2200,7 +2200,7 @@ export default class extended extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const result: Dict = {};
         for (let i = 0; i < data.length; i++) {
             const fee = this.safeDict (data, i, {});
@@ -2261,7 +2261,7 @@ export default class extended extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseLeverage (this.safeDict (data, 0, {}), market);
     }
 
@@ -2362,7 +2362,7 @@ export default class extended extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parsePositions (data, symbols);
     }
 
@@ -2430,7 +2430,7 @@ export default class extended extends Exchange {
         //         }
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const pagination = this.safeDict (response, 'pagination', {});
         const cursor = this.safeString (pagination, 'cursor');
         const result: List = [];
@@ -2933,10 +2933,10 @@ export default class extended extends Exchange {
                 expiryEpochMillis = this.safeInteger (order, 'expireTime');
             }
             if (postOnly === undefined) {
-                postOnly = this.safeBool (order, 'postOnly', false);
+                postOnly = order?.['postOnly'] === true;
             }
             if (reduceOnly === undefined) {
-                reduceOnly = this.safeBool (order, 'reduceOnly', false);
+                reduceOnly = order?.['reduceOnly'] === true;
             }
             if (cancelId === undefined) {
                 cancelId = this.safeString (order, 'externalId');
@@ -3147,7 +3147,7 @@ export default class extended extends Exchange {
                 'externalId': clientOrderId,
             };
             const response = await this.v1PrivateGetUserOrdersExternalExternalId (this.extend (request, paramsOmitted));
-            const data: Dict[] = this.safeList (response, 'data', []);
+            const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
             return this.parseOrder (this.safeDict (data, 0, {}), market);
         } else {
             if (id === undefined) {
@@ -3209,7 +3209,7 @@ export default class extended extends Exchange {
         //       ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const orders = this.parseOrders (data, market, since, limit);
         return this.filterBySymbolSinceLimit (orders, symbol, since, limit);
     }
@@ -3273,7 +3273,7 @@ export default class extended extends Exchange {
         //       }
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const pagination = this.safeDict (response, 'pagination', {});
         const cursor = this.safeString (pagination, 'cursor');
         const result: List = [];

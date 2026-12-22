@@ -121,7 +121,7 @@ export default class backpack extends backpackRest {
      */
     async subscribeWsTickers (methodName: string, symbols: Strings = undefined, params: Dict = {}, bidAsk: boolean = false, unwatch: boolean = false): Promise<Tickers> {
         const query = await this.prepareWsStockParams (methodName, params);
-        const stock = this.safeBool (query, 'stock', false);
+        const stock = query?.['stock'] === true;
         const explicitSource = this.safeString (query, 'source');
         const channel = this.safeString (query, 'channel');
         const normalized = this.marketSymbols (symbols, undefined, false);
@@ -525,7 +525,7 @@ export default class backpack extends backpackRest {
                 'ask': this.safeString (data, 'ask'),
                 'info': data,
             }, market);
-            if (this.safeBool (subscription, 'bidAsk', false)) {
+            if (subscription?.['bidAsk'] === true) {
                 this.bidsasks[symbol] = parsed;
             } else {
                 this.tickers[symbol] = parsed;
@@ -1278,7 +1278,7 @@ export default class backpack extends backpackRest {
             limitResolved = orders.getLimit (symbolResolved, limit);
         }
         const filtered = this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved, true);
-        if (this.safeBool (query, 'stock', false)) {
+        if (query?.['stock'] === true) {
             return this.filterStockStructures (filtered) as Order[];
         }
         return filtered;
@@ -1421,7 +1421,7 @@ export default class backpack extends backpackRest {
      */
     override async watchBalance (params: Dict = {}): Promise<Balances> {
         const query = await this.prepareWsStockParams ('watchBalance', params);
-        const stock = this.safeBool (query, 'stock', false);
+        const stock = query?.['stock'] === true;
         if (stock && (this.safeList (this.options, 'securities') === undefined)) {
             await this.fetchSecurities ();
         }

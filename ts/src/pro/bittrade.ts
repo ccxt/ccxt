@@ -187,7 +187,7 @@ export default class bittrade extends bittradeRest {
         //     }
         //
         const tick = this.safeDict (message, 'tick', {});
-        const data: Dict[] = this.safeList (tick, 'data', []);
+        const data: Dict[] = Array.isArray (tick?.['data']) ? tick['data'] : [];
         const ch = this.safeString (message, 'ch');
         if (ch === undefined) {
             return message;
@@ -457,8 +457,8 @@ export default class bittrade extends bittradeRest {
         }
         const nonce = this.safeInteger (orderbook, 'nonce');
         if ((nonce !== undefined) && (prevSeqNum <= nonce) && (seqNum > nonce)) {
-            const asks = this.safeList (tick, 'asks', []);
-            const bids = this.safeList (tick, 'bids', []);
+            const asks = Array.isArray (tick?.['asks']) ? tick['asks'] : [];
+            const bids = Array.isArray (tick?.['bids']) ? tick['bids'] : [];
             const sides: Dict = orderbook;
             this.handleDeltas (sides['asks'], asks);
             this.handleDeltas (sides['bids'], bids);

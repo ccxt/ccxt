@@ -378,7 +378,7 @@ export default class lighter extends lighterRest {
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, true, true);
         const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
-        if ((firstMarket !== undefined) && (!this.safeBool (firstMarket, 'swap', false))) {
+        if ((firstMarket !== undefined) && (firstMarket?.['swap'] !== true)) {
             throw new NotSupported (this.id + ' watchTickers() is only supported for swap markets');
         }
         const request: Dict = {
@@ -424,7 +424,7 @@ export default class lighter extends lighterRest {
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, true, true);
         const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
-        if ((firstMarket !== undefined) && (!this.safeBool (firstMarket, 'swap', false))) {
+        if ((firstMarket !== undefined) && (firstMarket?.['swap'] !== true)) {
             throw new NotSupported (this.id + ' unWatchTickers() is only supported for swap markets');
         }
         const request: Dict = {
@@ -520,7 +520,7 @@ export default class lighter extends lighterRest {
         const tradeId = this.safeString (trade, 'trade_id');
         const priceString = this.safeString (trade, 'price');
         const amountString = this.safeString (trade, 'size');
-        const isMakerAsk = this.safeBool (trade, 'is_maker_ask', false);
+        const isMakerAsk = trade?.['is_maker_ask'] === true;
         let side: Str = 'sell';
         if (isMakerAsk) {
             side = 'buy';
@@ -579,12 +579,12 @@ export default class lighter extends lighterRest {
         //         "type": "subscribed/trade"
         //     }
         //
-        const liquidationData = this.safeList (message, 'liquidation_trades', []);
+        const liquidationData = Array.isArray (message?.['liquidation_trades']) ? message['liquidation_trades'] : [];
         const liquidationDataLength = liquidationData.length;
         if (liquidationDataLength > 0) {
             this.handleLiquidation (client, message);
         }
-        const data: Dict[] = this.safeList (message, 'trades', []);
+        const data: Dict[] = Array.isArray (message?.['trades']) ? message['trades'] : [];
         const channel = this.safeString (message, 'channel', '');
         const parts = channel.split (':');
         const marketId = this.safeString (parts, 1);
@@ -692,7 +692,7 @@ export default class lighter extends lighterRest {
         const priceString = this.safeString (trade, 'price');
         const amountString = this.safeString (trade, 'size');
         const costString = this.safeString (trade, 'usd_amount');
-        const isMakerAsk = this.safeBool (trade, 'is_maker_ask', false);
+        const isMakerAsk = trade?.['is_maker_ask'] === true;
         const accountIndex = this.safeInteger (trade, 'accountIndex');
         const bidAccountId = this.safeInteger (trade, 'bid_account_id');
         const askAccountId = this.safeInteger (trade, 'ask_account_id');
@@ -907,7 +907,7 @@ export default class lighter extends lighterRest {
         //     }
         //
         const timestamp = this.safeInteger (liquidation, 'timestamp');
-        const isMakerAsk = this.safeBool (liquidation, 'is_maker_ask', false);
+        const isMakerAsk = liquidation?.['is_maker_ask'] === true;
         let side: Str = 'sell';
         if (isMakerAsk) {
             side = 'buy';
@@ -971,7 +971,7 @@ export default class lighter extends lighterRest {
         //         "type": "subscribed/trade"
         //     }
         //
-        const data: Dict[] = this.safeList (message, 'liquidation_trades', []);
+        const data: Dict[] = Array.isArray (message?.['liquidation_trades']) ? message['liquidation_trades'] : [];
         const channel = this.safeString (message, 'channel', '');
         const parts = channel.split (':');
         const marketId = this.safeString (parts, 1);

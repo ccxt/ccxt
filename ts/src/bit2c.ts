@@ -397,8 +397,8 @@ export default class bit2c extends Exchange {
         // feed filters these rows out, so a non-positive amount is a dead order
         // their full snapshot failed to purge - it is removed here, which also
         // uncrosses the book. rows are positional price and amount pairs
-        const rawBids: List[] = this.safeList (orderbook, 'bids', []);
-        const rawAsks: List[] = this.safeList (orderbook, 'asks', []);
+        const rawBids: List[] = Array.isArray (orderbook?.['bids']) ? orderbook['bids'] : [];
+        const rawAsks: List[] = Array.isArray (orderbook?.['asks']) ? orderbook['asks'] : [];
         const bids = [];
         const asks = [];
         for (let i = 0; i < rawBids.length; i++) {
@@ -656,8 +656,8 @@ export default class bit2c extends Exchange {
         };
         const response = await this.privateGetOrderMyOrders (this.extend (request, params));
         const orders = this.safeDict (response, market['id'], {});
-        const asks = this.safeList (orders, 'ask', []);
-        const bids = this.safeList (orders, 'bid', []);
+        const asks = Array.isArray (orders?.['ask']) ? orders['ask'] : [];
+        const bids = Array.isArray (orders?.['bid']) ? orders['bid'] : [];
         return this.parseOrders (this.arrayConcat (asks, bids), market, since, limit);
     }
 
@@ -949,7 +949,7 @@ export default class bit2c extends Exchange {
             const marketId = this.safeString (trade, 'pair');
             const marketByPair = this.safeMarket (marketId, market);
             tradeMarket = this.safeMarket (reference_parts[0], marketByPair);
-            const isMaker = this.safeBool (trade, 'isMaker', false);
+            const isMaker = trade?.['isMaker'] === true;
             makerOrTaker = isMaker ? 'maker' : 'taker';
             orderId = this.safeString (reference_parts, 1);
             if (isMaker) {

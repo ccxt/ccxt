@@ -205,7 +205,7 @@ export default class hollaex extends hollaexRest {
             this.trades[symbol] = new ArrayCache (limit);
         }
         const stored = this.trades[symbol];
-        const data = this.safeList (message, 'data', []);
+        const data = Array.isArray (message?.['data']) ? message['data'] : [];
         const parsedTrades = this.parseTrades (data, market);
         for (let i = 0; i < parsedTrades.length; i++) {
             stored.append (parsedTrades[i]);
@@ -272,7 +272,7 @@ export default class hollaex extends hollaexRest {
         // }
         //
         const channel = this.safeString (message, 'topic');
-        const rawTrades: Dict[] = this.safeList (message, 'data', []);
+        const rawTrades: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         // usually the first message is an empty array
         // when the user does not have any trades yet
         const dataLength: number = rawTrades.length;
@@ -399,7 +399,7 @@ export default class hollaex extends hollaexRest {
         //
         const channel = this.safeString (message, 'topic');
         const dataDict = this.safeDict (message, 'data');
-        let rawOrders: Dict[] = this.safeList (message, 'data', []);
+        let rawOrders: Dict[] = Array.isArray (message?.['data']) ? message['data'] : [];
         if (dataDict !== undefined) {
             rawOrders = [ dataDict ];
         }

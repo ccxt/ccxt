@@ -139,7 +139,7 @@ export default class bitrue extends bitrueRest {
         //      "u": 2285311
         //    }
         //
-        const balances = this.safeList (message, 'B', []);
+        const balances = Array.isArray (message?.['B']) ? message['B'] : [];
         this.parseWSBalances (balances);
         const messageHash = 'balance';
         client.resolve (this.balance, messageHash);
@@ -413,8 +413,8 @@ export default class bitrue extends bitrueRest {
         }
         const orderbook = this.orderbooks[symbol];
         if (isFutures) {
-            const rawAsks = this.safeList (tick, 'asks', []);
-            const rawBuys = this.safeList (tick, 'buys', []);
+            const rawAsks = Array.isArray (tick?.['asks']) ? tick['asks'] : [];
+            const rawBuys = Array.isArray (tick?.['buys']) ? tick['buys'] : [];
             orderbook.reset (this.parseOrderBook ({
                 'asks': this.parseContractBidsAsks (rawAsks, symbol),
                 'buys': this.parseContractBidsAsks (rawBuys, symbol),
@@ -436,7 +436,7 @@ export default class bitrue extends bitrueRest {
         for (let i = 0; i < symbols.length; i++) {
             const symbolId: string = symbols[i];
             const candidate = this.safeDict (markets, symbolId);
-            if (!this.safeBool (candidate, 'swap', false)) {
+            if (candidate?.['swap'] !== true) {
                 continue;
             }
             const baseId = this.safeStringLower (candidate, 'baseId');
@@ -623,7 +623,7 @@ export default class bitrue extends bitrueRest {
             return;
         }
         const tick = this.safeDict (message, 'tick', {});
-        const data: Dict[] = this.safeList (tick, 'data', []);
+        const data: Dict[] = Array.isArray (tick?.['data']) ? tick['data'] : [];
         const dataLength = data.length;
         if (dataLength === 0) {
             return;

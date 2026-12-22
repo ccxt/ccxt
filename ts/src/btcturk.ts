@@ -311,7 +311,7 @@ export default class btcturk extends Exchange {
         //    }
         //
         const data = this.safeDict (response, 'data', {});
-        const markets = this.safeList (data, 'symbols', []);
+        const markets = Array.isArray (data?.['symbols']) ? data['symbols'] : [];
         return this.parseMarkets (markets);
     }
 
@@ -324,7 +324,7 @@ export default class btcturk extends Exchange {
         if ((base === undefined) || (quote === undefined)) {
             return undefined;
         }
-        const filters: Dict[] = this.safeList (entry, 'filters', []);
+        const filters: Dict[] = Array.isArray (entry?.['filters']) ? entry['filters'] : [];
         let minPrice: Num = undefined;
         let maxPrice: Num = undefined;
         let minAmount: Num = undefined;
@@ -394,7 +394,7 @@ export default class btcturk extends Exchange {
     }
 
     override parseBalance (response: Dict): Balances {
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const result: Dict = {
             'info': response,
             'timestamp': undefined,
@@ -557,7 +557,7 @@ export default class btcturk extends Exchange {
             await this.loadMarkets ();
         }
         const response = await this.publicGetTicker (params);
-        const tickers = this.safeList (response, 'data');
+        const tickers = Array.isArray (response?.['data']) ? response['data'] : undefined;
         return this.parseTickers (tickers, symbols);
     }
 
@@ -683,7 +683,7 @@ export default class btcturk extends Exchange {
         //       ]
         //     }
         //
-        const data = this.safeList (response, 'data');
+        const data = Array.isArray (response?.['data']) ? response['data'] : undefined;
         let dataList: Dict[] = [];
         if (data !== undefined) {
             dataList = data;
@@ -801,12 +801,12 @@ export default class btcturk extends Exchange {
         //        ]
         //    }
         //
-        const timestamp = this.safeList (response, 't', []);
-        const high = this.safeList (response, 'h', []);
-        const open = this.safeList (response, 'o', []);
-        const low = this.safeList (response, 'l', []);
-        const close = this.safeList (response, 'c', []);
-        const volume = this.safeList (response, 'v', []);
+        const timestamp = Array.isArray (response?.['t']) ? response['t'] : [];
+        const high = Array.isArray (response?.['h']) ? response['h'] : [];
+        const open = Array.isArray (response?.['o']) ? response['o'] : [];
+        const low = Array.isArray (response?.['l']) ? response['l'] : [];
+        const close = Array.isArray (response?.['c']) ? response['c'] : [];
+        const volume = Array.isArray (response?.['v']) ? response['v'] : [];
         const rows: Dict[] = [];
         for (let i = 0; i < timestamp.length; i++) {
             rows.push ({
@@ -918,8 +918,8 @@ export default class btcturk extends Exchange {
         }
         const response = await this.privateGetOpenOrders (this.extend (request, params));
         const data = this.safeDict (response, 'data', {});
-        const bids = this.safeList (data, 'bids', []);
-        const asks = this.safeList (data, 'asks', []);
+        const bids = Array.isArray (data?.['bids']) ? data['bids'] : [];
+        const asks = Array.isArray (data?.['asks']) ? data['asks'] : [];
         return this.parseOrders (this.arrayConcat (bids, asks), market, since, limit);
     }
 
@@ -970,7 +970,7 @@ export default class btcturk extends Exchange {
         //     }
         //   ]
         // }
-        const data = this.safeList (response, 'data');
+        const data = Array.isArray (response?.['data']) ? response['data'] : undefined;
         return this.parseOrders (data, market, since, limit);
     }
 
@@ -1092,7 +1092,7 @@ export default class btcturk extends Exchange {
         //       "code": "0"
         //     }
         //
-        const data = this.safeList (response, 'data');
+        const data = Array.isArray (response?.['data']) ? response['data'] : undefined;
         let dataList: Dict[] = [];
         if (data !== undefined) {
             dataList = data;

@@ -277,7 +277,7 @@ export default class phemex extends phemexRest {
             const ticker = this.safeDict (message, 'spot_market24h', {});
             tickers.push (this.parseTicker (ticker));
         } else if ('data' in message) {
-            const data = this.safeList (message, 'data', []);
+            const data = Array.isArray (message?.['data']) ? message['data'] : [];
             for (let i = 0; i < data.length; i++) {
                 tickers.push (this.parsePerpetualTicker (this.safeList (data, i, [])));
             }
@@ -833,7 +833,7 @@ export default class phemex extends phemexRest {
         for (let i = 0; i < subscriptionHashes.length; i++) {
             const subscriptionHash = subscriptionHashes[i];
             const subscription = this.safeDict (subscriptions, subscriptionHash);
-            const isUnSubscription = this.safeBool (subscription, 'unsubscribe', false);
+            const isUnSubscription = subscription?.['unsubscribe'] === true;
             const subscriptionId = this.safeString (subscription, 'id');
             if (isUnSubscription && (subscriptionId !== undefined) && (subscriptionId === id)) {
                 const subMessageHash = this.safeString (subscription, 'subMessageHash');
@@ -937,8 +937,8 @@ export default class phemex extends phemexRest {
                 const orderbook = orderbooks[symbol];
                 const orderbookDict: Dict = orderbook;
                 const changes = this.safeDict2 (message, 'book', 'orderbook_p', {});
-                const asks = this.safeList (changes, 'asks', []);
-                const bids = this.safeList (changes, 'bids', []);
+                const asks = Array.isArray (changes?.['asks']) ? changes['asks'] : [];
+                const bids = Array.isArray (changes?.['bids']) ? changes['bids'] : [];
                 this.customHandleDeltas (orderbookDict['asks'], asks, market);
                 this.customHandleDeltas (orderbookDict['bids'], bids, market);
                 orderbookDict['nonce'] = nonce;
@@ -1339,20 +1339,20 @@ export default class phemex extends phemexRest {
         const parsedOrders: Dict[] = [];
         const ordersDict: Dict = this.safeDict2 (message, 'orders', 'orders_p', {});
         if (('closed' in ordersDict) || ('fills' in ordersDict) || ('open' in ordersDict)) {
-            const closed = this.safeList (ordersDict, 'closed', []);
-            const open = this.safeList (ordersDict, 'open', []);
+            const closed = Array.isArray (ordersDict?.['closed']) ? ordersDict['closed'] : [];
+            const open = Array.isArray (ordersDict?.['open']) ? ordersDict['open'] : [];
             const orders: Dict[] = this.arrayConcat (open, closed);
             const ordersLength = orders.length;
             if (ordersLength === 0) {
                 return;
             }
-            trades = this.safeList (ordersDict, 'fills', []);
+            trades = Array.isArray (ordersDict?.['fills']) ? ordersDict['fills'] : [];
             for (let i = 0; i < orders.length; i++) {
                 const parsedOrder = this.parseOrder (this.safeDict (orders, i, {}));
                 parsedOrders.push (parsedOrder);
             }
         } else {
-            const updates = this.safeList (message, 'orders_p', []);
+            const updates = Array.isArray (message?.['orders_p']) ? message['orders_p'] : [];
             const updatesLength = updates.length;
             if (updatesLength === 0) {
                 return;

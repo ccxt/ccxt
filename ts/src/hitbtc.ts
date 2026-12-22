@@ -827,7 +827,7 @@ export default class hitbtc extends Exchange {
             const expiry = this.safeInteger (market, 'expiry');
             const contract = (marketType === 'futures');
             const spot = (marketType === 'spot');
-            const marginTrading = this.safeBool (market, 'margin_trading', false);
+            const marginTrading = market?.['margin_trading'] === true;
             const margin = spot && marginTrading;
             const future = (expiry !== undefined);
             const swap = (contract && !future);
@@ -985,7 +985,7 @@ export default class hitbtc extends Exchange {
     override parseCurrency (currency: Dict): CurrencyInterface {
         const currencyId = this.safeString (currency, '_coin_id');
         const code = this.safeCurrencyCode (currencyId);
-        const rawNetworks: Dict[] = this.safeList (currency, 'networks', []);
+        const rawNetworks: Dict[] = Array.isArray (currency?.['networks']) ? currency['networks'] : [];
         const networks: Dict = {};
         for (let j = 0; j < rawNetworks.length; j++) {
             const rawNetwork = rawNetworks[j];
@@ -1023,7 +1023,7 @@ export default class hitbtc extends Exchange {
             'id': currencyId,
             'precision': this.safeNumber (currency, 'precision_transfer'),
             'name': this.safeString (currency, 'full_name'),
-            'active': !this.safeBool (currency, 'delisted', false),
+            'active': currency?.['delisted'] !== true,
             'deposit': this.safeBool (currency, 'payin_enabled'),
             'withdraw': this.safeBool (currency, 'payout_enabled'),
             'networks': networks,
@@ -2546,7 +2546,7 @@ export default class hitbtc extends Exchange {
         const symbol = this.safeSymbol (marketId, marketResolved);
         const postOnly = this.safeBool (order, 'post_only');
         const timeInForce = this.safeString (order, 'time_in_force');
-        const rawTrades = this.safeList (order, 'trades');
+        const rawTrades = Array.isArray (order?.['trades']) ? order['trades'] : undefined;
         return this.safeOrder ({
             'info': order,
             'id': id,
@@ -2618,7 +2618,7 @@ export default class hitbtc extends Exchange {
             //         }]
             //     }
             //
-            const config: Dict[] = this.safeList (response, 'config', []);
+            const config: Dict[] = Array.isArray (response?.['config']) ? response['config'] : [];
             return this.parseMarginModes (config, symbolsNormalized, 'symbol');
         } else if (marketType === 'swap') {
             const response: Dict = await this.privateGetFuturesConfig (paramsMarketType);
@@ -2639,7 +2639,7 @@ export default class hitbtc extends Exchange {
             //         }]
             //     }
             //
-            const config: Dict[] = this.safeList (response, 'config', []);
+            const config: Dict[] = Array.isArray (response?.['config']) ? response['config'] : [];
             return this.parseMarginModes (config, symbolsNormalized, 'symbol');
         }
         throw new BadSymbol (this.id + ' fetchMarginModes () supports swap contracts and margin only');
@@ -2794,7 +2794,7 @@ export default class hitbtc extends Exchange {
             paramsOmitted = this.omit (paramsWithdrawTag, 'network');
         }
         const withdrawOptions: Dict = this.options['withdraw'];
-        const includeFee = this.safeBool (withdrawOptions, 'includeFee', false);
+        const includeFee = withdrawOptions?.['includeFee'] === true;
         if (includeFee) {
             request['include_fee'] = true;
         }
@@ -3116,7 +3116,7 @@ export default class hitbtc extends Exchange {
         const marginMode = this.safeString (position, 'type');
         const leverage = this.safeNumber (position, 'leverage');
         const datetime = this.safeString (position, 'updated_at');
-        const positions: Dict[] = this.safeList (position, 'positions', []);
+        const positions: Dict[] = Array.isArray (position?.['positions']) ? position['positions'] : [];
         let liquidationPrice: Num = undefined;
         let entryPrice: Num = undefined;
         let contracts: Num = undefined;
@@ -3126,7 +3126,7 @@ export default class hitbtc extends Exchange {
             entryPrice = this.safeNumber (entry, 'price_entry');
             contracts = this.safeNumber (entry, 'quantity');
         }
-        const currencies: Dict[] = this.safeList (position, 'currencies', []);
+        const currencies: Dict[] = Array.isArray (position?.['currencies']) ? position['currencies'] : [];
         let collateral: Num = undefined;
         for (let i = 0; i < currencies.length; i++) {
             const entry = this.safeDict (currencies, i);
@@ -3437,7 +3437,7 @@ export default class hitbtc extends Exchange {
         //         "positions": null
         //     }
         //
-        const currencies = this.safeList (data, 'currencies', []);
+        const currencies = Array.isArray (data?.['currencies']) ? data['currencies'] : [];
         const currencyInfo = this.safeDict (currencies, 0);
         const datetime = this.safeString (data, 'updated_at');
         return {
@@ -3670,7 +3670,7 @@ export default class hitbtc extends Exchange {
         //         ]
         //    }
         //
-        const networks: Dict[] = this.safeList (fee, 'networks', []);
+        const networks: Dict[] = Array.isArray (fee?.['networks']) ? fee['networks'] : [];
         const result = this.depositWithdrawFee (fee);
         const networkFees: Dict = {};
         for (let j = 0; j < networks.length; j++) {
@@ -3684,7 +3684,7 @@ export default class hitbtc extends Exchange {
                 networkCode = this.safeString (this.networkAliases, networkCodeUpper, networkCodeUpper);
             }
             const withdrawFee = this.safeNumber (networkEntry, 'payout_fee');
-            const isDefault = this.safeBool (networkEntry, 'default', false);
+            const isDefault = networkEntry?.['default'] === true;
             const withdrawPercentage = (withdrawFee !== undefined) ? false : undefined;
             const withdrawResult: Dict = {
                 'fee': withdrawFee,
@@ -3759,7 +3759,7 @@ export default class hitbtc extends Exchange {
          * @returns {Array} the marginMode in lowercase
          */
         const defaultType = this.safeString (this.options, 'defaultType');
-        const isMargin = this.safeBool (params, 'margin', false);
+        const isMargin = params?.['margin'] === true;
         const [ marginMode, paramsMarginMode ] = super.handleMarginModeAndParams (methodName, params, defaultValue);
         if ((marginMode === undefined) && ((defaultType === 'margin') || (isMargin))) {
             return [ 'isolated', paramsMarginMode ];

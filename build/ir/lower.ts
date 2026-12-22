@@ -2687,12 +2687,15 @@ class SourceLowerer {
         }
 
         case SyntaxKind.PropertyAccessExpression:
+            this.rejectOptionalChain(node);
             return this.lowerPropertyAccess(node, env, span);
 
         case SyntaxKind.ElementAccessExpression:
+            this.rejectOptionalChain(node);
             return this.lowerElementAccess(node, env, span);
 
         case SyntaxKind.CallExpression:
+            this.rejectOptionalChain(node);
             return this.lowerCallExpression(node, env, span);
 
         case SyntaxKind.NewExpression:
@@ -2713,6 +2716,7 @@ class SourceLowerer {
 
         case SyntaxKind.DeleteExpression: {
             const target = node.expression;
+            this.rejectOptionalChain(target);
             if (target.kind === SyntaxKind.ElementAccessExpression) {
                 const obj = this.lowerExpr(target.expression, env);
                 const key = this.lowerExpr(target.argumentExpression, env);
@@ -2739,6 +2743,8 @@ class SourceLowerer {
             return this.lowerBinaryExpression(node, env, span);
 
         case SyntaxKind.ConditionalExpression: {
+            const list = this.lowerNativeList(node, env, span);
+            if (list !== undefined) return list;
             const cond = this.lowerExpr(node.condition, env);
             const { thenEnv, elseEnv } = this.computeBranchEnvs(node.condition, env);
             const thenExpr = this.lowerExpr(node.whenTrue, thenEnv);
@@ -3254,43 +3260,113 @@ class SourceLowerer {
             if (isImplicitApi) {
                 this.implicitApiMethods.add(method);
             }
-            const calleeSig = entry?.resolved;
-            let finalRetType = this.callReturnTypeFromEntry(node, entry);
-            if (calleeSig?.rawReturnTypeName) {
-                finalRetType = this.applyCcxtAliasOverride(calleeSig.rawReturnTypeName, finalRetType);
-            }
-            if (finalRetType.kind === 'any' && calleeSig && calleeSig.returnType.kind !== 'any') {
-                finalRetType = calleeSig.returnType;
-            }
-            if (receiver.kind === 'thisRef' && finalRetType.kind === 'any') {
-                if (ARRAY_PRODUCING_BASE_METHODS.has(method)) {
-                    finalRetType = irArray(irAny());
-                } else if (DICT_PRODUCING_BASE_METHODS.has(method)) {
-                    finalRetType = irDict(irAny());
-                }
-            }
-            const res: IRExpr = {
-                kind: 'methodCall',
-                receiver,
-                method,
-                snakeMethod: isImplicitApi ? method : irUnCamelCase(method),
-                isImplicitApi,
-                args,
-                ...(calleeSig ? { calleeSig } : {}),
-                type: finalRetType,
-                span,
-            };
-            if (entry !== undefined && entry.rawReturnType.kind !== 'any') {
-                this.lastRawExpr = res;
-                this.lastRawType = entry.rawReturnType;
-            }
-            return res;
+            return this.finishMethodCall(node, receiver, method, args, entry, isImplicitApi, span);
         }
 
         // Arbitrary dynamic callee expression
         const loweredCallee = this.lowerExpr(callee, env);
         const retType = this.callReturnTypeFromEntry(node, this.resolveCalleeEntry(node));
         return { kind: 'dynamicCall', callee: loweredCallee, args, type: retType, span };
+    }
+
+    private finishMethodCall(
+        node: any,
+        receiver: IRExpr,
+        method: string,
+        args: IRExpr[],
+        entry: CachedSigEntry | undefined,
+        isImplicitApi: boolean,
+        span: IRSourceSpan,
+    ): IRExpr {
+        const calleeSig = entry?.resolved;
+        let finalRetType = this.callReturnTypeFromEntry(node, entry);
+        if (calleeSig?.rawReturnTypeName) {
+            finalRetType = this.applyCcxtAliasOverride(calleeSig.rawReturnTypeName, finalRetType);
+        }
+        if (finalRetType.kind === 'any' && calleeSig && calleeSig.returnType.kind !== 'any') {
+            finalRetType = calleeSig.returnType;
+        }
+        if (receiver.kind === 'thisRef' && finalRetType.kind === 'any') {
+            if (ARRAY_PRODUCING_BASE_METHODS.has(method)) {
+                finalRetType = irArray(irAny());
+            } else if (DICT_PRODUCING_BASE_METHODS.has(method)) {
+                finalRetType = irDict(irAny());
+            }
+        }
+        const res: IRExpr = {
+            kind: 'methodCall',
+            receiver,
+            method,
+            snakeMethod: isImplicitApi ? method : irUnCamelCase(method),
+            isImplicitApi,
+            args,
+            ...(calleeSig ? { calleeSig } : {}),
+            type: finalRetType,
+            span,
+        };
+        if (entry !== undefined && entry.rawReturnType.kind !== 'any') {
+            this.lastRawExpr = res;
+            this.lastRawType = entry.rawReturnType;
+        }
+        return res;
+    }
+
+    /** `o?.['k']` on a plain variable with a literal key: the only optional access the ports can print. */
+    private optionalRead(node: any): { obj: any; key: any } | undefined {
+        if (node.kind !== SyntaxKind.ElementAccessExpression || node.questionDotToken === undefined) return undefined;
+        const obj = node.expression;
+        const key = node.argumentExpression;
+        if (obj.kind !== SyntaxKind.Identifier || !ts.isStringLiteral(key)) return undefined;
+        return { obj, key };
+    }
+
+    private nativeReaderCall(node: any, method: 'safeBool' | 'safeList', args: IRExpr[], span: IRSourceSpan): IRExpr {
+        const resolved = this.resolveThisMethod(method, args);
+        if (resolved === undefined) {
+            return this.fail(node, `Cannot resolve this.${method} for a native shape read`);
+        }
+        const receiver: IRExpr = { kind: 'thisRef', type: irClass('Exchange'), span };
+        return this.finishMethodCall(node, receiver, method, args, resolved.entry, resolved.isImplicitApi, span);
+    }
+
+    /** `o?.['k'] === true` is safeBool (o, 'k', false) and `!== false` is safeBool (o, 'k', true); the other two negate them. */
+    private lowerNativeBool(node: any, isEq: boolean, env: FlowEnv, span: IRSourceSpan): IRExpr | undefined {
+        const literal = node.right.kind;
+        if (literal !== SyntaxKind.TrueKeyword && literal !== SyntaxKind.FalseKeyword) return undefined;
+        const read = this.optionalRead(node.left);
+        if (read === undefined) return undefined;
+        const fallback = literal === SyntaxKind.FalseKeyword;
+        const call = this.nativeReaderCall(node, 'safeBool', [
+            this.lowerExpr(read.obj, env),
+            this.lowerExpr(read.key, env),
+            { kind: 'boolLit', value: fallback, type: IR_BOOL, span: this.spanOf(node.right) },
+        ], span);
+        return isEq !== fallback ? call : { kind: 'logical', op: 'not', left: call, type: IR_BOOL, span };
+    }
+
+    /** `Array.isArray (o?.['k']) ? o['k'] : []` is safeList (o, 'k', []); an `undefined` arm drops the default. */
+    private lowerNativeList(node: any, env: FlowEnv, span: IRSourceSpan): IRExpr | undefined {
+        const { condition, whenTrue, whenFalse } = node;
+        if (!ts.isCallExpression(condition) || condition.arguments.length !== 1 || !ts.isPropertyAccessExpression(condition.expression)) return undefined;
+        const { expression: owner, name } = condition.expression;
+        if (!ts.isIdentifier(owner) || owner.text !== 'Array' || name.text !== 'isArray') return undefined;
+        const read = this.optionalRead(condition.arguments[0]);
+        if (read === undefined || whenTrue.kind !== SyntaxKind.ElementAccessExpression || whenTrue.questionDotToken !== undefined
+            || whenTrue.expression.kind !== SyntaxKind.Identifier || whenTrue.expression.text !== read.obj.text
+            || !ts.isStringLiteral(whenTrue.argumentExpression) || whenTrue.argumentExpression.text !== read.key.text) return undefined;
+        const args = [this.lowerExpr(read.obj, env), this.lowerExpr(read.key, env)];
+        if (ts.isArrayLiteralExpression(whenFalse) && whenFalse.elements.length === 0) {
+            args.push(this.lowerExpr(whenFalse, env));
+        } else if (whenFalse.kind !== SyntaxKind.Identifier || whenFalse.text !== 'undefined') {
+            return undefined;
+        }
+        return this.nativeReaderCall(node, 'safeList', args, span);
+    }
+
+    private rejectOptionalChain(node: any): void {
+        if (node.questionDotToken !== undefined) {
+            this.fail(node, "Unsupported `?.`: write `o?.['k'] === true`, `!== false`, `Array.isArray (o?.['k']) ? o['k'] : []`, or a this.safe* reader");
+        }
     }
 
     private lowerStaticBuiltinCall(
@@ -3619,6 +3695,9 @@ class SourceLowerer {
                 return { kind: 'typeCheck', check, target, ...(isNeq ? { negated: true } : {}), type: IR_BOOL, span };
             }
         }
+
+        const nativeBool = (isEq || isNeq) ? this.lowerNativeBool(node, isEq, env, span) : undefined;
+        if (nativeBool !== undefined) return nativeBool;
 
         const left = this.lowerExpr(node.left, env);
         const right = this.lowerExpr(node.right, env);

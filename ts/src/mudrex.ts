@@ -385,7 +385,7 @@ export default class mudrex extends Exchange {
         const request: Dict = {};
         const response = await this.privateGetFutures (this.extend (request, params));
         let rows: Dict[] = [];
-        rows = this.safeList (response, 'data', []);
+        rows = Array.isArray (response?.['data']) ? response['data'] : [];
         const rowsLength = rows.length;
         if (rowsLength === 0) {
             rows = this.safeList (this.safeDict (response, 'data', {}), 'items', []);
@@ -455,18 +455,18 @@ export default class mudrex extends Exchange {
             const dataDict = this.safeDict (response, 'data');
             let items: Dict[] = [];
             if (dataDict !== undefined) {
-                items = this.safeList (dataDict, 'items', []);
+                items = Array.isArray (dataDict?.['items']) ? dataDict['items'] : [];
                 // hoisted - inline length reads within conditionals become strlen for php, fatal on arrays
                 let itemsLength = items.length;
                 if (itemsLength === 0) {
-                    items = this.safeList (dataDict, 'results', []);
+                    items = Array.isArray (dataDict?.['results']) ? dataDict['results'] : [];
                     itemsLength = items.length;
                 }
                 if ((itemsLength === 0) && ('symbol' in dataDict)) {
                     items = [ dataDict ];
                 }
             } else {
-                items = this.safeList (response, 'data', []);
+                items = Array.isArray (response?.['data']) ? response['data'] : [];
             }
             const numItems = items.length;
             if (numItems === 0) {
@@ -741,7 +741,7 @@ export default class mudrex extends Exchange {
             'order_price': this.priceToPrecision (symbol, price),
             'order_type': orderType,
             'trigger_type': triggerType,
-            'reduce_only': this.safeBool (params, 'reduceOnly', false),
+            'reduce_only': params?.['reduceOnly'] === true,
         };
         // mudrex only supports take-profit / stop-loss orders attached to the position-opening order
         const takeProfit = this.safeDict (params, 'takeProfit');
@@ -958,7 +958,7 @@ export default class mudrex extends Exchange {
         }
         const request = this.extend (q, params);
         const response: Dict = (state === 'closed') ? await this.privateGetFuturesOrdersHistory (request) : await this.privateGetFuturesOrders (request);
-        const rows: Dict[] = this.safeList (response, 'data', []);
+        const rows: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         let market: Market = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
@@ -1031,7 +1031,7 @@ export default class mudrex extends Exchange {
         }
         const q: Dict = {};
         const response = await this.privateGetFuturesPositions (this.extend (q, params));
-        const rows: Dict[] = this.safeList (response, 'data', []);
+        const rows: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const outPos: Position[] = [];
         for (let i = 0; i < rows.length; i++) {
             const symRaw = this.safeString (rows[i], 'symbol');
@@ -1085,7 +1085,7 @@ export default class mudrex extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const positions = this.parsePositions (data, symbolsNormalized);
         return this.filterBySinceLimit (positions, since, limit);
     }
@@ -1287,7 +1287,7 @@ export default class mudrex extends Exchange {
                 request['offset'] = offset;
             }
             const response = await this.privateGetFuturesFeeHistory (this.extend (request, paramsPaginationCalls));
-            const data: Dict[] = this.safeList (response, 'data', []);
+            const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
             const dataLength = data.length;
             for (let i = 0; i < data.length; i++) {
                 const entry = data[i];

@@ -862,7 +862,7 @@ export default class bitstamp extends Exchange {
             });
         }
         const cache = this.safeDict (this.options, 'fetchMarkets', {});
-        const markets = this.safeList (cache, 'response', []);
+        const markets = Array.isArray (cache?.['response']) ? cache['response'] : [];
         return markets;
     }
 
@@ -1453,7 +1453,7 @@ export default class bitstamp extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const ohlc = this.safeList (data, 'ohlc', []);
+        const ohlc = Array.isArray (data?.['ohlc']) ? data['ohlc'] : [];
         return this.parseOHLCVs (ohlc, market, timeframe, since, limitResolved);
     }
 
@@ -1887,7 +1887,7 @@ export default class bitstamp extends Exchange {
         //        "success": true
         //    }
         //
-        const canceled = this.safeList (response, 'canceled');
+        const canceled = Array.isArray (response?.['canceled']) ? response['canceled'] : undefined;
         return this.parseOrders (canceled);
     }
 
@@ -2044,7 +2044,7 @@ export default class bitstamp extends Exchange {
         //         ]
         //     }
         //
-        const values = this.safeList (response, 'funding_rate_history', []);
+        const values = Array.isArray (response?.['funding_rate_history']) ? response['funding_rate_history'] : [];
         return this.parseFundingRateHistories (values, market, since, limit) as FundingRateHistory[];
     }
 
@@ -2385,7 +2385,7 @@ export default class bitstamp extends Exchange {
         const symbol = this.safeSymbol (marketId, market, '/');
         const status = this.parseOrderStatus (this.safeString (order, 'status'));
         const amount = this.safeString (order, 'amount');
-        const transactions = this.safeList (order, 'transactions', []);
+        const transactions = Array.isArray (order?.['transactions']) ? order['transactions'] : [];
         const price = this.safeString (order, 'price');
         return this.safeOrder ({
             'id': id,
@@ -2899,7 +2899,7 @@ export default class bitstamp extends Exchange {
                 errors.push (errorMessage);
             }
             if (reasonDict !== undefined) {
-                const reasons = this.safeList (reasonDict, '__all__', []);
+                const reasons = Array.isArray (reasonDict?.['__all__']) ? reasonDict['__all__'] : [];
                 for (let i = 0; i < reasons.length; i++) {
                     errors.push (reasons[i]);
                 }
@@ -2941,7 +2941,7 @@ export default class bitstamp extends Exchange {
         if (typeof reasonInner === 'string') {
             errors.push (reasonInner);
         } else {
-            const all = this.safeList (reasonInner, '__all__', []);
+            const all = Array.isArray (reasonInner?.['__all__']) ? reasonInner['__all__'] : [];
             for (let i = 0; i < all.length; i++) {
                 errors.push (all[i]);
             }

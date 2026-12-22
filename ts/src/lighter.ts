@@ -607,7 +607,7 @@ export default class lighter extends Exchange {
             //     ]
             // }
             //
-            const subAccounts = this.safeList (res, 'sub_accounts');
+            const subAccounts = Array.isArray (res?.['sub_accounts']) ? res['sub_accounts'] : undefined;
             if (subAccounts !== undefined) {
                 const account = this.safeDict (subAccounts, 0);
                 if (account === undefined) {
@@ -1337,8 +1337,8 @@ export default class lighter extends Exchange {
         //        ]
         //    }
         //
-        const spotMarkets = this.safeList (response, 'spot_order_book_details', []);
-        const swapMarkets = this.safeList (response, 'order_book_details', []);
+        const spotMarkets = Array.isArray (response?.['spot_order_book_details']) ? response['spot_order_book_details'] : [];
+        const swapMarkets = Array.isArray (response?.['order_book_details']) ? response['order_book_details'] : [];
         const markets: Dict[] = this.arrayConcat (spotMarkets, swapMarkets);
         const result: List = [];
         for (let i = 0; i < markets.length; i++) {
@@ -1459,7 +1459,7 @@ export default class lighter extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'asset_details', []);
+        const data = Array.isArray (response?.['asset_details']) ? response['asset_details'] : [];
         return this.parseCurrencies (data);
     }
 
@@ -1719,8 +1719,8 @@ export default class lighter extends Exchange {
         //         ]
         //     }
         //
-        const spotTickers = this.safeList (response, 'spot_order_book_details', []);
-        const swapTickers = this.safeList (response, 'order_book_details', []);
+        const spotTickers = Array.isArray (response?.['spot_order_book_details']) ? response['spot_order_book_details'] : [];
+        const swapTickers = Array.isArray (response?.['order_book_details']) ? response['order_book_details'] : [];
         const tickers = this.arrayConcat (spotTickers, swapTickers);
         return this.parseTicker (this.safeDict (tickers, 0, {}), market);
     }
@@ -1740,8 +1740,8 @@ export default class lighter extends Exchange {
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const response = await this.publicGetOrderBookDetails (params);
-        const spotTickers = this.safeList (response, 'spot_order_book_details', []);
-        const swapTickers = this.safeList (response, 'order_book_details', []);
+        const spotTickers = Array.isArray (response?.['spot_order_book_details']) ? response['spot_order_book_details'] : [];
+        const swapTickers = Array.isArray (response?.['order_book_details']) ? response['order_book_details'] : [];
         const tickers = this.arrayConcat (spotTickers, swapTickers);
         return this.parseTickers (tickers, symbolsNormalized);
     }
@@ -1851,7 +1851,7 @@ export default class lighter extends Exchange {
         //     ]
         // }
         //
-        const ohlcvs = this.safeList (response, 'c', []);
+        const ohlcvs = Array.isArray (response?.['c']) ? response['c'] : [];
         return this.parseOHLCVs (ohlcvs, market, timeframe, since, limit);
     }
 
@@ -1914,7 +1914,7 @@ export default class lighter extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'funding_rates', []);
+        const data = Array.isArray (response?.['funding_rates']) ? response['funding_rates'] : [];
         const result: List = [];
         for (let i = 0; i < data.length; i++) {
             const exchange = this.safeString (data[i], 'exchange');
@@ -1993,11 +1993,11 @@ export default class lighter extends Exchange {
         //     }
         //
         const result: Dict = { 'info': response };
-        const accounts: Dict[] = this.safeList (response, 'accounts', []);
+        const accounts: Dict[] = Array.isArray (response?.['accounts']) ? response['accounts'] : [];
         for (let i = 0; i < accounts.length; i++) {
             const account = this.safeDict (accounts, i, {});
             if (type === 'spot') {
-                const assets: Dict[] = this.safeList (account, 'assets', []);
+                const assets: Dict[] = Array.isArray (account?.['assets']) ? account['assets'] : [];
                 for (let j = 0; j < assets.length; j++) {
                     const asset = this.safeDict (assets, j, {});
                     const codeId = this.safeString (asset, 'symbol');
@@ -2110,10 +2110,10 @@ export default class lighter extends Exchange {
         //     }
         //
         const allPositions: List = [];
-        const accounts: Dict[] = this.safeList (response, 'accounts', []);
+        const accounts: Dict[] = Array.isArray (response?.['accounts']) ? response['accounts'] : [];
         for (let i = 0; i < accounts.length; i++) {
             const account = this.safeDict (accounts, i, {});
-            const positions = this.safeList (account, 'positions', []);
+            const positions = Array.isArray (account?.['positions']) ? account['positions'] : [];
             for (let j = 0; j < positions.length; j++) {
                 allPositions.push (positions[j]);
             }
@@ -2248,7 +2248,7 @@ export default class lighter extends Exchange {
         //         ]
         //     }
         //
-        const accounts: Dict[] = this.safeList (response, 'accounts', []);
+        const accounts: Dict[] = Array.isArray (response?.['accounts']) ? response['accounts'] : [];
         return this.parseAccounts (accounts, paramsAccountIndex);
     }
 
@@ -2360,7 +2360,7 @@ export default class lighter extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'orders', []);
+        const data: Dict[] = Array.isArray (response?.['orders']) ? response['orders'] : [];
         return this.parseOrders (data, market, since, limit);
     }
 
@@ -2440,7 +2440,7 @@ export default class lighter extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'orders', []);
+        const data: Dict[] = Array.isArray (response?.['orders']) ? response['orders'] : [];
         return this.parseOrders (data, market, since, limit);
     }
 
@@ -2737,7 +2737,7 @@ export default class lighter extends Exchange {
         //         "cursor": "eyJpbmRleCI6MzA4NDkxNX0="
         //     }
         //
-        const rows: Dict[] = this.safeList (response, 'transfers', []);
+        const rows: Dict[] = Array.isArray (response?.['transfers']) ? response['transfers'] : [];
         const cursor = this.safeString (response, 'cursor');
         const first = this.safeDict (rows, 0);
         if ((first !== undefined) && (cursor !== undefined)) {
@@ -2840,7 +2840,7 @@ export default class lighter extends Exchange {
         //         "cursor": "eyJpbmRleCI6MjkwMTg0MH0="
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'deposits', []);
+        const data: Dict[] = Array.isArray (response?.['deposits']) ? response['deposits'] : [];
         const cursor = this.safeString (response, 'cursor');
         const first = this.safeDict (data, 0);
         if ((first !== undefined) && (cursor !== undefined)) {
@@ -2902,7 +2902,7 @@ export default class lighter extends Exchange {
         //         "cursor": "string"
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'withdraws', []);
+        const data: Dict[] = Array.isArray (response?.['withdraws']) ? response['withdraws'] : [];
         const cursor = this.safeString (response, 'cursor');
         const first = this.safeDict (data, 0);
         if ((first !== undefined) && (cursor !== undefined)) {
@@ -3071,7 +3071,7 @@ export default class lighter extends Exchange {
         //         ]
         //     }
         //
-        const trades = this.safeList (response, 'trades', []);
+        const trades = Array.isArray (response?.['trades']) ? response['trades'] : [];
         return this.parseTrades (trades, market, since, limit);
     }
 
@@ -3148,7 +3148,7 @@ export default class lighter extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'trades', []);
+        const data: Dict[] = Array.isArray (response?.['trades']) ? response['trades'] : [];
         const nextCursor = this.safeString (response, 'next_cursor');
         for (let i = 0; i < data.length; i++) {
             const trade: Dict = data[i];

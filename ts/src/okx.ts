@@ -1638,7 +1638,7 @@ export default class okx extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const dataLength = data.length;
         const status = (dataLength === 0) ? 'ok' : 'maintenance';
         const update: Status = {
@@ -1685,7 +1685,7 @@ export default class okx extends Exchange {
         //         "msg": ""
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const first = this.safeDict (data, 0, {}) as Dict;
         return this.safeInteger (first, 'ts');
     }
@@ -1997,7 +1997,7 @@ export default class okx extends Exchange {
             let markets: List = [];
             for (let i = 0; i < promisesResult.length; i++) {
                 const res = this.safeDict (promisesResult, i, {});
-                const options = this.safeList (res, 'data', []);
+                const options = Array.isArray (res?.['data']) ? res['data'] : [];
                 markets = this.arrayConcat (markets, options);
             }
             return this.parseMarkets (markets);
@@ -2121,7 +2121,7 @@ export default class okx extends Exchange {
         //        "msg": ""
         //    }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const dataByCurrencyId: Dictionary<Dict[]> = this.groupBy (data, 'ccy');
         const keys = Object.keys (dataByCurrencyId);
         const result: Dict = {};
@@ -2248,7 +2248,7 @@ export default class okx extends Exchange {
         // [ price, totalQty, nonRpiQty, count ] - totalQty already includes the
         // rpi liquidity, so index 0 and 1 stay the price and the amount
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const first = this.safeDict (data, 0, {}) as Dict;
         const timestamp = this.safeInteger (first, 'ts');
         return this.parseOrderBook (first, symbol, timestamp);
@@ -2382,7 +2382,7 @@ export default class okx extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const first = this.safeDict (data, 0, {}) as Dict;
         return this.parseTicker (first, market);
     }
@@ -2442,7 +2442,7 @@ export default class okx extends Exchange {
         //         ]
         //     }
         //
-        const tickers: Dict[] = this.safeList (response, 'data', []);
+        const tickers: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTickers (tickers, symbolsNormalized);
     }
 
@@ -2478,7 +2478,7 @@ export default class okx extends Exchange {
         //     "msg": ""
         // }
         //
-        const data = this.safeList (response, 'data');
+        const data = Array.isArray (response?.['data']) ? response['data'] : undefined;
         return this.parseTicker (this.safeDict (data, 0, {}), market);
     }
 
@@ -2511,7 +2511,7 @@ export default class okx extends Exchange {
             }
         }
         const response = await this.publicGetPublicMarkPrice (this.extend (request, paramsMarketType));
-        const tickers: Dict[] = this.safeList (response, 'data', []);
+        const tickers: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTickers (tickers, symbolsNormalized);
     }
 
@@ -2637,7 +2637,7 @@ export default class okx extends Exchange {
         };
         if (market['option']) {
             const optionResponse: Dict = await this.publicGetPublicOptionTrades (this.extend (request, paramsPaginate));
-            const optionTrades = this.safeList (optionResponse, 'data', []);
+            const optionTrades = Array.isArray (optionResponse?.['data']) ? optionResponse['data'] : [];
             return this.parseTrades (optionTrades, market, since, limit);
         }
         if (limit !== undefined) {
@@ -2927,10 +2927,10 @@ export default class okx extends Exchange {
 
     parseTradingBalance (response: Dict): Balances {
         const result: Dict = { 'info': response };
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const first = this.safeDict (data, 0, {});
         const timestamp = this.safeInteger (first, 'uTime');
-        const details = this.safeList (first, 'details', []);
+        const details = Array.isArray (first?.['details']) ? first['details'] : [];
         for (let i = 0; i < details.length; i++) {
             const balance = this.safeDict (details, i);
             const code = this.safeCurrencyCode (this.safeString (balance, 'ccy'));
@@ -2956,7 +2956,7 @@ export default class okx extends Exchange {
 
     parseFundingBalance (response: Dict): Balances {
         const result: Dict = { 'info': response };
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         for (let i = 0; i < data.length; i++) {
             const balance = this.safeDict (data, i);
             const code = this.safeCurrencyCode (this.safeString (balance, 'ccy'));
@@ -3043,7 +3043,7 @@ export default class okx extends Exchange {
         //         "msg": ""
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const first = this.safeDict (data, 0, {}) as Dict;
         return this.parseTradingFee (first, market);
     }
@@ -3286,14 +3286,14 @@ export default class okx extends Exchange {
         const trailingPrice = this.safeStringN (params, [ 'trailingAmount', 'trailingPrice', 'callbackSpread' ]);
         const isTrailingPriceOrder = trailingPrice !== undefined;
         const trigger = (triggerPrice !== undefined) || (type === 'trigger');
-        const isReduceOnly = (this.safeBool (params, 'reduceOnly', false)) || (closeFraction !== undefined);
+        const isReduceOnly = (params?.['reduceOnly'] === true) || (closeFraction !== undefined);
         const defaultMarginMode = this.safeString2 (this.options, 'defaultMarginMode', 'marginMode', 'cross');
         let marginMode = this.safeString2 (params, 'marginMode', 'tdMode'); // cross or isolated, tdMode not omitted so as to be extended into the request
         const marginModeIsExplicit = (marginMode !== undefined) && (marginMode !== 'cash');
         if (!marginModeIsExplicit) {
             marginMode = defaultMarginMode;
         }
-        const marginParam = this.safeBool (params, 'margin', false);
+        const marginParam = params?.['margin'] === true;
         const margin = marginModeIsExplicit || marginParam;
         // position side / hedged options only apply to swap and future orders
         const isSwapOrFuture = (contract === true) && ((market['swap'] === true) || (market['future'] === true));
@@ -3608,7 +3608,7 @@ export default class okx extends Exchange {
             method = 'privatePostTradeOrderAlgo';
         }
         const response: Dict = await this.createOrderByMethod (method, request);
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const first = this.safeDict (data, 0, {});
         const order = this.parseOrder (first, market);
         order['type'] = type;
@@ -3849,7 +3849,7 @@ export default class okx extends Exchange {
         //        "msg": ""
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const first = this.safeDict (data, 0, {});
         const order = this.parseOrder (first, market);
         order['type'] = type;
@@ -3935,7 +3935,7 @@ export default class okx extends Exchange {
             throw new ArgumentsRequired (this.id + ' cancelOrder() requires a symbol argument');
         }
         const trigger = this.safeBool2 (params, 'stop', 'trigger');
-        const trailing = this.safeBool (params, 'trailing', false);
+        const trailing = params?.['trailing'] === true;
         const isTrigger = (trigger === true);
         if (isTrigger || (trailing)) {
             const orderInner = await this.cancelOrders ([ id ], symbol, params);
@@ -3960,7 +3960,7 @@ export default class okx extends Exchange {
         const query = this.omit (params, [ 'clOrdId', 'clientOrderId' ]);
         const response = await this.privatePostTradeCancelOrder (this.extend (request, query));
         // {"code":"0","data":[{"clOrdId":"","ordId":"317251910906576896","sCode":"0","sMsg":""}],"msg":""}
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOrder (this.safeDict (data, 0, {}), market);
     }
 
@@ -4008,12 +4008,12 @@ export default class okx extends Exchange {
         if (clientOrderIds === undefined) {
             clientOrderIds = this.parseIds (this.safeString2 (params, 'clOrdId', 'clientOrderId'));
         }
-        let algoIds: Strings = this.safeList (params, 'algoId');
+        let algoIds: Strings = Array.isArray (params?.['algoId']) ? params['algoId'] : undefined;
         if (algoIds === undefined) {
             algoIds = this.parseIds (this.safeString (params, 'algoId'));
         }
         const trigger = this.safeBool2 (params, 'stop', 'trigger');
-        const trailing = this.safeBool (params, 'trailing', false);
+        const trailing = params?.['trailing'] === true;
         const isTrigger = (trigger === true);
         if (isTrigger || (trailing)) {
             method = 'privatePostTradeCancelAlgos';
@@ -4117,7 +4117,7 @@ export default class okx extends Exchange {
         const defaultMethod = this.safeString (options, 'method', 'privatePostTradeCancelBatchOrders');
         let method = this.safeString (params, 'method', defaultMethod);
         const trigger = this.safeBool2 (params, 'stop', 'trigger');
-        const trailing = this.safeBool (params, 'trailing', false);
+        const trailing = params?.['trailing'] === true;
         const isStopOrTrailing = (trigger === true) || (trailing);
         if (isStopOrTrailing) {
             method = 'privatePostTradeCancelAlgos';
@@ -4484,7 +4484,7 @@ export default class okx extends Exchange {
         let stopLossPrice: Num = this.safeNumber2 (order, 'slTriggerPx', 'slOrdPx');
         let takeProfitPrice: Num = this.safeNumber2 (order, 'tpTriggerPx', 'tpOrdPx');
         // regular orders carry attached sl/tp inside attachAlgoOrds
-        const attachAlgoOrds: Dict[] = this.safeList (order, 'attachAlgoOrds', []);
+        const attachAlgoOrds: Dict[] = Array.isArray (order?.['attachAlgoOrds']) ? order['attachAlgoOrds'] : [];
         for (let i = 0; i < attachAlgoOrds.length; i++) {
             const attached = attachAlgoOrds[i];
             if (stopLossPrice === undefined) {
@@ -4559,7 +4559,7 @@ export default class okx extends Exchange {
         const defaultMethod = this.safeString (options, 'method', 'privateGetTradeOrder');
         let method = this.safeString (params, 'method', defaultMethod);
         const trigger = this.safeBool2 (params, 'stop', 'trigger', false);
-        const trailing = this.safeBool (params, 'trailing', false);
+        const trailing = params?.['trailing'] === true;
         if (trigger || trailing) {
             method = 'privateGetTradeOrderAlgo';
             if (clientOrderId !== undefined) {
@@ -4673,7 +4673,7 @@ export default class okx extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOrder (this.safeDict (data, 0, {}), market);
     }
 
@@ -4727,7 +4727,7 @@ export default class okx extends Exchange {
         let method = this.safeString (paramsPaginate, 'method', defaultMethod);
         const ordType = this.safeString (paramsPaginate, 'ordType');
         const trigger = this.safeBool2 (paramsPaginate, 'stop', 'trigger');
-        const trailing = this.safeBool (paramsPaginate, 'trailing', false);
+        const trailing = paramsPaginate?.['trailing'] === true;
         const isTrigger = (trigger === true);
         if ((trailing) || isTrigger || ((ordType !== undefined) && (ordType in algoOrderTypes))) {
             method = 'privateGetTradeOrdersAlgoPending';
@@ -4890,7 +4890,7 @@ export default class okx extends Exchange {
         let method = this.safeString (params, 'method', defaultMethod);
         const ordType = this.safeString (params, 'ordType');
         const trigger = this.safeBool2 (params, 'stop', 'trigger');
-        const trailing = this.safeBool (params, 'trailing', false);
+        const trailing = params?.['trailing'] === true;
         const isTrigger = (trigger === true);
         if (trailing) {
             method = 'privateGetTradeOrdersAlgoHistory';
@@ -5079,7 +5079,7 @@ export default class okx extends Exchange {
         let method = this.safeString (paramsPaginate, 'method', defaultMethod);
         const ordType = this.safeString (paramsPaginate, 'ordType');
         const trigger = this.safeBool2 (paramsPaginate, 'stop', 'trigger');
-        const trailing = this.safeBool (paramsPaginate, 'trailing', false);
+        const trailing = paramsPaginate?.['trailing'] === true;
         if ((trailing) || (trigger === true) || ((ordType !== undefined) && (ordType in algoOrderTypes))) {
             method = 'privateGetTradeOrdersAlgoHistory';
             request['state'] = 'effective';
@@ -5660,7 +5660,7 @@ export default class okx extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const filtered = this.filterBy (data, 'selected', true);
         const parsed = this.parseDepositAddresses (filtered, [ currency['code'] ], false);
         return this.indexBy (parsed, 'network') as DepositAddresses;
@@ -5771,7 +5771,7 @@ export default class okx extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const transaction = this.safeDict (data, 0, {});
         return this.parseTransaction (transaction, currency);
     }
@@ -5882,7 +5882,7 @@ export default class okx extends Exchange {
             request['ccy'] = currency['id'];
         }
         const response = await this.privateGetAssetDepositHistory (this.extend (request, params));
-        const data = this.safeList (response, 'data');
+        const data = Array.isArray (response?.['data']) ? response['data'] : undefined;
         const deposit = this.safeDict (data, 0, {}) as Dict;
         return this.parseTransaction (deposit, currency);
     }
@@ -6006,7 +6006,7 @@ export default class okx extends Exchange {
         //        "msg": ''
         //    }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const withdrawal = this.safeDict (data, 0, {}) as Dict;
         return this.parseTransaction (withdrawal);
     }
@@ -6208,7 +6208,7 @@ export default class okx extends Exchange {
         //        "msg": ""
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         let marketId: Str = undefined;
         let rowMarginMode: Str = undefined;
         let longLeverage: Int = undefined;
@@ -6328,7 +6328,7 @@ export default class okx extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const position = this.safeDict (data, 0, {});
         const numPositions = data.length;
         if (numPositions === 0) {
@@ -6419,7 +6419,7 @@ export default class okx extends Exchange {
         //         ]
         //     }
         //
-        const positions = this.safeList (response, 'data', []);
+        const positions = Array.isArray (response?.['data']) ? response['data'] : [];
         const result: List = [];
         for (let i = 0; i < positions.length; i++) {
             result.push (this.parsePosition (this.safeDict (positions, i, {})));
@@ -6682,7 +6682,7 @@ export default class okx extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const rawTransfer = this.safeDict (data, 0, {}) as Dict;
         return this.parseTransfer (rawTransfer, currency);
     }
@@ -6817,7 +6817,7 @@ export default class okx extends Exchange {
         //         "msg": ""
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const transfer = this.safeDict (data, 0, {});
         return this.parseTransfer (transfer);
     }
@@ -7106,7 +7106,7 @@ export default class okx extends Exchange {
         //        "msg": ""
         //    }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const entry = this.safeDict (data, 0, {}) as Dict;
         return this.parseFundingRate (entry, market);
     }
@@ -7302,7 +7302,7 @@ export default class okx extends Exchange {
         //        "type": "8"
         //    }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const result: List = [];
         for (let i = 0; i < data.length; i++) {
             const entry = data[i];
@@ -7545,7 +7545,7 @@ export default class okx extends Exchange {
         //        ],
         //    }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         // code-keyed dict (CrossBorrowRates); base fetchCrossBorrowRate looks up by code
         const rates: CrossBorrowRates = {};
         for (let i = 0; i < data.length; i++) {
@@ -7589,7 +7589,7 @@ export default class okx extends Exchange {
         //        "msg": ""
         //    }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const rate = this.safeDict (data, 0, {});
         return this.parseBorrowRate (rate);
     }
@@ -7771,7 +7771,7 @@ export default class okx extends Exchange {
         //       "msg": ""
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const entry = this.safeDict (data, 0, {}) as Dict;
         const errorCode = this.safeString (response, 'code');
         const status = (errorCode === '0') ? 'ok' : 'failed';
@@ -8046,7 +8046,7 @@ export default class okx extends Exchange {
         //        "msg": ""
         //    }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const interest = this.parseBorrowInterests (data);
         return this.filterByCurrencySinceLimit (interest, code, since, limit);
     }
@@ -8104,7 +8104,7 @@ export default class okx extends Exchange {
         //         "msg": ""
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const loan = this.safeDict (data, 0, {});
         return this.parseMarginLoan (loan, currency);
     }
@@ -8152,7 +8152,7 @@ export default class okx extends Exchange {
         //         "msg": ""
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const loan = this.safeDict (data, 0, {});
         return this.parseMarginLoan (loan, currency);
     }
@@ -8384,7 +8384,7 @@ export default class okx extends Exchange {
     }
 
     parseOpenInterestHistoryRows (response: Dict, market: Market, since: Int, limit: Int): OpenInterest[] {
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const interests: OpenInterest[] = [];
         for (let i = 0; i < data.length; i++) {
             interests.push (this.parseOpenInterestRow (this.safeList (data, i, []), market));
@@ -8598,7 +8598,7 @@ export default class okx extends Exchange {
         //        "msg": ""
         //    }
         //
-        const data = this.safeList (response, 'data');
+        const data = Array.isArray (response?.['data']) ? response['data'] : undefined;
         return this.parseDepositWithdrawFees (data, codes);
     }
 
@@ -8733,7 +8733,7 @@ export default class okx extends Exchange {
         //         "msg": ""
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         // rows cover every contract of the instrument family, including expired ids missing from markets
         const settlements = this.parseSettlements (data, undefined);
         const sorted = this.sortBy (settlements, 'timestamp');
@@ -8782,7 +8782,7 @@ export default class okx extends Exchange {
         const query = this.omit (paramsMethod, 'until');
         const payload: Dict = this.extend (request, query);
         const response: Dict = (method === 'privateGetAccountBills') ? await this.privateGetAccountBills (payload) : await this.privateGetAccountBillsArchive (payload);
-        const data: List = this.safeList (response, 'data', []);
+        const data: List = Array.isArray (response?.['data']) ? response['data'] : [];
         const result: List = [];
         for (let i = 0; i < data.length; i++) {
             result.push (this.parseSettlement (this.extend ({}, data[i]), market));
@@ -8842,7 +8842,7 @@ export default class okx extends Exchange {
         for (let i = 0; i < settlements.length; i++) {
             const entry = this.safeDict (settlements, i);
             const timestamp = this.safeInteger (entry, 'ts');
-            const details = this.safeList (entry, 'details', []);
+            const details = Array.isArray (entry?.['details']) ? entry['details'] : [];
             for (let j = 0; j < details.length; j++) {
                 const settlement = this.parseSettlement (this.extend ({}, details[j]), market);
                 result.push (this.extend (settlement, {
@@ -8892,7 +8892,7 @@ export default class okx extends Exchange {
         //         "msg": ""
         //     }
         //
-        const underlyings = this.safeList (response, 'data', []);
+        const underlyings = Array.isArray (response?.['data']) ? response['data'] : [];
         const first = this.safeList (underlyings, 0, []);
         const result: string[] = [];
         for (let i = 0; i < first.length; i++) {
@@ -8956,7 +8956,7 @@ export default class okx extends Exchange {
         //         "msg": ""
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         for (let i = 0; i < data.length; i++) {
             const entry = this.safeDict (data, i, {});
             const entryMarketId = this.safeString (entry, 'instId');
@@ -9158,7 +9158,7 @@ export default class okx extends Exchange {
         //        "outTime": "1701877077102579"
         //    }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOrder (this.safeDict (data, 0, {}), market);
     }
 
@@ -9206,7 +9206,7 @@ export default class okx extends Exchange {
         //         ]
         //     }
         //
-        const result = this.safeList (response, 'data', []);
+        const result = Array.isArray (response?.['data']) ? response['data'] : [];
         const chain = this.safeDict (result, 0, {}) as Dict;
         return this.parseOption (chain, undefined, market);
     }
@@ -9352,7 +9352,7 @@ export default class okx extends Exchange {
         //         "msg": ""
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const result = this.safeDict (data, 0, {}) as Dict;
         const fromCurrencyId = this.safeString (result, 'baseCcy', fromCode);
         const fromCurrency = this.currency (fromCurrencyId);
@@ -9408,7 +9408,7 @@ export default class okx extends Exchange {
         //         "msg": ""
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const result = this.safeDict (data, 0, {}) as Dict;
         const fromCurrencyId = this.safeString (result, 'baseCcy', fromCode);
         const fromCurrency = this.currency (fromCurrencyId);
@@ -9456,7 +9456,7 @@ export default class okx extends Exchange {
         //         "msg": ""
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const result = this.safeDict (data, 0, {}) as Dict;
         const fromCurrencyId = this.safeString (result, 'baseCcy');
         const toCurrencyId = this.safeString (result, 'quoteCcy');
@@ -9619,7 +9619,7 @@ export default class okx extends Exchange {
         //     }
         //
         const result: Dict = {};
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         for (let i = 0; i < data.length; i++) {
             const entry = data[i];
             const id = this.safeString (entry, 'ccy');
@@ -9717,7 +9717,7 @@ export default class okx extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const auto = this.safeBool (params, 'auto', false);
+        const auto = params?.['auto'] === true;
         if (type === undefined) {
             throw new ArgumentsRequired (this.id + ' fetchMarginAdjustmentHistory () requires a type argument');
         }
@@ -9796,7 +9796,7 @@ export default class okx extends Exchange {
         //        msg: ''
         //    }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const modifications = this.parseMarginModifications (data);
         return this.filterBySymbolSinceLimit (modifications, symbol, since, limit);
     }
@@ -9878,7 +9878,7 @@ export default class okx extends Exchange {
         //        msg: ''
         //    }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const positions = this.parsePositions (data, symbols, paramsOmitted);
         return this.filterBySinceLimit (positions, since, limitResolved);
     }
@@ -9925,7 +9925,7 @@ export default class okx extends Exchange {
         //         "msg": ""
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const result: List = [];
         for (let i = 0; i < data.length; i++) {
             const entry = this.safeList (data, i);

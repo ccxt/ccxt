@@ -450,7 +450,7 @@ export default class deribit extends deribitRest {
         const marketId = this.safeString (parts, 1);
         const symbol = this.safeSymbol (marketId);
         const market = this.safeMarket (marketId);
-        const trades: Dict[] = this.safeList (params, 'data', []);
+        const trades: Dict[] = Array.isArray (params?.['data']) ? params['data'] : [];
         if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             this.trades[symbol] = new ArrayCache (limit);
@@ -535,7 +535,7 @@ export default class deribit extends deribitRest {
         //
         const params: Dict = this.safeDict (message, 'params', {});
         const channel = this.safeString (params, 'channel', '');
-        const trades = this.safeList (params, 'data', []);
+        const trades = Array.isArray (params?.['data']) ? params['data'] : [];
         let cachedTrades = this.myTrades;
         if (cachedTrades === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
@@ -662,8 +662,8 @@ export default class deribit extends deribitRest {
             this.orderbooks[symbol] = this.countedOrderBook ();
         }
         const storedOrderBook = this.orderbooks[symbol];
-        const asks = this.safeList (data, 'asks', []);
-        const bids = this.safeList (data, 'bids', []);
+        const asks = Array.isArray (data?.['asks']) ? data['asks'] : [];
+        const bids = Array.isArray (data?.['bids']) ? data['bids'] : [];
         this.handleDeltas (storedOrderBook['asks'], asks);
         this.handleDeltas (storedOrderBook['bids'], bids);
         storedOrderBook['nonce'] = timestamp;
@@ -675,8 +675,8 @@ export default class deribit extends deribitRest {
     }
 
     cleanOrderBook (data: Dict): Dict {
-        const bids = this.safeList (data, 'bids', []);
-        const asks = this.safeList (data, 'asks', []);
+        const bids = Array.isArray (data?.['bids']) ? data['bids'] : [];
+        const asks = Array.isArray (data?.['asks']) ? data['asks'] : [];
         const cleanedBids: List = [];
         for (let i = 0; i < bids.length; i++) {
             const bid = this.safeList (bids, i, []);
@@ -790,7 +790,7 @@ export default class deribit extends deribitRest {
         }
         const params: Dict = this.safeDict (message, 'params', {});
         const channel = this.safeString (params, 'channel', '');
-        const dataList = this.safeList (params, 'data');
+        const dataList = Array.isArray (params?.['data']) ? params['data'] : undefined;
         let orders: Order[] = [];
         if (dataList !== undefined) {
             orders = this.parseOrders (dataList) as Order[];

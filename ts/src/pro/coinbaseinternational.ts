@@ -324,7 +324,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
     handleMyTrades (client: Client, message: Dict): void {
         const params = this.safeDict (message, 'params', {});
         const channel = this.safeString (params, 'channel');
-        const data = this.safeList (params, 'data', []);
+        const data = Array.isArray (params?.['data']) ? params['data'] : [];
         if (this.myTrades === undefined) {
             const limit = this.safeInteger (this.options, 'myTradesLimit', 1000);
             this.myTrades = new ArrayCacheBySymbolById (limit);
@@ -437,7 +437,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         }
         const params = this.safeDict (message, 'params', {});
         const channel = this.safeString (params, 'channel');
-        const dataList = this.safeList (params, 'data');
+        const dataList = Array.isArray (params?.['data']) ? params['data'] : undefined;
         let orders: Order[] = [];
         if (dataList !== undefined) {
             orders = this.parseOrders (dataList) as Order[];
@@ -533,7 +533,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         const params = this.safeDict (message, 'params', {});
         const channel = this.safeString (params, 'channel');
         const data = this.safeDict (params, 'data', {});
-        const rawPositions = this.safeList (data, 'positions', []);
+        const rawPositions = Array.isArray (data?.['positions']) ? data['positions'] : [];
         const positions: Position[] = this.parsePositions (rawPositions);
         const positionsLength = positions.length;
         for (let i = 0; i < positionsLength; i++) {
@@ -1141,7 +1141,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
     handleTrades (client: Client, message: Dict): void {
         const params = this.safeDict (message, 'params', {});
         const channel = this.safeString (params, 'channel', '');
-        const data = this.safeList (params, 'data', []);
+        const data = Array.isArray (params?.['data']) ? params['data'] : [];
         const parts = channel.split ('.');
         const marketId = this.safeString (parts, 1);
         const market = this.safeMarket (marketId);

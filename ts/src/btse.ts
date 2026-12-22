@@ -643,7 +643,7 @@ export default class btse extends Exchange {
         }
         const response = await this.publicGetPublicApiMarketV1Markets (params);
         const data = this.safeDict (response, 'data', {});
-        const markets = this.safeList (data, 'symbols', []);
+        const markets = Array.isArray (data?.['symbols']) ? data['symbols'] : [];
         return this.parseMarkets (markets);
     }
 
@@ -879,7 +879,7 @@ export default class btse extends Exchange {
         //         "time": 1786604274378
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOHLCVs (data, market, timeframe, since, limit);
     }
 
@@ -1004,7 +1004,7 @@ export default class btse extends Exchange {
         //         "time": 1786607775380
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         if (until === undefined) {
             return this.parseFundingRateHistories (data, market, since, limit);
         }
@@ -1071,7 +1071,7 @@ export default class btse extends Exchange {
             //         "time": 1624989977940
             //     }
             //
-            const assets = this.safeList (walletResponse, 'data', []);
+            const assets = Array.isArray (walletResponse?.['data']) ? walletResponse['data'] : [];
             return this.parseBalanceList (assets);
         } else {
             const [ wallet, paramsWallet ] = this.handleOptionStringAndParams (paramsMarketType, 'fetchBalance', 'wallet', 'CROSS@');
@@ -1109,11 +1109,11 @@ export default class btse extends Exchange {
         const useds: Dict = {};
         for (let i = 0; i < response.length; i++) {
             const row = this.safeDict (response, i);
-            const assets = this.safeList (row, 'assets');
+            const assets = Array.isArray (row?.['assets']) ? row['assets'] : undefined;
             if (assets !== undefined) {
                 // futures wallet row: per-currency totals in assets, locked amounts in assetsInUse
                 // several wallet rows can report the same currency, so amounts are aggregated
-                const inUse: Dict[] = this.safeList (row, 'assetsInUse', []);
+                const inUse: Dict[] = Array.isArray (row?.['assetsInUse']) ? row['assetsInUse'] : [];
                 for (let j = 0; j < inUse.length; j++) {
                     const usedRow = this.safeDict (inUse, j);
                     const usedCode = this.safeCurrencyCode (this.safeString (usedRow, 'currency'));
@@ -1204,7 +1204,7 @@ export default class btse extends Exchange {
             const market = this.safeMarket (marketId);
             const symbol: string = this.safeString (market, 'symbol', '');
             if (symbolsNormalized === undefined || this.inArray (symbol, symbolsNormalized)) {
-                const levels: Dict[] = this.safeList (entry, 'riskLimits', []);
+                const levels: Dict[] = Array.isArray (entry?.['riskLimits']) ? entry['riskLimits'] : [];
                 const tiers: Dict[] = [];
                 // each tier's floor is the previous tier's cap (0 for the first)
                 let minNotional: Num = undefined;
@@ -1267,7 +1267,7 @@ export default class btse extends Exchange {
         // the unified endpoint serves all market types in one call, the legacy type param is accepted and ignored
         const paramsOmitted: Dict = this.omit (params, 'type');
         const response = await this.publicGetPublicApiMarketV1Ticker24hr (paramsOmitted);
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTickers (data, symbolsNormalized);
     }
 
@@ -1320,7 +1320,7 @@ export default class btse extends Exchange {
         //     }
         //
         // a single-symbol query returns data as one object, a multi-symbol or bare query returns an array
-        const rows = this.safeList (response, 'data', []);
+        const rows = Array.isArray (response?.['data']) ? response['data'] : [];
         const data = this.safeDict (response, 'data', this.safeDict (rows, 0, {}));
         return this.parseTicker (data, market);
     }
@@ -1390,7 +1390,7 @@ export default class btse extends Exchange {
             'symbol': market['id'],
         };
         const response = await this.publicGetPublicApiMarketV1Ticker24hr (this.extend (request, params));
-        const rows = this.safeList (response, 'data', []);
+        const rows = Array.isArray (response?.['data']) ? response['data'] : [];
         const interest = this.safeDict (response, 'data', this.safeDict (rows, 0, {}));
         return this.parseOpenInterest (interest, market);
     }
@@ -1408,7 +1408,7 @@ export default class btse extends Exchange {
         await this.loadMarkets ();
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const response = await this.publicGetPublicApiMarketV1Ticker24hr (params);
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const rows: Dict[] = [];
         for (let i = 0; i < data.length; i++) {
             const row = data[i];
@@ -1456,7 +1456,7 @@ export default class btse extends Exchange {
             'symbol': market['id'],
         };
         const response = await this.publicGetPublicApiMarketV1Ticker24hr (this.extend (request, params));
-        const rows = this.safeList (response, 'data', []);
+        const rows = Array.isArray (response?.['data']) ? response['data'] : [];
         const data = this.safeDict (response, 'data', this.safeDict (rows, 0, {}));
         return this.parseFundingRate (data, market);
     }
@@ -1474,7 +1474,7 @@ export default class btse extends Exchange {
         await this.loadMarkets ();
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const response = await this.publicGetPublicApiMarketV1Ticker24hr (params);
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const rows: Dict[] = [];
         for (let i = 0; i < data.length; i++) {
             const row = data[i];
@@ -1591,7 +1591,7 @@ export default class btse extends Exchange {
         //         "time": 1786605671650
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         if (until === undefined) {
             return this.parseTrades (data, market, since, limit);
         }
@@ -1623,7 +1623,7 @@ export default class btse extends Exchange {
      */
     override async fetchMyTrades (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
         await this.loadMarkets ();
-        const paginate = this.safeBool (params, 'paginate', false);
+        const paginate = params?.['paginate'] === true;
         if (paginate) {
             return await this.fetchPaginatedCallDynamic ('fetchMyTrades', symbol, since, limit, this.omit (params, 'paginate'));
         }
@@ -1729,7 +1729,7 @@ export default class btse extends Exchange {
         if (Array.isArray (response)) {
             rows = response;
         } else {
-            rows = this.safeList (response, 'data', []);
+            rows = Array.isArray (response?.['data']) ? response['data'] : [];
         }
         return rows;
     }
@@ -2368,7 +2368,7 @@ export default class btse extends Exchange {
         if (Array.isArray (response)) {
             return this.parseOrder (this.safeDict (response, 0, {}), market);
         }
-        const rows = this.safeList (response, 'data');
+        const rows = Array.isArray (response?.['data']) ? response['data'] : undefined;
         const order = (rows !== undefined) ? this.safeDict (rows, 0, {}) : this.safeDict (response, 'data', response);
         return this.parseOrder (this.extend ({}, order), market);
     }
@@ -2416,7 +2416,7 @@ export default class btse extends Exchange {
         if (price !== undefined) {
             request['orderPrice'] = this.priceToPrecision (symbol, price);
         }
-        const isSlide = this.safeBool (query, 'slide', false);
+        const isSlide = query?.['slide'] === true;
         if ((amount === undefined) && (price === undefined) && (triggerPrice === undefined) && (!isSlide)) {
             throw new ArgumentsRequired (this.id + ' editOrder() requires an amount argument, a price argument or a triggerPrice parameter');
         }
@@ -3500,7 +3500,7 @@ export default class btse extends Exchange {
         if ((marginModeValue !== 'cross') && (marginModeValue !== 'isolated')) {
             throw new BadRequest (this.id + ' setMarginMode() marginMode argument should be either cross or isolated');
         }
-        const hedged = this.safeBool (params, 'hedged', false);
+        const hedged = params?.['hedged'] === true;
         if (marginModeValue === 'cross') {
             if (!('hedged' in params)) {
                 throw new ArgumentsRequired (this.id + ' setMarginMode() requires a hedged parameter for cross margin mode');

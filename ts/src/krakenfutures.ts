@@ -443,7 +443,7 @@ export default class krakenfutures extends Exchange {
         //        "serverTime": "2018-07-19T11:32:39.433Z"
         //    }
         //
-        const instruments: Dict[] = this.safeList (response, 'instruments', []);
+        const instruments: Dict[] = Array.isArray (response?.['instruments']) ? response['instruments'] : [];
         const result: List = [];
         for (let i = 0; i < instruments.length; i++) {
             const market = instruments[i];
@@ -715,7 +715,7 @@ export default class krakenfutures extends Exchange {
         //        "serverTime": "2022-02-18T14:16:29.440Z"
         //    }
         //
-        const tickers = this.safeList (response, 'tickers');
+        const tickers = Array.isArray (response?.['tickers']) ? response['tickers'] : undefined;
         return this.parseTickers (tickers, symbols);
     }
 
@@ -771,7 +771,7 @@ export default class krakenfutures extends Exchange {
         // vol24h counts contracts: base units on linear markets, quote (usd) units
         // on inverse ones, where the base side has to come from vwap24h instead
         let baseVolume: Str = undefined;
-        const isIndex = this.safeBool (marketResolved, 'index', false);
+        const isIndex = marketResolved?.['index'] === true;
         if (!isIndex) {
             if (marketResolved['linear']) {
                 baseVolume = volume;
@@ -849,7 +849,7 @@ export default class krakenfutures extends Exchange {
             //
             volumes = this.safeDict (volumesResponse, 'volumesByFeeSchedule', {});
         }
-        const feeSchedules: Dict[] = this.safeList (response, 'feeSchedules', []);
+        const feeSchedules: Dict[] = Array.isArray (response?.['feeSchedules']) ? response['feeSchedules'] : [];
         const schedulesByUid: Dict = {};
         for (let i = 0; i < feeSchedules.length; i++) {
             const schedule = feeSchedules[i];
@@ -886,7 +886,7 @@ export default class krakenfutures extends Exchange {
         //    }
         //
         // fees are expressed in percent, tiers are sorted by ascending usdVolume
-        const tiers: Dict[] = this.safeList (fee, 'tiers', []);
+        const tiers: Dict[] = Array.isArray (fee?.['tiers']) ? fee['tiers'] : [];
         let makerFee: Str = undefined;
         let takerFee: Str = undefined;
         for (let i = 0; i < tiers.length; i++) {
@@ -980,7 +980,7 @@ export default class krakenfutures extends Exchange {
         //        "more_candles": true
         //    }
         //
-        const candles = this.safeList (response, 'candles', []);
+        const candles = Array.isArray (response?.['candles']) ? response['candles'] : [];
         return this.parseOHLCVs (candles, market, timeframe, since, limitResolved);
     }
 
@@ -1096,7 +1096,7 @@ export default class krakenfutures extends Exchange {
             //        "continuationToken": "QTexMDE0OTe33NTcyXy8xNDIzAjc1NjY5MwI="
             //    }
             //
-            const elements: Dict[] = this.safeList (response, 'elements', []);
+            const elements: Dict[] = Array.isArray (response?.['elements']) ? response['elements'] : [];
             // we need to reverse the list to fix chronology
             rawTrades = [];
             const length = elements.length;
@@ -1129,7 +1129,7 @@ export default class krakenfutures extends Exchange {
             //        "serverTime": "2022-03-18T06:39:18.056Z"
             //    }
             //
-            rawTrades = this.safeList (response, 'history', []);
+            rawTrades = Array.isArray (response?.['history']) ? response['history'] : [];
         }
         return this.parseTrades (rawTrades, market, since, limit);
     }
@@ -1227,7 +1227,7 @@ export default class krakenfutures extends Exchange {
         const type = this.parseOrderType (rawType); // undefined stays undefined
         const marketResolved: Market = this.safeMarket (marketId, market);
         let cost: Str = undefined;
-        const linear = this.safeBool (marketResolved, 'linear', false);
+        const linear = marketResolved?.['linear'] === true;
         if ((amount !== undefined) && (price !== undefined) && (marketResolved !== undefined)) {
             if (linear) {
                 cost = Precise.stringMul (amount, price); // in quote
@@ -1326,7 +1326,7 @@ export default class krakenfutures extends Exchange {
         const isTakeProfitTriggerOrder = takeProfitTriggerPrice !== undefined;
         const isStopLossOrTakeProfitTrigger = isStopLossTriggerOrder || isTakeProfitTriggerOrder;
         const triggerSignal = this.safeString (paramsPostOnly, 'triggerSignal', 'last');
-        const reduceOnlyParam = this.safeBool (paramsPostOnly, 'reduceOnly', false);
+        const reduceOnlyParam = paramsPostOnly?.['reduceOnly'] === true;
         let reduceOnly = (reduceOnlyParam === true);
         if (isStopLossOrTakeProfitTrigger || isTriggerOrder) {
             request['triggerSignal'] = triggerSignal;
@@ -1511,7 +1511,7 @@ export default class krakenfutures extends Exchange {
         //     ]
         // }
         //
-        const data = this.safeList (response, 'batchStatus', []);
+        const data = Array.isArray (response?.['batchStatus']) ? response['batchStatus'] : [];
         return this.parseOrders (data);
     }
 
@@ -1595,7 +1595,7 @@ export default class krakenfutures extends Exchange {
             await this.loadMarkets ();
         }
         const orders: Dict[] = [];
-        const clientOrderIds = this.safeList (params, 'clientOrderIds', []);
+        const clientOrderIds = Array.isArray (params?.['clientOrderIds']) ? params['clientOrderIds'] : [];
         const clientOrderIdsLength = clientOrderIds.length;
         if (clientOrderIdsLength > 0) {
             for (let i = 0; i < clientOrderIds.length; i++) {
@@ -1639,7 +1639,7 @@ export default class krakenfutures extends Exchange {
         //       }
         //     ]
         // }
-        const batchStatus = this.safeList (response, 'batchStatus', []);
+        const batchStatus = Array.isArray (response?.['batchStatus']) ? response['batchStatus'] : [];
         return this.parseOrders (batchStatus);
     }
 
@@ -1690,7 +1690,7 @@ export default class krakenfutures extends Exchange {
         //    }
         //
         const cancelStatus = this.safeDict (response, 'cancelStatus');
-        const orderEvents = this.safeList (cancelStatus, 'orderEvents', []);
+        const orderEvents = Array.isArray (cancelStatus?.['orderEvents']) ? cancelStatus['orderEvents'] : [];
         const orders: Dict[] = [];
         for (let i = 0; i < orderEvents.length; i++) {
             const orderEvent = this.safeDict (orderEvents, 0);
@@ -1751,7 +1751,7 @@ export default class krakenfutures extends Exchange {
             market = this.market (symbol);
         }
         const response = await this.privateGetOpenorders (params);
-        const orders: Dict[] = this.safeList (response, 'openOrders', []);
+        const orders: Dict[] = Array.isArray (response?.['openOrders']) ? response['openOrders'] : [];
         return this.parseOrders (orders, market, since, limit);
     }
 
@@ -1775,7 +1775,7 @@ export default class krakenfutures extends Exchange {
             market = this.market (symbol);
         }
         const response = await this.privateGetOrdersStatus (params);
-        const orders: Dict[] = this.safeList (response, 'orders', []);
+        const orders: Dict[] = Array.isArray (response?.['orders']) ? response['orders'] : [];
         return this.parseOrders (orders, market, since, limit);
     }
 
@@ -1835,7 +1835,7 @@ export default class krakenfutures extends Exchange {
         const isTrigger = this.safeBool2 (params, 'trigger', 'stop', false);
         const paramsOmitted = this.omit (params, [ 'trigger', 'stop' ]);
         const response: Dict = (isTrigger) ? await this.historyGetTriggers (this.extend (request, paramsOmitted)) : await this.historyGetOrders (this.extend (request, params));
-        const allOrders: Dict[] = this.safeList (response, 'elements', []);
+        const allOrders: Dict[] = Array.isArray (response?.['elements']) ? response['elements'] : [];
         const closedOrders: Dict[] = [];
         for (let i = 0; i < allOrders.length; i++) {
             const order = this.safeDict (allOrders, i);
@@ -1891,7 +1891,7 @@ export default class krakenfutures extends Exchange {
         const isTrigger = this.safeBool2 (params, 'trigger', 'stop', false);
         const paramsOmitted = this.omit (params, [ 'trigger', 'stop' ]);
         const response: Dict = (isTrigger) ? await this.historyGetTriggers (this.extend (request, paramsOmitted)) : await this.historyGetOrders (this.extend (request, params));
-        const allOrders: Dict[] = this.safeList (response, 'elements', []);
+        const allOrders: Dict[] = Array.isArray (response?.['elements']) ? response['elements'] : [];
         const canceledAndRejected: Dict[] = [];
         for (let i = 0; i < allOrders.length; i++) {
             const order = this.safeDict (allOrders, i);
@@ -2335,7 +2335,7 @@ export default class krakenfutures extends Exchange {
                 'trades': undefined,
             });
         }
-        const orderEvents: Dict[] = this.safeList (order, 'orderEvents', []);
+        const orderEvents: Dict[] = Array.isArray (order?.['orderEvents']) ? order['orderEvents'] : [];
         const errorStatus = this.safeString (order, 'status');
         const orderEventsLength = orderEvents.length;
         if (('orderEvents' in order) && (errorStatus !== undefined) && (orderEventsLength === 0)) {
@@ -2437,7 +2437,7 @@ export default class krakenfutures extends Exchange {
         }
         let cost: Str = undefined;
         if ((filled !== undefined) && (marketResolved !== undefined)) {
-            const isLinear = this.safeBool (marketResolved, 'linear', false);
+            const isLinear = marketResolved?.['linear'] === true;
             if (average !== undefined) {
                 if (isLinear) {
                     cost = Precise.stringMul (filled, average); // in quote
@@ -2539,7 +2539,7 @@ export default class krakenfutures extends Exchange {
         //        ]
         //    }
         //
-        const fills: Dict[] = this.safeList (response, 'fills', []);
+        const fills: Dict[] = Array.isArray (response?.['fills']) ? response['fills'] : [];
         // the endpoint returns the fills of every contract, each row resolves its own market
         const trades = this.parseTrades (fills);
         // a fill of a contract that is no longer listed in /instruments has no unified symbol,
@@ -2610,7 +2610,7 @@ export default class krakenfutures extends Exchange {
         //        ]
         //    }
         //
-        const logs: Dict[] = this.safeList (response, 'logs', []);
+        const logs: Dict[] = Array.isArray (response?.['logs']) ? response['logs'] : [];
         // each execution emits two rows: a cash leg(asset is a currency) and
         // a position-size leg(asset equals the contract id) - keep the cash legs only
         const rows: List = [];
@@ -2694,7 +2694,7 @@ export default class krakenfutures extends Exchange {
         //        ]
         //    }
         //
-        const logs: Dict[] = this.safeList (response, 'logs', []);
+        const logs: Dict[] = Array.isArray (response?.['logs']) ? response['logs'] : [];
         return this.parseIncomes (logs, market, since, limit);
     }
 
@@ -3077,7 +3077,7 @@ export default class krakenfutures extends Exchange {
         }
         const marketIds = this.marketIds (symbols);
         const response = await this.publicGetTickers (params);
-        const tickers: Dict[] = this.safeList (response, 'tickers', []);
+        const tickers: Dict[] = Array.isArray (response?.['tickers']) ? response['tickers'] : [];
         const fundingRates: FundingRate[] = [];
         for (let i = 0; i < tickers.length; i++) {
             const entry = this.safeDict (tickers, i, {});
@@ -3200,7 +3200,7 @@ export default class krakenfutures extends Exchange {
         //        ]
         //    }
         //
-        const rates = this.safeList (response, 'rates', []);
+        const rates = Array.isArray (response?.['rates']) ? response['rates'] : [];
         const result: FundingRateHistory[] = [];
         for (let i = 0; i < rates.length; i++) {
             const item = this.safeDict (rates, i, {});
@@ -3253,7 +3253,7 @@ export default class krakenfutures extends Exchange {
         // reconciliation logic, see https://github.com/ccxt/ccxt/issues/29710
         // the crash guarded against in #19896 is still avoided, since we no
         // longer call .length on a non-list value
-        const positions = this.safeList (response, 'openPositions');
+        const positions = Array.isArray (response?.['openPositions']) ? response['openPositions'] : undefined;
         if (positions === undefined) {
             throw new ExchangeNotAvailable (this.id + ' fetchPositions() returned a response without an "openPositions" list');
         }
@@ -3336,7 +3336,7 @@ export default class krakenfutures extends Exchange {
         //        "serverTime": "2026-09-17T18:14:37.761Z"
         //    }
         //
-        const elements: Dict[] = this.safeList (response, 'elements', []);
+        const elements: Dict[] = Array.isArray (response?.['elements']) ? response['elements'] : [];
         const updates: List = [];
         for (let i = 0; i < elements.length; i++) {
             const event = this.safeDict (elements[i], 'event', {});
@@ -3527,7 +3527,7 @@ export default class krakenfutures extends Exchange {
         //        "serverTime": "2018-07-19T11:32:39.433Z"
         //    }
         //
-        const data = this.safeList (response, 'instruments');
+        const data = Array.isArray (response?.['instruments']) ? response['instruments'] : undefined;
         return this.parseLeverageTiers (data, symbols, 'symbol');
     }
 
@@ -3571,7 +3571,7 @@ export default class krakenfutures extends Exchange {
         //        "tags": [],
         //    }
         //
-        const marginLevels: Dict[] | undefined = this.safeList (info, 'marginLevels');
+        const marginLevels: Dict[] | undefined = Array.isArray (info?.['marginLevels']) ? info['marginLevels'] : undefined;
         const marketId = this.safeString (info, 'symbol');
         const marketResolved: Market = this.safeMarket (marketId, market);
         const tiers: LeverageTier[] = [];
@@ -3768,7 +3768,7 @@ export default class krakenfutures extends Exchange {
         //         ]
         //     }
         //
-        const leveragePreferences: Dict[] = this.safeList (response, 'leveragePreferences', []);
+        const leveragePreferences: Dict[] = Array.isArray (response?.['leveragePreferences']) ? response['leveragePreferences'] : [];
         return this.parseLeverages (leveragePreferences, symbols, 'symbol');
     }
 
@@ -3804,7 +3804,7 @@ export default class krakenfutures extends Exchange {
         //         "leveragePreferences": [ { symbol: "PF_LTCUSD", maxLeverage: "5.00" } ]
         //     }
         //
-        const leveragePreferences = this.safeList (response, 'leveragePreferences', []);
+        const leveragePreferences = Array.isArray (response?.['leveragePreferences']) ? response['leveragePreferences'] : [];
         const data = this.safeDict (leveragePreferences, 0, {});
         return this.parseLeverage (data, market);
     }

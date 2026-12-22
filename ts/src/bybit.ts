@@ -1785,7 +1785,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const list: Dict[] = this.safeList (result, 'list', []);
+        const list: Dict[] = Array.isArray (result?.['list']) ? result['list'] : [];
         let status = 'ok';
         let eta: Int = undefined;
         let url: Str = undefined;
@@ -1883,7 +1883,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'result', {});
-        const rows = this.safeList (data, 'rows', []);
+        const rows = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseCurrencies (rows);
     }
 
@@ -1891,7 +1891,7 @@ export default class bybit extends Exchange {
         const currencyId = this.safeString (currency, 'coin');
         const code = this.safeCurrencyCode (currencyId);
         const name = this.safeString (currency, 'name');
-        const chains: Dict[] = this.safeList (currency, 'chains', []);
+        const chains: Dict[] = Array.isArray (currency?.['chains']) ? currency['chains'] : [];
         const networks: Dict = {};
         for (let j = 0; j < chains.length; j++) {
             const chain = chains[j];
@@ -2055,7 +2055,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const responseResult = this.safeDict (response, 'result', {});
-        const markets: Dict[] = this.safeList (responseResult, 'list', []);
+        const markets: Dict[] = Array.isArray (responseResult?.['list']) ? responseResult['list'] : [];
         const result: List = [];
         for (let i = 0; i < markets.length; i++) {
             const market = markets[i];
@@ -2141,14 +2141,14 @@ export default class bybit extends Exchange {
         const response = this.safeDict (responses, 0, {});
         const preLaunchMarkets = this.safeDict (responses, 1, {});
         const data = this.safeDict (response, 'result', {});
-        let markets: Dict[] = this.safeList (data, 'list', []);
+        let markets: Dict[] = Array.isArray (data?.['list']) ? data['list'] : [];
         let paginationCursor = this.safeString (data, 'nextPageCursor');
         if (paginationCursor !== undefined) {
             while (paginationCursor !== undefined) {
                 paramsExtended['cursor'] = paginationCursor;
                 const responseInner: Dict = await this.fetchInstrumentsInfo (usePrivateInstrumentsInfo, paramsExtended);
                 const dataNew = this.safeDict (responseInner, 'result', {});
-                const rawMarkets = this.safeList (dataNew, 'list', []);
+                const rawMarkets = Array.isArray (dataNew?.['list']) ? dataNew['list'] : [];
                 const rawMarketsLength = rawMarkets.length;
                 if (rawMarketsLength === 0) {
                     break;
@@ -2202,7 +2202,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const preLaunchData = this.safeDict (preLaunchMarkets, 'result', {});
-        const preLaunchMarketsList = this.safeList (preLaunchData, 'list', []);
+        const preLaunchMarketsList = Array.isArray (preLaunchData?.['list']) ? preLaunchData['list'] : [];
         markets = this.arrayConcat (markets, preLaunchMarketsList);
         const result: List = [];
         let category = this.safeString (data, 'category');
@@ -2332,7 +2332,7 @@ export default class bybit extends Exchange {
         const usePrivateInstrumentsInfo: Bool = this.handleOption ('fetchMarkets', 'usePrivateInstrumentsInfo', false);
         const response: Dict = await this.fetchInstrumentsInfo (usePrivateInstrumentsInfo, this.extend (request, params));
         const data = this.safeDict (response, 'result', {});
-        let markets: Dict[] = this.safeList (data, 'list', []);
+        let markets: Dict[] = Array.isArray (data?.['list']) ? data['list'] : [];
         const loadAllOptions: Bool = this.handleOption ('fetchMarkets', 'loadAllOptions');
         if (loadAllOptions === true) {
             request['limit'] = 1000;
@@ -2342,7 +2342,7 @@ export default class bybit extends Exchange {
                     request['cursor'] = paginationCursor;
                     const responseInner: Dict = await this.fetchInstrumentsInfo (usePrivateInstrumentsInfo, this.extend (request, params));
                     const dataNew = this.safeDict (responseInner, 'result', {});
-                    const rawMarkets = this.safeList (dataNew, 'list', []);
+                    const rawMarkets = Array.isArray (dataNew?.['list']) ? dataNew['list'] : [];
                     const rawMarketsLength = rawMarkets.length;
                     if (rawMarketsLength === 0) {
                         break;
@@ -2658,7 +2658,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const tickers = this.safeList (result, 'list', []);
+        const tickers = Array.isArray (result?.['list']) ? result['list'] : [];
         const rawTicker = this.safeDict (tickers, 0, {});
         return this.parseTicker (rawTicker, market);
     }
@@ -2773,7 +2773,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        let tickerList: Dict[] = this.safeList (result, 'list', []);
+        let tickerList: Dict[] = Array.isArray (result?.['list']) ? result['list'] : [];
         if (category === 'spot') {
             // bybit.id lists spot tickers for pairs that are not in its spot instruments; such a ticker would
             // resolve to the only market with the same id, a contract (BTCUSD -> BTC/USD:BTC), so it is skipped
@@ -2816,7 +2816,7 @@ export default class bybit extends Exchange {
         //         "2.4343353100000003"
         //     ]
         //
-        const isInverse = this.safeBool (market, 'inverse', false);
+        const isInverse = market?.['inverse'] === true;
         const volumeIndex = isInverse ? 6 : 5;
         return [
             this.safeInteger (ohlcv, 0),
@@ -2921,20 +2921,20 @@ export default class bybit extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const ohlcvs = this.safeList (result, 'list', []);
+        const ohlcvs = Array.isArray (result?.['list']) ? result['list'] : [];
         return this.parseOHLCVs (ohlcvs, market, timeframe, since, limitResolved);
     }
 
     async fetchMarketKlines (market: Market, request: Dict, paramsUntil: Dict): Promise<Dict> {
-        if (this.safeBool (market, 'spot', false)) {
+        if (market?.['spot'] === true) {
             request['category'] = 'spot';
             return await this.publicGetV5MarketKline (this.extend (request, paramsUntil));
         }
         const price = this.safeString (paramsUntil, 'price');
         const paramsOmitted = this.omit (paramsUntil, 'price');
-        if (this.safeBool (market, 'linear', false)) {
+        if (market?.['linear'] === true) {
             request['category'] = 'linear';
-        } else if (this.safeBool (market, 'inverse', false)) {
+        } else if (market?.['inverse'] === true) {
             request['category'] = 'inverse';
         } else {
             throw new NotSupported (this.id + ' fetchOHLCV() is not supported for option markets');
@@ -3086,7 +3086,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'result', {});
-        const tickerList: Dict[] = this.safeList (data, 'list', []);
+        const tickerList: Dict[] = Array.isArray (data?.['list']) ? data['list'] : [];
         const timestamp = this.safeInteger (response, 'time');
         const rows = [];
         for (let i = 0; i < tickerList.length; i++) {
@@ -3179,7 +3179,7 @@ export default class bybit extends Exchange {
         //
         const rates: List = [];
         const result = this.safeDict (response, 'result');
-        const resultList: Dict[] = this.safeList (result, 'list', []);
+        const resultList: Dict[] = Array.isArray (result?.['list']) ? result['list'] : [];
         for (let i = 0; i < resultList.length; i++) {
             const entry = resultList[i];
             const timestamp = this.safeInteger (entry, 'fundingRateTimestamp');
@@ -3500,7 +3500,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const trades: Dict[] = this.safeList (result, 'list', []);
+        const trades: Dict[] = Array.isArray (result?.['list']) ? result['list'] : [];
         return this.parseTrades (trades, market, since, limit);
     }
 
@@ -3697,7 +3697,7 @@ export default class bybit extends Exchange {
                 const entry = this.safeDict (currencyList, i);
                 const accountType = this.safeString (entry, 'accountType');
                 if (accountType === 'UNIFIED' || accountType === 'CONTRACT' || accountType === 'SPOT') {
-                    const coins: Dict[] = this.safeList (entry, 'coin', []);
+                    const coins: Dict[] = Array.isArray (entry?.['coin']) ? entry['coin'] : [];
                     for (let j = 0; j < coins.length; j++) {
                         const account: BalanceAccount = this.account ();
                         const coinEntry = this.safeDict (coins, j);
@@ -4275,7 +4275,7 @@ export default class bybit extends Exchange {
         const isStopLossOrder = this.safeString (params, 'stopLossPrice') !== undefined;
         const isTakeProfitOrder = this.safeString (params, 'takeProfitPrice') !== undefined;
         const orderRequest = this.createOrderRequest (symbol, type, side, amount, price, params, enableUnifiedAccount);
-        const switchToOco = (isStopLossOrder && isTakeProfitOrder) || this.safeBool (params, 'tradingStopEndpoint', false);
+        const switchToOco = (isStopLossOrder && isTakeProfitOrder) || params?.['tradingStopEndpoint'] === true;
         let defaultMethod: Str = undefined;
         if ((isTrailingOrder || (switchToOco)) && (!market['spot'])) {
             defaultMethod = 'privatePostV5PositionTradingStop';
@@ -4335,8 +4335,8 @@ export default class bybit extends Exchange {
             // Valid for option only.
             // 'orderIv': '0', // Implied volatility; parameters are passed according to the real value; for example, for 10%, 0.1 is passed
         };
-        const hedged = this.safeBool (params, 'hedged', false);
-        const reduceOnly = this.safeBool (params, 'reduceOnly', false);
+        const hedged = params?.['hedged'] === true;
+        const reduceOnly = params?.['reduceOnly'] === true;
         let triggerPrice = this.safeString2 (params, 'triggerPrice', 'stopPrice');
         const stopLossTriggerPrice = this.safeString (params, 'stopLossPrice');
         const takeProfitTriggerPrice = this.safeString (params, 'takeProfitPrice');
@@ -4355,7 +4355,7 @@ export default class bybit extends Exchange {
         const isMarket = lowerCaseType === 'market';
         const isLimit = lowerCaseType === 'limit';
         const isBuy = side === 'buy';
-        const switchToOco = (isStopLossOrder && isTakeProfitOrder) || this.safeBool (params, 'tradingStopEndpoint', false);
+        const switchToOco = (isStopLossOrder && isTakeProfitOrder) || params?.['tradingStopEndpoint'] === true;
         let defaultMethod: Str = undefined;
         if (isTrailingOrder || (switchToOco)) {
             defaultMethod = 'privatePostV5PositionTradingStop';
@@ -4648,9 +4648,9 @@ export default class bybit extends Exchange {
         };
         const response = await this.privatePostV5OrderCreateBatch (this.extend (request, paramsValue));
         const result = this.safeDict (response, 'result', {});
-        const data = this.safeList (result, 'list', []);
+        const data = Array.isArray (result?.['list']) ? result['list'] : [];
         const retInfo = this.safeDict (response, 'retExtInfo', {});
-        const codes: Dict[] = this.safeList (retInfo, 'list', []);
+        const codes: Dict[] = Array.isArray (retInfo?.['list']) ? retInfo['list'] : [];
         // extend the error with the unsuccessful orders
         const rows: List = [];
         for (let i = 0; i < data.length; i++) {
@@ -4875,9 +4875,9 @@ export default class bybit extends Exchange {
         };
         const response = await this.privatePostV5OrderAmendBatch (this.extend (request, paramsValue));
         const result = this.safeDict (response, 'result', {});
-        const data = this.safeList (result, 'list', []);
+        const data = Array.isArray (result?.['list']) ? result['list'] : [];
         const retInfo = this.safeDict (response, 'retExtInfo', {});
-        const codes: Dict[] = this.safeList (retInfo, 'list', []);
+        const codes: Dict[] = Array.isArray (retInfo?.['list']) ? retInfo['list'] : [];
         // extend the error with the unsuccessful orders
         const rows: List = [];
         for (let i = 0; i < data.length; i++) {
@@ -5072,7 +5072,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const row: Dict[] = this.safeList (result, 'list', []);
+        const row: Dict[] = Array.isArray (result?.['list']) ? result['list'] : [];
         return this.parseOrders (row, market);
     }
 
@@ -5202,7 +5202,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const row = this.safeList (result, 'list', []);
+        const row = Array.isArray (result?.['list']) ? result['list'] : [];
         return this.parseOrders (row);
     }
 
@@ -5283,7 +5283,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const orders = this.safeList (result, 'list');
+        const orders = Array.isArray (result?.['list']) ? result['list'] : undefined;
         if (orders === undefined) {
             return [ this.safeOrder ({ 'info': response }) ];
         }
@@ -5415,7 +5415,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const innerList = this.safeList (result, 'list', []);
+        const innerList = Array.isArray (result?.['list']) ? result['list'] : [];
         // the xLength idiom transpiles to count() in php, inline .length here mis-transpiled to strlen(),
         // see https://github.com/ccxt/ccxt/pull/29602
         const innerListLength = innerList.length;
@@ -6085,7 +6085,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const chains: Dict[] = this.safeList (result, 'chains', []);
+        const chains: Dict[] = Array.isArray (result?.['chains']) ? result['chains'] : [];
         const coin = this.safeString (result, 'coin');
         const currencyFromResponse = this.currency (coin);
         const parsed = this.parseDepositAddresses (chains, [ currencyFromResponse['code'] ], false, {
@@ -7372,7 +7372,7 @@ export default class bybit extends Exchange {
         }
         let query: Dict = params;
         if (symbol !== undefined) {
-            const isLinear = this.safeBool (market, 'linear', false);
+            const isLinear = market?.['linear'] === true;
             request['category'] = isLinear ? 'linear' : 'inverse';
         } else {
             let type: Str = undefined;
@@ -7554,7 +7554,7 @@ export default class bybit extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const paginate = this.safeBool (params, 'paginate', false);
+        const paginate = params?.['paginate'] === true;
         if (paginate) {
             const paramsPaginate = this.omit (params, 'paginate');
             paramsPaginate['timeframe'] = timeframe;
@@ -7583,8 +7583,8 @@ export default class bybit extends Exchange {
         const timestamp = this.safeInteger (interest, 'timestamp');
         const openInterest = this.safeNumber2 (interest, 'open_interest', 'openInterest');
         // the openInterest is in the base asset for linear and quote asset for inverse
-        const isLinear = this.safeBool (market, 'linear', false);
-        const isInverse = this.safeBool (market, 'inverse', false);
+        const isLinear = market?.['linear'] === true;
+        const isInverse = market?.['inverse'] === true;
         const amount = isLinear ? openInterest : undefined;
         const value = isInverse ? openInterest : undefined;
         return this.safeOpenInterest ({
@@ -7645,9 +7645,9 @@ export default class bybit extends Exchange {
         //
         const timestamp = this.safeInteger (response, 'time');
         const data = this.safeDict (response, 'result', {});
-        const vipCoinList = this.safeList (data, 'vipCoinList', []);
+        const vipCoinList = Array.isArray (data?.['vipCoinList']) ? data['vipCoinList'] : [];
         const firstVip = this.safeDict (vipCoinList, 0, {});
-        const coins = this.safeList (firstVip, 'list', []);
+        const coins = Array.isArray (firstVip?.['list']) ? firstVip['list'] : [];
         const coin = this.safeDict (coins, 0, {});
         coin['timestamp'] = timestamp;
         return this.parseBorrowRate (coin, currency);
@@ -7733,7 +7733,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'result', {});
-        const rows = this.safeList (data, 'loanAccountList', []);
+        const rows = Array.isArray (data?.['loanAccountList']) ? data['loanAccountList'] : [];
         const interest: BorrowInterest[] = this.parseBorrowInterests (rows);
         return this.filterByCurrencySinceLimit (interest, code, since, limit);
     }
@@ -7787,7 +7787,7 @@ export default class bybit extends Exchange {
         //   }
         //
         const data = this.safeDict (response, 'result');
-        const rows = this.safeList (data, 'list', []);
+        const rows = Array.isArray (data?.['list']) ? data['list'] : [];
         return this.parseBorrowRateHistory (rows, code, sinceResolved, limit);
     }
 
@@ -8208,7 +8208,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const fees = this.safeList (result, 'list', []);
+        const fees = Array.isArray (result?.['list']) ? result['list'] : [];
         const first = this.safeDict (fees, 0, {});
         return this.parseTradingFee (first, market);
     }
@@ -8249,7 +8249,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const feeRates: Dict = this.safeDict (response, 'result', {});
-        const fees = this.safeList (feeRates, 'list', []);
+        const fees = Array.isArray (feeRates?.['list']) ? feeRates['list'] : [];
         const result: Dict = {};
         for (let i = 0; i < fees.length; i++) {
             const feeRow = this.safeDict (fees, i, {});
@@ -8283,7 +8283,7 @@ export default class bybit extends Exchange {
         //        ]
         //    }
         //
-        const chains: Dict[] = this.safeList (fee, 'chains', []);
+        const chains: Dict[] = Array.isArray (fee?.['chains']) ? fee['chains'] : [];
         const chainsLength = chains.length;
         const result: DepositWithdrawFee = {
             'info': fee,
@@ -8368,7 +8368,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'result', {});
-        const rows = this.safeList (data, 'rows', []);
+        const rows = Array.isArray (data?.['rows']) ? data['rows'] : [];
         return this.parseDepositWithdrawFees (rows, codes, 'coin');
     }
 
@@ -8425,7 +8425,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const data: Dict[] = this.safeList (result, 'list', []);
+        const data: Dict[] = Array.isArray (result?.['list']) ? result['list'] : [];
         const settlements = this.parseSettlements (data, market);
         const sorted = this.sortBy (settlements, 'timestamp');
         return this.filterBySymbolSinceLimit (sorted, this.safeString (market, 'symbol'), since, limit);
@@ -8489,7 +8489,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const data: Dict[] = this.safeList (result, 'list', []);
+        const data: Dict[] = Array.isArray (result?.['list']) ? result['list'] : [];
         const settlements = this.parseSettlements (data, market);
         const sorted = this.sortBy (settlements, 'timestamp');
         return this.filterBySymbolSinceLimit (sorted, this.safeString (market, 'symbol'), since, limit);
@@ -8598,7 +8598,7 @@ export default class bybit extends Exchange {
         //         ]
         //     }
         //
-        const volatility = this.safeList (response, 'result', []);
+        const volatility = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseVolatilityHistory (volatility);
     }
 
@@ -8685,7 +8685,7 @@ export default class bybit extends Exchange {
         //
         const timestamp = this.safeInteger (response, 'time');
         const result = this.safeDict (response, 'result', {});
-        const data: Dict[] = this.safeList (result, 'list', []);
+        const data: Dict[] = Array.isArray (result?.['list']) ? result['list'] : [];
         const greeks = this.parseGreeks (this.safeDict (data, 0, {}), market);
         return this.extend (greeks, {
             'timestamp': timestamp,
@@ -8762,7 +8762,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const data = this.safeList (result, 'list', []);
+        const data = Array.isArray (result?.['list']) ? result['list'] : [];
         return this.parseAllGreeks (data, symbolsNormalized);
     }
 
@@ -9255,7 +9255,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const resultList = this.safeList (result, 'list', []);
+        const resultList = Array.isArray (result?.['list']) ? result['list'] : [];
         const chain = this.safeDict (resultList, 0, {});
         return this.parseOption (chain, undefined, market);
     }
@@ -9320,7 +9320,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const resultList = this.safeList (result, 'list', []);
+        const resultList = Array.isArray (result?.['list']) ? result['list'] : [];
         return this.parseOptionChain (resultList, undefined, 'symbol');
     }
 
@@ -9455,7 +9455,7 @@ export default class bybit extends Exchange {
         //    }
         //
         const result = this.safeDict (response, 'result');
-        const rawPositions = this.safeList (result, 'list');
+        const rawPositions = Array.isArray (result?.['list']) ? result['list'] : undefined;
         let rawPositionsList: Dict[] = [];
         if (rawPositions !== undefined) {
             rawPositionsList = rawPositions;
@@ -9525,12 +9525,12 @@ export default class bybit extends Exchange {
         //
         const result: Dict = {};
         const data = this.safeDict (response, 'result', {});
-        const coins: Dict[] = this.safeList (data, 'coins', []);
+        const coins: Dict[] = Array.isArray (data?.['coins']) ? data['coins'] : [];
         for (let i = 0; i < coins.length; i++) {
             const entry = coins[i];
             const id = this.safeString (entry, 'coin');
-            const disableFrom = this.safeBool (entry, 'disableFrom', false);
-            const disableTo = this.safeBool (entry, 'disableTo', false);
+            const disableFrom = entry?.['disableFrom'] === true;
+            const disableTo = entry?.['disableTo'] === true;
             const inactive = disableFrom || disableTo;
             const code = this.safeCurrencyCode (id);
             if (code !== undefined) {
@@ -9782,7 +9782,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'result', {});
-        const dataList: Dict[] = this.safeList (data, 'list', []);
+        const dataList: Dict[] = Array.isArray (data?.['list']) ? data['list'] : [];
         return this.parseConversions (dataList, code, 'fromCoin', 'toCoin', since, limit);
     }
 
@@ -9897,7 +9897,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const data = this.safeList (result, 'list', []);
+        const data = Array.isArray (result?.['list']) ? result['list'] : [];
         return this.parseLongShortRatioHistory (data, market);
     }
 
@@ -10001,7 +10001,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const ranks = this.safeList (result, 'list', []);
+        const ranks = Array.isArray (result?.['list']) ? result['list'] : [];
         return this.parseADLRanks (ranks, symbolsNormalized);
     }
 

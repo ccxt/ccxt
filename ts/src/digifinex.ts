@@ -512,7 +512,7 @@ export default class digifinex extends Exchange {
         //         "code":200
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const groupedById = this.groupBy (data, 'currency');
         const keys = Object.keys (groupedById);
         const result: Dict = {};
@@ -648,8 +648,8 @@ export default class digifinex extends Exchange {
         //         ]
         //     }
         //
-        const spotData = this.safeList (spotMarkets, 'symbol_list', []);
-        const swapData = this.safeList (swapMarkets, 'data', []);
+        const spotData = Array.isArray (spotMarkets?.['symbol_list']) ? spotMarkets['symbol_list'] : [];
+        const swapData = Array.isArray (swapMarkets?.['data']) ? swapMarkets['data'] : [];
         const response: Dict[] = this.arrayConcat (spotData, swapData);
         const result: List = [];
         for (let i = 0; i < response.length; i++) {
@@ -688,7 +688,7 @@ export default class digifinex extends Exchange {
                 symbol = base + '/' + quote + ':' + settle;
                 isInverse = this.safeBool (market, 'is_inverse');
                 isLinear = (isInverse !== true) ? true : false;
-                const isTrading = this.safeBool (market, 'isTrading', false);
+                const isTrading = market?.['isTrading'] === true;
                 if (isTrading) {
                     isTradingSwap = true;
                 }
@@ -764,7 +764,7 @@ export default class digifinex extends Exchange {
         //         "code":0
         //     }
         //
-        const markets: Dict[] = this.safeList (response, 'data', []);
+        const markets: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const result: List = [];
         for (let i = 0; i < markets.length; i++) {
             const market = markets[i];
@@ -1185,7 +1185,7 @@ export default class digifinex extends Exchange {
         //     }
         //
         const date = this.safeInteger (response, 'date');
-        const tickers = this.safeList (response, 'ticker', []);
+        const tickers = Array.isArray (response?.['ticker']) ? response['ticker'] : [];
         const firstTicker = this.safeDict (tickers, 0, {});
         if (!isSwap) {
             return this.parseTicker (this.extend ({ 'date': date }, firstTicker), market);
@@ -1388,7 +1388,7 @@ export default class digifinex extends Exchange {
             if (type === undefined) {
                 type = 'limit';
             }
-            const isMaker = this.safeBool (trade, 'is_maker', false);
+            const isMaker = trade?.['is_maker'] === true;
             takerOrMaker = isMaker ? 'maker' : 'taker';
         }
         let fee: FeeString = undefined;
@@ -1544,7 +1544,7 @@ export default class digifinex extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTrades (data, market, since, limit);
     }
 
@@ -1559,7 +1559,7 @@ export default class digifinex extends Exchange {
         //         0.029927
         //     ]
         //
-        if (this.safeBool (market, 'swap', false)) {
+        if (market?.['swap'] === true) {
             return [
                 this.safeInteger (ohlcv, 0),
                 this.safeNumber (ohlcv, 1), // open
@@ -1609,7 +1609,7 @@ export default class digifinex extends Exchange {
             }
             const response = await this.publicSwapGetPublicCandles (this.extend (request, params));
             const data = this.safeDict (response, 'data', {});
-            candles = this.safeList (data, 'candles', []);
+            candles = Array.isArray (data?.['candles']) ? data['candles'] : [];
         } else {
             const until = this.safeInteger (params, 'until');
             request['symbol'] = market['id'];
@@ -1639,7 +1639,7 @@ export default class digifinex extends Exchange {
             }
             const paramsOmitted = this.omit (params, 'until');
             const response = await this.publicSpotGetKline (this.extend (request, paramsOmitted));
-            candles = this.safeList (response, 'data', []);
+            candles = Array.isArray (response?.['data']) ? response['data'] : [];
         }
         //
         // spot
@@ -1787,13 +1787,13 @@ export default class digifinex extends Exchange {
         let data: string[];
         if (market['swap']) {
             const response = await this.privateSwapPostTradeBatchOrder (ordersRequests);
-            data = this.safeList (response, 'data', []);
+            data = Array.isArray (response?.['data']) ? response['data'] : [];
         } else {
             request['market'] = (marginMode !== undefined) ? 'margin' : 'spot';
             request['symbol'] = market['id'];
             request['list'] = this.json (ordersRequests);
             const response = await this.privateSpotPostMarketOrderBatchNew (request);
-            data = this.safeList (response, 'order_ids', []);
+            data = Array.isArray (response?.['order_ids']) ? response['order_ids'] : [];
         }
         //
         // spot
@@ -1865,7 +1865,7 @@ export default class digifinex extends Exchange {
         let postOnlyParsed = 0;
         let paramsRequest: NullableDict = undefined;
         if (swap) {
-            const reduceOnly = this.safeBool (paramsMarginMode, 'reduceOnly', false);
+            const reduceOnly = paramsMarginMode?.['reduceOnly'] === true;
             const timeInForce = this.safeString (paramsMarginMode, 'timeInForce');
             let orderType: Int = undefined;
             if (side === 'buy') {
@@ -2022,7 +2022,7 @@ export default class digifinex extends Exchange {
         //     }
         //
         if (isMargin || (marketType === 'spot')) {
-            const canceledOrders: Dict[] = this.safeList (response, 'success', []);
+            const canceledOrders: Dict[] = Array.isArray (response?.['success']) ? response['success'] : [];
             const numCanceledOrders = canceledOrders.length;
             if (numCanceledOrders !== 1) {
                 throw new OrderNotFound (this.id + ' cancelOrder() ' + idValue + ' not found');
@@ -2051,8 +2051,8 @@ export default class digifinex extends Exchange {
     }
 
     parseCancelOrders (response: Dict, symbolsById: Dict = {}): Order[] {
-        const success = this.safeList (response, 'success', []);
-        const error = this.safeList (response, 'error', []);
+        const success = Array.isArray (response?.['success']) ? response['success'] : [];
+        const error = Array.isArray (response?.['error']) ? response['error'] : [];
         const result: Order[] = [];
         for (let i = 0; i < success.length; i++) {
             const order = this.safeString (success, i);
@@ -2196,7 +2196,7 @@ export default class digifinex extends Exchange {
             //     }
             //
             // ids that were not canceled are absent from data
-            const data = this.safeList (swapResponse, 'data', []);
+            const data = Array.isArray (swapResponse?.['data']) ? swapResponse['data'] : [];
             const result: Order[] = [];
             for (let i = 0; i < ids.length; i++) {
                 const orderId = ids[i];
@@ -2486,7 +2486,7 @@ export default class digifinex extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOrders (data, market, since, limit);
     }
 
@@ -2598,7 +2598,7 @@ export default class digifinex extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseOrders (data, market, since, limit);
     }
 
@@ -2958,10 +2958,10 @@ export default class digifinex extends Exchange {
         //
         let ledger: NullableList = undefined;
         if (!isMargin && (marketType === 'swap')) {
-            ledger = this.safeList (response, 'data', []);
+            ledger = Array.isArray (response?.['data']) ? response['data'] : [];
         } else {
             const data = this.safeDict (response, 'data', {});
-            ledger = this.safeList (data, 'finance', []);
+            ledger = Array.isArray (data?.['finance']) ? data['finance'] : [];
         }
         return this.parseLedger (ledger, currency, since, limit);
     }
@@ -3031,7 +3031,7 @@ export default class digifinex extends Exchange {
         //         "code":200
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         const addresses = this.indexBy (this.parseDepositAddresses (data, [ currency['code'] ], false), 'currency');
         const address = this.safeDict (addresses, code);
         if (address === undefined) {
@@ -3080,7 +3080,7 @@ export default class digifinex extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTransactions (data, currency, since, limit, { 'type': type });
     }
 
@@ -3383,7 +3383,7 @@ export default class digifinex extends Exchange {
         //         "unrealized_pnl": "-0.049158102631998504"
         //     }
         //
-        const rows = this.safeList (response, 'positions', []);
+        const rows = Array.isArray (response?.['positions']) ? response['positions'] : [];
         const interest = this.parseBorrowInterests (rows, market);
         return this.filterByCurrencySinceLimit (interest, code, since, limit);
     }
@@ -3454,7 +3454,7 @@ export default class digifinex extends Exchange {
         //         "equity": 45.133305540922
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'list', []);
+        const data: Dict[] = Array.isArray (response?.['list']) ? response['list'] : [];
         let result: NullableDict = undefined;
         for (let i = 0; i < data.length; i++) {
             const entryCurrency: string = this.safeString (data[i], 'currency', '');
@@ -3496,7 +3496,7 @@ export default class digifinex extends Exchange {
         //         "equity": 45.133305540922
         //     }
         //
-        const result = this.safeList (response, 'list', []);
+        const result = Array.isArray (response?.['list']) ? response['list'] : [];
         return this.parseBorrowRates (result, 'currency');
     }
 
@@ -3689,7 +3689,7 @@ export default class digifinex extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const result: Dict[] = this.safeList (data, 'funding_rates', []);
+        const result: Dict[] = Array.isArray (data?.['funding_rates']) ? data['funding_rates'] : [];
         const rates: FundingRateHistory[] = [];
         for (let i = 0; i < result.length; i++) {
             const entry = result[i];
@@ -4179,7 +4179,7 @@ export default class digifinex extends Exchange {
         //         ]
         //     }
         //
-        const transfers: Dict[] = this.safeList (response, 'data', []);
+        const transfers: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseTransfers (transfers, currency, since, limit);
     }
 
@@ -4226,7 +4226,7 @@ export default class digifinex extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'data', []);
+        const data = Array.isArray (response?.['data']) ? response['data'] : [];
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         return this.parseLeverageTiers (data, symbolsNormalized, 'instrument_id');
     }
@@ -4309,7 +4309,7 @@ export default class digifinex extends Exchange {
         //     }
         //
         const tiers: LeverageTier[] = [];
-        const brackets = this.safeList (info, 'open_max_limits', []);
+        const brackets = Array.isArray (info?.['open_max_limits']) ? info['open_max_limits'] : [];
         const marketId = this.safeString (info, 'instrument_id');
         const marketResolved = this.safeMarket (marketId, market);
         for (let i = 0; i < brackets.length; i++) {
@@ -4339,7 +4339,7 @@ export default class digifinex extends Exchange {
          * @returns {Array} the marginMode in lowercase
          */
         const defaultType = this.safeString (this.options, 'defaultType');
-        const isMargin = this.safeBool (params, 'margin', false);
+        const isMargin = params?.['margin'] === true;
         const [ marginMode, paramsMarginMode ] = super.handleMarginModeAndParams (methodName, params, defaultValue);
         if (marginMode !== undefined) {
             if (marginMode !== 'cross') {
@@ -4394,7 +4394,7 @@ export default class digifinex extends Exchange {
         //       "code": 200,
         //   }
         //
-        const data = this.safeList (response, 'data');
+        const data = Array.isArray (response?.['data']) ? response['data'] : undefined;
         return this.parseDepositWithdrawFees (data, codes);
     }
 
@@ -4618,7 +4618,7 @@ export default class digifinex extends Exchange {
         //         ]
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
+        const data: Dict[] = Array.isArray (response?.['data']) ? response['data'] : [];
         return this.parseIncomes (data, market, since, limit);
     }
 

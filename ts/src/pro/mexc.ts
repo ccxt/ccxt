@@ -1144,7 +1144,7 @@ export default class mexc extends mexcRest {
         const d = this.safeDictN (message, [ 'd', 'publicAggreDeals' ]);
         let trades: List = this.safeList2 (d, 'deals', 'dealsList', [ d ]);
         if (d === undefined) {
-            trades = this.safeList (message, 'data', []);
+            trades = Array.isArray (message?.['data']) ? message['data'] : [];
         }
         for (let j = 0; j < trades.length; j++) {
             let parsedTrade: Trade;

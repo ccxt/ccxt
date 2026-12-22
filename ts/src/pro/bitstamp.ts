@@ -837,7 +837,7 @@ export default class bitstamp extends bitstampRest {
         }
         const subHash = this.safeString (subscription, 'subHash');
         const topic = this.safeString (subscription, 'topic');
-        const symbols = this.safeList (subscription, 'symbols', []);
+        const symbols = Array.isArray (subscription?.['symbols']) ? subscription['symbols'] : [];
         // the base cleanCache only prunes trades/orderbooks per symbol and
         // would wipe the whole orders/myTrades cache - rebuild those without
         // the unsubscribed symbols instead, so the markets that are still

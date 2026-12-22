@@ -676,7 +676,7 @@ export default class deribit extends Exchange {
         //        "testnet": false
         //    }
         //
-        const data = this.safeList (response, 'result', []);
+        const data = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseCurrencies (data);
     }
 
@@ -801,7 +801,7 @@ export default class deribit extends Exchange {
         //         "testnet": false
         //     }
         //
-        const result = this.safeList (response, 'result', []);
+        const result = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseAccounts (result);
     }
 
@@ -871,7 +871,7 @@ export default class deribit extends Exchange {
             //         "testnet": false
             //     }
             //
-            const currenciesResult: Dict[] = this.safeList (currenciesResponse, 'result', []);
+            const currenciesResult: Dict[] = Array.isArray (currenciesResponse?.['result']) ? currenciesResponse['result'] : [];
             for (let i = 0; i < currenciesResult.length; i++) {
                 const currencyId = this.safeString (currenciesResult[i], 'currency');
                 const request: Dict = {
@@ -1091,7 +1091,7 @@ export default class deribit extends Exchange {
         };
         let summaries: Dict[] = [];
         if ('summaries' in balance) {
-            summaries = this.safeList (balance, 'summaries', []);
+            summaries = Array.isArray (balance?.['summaries']) ? balance['summaries'] : [];
         } else {
             summaries = [ balance ];
         }
@@ -1473,7 +1473,7 @@ export default class deribit extends Exchange {
         //         "testnet": false
         //     }
         //
-        const result: Dict[] = this.safeList (response, 'result', []);
+        const result: Dict[] = Array.isArray (response?.['result']) ? response['result'] : [];
         const tickers: Dict = {};
         for (let i = 0; i < result.length; i++) {
             const ticker = this.parseTicker (this.safeDict (result, i, {}));
@@ -1790,7 +1790,7 @@ export default class deribit extends Exchange {
         //     }
         //
         const result: Dict = this.safeDict (response, 'result', {});
-        const fees: Dict[] = this.safeList (result, 'fees', []);
+        const fees: Dict[] = Array.isArray (result?.['fees']) ? result['fees'] : [];
         let perpetualFee: Dict = {};
         let futureFee: Dict = {};
         let optionFee: Dict = {};
@@ -2010,7 +2010,7 @@ export default class deribit extends Exchange {
         const rawType = this.safeString (order, 'order_type');
         const type = this.parseOrderType (rawType);
         // injected in createOrder
-        const trades = this.safeList (order, 'trades');
+        const trades = Array.isArray (order?.['trades']) ? order['trades'] : undefined;
         const timeInForce = this.parseTimeInForce (this.safeString (order, 'time_in_force'));
         const postOnly = this.safeBool (order, 'post_only');
         return this.safeOrder ({
@@ -2990,7 +2990,7 @@ export default class deribit extends Exchange {
         //         "testnet": false
         //     }
         //
-        const volatilityResult: Dict[] = this.safeList (volatility, 'result', []);
+        const volatilityResult: Dict[] = Array.isArray (volatility?.['result']) ? volatility['result'] : [];
         const result: List = [];
         for (let i = 0; i < volatilityResult.length; i++) {
             const timestamp = this.safeInteger (volatilityResult[i], 0);
@@ -3266,7 +3266,7 @@ export default class deribit extends Exchange {
         //      "testnet": true
         //    }
         //
-        const data = this.safeList (response, 'result', []);
+        const data = Array.isArray (response?.['result']) ? response['result'] : [];
         return this.parseDepositWithdrawFees (data, codes, 'currency');
     }
 
@@ -3351,7 +3351,7 @@ export default class deribit extends Exchange {
             endTimestamp = this.parseToInt (until);
         }
         request['end_timestamp'] = endTimestamp;
-        const isPaginationCall = this.safeBool (paramsUntil, 'isDeribitPaginationCall', false);
+        const isPaginationCall = paramsUntil?.['isDeribitPaginationCall'] === true;
         let paramsOmitted: Dict = paramsUntil;
         if (isPaginationCall) {
             paramsOmitted = this.omit (paramsUntil, 'isDeribitPaginationCall');
@@ -3380,7 +3380,7 @@ export default class deribit extends Exchange {
         //    }
         //
         const rates: List = [];
-        const result: Dict[] = this.safeList (response, 'result', []);
+        const result: Dict[] = Array.isArray (response?.['result']) ? response['result'] : [];
         for (let i = 0; i < result.length; i++) {
             const fr = this.safeDict (result, i, {});
             const rate = this.parseFundingRate (fr, market);
@@ -3494,7 +3494,7 @@ export default class deribit extends Exchange {
         //
         const result: Dict = this.safeDict (response, 'result', {});
         const cursor = this.safeString (result, 'continuation');
-        const settlements: Dict[] = this.safeList (result, 'settlements', []);
+        const settlements: Dict[] = Array.isArray (result?.['settlements']) ? result['settlements'] : [];
         const settlementsWithCursor: List = this.addPaginationCursorToResult (cursor, settlements);
         return this.parseLiquidations (settlementsWithCursor, market, since, limit);
     }
@@ -3786,7 +3786,7 @@ export default class deribit extends Exchange {
         //         "testnet": false
         //     }
         //
-        const result: Dict[] = this.safeList (response, 'result', []);
+        const result: Dict[] = Array.isArray (response?.['result']) ? response['result'] : [];
         const chain: Dict = this.safeDict (result, 0, {});
         return this.parseOption (chain, undefined, market);
     }
@@ -3949,7 +3949,7 @@ export default class deribit extends Exchange {
         //         "testnet": true
         //     }
         //
-        const result = this.safeList (response, 'result', []);
+        const result = Array.isArray (response?.['result']) ? response['result'] : [];
         const data: Dict = this.safeDict (result, 0, {});
         return this.parseOpenInterest (data, market);
     }
