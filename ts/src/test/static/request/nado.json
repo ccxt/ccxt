@@ -54,6 +54,20 @@
     ],
     "fetchDeposits": [
       {
+        "description": "fetchDeposits forwards an unknown param inside the events query",
+        "method": "fetchDeposits",
+        "url": "https://archive.prod.nado.xyz/v1",
+        "input": [
+          null,
+          null,
+          5,
+          {
+            "clientOrderId": "abc"
+          }
+        ],
+        "output": "{\"events\":{\"subaccounts\":[\"0x123000000000000000000000000000000000012364656661756c740000000000\"],\"event_types\":[\"deposit_collateral\"],\"limit\":{\"raw\":5},\"clientOrderId\":\"abc\"}}"
+      },
+      {
         "description": "fetchDeposits",
         "method": "fetchDeposits",
         "url": "https://archive.test.nado.xyz/v1",
@@ -107,6 +121,20 @@
       }
     ],
     "fetchFundingHistory": [
+      {
+        "description": "fetchFundingHistory forwards an unknown param inside the interest_and_funding query",
+        "method": "fetchFundingHistory",
+        "url": "https://archive.prod.nado.xyz/v1",
+        "input": [
+          "BTC/USDT0:USDT0",
+          null,
+          5,
+          {
+            "clientOrderId": "abc"
+          }
+        ],
+        "output": "{\"interest_and_funding\":{\"subaccount\":\"0x123000000000000000000000000000000000012364656661756c740000000000\",\"product_ids\":[2],\"limit\":5,\"clientOrderId\":\"abc\"}}"
+      },
       {
         "description": "fetchFundingHistory",
         "method": "fetchFundingHistory",
@@ -257,6 +285,20 @@
     ],
     "fetchClosedOrders": [
       {
+        "description": "fetchClosedOrders forwards an unknown param inside the orders query",
+        "method": "fetchClosedOrders",
+        "url": "https://archive.prod.nado.xyz/v1",
+        "input": [
+          "BTC/USDT0:USDT0",
+          null,
+          5,
+          {
+            "clientOrderId": "abc"
+          }
+        ],
+        "output": "{\"orders\":{\"subaccounts\":[\"0x123000000000000000000000000000000000012364656661756c740000000000\"],\"product_ids\":[2],\"limit\":5,\"clientOrderId\":\"abc\"}}"
+      },
+      {
         "description": "fetch BTC/USDT0:USDT0 closed trigger orders",
         "method": "fetchClosedOrders",
         "url": "https://trigger.test.nado.xyz/v1/query",
@@ -327,6 +369,20 @@
     ],
     "fetchMyTrades": [
       {
+        "description": "fetchMyTrades forwards an unknown param inside the matches query",
+        "method": "fetchMyTrades",
+        "url": "https://archive.prod.nado.xyz/v1",
+        "input": [
+          "BTC/USDT0:USDT0",
+          null,
+          5,
+          {
+            "clientOrderId": "abc"
+          }
+        ],
+        "output": "{\"matches\":{\"subaccounts\":[\"0x123000000000000000000000000000000000012364656661756c740000000000\"],\"product_ids\":[2],\"limit\":5,\"clientOrderId\":\"abc\"}}"
+      },
+      {
         "description": "fetchMyTrades",
         "method": "fetchMyTrades",
         "url": "https://archive.test.nado.xyz/v1",
@@ -339,6 +395,21 @@
       }
     ],
     "fetchOHLCV": [
+      {
+        "description": "fetchOHLCV forwards an unknown param inside the candlesticks query",
+        "method": "fetchOHLCV",
+        "url": "https://archive.prod.nado.xyz/v1",
+        "input": [
+          "BTC/USDT0:USDT0",
+          "1h",
+          null,
+          100,
+          {
+            "clientOrderId": "abc"
+          }
+        ],
+        "output": "{\"candlesticks\":{\"product_id\":2,\"granularity\":3600,\"limit\":100,\"clientOrderId\":\"abc\"}}"
+      },
       {
         "description": "fetchOHLCV",
         "method": "fetchOHLCV",
@@ -373,6 +444,22 @@
       }
     ],
     "createOrder": [
+      {
+        "description": "createOrder forwards an unknown param inside place_order",
+        "method": "createOrder",
+        "url": "https://gateway.prod.nado.xyz/v1/execute",
+        "input": [
+          "BTC/USDT0:USDT0",
+          "limit",
+          "buy",
+          0.001,
+          50000,
+          {
+            "clientOrderId": "abc"
+          }
+        ],
+        "output": "{\"place_order\":{\"product_id\":2,\"order\":{\"sender\":\"0x123000000000000000000000000000000000012364656661756c740000000000\",\"priceX18\":\"50000000000000000000000\",\"amount\":\"1000000000000000\",\"expiration\":\"4294967295\",\"nonce\":\"1884320522326061159\",\"appendix\":\"1266640143977021441\"},\"signature\":\"0xf3e0dd929fee27a3e0a768ea89c285665d12dffe8f223ad5150a34209d273bcf1d437ddaa17d18ab1717c108a7b051fdf33d97ff56762704d18c712da590ae121c\",\"clientOrderId\":\"abc\"}}"
+      },
       {
         "description": "create limit buy BTC/USDT0:USDT0 order",
         "method": "createOrder",
