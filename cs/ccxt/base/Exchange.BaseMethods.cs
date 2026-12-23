@@ -817,63 +817,6 @@ public partial class BaseExchange
         }
     }
 
-    public virtual string? marketsCacheFilePath()
-    {
-        string sandboxFlag = ((this.isSandboxModeEnabled) ? "_sandbox" : "");
-        string tempDir = this.getTempDir();
-        return (((((tempDir + "/ccxt_cache_") + this.id) + "_markets_currencies") + sandboxFlag) + "-json.ccxtfile");
-    }
-
-    public virtual List<object> marketsCacheRead()
-    {
-        // only write if user has enabled caching
-        if ((this.marketsCacheMinutes > 0.0))
-        {
-            string cacheFilePath = this.marketsCacheFilePath();
-            if ((this.existsFile(cacheFilePath) == true))
-            {
-                object content = this.readFile(cacheFilePath);
-                if ((((content != null) && (content is not "")) && (content is not "{}")))
-                {
-                    // @ts-expect-error
-                    IDictionary<string, object> values = ((IDictionary<string, object>)JsonHelper.DeserializeDict(((string)content)));
-                    Int64? saveTimestamp = this.safeInteger(values, "saveTimestamp");
-                    if ((saveTimestamp != null))
-                    {
-                        // if not expired
-                        string cacheMinutesString = this.numberToString(this.marketsCacheMinutes);
-                        Int64? expirationMs = this.parseToInt(Precise.stringMul(cacheMinutesString, "60000"));
-                        Int64 sumValue = this.sum(saveTimestamp, expirationMs);
-                        Int64 compareToValue = (((((Int64?)sumValue).HasValue)) ? sumValue : 0L);
-                        if ((this.milliseconds() < compareToValue))
-                        {
-                            List<object> markets = this.safeList(values, "markets");
-                            IDictionary<string, object> currencies = this.safeDict(values, "currencies");
-                            return new List<object>() { markets, currencies };
-                        }
-                    }
-                }
-            }
-        }
-        return new List<object>() { null, null };
-    }
-
-    public virtual void marketsCacheSave(IList<object> markets, object currencies = null)
-    {
-        // only write if user has enabled caching
-        if ((this.marketsCacheMinutes > 0.0))
-        {
-            string cacheFile = this.marketsCacheFilePath();
-            Dictionary<string, object> values = new Dictionary<string, object>() {
-                { "saveTimestamp", this.milliseconds() },
-                { "markets", markets },
-                { "currencies", currencies }
-            };
-            // write cache file
-            this.writeFile(cacheFile, this.json(values));
-        }
-    }
-
     public virtual string? checkAddress(object address = null, object code = null, object tag = null)
     {
         if ((address == null))
