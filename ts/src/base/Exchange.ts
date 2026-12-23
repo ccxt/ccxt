@@ -3372,8 +3372,10 @@ export class BaseExchange {
     }
 
     marketsCacheRead (): [NullableList, NullableDict] {
-        // only write if user has enabled caching
-        if (this.marketsCacheMinutes > 0) {
+        // only read if user has enabled caching
+        // compare as strings, so int/float field typing doesn't diverge across transpiled languages
+        const cacheMinutesString = this.numberToString (this.marketsCacheMinutes);
+        if (Precise.stringGt (cacheMinutesString, '0')) {
             const cacheFilePath = this.marketsCacheFilePath ();
             if (this.existsFile (cacheFilePath)) {
                 const content = this.readFile (cacheFilePath);
@@ -3383,7 +3385,6 @@ export class BaseExchange {
                     const saveTimestamp = this.safeInteger (values, 'saveTimestamp');
                     if (saveTimestamp !== undefined) {
                         // if not expired
-                        const cacheMinutesString = this.numberToString (this.marketsCacheMinutes);
                         const expirationMs = this.parseToInt (Precise.stringMul (cacheMinutesString, '60000'));
                         const sumValue = this.sum (saveTimestamp, expirationMs);
                         const compareToValue: int = (sumValue !== undefined) ? sumValue : 0;
@@ -3401,7 +3402,8 @@ export class BaseExchange {
 
     marketsCacheSave (markets: List, currencies: Dict | undefined = undefined): void {
         // only write if user has enabled caching
-        if (this.marketsCacheMinutes > 0) {
+        const cacheMinutesString = this.numberToString (this.marketsCacheMinutes);
+        if (Precise.stringGt (cacheMinutesString, '0')) {
             const cacheFile = this.marketsCacheFilePath ();
             const values = {
                 'saveTimestamp': this.milliseconds (),
