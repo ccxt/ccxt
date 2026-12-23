@@ -282,7 +282,7 @@ export class BaseExchange {
     httpsAgent: LegacyAgent | undefined = undefined;
 
     minFundingAddressLength: number = 1;  // used in checkAddress
-    marketsCacheMinutes: number = 0.0;
+    marketsCacheMinutes: int = 0;
     // alias -> unified network code; aliases are accepted as input but never returned
     networkAliases: Dictionary<string> = {
         'ETH': 'ERC20',
