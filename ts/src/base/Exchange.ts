@@ -3375,8 +3375,10 @@ export class BaseExchange {
         }
         let marketTypesString: string = '';
         const fetchMarketsOptions = this.safeDict (this.options, 'fetchMarkets', {});
-        const marketTypesDict = this.safeDict2 (fetchMarketsOptions, 'marketTypes', 'types');
-        if (marketTypesDict !== undefined) {
+        const marketTypesDict = this.safeDict2 (fetchMarketsOptions, 'marketTypes', 'types', {});
+        const keys = Object.keys (marketTypesDict);
+        const length = keys.length;
+        if (length > 0) {
             marketTypesString = this.json (marketTypesDict);
         } else {
             const marketTypesList = this.safeList2 (fetchMarketsOptions, 'marketTypes', 'types');
