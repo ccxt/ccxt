@@ -3365,12 +3365,12 @@ export class BaseExchange {
         }
     }
 
-    marketsCacheFilePath () {
-        const sandboxFlag = this.isSandboxModeEnabled ? 'sandbox_' : '';
-        return this.getTempDir () + 'ccxt_cache_' + this.id + '_markets_currencies' + sandboxFlag + '.json.ccxtfile';
+    marketsCacheFilePath (): string {
+        const sandboxFlag = this.isSandboxModeEnabled ? '_sandbox' : '';
+        return this.getTempDir () + 'ccxt_cache_' + this.id + '_markets_currencies' + sandboxFlag + '-json.ccxtfile';
     }
 
-    marketsCacheRead () {
+    marketsCacheRead (): [NullableDict, NullableDict] {
         // only write if user has enabled caching
         if (this.marketsCacheMinutes > 0) {
             const cacheFilePath = this.marketsCacheFilePath ();
@@ -3379,10 +3379,15 @@ export class BaseExchange {
                 if (content !== undefined && content !== '' && content !== '{}') {
                     // @ts-expect-error
                     const values = JSON.parse (content);
-                    // if not expired
-                    const expirationMs = this.marketsCacheMinutes * 60 * 1000; // milliseconds
-                    if ((this.milliseconds () < values['saveTimestamp'] + expirationMs)) {
-                        return [ values['markets'], values['currencies'] ];
+                    const saveTimestamp = this.safeInteger (values, 'saveTimestamp');
+                    if (saveTimestamp !== undefined) {
+                        const expirationMs = this.parseToInt (this.marketsCacheMinutes * 60000);
+                        // if not expired
+                        if (this.milliseconds () < this.sum (saveTimestamp, expirationMs)) {
+                            const markets = this.safeList (values, 'markets');
+                            const currencies = this.safeDict (values, 'currencies');
+                            return [ markets, currencies ];
+                        }
                     }
                 }
             }
