@@ -3368,8 +3368,7 @@ export class BaseExchange {
     marketsCacheFilePath (): string {
         const sandboxFlag = this.isSandboxModeEnabled ? '_sandbox' : '';
         const tempDir = this.getTempDir ();
-        const dirPath = (tempDir !== undefined) ? tempDir : '';
-        return dirPath + '/ccxt_cache_' + this.id + '_markets_currencies' + sandboxFlag + '-json.ccxtfile';
+        return tempDir + '/ccxt_cache_' + this.id + '_markets_currencies' + sandboxFlag + '-json.ccxtfile';
     }
 
     marketsCacheRead (): [NullableList, NullableDict] {
