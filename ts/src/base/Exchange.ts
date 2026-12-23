@@ -3381,7 +3381,6 @@ export class BaseExchange {
             if (this.existsFile (cacheFilePath)) {
                 const content = this.readFile (cacheFilePath) as string;
                 if (content !== undefined && content !== '' && content !== '{}') {
-                    // parseJson returns undefined on malformed/truncated content, so a broken cache file is a cache miss
                     try {
                         const values = JSON.parse (content);
                         const saveTimestamp = this.safeInteger (values, 'saveTimestamp');
