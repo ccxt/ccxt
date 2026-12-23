@@ -3384,12 +3384,7 @@ export class BaseExchange {
                 marketTypesString = this.json (marketTypesList);
             }
         }
-        marketTypesString = marketTypesString.replaceAll ('{', '_');
-        marketTypesString = marketTypesString.replaceAll ('}', '_');
-        marketTypesString = marketTypesString.replaceAll ('[', '_');
-        marketTypesString = marketTypesString.replaceAll (']', '_');
-        marketTypesString = marketTypesString.replaceAll ('"', '_');
-        marketTypesString = marketTypesString.replaceAll ('/', '_');
+        marketTypesString = this.sanitizeJsonToFilename (marketTypesString);
         return tempDir + 'ccxt-cache-' + this.id + '-markets-currencies' + sandboxFlag + apiKeyHash + '-' + marketTypesString + '.ccxtfile';
     }
 
@@ -3440,6 +3435,18 @@ export class BaseExchange {
             // write cache file
             this.writeFile (cacheFile, this.json (values));
         }
+    }
+
+    sanitizeJsonToFilename (input: string): string {
+        let output = input;
+        output = output.replaceAll ('{', '_');
+        output = output.replaceAll ('}', '_');
+        output = output.replaceAll ('[', '_');
+        output = output.replaceAll (']', '_');
+        output = output.replaceAll ('"', '_');
+        output = output.replaceAll ('/', '_');
+        output = output.replaceAll (':', '_');
+        return output;
     }
 
     checkAddress (address: Str = undefined, code: Str = undefined, tag: Str = undefined): Str {
