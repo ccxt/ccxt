@@ -3395,7 +3395,7 @@ export class BaseExchange {
         return [ undefined, undefined ];
     }
 
-    marketsCacheSave (markets: any, currencies: Dict | undefined = undefined) {
+    marketsCacheSave (markets: List, currencies: Dict | undefined = undefined): void {
         // only write if user has enabled caching
         if (this.marketsCacheMinutes > 0) {
             const cacheFile = this.marketsCacheFilePath ();
