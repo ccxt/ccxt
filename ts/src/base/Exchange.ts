@@ -3369,7 +3369,14 @@ export class BaseExchange {
         const sandboxFlag = this.isSandboxModeEnabled ? '_sandbox' : '';
         const tempDir = this.getTempDir ();
         // getTempDir () already ends with the platform separator
-        return tempDir + 'ccxt_cache_' + this.id + '_markets_currencies' + sandboxFlag + '-json.ccxtfile';
+        let apiKeyHash = '-auth';
+        if (this.valueIsDefined (this.apiKey)) {
+            apiKeyHash = '+auth';
+            if (this.safeBool (this.options, 'marketsCacheByApiKey', false)) {
+                apiKeyHash = apiKeyHash + this.stringToBase64 (this.apiKey);
+            }
+        }
+        return tempDir + 'ccxt-cache-' + this.id + '-markets-currencies' + sandboxFlag + '-' + apiKeyHash + '.ccxtfile';
     }
 
     marketsCacheRead (): [NullableList, NullableDict] {
@@ -3389,7 +3396,8 @@ export class BaseExchange {
                             const expirationMs = this.parseToInt (Precise.stringMul (cacheMinutesString, '60000'));
                             const sumValue = this.sum (saveTimestamp, expirationMs);
                             const compareToValue: int = (sumValue !== undefined) ? sumValue : 0;
-                            if (this.milliseconds () < compareToValue) {
+                            const currentMs = this.milliseconds ();
+                            if (saveTimestamp < currentMs && currentMs < compareToValue) {
                                 const markets = this.safeList (values, 'markets');
                                 const currencies = this.safeDict (values, 'currencies');
                                 return [ markets, currencies ];
