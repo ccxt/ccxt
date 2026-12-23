@@ -3372,9 +3372,6 @@ export class BaseExchange {
         let apiKeyHash = '-auth';
         if (this.valueIsDefined (this.apiKey)) {
             apiKeyHash = '+auth';
-            if (this.safeBool (this.options, 'marketsCacheByApiKey', false)) {
-                apiKeyHash = apiKeyHash + this.stringToBase64 (this.apiKey);
-            }
         }
         return tempDir + 'ccxt-cache-' + this.id + '-markets-currencies' + sandboxFlag + '-' + apiKeyHash + '.ccxtfile';
     }
